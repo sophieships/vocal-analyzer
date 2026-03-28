@@ -1,0 +1,79 @@
+"""Tests for the plain-English interpreter."""
+
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    AudioInfo,
+    FormantResult,
+    HarmonicityResult,
+    PitchResult,
+)
+from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+
+
+def _make_result(
+    pitch_median: float = 170.0,
+    f2_median: float = 1600.0,
+    hnr: float = 22.0,
+    std_dev: float = 30.0,
+) -> AnalysisResult:
+    return AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=pitch_median, median=pitch_median, min=pitch_median - 30,
+            max=pitch_median + 30, std_dev=std_dev, range=60.0,
+            percentage_voiced=0.85,
+        ),
+        formants=FormantResult(
+            f1_median=500.0, f2_median=f2_median, f3_median=2800.0,
+            num_voiced_frames=100,
+        ),
+        harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+    )
+
+
+def test_interpret_returns_insights():
+    result = _make_result()
+    insights = interpret_result(result)
+    assert len(insights) > 0
+    # Should have pitch, variability, F1, F2, F3, HNR
+    metric_names = [i.metric_name for i in insights]
+    assert any("F0" in n for n in metric_names)
+    assert any("F2" in n for n in metric_names)
+    assert any("Harmonics" in n for n in metric_names)
+
+
+def test_androgynous_pitch_classification():
+    result = _make_result(pitch_median=170.0)
+    insights = interpret_result(result)
+    pitch_insight = next(i for i in insights if "F0" in i.metric_name)
+    assert pitch_insight.classification == "androgynous"
+
+
+def test_feminine_pitch_classification():
+    result = _make_result(pitch_median=210.0)
+    insights = interpret_result(result)
+    pitch_insight = next(i for i in insights if "F0" in i.metric_name)
+    assert pitch_insight.classification == "feminine"
+
+
+def test_summary_includes_formant_caveat():
+    result = _make_result()
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+    assert "formant" in summary.lower() or "resonance" in summary.lower()
+
+
+def test_summary_low_voicing_warning():
+    result = _make_result()
+    result.pitch = PitchResult(
+        mean=170.0, median=170.0, min=140.0, max=200.0,
+        std_dev=30.0, range=60.0, percentage_voiced=0.3,
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+    assert "30%" in summary
