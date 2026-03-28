@@ -1,0 +1,68 @@
+"""Main analysis orchestrator."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import parselmouth
+
+from vocal_analyzer.engine.audio import load_audio, validate_audio
+from vocal_analyzer.engine.formants import extract_formants
+from vocal_analyzer.engine.harmonicity import extract_hnr
+from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.models.results import AnalysisResult
+
+
+@dataclass
+class AnalysisConfig:
+    """Configuration for analysis parameters."""
+
+    pitch_floor: float = 75.0
+    pitch_ceiling: float = 600.0
+    max_formant: float = 5500.0
+
+
+def analyze_sound(
+    sound: parselmouth.Sound,
+    config: AnalysisConfig | None = None,
+    file_path: str = "<unknown>",
+) -> AnalysisResult:
+    """Run full analysis on an already-loaded Sound object.
+
+    This is the core analysis function — no file I/O, just computation.
+    Useful for testing and programmatic use.
+    """
+    config = config or AnalysisConfig()
+
+    audio_info = validate_audio(sound, Path(file_path))
+    pitch_result, voiced_info = extract_pitch(
+        sound,
+        pitch_floor=config.pitch_floor,
+        pitch_ceiling=config.pitch_ceiling,
+    )
+    formant_result = extract_formants(
+        sound,
+        voiced_info=voiced_info,
+        max_formant=config.max_formant,
+    )
+    hnr_result = extract_hnr(sound, min_pitch=config.pitch_floor)
+
+    return AnalysisResult(
+        audio_info=audio_info,
+        pitch=pitch_result,
+        formants=formant_result,
+        harmonicity=hnr_result,
+    )
+
+
+def analyze_file(
+    file_path: Path,
+    config: AnalysisConfig | None = None,
+) -> AnalysisResult:
+    """Load an audio file and run full analysis.
+
+    This is the main entry point for file-based analysis.
+    """
+    sound = load_audio(file_path)
+    return analyze_sound(sound, config=config, file_path=str(file_path))
