@@ -1,0 +1,25 @@
+"""CLI entry point for vocal-analyzer."""
+
+import typer
+
+from vocal_analyzer.cli.analyze_cmd import analyze
+
+app = typer.Typer(
+    name="vocal-analyzer",
+    help="Analyze voice recordings for feminization progress.",
+    no_args_is_help=True,
+)
+
+app.command()(analyze)
+
+
+# History and compare commands will be registered here once implemented.
+# They are in a separate module to keep imports clean.
+def _register_history_commands() -> None:
+    from vocal_analyzer.cli.history_cmd import compare, history
+
+    app.command()(history)
+    app.command()(compare)
+
+
+_register_history_commands()
