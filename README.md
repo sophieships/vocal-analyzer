@@ -6,17 +6,86 @@ Analyzes voice recordings and maps acoustic metrics (pitch, resonance, voice qua
 
 > **Status:** Under active development. Not yet ready for general use.
 
-## Features (planned)
+## Features
 
-- **Fundamental frequency (F0) analysis** — pitch mean, median, range, and variability
-- **Formant frequency analysis** — F1, F2, F3 resonance tracking
-- **Harmonics-to-noise ratio** — voice quality measurement
-- **Gender perception mapping** — visual range bars showing where you fall on each spectrum
-- **Plain-English summaries** — actionable feedback without requiring an acoustics background
-- **Progress tracking** — save sessions and view trends over time
-- **Session comparison** — compare recordings side by side
+- **Fundamental frequency (F0) analysis** - pitch mean, median, range, and variability
+- **Formant frequency analysis** - F1, F2, F3 resonance tracking
+- **Harmonics-to-noise ratio** - voice quality measurement
+- **Gender perception mapping** - visual range bars showing where you fall on each spectrum
+- **Plain-English summaries** - actionable feedback without requiring an acoustics background
+- **Progress tracking** - save sessions and view trends over time
+- **Session comparison** - compare recordings side by side
 
 ## Requirements
 
 - Python >= 3.11
 - [uv](https://docs.astral.sh/uv/) for project management
+
+## Installation
+
+```bash
+git clone https://github.com/sophieships/vocal-analyzer.git
+cd vocal-analyzer
+uv sync
+```
+
+## Usage
+
+### Analyze a recording
+
+```bash
+uv run vocal-analyzer analyze recording.wav
+```
+
+Options:
+- `--label, -l` - Label this session (e.g. "week 3 practice")
+- `--pitch-floor` - Pitch floor in Hz (default: 75.0)
+- `--pitch-ceiling` - Pitch ceiling in Hz (default: 600.0)
+- `--no-save` - Don't save to history
+- `--format, -f` - Output format: `rich` (default) or `json`
+
+### View session history
+
+```bash
+uv run vocal-analyzer history
+uv run vocal-analyzer history --limit 5
+```
+
+### Compare sessions
+
+```bash
+# Compare the two most recent sessions
+uv run vocal-analyzer compare
+
+# Compare specific sessions by ID prefix
+uv run vocal-analyzer compare abc123 def456
+```
+
+## How it works
+
+The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
+
+- **Pitch (F0)** - The fundamental frequency of your voice. The strongest cue for gender perception.
+- **Formants (F1, F2, F3)** - Resonance frequencies shaped by vocal tract length and tongue position. F2 is particularly important for gender perception.
+- **HNR** - Harmonics-to-noise ratio, a measure of voice clarity.
+
+Each metric is mapped onto masculine/androgynous/feminine ranges derived from published acoustic phonetics research, and displayed as a visual spectrum bar in the terminal.
+
+> **Note on formant analysis:** Formant values are inherently vowel-dependent. Whole-recording medians provide a rough directional indicator of vocal tract resonance. For more precise formant analysis, record sustained vowels. See [#1](../../issues/1) for planned improvements.
+
+## Development
+
+```bash
+# Run tests
+uv run pytest
+
+# Run linter
+uv run ruff check src/ tests/
+
+# Run the CLI
+uv run vocal-analyzer --help
+```
+
+## License
+
+MIT
