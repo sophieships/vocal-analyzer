@@ -1,0 +1,67 @@
+"""Audio loading and validation."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import parselmouth
+
+from vocal_analyzer.models.results import AudioInfo
+
+SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
+MIN_DURATION_SECONDS = 1.0
+RECOMMENDED_MIN_DURATION = 5.0
+
+
+class AudioLoadError(Exception):
+    """Failed to load an audio file."""
+
+
+class AudioTooShortError(Exception):
+    """Audio file is shorter than the minimum recommended duration."""
+
+
+def load_audio(path: Path) -> parselmouth.Sound:
+    """Load an audio file via parselmouth (Praat).
+
+    Supports WAV, MP3, and AIFF formats.
+    """
+    path = Path(path)
+
+    if not path.exists():
+        raise AudioLoadError(f"File not found: {path}")
+
+    if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+        raise AudioLoadError(
+            f"Unsupported format '{path.suffix}'. "
+            f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
+
+    try:
+        return parselmouth.Sound(str(path))
+    except Exception as e:
+        raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+
+def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
+    """Validate audio and return metadata.
+
+    Raises AudioTooShortError if the recording is too short to analyze.
+    Returns AudioInfo with a warning flag if below recommended duration.
+    """
+    duration = sound.get_total_duration()
+    sample_rate = int(sound.sampling_frequency)
+    num_channels = sound.n_channels
+
+    if duration < MIN_DURATION_SECONDS:
+        raise AudioTooShortError(
+            f"Recording is {duration:.1f}s — too short to analyze. "
+            f"Minimum is {MIN_DURATION_SECONDS}s."
+        )
+
+    return AudioInfo(
+        duration_seconds=round(duration, 2),
+        sample_rate=sample_rate,
+        num_channels=num_channels,
+        file_path=str(file_path),
+    )
