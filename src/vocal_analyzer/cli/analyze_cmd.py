@@ -32,7 +32,9 @@ def analyze(
     ] = 600.0,
     max_formant: Annotated[
         float,
-        typer.Option(help="Maximum formant frequency in Hz. Use 5500 for feminine, 5000 for masculine voice."),
+        typer.Option(
+            help="Maximum formant frequency in Hz. Use 5500 for feminine, 5000 for masculine."
+        ),
     ] = 5500.0,
     no_save: Annotated[
         bool,
@@ -53,10 +55,10 @@ def analyze(
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
         console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
     except AudioTooShortError as e:
         console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     if output_format == "json":
         render_json(result)

@@ -58,7 +58,7 @@ class MetricRanges:
             return "feminine"
 
     def position(self, value: float) -> float:
-        """Return 0.0–1.0 position across the full range span.
+        """Return 0.0-1.0 position across the full range span.
 
         0.0 = bottom of masculine range, 1.0 = top of feminine range.
         Values outside the range are clamped.
@@ -72,9 +72,9 @@ class MetricRanges:
 
 
 # --- Fundamental Frequency (F0) ---
-# Male typical: 85–155 Hz (avg ~120 Hz)
-# Female typical: 185–255 Hz (avg ~210 Hz)
-# Androgynous perception: ~155–185 Hz
+# Male typical: 85-155 Hz (avg ~120 Hz)
+# Female typical: 185-255 Hz (avg ~210 Hz)
+# Androgynous perception: ~155-185 Hz
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
@@ -89,7 +89,7 @@ PITCH_RANGES = MetricRanges(
 # These ranges represent general tendencies across typical speech.
 
 # F1 (tongue height / jaw opening)
-# Male typical: ~350–600 Hz, Female typical: ~400–700 Hz
+# Male typical: ~350-600 Hz, Female typical: ~400-700 Hz
 F1_RANGES = MetricRanges(
     metric_name="First Formant (F1)",
     unit="Hz",
@@ -100,7 +100,7 @@ F1_RANGES = MetricRanges(
 
 # F2 (tongue front-back position / vocal tract length)
 # This is the most important formant for gender perception.
-# Male typical: ~1000–1700 Hz, Female typical: ~1200–2000 Hz
+# Male typical: ~1000-1700 Hz, Female typical: ~1200-2000 Hz
 F2_RANGES = MetricRanges(
     metric_name="Second Formant (F2)",
     unit="Hz",
@@ -110,7 +110,7 @@ F2_RANGES = MetricRanges(
 )
 
 # F3 (speaker individuality / vocal tract shape)
-# Male typical: ~2400–2800 Hz, Female typical: ~2800–3300 Hz
+# Male typical: ~2400-2800 Hz, Female typical: ~2800-3300 Hz
 F3_RANGES = MetricRanges(
     metric_name="Third Formant (F3)",
     unit="Hz",
@@ -123,7 +123,7 @@ F3_RANGES = MetricRanges(
 # Higher HNR = cleaner, less breathy voice.
 # Female voices tend toward higher HNR (breathier quality is more complex —
 # some breathiness is perceived as feminine, but HNR itself tends higher).
-# Male typical: ~10–20 dB, Female typical: ~20–30+ dB
+# Male typical: ~10-20 dB, Female typical: ~20-30+ dB
 HNR_RANGES = MetricRanges(
     metric_name="Harmonics-to-Noise Ratio",
     unit="dB",
@@ -134,7 +134,7 @@ HNR_RANGES = MetricRanges(
 
 # Pitch variability (standard deviation of F0)
 # Feminine speech tends to have more intonation variation.
-# Male typical: ~15–30 Hz std dev, Female typical: ~30–55 Hz
+# Male typical: ~15-30 Hz std dev, Female typical: ~30-55 Hz
 PITCH_VARIABILITY_RANGES = MetricRanges(
     metric_name="Pitch Variability (F0 Std Dev)",
     unit="Hz",

@@ -1,11 +1,8 @@
 """Tests for gender perception range classification."""
 
 from vocal_analyzer.models.ranges import (
-    F2_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
-    MetricRanges,
     Range,
 )
 

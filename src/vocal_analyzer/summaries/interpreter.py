@@ -41,7 +41,7 @@ def _pitch_suggestion(classification: str, median: float) -> str:
         return (
             f"Your pitch is in the androgynous range at {median:.0f} Hz. "
             "To move toward feminine perception, aim for a habitual speaking pitch "
-            "above 185 Hz. Try reading aloud while targeting 200–220 Hz, "
+            "above 185 Hz. Try reading aloud while targeting 200-220 Hz, "
             "but prioritize comfort over hitting a number."
         )
     else:
@@ -49,7 +49,7 @@ def _pitch_suggestion(classification: str, median: float) -> str:
             f"Your pitch is in the masculine range at {median:.0f} Hz. "
             "Raising pitch is often the first step, but don't force it — "
             "gradual increases with vocal exercises are safer. "
-            "Aim to first reach the 155–185 Hz androgynous zone."
+            "Aim to first reach the 155-185 Hz androgynous zone."
         )
 
 
@@ -136,7 +136,7 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
         classification=pitch_class,
         explanation=(
             f"Your median speaking pitch is {result.pitch.median:.0f} Hz "
-            f"(range: {result.pitch.min:.0f}–{result.pitch.max:.0f} Hz)."
+            f"(range: {result.pitch.min:.0f}-{result.pitch.max:.0f} Hz)."
         ),
         suggestion=_pitch_suggestion(pitch_class, result.pitch.median),
     ))

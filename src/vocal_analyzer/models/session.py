@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -27,7 +27,7 @@ class Session:
     ) -> Session:
         return cls(
             id=str(uuid.uuid4()),
-            timestamp=datetime.now(timezone.utc).isoformat(),
+            timestamp=datetime.now(UTC).isoformat(),
             file_path=result.audio_info.file_path,
             label=label,
             result=result,

@@ -22,7 +22,9 @@ def history(
     sessions = storage.list_sessions(limit=limit)
 
     if not sessions:
-        console.print("[dim]No sessions recorded yet. Run 'vocal-analyzer analyze <file>' first.[/dim]")
+        console.print(
+            "[dim]No sessions yet. Run 'vocal-analyzer analyze <file>' first.[/dim]"
+        )
         raise typer.Exit()
 
     rows = []

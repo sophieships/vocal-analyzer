@@ -11,12 +11,9 @@ from rich.text import Text
 
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
-    F1_RANGES,
     F2_RANGES,
-    F3_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
@@ -46,7 +43,6 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     # Calculate segment widths proportional to their range
     masc_width = (ranges.masculine.high - ranges.masculine.low) / full_span
     andro_width = (ranges.androgynous.high - ranges.androgynous.low) / full_span
-    fem_width = (ranges.feminine.high - ranges.feminine.low) / full_span
 
     masc_chars = max(1, round(masc_width * BAR_WIDTH))
     andro_chars = max(1, round(andro_width * BAR_WIDTH))
@@ -68,7 +64,7 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     char_index = 0
     for label, width in segments:
         color = COLORS[label]
-        for i in range(width):
+        for _i in range(width):
             if char_index == marker_pos:
                 bar.append("◆", style=f"bold white on {color}")
             else:
@@ -180,16 +176,17 @@ def render_comparison(
     table.add_column(label_b, width=14, justify="right")
     table.add_column("Change", width=14, justify="right")
 
+    a, b = result_a, result_b
     comparisons = [
-        ("Pitch (F0 median)", result_a.pitch.median, result_b.pitch.median, "Hz", PITCH_RANGES),
-        ("Pitch Std Dev", result_a.pitch.std_dev, result_b.pitch.std_dev, "Hz", PITCH_VARIABILITY_RANGES),
-        ("F1 median", result_a.formants.f1_median, result_b.formants.f1_median, "Hz", F1_RANGES),
-        ("F2 median", result_a.formants.f2_median, result_b.formants.f2_median, "Hz", F2_RANGES),
-        ("F3 median", result_a.formants.f3_median, result_b.formants.f3_median, "Hz", F3_RANGES),
-        ("HNR", result_a.harmonicity.mean_hnr_db, result_b.harmonicity.mean_hnr_db, "dB", HNR_RANGES),
+        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz"),
+        ("Pitch Std Dev", a.pitch.std_dev, b.pitch.std_dev, "Hz"),
+        ("F1 median", a.formants.f1_median, b.formants.f1_median, "Hz"),
+        ("F2 median", a.formants.f2_median, b.formants.f2_median, "Hz"),
+        ("F3 median", a.formants.f3_median, b.formants.f3_median, "Hz"),
+        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB"),
     ]
 
-    for name, val_a, val_b, unit, ranges in comparisons:
+    for name, val_a, val_b, unit in comparisons:
         delta = val_b - val_a
         # For all our metrics, higher = more feminine
         if delta > 0:
@@ -197,10 +194,7 @@ def render_comparison(
         elif delta < 0:
             arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
         else:
-            arrow = f"[dim]— 0.0 {unit}[/dim]"
-
-        class_a = _format_classification(ranges.classify(val_a))
-        class_b = _format_classification(ranges.classify(val_b))
+            arrow = f"[dim]- 0.0 {unit}[/dim]"
 
         table.add_row(
             name,
