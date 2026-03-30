@@ -1,0 +1,3628 @@
+[
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0001.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-bdl-a0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_bdl",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-bdl-a0001",
+      "expected_stressor": "neutral baseline",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-bdl-repeatability",
+      "relation_role": "baseline",
+      "source_name": "arctic_a0001.wav",
+      "speaker_id": "bdl",
+      "tags": [
+        "baseline",
+        "neutral",
+        "male",
+        "read_speech",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.24,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 461.5,
+        "f2_median": 1653.1,
+        "f3_median": 2853.5,
+        "num_voiced_frames": 166
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.4
+      },
+      "pitch": {
+        "max": 489.3,
+        "mean": 129.9,
+        "median": 128.8,
+        "min": 75.1,
+        "percentage_voiced": 0.525,
+        "range": 414.3,
+        "std_dev": 43.9
+      },
+      "timestamp": "2026-03-30T23:10:28.217271+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bdl",
+    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0010.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-bdl-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_bdl",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-bdl-a0010",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-bdl-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0010.wav",
+      "speaker_id": "bdl",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "read_speech"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.33,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 461.2,
+        "f2_median": 1796.6,
+        "f3_median": 2810.7,
+        "num_voiced_frames": 228
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.0
+      },
+      "pitch": {
+        "max": 556.3,
+        "mean": 128.7,
+        "median": 122.0,
+        "min": 89.2,
+        "percentage_voiced": 0.702,
+        "range": 467.0,
+        "std_dev": 45.9
+      },
+      "timestamp": "2026-03-30T23:10:28.300612+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bdl",
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0030.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-bdl-a0030",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_bdl",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-bdl-a0030",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-bdl-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0030.wav",
+      "speaker_id": "bdl",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "phonetic_balance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.29,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0030.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 480.4,
+        "f2_median": 1675.8,
+        "f3_median": 2757.9,
+        "num_voiced_frames": 76
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.8
+      },
+      "pitch": {
+        "max": 137.8,
+        "mean": 113.3,
+        "median": 119.2,
+        "min": 77.4,
+        "percentage_voiced": 0.628,
+        "range": 60.5,
+        "std_dev": 15.7
+      },
+      "timestamp": "2026-03-30T23:10:28.348931+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bdl",
+    "summary": "Your pitch (119 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0050.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-bdl-a0050",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_bdl",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-bdl-a0050",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-bdl-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0050.wav",
+      "speaker_id": "bdl",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "clean_audio"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.73,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-bdl-a0050.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 415.4,
+        "f2_median": 1694.1,
+        "f3_median": 2782.7,
+        "num_voiced_frames": 216
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.6
+      },
+      "pitch": {
+        "max": 149.9,
+        "mean": 119.7,
+        "median": 120.5,
+        "min": 90.4,
+        "percentage_voiced": 0.592,
+        "range": 59.5,
+        "std_dev": 12.1
+      },
+      "timestamp": "2026-03-30T23:10:28.442848+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bdl",
+    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0001.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "feminine",
+      "hnr": "androgynous",
+      "pitch": "androgynous",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-clb-a0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_clb",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-clb-a0001",
+      "expected_stressor": "neutral baseline",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-clb-repeatability",
+      "relation_role": "baseline",
+      "source_name": "arctic_a0001.wav",
+      "speaker_id": "clb",
+      "tags": [
+        "baseline",
+        "neutral",
+        "female",
+        "read_speech",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.69,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 423.4,
+        "f2_median": 1664.1,
+        "f3_median": 3011.6,
+        "num_voiced_frames": 237
+      },
+      "harmonicity": {
+        "mean_hnr_db": 21.9
+      },
+      "pitch": {
+        "max": 233.7,
+        "mean": 179.8,
+        "median": 176.6,
+        "min": 144.4,
+        "percentage_voiced": 0.657,
+        "range": 89.3,
+        "std_dev": 22.9
+      },
+      "timestamp": "2026-03-30T23:10:28.538338+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "clb",
+    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0010.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "feminine",
+      "hnr": "androgynous",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-clb-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_clb",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-clb-a0010",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-clb-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0010.wav",
+      "speaker_id": "clb",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "read_speech"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.73,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 453.4,
+        "f2_median": 1596.1,
+        "f3_median": 3024.8,
+        "num_voiced_frames": 275
+      },
+      "harmonicity": {
+        "mean_hnr_db": 21.1
+      },
+      "pitch": {
+        "max": 231.5,
+        "mean": 185.6,
+        "median": 185.7,
+        "min": 82.1,
+        "percentage_voiced": 0.753,
+        "range": 149.4,
+        "std_dev": 23.2
+      },
+      "timestamp": "2026-03-30T23:10:28.627464+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "clb",
+    "summary": "Your pitch (186 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0030.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "androgynous",
+      "pitch": "androgynous",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-clb-a0030",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_clb",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-clb-a0030",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-clb-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0030.wav",
+      "speaker_id": "clb",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "phonetic_balance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.74,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0030.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 527.6,
+        "f2_median": 1997.7,
+        "f3_median": 3023.6,
+        "num_voiced_frames": 109
+      },
+      "harmonicity": {
+        "mean_hnr_db": 21.7
+      },
+      "pitch": {
+        "max": 235.9,
+        "mean": 174.8,
+        "median": 179.1,
+        "min": 145.7,
+        "percentage_voiced": 0.657,
+        "range": 90.2,
+        "std_dev": 21.9
+      },
+      "timestamp": "2026-03-30T23:10:28.672166+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "clb",
+    "summary": "Your pitch (179 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0050.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "androgynous",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-clb-a0050",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_clb",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-clb-a0050",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-clb-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0050.wav",
+      "speaker_id": "clb",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "clean_audio"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.43,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-clb-a0050.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 412.9,
+        "f2_median": 1842.9,
+        "f3_median": 2968.6,
+        "num_voiced_frames": 267
+      },
+      "harmonicity": {
+        "mean_hnr_db": 20.1
+      },
+      "pitch": {
+        "max": 230.3,
+        "mean": 187.5,
+        "median": 187.4,
+        "min": 146.7,
+        "percentage_voiced": 0.614,
+        "range": 83.6,
+        "std_dev": 20.2
+      },
+      "timestamp": "2026-03-30T23:10:28.776447+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "clb",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0001.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-rms-a0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_rms",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-rms-a0001",
+      "expected_stressor": "neutral baseline",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-rms-repeatability",
+      "relation_role": "baseline",
+      "source_name": "arctic_a0001.wav",
+      "speaker_id": "rms",
+      "tags": [
+        "baseline",
+        "neutral",
+        "male",
+        "read_speech",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.01,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 437.5,
+        "f2_median": 1509.5,
+        "f3_median": 2526.7,
+        "num_voiced_frames": 148
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.0
+      },
+      "pitch": {
+        "max": 137.7,
+        "mean": 91.7,
+        "median": 91.5,
+        "min": 75.0,
+        "percentage_voiced": 0.505,
+        "range": 62.7,
+        "std_dev": 11.7
+      },
+      "timestamp": "2026-03-30T23:10:28.847495+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "rms",
+    "summary": "Your pitch (92 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0010.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-rms-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_rms",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-rms-a0010",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-rms-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0010.wav",
+      "speaker_id": "rms",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "read_speech"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.22,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 421.5,
+        "f2_median": 1531.6,
+        "f3_median": 2496.7,
+        "num_voiced_frames": 227
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.6
+      },
+      "pitch": {
+        "max": 579.1,
+        "mean": 105.9,
+        "median": 98.9,
+        "min": 75.1,
+        "percentage_voiced": 0.723,
+        "range": 504.0,
+        "std_dev": 47.4
+      },
+      "timestamp": "2026-03-30T23:10:28.907939+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "rms",
+    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0030.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-rms-a0030",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_rms",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-rms-a0030",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-rms-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0030.wav",
+      "speaker_id": "rms",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "phonetic_balance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.53,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0030.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 402.8,
+        "f2_median": 1714.8,
+        "f3_median": 2559.7,
+        "num_voiced_frames": 87
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.1
+      },
+      "pitch": {
+        "max": 147.9,
+        "mean": 91.9,
+        "median": 87.5,
+        "min": 75.0,
+        "percentage_voiced": 0.6,
+        "range": 72.8,
+        "std_dev": 15.0
+      },
+      "timestamp": "2026-03-30T23:10:28.948556+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "rms",
+    "summary": "Your pitch (88 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0050.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-rms-a0050",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_rms",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-rms-a0050",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-rms-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0050.wav",
+      "speaker_id": "rms",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "clean_audio"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.1,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-rms-a0050.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 411.0,
+        "f2_median": 1580.1,
+        "f3_median": 2728.7,
+        "num_voiced_frames": 203
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.0
+      },
+      "pitch": {
+        "max": 138.8,
+        "mean": 96.9,
+        "median": 93.2,
+        "min": 75.5,
+        "percentage_voiced": 0.505,
+        "range": 63.3,
+        "std_dev": 15.7
+      },
+      "timestamp": "2026-03-30T23:10:29.037212+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "rms",
+    "summary": "Your pitch (93 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0001.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-slt-a0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_slt",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-slt-a0001",
+      "expected_stressor": "neutral baseline",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-slt-repeatability",
+      "relation_role": "baseline",
+      "source_name": "arctic_a0001.wav",
+      "speaker_id": "slt",
+      "tags": [
+        "baseline",
+        "neutral",
+        "female",
+        "read_speech",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.36,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 594.1,
+        "f2_median": 1754.9,
+        "f3_median": 3103.0,
+        "num_voiced_frames": 207
+      },
+      "harmonicity": {
+        "mean_hnr_db": 16.2
+      },
+      "pitch": {
+        "max": 307.9,
+        "mean": 198.6,
+        "median": 189.8,
+        "min": 153.3,
+        "percentage_voiced": 0.631,
+        "range": 154.6,
+        "std_dev": 24.6
+      },
+      "timestamp": "2026-03-30T23:10:29.133814+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "slt",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0010.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "androgynous",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-slt-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_slt",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-slt-a0010",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-slt-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0010.wav",
+      "speaker_id": "slt",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "read_speech"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.02,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 511.0,
+        "f2_median": 1703.7,
+        "f3_median": 3098.9,
+        "num_voiced_frames": 224
+      },
+      "harmonicity": {
+        "mean_hnr_db": 18.2
+      },
+      "pitch": {
+        "max": 266.4,
+        "mean": 184.5,
+        "median": 181.6,
+        "min": 81.9,
+        "percentage_voiced": 0.762,
+        "range": 184.5,
+        "std_dev": 23.0
+      },
+      "timestamp": "2026-03-30T23:10:29.204295+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "slt",
+    "summary": "Your pitch (182 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0030.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "androgynous",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-slt-a0030",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_slt",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-slt-a0030",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-slt-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0030.wav",
+      "speaker_id": "slt",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "phonetic_balance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.48,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0030.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 551.2,
+        "f2_median": 1993.0,
+        "f3_median": 3068.1,
+        "num_voiced_frames": 84
+      },
+      "harmonicity": {
+        "mean_hnr_db": 19.3
+      },
+      "pitch": {
+        "max": 228.5,
+        "mean": 186.7,
+        "median": 179.6,
+        "min": 160.3,
+        "percentage_voiced": 0.6,
+        "range": 68.2,
+        "std_dev": 13.2
+      },
+      "timestamp": "2026-03-30T23:10:29.249249+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "slt",
+    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0050.wav",
+    "bucket": "regression_baseline",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "cmu_arctic",
+    "entry_id": "cmu-slt-a0050",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "cmu_slt",
+      "bucket": "regression_baseline",
+      "dataset": "cmu_arctic",
+      "entry_id": "cmu-slt-a0050",
+      "expected_stressor": "same speaker consistency",
+      "language": "en",
+      "license_note": "CMU ARCTIC",
+      "relation_group": "cmu-slt-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "arctic_a0050.wav",
+      "speaker_id": "slt",
+      "tags": [
+        "repeatability",
+        "female",
+        "neutral",
+        "clean_audio"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.72,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/cmu_arctic/cmu-slt-a0050.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 475.5,
+        "f2_median": 1876.7,
+        "f3_median": 2963.4,
+        "num_voiced_frames": 236
+      },
+      "harmonicity": {
+        "mean_hnr_db": 17.0
+      },
+      "pitch": {
+        "max": 258.2,
+        "mean": 192.5,
+        "median": 190.2,
+        "min": 159.1,
+        "percentage_voiced": 0.648,
+        "range": 99.1,
+        "std_dev": 19.7
+      },
+      "timestamp": "2026-03-30T23:10:29.343230+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "slt",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-neutral.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-neutral",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-neutral",
+      "expected_stressor": "neutral control",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "neutral",
+      "source_name": "03-01-01-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "neutral",
+        "male",
+        "validated",
+        "48khz",
+        "prosody_control"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.3,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-neutral.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 466.3,
+        "f2_median": 1541.5,
+        "f3_median": 2513.6,
+        "num_voiced_frames": 101
+      },
+      "harmonicity": {
+        "mean_hnr_db": 7.6
+      },
+      "pitch": {
+        "max": 157.6,
+        "mean": 111.9,
+        "median": 108.6,
+        "min": 80.5,
+        "percentage_voiced": 0.313,
+        "range": 77.0,
+        "std_dev": 17.7
+      },
+      "timestamp": "2026-03-30T23:10:29.483230+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-calm-low.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-calm-low",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-calm-low",
+      "expected_stressor": "calm, low variance",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "calm_low",
+      "source_name": "03-01-02-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "calm",
+        "male",
+        "validated",
+        "prosody_low"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.54,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-calm-low.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 413.9,
+        "f2_median": 1491.7,
+        "f3_median": 2494.4,
+        "num_voiced_frames": 116
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.0
+      },
+      "pitch": {
+        "max": 155.4,
+        "mean": 117.9,
+        "median": 115.0,
+        "min": 83.4,
+        "percentage_voiced": 0.335,
+        "range": 72.0,
+        "std_dev": 19.5
+      },
+      "timestamp": "2026-03-30T23:10:29.624380+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-calm-high.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-calm-high",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-calm-high",
+      "expected_stressor": "calm, stronger delivery",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "calm_high",
+      "source_name": "03-01-02-02-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "calm",
+        "male",
+        "intensity_high",
+        "prosody_shift"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.7,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-calm-high.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 410.6,
+        "f2_median": 1534.1,
+        "f3_median": 2445.3,
+        "num_voiced_frames": 146
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.3
+      },
+      "pitch": {
+        "max": 136.6,
+        "mean": 99.2,
+        "median": 97.4,
+        "min": 81.7,
+        "percentage_voiced": 0.402,
+        "range": 54.9,
+        "std_dev": 9.5
+      },
+      "timestamp": "2026-03-30T23:10:29.764505+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (97 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 40% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-happy-low.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-happy-low",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-happy-low",
+      "expected_stressor": "happy, normal intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "happy_low",
+      "source_name": "03-01-03-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "happy",
+        "male",
+        "pitch_variability",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.47,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-happy-low.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 423.5,
+        "f2_median": 1595.8,
+        "f3_median": 2555.7,
+        "num_voiced_frames": 119
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.6
+      },
+      "pitch": {
+        "max": 192.8,
+        "mean": 143.5,
+        "median": 142.2,
+        "min": 86.9,
+        "percentage_voiced": 0.35,
+        "range": 106.0,
+        "std_dev": 22.3
+      },
+      "timestamp": "2026-03-30T23:10:29.912996+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (142 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-happy-high.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-happy-high",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-happy-high",
+      "expected_stressor": "happy, high intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "happy_high",
+      "source_name": "03-01-03-02-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "happy",
+        "male",
+        "intensity_high",
+        "pitch_variability"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.67,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-happy-high.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 483.3,
+        "f2_median": 1596.6,
+        "f3_median": 2485.8,
+        "num_voiced_frames": 124
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.5
+      },
+      "pitch": {
+        "max": 596.0,
+        "mean": 225.3,
+        "median": 198.3,
+        "min": 137.6,
+        "percentage_voiced": 0.344,
+        "range": 458.4,
+        "std_dev": 85.8
+      },
+      "timestamp": "2026-03-30T23:10:30.054084+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (198 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-sad.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-sad",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-sad",
+      "expected_stressor": "sad, reduced energy",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "sad",
+      "source_name": "03-01-04-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "sad",
+        "male",
+        "prosody_low",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.84,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-sad.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 463.4,
+        "f2_median": 1531.5,
+        "f3_median": 2495.8,
+        "num_voiced_frames": 125
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.4
+      },
+      "pitch": {
+        "max": 159.2,
+        "mean": 123.3,
+        "median": 125.4,
+        "min": 82.6,
+        "percentage_voiced": 0.332,
+        "range": 76.6,
+        "std_dev": 16.5
+      },
+      "timestamp": "2026-03-30T23:10:30.179978+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (125 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-angry-low.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-angry-low",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-angry-low",
+      "expected_stressor": "angry, normal intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "angry_low",
+      "source_name": "03-01-05-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "angry",
+        "male",
+        "spectral_shift",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.87,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-angry-low.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 429.6,
+        "f2_median": 1718.0,
+        "f3_median": 2626.1,
+        "num_voiced_frames": 110
+      },
+      "harmonicity": {
+        "mean_hnr_db": 7.2
+      },
+      "pitch": {
+        "max": 265.0,
+        "mean": 163.5,
+        "median": 152.8,
+        "min": 115.0,
+        "percentage_voiced": 0.289,
+        "range": 150.0,
+        "std_dev": 40.6
+      },
+      "timestamp": "2026-03-30T23:10:30.346701+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (153 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 29% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-angry-high.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "feminine",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-angry-high",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-angry-high",
+      "expected_stressor": "angry, high intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "angry_high",
+      "source_name": "03-01-05-02-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "angry",
+        "male",
+        "intensity_high",
+        "stress_test"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.1,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-angry-high.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 718.5,
+        "f2_median": 1802.5,
+        "f3_median": 2795.3,
+        "num_voiced_frames": 153
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.3
+      },
+      "pitch": {
+        "max": 421.5,
+        "mean": 329.5,
+        "median": 338.7,
+        "min": 107.3,
+        "percentage_voiced": 0.38,
+        "range": 314.3,
+        "std_dev": 68.4
+      },
+      "timestamp": "2026-03-30T23:10:30.512889+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-fearful.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-fearful",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-fearful",
+      "expected_stressor": "fearful",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "fearful",
+      "source_name": "03-01-06-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "fearful",
+        "male",
+        "pitch_variability",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.67,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-fearful.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 459.2,
+        "f2_median": 1430.8,
+        "f3_median": 2467.2,
+        "num_voiced_frames": 121
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.5
+      },
+      "pitch": {
+        "max": 480.6,
+        "mean": 150.7,
+        "median": 140.6,
+        "min": 108.0,
+        "percentage_voiced": 0.336,
+        "range": 372.6,
+        "std_dev": 44.3
+      },
+      "timestamp": "2026-03-30T23:10:30.665818+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (141 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-disgust.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-disgust",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-disgust",
+      "expected_stressor": "disgust",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "disgust",
+      "source_name": "03-01-07-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "disgust",
+        "male",
+        "voice_quality_shift",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.87,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-disgust.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 400.7,
+        "f2_median": 1511.0,
+        "f3_median": 2556.9,
+        "num_voiced_frames": 115
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.4
+      },
+      "pitch": {
+        "max": 256.6,
+        "mean": 148.1,
+        "median": 130.2,
+        "min": 81.5,
+        "percentage_voiced": 0.303,
+        "range": 175.1,
+        "std_dev": 42.1
+      },
+      "timestamp": "2026-03-30T23:10:30.799615+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (130 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-surprise.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor01-surprise",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor01-surprise",
+      "expected_stressor": "surprise",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor01-statement1",
+      "relation_role": "surprise",
+      "source_name": "03-01-08-01-01-01-01.wav",
+      "speaker_id": "actor_01",
+      "tags": [
+        "surprised",
+        "male",
+        "pitch_jump",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.4,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor01-surprise.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 419.0,
+        "f2_median": 1587.8,
+        "f3_median": 2531.4,
+        "num_voiced_frames": 112
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.0
+      },
+      "pitch": {
+        "max": 219.6,
+        "mean": 150.0,
+        "median": 138.9,
+        "min": 104.0,
+        "percentage_voiced": 0.336,
+        "range": 115.6,
+        "std_dev": 35.5
+      },
+      "timestamp": "2026-03-30T23:10:30.906958+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_01",
+    "summary": "Your pitch (139 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-neutral.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor02-neutral",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor02-neutral",
+      "expected_stressor": "neutral control",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor02-statement1",
+      "relation_role": "neutral",
+      "source_name": "03-01-01-01-01-01-02.wav",
+      "speaker_id": "actor_02",
+      "tags": [
+        "neutral",
+        "female",
+        "validated",
+        "48khz",
+        "prosody_control"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.64,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-neutral.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 574.9,
+        "f2_median": 1709.2,
+        "f3_median": 2857.9,
+        "num_voiced_frames": 105
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.1
+      },
+      "pitch": {
+        "max": 385.0,
+        "mean": 242.7,
+        "median": 214.3,
+        "min": 172.4,
+        "percentage_voiced": 0.295,
+        "range": 212.6,
+        "std_dev": 60.1
+      },
+      "timestamp": "2026-03-30T23:10:31.049301+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_02",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-calm-low.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor02-calm-low",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor02-calm-low",
+      "expected_stressor": "calm, low variance",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor02-statement1",
+      "relation_role": "calm_low",
+      "source_name": "03-01-02-01-01-01-02.wav",
+      "speaker_id": "actor_02",
+      "tags": [
+        "calm",
+        "female",
+        "validated",
+        "prosody_low"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.84,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-calm-low.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 546.6,
+        "f2_median": 1686.9,
+        "f3_median": 2938.2,
+        "num_voiced_frames": 141
+      },
+      "harmonicity": {
+        "mean_hnr_db": 14.3
+      },
+      "pitch": {
+        "max": 520.9,
+        "mean": 219.3,
+        "median": 233.9,
+        "min": 85.7,
+        "percentage_voiced": 0.375,
+        "range": 435.2,
+        "std_dev": 74.1
+      },
+      "timestamp": "2026-03-30T23:10:31.218796+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_02",
+    "summary": "Your pitch (234 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-happy-low.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor02-happy-low",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor02-happy-low",
+      "expected_stressor": "happy, normal intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor02-statement1",
+      "relation_role": "happy_low",
+      "source_name": "03-01-03-01-01-01-02.wav",
+      "speaker_id": "actor_02",
+      "tags": [
+        "happy",
+        "female",
+        "pitch_variability",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.6,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-happy-low.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 570.9,
+        "f2_median": 1661.6,
+        "f3_median": 2872.4,
+        "num_voiced_frames": 123
+      },
+      "harmonicity": {
+        "mean_hnr_db": 13.2
+      },
+      "pitch": {
+        "max": 391.6,
+        "mean": 245.8,
+        "median": 240.1,
+        "min": 110.9,
+        "percentage_voiced": 0.348,
+        "range": 280.8,
+        "std_dev": 64.0
+      },
+      "timestamp": "2026-03-30T23:10:31.351042+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_02",
+    "summary": "Your pitch (240 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-sad.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "androgynous"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor02-sad",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor02-sad",
+      "expected_stressor": "sad, reduced energy",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor02-statement1",
+      "relation_role": "sad",
+      "source_name": "03-01-04-01-01-01-02.wav",
+      "speaker_id": "actor_02",
+      "tags": [
+        "sad",
+        "female",
+        "prosody_low",
+        "validated"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.84,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-sad.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 519.0,
+        "f2_median": 1673.7,
+        "f3_median": 2699.9,
+        "num_voiced_frames": 142
+      },
+      "harmonicity": {
+        "mean_hnr_db": 14.9
+      },
+      "pitch": {
+        "max": 320.1,
+        "mean": 230.3,
+        "median": 214.9,
+        "min": 195.6,
+        "percentage_voiced": 0.378,
+        "range": 124.6,
+        "std_dev": 30.9
+      },
+      "timestamp": "2026-03-30T23:10:31.489602+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_02",
+    "summary": "Your pitch (215 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-angry-high.wav",
+    "bucket": "validated_emotion",
+    "classifications": {
+      "f1": "feminine",
+      "f2": "androgynous",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "ravdess",
+    "entry_id": "ravdess-actor02-angry-high",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "ravdess_speech",
+      "bucket": "validated_emotion",
+      "dataset": "ravdess",
+      "entry_id": "ravdess-actor02-angry-high",
+      "expected_stressor": "angry, high intensity",
+      "language": "en",
+      "license_note": "RAVDESS",
+      "relation_group": "ravdess-actor02-statement1",
+      "relation_role": "angry_high",
+      "source_name": "03-01-05-02-01-01-02.wav",
+      "speaker_id": "actor_02",
+      "tags": [
+        "angry",
+        "female",
+        "intensity_high",
+        "stress_test"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.9,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/ravdess/ravdess-actor02-angry-high.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 603.7,
+        "f2_median": 1591.8,
+        "f3_median": 2960.2,
+        "num_voiced_frames": 129
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.0
+      },
+      "pitch": {
+        "max": 465.0,
+        "mean": 333.6,
+        "median": 352.5,
+        "min": 163.1,
+        "percentage_voiced": 0.337,
+        "range": 301.9,
+        "std_dev": 82.6
+      },
+      "timestamp": "2026-03-30T23:10:31.648270+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "actor_02",
+    "summary": "Your pitch (352 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-neutral-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-bea-neutral-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_bea_neutral",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-bea-neutral-0001",
+      "expected_stressor": "neutral female baseline",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-bea-emotion",
+      "relation_role": "neutral",
+      "source_name": "neutral_1-22_0001.wav",
+      "speaker_id": "bea",
+      "tags": [
+        "neutral",
+        "female",
+        "english",
+        "emotion_set",
+        "single_speaker"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.15,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-neutral-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 578.0,
+        "f2_median": 1563.7,
+        "f3_median": 2874.2,
+        "num_voiced_frames": 160
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.7
+      },
+      "pitch": {
+        "max": 345.2,
+        "mean": 196.4,
+        "median": 188.4,
+        "min": 131.9,
+        "percentage_voiced": 0.393,
+        "range": 213.3,
+        "std_dev": 44.0
+      },
+      "timestamp": "2026-03-30T23:10:31.848079+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bea",
+    "summary": "Your pitch (188 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 39% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-amused-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-bea-amused-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_bea_amused",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-bea-amused-0001",
+      "expected_stressor": "amusement, higher pitch movement",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-bea-emotion",
+      "relation_role": "amused",
+      "source_name": "amused_1-15_0001.wav",
+      "speaker_id": "bea",
+      "tags": [
+        "amused",
+        "female",
+        "pitch_variability",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.38,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-amused-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 596.7,
+        "f2_median": 1640.9,
+        "f3_median": 3005.8,
+        "num_voiced_frames": 243
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.1
+      },
+      "pitch": {
+        "max": 571.6,
+        "mean": 299.9,
+        "median": 291.4,
+        "min": 173.9,
+        "percentage_voiced": 0.564,
+        "range": 397.7,
+        "std_dev": 59.3
+      },
+      "timestamp": "2026-03-30T23:10:32.058101+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bea",
+    "summary": "Your pitch (291 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-anger-0011.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "feminine",
+      "f2": "feminine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-bea-anger-0011",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_bea_anger",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-bea-anger-0011",
+      "expected_stressor": "anger, spectral/energy shift",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-bea-emotion",
+      "relation_role": "anger",
+      "source_name": "anger_1-28_0011.wav",
+      "speaker_id": "bea",
+      "tags": [
+        "anger",
+        "female",
+        "energy_shift",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.53,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-bea-anger-0011.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 689.2,
+        "f2_median": 1771.8,
+        "f3_median": 2685.0,
+        "num_voiced_frames": 241
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.5
+      },
+      "pitch": {
+        "max": 415.8,
+        "mean": 262.9,
+        "median": 251.4,
+        "min": 174.4,
+        "percentage_voiced": 0.542,
+        "range": 241.5,
+        "std_dev": 51.0
+      },
+      "timestamp": "2026-03-30T23:10:32.324865+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "bea",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-neutral-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-jenie-neutral-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_jenie_neutral",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-jenie-neutral-0001",
+      "expected_stressor": "neutral female baseline",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-jenie-emotion",
+      "relation_role": "neutral",
+      "source_name": "neutral_1-22_0001.wav",
+      "speaker_id": "jenie",
+      "tags": [
+        "neutral",
+        "female",
+        "english",
+        "emotion_set",
+        "single_speaker"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.13,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-neutral-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 553.7,
+        "f2_median": 1718.9,
+        "f3_median": 3023.4,
+        "num_voiced_frames": 191
+      },
+      "harmonicity": {
+        "mean_hnr_db": 14.1
+      },
+      "pitch": {
+        "max": 286.7,
+        "mean": 189.7,
+        "median": 198.7,
+        "min": 79.3,
+        "percentage_voiced": 0.377,
+        "range": 207.4,
+        "std_dev": 42.3
+      },
+      "timestamp": "2026-03-30T23:10:32.455536+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "jenie",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-amused-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-jenie-amused-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_jenie_amused",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-jenie-amused-0001",
+      "expected_stressor": "amusement, higher pitch movement",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-jenie-emotion",
+      "relation_role": "amused",
+      "source_name": "amused_1-15_0001.wav",
+      "speaker_id": "jenie",
+      "tags": [
+        "amused",
+        "female",
+        "pitch_variability",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.2,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-amused-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 532.2,
+        "f2_median": 1809.1,
+        "f3_median": 2839.5,
+        "num_voiced_frames": 251
+      },
+      "harmonicity": {
+        "mean_hnr_db": 14.2
+      },
+      "pitch": {
+        "max": 579.7,
+        "mean": 314.5,
+        "median": 305.6,
+        "min": 115.3,
+        "percentage_voiced": 0.608,
+        "range": 464.5,
+        "std_dev": 61.7
+      },
+      "timestamp": "2026-03-30T23:10:32.562276+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "jenie",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-anger-0011.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "feminine",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-jenie-anger-0011",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_jenie_anger",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-jenie-anger-0011",
+      "expected_stressor": "anger, spectral/energy shift",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-jenie-emotion",
+      "relation_role": "anger",
+      "source_name": "anger_1-28_0011.wav",
+      "speaker_id": "jenie",
+      "tags": [
+        "anger",
+        "female",
+        "energy_shift",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.56,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-jenie-anger-0011.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 703.7,
+        "f2_median": 1839.1,
+        "f3_median": 2831.7,
+        "num_voiced_frames": 315
+      },
+      "harmonicity": {
+        "mean_hnr_db": 13.1
+      },
+      "pitch": {
+        "max": 597.3,
+        "mean": 336.5,
+        "median": 338.2,
+        "min": 217.3,
+        "percentage_voiced": 0.575,
+        "range": 379.9,
+        "std_dev": 55.2
+      },
+      "timestamp": "2026-03-30T23:10:32.682642+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "jenie",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-neutral-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-sam-neutral-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_sam_neutral",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-sam-neutral-0001",
+      "expected_stressor": "neutral male baseline",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-sam-emotion",
+      "relation_role": "neutral",
+      "source_name": "neutral_1-22_0001.wav",
+      "speaker_id": "sam",
+      "tags": [
+        "neutral",
+        "male",
+        "english",
+        "emotion_set",
+        "single_speaker"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.38,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-neutral-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 455.6,
+        "f2_median": 1540.7,
+        "f3_median": 2733.0,
+        "num_voiced_frames": 174
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.0
+      },
+      "pitch": {
+        "max": 534.0,
+        "mean": 127.4,
+        "median": 116.7,
+        "min": 89.1,
+        "percentage_voiced": 0.328,
+        "range": 444.9,
+        "std_dev": 68.0
+      },
+      "timestamp": "2026-03-30T23:10:32.811558+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "sam",
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-amused-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-sam-amused-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_sam_amused",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-sam-amused-0001",
+      "expected_stressor": "amusement, higher pitch movement",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-sam-emotion",
+      "relation_role": "amused",
+      "source_name": "amused_1-15_0001.wav",
+      "speaker_id": "sam",
+      "tags": [
+        "amused",
+        "male",
+        "pitch_variability",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 6.11,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-amused-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 445.9,
+        "f2_median": 1608.3,
+        "f3_median": 2709.5,
+        "num_voiced_frames": 218
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.7
+      },
+      "pitch": {
+        "max": 592.2,
+        "mean": 178.3,
+        "median": 153.4,
+        "min": 102.9,
+        "percentage_voiced": 0.361,
+        "range": 489.3,
+        "std_dev": 95.4
+      },
+      "timestamp": "2026-03-30T23:10:32.973651+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "sam",
+    "summary": "Your pitch (153 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 36% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-anger-0011.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "androgynous",
+      "pitch_variability": "androgynous"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-sam-anger-0011",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_sam_anger",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-sam-anger-0011",
+      "expected_stressor": "anger, spectral/energy shift",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-sam-emotion",
+      "relation_role": "anger",
+      "source_name": "anger_1-28_0011.wav",
+      "speaker_id": "sam",
+      "tags": [
+        "anger",
+        "male",
+        "energy_shift",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.31,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-sam-anger-0011.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 568.4,
+        "f2_median": 1672.6,
+        "f3_median": 2831.2,
+        "num_voiced_frames": 265
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.5
+      },
+      "pitch": {
+        "max": 226.8,
+        "mean": 177.3,
+        "median": 176.8,
+        "min": 99.7,
+        "percentage_voiced": 0.625,
+        "range": 127.1,
+        "std_dev": 29.6
+      },
+      "timestamp": "2026-03-30T23:10:33.076668+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "sam",
+    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-neutral-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "androgynous"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-josh-neutral-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_josh_neutral",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-josh-neutral-0001",
+      "expected_stressor": "neutral male baseline",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-josh-repeatability",
+      "relation_role": "neutral",
+      "source_name": "neutral_1-22_0001.wav",
+      "speaker_id": "josh",
+      "tags": [
+        "neutral",
+        "male",
+        "english",
+        "emotion_set",
+        "single_speaker"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.66,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-neutral-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 530.2,
+        "f2_median": 1463.0,
+        "f3_median": 2478.3,
+        "num_voiced_frames": 134
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.7
+      },
+      "pitch": {
+        "max": 195.2,
+        "mean": 126.4,
+        "median": 117.7,
+        "min": 91.6,
+        "percentage_voiced": 0.374,
+        "range": 103.7,
+        "std_dev": 30.5
+      },
+      "timestamp": "2026-03-30T23:10:33.176042+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "josh",
+    "summary": "Your pitch (118 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 37% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-amused-0001.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-josh-amused-0001",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_josh_amused",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-josh-amused-0001",
+      "expected_stressor": "amusement, higher pitch movement",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-josh-repeatability",
+      "relation_role": "amused",
+      "source_name": "amused_1-15_0001.wav",
+      "speaker_id": "josh",
+      "tags": [
+        "amused",
+        "male",
+        "pitch_variability",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.72,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-amused-0001.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 513.7,
+        "f2_median": 1578.3,
+        "f3_median": 2540.6,
+        "num_voiced_frames": 138
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.0
+      },
+      "pitch": {
+        "max": 523.8,
+        "mean": 123.8,
+        "median": 115.3,
+        "min": 87.7,
+        "percentage_voiced": 0.297,
+        "range": 436.0,
+        "std_dev": 51.0
+      },
+      "timestamp": "2026-03-30T23:10:33.295566+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "josh",
+    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-neutral-0010.wav",
+    "bucket": "secondary_emotion",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "androgynous"
+    },
+    "dataset": "emov_db",
+    "entry_id": "emov-josh-neutral-0010",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "emov_josh_neutral",
+      "bucket": "secondary_emotion",
+      "dataset": "emov_db",
+      "entry_id": "emov-josh-neutral-0010",
+      "expected_stressor": "within-speaker stability",
+      "language": "en",
+      "license_note": "EmoV-DB",
+      "relation_group": "emov-josh-repeatability",
+      "relation_role": "repeatability",
+      "source_name": "neutral_1-22_0010.wav",
+      "speaker_id": "josh",
+      "tags": [
+        "repeatability",
+        "male",
+        "neutral",
+        "english"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.04,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/emov_db/emov-josh-neutral-0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 527.0,
+        "f2_median": 1739.7,
+        "f3_median": 2480.8,
+        "num_voiced_frames": 163
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.8
+      },
+      "pitch": {
+        "max": 183.5,
+        "mean": 120.4,
+        "median": 113.9,
+        "min": 82.3,
+        "percentage_voiced": 0.549,
+        "range": 101.2,
+        "std_dev": 27.0
+      },
+      "timestamp": "2026-03-30T23:10:33.374210+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "josh",
+    "summary": "Your pitch (114 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-4dd341.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-4dd341",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-4dd341",
+      "expected_stressor": "German neutral baseline",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "baseline",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---4dd341b09aab8c4dd56191ea672ec3e9.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "single_speaker"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 4.45,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-4dd341.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 375.4,
+        "f2_median": 1471.4,
+        "f3_median": 2448.5,
+        "num_voiced_frames": 257
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.3
+      },
+      "pitch": {
+        "max": 597.3,
+        "mean": 142.1,
+        "median": 124.2,
+        "min": 89.1,
+        "percentage_voiced": 0.588,
+        "range": 508.3,
+        "std_dev": 73.7
+      },
+      "timestamp": "2026-03-30T23:10:33.473557+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (124 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-26e059.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-26e059",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-26e059",
+      "expected_stressor": "short neutral utterance",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "short",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---26e059bfd358d5564c0e645f7bd4eed3.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "short_utterance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 2.75,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-26e059.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 414.5,
+        "f2_median": 1524.3,
+        "f3_median": 2420.7,
+        "num_voiced_frames": 114
+      },
+      "harmonicity": {
+        "mean_hnr_db": 8.8
+      },
+      "pitch": {
+        "max": 580.1,
+        "mean": 130.8,
+        "median": 117.0,
+        "min": 85.5,
+        "percentage_voiced": 0.427,
+        "range": 494.6,
+        "std_dev": 65.2
+      },
+      "timestamp": "2026-03-30T23:10:33.543991+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 43% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-d3d6f7.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-d3d6f7",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-d3d6f7",
+      "expected_stressor": "short expressive text, neutral delivery",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "short_variant",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---d3d6f748f550995145909bb42cf0537e.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "text_variation"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 2.71,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-d3d6f7.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 337.9,
+        "f2_median": 1630.1,
+        "f3_median": 2504.7,
+        "num_voiced_frames": 173
+      },
+      "harmonicity": {
+        "mean_hnr_db": 11.7
+      },
+      "pitch": {
+        "max": 480.9,
+        "mean": 130.8,
+        "median": 119.6,
+        "min": 76.1,
+        "percentage_voiced": 0.655,
+        "range": 404.8,
+        "std_dev": 46.6
+      },
+      "timestamp": "2026-03-30T23:10:33.618020+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-805dcc.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-805dcc",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-805dcc",
+      "expected_stressor": "very short neutral utterance",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "very_short",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---805dcc3556dc7a0f95d135cfc5e13bd8.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "very_short"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.29,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-805dcc.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 465.3,
+        "f2_median": 1344.4,
+        "f3_median": 2550.3,
+        "num_voiced_frames": 77
+      },
+      "harmonicity": {
+        "mean_hnr_db": 9.8
+      },
+      "pitch": {
+        "max": 144.5,
+        "mean": 115.2,
+        "median": 117.3,
+        "min": 94.8,
+        "percentage_voiced": 0.631,
+        "range": 49.7,
+        "std_dev": 14.1
+      },
+      "timestamp": "2026-03-30T23:10:33.665816+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-6583be.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-6583be",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-6583be",
+      "expected_stressor": "medium-length neutral",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "medium",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---6583be5fde33021f6503d4fc646fa417.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "medium_length"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 2.92,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-6583be.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 341.9,
+        "f2_median": 1588.3,
+        "f3_median": 2445.7,
+        "num_voiced_frames": 161
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.4
+      },
+      "pitch": {
+        "max": 580.8,
+        "mean": 161.1,
+        "median": 128.8,
+        "min": 85.4,
+        "percentage_voiced": 0.567,
+        "range": 495.4,
+        "std_dev": 106.1
+      },
+      "timestamp": "2026-03-30T23:10:33.747932+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-ce775b.wav",
+    "bucket": "language_robustness",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "thorsten_voice",
+    "entry_id": "thorsten-ce775b",
+    "insight_count": 6,
+    "metadata": {
+      "archive_key": "thorsten_2021_02",
+      "bucket": "language_robustness",
+      "dataset": "thorsten_voice",
+      "entry_id": "thorsten-ce775b",
+      "expected_stressor": "longer neutral sentence",
+      "language": "de",
+      "license_note": "Thorsten-Voice",
+      "relation_group": "thorsten-neutral-length",
+      "relation_role": "long",
+      "source_name": "4aeeae88-0777-2c8c-5c93-2e844a462e49---ce775bb6e9bb3ed46fa8698e00c23be2.wav",
+      "speaker_id": "thorsten_mueller",
+      "tags": [
+        "neutral",
+        "male",
+        "german",
+        "longer_utterance"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.82,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/normalized/public_seed/thorsten_voice/thorsten-ce775b.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 347.4,
+        "f2_median": 1704.0,
+        "f3_median": 2636.6,
+        "num_voiced_frames": 195
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.7
+      },
+      "pitch": {
+        "max": 588.6,
+        "mean": 149.1,
+        "median": 122.2,
+        "min": 87.8,
+        "percentage_voiced": 0.52,
+        "range": 500.8,
+        "std_dev": 84.8
+      },
+      "timestamp": "2026-03-30T23:10:33.862443+00:00"
+    },
+    "source_kind": "public",
+    "speaker_id": "thorsten_mueller",
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-mp3-cmu-slt-a0001.mp3",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-mp3-cmu-slt-a0001",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-slt-a0001",
+      "control_id": "control-mp3-cmu-slt-a0001",
+      "description": "Lossy MP3 transcode compatibility check.",
+      "format": "mp3",
+      "output_name": "control-mp3-cmu-slt-a0001.mp3"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.38,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-mp3-cmu-slt-a0001.mp3",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 596.0,
+        "f2_median": 1754.7,
+        "f3_median": 3107.1,
+        "num_voiced_frames": 209
+      },
+      "harmonicity": {
+        "mean_hnr_db": 16.1
+      },
+      "pitch": {
+        "max": 307.1,
+        "mean": 198.6,
+        "median": 189.6,
+        "min": 153.3,
+        "percentage_voiced": 0.631,
+        "range": 153.9,
+        "std_dev": 24.5
+      },
+      "timestamp": "2026-03-30T23:10:34.386527+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-slt-a0001",
+    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-stereo-cmu-bdl-a0010.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-stereo-cmu-bdl-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-bdl-a0010",
+      "control_id": "control-stereo-cmu-bdl-a0010",
+      "description": "Stereo input compatibility check.",
+      "format": "wav",
+      "output_name": "control-stereo-cmu-bdl-a0010.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.33,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-stereo-cmu-bdl-a0010.wav",
+        "num_channels": 2,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 461.2,
+        "f2_median": 1796.6,
+        "f3_median": 2810.7,
+        "num_voiced_frames": 228
+      },
+      "harmonicity": {
+        "mean_hnr_db": 12.0
+      },
+      "pitch": {
+        "max": 556.3,
+        "mean": 128.7,
+        "median": 122.0,
+        "min": 89.2,
+        "percentage_voiced": 0.702,
+        "range": 467.0,
+        "std_dev": 45.9
+      },
+      "timestamp": "2026-03-30T23:10:34.489674+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-bdl-a0010",
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-low-sr-cmu-clb-a0010.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "androgynous",
+      "pitch": "feminine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-low-sr-cmu-clb-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-clb-a0010",
+      "control_id": "control-low-sr-cmu-clb-a0010",
+      "description": "Telephone-quality 8 kHz input.",
+      "format": "wav",
+      "output_name": "control-low-sr-cmu-clb-a0010.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.73,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-low-sr-cmu-clb-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 8000
+      },
+      "formants": {
+        "f1_median": 302.9,
+        "f2_median": 1072.8,
+        "f3_median": 2146.1,
+        "num_voiced_frames": 274
+      },
+      "harmonicity": {
+        "mean_hnr_db": 23.2
+      },
+      "pitch": {
+        "max": 231.8,
+        "mean": 185.5,
+        "median": 185.5,
+        "min": 82.1,
+        "percentage_voiced": 0.751,
+        "range": 149.7,
+        "std_dev": 23.1
+      },
+      "timestamp": "2026-03-30T23:10:34.526631+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-clb-a0010",
+    "summary": "Your pitch (186 Hz) is in the feminine range, but your resonance is still reading masculine. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-noise-cmu-rms-a0010.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "feminine",
+      "f3": "androgynous",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-noise-cmu-rms-a0010",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-rms-a0010",
+      "control_id": "control-noise-cmu-rms-a0010",
+      "description": "Mild deterministic background noise.",
+      "format": "wav",
+      "output_name": "control-noise-cmu-rms-a0010.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.22,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-noise-cmu-rms-a0010.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 449.5,
+        "f2_median": 1791.5,
+        "f3_median": 2700.3,
+        "num_voiced_frames": 220
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.4
+      },
+      "pitch": {
+        "max": 579.3,
+        "mean": 106.6,
+        "median": 99.2,
+        "min": 75.2,
+        "percentage_voiced": 0.701,
+        "range": 504.1,
+        "std_dev": 47.9
+      },
+      "timestamp": "2026-03-30T23:10:34.659067+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-rms-a0010",
+    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-clipped-ravdess-actor01-neutral.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "androgynous",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-clipped-ravdess-actor01-neutral",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "ravdess-actor01-neutral",
+      "control_id": "control-clipped-ravdess-actor01-neutral",
+      "description": "Mild clipping stress test.",
+      "format": "wav",
+      "output_name": "control-clipped-ravdess-actor01-neutral.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.3,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-clipped-ravdess-actor01-neutral.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 466.4,
+        "f2_median": 1541.1,
+        "f3_median": 2515.4,
+        "num_voiced_frames": 101
+      },
+      "harmonicity": {
+        "mean_hnr_db": 7.6
+      },
+      "pitch": {
+        "max": 157.5,
+        "mean": 111.9,
+        "median": 108.6,
+        "min": 80.5,
+        "percentage_voiced": 0.313,
+        "range": 77.0,
+        "std_dev": 17.7
+      },
+      "timestamp": "2026-03-30T23:10:34.800417+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "ravdess-actor01-neutral",
+    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-short-cmu-slt-a0030.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "androgynous",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "androgynous",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-short-cmu-slt-a0030",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-slt-a0030",
+      "control_id": "control-short-cmu-slt-a0030",
+      "description": "Short-but-valid clip trimmed to 1.5 seconds.",
+      "format": "wav",
+      "output_name": "control-short-cmu-slt-a0030.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 1.48,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-short-cmu-slt-a0030.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 551.2,
+        "f2_median": 1993.0,
+        "f3_median": 3068.1,
+        "num_voiced_frames": 84
+      },
+      "harmonicity": {
+        "mean_hnr_db": 19.3
+      },
+      "pitch": {
+        "max": 228.5,
+        "mean": 186.7,
+        "median": 179.6,
+        "min": 160.3,
+        "percentage_voiced": 0.6,
+        "range": 68.2,
+        "std_dev": 13.2
+      },
+      "timestamp": "2026-03-30T23:10:34.845633+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-slt-a0030",
+    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-boundary-cmu-bdl-a0001-165hz.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "feminine",
+      "f2": "feminine",
+      "f3": "feminine",
+      "hnr": "masculine",
+      "pitch": "androgynous",
+      "pitch_variability": "feminine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-boundary-cmu-bdl-a0001-165hz",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-bdl-a0001",
+      "control_id": "control-boundary-cmu-bdl-a0001-165hz",
+      "description": "Pitch-shifted toward the androgynous range.",
+      "format": "wav",
+      "output_name": "control-boundary-cmu-bdl-a0001-165hz.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.23,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-boundary-cmu-bdl-a0001-165hz.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 640.4,
+        "f2_median": 1906.7,
+        "f3_median": 3595.2,
+        "num_voiced_frames": 190
+      },
+      "harmonicity": {
+        "mean_hnr_db": 10.2
+      },
+      "pitch": {
+        "max": 526.2,
+        "mean": 173.4,
+        "median": 175.8,
+        "min": 86.8,
+        "percentage_voiced": 0.603,
+        "range": 439.5,
+        "std_dev": 47.4
+      },
+      "timestamp": "2026-03-30T23:10:34.940890+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-bdl-a0001",
+    "summary": "Your pitch (176 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  },
+  {
+    "analysis_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-boundary-cmu-slt-a0001-170hz.wav",
+    "bucket": "edge_controls",
+    "classifications": {
+      "f1": "masculine",
+      "f2": "masculine",
+      "f3": "masculine",
+      "hnr": "masculine",
+      "pitch": "masculine",
+      "pitch_variability": "masculine"
+    },
+    "dataset": "derived_controls",
+    "entry_id": "control-boundary-cmu-slt-a0001-170hz",
+    "insight_count": 6,
+    "metadata": {
+      "base_entry_id": "cmu-slt-a0001",
+      "control_id": "control-boundary-cmu-slt-a0001-170hz",
+      "description": "Pitch-shifted downward toward the androgynous range.",
+      "format": "wav",
+      "output_name": "control-boundary-cmu-slt-a0001-170hz.wav"
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 3.37,
+        "file_path": "~/repos/vocal-analyzer/benchmarks/.cache/corpus/public_seed/derived/control-boundary-cmu-slt-a0001-170hz.wav",
+        "num_channels": 1,
+        "sample_rate": 44100
+      },
+      "formants": {
+        "f1_median": 475.2,
+        "f2_median": 1479.8,
+        "f3_median": 2650.1,
+        "num_voiced_frames": 202
+      },
+      "harmonicity": {
+        "mean_hnr_db": 15.9
+      },
+      "pitch": {
+        "max": 250.6,
+        "mean": 161.7,
+        "median": 154.2,
+        "min": 123.7,
+        "percentage_voiced": 0.614,
+        "range": 126.9,
+        "std_dev": 20.9
+      },
+      "timestamp": "2026-03-30T23:10:35.028075+00:00"
+    },
+    "source_kind": "derived",
+    "speaker_id": "cmu-slt-a0001",
+    "summary": "Your pitch (154 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+  }
+]
