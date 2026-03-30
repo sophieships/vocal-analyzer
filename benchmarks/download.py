@@ -23,6 +23,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "tar.bz2": ".tar.bz2",
         "tar.gz": ".tar.gz",
         "zip": ".zip",
+        "hf_rows": ".json",
     }[spec.format]
 
 
@@ -50,6 +51,8 @@ def _verify_archive(spec: ArchiveSpec, path: Path) -> None:
 
 def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     """Download one archive and verify its digest when pinned."""
+    if spec.format == "hf_rows":
+        raise ValueError("rows-backed sources do not materialize a local archive file")
     ensure_layout()
     destination = archive_path(spec)
     if destination.exists() and not force:
@@ -197,6 +200,68 @@ def _member_name_matches(actual_name: str, expected_name: str) -> bool:
     return False
 
 
+def _fetch_json(url: str) -> dict[str, object]:
+    request = urllib.request.Request(url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)
+
+
+def _copy_hf_rows_entries(
+    spec: ArchiveSpec,
+    manifest: SuiteManifest,
+    entries: list[CorpusEntry],
+    *,
+    batch_size: int = 100,
+) -> dict[str, str]:
+    remaining = {
+        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
+        for entry in entries
+    }
+    resolved: dict[str, str] = {}
+    offset = 0
+    while remaining:
+        payload = _fetch_json(f"{spec.url}&offset={offset}&length={batch_size}")
+        rows = payload.get("rows", [])
+        if not rows:
+            break
+        for item in rows:
+            row = item.get("row", {})
+            row_id = row.get("id")
+            if not isinstance(row_id, str):
+                continue
+            matches = [
+                entry_id
+                for entry_id, (entry, _) in remaining.items()
+                if _member_name_matches(f"{row_id}.wav", entry.source_name)
+            ]
+            if not matches:
+                continue
+
+            audio = row.get("audio", [])
+            if not audio:
+                continue
+            audio_src = audio[0].get("src")
+            if not isinstance(audio_src, str):
+                continue
+
+            request = urllib.request.Request(
+                audio_src,
+                headers={"User-Agent": "vocal-analyzer-benchmarks"},
+            )
+            for entry_id in matches:
+                entry, destination = remaining.pop(entry_id)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with urllib.request.urlopen(request) as response, destination.open("wb") as target:
+                    shutil.copyfileobj(response, target)
+                resolved[entry.entry_id] = str(destination)
+        offset += len(rows)
+
+    if remaining:
+        missing = ", ".join(entry.source_name for entry, _ in remaining.values())
+        raise FileNotFoundError(f"Could not find {missing} via rows endpoint {spec.key}")
+    return resolved
+
+
 def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: bool = False) -> Path:
     """Download the source archive and extract the requested raw file."""
     raw_path = _raw_entry_path(manifest, entry)
@@ -204,12 +269,16 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
         return raw_path
 
     spec = manifest.archive(entry.archive_key)
-    archive_file = download_archive(spec, force=force)
-    if spec.format == "zip":
+    if spec.format == "hf_rows":
+        _copy_hf_rows_entries(spec, manifest, [entry])
+    elif spec.format == "zip":
+        archive_file = download_archive(spec, force=force)
         _copy_zip_member(archive_file, entry, raw_path)
     elif spec.format == "tar.gz":
+        archive_file = download_archive(spec, force=force)
         _copy_tar_member(archive_file, entry, raw_path, "r:gz")
     elif spec.format == "tar.bz2":
+        archive_file = download_archive(spec, force=force)
         _copy_tar_member(archive_file, entry, raw_path, "r:bz2")
     else:
         raise ValueError(f"Unsupported archive format: {spec.format}")
@@ -236,6 +305,9 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
             continue
 
         spec = manifest.archive(archive_key)
+        if spec.format == "hf_rows":
+            resolved.update(_copy_hf_rows_entries(spec, manifest, pending))
+            continue
         retry_with_redownload = not force
         download_force = force
         while True:
@@ -263,6 +335,8 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
     """Return computed archive digests for the downloaded archives."""
     rows: list[dict[str, str]] = []
     for spec in manifest.archives.values():
+        if spec.format == "hf_rows":
+            continue
         path = archive_path(spec)
         if not path.exists():
             continue

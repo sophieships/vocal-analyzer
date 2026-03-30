@@ -92,9 +92,14 @@ ARCHIVES: dict[str, ArchiveSpec] = {
     ),
     "thorsten_2021_02": ArchiveSpec(
         key="thorsten_2021_02",
-        url="https://zenodo.org/api/records/5525342/files/thorsten-neutral_v03.tgz/content",
-        format="tar.gz",
-        note="Thorsten-Voice 2021.02 neutral archive (22.05 kHz release).",
+        url=(
+            "https://datasets-server.huggingface.co/rows"
+            "?dataset=Thorsten-Voice%2FTV-44kHz-Full"
+            "&config=TV-2021.02-Neutral"
+            "&split=train"
+        ),
+        format="hf_rows",
+        note="Thorsten-Voice 2021.02 neutral rows endpoint for exact 44.1 kHz clips.",
     ),
 }
 
