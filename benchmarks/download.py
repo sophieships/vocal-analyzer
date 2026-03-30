@@ -81,6 +81,39 @@ def _copy_zip_member(archive_file: Path, entry: CorpusEntry, destination: Path) 
     raise FileNotFoundError(f"Could not find {entry.source_name} inside {archive_file.name}")
 
 
+def _copy_zip_members(
+    archive_file: Path,
+    manifest: SuiteManifest,
+    entries: list[CorpusEntry],
+) -> dict[str, str]:
+    remaining = {
+        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
+        for entry in entries
+    }
+    resolved: dict[str, str] = {}
+    with zipfile.ZipFile(archive_file) as archive:
+        for member_name in archive.namelist():
+            basename = Path(member_name).name
+            matches = [
+                entry_id
+                for entry_id, (entry, _) in remaining.items()
+                if _member_name_matches(basename, entry.source_name)
+            ]
+            for entry_id in matches:
+                entry, destination = remaining.pop(entry_id)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member_name) as source, destination.open("wb") as target:
+                    shutil.copyfileobj(source, target)
+                resolved[entry.entry_id] = str(destination)
+            if not remaining:
+                break
+
+    if remaining:
+        missing = ", ".join(entry.source_name for entry, _ in remaining.values())
+        raise FileNotFoundError(f"Could not find {missing} inside {archive_file.name}")
+    return resolved
+
+
 def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, mode: str) -> None:
     with tarfile.open(archive_file, mode) as archive:
         for member in archive.getmembers():
@@ -97,6 +130,50 @@ def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, 
                 shutil.copyfileobj(extracted, target)
             return
     raise FileNotFoundError(f"Could not find {entry.source_name} inside {archive_file.name}")
+
+
+def _copy_tar_members(
+    archive_file: Path,
+    manifest: SuiteManifest,
+    entries: list[CorpusEntry],
+    mode: str,
+) -> dict[str, str]:
+    remaining = {
+        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
+        for entry in entries
+    }
+    resolved: dict[str, str] = {}
+    with tarfile.open(archive_file, mode) as archive:
+        for member in archive:
+            if not member.isfile():
+                continue
+            basename = Path(member.name).name
+            matches = [
+                entry_id
+                for entry_id, (entry, _) in remaining.items()
+                if _member_name_matches(basename, entry.source_name)
+            ]
+            if not matches:
+                continue
+
+            for entry_id in matches:
+                entry, destination = remaining.pop(entry_id)
+                extracted = archive.extractfile(member)
+                if extracted is None:
+                    raise FileNotFoundError(
+                        f"Could not extract {entry.source_name} from {archive_file.name}"
+                    )
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with extracted, destination.open("wb") as target:
+                    shutil.copyfileobj(extracted, target)
+                resolved[entry.entry_id] = str(destination)
+            if not remaining:
+                break
+
+    if remaining:
+        missing = ", ".join(entry.source_name for entry, _ in remaining.values())
+        raise FileNotFoundError(f"Could not find {missing} inside {archive_file.name}")
+    return resolved
 
 
 def _member_name_matches(actual_name: str, expected_name: str) -> bool:
@@ -142,8 +219,32 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
 def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dict[str, str]:
     """Ensure every manifest entry exists locally and return a path map."""
     resolved: dict[str, str] = {}
+    entries_by_archive: dict[str, list[CorpusEntry]] = {}
     for entry in manifest.entries:
-        resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
+        entries_by_archive.setdefault(entry.archive_key, []).append(entry)
+
+    for archive_key, archive_entries in entries_by_archive.items():
+        pending: list[CorpusEntry] = []
+        for entry in archive_entries:
+            raw_path = _raw_entry_path(manifest, entry)
+            if raw_path.exists() and not force:
+                resolved[entry.entry_id] = str(raw_path)
+                continue
+            pending.append(entry)
+
+        if not pending:
+            continue
+
+        spec = manifest.archive(archive_key)
+        archive_file = download_archive(spec, force=force)
+        if spec.format == "zip":
+            resolved.update(_copy_zip_members(archive_file, manifest, pending))
+        elif spec.format == "tar.gz":
+            resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:gz"))
+        elif spec.format == "tar.bz2":
+            resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:bz2"))
+        else:
+            raise ValueError(f"Unsupported archive format: {spec.format}")
     return resolved
 
 
