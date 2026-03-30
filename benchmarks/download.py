@@ -108,9 +108,9 @@ def _member_name_matches(actual_name: str, expected_name: str) -> bool:
     if actual_base.lower() == expected_base.lower():
         return True
 
-    actual_match = re.match(r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\\.wav$", actual_base)
+    actual_match = re.match(r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\.wav$", actual_base)
     expected_match = re.match(
-        r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\\.wav$",
+        r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\.wav$",
         expected_base,
     )
     if actual_match and expected_match:
