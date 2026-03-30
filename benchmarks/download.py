@@ -236,15 +236,26 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
             continue
 
         spec = manifest.archive(archive_key)
-        archive_file = download_archive(spec, force=force)
-        if spec.format == "zip":
-            resolved.update(_copy_zip_members(archive_file, manifest, pending))
-        elif spec.format == "tar.gz":
-            resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:gz"))
-        elif spec.format == "tar.bz2":
-            resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:bz2"))
-        else:
-            raise ValueError(f"Unsupported archive format: {spec.format}")
+        retry_with_redownload = not force
+        download_force = force
+        while True:
+            archive_file = download_archive(spec, force=download_force)
+            try:
+                if spec.format == "zip":
+                    resolved.update(_copy_zip_members(archive_file, manifest, pending))
+                elif spec.format == "tar.gz":
+                    resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:gz"))
+                elif spec.format == "tar.bz2":
+                    resolved.update(_copy_tar_members(archive_file, manifest, pending, "r:bz2"))
+                else:
+                    raise ValueError(f"Unsupported archive format: {spec.format}")
+                break
+            except (EOFError, OSError, tarfile.TarError, zipfile.BadZipFile):
+                if not retry_with_redownload:
+                    raise
+                archive_file.unlink(missing_ok=True)
+                download_force = True
+                retry_with_redownload = False
     return resolved
 
 
