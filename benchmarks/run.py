@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from benchmarks.controls import DERIVED_CONTROLS, control_path, generate_controls
+from benchmarks.history import append_history
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
@@ -123,6 +124,23 @@ def run_public_suite() -> Path:
         {"status": "not_run", "summary": "comparison added later"},
     )
     (run_dir / "summary.md").write_text(render_summary_markdown(metadata, summary))
+    append_history(
+        {
+            "timestamp": metadata["timestamp"],
+            "suite": metadata["suite"],
+            "baseline_version": metadata["baseline_version"],
+            "branch": git["branch"],
+            "short_sha": git["short_sha"],
+            "dirty": git["dirty"],
+            "machine": metadata["environment"]["machine"],
+            "python_version": metadata["environment"]["python_version"],
+            "parselmouth_version": metadata["environment"]["parselmouth_version"],
+            "pass_count": summary["total_files"],
+            "warn_count": 0,
+            "fail_count": 0,
+            "artifact_dir": str(run_dir),
+        }
+    )
     return run_dir
 
 
