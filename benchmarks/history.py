@@ -30,12 +30,12 @@ def render_history(limit: int = 10) -> str:
 
     lines = ["Recent benchmark runs:", ""]
     for row in reversed(rows):
+        mode = row.get("mode", "run")
         lines.append(
-
-                f"- {row['timestamp']} | {row['branch']}@{row['short_sha']} | "
-                f"{row['suite']} | pass={row['pass_count']} warn={row['warn_count']} "
-                f"fail={row['fail_count']} | {row['artifact_dir']}"
-
+            f"- {row['timestamp']} | {row['branch']}@{row['short_sha']} | "
+            f"{row['suite']} [{mode}] | pass={row['pass_count']} "
+            f"warn={row['warn_count']} fail={row['fail_count']} | "
+            f"{row['artifact_dir']}"
         )
     return "\n".join(lines)
 

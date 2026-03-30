@@ -8,6 +8,7 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
+from benchmarks.history import append_history
 from benchmarks.paths import PUBLIC_BASELINES_DIR
 from benchmarks.run import run_public_suite
 from benchmarks.tolerances import METRIC_TOLERANCES
@@ -141,6 +142,7 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     return {
         "baseline_name": baseline_name,
         "run_dir": str(run_dir),
+        "total_files": len(current_rows),
         "failures": failures,
         "warnings": warnings,
         "passed": not failures,
@@ -293,6 +295,25 @@ def main() -> None:
         result = compare_to_baseline(Path(args.run_dir), args.baseline_name)
         write_path = Path(args.run_dir) / "comparison.json"
         write_path.write_text(json.dumps(result, indent=2) + "\n")
+        metadata = _read_json(Path(args.run_dir) / "metadata.json")
+        append_history(
+            {
+                "mode": "compare",
+                "timestamp": metadata["timestamp"],
+                "suite": metadata["suite"],
+                "baseline_version": result["baseline_name"],
+                "branch": metadata["git"]["branch"],
+                "short_sha": metadata["git"]["short_sha"],
+                "dirty": metadata["git"]["dirty"],
+                "machine": metadata["environment"]["machine"],
+                "python_version": metadata["environment"]["python_version"],
+                "parselmouth_version": metadata["environment"]["parselmouth_version"],
+                "pass_count": result["total_files"] - result["summary"]["failure_count"],
+                "warn_count": result["summary"]["warning_count"],
+                "fail_count": result["summary"]["failure_count"],
+                "artifact_dir": str(Path(args.run_dir)),
+            }
+        )
         print(json.dumps(result, indent=2))
         return
 

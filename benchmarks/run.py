@@ -126,6 +126,7 @@ def run_public_suite() -> Path:
     (run_dir / "summary.md").write_text(render_summary_markdown(metadata, summary))
     append_history(
         {
+            "mode": "run",
             "timestamp": metadata["timestamp"],
             "suite": metadata["suite"],
             "baseline_version": metadata["baseline_version"],
