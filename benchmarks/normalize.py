@@ -14,6 +14,7 @@ from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 
 TARGET_SAMPLE_RATE = 44_100
+TARGET_PEAK = 0.99
 
 
 def normalized_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
@@ -39,6 +40,8 @@ def normalize_entry(
         sound = sound.convert_to_mono()
     if int(sound.sampling_frequency) != TARGET_SAMPLE_RATE:
         sound = sound.resample(TARGET_SAMPLE_RATE, 50)
+    if float(abs(sound.values).max()) >= TARGET_PEAK:
+        sound.scale_peak(TARGET_PEAK)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
