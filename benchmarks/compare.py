@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+from collections import defaultdict
 from pathlib import Path
 
 from benchmarks.paths import PUBLIC_BASELINES_DIR
 from benchmarks.run import run_public_suite
+from benchmarks.tolerances import METRIC_TOLERANCES
 
 
 def _read_json(path: Path) -> object:
@@ -72,6 +74,194 @@ def bless_run(run_dir: Path, baseline_name: str) -> Path:
     return destination
 
 
+def _get_metric(row: dict[str, object], path: str) -> float:
+    value: object = row["result"]
+    for part in path.split("."):
+        value = value[part]
+    return float(value)
+
+
+def _anchor_flip_severity(row: dict[str, object]) -> str:
+    tags = set(row["metadata"].get("tags", []))
+    return "fail" if "baseline" in tags or "neutral" in tags else "warn"
+
+
+def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
+    """Compare one run bundle against a blessed baseline."""
+    baseline = baseline_dir(baseline_name)
+    current_rows = _read_json(run_dir / "results.json")
+    baseline_rows = _read_json(baseline / "results.json")
+
+    baseline_index = {row["entry_id"]: row for row in baseline_rows}
+    failures: list[dict[str, object]] = []
+    warnings: list[dict[str, object]] = []
+
+    for row in current_rows:
+        baseline_row = baseline_index.get(row["entry_id"])
+        if baseline_row is None:
+            warnings.append({"entry_id": row["entry_id"], "kind": "missing_baseline"})
+            continue
+
+        for metric_path, tolerance in METRIC_TOLERANCES.items():
+            expected = _get_metric(baseline_row, metric_path)
+            actual = _get_metric(row, metric_path)
+            delta = abs(actual - expected)
+            allowed = tolerance.allowed_delta(expected)
+            if delta > allowed:
+                failures.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "metric_delta",
+                        "metric": metric_path,
+                        "expected": expected,
+                        "actual": actual,
+                        "delta": delta,
+                        "allowed": allowed,
+                    }
+                )
+
+        for metric_name, current_label in row["classifications"].items():
+            baseline_label = baseline_row["classifications"][metric_name]
+            if current_label == baseline_label:
+                continue
+            target = failures if _anchor_flip_severity(row) == "fail" else warnings
+            target.append(
+                {
+                    "entry_id": row["entry_id"],
+                    "kind": "classification_flip",
+                    "metric": metric_name,
+                    "expected": baseline_label,
+                    "actual": current_label,
+                }
+            )
+
+    relation_findings = relation_checks(current_rows)
+    failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
+    warnings.extend(finding for finding in relation_findings if finding["severity"] == "warn")
+    return {
+        "baseline_name": baseline_name,
+        "run_dir": str(run_dir),
+        "failures": failures,
+        "warnings": warnings,
+        "passed": not failures,
+        "summary": {
+            "failure_count": len(failures),
+            "warning_count": len(warnings),
+        },
+    }
+
+
+def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Evaluate grouped directional checks on one benchmark run."""
+    grouped: dict[str, dict[str, dict[str, object]]] = defaultdict(dict)
+    for row in rows:
+        relation_group = row["metadata"].get("relation_group")
+        relation_role = row["metadata"].get("relation_role")
+        if relation_group and relation_role:
+            grouped[relation_group][relation_role] = row
+
+    findings: list[dict[str, object]] = []
+    for group, items in grouped.items():
+        if group.startswith("ravdess-"):
+            neutral = items.get("neutral")
+            happy_high = items.get("happy_high") or items.get("happy_low")
+            angry_high = items.get("angry_high")
+            if (
+                neutral
+                and happy_high
+                and (
+                    _get_metric(happy_high, "pitch.std_dev")
+                    <= _get_metric(neutral, "pitch.std_dev")
+                )
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "happy delivery should increase pitch variability over neutral"
+                        ),
+                    }
+                )
+            if (
+                neutral
+                and angry_high
+                and (
+                    _get_metric(angry_high, "pitch.std_dev")
+                    <= _get_metric(neutral, "pitch.std_dev")
+                )
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "high-intensity angry delivery should increase pitch variability"
+                        ),
+                    }
+                )
+        elif group.startswith("emov-"):
+            neutral = items.get("neutral")
+            amused = items.get("amused")
+            anger = items.get("anger")
+            if (
+                neutral
+                and amused
+                and (_get_metric(amused, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+            ):
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "amused delivery should usually raise pitch variability above neutral"
+                        ),
+                    }
+                )
+            if (
+                neutral
+                and anger
+                and (_get_metric(anger, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+            ):
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": ("anger should usually raise pitch variability above neutral"),
+                    }
+                )
+        elif group.startswith("cmu-"):
+            medians = [_get_metric(row, "pitch.median") for row in items.values()]
+            if medians and max(medians) - min(medians) > 35.0:
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "same-speaker neutral prompts drifted more than expected",
+                    }
+                )
+        elif group == "thorsten-neutral-length":
+            pitch_classes = {row["classifications"]["pitch"] for row in items.values()}
+            if len(pitch_classes) > 1:
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "Thorsten neutral clips changed pitch classification across lengths"
+                        ),
+                    }
+                )
+
+    return findings
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -81,6 +271,10 @@ def _parse_args() -> argparse.Namespace:
     bless = subparsers.add_parser("bless", help="Copy one run into the public baseline bundle.")
     bless.add_argument("run_dir", help="Path to a run artifact directory.")
     bless.add_argument("baseline_name", help="Name for the baseline bundle.")
+
+    compare = subparsers.add_parser("against-baseline", help="Compare a run against a baseline.")
+    compare.add_argument("run_dir", help="Path to a run artifact directory.")
+    compare.add_argument("baseline_name", help="Name of the blessed baseline bundle.")
 
     return parser.parse_args()
 
@@ -93,6 +287,13 @@ def main() -> None:
 
     if args.command == "bless":
         print(bless_run(Path(args.run_dir), args.baseline_name))
+        return
+
+    if args.command == "against-baseline":
+        result = compare_to_baseline(Path(args.run_dir), args.baseline_name)
+        write_path = Path(args.run_dir) / "comparison.json"
+        write_path.write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result, indent=2))
         return
 
     raise ValueError(f"Unsupported command: {args.command}")
