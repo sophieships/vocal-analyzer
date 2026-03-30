@@ -43,3 +43,13 @@ htmlcov/
 # Analysis data
 *.json
 !pyproject.toml
+
+# Local benchmark artifacts and caches
+benchmarks/.cache/
+benchmarks/.artifacts/
+benchmarks/private_local/
+
+# Committed public benchmark baselines
+!benchmarks/baselines/
+!benchmarks/baselines/public/
+!benchmarks/baselines/public/**/*.json
