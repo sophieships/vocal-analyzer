@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import tarfile
 import urllib.parse
@@ -71,7 +72,7 @@ def _raw_entry_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
 def _copy_zip_member(archive_file: Path, entry: CorpusEntry, destination: Path) -> None:
     with zipfile.ZipFile(archive_file) as archive:
         for member_name in archive.namelist():
-            if Path(member_name).name != entry.source_name:
+            if not _member_name_matches(Path(member_name).name, entry.source_name):
                 continue
             destination.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(member_name) as source, destination.open("wb") as target:
@@ -83,7 +84,10 @@ def _copy_zip_member(archive_file: Path, entry: CorpusEntry, destination: Path) 
 def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, mode: str) -> None:
     with tarfile.open(archive_file, mode) as archive:
         for member in archive.getmembers():
-            if not member.isfile() or Path(member.name).name != entry.source_name:
+            if not member.isfile() or not _member_name_matches(
+                Path(member.name).name,
+                entry.source_name,
+            ):
                 continue
             extracted = archive.extractfile(member)
             if extracted is None:
@@ -93,6 +97,27 @@ def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, 
                 shutil.copyfileobj(extracted, target)
             return
     raise FileNotFoundError(f"Could not find {entry.source_name} inside {archive_file.name}")
+
+
+def _member_name_matches(actual_name: str, expected_name: str) -> bool:
+    """Match archive members while tolerating known corpus naming quirks."""
+    actual_base = Path(actual_name).name
+    expected_base = Path(expected_name).name
+    if actual_base == expected_base:
+        return True
+    if actual_base.lower() == expected_base.lower():
+        return True
+
+    actual_match = re.match(r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\\.wav$", actual_base)
+    expected_match = re.match(
+        r"(?P<label>[A-Za-z]+)_[0-9-]+_(?P<index>[0-9]{4})\\.wav$",
+        expected_base,
+    )
+    if actual_match and expected_match:
+        return actual_match.group("label").lower() == expected_match.group(
+            "label"
+        ).lower() and actual_match.group("index") == expected_match.group("index")
+    return False
 
 
 def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: bool = False) -> Path:
