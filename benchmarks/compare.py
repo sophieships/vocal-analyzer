@@ -24,11 +24,14 @@ def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
     payload["analysis_path"] = "<normalized>"
     payload["result"]["timestamp"] = "<timestamp>"
     payload["result"]["audio_info"]["file_path"] = "<audio-path>"
-    # Strip per-segment detail from stability comparisons — the aggregate
-    # formant values (f1_median, f2_median, f3_median) are what we regress on,
-    # and segment-level timing data adds noise without improving coverage.
+    # Strip raw segment detail from stability comparisons while keeping the
+    # aggregate per-vowel metrics that we explicitly benchmark.
     payload["result"]["formants"].pop("vowel_segments", None)
     payload["result"]["formants"].pop("vowel_summaries", None)
+    per_vowel = payload["result"]["formants"].get("per_vowel")
+    if isinstance(per_vowel, dict):
+        per_vowel.pop("vowel_segments", None)
+        per_vowel.pop("vowel_summaries", None)
     return payload
 
 
@@ -113,6 +116,15 @@ def _get_metric(row: dict[str, object], path: str) -> float:
     return float(value)
 
 
+def _has_metric(row: dict[str, object], path: str) -> bool:
+    value: object = row["result"]
+    for part in path.split("."):
+        if not isinstance(value, dict) or part not in value:
+            return False
+        value = value[part]
+    return True
+
+
 def _anchor_flip_severity(row: dict[str, object]) -> str:
     tags = set(row["metadata"].get("tags", []))
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
@@ -145,6 +157,17 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
             continue
 
         for metric_path, tolerance in METRIC_TOLERANCES.items():
+            if not _has_metric(baseline_row, metric_path):
+                continue
+            if not _has_metric(row, metric_path):
+                failures.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "missing_metric",
+                        "metric": metric_path,
+                    }
+                )
+                continue
             expected = _get_metric(baseline_row, metric_path)
             actual = _get_metric(row, metric_path)
             delta = abs(actual - expected)
@@ -165,6 +188,8 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
         for metric_name, current_label in row["classifications"].items():
             baseline_label = baseline_row["classifications"].get(metric_name)
             if baseline_label is None:
+                if metric_name.endswith("_per_vowel"):
+                    continue
                 warnings.append(
                     {
                         "entry_id": row["entry_id"],

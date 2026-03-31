@@ -34,7 +34,7 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 
 
 def _classifications(result: dict[str, object]) -> dict[str, str]:
-    return {
+    classifications = {
         "pitch": PITCH_RANGES.classify(result["pitch"]["median"]),
         "pitch_variability": PITCH_VARIABILITY_RANGES.classify(result["pitch"]["std_dev"]),
         "f1": F1_RANGES.classify(result["formants"]["f1_median"]),
@@ -42,6 +42,17 @@ def _classifications(result: dict[str, object]) -> dict[str, str]:
         "f3": F3_RANGES.classify(result["formants"]["f3_median"]),
         "hnr": HNR_RANGES.classify(result["harmonicity"]["mean_hnr_db"]),
     }
+    per_vowel = result["formants"].get("per_vowel")
+    if per_vowel is not None:
+        aggregate = per_vowel["aggregate"]
+        classifications.update(
+            {
+                "f1_per_vowel": F1_RANGES.classify(aggregate["f1_median"]),
+                "f2_per_vowel": F2_RANGES.classify(aggregate["f2_median"]),
+                "f3_per_vowel": F3_RANGES.classify(aggregate["f3_median"]),
+            }
+        )
+    return classifications
 
 
 def _run_public_entries() -> list[dict[str, object]]:
@@ -61,6 +72,7 @@ def _run_public_entries() -> list[dict[str, object]]:
                 "speaker_id": entry.speaker_id,
                 "source_kind": "public",
                 "analysis_path": str(path),
+                "analysis_modes": result["formants"].get("available_modes", []),
                 "metadata": asdict(entry),
                 "result": result,
                 "classifications": _classifications(result),
@@ -88,6 +100,7 @@ def _run_controls() -> list[dict[str, object]]:
                 "speaker_id": control.base_entry_id,
                 "source_kind": "derived",
                 "analysis_path": str(path),
+                "analysis_modes": result["formants"].get("available_modes", []),
                 "metadata": asdict(control),
                 "result": result,
                 "classifications": _classifications(result),

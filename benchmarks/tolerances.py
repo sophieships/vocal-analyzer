@@ -28,5 +28,8 @@ METRIC_TOLERANCES: dict[str, MetricTolerance] = {
     "formants.f1_median": MetricTolerance(absolute=80.0, relative=0.03),
     "formants.f2_median": MetricTolerance(absolute=120.0, relative=0.03),
     "formants.f3_median": MetricTolerance(absolute=150.0, relative=0.03),
+    "formants.per_vowel.aggregate.f1_median": MetricTolerance(absolute=80.0, relative=0.03),
+    "formants.per_vowel.aggregate.f2_median": MetricTolerance(absolute=120.0, relative=0.03),
+    "formants.per_vowel.aggregate.f3_median": MetricTolerance(absolute=150.0, relative=0.03),
     "harmonicity.mean_hnr_db": MetricTolerance(absolute=2.0, relative=0.05),
 }
