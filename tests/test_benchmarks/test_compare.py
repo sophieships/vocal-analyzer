@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from benchmarks import compare
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def _row(
+    entry_id: str,
+    *,
+    analysis_path: str | None = None,
+    audio_path: str | None = None,
+    timestamp: str = "2026-03-30T23:10:25.817812+00:00",
+    pitch_mean: float = 120.0,
+    pitch_median: float = 118.0,
+    pitch_min: float = 90.0,
+    pitch_max: float = 180.0,
+    pitch_std: float = 20.0,
+    pitch_range: float = 90.0,
+    percentage_voiced: float = 0.8,
+    f1: float = 600.0,
+    f2: float = 1500.0,
+    f3: float = 2500.0,
+    hnr: float = 15.0,
+    pitch_label: str = "androgynous",
+    tags: tuple[str, ...] = (),
+    relation_group: str | None = None,
+    relation_role: str | None = None,
+) -> dict[str, object]:
+    return {
+        "entry_id": entry_id,
+        "dataset": "public_seed",
+        "bucket": "regression_baseline",
+        "speaker_id": "speaker-1",
+        "source_kind": "public",
+        "analysis_path": analysis_path or f"/tmp/{entry_id}.wav",
+        "metadata": {
+            "tags": list(tags),
+            "relation_group": relation_group,
+            "relation_role": relation_role,
+        },
+        "result": {
+            "audio_info": {
+                "duration_seconds": 1.0,
+                "file_path": audio_path or f"/tmp/{entry_id}.wav",
+                "num_channels": 1,
+                "sample_rate": 44_100,
+            },
+            "formants": {
+                "f1_median": f1,
+                "f2_median": f2,
+                "f3_median": f3,
+            },
+            "harmonicity": {
+                "mean_hnr_db": hnr,
+            },
+            "pitch": {
+                "mean": pitch_mean,
+                "median": pitch_median,
+                "min": pitch_min,
+                "max": pitch_max,
+                "std_dev": pitch_std,
+                "range": pitch_range,
+                "percentage_voiced": percentage_voiced,
+            },
+            "timestamp": timestamp,
+        },
+        "classifications": {
+            "pitch": pitch_label,
+            "pitch_variability": "androgynous",
+            "f1": "androgynous",
+            "f2": "androgynous",
+            "f3": "androgynous",
+            "hnr": "androgynous",
+        },
+        "summary": "summary",
+        "insight_count": 1,
+    }
+
+
+def test_bless_run_sanitizes_paths_and_remains_comparable(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(
+        run_dir / "metadata.json",
+        {
+            "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
+            "suite": "public_seed",
+            "timestamp": "2026-03-30T23:10:25.817812+00:00",
+            "git": {"branch": "feat", "short_sha": "abc123", "dirty": False},
+            "environment": {
+                "machine": "mac.lan",
+                "python_version": "3.14.2",
+                "parselmouth_version": "0.4.7",
+            },
+        },
+    )
+    _write_json(
+        run_dir / "results.json",
+        [
+            _row(
+                "entry-1",
+                analysis_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
+                audio_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
+                tags=("baseline",),
+            )
+        ],
+    )
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+
+    destination = compare.bless_run(run_dir, "public-seed-v1")
+
+    metadata = json.loads((destination / "metadata.json").read_text())
+    results = json.loads((destination / "results.json").read_text())
+    assert metadata["artifact_dir"] == "<artifact-dir>"
+    assert results[0]["analysis_path"] == "<normalized>"
+    assert results[0]["result"]["audio_info"]["file_path"] == "<audio-path>"
+    assert results[0]["result"]["timestamp"] == "<timestamp>"
+
+    comparison = compare.compare_to_baseline(run_dir, "public-seed-v1")
+    assert comparison["passed"] is True
+
+
+def test_compare_exact_rows_ignores_non_semantic_fields_and_detects_extra_second_rows() -> None:
+    first = [_row("entry-1", analysis_path="/tmp/first.wav", audio_path="/tmp/first.wav")]
+    second = [_row("entry-1", analysis_path="/tmp/second.wav", audio_path="/tmp/second.wav")]
+    assert compare.compare_exact_rows(first, second) == []
+
+    second.append(_row("entry-2"))
+    assert compare.compare_exact_rows(first, second) == [
+        {"entry_id": "entry-2", "reason": "missing_in_first_run"}
+    ]
+
+
+def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missing_baseline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",), pitch_label="androgynous")
+    current_row = _row(
+        "entry-1",
+        tags=("baseline",),
+        pitch_mean=130.0,
+        pitch_label="feminine",
+    )
+    extra_row = _row("entry-2")
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row, extra_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["summary"]["failure_count"] == 2
+    assert result["summary"]["warning_count"] == 1
+    assert {failure["kind"] for failure in result["failures"]} == {
+        "metric_delta",
+        "classification_flip",
+    }
+    assert result["warnings"] == [{"entry_id": "entry-2", "kind": "missing_baseline"}]
+
+
+def test_relation_checks_emits_expected_failures_and_warnings() -> None:
+    rows = [
+        _row(
+            "ravdess-neutral",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="neutral",
+            pitch_std=20.0,
+        ),
+        _row(
+            "ravdess-happy",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="happy_high",
+            pitch_std=10.0,
+        ),
+        _row(
+            "emov-neutral",
+            relation_group="emov-bea-emotion",
+            relation_role="neutral",
+            pitch_std=20.0,
+        ),
+        _row(
+            "emov-amused",
+            relation_group="emov-bea-emotion",
+            relation_role="amused",
+            pitch_std=10.0,
+        ),
+    ]
+
+    findings = compare.relation_checks(rows)
+
+    assert any(
+        finding["severity"] == "fail" and finding["group"] == "ravdess-actor01-emotion"
+        for finding in findings
+    )
+    assert any(
+        finding["severity"] == "warn" and finding["group"] == "emov-bea-emotion"
+        for finding in findings
+    )
