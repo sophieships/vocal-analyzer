@@ -143,6 +143,14 @@ def test_compare_exact_rows_ignores_non_semantic_fields_and_detects_extra_second
     ]
 
 
+def test_compare_exact_rows_detects_payload_mismatch() -> None:
+    first = [_row("entry-1", pitch_mean=120.0)]
+    second = [_row("entry-1", pitch_mean=999.0)]
+    mismatches = compare.compare_exact_rows(first, second)
+    assert len(mismatches) == 1
+    assert mismatches[0] == {"entry_id": "entry-1", "reason": "payload_mismatch"}
+
+
 def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missing_baseline(
     tmp_path: Path,
     monkeypatch,
