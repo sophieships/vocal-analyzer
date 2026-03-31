@@ -446,3 +446,38 @@ def test_compare_to_baseline_handles_new_classification_metric(
     assert len(new_class) == 1
     assert new_class[0]["metric"] == "hnr"
     assert new_class[0]["actual"] == "androgynous"
+
+
+def test_pass_count_deduplicates_by_entry_id(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """One file with multiple failures should count as one failed file, not many."""
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",), pitch_label="androgynous")
+    current_row = _row(
+        "entry-1",
+        tags=("baseline",),
+        pitch_mean=130.0,
+        pitch_label="feminine",
+    )
+    passing_row = _row("entry-2", tags=("baseline",))
+
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(baseline_row),
+            compare._normalized_result_payload(_row("entry-2", tags=("baseline",))),
+        ],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row, passing_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    assert result["summary"]["failure_count"] == 2  # metric_delta + classification_flip
+    failed_files = len({f["entry_id"] for f in result["failures"] if "entry_id" in f})
+    assert failed_files == 1  # but only one file failed
+    pass_count = result["total_files"] - failed_files
+    assert pass_count == 1  # entry-2 passed

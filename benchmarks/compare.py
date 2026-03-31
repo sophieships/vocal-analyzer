@@ -374,7 +374,9 @@ def main() -> None:
                 "machine": metadata["environment"]["machine"],
                 "python_version": metadata["environment"]["python_version"],
                 "parselmouth_version": metadata["environment"]["parselmouth_version"],
-                "pass_count": result["total_files"] - result["summary"]["failure_count"],
+                "pass_count": result["total_files"] - len(
+                    {f["entry_id"] for f in result["failures"] if "entry_id" in f}
+                ),
                 "warn_count": result["summary"]["warning_count"],
                 "fail_count": result["summary"]["failure_count"],
                 "artifact_dir": str(Path(args.run_dir)),
