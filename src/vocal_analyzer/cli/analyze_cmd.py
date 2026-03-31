@@ -10,6 +10,7 @@ import typer
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
+from vocal_analyzer.engine.formants import FormantAnalysisMode
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
 
@@ -41,6 +42,13 @@ def analyze(
             help="Maximum formant frequency in Hz. Use 5500 for feminine, 5000 for masculine."
         ),
     ] = 5500.0,
+    formant_mode: Annotated[
+        FormantAnalysisMode,
+        typer.Option(
+            "--formant-mode",
+            help="Formant analysis mode: whole, per_vowel, or both.",
+        ),
+    ] = "both",
     no_save: Annotated[
         bool,
         typer.Option("--no-save", help="Don't save this analysis to history."),
@@ -64,6 +72,7 @@ def analyze(
             pitch_floor=pitch_floor,
             pitch_ceiling=pitch_ceiling,
             max_formant=max_formant,
+            formant_mode=formant_mode,
         )
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
