@@ -12,6 +12,8 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VowelClassSummary,
+    VowelSegment,
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
@@ -23,6 +25,7 @@ def _make_result(
     hnr: float = 22.0,
     std_dev: float = 30.0,
     label: str | None = None,
+    include_vowel_summary: bool = False,
 ) -> AnalysisResult:
     return AnalysisResult(
         audio_info=AudioInfo(
@@ -53,6 +56,30 @@ def _make_result(
                     f2_median=f2_median + 75.0,
                     f3_median=2825.0,
                 ),
+                vowel_segments=[
+                    VowelSegment(
+                        start_time=0.1,
+                        end_time=0.2,
+                        duration=0.1,
+                        f1=515.0,
+                        f2=f2_median + 75.0,
+                        f3=2825.0,
+                        stability_score=0.9,
+                        vowel_class="open",
+                    ),
+                ] if include_vowel_summary else [],
+                vowel_summaries=[
+                    VowelClassSummary(
+                        vowel_class="open",
+                        count=1,
+                        f1_median=515.0,
+                        f2_median=f2_median + 75.0,
+                        f3_median=2825.0,
+                        f1_std=0.0,
+                        f2_std=0.0,
+                        classification="androgynous",
+                    ),
+                ] if include_vowel_summary else [],
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
@@ -129,6 +156,14 @@ def test_render_markdown_summary():
     # Summary text should follow the heading
     summary_section = md.split("## Summary")[1]
     assert len(summary_section.strip()) > 0
+
+
+def test_render_markdown_populated_per_vowel_table():
+    md = _render(include_vowel_summary=True)
+
+    assert "| Vowel Class | Count | F1 | F2 | F3 | F2 Range |" in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 2825 Hz | Androgynous |" in md
+    assert "*1 vowel segment detected, formants weighted by stability score.*" in md
 
 
 def test_derive_md_path():

@@ -8,6 +8,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VowelClassSummary,
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
@@ -18,7 +19,41 @@ def _make_result(
     f2_median: float = 1600.0,
     hnr: float = 22.0,
     std_dev: float = 30.0,
+    include_whole: bool = True,
+    include_per_vowel: bool = True,
+    include_vowel_summary: bool = False,
 ) -> AnalysisResult:
+    whole_recording = None
+    if include_whole:
+        whole_recording = WholeRecordingFormantAnalysis(
+            f1_median=500.0,
+            f2_median=f2_median,
+            f3_median=2800.0,
+            num_voiced_frames=100,
+        )
+
+    per_vowel = None
+    if include_per_vowel:
+        per_vowel = PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=520.0,
+                f2_median=f2_median + 50.0,
+                f3_median=2825.0,
+            ),
+            vowel_summaries=[
+                VowelClassSummary(
+                    vowel_class="open",
+                    count=1,
+                    f1_median=520.0,
+                    f2_median=f2_median + 50.0,
+                    f3_median=2825.0,
+                    f1_std=0.0,
+                    f2_std=0.0,
+                    classification="feminine" if f2_median + 50.0 >= 1700 else "androgynous",
+                ),
+            ] if include_vowel_summary else [],
+        )
+
     return AnalysisResult(
         audio_info=AudioInfo(
             duration_seconds=5.0,
@@ -32,19 +67,8 @@ def _make_result(
             percentage_voiced=0.85,
         ),
         formants=FormantResult(
-            whole_recording=WholeRecordingFormantAnalysis(
-                f1_median=500.0,
-                f2_median=f2_median,
-                f3_median=2800.0,
-                num_voiced_frames=100,
-            ),
-            per_vowel=PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=520.0,
-                    f2_median=f2_median + 50.0,
-                    f3_median=2825.0,
-                ),
-            ),
+            whole_recording=whole_recording,
+            per_vowel=per_vowel,
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
     )
@@ -99,3 +123,32 @@ def test_summary_low_voicing_warning():
     insights = interpret_result(result)
     summary = generate_summary(result, insights)
     assert "30%" in summary
+
+
+def test_interpret_uses_per_vowel_guidance_when_whole_recording_is_absent():
+    result = _make_result(include_whole=False, include_per_vowel=True)
+
+    insights = interpret_result(result)
+
+    f2_insight = next(i for i in insights if "F2" in i.metric_name)
+    assert "per-vowel vocal resonance" in f2_insight.explanation
+
+
+def test_interpret_omits_formant_insights_when_formants_are_unavailable():
+    result = _make_result(include_whole=False, include_per_vowel=False)
+
+    insights = interpret_result(result)
+    metric_names = [i.metric_name for i in insights]
+
+    assert all("Formant" not in name for name in metric_names)
+    assert len(insights) == 3
+
+
+def test_summary_reports_when_formants_are_unavailable():
+    result = _make_result(include_whole=False, include_per_vowel=False)
+
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    assert "couldn't extract usable formant data" in summary.lower()
+    assert "per-vowel aggregation only" not in summary.lower()
