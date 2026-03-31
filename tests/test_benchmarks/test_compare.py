@@ -31,10 +31,52 @@ def _row(
     f3: float = 2500.0,
     hnr: float = 15.0,
     pitch_label: str = "androgynous",
+    include_per_vowel: bool = False,
+    per_vowel_f1: float | None = None,
+    per_vowel_f2: float | None = None,
+    per_vowel_f3: float | None = None,
     tags: tuple[str, ...] = (),
     relation_group: str | None = None,
     relation_role: str | None = None,
 ) -> dict[str, object]:
+    formants: dict[str, object] = {
+        "f1_median": f1,
+        "f2_median": f2,
+        "f3_median": f3,
+        "num_voiced_frames": 100,
+        "available_modes": ["whole_recording"],
+        "whole_recording": {
+            "f1_median": f1,
+            "f2_median": f2,
+            "f3_median": f3,
+            "num_voiced_frames": 100,
+        },
+    }
+    classifications = {
+        "pitch": pitch_label,
+        "pitch_variability": "androgynous",
+        "f1": "androgynous",
+        "f2": "androgynous",
+        "f3": "androgynous",
+        "hnr": "androgynous",
+    }
+    if include_per_vowel:
+        formants["available_modes"] = ["whole_recording", "per_vowel"]
+        formants["per_vowel"] = {
+            "aggregate": {
+                "f1_median": per_vowel_f1 if per_vowel_f1 is not None else f1,
+                "f2_median": per_vowel_f2 if per_vowel_f2 is not None else f2,
+                "f3_median": per_vowel_f3 if per_vowel_f3 is not None else f3,
+            },
+        }
+        classifications.update(
+            {
+                "f1_per_vowel": "androgynous",
+                "f2_per_vowel": "androgynous",
+                "f3_per_vowel": "androgynous",
+            }
+        )
+
     return {
         "entry_id": entry_id,
         "dataset": "public_seed",
@@ -42,6 +84,7 @@ def _row(
         "speaker_id": "speaker-1",
         "source_kind": "public",
         "analysis_path": analysis_path or f"/tmp/{entry_id}.wav",
+        "analysis_modes": formants["available_modes"],
         "metadata": {
             "tags": list(tags),
             "relation_group": relation_group,
@@ -54,11 +97,7 @@ def _row(
                 "num_channels": 1,
                 "sample_rate": 44_100,
             },
-            "formants": {
-                "f1_median": f1,
-                "f2_median": f2,
-                "f3_median": f3,
-            },
+            "formants": formants,
             "harmonicity": {
                 "mean_hnr_db": hnr,
             },
@@ -73,14 +112,7 @@ def _row(
             },
             "timestamp": timestamp,
         },
-        "classifications": {
-            "pitch": pitch_label,
-            "pitch_variability": "androgynous",
-            "f1": "androgynous",
-            "f2": "androgynous",
-            "f3": "androgynous",
-            "hnr": "androgynous",
-        },
+        "classifications": classifications,
         "summary": "summary",
         "insight_count": 1,
     }
@@ -450,34 +482,54 @@ def test_compare_to_baseline_handles_new_classification_metric(
 
 def test_normalized_payload_strips_vowel_segment_data() -> None:
     """Vowel segment detail should not appear in stability comparison payloads."""
-    row = _row("entry-1")
-    row["result"]["formants"]["vowel_segments"] = [
+    row = _row("entry-1", include_per_vowel=True)
+    row["result"]["formants"]["per_vowel"]["vowel_segments"] = [
         {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
          "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
          "stability_score": 0.85, "vowel_class": "open"},
     ]
-    row["result"]["formants"]["vowel_summaries"] = [
+    row["result"]["formants"]["per_vowel"]["vowel_summaries"] = [
         {"vowel_class": "open", "count": 1,
          "f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0,
          "f1_std": 10.0, "f2_std": 15.0, "classification": "androgynous"},
     ]
     normalized = compare._normalized_result_payload(row)
-    assert "vowel_segments" not in normalized["result"]["formants"]
-    assert "vowel_summaries" not in normalized["result"]["formants"]
+    assert "vowel_segments" not in normalized["result"]["formants"]["per_vowel"]
+    assert "vowel_summaries" not in normalized["result"]["formants"]["per_vowel"]
     # Core formant values should still be present
     assert normalized["result"]["formants"]["f1_median"] == 600.0
+    assert normalized["result"]["formants"]["per_vowel"]["aggregate"]["f1_median"] == 600.0
 
 
 def test_exact_rows_match_despite_different_segment_data() -> None:
     """Rows differing only in vowel segment data should compare as equal."""
-    first = _row("entry-1")
-    second = _row("entry-1")
-    second["result"]["formants"]["vowel_segments"] = [
+    first = _row("entry-1", include_per_vowel=True)
+    second = _row("entry-1", include_per_vowel=True)
+    second["result"]["formants"]["per_vowel"]["vowel_segments"] = [
         {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
          "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
          "stability_score": 0.85, "vowel_class": "open"},
     ]
     assert compare.compare_exact_rows([first], [second]) == []
+
+
+def test_compare_to_baseline_ignores_new_per_vowel_metrics_when_baseline_lacks_them(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",))
+    current_row = _row("entry-1", tags=("baseline",), include_per_vowel=True, per_vowel_f2=1700.0)
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    assert result["passed"] is True
+    assert result["warnings"] == []
 
 
 def test_pass_count_deduplicates_by_entry_id(
