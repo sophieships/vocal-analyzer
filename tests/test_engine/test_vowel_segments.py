@@ -1,0 +1,256 @@
+"""Tests for vowel segment detection and classification."""
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
+from vocal_analyzer.engine.vowel_segments import (
+    _classify_vowel,
+    _merge_overlapping,
+    compute_weighted_formants,
+    detect_vowel_segments,
+    summarize_by_vowel_class,
+)
+from vocal_analyzer.models.results import VowelSegment
+
+# --- Vowel classification tests ---
+
+
+def test_classify_close_front_vowel():
+    """High F2, low F1 should classify as close-front (/i/)."""
+    assert _classify_vowel(f1=310, f2=2500) == "close-front"
+
+
+def test_classify_open_vowel():
+    """High F1, mid-low F2 should classify as open (ah)."""
+    assert _classify_vowel(f1=730, f2=1200) == "open"
+
+
+def test_classify_close_back_vowel():
+    """Low F1, low F2 should classify as close-back (/u/)."""
+    assert _classify_vowel(f1=350, f2=900) == "close-back"
+
+
+def test_classify_mid_central_vowel():
+    """Mid F1, mid F2 should classify as mid-central."""
+    assert _classify_vowel(f1=600, f2=1400) == "mid-central"
+
+
+def test_classify_mid_front_vowel():
+    """Mid F1, high-ish F2 should classify as mid-front."""
+    assert _classify_vowel(f1=530, f2=2000) == "mid-front"
+
+
+# --- Segment merging tests ---
+
+
+def _seg(
+    start: float, end: float, vowel_class: str = "open", stability: float = 0.8,
+) -> VowelSegment:
+    return VowelSegment(
+        start_time=start, end_time=end, duration=end - start,
+        f1=500.0, f2=1500.0, f3=2800.0,
+        stability_score=stability, vowel_class=vowel_class,
+    )
+
+
+def test_merge_overlapping_same_class():
+    segments = [_seg(0.1, 0.2, "open"), _seg(0.19, 0.3, "open")]
+    merged = _merge_overlapping(segments)
+    assert len(merged) == 1
+    assert merged[0].start_time == 0.1
+    assert merged[0].end_time == 0.3
+
+
+def test_no_merge_different_class():
+    segments = [_seg(0.1, 0.2, "open"), _seg(0.19, 0.3, "close-front")]
+    merged = _merge_overlapping(segments)
+    assert len(merged) == 2
+
+
+def test_no_merge_non_overlapping():
+    segments = [_seg(0.1, 0.2, "open"), _seg(0.5, 0.6, "open")]
+    merged = _merge_overlapping(segments)
+    assert len(merged) == 2
+
+
+def test_merge_empty():
+    assert _merge_overlapping([]) == []
+
+
+def test_merge_single():
+    assert len(_merge_overlapping([_seg(0.1, 0.2)])) == 1
+
+
+def test_merge_keeps_better_stability():
+    low = _seg(0.1, 0.2, "open", stability=0.3)
+    high = _seg(0.19, 0.3, "open", stability=0.9)
+    merged = _merge_overlapping([low, high])
+    assert len(merged) == 1
+    assert merged[0].stability_score == 0.9
+
+
+# --- Weighted formants tests ---
+
+
+def test_weighted_formants_basic():
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
+                      stability_score=1.0, vowel_class="open"),
+        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
+                      stability_score=1.0, vowel_class="open"),
+    ]
+    f1, f2, f3 = compute_weighted_formants(segments)
+    assert f1 == 500.0
+    assert f2 == 1700.0
+    assert f3 == 2900.0
+
+
+def test_weighted_formants_stability_bias():
+    """Higher stability should shift the weighted result."""
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
+                      stability_score=0.1, vowel_class="open"),
+        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
+                      stability_score=0.9, vowel_class="open"),
+    ]
+    f1, f2, _f3 = compute_weighted_formants(segments)
+    assert f1 > 500.0
+    assert f2 > 1700.0
+
+
+def test_weighted_formants_empty():
+    assert compute_weighted_formants([]) == (0.0, 0.0, 0.0)
+
+
+def test_weighted_formants_zero_stability_falls_back_to_median():
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
+                      stability_score=0.0, vowel_class="open"),
+        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
+                      stability_score=0.0, vowel_class="open"),
+    ]
+    f1, f2, f3 = compute_weighted_formants(segments)
+    assert f1 == 500.0  # median of 400, 600
+    assert f2 == 1700.0
+    assert f3 == 2900.0
+
+
+# --- Vowel class summary tests ---
+
+
+def test_summarize_by_vowel_class():
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
+                      stability_score=0.8, vowel_class="open"),
+        VowelSegment(0.2, 0.3, 0.1, f1=420.0, f2=1620.0, f3=2820.0,
+                      stability_score=0.9, vowel_class="open"),
+        VowelSegment(0.4, 0.5, 0.1, f1=300.0, f2=2400.0, f3=3100.0,
+                      stability_score=0.7, vowel_class="close-front"),
+    ]
+    summaries = summarize_by_vowel_class(segments)
+    assert len(summaries) == 2
+
+    open_summary = next(s for s in summaries if s.vowel_class == "open")
+    assert open_summary.count == 2
+    assert open_summary.f1_median == 410.0
+
+    front_summary = next(s for s in summaries if s.vowel_class == "close-front")
+    assert front_summary.count == 1
+
+
+def test_summarize_with_classifier():
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1800.0, f3=2800.0,
+                      stability_score=0.8, vowel_class="open"),
+    ]
+    summaries = summarize_by_vowel_class(
+        segments, classify_f2=lambda f2: "feminine" if f2 > 1700 else "masculine",
+    )
+    assert summaries[0].classification == "feminine"
+
+
+def test_summarize_empty():
+    assert summarize_by_vowel_class([]) == []
+
+
+# --- Integration: segment detection with synthetic audio ---
+
+
+def test_detect_segments_silence_returns_empty(silence: parselmouth.Sound):
+    empty_info = VoicedFrameInfo(
+        voiced_times=np.array([]),
+        voiced_mask=np.array([]),
+        total_frames=0,
+    )
+    assert detect_vowel_segments(silence, empty_info) == []
+
+
+def test_detect_segments_sine_wave(sine_200hz: parselmouth.Sound):
+    """A continuous sine wave should not crash; segments may or may not appear."""
+    _, voiced_info = extract_pitch(sine_200hz)
+    segments = detect_vowel_segments(sine_200hz, voiced_info)
+    assert isinstance(segments, list)
+    for seg in segments:
+        assert seg.duration >= 0.03
+        assert 0.0 <= seg.stability_score <= 1.0
+        assert seg.vowel_class in {
+            "close-front", "mid-front", "open", "mid-back", "close-back", "mid-central",
+        }
+
+
+# --- Data model serialization ---
+
+
+def test_vowel_segment_round_trip():
+    seg = VowelSegment(
+        start_time=0.1, end_time=0.2, duration=0.1,
+        f1=500.0, f2=1600.0, f3=2800.0,
+        stability_score=0.85, vowel_class="open",
+    )
+    restored = VowelSegment.from_dict(seg.to_dict())
+    assert restored.start_time == seg.start_time
+    assert restored.vowel_class == seg.vowel_class
+    assert restored.stability_score == seg.stability_score
+
+
+def test_formant_result_with_segments_round_trip():
+    from vocal_analyzer.models.results import FormantResult, VowelClassSummary
+
+    seg = VowelSegment(
+        start_time=0.1, end_time=0.2, duration=0.1,
+        f1=500.0, f2=1600.0, f3=2800.0,
+        stability_score=0.85, vowel_class="open",
+    )
+    summary = VowelClassSummary(
+        vowel_class="open", count=1,
+        f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
+        f1_std=10.0, f2_std=15.0, classification="androgynous",
+    )
+    result = FormantResult(
+        f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
+        num_voiced_frames=50,
+        vowel_segments=[seg],
+        vowel_summaries=[summary],
+    )
+    restored = FormantResult.from_dict(result.to_dict())
+    assert len(restored.vowel_segments) == 1
+    assert len(restored.vowel_summaries) == 1
+    assert restored.vowel_segments[0].vowel_class == "open"
+    assert restored.vowel_summaries[0].classification == "androgynous"
+
+
+def test_formant_result_without_segments_backward_compat():
+    """Old data format (no segment keys) should deserialize correctly."""
+    from vocal_analyzer.models.results import FormantResult
+
+    old_data = {
+        "f1_median": 500.0,
+        "f2_median": 1600.0,
+        "f3_median": 2800.0,
+        "num_voiced_frames": 50,
+    }
+    restored = FormantResult.from_dict(old_data)
+    assert restored.f1_median == 500.0
+    assert restored.vowel_segments == []
+    assert restored.vowel_summaries == []
