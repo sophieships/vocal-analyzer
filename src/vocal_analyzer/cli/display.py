@@ -138,8 +138,27 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     console.print(legend)
     console.print()
 
+    if result.formants.whole_recording is not None:
+        console.print("[bold]Whole-Recording Resonance[/bold]")
+        console.print(
+            f"  F1 {result.formants.whole_recording.f1_median:.1f} Hz"
+            f" | F2 {result.formants.whole_recording.f2_median:.1f} Hz"
+            f" | F3 {result.formants.whole_recording.f3_median:.1f} Hz"
+            f" | {result.formants.whole_recording.num_voiced_frames} voiced frames"
+        )
+        console.print()
+
     # Per-vowel breakdown (if segments were detected)
-    if result.formants.vowel_summaries:
+    if result.formants.per_vowel is not None:
+        aggregate = result.formants.per_vowel.aggregate
+        console.print("[bold]Per-Vowel Resonance[/bold]")
+        console.print(
+            f"  Aggregate F1 {aggregate.f1_median:.1f} Hz"
+            f" | F2 {aggregate.f2_median:.1f} Hz"
+            f" | F3 {aggregate.f3_median:.1f} Hz"
+        )
+        console.print()
+
         console.print("[bold]Per-Vowel Resonance Breakdown[/bold]")
         console.print()
 
@@ -206,6 +225,18 @@ def render_comparison(
     result_b: AnalysisResult,
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
+    def _comparison_formants(result: AnalysisResult) -> tuple[float, float, float]:
+        if result.formants.whole_recording is not None:
+            return (
+                result.formants.whole_recording.f1_median,
+                result.formants.whole_recording.f2_median,
+                result.formants.whole_recording.f3_median,
+            )
+        if result.formants.per_vowel is not None:
+            aggregate = result.formants.per_vowel.aggregate
+            return aggregate.f1_median, aggregate.f2_median, aggregate.f3_median
+        return 0.0, 0.0, 0.0
+
     console.print()
     console.print(Panel(
         f"[bold]Comparing[/bold]: {label_a} vs {label_b}",
@@ -219,12 +250,14 @@ def render_comparison(
     table.add_column("Change", width=14, justify="right")
 
     a, b = result_a, result_b
+    a_f1, a_f2, a_f3 = _comparison_formants(a)
+    b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
         ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz"),
         ("Pitch Std Dev", a.pitch.std_dev, b.pitch.std_dev, "Hz"),
-        ("F1 median", a.formants.f1_median, b.formants.f1_median, "Hz"),
-        ("F2 median", a.formants.f2_median, b.formants.f2_median, "Hz"),
-        ("F3 median", a.formants.f3_median, b.formants.f3_median, "Hz"),
+        ("F1 median", a_f1, b_f1, "Hz"),
+        ("F2 median", a_f2, b_f2, "Hz"),
+        ("F3 median", a_f3, b_f3, "Hz"),
         ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB"),
     ]
 
@@ -335,15 +368,26 @@ def render_markdown(
         f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
         f"- **Std Dev:** {result.pitch.std_dev:.1f} Hz",
         "",
-        "### Formants (Resonance)",
-        f"- **F1 median:** {result.formants.f1_median:.1f} Hz",
-        f"- **F2 median:** {result.formants.f2_median:.1f} Hz",
-        f"- **F3 median:** {result.formants.f3_median:.1f} Hz",
-        f"- **Voiced frames:** {result.formants.num_voiced_frames}",
     ]
 
-    if result.formants.vowel_summaries:
+    if result.formants.whole_recording is not None:
         lines += [
+            "",
+            "### Whole-Recording Formants",
+            f"- **F1 median:** {result.formants.whole_recording.f1_median:.1f} Hz",
+            f"- **F2 median:** {result.formants.whole_recording.f2_median:.1f} Hz",
+            f"- **F3 median:** {result.formants.whole_recording.f3_median:.1f} Hz",
+            f"- **Voiced frames:** {result.formants.whole_recording.num_voiced_frames}",
+        ]
+
+    if result.formants.per_vowel is not None:
+        aggregate = result.formants.per_vowel.aggregate
+        lines += [
+            "",
+            "### Per-Vowel Formants",
+            f"- **Aggregate F1:** {aggregate.f1_median:.1f} Hz",
+            f"- **Aggregate F2:** {aggregate.f2_median:.1f} Hz",
+            f"- **Aggregate F3:** {aggregate.f3_median:.1f} Hz",
             "",
             "### Per-Vowel Resonance Breakdown",
             "",

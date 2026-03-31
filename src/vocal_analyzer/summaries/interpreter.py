@@ -16,7 +16,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     PITCH_VARIABILITY_RANGES,
 )
-from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.models.results import AnalysisResult, FormantAggregate
 
 
 @dataclass
@@ -123,6 +123,22 @@ def _variability_suggestion(classification: str, std_dev: float) -> str:
         )
 
 
+def _primary_formant_aggregate(result: AnalysisResult) -> tuple[FormantAggregate, str]:
+    """Return the aggregate we should use for legacy resonance guidance."""
+    if result.formants.whole_recording is not None:
+        return (
+            FormantAggregate(
+                f1_median=result.formants.whole_recording.f1_median,
+                f2_median=result.formants.whole_recording.f2_median,
+                f3_median=result.formants.whole_recording.f3_median,
+            ),
+            "whole-recording",
+        )
+    if result.formants.per_vowel is not None:
+        return result.formants.per_vowel.aggregate, "per-vowel"
+    return FormantAggregate(f1_median=0.0, f2_median=0.0, f3_median=0.0), "unavailable"
+
+
 def interpret_result(result: AnalysisResult) -> list[Insight]:
     """Generate plain-English insights from analysis results."""
     insights = []
@@ -156,25 +172,27 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
     ))
 
     # Formants (resonance)
-    f1_class = F1_RANGES.classify(result.formants.f1_median)
-    f2_class = F2_RANGES.classify(result.formants.f2_median)
-    f3_class = F3_RANGES.classify(result.formants.f3_median)
+    formants, formant_source = _primary_formant_aggregate(result)
+    f1_class = F1_RANGES.classify(formants.f1_median)
+    f2_class = F2_RANGES.classify(formants.f2_median)
+    f3_class = F3_RANGES.classify(formants.f3_median)
 
     f2_explanation = (
-        f"Your vocal resonance (F2) is at {result.formants.f2_median:.0f} Hz. "
+        f"Your {formant_source} vocal resonance (F2) is at {formants.f2_median:.0f} Hz. "
         "F2 reflects vocal tract shaping and is a key gender perception cue."
     )
-    if result.formants.vowel_segments:
+    if result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
         n_classes = len(result.formants.vowel_summaries)
         f2_explanation += (
-            f" (analyzed from {n_segs} vowel segment{'s' if n_segs != 1 else ''} "
-            f"across {n_classes} vowel class{'es' if n_classes != 1 else ''})"
+            f" Per-vowel analysis found {n_segs} vowel segment"
+            f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
+            f"class{'es' if n_classes != 1 else ''}."
         )
 
     insights.append(Insight(
         metric_name=F2_RANGES.metric_name,
-        value=result.formants.f2_median,
+        value=formants.f2_median,
         unit=F2_RANGES.unit,
         classification=f2_class,
         explanation=f2_explanation,
@@ -183,11 +201,11 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
 
     insights.append(Insight(
         metric_name=F1_RANGES.metric_name,
-        value=result.formants.f1_median,
+        value=formants.f1_median,
         unit=F1_RANGES.unit,
         classification=f1_class,
         explanation=(
-            f"F1 is at {result.formants.f1_median:.0f} Hz. "
+            f"F1 is at {formants.f1_median:.0f} Hz. "
             "This relates to jaw opening and tongue height."
         ),
         suggestion="",  # Covered by the F2 resonance suggestion above
@@ -195,11 +213,11 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
 
     insights.append(Insight(
         metric_name=F3_RANGES.metric_name,
-        value=result.formants.f3_median,
+        value=formants.f3_median,
         unit=F3_RANGES.unit,
         classification=f3_class,
         explanation=(
-            f"F3 is at {result.formants.f3_median:.0f} Hz. "
+            f"F3 is at {formants.f3_median:.0f} Hz. "
             "This relates to vocal tract shape and individuality."
         ),
         suggestion="",  # Less actionable than F1/F2
@@ -225,7 +243,8 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
 def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
     """Generate a brief overall summary paragraph."""
     pitch_class = PITCH_RANGES.classify(result.pitch.median)
-    f2_class = F2_RANGES.classify(result.formants.f2_median)
+    formants, formant_source = _primary_formant_aggregate(result)
+    f2_class = F2_RANGES.classify(formants.f2_median)
 
     parts = []
 
@@ -261,7 +280,30 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
 
     # Formant methodology note
-    if result.formants.vowel_segments:
+    if result.formants.whole_recording is not None and result.formants.per_vowel is not None:
+        n_segs = len(result.formants.vowel_segments)
+        n_classes = len(result.formants.vowel_summaries)
+        per_vowel_f2 = result.formants.per_vowel.aggregate.f2_median
+        parts.append(
+            "\n\nNote: Whole-recording formants remain the continuity baseline for "
+            "history and benchmark comparisons."
+        )
+        parts.append(
+            f" Per-vowel analysis also found {n_segs} vowel segment"
+            f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
+            f"class{'es' if n_classes != 1 else ''} with an F2 aggregate of "
+            f"{per_vowel_f2:.0f} Hz."
+        )
+        mixed = [
+            s for s in result.formants.vowel_summaries
+            if s.classification and s.classification != f2_class
+        ]
+        if mixed:
+            vowel_notes = ", ".join(
+                f"{s.vowel_class} ({s.classification})" for s in mixed
+            )
+            parts.append(f" Some vowel classes read differently: {vowel_notes}.")
+    elif result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
         n_classes = len(result.formants.vowel_summaries)
         parts.append(
@@ -281,12 +323,17 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             parts.append(
                 f" Note: some vowel classes read differently — {vowel_notes}."
             )
-    else:
+    elif formant_source == "whole-recording":
         parts.append(
             "\n\nNote: Formant (resonance) values are averaged across the whole recording "
             "and depend on which vowels were spoken. They provide a rough directional "
             "indicator — for more precise resonance measurement, try recording a "
             'sustained "ahhh" or "eee" sound.'
+        )
+    else:
+        parts.append(
+            "\n\nNote: No whole-recording formant summary was generated for this run, "
+            "so the resonance guidance above is based on per-vowel aggregation only."
         )
 
     return "".join(parts)
