@@ -24,6 +24,11 @@ def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
     payload["analysis_path"] = "<normalized>"
     payload["result"]["timestamp"] = "<timestamp>"
     payload["result"]["audio_info"]["file_path"] = "<audio-path>"
+    # Strip per-segment detail from stability comparisons — the aggregate
+    # formant values (f1_median, f2_median, f3_median) are what we regress on,
+    # and segment-level timing data adds noise without improving coverage.
+    payload["result"]["formants"].pop("vowel_segments", None)
+    payload["result"]["formants"].pop("vowel_summaries", None)
     return payload
 
 

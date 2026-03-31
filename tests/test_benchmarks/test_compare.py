@@ -448,6 +448,38 @@ def test_compare_to_baseline_handles_new_classification_metric(
     assert new_class[0]["actual"] == "androgynous"
 
 
+def test_normalized_payload_strips_vowel_segment_data() -> None:
+    """Vowel segment detail should not appear in stability comparison payloads."""
+    row = _row("entry-1")
+    row["result"]["formants"]["vowel_segments"] = [
+        {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
+         "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
+         "stability_score": 0.85, "vowel_class": "open"},
+    ]
+    row["result"]["formants"]["vowel_summaries"] = [
+        {"vowel_class": "open", "count": 1,
+         "f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0,
+         "f1_std": 10.0, "f2_std": 15.0, "classification": "androgynous"},
+    ]
+    normalized = compare._normalized_result_payload(row)
+    assert "vowel_segments" not in normalized["result"]["formants"]
+    assert "vowel_summaries" not in normalized["result"]["formants"]
+    # Core formant values should still be present
+    assert normalized["result"]["formants"]["f1_median"] == 600.0
+
+
+def test_exact_rows_match_despite_different_segment_data() -> None:
+    """Rows differing only in vowel segment data should compare as equal."""
+    first = _row("entry-1")
+    second = _row("entry-1")
+    second["result"]["formants"]["vowel_segments"] = [
+        {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
+         "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
+         "stability_score": 0.85, "vowel_class": "open"},
+    ]
+    assert compare.compare_exact_rows([first], [second]) == []
+
+
 def test_pass_count_deduplicates_by_entry_id(
     tmp_path: Path,
     monkeypatch,
