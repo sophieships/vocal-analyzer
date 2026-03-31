@@ -237,17 +237,31 @@ class FormantResult:
     whole_recording: WholeRecordingFormantAnalysis | None = None
     per_vowel: PerVowelFormantAnalysis | None = None
 
+    def _primary_aggregate(self) -> FormantAggregate | None:
+        if self.whole_recording is not None:
+            return FormantAggregate(
+                f1_median=self.whole_recording.f1_median,
+                f2_median=self.whole_recording.f2_median,
+                f3_median=self.whole_recording.f3_median,
+            )
+        if self.per_vowel is not None:
+            return self.per_vowel.aggregate
+        return None
+
     @property
     def f1_median(self) -> float:
-        return self.whole_recording.f1_median if self.whole_recording else 0.0
+        aggregate = self._primary_aggregate()
+        return aggregate.f1_median if aggregate is not None else 0.0
 
     @property
     def f2_median(self) -> float:
-        return self.whole_recording.f2_median if self.whole_recording else 0.0
+        aggregate = self._primary_aggregate()
+        return aggregate.f2_median if aggregate is not None else 0.0
 
     @property
     def f3_median(self) -> float:
-        return self.whole_recording.f3_median if self.whole_recording else 0.0
+        aggregate = self._primary_aggregate()
+        return aggregate.f3_median if aggregate is not None else 0.0
 
     @property
     def num_voiced_frames(self) -> int:
@@ -272,22 +286,41 @@ class FormantResult:
 
     def to_dict(self) -> dict:
         result = {"available_modes": self.available_modes}
-        if self.whole_recording is not None:
+        aggregate = self._primary_aggregate()
+        if aggregate is not None:
             result.update({
-                "f1_median": self.f1_median,
-                "f2_median": self.f2_median,
-                "f3_median": self.f3_median,
+                "f1_median": aggregate.f1_median,
+                "f2_median": aggregate.f2_median,
+                "f3_median": aggregate.f3_median,
                 "num_voiced_frames": self.num_voiced_frames,
-                "whole_recording": self.whole_recording.to_dict(),
             })
+        if self.whole_recording is not None:
+            result["whole_recording"] = self.whole_recording.to_dict()
         if self.per_vowel is not None:
             result["per_vowel"] = self.per_vowel.to_dict()
         return result
 
     @classmethod
     def from_dict(cls, data: dict) -> FormantResult:
+        available_modes = set(data.get("available_modes", []))
+        has_flat_aggregate = all(
+            key in data for key in ("f1_median", "f2_median", "f3_median")
+        )
+        has_flat_whole = has_flat_aggregate and "num_voiced_frames" in data
+        flat_aggregate = (
+            FormantAggregate(
+                f1_median=data["f1_median"],
+                f2_median=data["f2_median"],
+                f3_median=data["f3_median"],
+            )
+            if has_flat_aggregate
+            else None
+        )
+
         whole_payload = data.get("whole_recording")
-        if whole_payload is None:
+        if whole_payload is not None:
+            whole_recording = WholeRecordingFormantAnalysis.from_dict(whole_payload)
+        elif has_flat_whole and ("whole_recording" in available_modes or not available_modes):
             whole_recording = WholeRecordingFormantAnalysis(
                 f1_median=data["f1_median"],
                 f2_median=data["f2_median"],
@@ -295,18 +328,17 @@ class FormantResult:
                 num_voiced_frames=data["num_voiced_frames"],
             )
         else:
-            whole_recording = WholeRecordingFormantAnalysis.from_dict(whole_payload)
+            whole_recording = None
 
         per_payload = data.get("per_vowel")
         if per_payload is not None:
             per_vowel = PerVowelFormantAnalysis.from_dict(per_payload)
-        elif data.get("vowel_segments") or data.get("vowel_summaries"):
+        elif (
+            flat_aggregate is not None
+            and (data.get("vowel_segments") or data.get("vowel_summaries"))
+        ):
             per_vowel = PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=data["f1_median"],
-                    f2_median=data["f2_median"],
-                    f3_median=data["f3_median"],
-                ),
+                aggregate=flat_aggregate,
                 vowel_segments=[
                     VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])
                 ],
