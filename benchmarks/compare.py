@@ -80,9 +80,14 @@ def baseline_dir(name: str) -> Path:
     return PUBLIC_BASELINES_DIR / name
 
 
-def bless_run(run_dir: Path, baseline_name: str) -> Path:
+def bless_run(run_dir: Path, baseline_name: str, *, force: bool = False) -> Path:
     """Copy one run into the committed public-baseline directory."""
     destination = baseline_dir(baseline_name)
+    if destination.exists() and not force:
+        raise FileExistsError(
+            f"Baseline '{baseline_name}' already exists at {destination}. "
+            f"Pass force=True to overwrite."
+        )
     destination.mkdir(parents=True, exist_ok=True)
     metadata = _read_json(run_dir / "metadata.json")
     results = _read_json(run_dir / "results.json")
@@ -331,6 +336,9 @@ def _parse_args() -> argparse.Namespace:
     bless = subparsers.add_parser("bless", help="Copy one run into the public baseline bundle.")
     bless.add_argument("run_dir", help="Path to a run artifact directory.")
     bless.add_argument("baseline_name", help="Name for the baseline bundle.")
+    bless.add_argument(
+        "--force", action="store_true", help="Allow overwriting an existing baseline."
+    )
 
     compare = subparsers.add_parser("against-baseline", help="Compare a run against a baseline.")
     compare.add_argument("run_dir", help="Path to a run artifact directory.")
@@ -346,7 +354,7 @@ def main() -> None:
         return
 
     if args.command == "bless":
-        print(bless_run(Path(args.run_dir), args.baseline_name))
+        print(bless_run(Path(args.run_dir), args.baseline_name, force=args.force))
         return
 
     if args.command == "against-baseline":

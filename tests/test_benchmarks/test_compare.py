@@ -329,6 +329,41 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
     assert findings == []
 
 
+def test_bless_run_refuses_overwrite_without_force(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run"})
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    compare.bless_run(run_dir, "test-baseline")
+
+    with pytest.raises(FileExistsError, match="already exists"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_overwrites_with_force(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run"})
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    compare.bless_run(run_dir, "test-baseline")
+    destination = compare.bless_run(run_dir, "test-baseline", force=True)
+    assert (destination / "results.json").exists()
+
+
 def test_compare_to_baseline_raises_on_empty_baseline(
     tmp_path: Path,
     monkeypatch,
