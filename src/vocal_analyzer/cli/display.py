@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from rich.console import Console
 from rich.panel import Panel
@@ -240,3 +241,85 @@ def render_history(sessions: list[dict]) -> None:
 
     console.print(table)
     console.print()
+
+
+def render_markdown(
+    result: AnalysisResult,
+    insights: list[Insight],
+    summary: str,
+    label: str | None = None,
+) -> str:
+    """Render the full analysis as a markdown document.
+
+    Returns the markdown string; the caller is responsible for writing it to disk.
+    """
+    dt = datetime.fromisoformat(result.timestamp)
+    date_str = dt.strftime("%Y.%m.%d")
+
+    title = f"# Voice Analysis — {date_str}"
+    if label:
+        title += f" {label}"
+
+    lines: list[str] = [
+        title,
+        "",
+        f"**File:** `{result.audio_info.file_path}`  ",
+        f"**Date:** {dt.strftime('%Y-%m-%d')}  ",
+        f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
+        f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
+        f"**Voiced:** {result.pitch.percentage_voiced:.0%}",
+        "",
+        "---",
+        "",
+        "## Metrics",
+        "",
+        "| Metric | Value | Classification |",
+        "|--------|------:|:--------------:|",
+    ]
+
+    for insight in insights:
+        lines.append(
+            f"| {insight.metric_name} "
+            f"| {insight.value:.1f} {insight.unit} "
+            f"| {insight.classification.capitalize()} |"
+        )
+
+    lines += [
+        "",
+        "## Detailed Results",
+        "",
+        "### Pitch (F0)",
+        f"- **Mean:** {result.pitch.mean:.1f} Hz",
+        f"- **Median:** {result.pitch.median:.1f} Hz",
+        f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
+        f"- **Std Dev:** {result.pitch.std_dev:.1f} Hz",
+        "",
+        "### Formants (Resonance)",
+        f"- **F1 median:** {result.formants.f1_median:.1f} Hz",
+        f"- **F2 median:** {result.formants.f2_median:.1f} Hz",
+        f"- **F3 median:** {result.formants.f3_median:.1f} Hz",
+        f"- **Voiced frames:** {result.formants.num_voiced_frames}",
+        "",
+        "### Voice Quality",
+        f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
+        "",
+        "## Insights & Suggestions",
+        "",
+    ]
+
+    suggestion_insights = [i for i in insights if i.suggestion]
+    for insight in suggestion_insights:
+        lines.append(f"### {insight.metric_name}")
+        lines.append(insight.explanation)
+        lines.append("")
+        lines.append(f"> {insight.suggestion}")
+        lines.append("")
+
+    lines += [
+        "## Summary",
+        "",
+        summary,
+        "",
+    ]
+
+    return "\n".join(lines)
