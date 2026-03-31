@@ -1,7 +1,7 @@
 # Local Benchmark Workflow
 
 The benchmark harness is intentionally local-first. It downloads a public seed
-corpus, normalizes the analysis inputs, generates deterministic edge controls,
+corpus, normalizes the public corpus inputs, generates deterministic edge controls,
 runs the analyzer in batch, and writes structured artifacts plus an append-only
 history log.
 
@@ -99,7 +99,7 @@ Every benchmark run writes:
 
 - `metadata.json`
 - `results.json`
-- `comparison.json`
+- `comparison.json` (placeholder until `compare against-baseline` is run)
 - `summary.md`
 
 The local history log appends one JSON line per run with the timestamp, git
