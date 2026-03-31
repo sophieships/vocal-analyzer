@@ -86,6 +86,20 @@ uv run ruff check src/ tests/
 uv run vocal-analyzer --help
 ```
 
+## Benchmarks
+
+The repository includes a local-first regression harness under `benchmarks/`.
+It is designed for reproducible benchmark runs on a developer machine before we
+spend CI minutes on a hosted smoke suite.
+
+See [BENCHMARKS.md](BENCHMARKS.md) for:
+
+- corpus download and normalization
+- derived edge-control generation
+- run artifact layout and local history logging
+- baseline blessing and comparison workflow
+- opt-in pytest regression commands
+
 ## License
 
 MIT

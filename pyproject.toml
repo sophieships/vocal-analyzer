@@ -25,6 +25,9 @@ packages = ["src/vocal_analyzer"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "regression: local benchmark regression suite",
+]
 
 [tool.ruff]
 target-version = "py311"

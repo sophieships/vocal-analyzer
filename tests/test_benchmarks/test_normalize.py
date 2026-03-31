@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks import normalize
+from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+
+
+def _manifest() -> SuiteManifest:
+    return SuiteManifest(
+        name="test-suite",
+        version="v1",
+        archives={
+            "test-archive": ArchiveSpec(key="test-archive", url="http://example.com", format="zip")
+        },
+        entries=(
+            CorpusEntry(
+                entry_id="test-entry",
+                dataset="test-ds",
+                archive_key="test-archive",
+                source_name="test.wav",
+                speaker_id="spk",
+                language="en",
+                bucket="test",
+                expected_stressor="none",
+            ),
+        ),
+    )
+
+
+class _FakeSound:
+    """Tracks normalization operations for test assertions."""
+
+    def __init__(
+        self,
+        *,
+        n_channels: int = 1,
+        sampling_frequency: int = 44_100,
+        peak: float = 0.5,
+    ) -> None:
+        self.n_channels = n_channels
+        self.sampling_frequency = sampling_frequency
+        self.values = np.array([[peak, -peak * 0.5, peak * 0.3]])
+        self.calls: list[str] = []
+
+    def convert_to_mono(self) -> _FakeSound:
+        self.calls.append("convert_to_mono")
+        mono = _FakeSound(
+            n_channels=1,
+            sampling_frequency=self.sampling_frequency,
+            peak=float(abs(self.values).max()),
+        )
+        mono.calls = self.calls
+        return mono
+
+    def resample(self, sample_rate: int, precision: int) -> _FakeSound:
+        self.calls.append(f"resample:{sample_rate}:{precision}")
+        result = _FakeSound(
+            n_channels=1,
+            sampling_frequency=sample_rate,
+            peak=float(abs(self.values).max()),
+        )
+        result.calls = self.calls
+        return result
+
+    def scale_peak(self, target: float) -> None:
+        self.calls.append(f"scale_peak:{target}")
+
+    def save(self, path: str, _format: object) -> None:
+        self.calls.append("save")
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(b"fake-wav")
+
+
+def _setup(monkeypatch, tmp_path: Path, **sound_kwargs) -> _FakeSound:
+    """Wire up monkeypatches and return the fake sound."""
+    fake = _FakeSound(**sound_kwargs)
+    _sf = type("SF", (), {"WAV": "wav"})
+    _pm = type("PM", (), {"Sound": staticmethod(lambda _p: fake), "SoundFileFormat": _sf()})()
+    monkeypatch.setattr(normalize, "parselmouth", _pm)
+    monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
+    monkeypatch.setattr(normalize, "ensure_layout", lambda: None)
+    return fake
+
+
+def test_normalize_entry_converts_stereo_to_mono(monkeypatch, tmp_path: Path) -> None:
+    fake = _setup(monkeypatch, tmp_path, n_channels=2)
+    manifest = _manifest()
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert "convert_to_mono" in fake.calls
+
+
+def test_normalize_entry_resamples_non_standard_rate(monkeypatch, tmp_path: Path) -> None:
+    fake = _setup(monkeypatch, tmp_path, sampling_frequency=22_050)
+    manifest = _manifest()
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert "resample:44100:50" in fake.calls
+
+
+def test_normalize_entry_scales_peak_above_threshold(monkeypatch, tmp_path: Path) -> None:
+    fake = _setup(monkeypatch, tmp_path, peak=1.0)
+    manifest = _manifest()
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert "scale_peak:0.99" in fake.calls
+
+
+def test_normalize_entry_skips_scaling_below_threshold(monkeypatch, tmp_path: Path) -> None:
+    fake = _setup(monkeypatch, tmp_path, peak=0.5)
+    manifest = _manifest()
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert not any(c.startswith("scale_peak") for c in fake.calls)
+
+
+def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
+    monkeypatch.setattr(normalize, "ensure_layout", lambda: None)
+    manifest = _manifest()
+
+    destination = normalize.normalized_path(manifest, manifest.entries[0])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(b"existing")
+
+    sound_created = []
+    original_fake = _FakeSound()
+
+    def tracking_sound(_path: str) -> _FakeSound:
+        sound_created.append(True)
+        return original_fake
+
+    _sf = type("SF", (), {"WAV": "wav"})
+    pm = type("PM", (), {"Sound": staticmethod(tracking_sound), "SoundFileFormat": _sf()})()
+    monkeypatch.setattr(normalize, "parselmouth", pm)
+
+    # Without force: should skip
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert not sound_created
+
+    # With force: should reprocess
+    normalize.normalize_entry(
+        manifest, manifest.entries[0], tmp_path / "raw.wav", force=True
+    )
+    assert sound_created

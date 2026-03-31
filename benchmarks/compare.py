@@ -1,0 +1,392 @@
+"""Baseline and stability helpers for benchmark runs."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from collections import defaultdict
+from pathlib import Path
+
+from benchmarks.history import append_history
+from benchmarks.paths import PUBLIC_BASELINES_DIR
+from benchmarks.reporting import write_json
+from benchmarks.run import run_public_suite
+from benchmarks.tolerances import METRIC_TOLERANCES
+
+
+def _read_json(path: Path) -> object:
+    return json.loads(path.read_text())
+
+
+def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
+    payload = json.loads(json.dumps(row))
+    payload["analysis_path"] = "<normalized>"
+    payload["result"]["timestamp"] = "<timestamp>"
+    payload["result"]["audio_info"]["file_path"] = "<audio-path>"
+    return payload
+
+
+def _sanitized_metadata_payload(payload: dict[str, object]) -> dict[str, object]:
+    sanitized = json.loads(json.dumps(payload))
+    sanitized["artifact_dir"] = "<artifact-dir>"
+    return sanitized
+
+
+def compare_exact_rows(
+    first_rows: list[dict[str, object]],
+    second_rows: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """Return exact-stability mismatches after stripping non-semantic fields."""
+    mismatches: list[dict[str, object]] = []
+    second_index = {row["entry_id"]: row for row in second_rows}
+    first_entry_ids: set[object] = set()
+
+    for first in first_rows:
+        entry_id = first["entry_id"]
+        first_entry_ids.add(entry_id)
+        second = second_index.get(entry_id)
+        if second is None:
+            mismatches.append({"entry_id": entry_id, "reason": "missing_in_second_run"})
+            continue
+        if _normalized_result_payload(first) != _normalized_result_payload(second):
+            mismatches.append({"entry_id": entry_id, "reason": "payload_mismatch"})
+
+    for second in second_rows:
+        entry_id = second["entry_id"]
+        if entry_id not in first_entry_ids:
+            mismatches.append({"entry_id": entry_id, "reason": "missing_in_first_run"})
+
+    return mismatches
+
+
+def exact_stability_check() -> dict[str, object]:
+    """Run the public suite twice and compare normalized payloads."""
+    first_run = run_public_suite()
+    second_run = run_public_suite()
+    first_rows = _read_json(first_run / "results.json")
+    second_rows = _read_json(second_run / "results.json")
+    mismatches = compare_exact_rows(first_rows, second_rows)
+    return {
+        "first_run": str(first_run),
+        "second_run": str(second_run),
+        "mismatches": mismatches,
+        "passed": not mismatches,
+    }
+
+
+def baseline_dir(name: str) -> Path:
+    """Return the path for one named public baseline bundle."""
+    return PUBLIC_BASELINES_DIR / name
+
+
+def bless_run(run_dir: Path, baseline_name: str, *, force: bool = False) -> Path:
+    """Copy one run into the committed public-baseline directory."""
+    destination = baseline_dir(baseline_name)
+    if destination.exists() and not force:
+        raise FileExistsError(
+            f"Baseline '{baseline_name}' already exists at {destination}. "
+            f"Pass force=True to overwrite."
+        )
+    destination.mkdir(parents=True, exist_ok=True)
+    metadata = _read_json(run_dir / "metadata.json")
+    results = _read_json(run_dir / "results.json")
+
+    write_json(destination / "metadata.json", _sanitized_metadata_payload(metadata))
+    write_json(
+        destination / "results.json",
+        [_normalized_result_payload(row) for row in results],
+    )
+    shutil.copy2(run_dir / "summary.md", destination / "summary.md")
+    return destination
+
+
+def _get_metric(row: dict[str, object], path: str) -> float:
+    value: object = row["result"]
+    for part in path.split("."):
+        value = value[part]
+    return float(value)
+
+
+def _anchor_flip_severity(row: dict[str, object]) -> str:
+    tags = set(row["metadata"].get("tags", []))
+    return "fail" if "baseline" in tags or "neutral" in tags else "warn"
+
+
+def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
+    """Compare one run bundle against a blessed baseline."""
+    baseline = baseline_dir(baseline_name)
+    current_rows = _read_json(run_dir / "results.json")
+    baseline_rows = _read_json(baseline / "results.json")
+    if not baseline_rows:
+        raise ValueError(
+            f"Baseline '{baseline_name}' has no result rows — "
+            f"cannot compare against an empty baseline."
+        )
+    if not current_rows:
+        raise ValueError(
+            f"Run directory '{run_dir}' has no result rows — "
+            f"cannot compare an empty run."
+        )
+
+    baseline_index = {row["entry_id"]: row for row in baseline_rows}
+    failures: list[dict[str, object]] = []
+    warnings: list[dict[str, object]] = []
+
+    for row in current_rows:
+        baseline_row = baseline_index.get(row["entry_id"])
+        if baseline_row is None:
+            warnings.append({"entry_id": row["entry_id"], "kind": "missing_baseline"})
+            continue
+
+        for metric_path, tolerance in METRIC_TOLERANCES.items():
+            expected = _get_metric(baseline_row, metric_path)
+            actual = _get_metric(row, metric_path)
+            delta = abs(actual - expected)
+            allowed = tolerance.allowed_delta(expected)
+            if delta > allowed:
+                failures.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "metric_delta",
+                        "metric": metric_path,
+                        "expected": expected,
+                        "actual": actual,
+                        "delta": delta,
+                        "allowed": allowed,
+                    }
+                )
+
+        for metric_name, current_label in row["classifications"].items():
+            baseline_label = baseline_row["classifications"].get(metric_name)
+            if baseline_label is None:
+                warnings.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "new_classification",
+                        "metric": metric_name,
+                        "actual": current_label,
+                    }
+                )
+                continue
+            if current_label == baseline_label:
+                continue
+            target = failures if _anchor_flip_severity(row) == "fail" else warnings
+            target.append(
+                {
+                    "entry_id": row["entry_id"],
+                    "kind": "classification_flip",
+                    "metric": metric_name,
+                    "expected": baseline_label,
+                    "actual": current_label,
+                }
+            )
+
+    current_entry_ids = {row["entry_id"] for row in current_rows}
+    for baseline_row in baseline_rows:
+        if baseline_row["entry_id"] not in current_entry_ids:
+            warnings.append(
+                {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
+            )
+
+    relation_findings = relation_checks(current_rows)
+    failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
+    warnings.extend(finding for finding in relation_findings if finding["severity"] == "warn")
+    return {
+        "baseline_name": baseline_name,
+        "run_dir": str(run_dir),
+        "total_files": len(current_rows),
+        "failures": failures,
+        "warnings": warnings,
+        "passed": not failures,
+        "summary": {
+            "failure_count": len(failures),
+            "warning_count": len(warnings),
+        },
+    }
+
+
+def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Evaluate grouped directional checks on one benchmark run."""
+    grouped: dict[str, dict[str, list[dict[str, object]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for row in rows:
+        relation_group = row["metadata"].get("relation_group")
+        relation_role = row["metadata"].get("relation_role")
+        if relation_group and relation_role:
+            grouped[relation_group][relation_role].append(row)
+
+    findings: list[dict[str, object]] = []
+    for group, items in grouped.items():
+        if group.startswith("ravdess-"):
+            neutral_list = items.get("neutral", [])
+            neutral = neutral_list[0] if neutral_list else None
+            happy_list = items.get("happy_high", []) or items.get("happy_low", [])
+            happy_high = happy_list[0] if happy_list else None
+            angry_list = items.get("angry_high", [])
+            angry_high = angry_list[0] if angry_list else None
+            if (
+                neutral
+                and happy_high
+                and (
+                    _get_metric(happy_high, "pitch.std_dev")
+                    <= _get_metric(neutral, "pitch.std_dev")
+                )
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "happy delivery should increase pitch variability over neutral"
+                        ),
+                    }
+                )
+            if (
+                neutral
+                and angry_high
+                and (
+                    _get_metric(angry_high, "pitch.std_dev")
+                    <= _get_metric(neutral, "pitch.std_dev")
+                )
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "high-intensity angry delivery should increase pitch variability"
+                        ),
+                    }
+                )
+        elif group.startswith("emov-"):
+            neutral_list = items.get("neutral", [])
+            neutral = neutral_list[0] if neutral_list else None
+            amused_list = items.get("amused", [])
+            amused = amused_list[0] if amused_list else None
+            anger_list = items.get("anger", [])
+            anger = anger_list[0] if anger_list else None
+            if (
+                neutral
+                and amused
+                and (_get_metric(amused, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+            ):
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "amused delivery should usually raise pitch variability above neutral"
+                        ),
+                    }
+                )
+            if (
+                neutral
+                and anger
+                and (_get_metric(anger, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+            ):
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": ("anger should usually raise pitch variability above neutral"),
+                    }
+                )
+        elif group.startswith("cmu-"):
+            all_rows = [row for role_rows in items.values() for row in role_rows]
+            medians = [_get_metric(row, "pitch.median") for row in all_rows]
+            if medians and max(medians) - min(medians) > 35.0:
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "same-speaker neutral prompts drifted more than expected",
+                    }
+                )
+        elif group == "thorsten-neutral-length":
+            all_rows = [row for role_rows in items.values() for row in role_rows]
+            pitch_classes = {row["classifications"]["pitch"] for row in all_rows}
+            if len(pitch_classes) > 1:
+                findings.append(
+                    {
+                        "severity": "warn",
+                        "kind": "relation",
+                        "group": group,
+                        "message": (
+                            "Thorsten neutral clips changed pitch classification across lengths"
+                        ),
+                    }
+                )
+
+    return findings
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    subparsers.add_parser("stability", help="Run the exact same suite twice and compare outputs.")
+
+    bless = subparsers.add_parser("bless", help="Copy one run into the public baseline bundle.")
+    bless.add_argument("run_dir", help="Path to a run artifact directory.")
+    bless.add_argument("baseline_name", help="Name for the baseline bundle.")
+    bless.add_argument(
+        "--force", action="store_true", help="Allow overwriting an existing baseline."
+    )
+
+    compare = subparsers.add_parser("against-baseline", help="Compare a run against a baseline.")
+    compare.add_argument("run_dir", help="Path to a run artifact directory.")
+    compare.add_argument("baseline_name", help="Name of the blessed baseline bundle.")
+
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = _parse_args()
+    if args.command == "stability":
+        print(json.dumps(exact_stability_check(), indent=2))
+        return
+
+    if args.command == "bless":
+        print(bless_run(Path(args.run_dir), args.baseline_name, force=args.force))
+        return
+
+    if args.command == "against-baseline":
+        result = compare_to_baseline(Path(args.run_dir), args.baseline_name)
+        write_path = Path(args.run_dir) / "comparison.json"
+        write_path.write_text(json.dumps(result, indent=2) + "\n")
+        metadata = _read_json(Path(args.run_dir) / "metadata.json")
+        append_history(
+            {
+                "mode": "compare",
+                "timestamp": metadata["timestamp"],
+                "suite": metadata["suite"],
+                "baseline_version": result["baseline_name"],
+                "branch": metadata["git"]["branch"],
+                "short_sha": metadata["git"]["short_sha"],
+                "dirty": metadata["git"]["dirty"],
+                "machine": metadata["environment"]["machine"],
+                "python_version": metadata["environment"]["python_version"],
+                "parselmouth_version": metadata["environment"]["parselmouth_version"],
+                "pass_count": result["total_files"] - len(
+                    {f["entry_id"] for f in result["failures"] if "entry_id" in f}
+                ),
+                "warn_count": result["summary"]["warning_count"],
+                "fail_count": result["summary"]["failure_count"],
+                "artifact_dir": str(Path(args.run_dir)),
+            }
+        )
+        print(json.dumps(result, indent=2))
+        return
+
+    raise ValueError(f"Unsupported command: {args.command}")
+
+
+if __name__ == "__main__":
+    main()
