@@ -113,6 +113,16 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     baseline = baseline_dir(baseline_name)
     current_rows = _read_json(run_dir / "results.json")
     baseline_rows = _read_json(baseline / "results.json")
+    if not baseline_rows:
+        raise ValueError(
+            f"Baseline '{baseline_name}' has no result rows — "
+            f"cannot compare against an empty baseline."
+        )
+    if not current_rows:
+        raise ValueError(
+            f"Run directory '{run_dir}' has no result rows — "
+            f"cannot compare an empty run."
+        )
 
     baseline_index = {row["entry_id"]: row for row in baseline_rows}
     failures: list[dict[str, object]] = []

@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from benchmarks import compare
 
 
@@ -325,6 +327,39 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
     ]
     findings = compare.relation_checks(rows)
     assert findings == []
+
+
+def test_compare_to_baseline_raises_on_empty_baseline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(baseline / "results.json", [])
+    _write_json(tmp_path / "run" / "results.json", [_row("entry-1")])
+
+    with pytest.raises(ValueError, match="empty baseline"):
+        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+
+def test_compare_to_baseline_raises_on_empty_current_run(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [])
+
+    with pytest.raises(ValueError, match="empty run"):
+        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
 
 def test_compare_to_baseline_detects_missing_in_current_run(
