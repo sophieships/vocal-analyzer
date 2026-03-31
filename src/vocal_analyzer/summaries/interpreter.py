@@ -160,15 +160,24 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
     f2_class = F2_RANGES.classify(result.formants.f2_median)
     f3_class = F3_RANGES.classify(result.formants.f3_median)
 
+    f2_explanation = (
+        f"Your vocal resonance (F2) is at {result.formants.f2_median:.0f} Hz. "
+        "F2 reflects vocal tract shaping and is a key gender perception cue."
+    )
+    if result.formants.vowel_segments:
+        n_segs = len(result.formants.vowel_segments)
+        n_classes = len(result.formants.vowel_summaries)
+        f2_explanation += (
+            f" (analyzed from {n_segs} vowel segment{'s' if n_segs != 1 else ''} "
+            f"across {n_classes} vowel class{'es' if n_classes != 1 else ''})"
+        )
+
     insights.append(Insight(
         metric_name=F2_RANGES.metric_name,
         value=result.formants.f2_median,
         unit=F2_RANGES.unit,
         classification=f2_class,
-        explanation=(
-            f"Your vocal resonance (F2) is at {result.formants.f2_median:.0f} Hz. "
-            "F2 reflects vocal tract shaping and is a key gender perception cue."
-        ),
+        explanation=f2_explanation,
         suggestion=_resonance_suggestion(f1_class, f2_class, pitch_class),
     ))
 
@@ -251,12 +260,33 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             "continuous speech or sustained vowels with fewer pauses."
         )
 
-    # Formant caveat
-    parts.append(
-        "\n\nNote: Formant (resonance) values are averaged across the whole recording "
-        "and depend on which vowels were spoken. They provide a rough directional "
-        "indicator — for more precise resonance measurement, try recording a "
-        'sustained "ahhh" or "eee" sound.'
-    )
+    # Formant methodology note
+    if result.formants.vowel_segments:
+        n_segs = len(result.formants.vowel_segments)
+        n_classes = len(result.formants.vowel_summaries)
+        parts.append(
+            f"\n\nFormant values are based on {n_segs} detected vowel "
+            f"segment{'s' if n_segs != 1 else ''} across {n_classes} vowel "
+            f"class{'es' if n_classes != 1 else ''}, weighted by stability. "
+            "This per-vowel analysis is more accurate than a whole-recording average."
+        )
+        mixed = [
+            s for s in result.formants.vowel_summaries
+            if s.classification and s.classification != f2_class
+        ]
+        if mixed:
+            vowel_notes = ", ".join(
+                f"{s.vowel_class} ({s.classification})" for s in mixed
+            )
+            parts.append(
+                f" Note: some vowel classes read differently — {vowel_notes}."
+            )
+    else:
+        parts.append(
+            "\n\nNote: Formant (resonance) values are averaged across the whole recording "
+            "and depend on which vowels were spoken. They provide a rough directional "
+            "indicator — for more precise resonance measurement, try recording a "
+            'sustained "ahhh" or "eee" sound.'
+        )
 
     return "".join(parts)
