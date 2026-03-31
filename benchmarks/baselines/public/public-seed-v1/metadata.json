@@ -1,5 +1,5 @@
 {
-  "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260330T231025Z-91a3a6c",
+  "artifact_dir": "<artifact-dir>",
   "baseline_version": "v1",
   "environment": {
     "machine": "mac.lan",

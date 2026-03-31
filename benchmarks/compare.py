@@ -10,6 +10,7 @@ from pathlib import Path
 
 from benchmarks.history import append_history
 from benchmarks.paths import PUBLIC_BASELINES_DIR
+from benchmarks.reporting import write_json
 from benchmarks.run import run_public_suite
 from benchmarks.tolerances import METRIC_TOLERANCES
 
@@ -24,6 +25,12 @@ def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
     payload["result"]["timestamp"] = "<timestamp>"
     payload["result"]["audio_info"]["file_path"] = "<audio-path>"
     return payload
+
+
+def _sanitized_metadata_payload(payload: dict[str, object]) -> dict[str, object]:
+    sanitized = json.loads(json.dumps(payload))
+    sanitized["artifact_dir"] = "<artifact-dir>"
+    return sanitized
 
 
 def compare_exact_rows(
@@ -70,8 +77,15 @@ def bless_run(run_dir: Path, baseline_name: str) -> Path:
     """Copy one run into the committed public-baseline directory."""
     destination = baseline_dir(baseline_name)
     destination.mkdir(parents=True, exist_ok=True)
-    for filename in ("metadata.json", "results.json", "summary.md"):
-        shutil.copy2(run_dir / filename, destination / filename)
+    metadata = _read_json(run_dir / "metadata.json")
+    results = _read_json(run_dir / "results.json")
+
+    write_json(destination / "metadata.json", _sanitized_metadata_payload(metadata))
+    write_json(
+        destination / "results.json",
+        [_normalized_result_payload(row) for row in results],
+    )
+    shutil.copy2(run_dir / "summary.md", destination / "summary.md")
     return destination
 
 
