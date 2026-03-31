@@ -7,10 +7,15 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.display import console, render_analysis, render_json
+from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+
+
+def _derive_md_path(audio_file: Path) -> Path:
+    """Derive a markdown output path from the audio file path."""
+    return audio_file.with_name(audio_file.stem + "_analysis.md")
 
 
 def analyze(
@@ -42,10 +47,18 @@ def analyze(
     ] = False,
     output_format: Annotated[
         str,
-        typer.Option("--format", "-f", help="Output format: rich or json."),
+        typer.Option("--format", "-f", help="Output format: rich, json, or md."),
     ] = "rich",
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Output file path for md format."),
+    ] = None,
 ) -> None:
     """Analyze a voice recording and show where you fall on the gender perception spectrum."""
+    if output is not None and output_format not in ("md",):
+        console.print("[red]Error:[/red] --output is only supported with --format md")
+        raise typer.Exit(1)
+
     try:
         config = AnalysisConfig(
             pitch_floor=pitch_floor,
@@ -62,6 +75,13 @@ def analyze(
 
     if output_format == "json":
         render_json(result)
+    elif output_format == "md":
+        insights = interpret_result(result)
+        summary = generate_summary(result, insights)
+        md_content = render_markdown(result, insights, summary, label=label)
+        out_path = output or _derive_md_path(audio_file)
+        out_path.write_text(md_content, encoding="utf-8")
+        console.print(f"[green]Analysis saved to:[/green] {out_path}")
     else:
         insights = interpret_result(result)
         summary = generate_summary(result, insights)
