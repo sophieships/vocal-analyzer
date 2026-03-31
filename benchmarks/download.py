@@ -8,7 +8,7 @@ import json
 import re
 import shutil
 import tarfile
-import urllib.parse
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -60,10 +60,22 @@ def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
         return destination
 
     request = urllib.request.Request(spec.url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
-    with urllib.request.urlopen(request) as response, destination.open("wb") as output:
-        shutil.copyfileobj(response, output)
+    with tempfile.NamedTemporaryFile(
+        delete=False,
+        dir=destination.parent,
+        prefix=f"{destination.name}.",
+        suffix=".tmp",
+    ) as handle:
+        temporary_path = Path(handle.name)
 
-    _verify_archive(spec, destination)
+    try:
+        with urllib.request.urlopen(request) as response, temporary_path.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        _verify_archive(spec, temporary_path)
+        temporary_path.replace(destination)
+    except Exception:
+        temporary_path.unlink(missing_ok=True)
+        raise
     return destination
 
 
@@ -322,7 +334,7 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
                 else:
                     raise ValueError(f"Unsupported archive format: {spec.format}")
                 break
-            except (EOFError, OSError, tarfile.TarError, zipfile.BadZipFile):
+            except (EOFError, tarfile.TarError, zipfile.BadZipFile):
                 if not retry_with_redownload:
                     raise
                 archive_file.unlink(missing_ok=True)
