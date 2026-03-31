@@ -143,7 +143,17 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
                 )
 
         for metric_name, current_label in row["classifications"].items():
-            baseline_label = baseline_row["classifications"][metric_name]
+            baseline_label = baseline_row["classifications"].get(metric_name)
+            if baseline_label is None:
+                warnings.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "new_classification",
+                        "metric": metric_name,
+                        "actual": current_label,
+                    }
+                )
+                continue
             if current_label == baseline_label:
                 continue
             target = failures if _anchor_flip_severity(row) == "fail" else warnings
@@ -155,6 +165,13 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
                     "expected": baseline_label,
                     "actual": current_label,
                 }
+            )
+
+    current_entry_ids = {row["entry_id"] for row in current_rows}
+    for baseline_row in baseline_rows:
+        if baseline_row["entry_id"] not in current_entry_ids:
+            warnings.append(
+                {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
             )
 
     relation_findings = relation_checks(current_rows)

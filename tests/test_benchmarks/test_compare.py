@@ -317,3 +317,54 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
     ]
     findings = compare.relation_checks(rows)
     assert findings == []
+
+
+def test_compare_to_baseline_detects_missing_in_current_run(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row_1 = _row("entry-1", tags=("baseline",))
+    baseline_row_2 = _row("entry-2", tags=("baseline",))
+    current_row_1 = _row("entry-1", tags=("baseline",))
+
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(baseline_row_1),
+            compare._normalized_result_payload(baseline_row_2),
+        ],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row_1])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    missing = [w for w in result["warnings"] if w["kind"] == "missing_in_current_run"]
+    assert len(missing) == 1
+    assert missing[0]["entry_id"] == "entry-2"
+
+
+def test_compare_to_baseline_handles_new_classification_metric(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",))
+    baseline_normalized = compare._normalized_result_payload(baseline_row)
+    del baseline_normalized["classifications"]["hnr"]
+
+    current_row = _row("entry-1", tags=("baseline",))
+
+    _write_json(baseline / "results.json", [baseline_normalized])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    new_class = [w for w in result["warnings"] if w["kind"] == "new_classification"]
+    assert len(new_class) == 1
+    assert new_class[0]["metric"] == "hnr"
+    assert new_class[0]["actual"] == "androgynous"
