@@ -10,6 +10,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     F2_RANGES,
@@ -136,6 +137,46 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     legend.append("= You", style="dim")
     console.print(legend)
     console.print()
+
+    # Per-vowel breakdown (if segments were detected)
+    if result.formants.vowel_summaries:
+        console.print("[bold]Per-Vowel Resonance Breakdown[/bold]")
+        console.print()
+
+        vowel_table = Table(show_header=True, header_style="bold", expand=True)
+        vowel_table.add_column("Vowel Class", width=26)
+        vowel_table.add_column("Count", width=7, justify="right")
+        vowel_table.add_column("F1", width=10, justify="right")
+        vowel_table.add_column("F2", width=10, justify="right")
+        vowel_table.add_column("F3", width=10, justify="right")
+        vowel_table.add_column("F2 Range", width=14, justify="center")
+
+        for vs in result.formants.vowel_summaries:
+            label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            color = COLORS.get(vs.classification, "white")
+            classification = (
+                Text(vs.classification.capitalize(), style=f"bold {color}")
+                if vs.classification
+                else Text("—", style="dim")
+            )
+
+            vowel_table.add_row(
+                label,
+                str(vs.count),
+                f"{vs.f1_median:.0f} Hz",
+                f"{vs.f2_median:.0f} Hz",
+                f"{vs.f3_median:.0f} Hz" if vs.f3_median > 0 else "—",
+                classification,
+            )
+
+        console.print(vowel_table)
+
+        n_segs = len(result.formants.vowel_segments)
+        console.print(
+            f"  [dim]{n_segs} vowel segment{'s' if n_segs != 1 else ''} detected, "
+            "formants weighted by stability score[/dim]",
+        )
+        console.print()
 
     # Insights with suggestions
     suggestion_insights = [i for i in insights if i.suggestion]
@@ -299,6 +340,33 @@ def render_markdown(
         f"- **F2 median:** {result.formants.f2_median:.1f} Hz",
         f"- **F3 median:** {result.formants.f3_median:.1f} Hz",
         f"- **Voiced frames:** {result.formants.num_voiced_frames}",
+    ]
+
+    if result.formants.vowel_summaries:
+        lines += [
+            "",
+            "### Per-Vowel Resonance Breakdown",
+            "",
+            "| Vowel Class | Count | F1 | F2 | F3 | F2 Range |",
+            "|-------------|------:|---:|---:|---:|:--------:|",
+        ]
+        for vs in result.formants.vowel_summaries:
+            label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            f3_str = f"{vs.f3_median:.0f} Hz" if vs.f3_median > 0 else "—"
+            cls_str = vs.classification.capitalize() if vs.classification else "—"
+            lines.append(
+                f"| {label} | {vs.count} "
+                f"| {vs.f1_median:.0f} Hz | {vs.f2_median:.0f} Hz "
+                f"| {f3_str} | {cls_str} |"
+            )
+        n_segs = len(result.formants.vowel_segments)
+        lines.append("")
+        lines.append(
+            f"*{n_segs} vowel segment{'s' if n_segs != 1 else ''} detected, "
+            "formants weighted by stability score.*"
+        )
+
+    lines += [
         "",
         "### Voice Quality",
         f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
