@@ -7,9 +7,12 @@ from vocal_analyzer.cli.display import render_markdown
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    PerVowelFormantAnalysis,
     PitchResult,
+    WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -38,10 +41,19 @@ def _make_result(
             percentage_voiced=0.85,
         ),
         formants=FormantResult(
-            f1_median=500.0,
-            f2_median=f2_median,
-            f3_median=2800.0,
-            num_voiced_frames=100,
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=500.0,
+                f2_median=f2_median,
+                f3_median=2800.0,
+                num_voiced_frames=100,
+            ),
+            per_vowel=PerVowelFormantAnalysis(
+                aggregate=FormantAggregate(
+                    f1_median=515.0,
+                    f2_median=f2_median + 75.0,
+                    f3_median=2825.0,
+                ),
+            ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
         timestamp="2026-03-30T12:00:00+00:00",
@@ -96,7 +108,8 @@ def test_render_markdown_detailed_results():
     assert "### Pitch (F0)" in md
     assert "**Mean:** 170.0 Hz" in md
     assert "**Median:** 170.0 Hz" in md
-    assert "### Formants (Resonance)" in md
+    assert "### Whole-Recording Formants" in md
+    assert "### Per-Vowel Formants" in md
     assert "**F2 median:** 1600.0 Hz" in md
     assert "### Voice Quality" in md
     assert "**HNR:** 22.0 dB" in md

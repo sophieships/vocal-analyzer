@@ -10,9 +10,23 @@ from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     result = extract_formants(sine_200hz, voiced_info=voiced_info)
+    assert result.whole_recording is not None
     # A sine wave won't have realistic formants, but values should be non-zero
     assert result.f1_median >= 0
     assert result.num_voiced_frames > 0
+
+
+def test_formants_whole_mode_only_returns_whole_recording(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="whole")
+    assert result.whole_recording is not None
+    assert result.per_vowel is None
+
+
+def test_formants_per_vowel_mode_skips_whole_recording(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="per_vowel")
+    assert result.whole_recording is None
 
 
 def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
@@ -22,6 +36,7 @@ def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
         total_frames=0,
     )
     result = extract_formants(silence, voiced_info=empty_info)
+    assert result.whole_recording is not None
     assert result.f1_median == 0.0
     assert result.f2_median == 0.0
     assert result.f3_median == 0.0

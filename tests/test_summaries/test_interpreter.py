@@ -3,9 +3,12 @@
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    PerVowelFormantAnalysis,
     PitchResult,
+    WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -29,8 +32,19 @@ def _make_result(
             percentage_voiced=0.85,
         ),
         formants=FormantResult(
-            f1_median=500.0, f2_median=f2_median, f3_median=2800.0,
-            num_voiced_frames=100,
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=500.0,
+                f2_median=f2_median,
+                f3_median=2800.0,
+                num_voiced_frames=100,
+            ),
+            per_vowel=PerVowelFormantAnalysis(
+                aggregate=FormantAggregate(
+                    f1_median=520.0,
+                    f2_median=f2_median + 50.0,
+                    f3_median=2825.0,
+                ),
+            ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
     )
@@ -66,6 +80,14 @@ def test_summary_includes_formant_caveat():
     insights = interpret_result(result)
     summary = generate_summary(result, insights)
     assert "formant" in summary.lower() or "resonance" in summary.lower()
+
+
+def test_summary_mentions_dual_mode_when_per_vowel_available():
+    result = _make_result()
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+    assert "whole-recording" in summary.lower()
+    assert "per-vowel" in summary.lower()
 
 
 def test_summary_low_voicing_warning():

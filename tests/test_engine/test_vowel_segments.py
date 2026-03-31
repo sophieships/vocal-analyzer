@@ -215,7 +215,13 @@ def test_vowel_segment_round_trip():
 
 
 def test_formant_result_with_segments_round_trip():
-    from vocal_analyzer.models.results import FormantResult, VowelClassSummary
+    from vocal_analyzer.models.results import (
+        FormantAggregate,
+        FormantResult,
+        PerVowelFormantAnalysis,
+        VowelClassSummary,
+        WholeRecordingFormantAnalysis,
+    )
 
     seg = VowelSegment(
         start_time=0.1, end_time=0.2, duration=0.1,
@@ -228,16 +234,29 @@ def test_formant_result_with_segments_round_trip():
         f1_std=10.0, f2_std=15.0, classification="androgynous",
     )
     result = FormantResult(
-        f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
-        num_voiced_frames=50,
-        vowel_segments=[seg],
-        vowel_summaries=[summary],
+        whole_recording=WholeRecordingFormantAnalysis(
+            f1_median=480.0,
+            f2_median=1550.0,
+            f3_median=2750.0,
+            num_voiced_frames=50,
+        ),
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=500.0,
+                f2_median=1600.0,
+                f3_median=2800.0,
+            ),
+            vowel_segments=[seg],
+            vowel_summaries=[summary],
+        ),
     )
     restored = FormantResult.from_dict(result.to_dict())
     assert len(restored.vowel_segments) == 1
     assert len(restored.vowel_summaries) == 1
     assert restored.vowel_segments[0].vowel_class == "open"
     assert restored.vowel_summaries[0].classification == "androgynous"
+    assert restored.whole_recording is not None
+    assert restored.whole_recording.f2_median == 1550.0
 
 
 def test_formant_result_without_segments_backward_compat():

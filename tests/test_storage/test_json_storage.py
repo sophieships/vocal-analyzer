@@ -8,6 +8,7 @@ from vocal_analyzer.models.results import (
     FormantResult,
     HarmonicityResult,
     PitchResult,
+    WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.models.session import Session
 from vocal_analyzer.storage.json_storage import JsonStorage
@@ -26,8 +27,12 @@ def _make_session(label: str = "test") -> Session:
             std_dev=25.0, range=70.0, percentage_voiced=0.85,
         ),
         formants=FormantResult(
-            f1_median=550.0, f2_median=1650.0, f3_median=2800.0,
-            num_voiced_frames=100,
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=550.0,
+                f2_median=1650.0,
+                f3_median=2800.0,
+                num_voiced_frames=100,
+            ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.5),
     )
