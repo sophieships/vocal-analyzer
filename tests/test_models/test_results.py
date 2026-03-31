@@ -8,6 +8,8 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VowelClassSummary,
+    VowelSegment,
     WholeRecordingFormantAnalysis,
 )
 
@@ -74,3 +76,89 @@ def test_to_dict_structure():
     assert data["formants"]["f2_median"] == 1650.0
     assert data["formants"]["whole_recording"]["f2_median"] == 1650.0
     assert data["formants"]["per_vowel"]["aggregate"]["f2_median"] == 1725.0
+
+
+def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():
+    original = FormantResult(
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=520.0,
+                f2_median=1710.0,
+                f3_median=2830.0,
+            ),
+        ),
+    )
+
+    data = original.to_dict()
+
+    assert data["available_modes"] == ["per_vowel"]
+    assert data["f1_median"] == 520.0
+    assert data["f2_median"] == 1710.0
+    assert data["f3_median"] == 2830.0
+    assert data["num_voiced_frames"] == 0
+
+    restored = FormantResult.from_dict(data)
+    assert restored.whole_recording is None
+    assert restored.per_vowel is not None
+    assert restored.f1_median == 520.0
+    assert restored.f2_median == 1710.0
+    assert restored.f3_median == 2830.0
+    assert restored.num_voiced_frames == 0
+
+
+def test_formant_result_accessors_fall_back_to_per_vowel_aggregate():
+    result = FormantResult(
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=510.0,
+                f2_median=1680.0,
+                f3_median=2810.0,
+            ),
+        ),
+    )
+
+    assert result.f1_median == 510.0
+    assert result.f2_median == 1680.0
+    assert result.f3_median == 2810.0
+    assert result.num_voiced_frames == 0
+
+
+def test_formant_result_from_dict_supports_top_level_vowel_compatibility_payload():
+    payload = {
+        "f1_median": 515.0,
+        "f2_median": 1720.0,
+        "f3_median": 2840.0,
+        "num_voiced_frames": 100,
+        "vowel_segments": [
+            VowelSegment(
+                start_time=0.1,
+                end_time=0.2,
+                duration=0.1,
+                f1=500.0,
+                f2=1700.0,
+                f3=2800.0,
+                stability_score=0.9,
+                vowel_class="open",
+            ).to_dict(),
+        ],
+        "vowel_summaries": [
+            VowelClassSummary(
+                vowel_class="open",
+                count=1,
+                f1_median=500.0,
+                f2_median=1700.0,
+                f3_median=2800.0,
+                f1_std=0.0,
+                f2_std=0.0,
+                classification="feminine",
+            ).to_dict(),
+        ],
+    }
+
+    restored = FormantResult.from_dict(payload)
+
+    assert restored.whole_recording is not None
+    assert restored.whole_recording.f2_median == 1720.0
+    assert restored.per_vowel is not None
+    assert restored.vowel_segments[0].vowel_class == "open"
+    assert restored.vowel_summaries[0].classification == "feminine"
