@@ -9,6 +9,7 @@ import re
 import shutil
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -214,8 +215,18 @@ def _member_name_matches(actual_name: str, expected_name: str) -> bool:
 
 def _fetch_json(url: str) -> dict[str, object]:
     request = urllib.request.Request(url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
-    with urllib.request.urlopen(request) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request) as response:
+            body = response.read()
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Failed to fetch JSON from {url}: {exc}") from exc
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        preview = body[:200].decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"Invalid JSON from {url} (preview: {preview!r}): {exc}"
+        ) from exc
 
 
 def _copy_hf_rows_entries(

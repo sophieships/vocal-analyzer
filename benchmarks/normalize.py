@@ -40,7 +40,7 @@ def normalize_entry(
         sound = sound.convert_to_mono()
     if int(sound.sampling_frequency) != TARGET_SAMPLE_RATE:
         sound = sound.resample(TARGET_SAMPLE_RATE, 50)
-    if float(abs(sound.values).max()) >= TARGET_PEAK:
+    if sound.values.size > 0 and float(abs(sound.values).max()) >= TARGET_PEAK:
         sound.scale_peak(TARGET_PEAK)
 
     destination.parent.mkdir(parents=True, exist_ok=True)

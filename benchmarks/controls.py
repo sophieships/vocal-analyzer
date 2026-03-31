@@ -121,7 +121,7 @@ def _require_ffmpeg() -> str:
 def _mp3_transcode(input_path: Path, output_path: Path) -> None:
     ffmpeg = _require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    result = subprocess.run(
         [
             ffmpeg,
             "-y",
@@ -135,14 +135,20 @@ def _mp3_transcode(input_path: Path, output_path: Path) -> None:
             "4",
             str(output_path),
         ],
-        check=True,
+        capture_output=True,
+        text=True,
     )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"ffmpeg mp3 transcode failed (exit {result.returncode}): "
+            f"{result.stderr.strip()}"
+        )
 
 
 def _pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
     ffmpeg = _require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
+    result = subprocess.run(
         [
             ffmpeg,
             "-y",
@@ -154,8 +160,14 @@ def _pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
             f"asetrate=44100*{ratio},aresample=44100,atempo={1 / ratio}",
             str(output_path),
         ],
-        check=True,
+        capture_output=True,
+        text=True,
     )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"ffmpeg pitch shift failed (exit {result.returncode}): "
+            f"{result.stderr.strip()}"
+        )
 
 
 def _stereo_variant(input_path: Path, output_path: Path) -> None:
