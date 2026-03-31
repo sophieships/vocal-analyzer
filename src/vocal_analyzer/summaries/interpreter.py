@@ -123,7 +123,9 @@ def _variability_suggestion(classification: str, std_dev: float) -> str:
         )
 
 
-def _primary_formant_aggregate(result: AnalysisResult) -> tuple[FormantAggregate, str]:
+def _primary_formant_aggregate(
+    result: AnalysisResult,
+) -> tuple[FormantAggregate | None, str]:
     """Return the aggregate we should use for legacy resonance guidance."""
     if result.formants.whole_recording is not None:
         return (
@@ -136,7 +138,7 @@ def _primary_formant_aggregate(result: AnalysisResult) -> tuple[FormantAggregate
         )
     if result.formants.per_vowel is not None:
         return result.formants.per_vowel.aggregate, "per-vowel"
-    return FormantAggregate(f1_median=0.0, f2_median=0.0, f3_median=0.0), "unavailable"
+    return None, "unavailable"
 
 
 def interpret_result(result: AnalysisResult) -> list[Insight]:
@@ -173,55 +175,56 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
 
     # Formants (resonance)
     formants, formant_source = _primary_formant_aggregate(result)
-    f1_class = F1_RANGES.classify(formants.f1_median)
-    f2_class = F2_RANGES.classify(formants.f2_median)
-    f3_class = F3_RANGES.classify(formants.f3_median)
+    if formants is not None:
+        f1_class = F1_RANGES.classify(formants.f1_median)
+        f2_class = F2_RANGES.classify(formants.f2_median)
+        f3_class = F3_RANGES.classify(formants.f3_median)
 
-    f2_explanation = (
-        f"Your {formant_source} vocal resonance (F2) is at {formants.f2_median:.0f} Hz. "
-        "F2 reflects vocal tract shaping and is a key gender perception cue."
-    )
-    if result.formants.per_vowel is not None:
-        n_segs = len(result.formants.vowel_segments)
-        n_classes = len(result.formants.vowel_summaries)
-        f2_explanation += (
-            f" Per-vowel analysis found {n_segs} vowel segment"
-            f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
-            f"class{'es' if n_classes != 1 else ''}."
+        f2_explanation = (
+            f"Your {formant_source} vocal resonance (F2) is at {formants.f2_median:.0f} Hz. "
+            "F2 reflects vocal tract shaping and is a key gender perception cue."
         )
+        if result.formants.per_vowel is not None:
+            n_segs = len(result.formants.vowel_segments)
+            n_classes = len(result.formants.vowel_summaries)
+            f2_explanation += (
+                f" Per-vowel analysis found {n_segs} vowel segment"
+                f"{'s' if n_segs != 1 else ''} across {n_classes} vowel "
+                f"class{'es' if n_classes != 1 else ''}."
+            )
 
-    insights.append(Insight(
-        metric_name=F2_RANGES.metric_name,
-        value=formants.f2_median,
-        unit=F2_RANGES.unit,
-        classification=f2_class,
-        explanation=f2_explanation,
-        suggestion=_resonance_suggestion(f1_class, f2_class, pitch_class),
-    ))
+        insights.append(Insight(
+            metric_name=F2_RANGES.metric_name,
+            value=formants.f2_median,
+            unit=F2_RANGES.unit,
+            classification=f2_class,
+            explanation=f2_explanation,
+            suggestion=_resonance_suggestion(f1_class, f2_class, pitch_class),
+        ))
 
-    insights.append(Insight(
-        metric_name=F1_RANGES.metric_name,
-        value=formants.f1_median,
-        unit=F1_RANGES.unit,
-        classification=f1_class,
-        explanation=(
-            f"F1 is at {formants.f1_median:.0f} Hz. "
-            "This relates to jaw opening and tongue height."
-        ),
-        suggestion="",  # Covered by the F2 resonance suggestion above
-    ))
+        insights.append(Insight(
+            metric_name=F1_RANGES.metric_name,
+            value=formants.f1_median,
+            unit=F1_RANGES.unit,
+            classification=f1_class,
+            explanation=(
+                f"F1 is at {formants.f1_median:.0f} Hz. "
+                "This relates to jaw opening and tongue height."
+            ),
+            suggestion="",  # Covered by the F2 resonance suggestion above
+        ))
 
-    insights.append(Insight(
-        metric_name=F3_RANGES.metric_name,
-        value=formants.f3_median,
-        unit=F3_RANGES.unit,
-        classification=f3_class,
-        explanation=(
-            f"F3 is at {formants.f3_median:.0f} Hz. "
-            "This relates to vocal tract shape and individuality."
-        ),
-        suggestion="",  # Less actionable than F1/F2
-    ))
+        insights.append(Insight(
+            metric_name=F3_RANGES.metric_name,
+            value=formants.f3_median,
+            unit=F3_RANGES.unit,
+            classification=f3_class,
+            explanation=(
+                f"F3 is at {formants.f3_median:.0f} Hz. "
+                "This relates to vocal tract shape and individuality."
+            ),
+            suggestion="",  # Less actionable than F1/F2
+        ))
 
     # HNR (voice quality)
     hnr_class = HNR_RANGES.classify(result.harmonicity.mean_hnr_db)
@@ -244,32 +247,50 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
     """Generate a brief overall summary paragraph."""
     pitch_class = PITCH_RANGES.classify(result.pitch.median)
     formants, formant_source = _primary_formant_aggregate(result)
-    f2_class = F2_RANGES.classify(formants.f2_median)
 
     parts = []
 
     # Lead with the most impactful finding
-    if pitch_class == "feminine" and f2_class == "feminine":
-        parts.append(
-            "Both your pitch and resonance are reading in the feminine range — "
-            "great progress!"
-        )
-    elif pitch_class == "feminine" and f2_class != "feminine":
-        parts.append(
-            f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range, "
-            f"but your resonance is still reading {f2_class}. "
-            "Resonance work (vocal tract shaping) is your next focus area."
-        )
-    elif pitch_class == "androgynous":
-        parts.append(
-            f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-            "You're making progress — keep working on consistent pitch elevation."
-        )
+    if formants is None:
+        if pitch_class == "feminine":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
+                "We couldn't extract usable formant data from this recording, "
+                "so resonance isn't being evaluated here."
+            )
+        elif pitch_class == "androgynous":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
+                "You're making progress — keep working on consistent pitch elevation."
+            )
+        else:
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
+                "Pitch and resonance work together, so building both gradually is key."
+            )
     else:
-        parts.append(
-            f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
-            "Pitch and resonance work together, so building both gradually is key."
-        )
+        f2_class = F2_RANGES.classify(formants.f2_median)
+        if pitch_class == "feminine" and f2_class == "feminine":
+            parts.append(
+                "Both your pitch and resonance are reading in the feminine range — "
+                "great progress!"
+            )
+        elif pitch_class == "feminine" and f2_class != "feminine":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range, "
+                f"but your resonance is still reading {f2_class}. "
+                "Resonance work (vocal tract shaping) is your next focus area."
+            )
+        elif pitch_class == "androgynous":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
+                "You're making progress — keep working on consistent pitch elevation."
+            )
+        else:
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
+                "Pitch and resonance work together, so building both gradually is key."
+            )
 
     # Voicing quality note
     if result.pitch.percentage_voiced < 0.5:
@@ -332,8 +353,9 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
     else:
         parts.append(
-            "\n\nNote: No whole-recording formant summary was generated for this run, "
-            "so the resonance guidance above is based on per-vowel aggregation only."
+            "\n\nNote: We couldn't extract usable formant data from this recording, "
+            "so resonance guidance is unavailable for this run. Try a longer voiced "
+            'sample or a sustained "ahhh" / "eee" vowel.'
         )
 
     return "".join(parts)
