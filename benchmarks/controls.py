@@ -71,7 +71,7 @@ DERIVED_CONTROLS: tuple[DerivedControl, ...] = (
         base_entry_id="cmu-slt-a0030",
         output_name="control-short-cmu-slt-a0030.wav",
         format="wav",
-        description="Short-but-valid clip trimmed to 1.5 seconds.",
+        description="Short-but-valid clip trimmed to up to 1.5 seconds.",
     ),
     DerivedControl(
         control_id="control-boundary-cmu-bdl-a0001-165hz",
@@ -166,6 +166,7 @@ def _stereo_variant(input_path: Path, output_path: Path) -> None:
 
 def _low_sr_variant(input_path: Path, output_path: Path) -> None:
     sound = parselmouth.Sound(str(input_path)).resample(8_000, 50)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     sound.save(str(output_path), parselmouth.SoundFileFormat.WAV)
 
 
@@ -192,6 +193,7 @@ def _short_variant(input_path: Path, output_path: Path) -> None:
         to_time=duration_seconds,
         preserve_times=False,
     )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     clipped.save(str(output_path), parselmouth.SoundFileFormat.WAV)
 
 

@@ -40,15 +40,22 @@ def compare_exact_rows(
     """Return exact-stability mismatches after stripping non-semantic fields."""
     mismatches: list[dict[str, object]] = []
     second_index = {row["entry_id"]: row for row in second_rows}
+    first_entry_ids: set[object] = set()
 
     for first in first_rows:
         entry_id = first["entry_id"]
+        first_entry_ids.add(entry_id)
         second = second_index.get(entry_id)
         if second is None:
             mismatches.append({"entry_id": entry_id, "reason": "missing_in_second_run"})
             continue
         if _normalized_result_payload(first) != _normalized_result_payload(second):
             mismatches.append({"entry_id": entry_id, "reason": "payload_mismatch"})
+
+    for second in second_rows:
+        entry_id = second["entry_id"]
+        if entry_id not in first_entry_ids:
+            mismatches.append({"entry_id": entry_id, "reason": "missing_in_first_run"})
 
     return mismatches
 
