@@ -176,19 +176,24 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
 
 def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """Evaluate grouped directional checks on one benchmark run."""
-    grouped: dict[str, dict[str, dict[str, object]]] = defaultdict(dict)
+    grouped: dict[str, dict[str, list[dict[str, object]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
     for row in rows:
         relation_group = row["metadata"].get("relation_group")
         relation_role = row["metadata"].get("relation_role")
         if relation_group and relation_role:
-            grouped[relation_group][relation_role] = row
+            grouped[relation_group][relation_role].append(row)
 
     findings: list[dict[str, object]] = []
     for group, items in grouped.items():
         if group.startswith("ravdess-"):
-            neutral = items.get("neutral")
-            happy_high = items.get("happy_high") or items.get("happy_low")
-            angry_high = items.get("angry_high")
+            neutral_list = items.get("neutral", [])
+            neutral = neutral_list[0] if neutral_list else None
+            happy_list = items.get("happy_high", []) or items.get("happy_low", [])
+            happy_high = happy_list[0] if happy_list else None
+            angry_list = items.get("angry_high", [])
+            angry_high = angry_list[0] if angry_list else None
             if (
                 neutral
                 and happy_high
@@ -226,9 +231,12 @@ def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
                     }
                 )
         elif group.startswith("emov-"):
-            neutral = items.get("neutral")
-            amused = items.get("amused")
-            anger = items.get("anger")
+            neutral_list = items.get("neutral", [])
+            neutral = neutral_list[0] if neutral_list else None
+            amused_list = items.get("amused", [])
+            amused = amused_list[0] if amused_list else None
+            anger_list = items.get("anger", [])
+            anger = anger_list[0] if anger_list else None
             if (
                 neutral
                 and amused
@@ -258,7 +266,8 @@ def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
                     }
                 )
         elif group.startswith("cmu-"):
-            medians = [_get_metric(row, "pitch.median") for row in items.values()]
+            all_rows = [row for role_rows in items.values() for row in role_rows]
+            medians = [_get_metric(row, "pitch.median") for row in all_rows]
             if medians and max(medians) - min(medians) > 35.0:
                 findings.append(
                     {
@@ -269,7 +278,8 @@ def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
                     }
                 )
         elif group == "thorsten-neutral-length":
-            pitch_classes = {row["classifications"]["pitch"] for row in items.values()}
+            all_rows = [row for role_rows in items.values() for row in role_rows]
+            pitch_classes = {row["classifications"]["pitch"] for row in all_rows}
             if len(pitch_classes) > 1:
                 findings.append(
                     {

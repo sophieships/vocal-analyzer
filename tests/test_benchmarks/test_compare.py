@@ -212,3 +212,108 @@ def test_relation_checks_emits_expected_failures_and_warnings() -> None:
         finding["severity"] == "warn" and finding["group"] == "emov-bea-emotion"
         for finding in findings
     )
+
+
+def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:
+    """All CMU repeatability rows must participate in the drift check."""
+    rows = [
+        _row(
+            "cmu-bdl-a0001",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="baseline",
+            pitch_median=120.0,
+        ),
+        _row(
+            "cmu-bdl-a0010",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=125.0,
+        ),
+        _row(
+            "cmu-bdl-a0030",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=130.0,
+        ),
+        _row(
+            "cmu-bdl-a0050",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=160.0,
+        ),
+    ]
+    findings = compare.relation_checks(rows)
+    assert len(findings) == 1
+    assert findings[0]["severity"] == "warn"
+    assert findings[0]["group"] == "cmu-bdl-repeatability"
+
+
+def test_relation_checks_cmu_within_threshold_no_finding() -> None:
+    rows = [
+        _row(
+            "cmu-bdl-a0001",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="baseline",
+            pitch_median=120.0,
+        ),
+        _row(
+            "cmu-bdl-a0010",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=125.0,
+        ),
+        _row(
+            "cmu-bdl-a0030",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=130.0,
+        ),
+        _row(
+            "cmu-bdl-a0050",
+            relation_group="cmu-bdl-repeatability",
+            relation_role="repeatability",
+            pitch_median=150.0,
+        ),
+    ]
+    findings = compare.relation_checks(rows)
+    assert findings == []
+
+
+def test_relation_checks_thorsten_mixed_classifications() -> None:
+    rows = [
+        _row(
+            "thorsten-1",
+            relation_group="thorsten-neutral-length",
+            relation_role="baseline",
+            pitch_label="masculine",
+        ),
+        _row(
+            "thorsten-2",
+            relation_group="thorsten-neutral-length",
+            relation_role="short",
+            pitch_label="androgynous",
+        ),
+    ]
+    findings = compare.relation_checks(rows)
+    assert len(findings) == 1
+    assert findings[0]["severity"] == "warn"
+    assert "pitch classification" in findings[0]["message"]
+
+
+def test_relation_checks_thorsten_uniform_no_finding() -> None:
+    rows = [
+        _row(
+            "thorsten-1",
+            relation_group="thorsten-neutral-length",
+            relation_role="baseline",
+            pitch_label="masculine",
+        ),
+        _row(
+            "thorsten-2",
+            relation_group="thorsten-neutral-length",
+            relation_role="short",
+            pitch_label="masculine",
+        ),
+    ]
+    findings = compare.relation_checks(rows)
+    assert findings == []
