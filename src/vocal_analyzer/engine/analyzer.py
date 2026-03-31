@@ -11,6 +11,7 @@ from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.engine.formants import extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.models.ranges import F2_RANGES
 from vocal_analyzer.models.results import AnalysisResult
 
 
@@ -45,6 +46,7 @@ def analyze_sound(
         sound,
         voiced_info=voiced_info,
         max_formant=config.max_formant,
+        classify_f2=F2_RANGES.classify,
     )
     hnr_result = extract_hnr(sound, min_pitch=config.pitch_floor)
 

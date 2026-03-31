@@ -1,19 +1,25 @@
-"""Formant frequency extraction (F1, F2, F3).
+"""Formant frequency extraction (F1, F2, F3) with vowel segmentation.
 
-Note: Formant values are inherently vowel-dependent. Whole-recording medians
-provide a rough directional indicator of vocal tract resonance, not a precise
-measurement. For more reliable formant analysis, record sustained vowels
-(e.g., a steady "ahhh" sound).
+Provides both whole-recording median formants (backward compatible) and
+per-vowel-segment formant analysis. When segmentation is enabled, formant
+values are computed from detected vowel nuclei with stability weighting,
+producing more accurate resonance measurements.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.vowel_segments import (
+    compute_weighted_formants,
+    detect_vowel_segments,
+    summarize_by_vowel_class,
+)
 from vocal_analyzer.models.results import FormantResult
 
 
@@ -22,25 +28,22 @@ def extract_formants(
     voiced_info: VoicedFrameInfo,
     max_formant: float = 5500.0,
     max_number_of_formants: int = 5,
+    classify_f2: Callable[[float], str] | None = None,
 ) -> FormantResult:
-    """Extract median F1, F2, F3 over voiced frames.
+    """Extract formants with vowel segmentation.
 
-    Uses the Burg method for formant estimation. Only samples at time points
-    where voicing was detected (from pitch analysis) to avoid noise from
-    unvoiced segments.
+    Detects individual vowel segments, extracts per-segment formants,
+    and computes stability-weighted aggregates. Falls back to whole-recording
+    medians if segmentation finds no usable segments.
 
     Args:
         sound: The audio to analyze.
         voiced_info: Voiced frame timestamps from pitch extraction.
-        max_formant: Maximum formant frequency. 5500 Hz is appropriate for
-            voice feminization analysis. Use 5000 Hz for typical male voice.
+        max_formant: Maximum formant frequency. 5500 Hz for feminine, 5000 for masculine.
         max_number_of_formants: Number of formants to track.
+        classify_f2: Optional callable for classifying F2 values into gender
+            perception categories. Passed through to vowel class summarization.
     """
-    formant = sound.to_formant_burg(
-        maximum_formant=max_formant,
-        max_number_of_formants=max_number_of_formants,
-    )
-
     if len(voiced_info.voiced_times) == 0:
         return FormantResult(
             f1_median=0.0,
@@ -49,7 +52,47 @@ def extract_formants(
             num_voiced_frames=0,
         )
 
-    # Sample formant values only at voiced time points
+    segments = detect_vowel_segments(
+        sound,
+        voiced_info,
+        max_formant=max_formant,
+        max_number_of_formants=max_number_of_formants,
+    )
+
+    if segments:
+        f1_weighted, f2_weighted, f3_weighted = compute_weighted_formants(segments)
+        summaries = summarize_by_vowel_class(segments, classify_f2=classify_f2)
+        return FormantResult(
+            f1_median=f1_weighted,
+            f2_median=f2_weighted,
+            f3_median=f3_weighted,
+            num_voiced_frames=len(voiced_info.voiced_times),
+            vowel_segments=segments,
+            vowel_summaries=summaries,
+        )
+
+    # Fallback: whole-recording medians (original behavior)
+    return _extract_formants_whole_recording(
+        sound, voiced_info, max_formant, max_number_of_formants,
+    )
+
+
+def _extract_formants_whole_recording(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    max_formant: float,
+    max_number_of_formants: int,
+) -> FormantResult:
+    """Extract median F1, F2, F3 over all voiced frames (original algorithm).
+
+    Used as a fallback when vowel segmentation doesn't find usable segments
+    (e.g., sustained vowel recordings or very short clips).
+    """
+    formant = sound.to_formant_burg(
+        maximum_formant=max_formant,
+        max_number_of_formants=max_number_of_formants,
+    )
+
     f1_values = []
     f2_values = []
     f3_values = []
