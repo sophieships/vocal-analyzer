@@ -225,7 +225,9 @@ def render_comparison(
     result_b: AnalysisResult,
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
-    def _comparison_formants(result: AnalysisResult) -> tuple[float, float, float]:
+    def _comparison_formants(
+        result: AnalysisResult,
+    ) -> tuple[float | None, float | None, float | None]:
         if result.formants.whole_recording is not None:
             return (
                 result.formants.whole_recording.f1_median,
@@ -235,7 +237,7 @@ def render_comparison(
         if result.formants.per_vowel is not None:
             aggregate = result.formants.per_vowel.aggregate
             return aggregate.f1_median, aggregate.f2_median, aggregate.f3_median
-        return 0.0, 0.0, 0.0
+        return None, None, None
 
     console.print()
     console.print(Panel(
@@ -262,19 +264,30 @@ def render_comparison(
     ]
 
     for name, val_a, val_b, unit in comparisons:
-        delta = val_b - val_a
-        # For all our metrics, higher = more feminine
-        if delta > 0:
-            arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
-        elif delta < 0:
-            arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+        if val_a is None or val_b is None:
+            display_a = "—"
+            display_b = "—"
+            if val_a is not None:
+                display_a = f"{val_a:.1f} {unit}"
+            if val_b is not None:
+                display_b = f"{val_b:.1f} {unit}"
+            arrow = "[dim]N/A[/dim]"
         else:
-            arrow = f"[dim]- 0.0 {unit}[/dim]"
+            delta = val_b - val_a
+            display_a = f"{val_a:.1f} {unit}"
+            display_b = f"{val_b:.1f} {unit}"
+            # For all our metrics, higher = more feminine
+            if delta > 0:
+                arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
+            elif delta < 0:
+                arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+            else:
+                arrow = f"[dim]- 0.0 {unit}[/dim]"
 
         table.add_row(
             name,
-            f"{val_a:.1f} {unit}",
-            f"{val_b:.1f} {unit}",
+            display_a,
+            display_b,
             arrow,
         )
 
