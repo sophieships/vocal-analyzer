@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -109,5 +110,5 @@ def analyze(
                 f"[dim]Session saved (id: {session.id[:8]}). "
                 f"Run 'vocal-analyzer history' to view past sessions.[/dim]"
             )
-        except Exception as e:
+        except (OSError, json.JSONDecodeError) as e:
             console.print(f"[yellow]Warning:[/yellow] Failed to save session: {e}")
