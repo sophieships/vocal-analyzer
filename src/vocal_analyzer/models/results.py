@@ -238,6 +238,7 @@ class FormantResult:
     per_vowel: PerVowelFormantAnalysis | None = None
 
     def _primary_aggregate(self) -> FormantAggregate | None:
+        # Keep this priority order in sync with summaries.interpreter._primary_formant_aggregate.
         if self.whole_recording is not None:
             return FormantAggregate(
                 f1_median=self.whole_recording.f1_median,
@@ -319,8 +320,10 @@ class FormantResult:
 
         whole_payload = data.get("whole_recording")
         if whole_payload is not None:
+            # Modern nested payload with an explicit whole-recording section.
             whole_recording = WholeRecordingFormantAnalysis.from_dict(whole_payload)
         elif has_flat_whole and ("whole_recording" in available_modes or not available_modes):
+            # Legacy payload where whole-recording formants live at the top level.
             whole_recording = WholeRecordingFormantAnalysis(
                 f1_median=data["f1_median"],
                 f2_median=data["f2_median"],
@@ -332,11 +335,13 @@ class FormantResult:
 
         per_payload = data.get("per_vowel")
         if per_payload is not None:
+            # Modern nested payload with an explicit per-vowel section.
             per_vowel = PerVowelFormantAnalysis.from_dict(per_payload)
         elif (
             flat_aggregate is not None
             and (data.get("vowel_segments") or data.get("vowel_summaries"))
         ):
+            # Transitional compatibility payload with top-level aggregate + vowel detail.
             per_vowel = PerVowelFormantAnalysis(
                 aggregate=flat_aggregate,
                 vowel_segments=[
