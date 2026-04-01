@@ -9,9 +9,9 @@ from pathlib import Path
 import parselmouth
 
 from benchmarks.download import materialize_manifest
-from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
+from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 
 TARGET_SAMPLE_RATE = 44_100
 TARGET_PEAK = 0.99
@@ -62,6 +62,18 @@ def normalize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dict[
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default="public-seed",
+        help="Benchmark suite to normalize.",
+    )
+    parser.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Optional suite subset to normalize.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Rebuild normalized audio files even when they already exist.",
@@ -70,9 +82,18 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    normalized = normalize_manifest(PUBLIC_SEED_MANIFEST, force=args.force)
-    print(json.dumps({"suite": PUBLIC_SEED_MANIFEST.name, "normalized": normalized}, indent=2))
+    try:
+        args = _parse_args()
+        manifest = manifest_for_subset(args.suite, args.subset)
+        normalized = normalize_manifest(manifest, force=args.force)
+        print(
+            json.dumps(
+                {"suite": args.suite, "subset": args.subset, "normalized": normalized},
+                indent=2,
+            )
+        )
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

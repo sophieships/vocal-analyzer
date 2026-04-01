@@ -10,13 +10,15 @@ import shutil
 import tarfile
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
-from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
+from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 
 
 def _archive_suffix(spec: ArchiveSpec) -> str:
@@ -70,8 +72,13 @@ def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
         temporary_path = Path(handle.name)
 
     try:
-        with urllib.request.urlopen(request) as response, temporary_path.open("wb") as output:
-            shutil.copyfileobj(response, output)
+        try:
+            with urllib.request.urlopen(request) as response, temporary_path.open("wb") as output:
+                shutil.copyfileobj(response, output)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to download archive {spec.key} from {spec.url}: {exc}"
+            ) from exc
         _verify_archive(spec, temporary_path)
         temporary_path.replace(destination)
     except Exception:
@@ -86,24 +93,39 @@ def _raw_entry_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
 
 
 def _copy_zip_member(archive_file: Path, entry: CorpusEntry, destination: Path) -> None:
-    with zipfile.ZipFile(archive_file) as archive:
-        for member_name in archive.namelist():
-            if not _member_name_matches(Path(member_name).name, entry.source_name):
-                continue
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with archive.open(member_name) as source, destination.open("wb") as target:
-                shutil.copyfileobj(source, target)
-            return
-    raise FileNotFoundError(f"Could not find {entry.source_name} inside {archive_file.name}")
+    _copy_zip_members(
+        archive_file,
+        SuiteManifest(
+            name="_single_entry",
+            version="local",
+            archives={
+                entry.archive_key: ArchiveSpec(
+                    key=entry.archive_key,
+                    url="file://local-only.zip",
+                    format="zip",
+                )
+            },
+            entries=(entry,),
+        ),
+        [entry],
+        destinations={entry.entry_id: destination},
+    )
 
 
 def _copy_zip_members(
     archive_file: Path,
     manifest: SuiteManifest,
     entries: list[CorpusEntry],
+    *,
+    destinations: dict[str, Path] | None = None,
 ) -> dict[str, str]:
     remaining = {
-        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
+        entry.entry_id: (
+            entry,
+            destinations.get(entry.entry_id, _raw_entry_path(manifest, entry))
+            if destinations
+            else _raw_entry_path(manifest, entry),
+        )
         for entry in entries
     }
     resolved: dict[str, str] = {}
@@ -131,21 +153,25 @@ def _copy_zip_members(
 
 
 def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, mode: str) -> None:
-    with tarfile.open(archive_file, mode) as archive:
-        for member in archive.getmembers():
-            if not member.isfile() or not _member_name_matches(
-                Path(member.name).name,
-                entry.source_name,
-            ):
-                continue
-            extracted = archive.extractfile(member)
-            if extracted is None:
-                break
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with extracted, destination.open("wb") as target:
-                shutil.copyfileobj(extracted, target)
-            return
-    raise FileNotFoundError(f"Could not find {entry.source_name} inside {archive_file.name}")
+    archive_format = "tar.gz" if mode == "r:gz" else "tar.bz2"
+    _copy_tar_members(
+        archive_file,
+        SuiteManifest(
+            name="_single_entry",
+            version="local",
+            archives={
+                entry.archive_key: ArchiveSpec(
+                    key=entry.archive_key,
+                    url=f"file://local-only.{archive_format}",
+                    format=archive_format,
+                )
+            },
+            entries=(entry,),
+        ),
+        [entry],
+        mode,
+        destinations={entry.entry_id: destination},
+    )
 
 
 def _copy_tar_members(
@@ -153,9 +179,16 @@ def _copy_tar_members(
     manifest: SuiteManifest,
     entries: list[CorpusEntry],
     mode: str,
+    *,
+    destinations: dict[str, Path] | None = None,
 ) -> dict[str, str]:
     remaining = {
-        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
+        entry.entry_id: (
+            entry,
+            destinations.get(entry.entry_id, _raw_entry_path(manifest, entry))
+            if destinations
+            else _raw_entry_path(manifest, entry),
+        )
         for entry in entries
     }
     resolved: dict[str, str] = {}
@@ -213,7 +246,7 @@ def _member_name_matches(actual_name: str, expected_name: str) -> bool:
     return False
 
 
-def _fetch_json(url: str) -> dict[str, object]:
+def _fetch_json(url: str) -> object:
     request = urllib.request.Request(url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
     try:
         with urllib.request.urlopen(request) as response:
@@ -227,6 +260,258 @@ def _fetch_json(url: str) -> dict[str, object]:
         raise RuntimeError(
             f"Invalid JSON from {url} (preview: {preview!r}): {exc}"
         ) from exc
+def _hf_rows_context(
+    spec: ArchiveSpec,
+    *,
+    offset: int,
+    row_idx: int | None = None,
+) -> dict[str, str | int]:
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(spec.url).query)
+    context: dict[str, str | int] = {
+        "archive_key": spec.key,
+        "dataset": query.get("dataset", ["<unknown>"])[0],
+        "config": query.get("config", ["<unknown>"])[0],
+        "split": query.get("split", ["<unknown>"])[0],
+        "offset": offset,
+    }
+    if row_idx is not None:
+        context["row_idx"] = row_idx
+    return context
+
+
+def _format_hf_rows_context(context: dict[str, str | int]) -> str:
+    parts = [
+        f"archive_key={context['archive_key']}",
+        f"dataset={context['dataset']}",
+        f"config={context['config']}",
+        f"split={context['split']}",
+        f"offset={context['offset']}",
+    ]
+    row_idx = context.get("row_idx")
+    if row_idx is not None:
+        parts.append(f"row_idx={row_idx}")
+    return ", ".join(parts)
+
+
+def _hf_rows_error(
+    spec: ArchiveSpec,
+    *,
+    offset: int,
+    row_idx: int | None,
+    detail: str,
+) -> ValueError:
+    context = _format_hf_rows_context(_hf_rows_context(spec, offset=offset, row_idx=row_idx))
+    return ValueError(f"Malformed Hugging Face rows payload ({context}): {detail}")
+
+
+def _hf_provenance_path(destination: Path) -> Path:
+    return destination.with_suffix(f"{destination.suffix}.provenance.json")
+
+
+def _write_json_atomic(path: Path, payload: dict[str, object]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w",
+        delete=False,
+        dir=path.parent,
+        prefix=f"{path.name}.",
+        suffix=".tmp",
+        encoding="utf-8",
+    ) as handle:
+        temporary_path = Path(handle.name)
+        try:
+            json.dump(payload, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        except Exception:
+            temporary_path.unlink(missing_ok=True)
+            raise
+    temporary_path.replace(path)
+
+
+def _validated_hf_rows_payload(
+    payload: object,
+    spec: ArchiveSpec,
+    *,
+    offset: int,
+) -> list[dict[str, object]]:
+    if not isinstance(payload, dict):
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=None,
+            detail=f"expected a JSON object, got {type(payload).__name__}",
+        )
+    rows = payload.get("rows")
+    if not isinstance(rows, list):
+        actual_type = type(rows).__name__ if rows is not None else "NoneType"
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=None,
+            detail=f"expected top-level rows to be a list, got {actual_type}",
+        )
+    validated: list[dict[str, object]] = []
+    for index, item in enumerate(rows):
+        if not isinstance(item, dict):
+            raise _hf_rows_error(
+                spec,
+                offset=offset,
+                row_idx=index,
+                detail=f"expected each rows item to be an object, got {type(item).__name__}",
+            )
+        validated.append(item)
+    return validated
+
+
+def _validated_hf_row(
+    spec: ArchiveSpec,
+    *,
+    offset: int,
+    item: dict[str, object],
+    row_fallback_idx: int,
+) -> tuple[int, dict[str, object], str, str]:
+    raw_row_idx = item.get("row_idx")
+    row_idx = raw_row_idx if isinstance(raw_row_idx, int) else row_fallback_idx
+    row = item.get("row")
+    if not isinstance(row, dict):
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=f"expected row to be an object, got {type(row).__name__}",
+        )
+
+    row_id = row.get("id")
+    if not isinstance(row_id, str) or not row_id.strip():
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.id must be a non-empty string so we can match it to "
+                f"manifest source_name values; got {row_id!r}"
+            ),
+        )
+
+    audio = row.get("audio")
+    if not isinstance(audio, list) or not audio:
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.audio must be a non-empty list so we can fetch the clip bytes; "
+                f"got {audio!r}"
+            ),
+        )
+    first_audio = audio[0]
+    if not isinstance(first_audio, dict):
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.audio[0] must be an object containing src/type fields; "
+                f"got {type(first_audio).__name__}"
+            ),
+        )
+    audio_src = first_audio.get("src")
+    if not isinstance(audio_src, str) or not audio_src.strip():
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.audio[0].src must be a non-empty string download URL; "
+                f"got {audio_src!r}"
+            ),
+        )
+    parsed_audio_src = urllib.parse.urlparse(audio_src)
+    if parsed_audio_src.scheme not in {"http", "https"}:
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.audio[0].src must use http or https so benchmark downloads stay "
+                f"network-only and auditable; got {audio_src!r}"
+            ),
+        )
+    return row_idx, row, row_id, audio_src
+
+
+def _download_hf_audio_with_provenance(
+    spec: ArchiveSpec,
+    destination: Path,
+    *,
+    offset: int,
+    row_idx: int,
+    row_id: str,
+    audio_src: str,
+    source_name: str,
+) -> None:
+    request = urllib.request.Request(
+        audio_src,
+        headers={"User-Agent": "vocal-analyzer-benchmarks"},
+    )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        delete=False,
+        dir=destination.parent,
+        prefix=f"{destination.name}.",
+        suffix=".tmp",
+    ) as handle:
+        temporary_path = Path(handle.name)
+
+    response_url = audio_src
+    headers: dict[str, object] = {}
+    context = _hf_rows_context(spec, offset=offset, row_idx=row_idx)
+    try:
+        try:
+            with urllib.request.urlopen(request) as response, temporary_path.open("wb") as target:
+                shutil.copyfileobj(response, target)
+                response_url = response.geturl() if hasattr(response, "geturl") else audio_src
+                headers = {
+                    "content_type": response.headers.get("Content-Type"),
+                    "content_length": response.headers.get("Content-Length"),
+                    "etag": response.headers.get("ETag"),
+                    "last_modified": response.headers.get("Last-Modified"),
+                }
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to download Hugging Face audio "
+                f"({_format_hf_rows_context(context)}, row_id={row_id}) "
+                f"from {audio_src}: {exc}"
+            ) from exc
+
+        temporary_path.replace(destination)
+        _write_json_atomic(
+            _hf_provenance_path(destination),
+            {
+                "source_type": "huggingface_rows",
+                "archive_key": spec.key,
+                "rows_endpoint": spec.url,
+                "dataset": context["dataset"],
+                "config": context["config"],
+                "split": context["split"],
+                "offset": offset,
+                "row_idx": row_idx,
+                "row_id": row_id,
+                "source_name": source_name,
+                "local_filename": destination.name,
+                "downloaded_at": datetime.now(UTC).isoformat(),
+                "audio": {
+                    "requested_url": audio_src,
+                    "response_url": response_url,
+                    **headers,
+                    "sha256": _hash_file(destination, "sha256"),
+                    "size_bytes": destination.stat().st_size,
+                },
+            },
+        )
+    except Exception:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def _copy_hf_rows_entries(
@@ -244,14 +529,16 @@ def _copy_hf_rows_entries(
     offset = 0
     while remaining:
         payload = _fetch_json(f"{spec.url}&offset={offset}&length={batch_size}")
-        rows = payload.get("rows", [])
+        rows = _validated_hf_rows_payload(payload, spec, offset=offset)
         if not rows:
             break
-        for item in rows:
-            row = item.get("row", {})
-            row_id = row.get("id")
-            if not isinstance(row_id, str):
-                continue
+        for row_fallback_idx, item in enumerate(rows):
+            row_idx, _row, row_id, audio_src = _validated_hf_row(
+                spec,
+                offset=offset,
+                item=item,
+                row_fallback_idx=row_fallback_idx,
+            )
             matches = [
                 entry_id
                 for entry_id, (entry, _) in remaining.items()
@@ -260,22 +547,17 @@ def _copy_hf_rows_entries(
             if not matches:
                 continue
 
-            audio = row.get("audio", [])
-            if not audio:
-                continue
-            audio_src = audio[0].get("src")
-            if not isinstance(audio_src, str):
-                continue
-
-            request = urllib.request.Request(
-                audio_src,
-                headers={"User-Agent": "vocal-analyzer-benchmarks"},
-            )
             for entry_id in matches:
                 entry, destination = remaining.pop(entry_id)
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                with urllib.request.urlopen(request) as response, destination.open("wb") as target:
-                    shutil.copyfileobj(response, target)
+                _download_hf_audio_with_provenance(
+                    spec,
+                    destination,
+                    offset=offset,
+                    row_idx=row_idx,
+                    row_id=row_id,
+                    audio_src=audio_src,
+                    source_name=entry.source_name,
+                )
                 resolved[entry.entry_id] = str(destination)
         offset += len(rows)
 
@@ -377,6 +659,18 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default="public-seed",
+        help="Benchmark suite to materialize.",
+    )
+    parser.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Optional suite subset to materialize.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Re-download archives and re-extract raw corpus files.",
@@ -390,13 +684,17 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    if args.digests:
-        print(json.dumps(digest_report(PUBLIC_SEED_MANIFEST), indent=2))
-        return
+    try:
+        args = _parse_args()
+        manifest = manifest_for_subset(args.suite, args.subset)
+        if args.digests:
+            print(json.dumps(digest_report(manifest), indent=2))
+            return
 
-    resolved = materialize_manifest(PUBLIC_SEED_MANIFEST, force=args.force)
-    print(json.dumps({"suite": PUBLIC_SEED_MANIFEST.name, "files": resolved}, indent=2))
+        resolved = materialize_manifest(manifest, force=args.force)
+        print(json.dumps({"suite": args.suite, "subset": args.subset, "files": resolved}, indent=2))
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

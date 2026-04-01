@@ -6,7 +6,6 @@ import json
 import platform
 import subprocess
 from collections import Counter
-from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,12 +29,35 @@ def write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
+def _run_git_command(*args: str) -> str | None:
+    result = subprocess.run(
+        ["git", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return None
+    value = result.stdout.strip()
+    return value or None
+
+
 def git_metadata() -> dict[str, object]:
     """Collect the git metadata needed to interpret benchmark runs."""
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    short_sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
-    branch = subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
-    dirty = bool(subprocess.check_output(["git", "status", "--short"], text=True).strip())
+    sha = _run_git_command("rev-parse", "HEAD")
+    short_sha = _run_git_command("rev-parse", "--short", "HEAD")
+    branch = _run_git_command("branch", "--show-current")
+    if sha is None or short_sha is None:
+        return {
+            "sha": "<unknown>",
+            "short_sha": "nogit",
+            "branch": "no-git",
+            "dirty": False,
+        }
+    if branch is None:
+        branch = f"detached-{short_sha}"
+    dirty_output = _run_git_command("status", "--short")
+    dirty = bool(dirty_output)
     return {
         "sha": sha,
         "short_sha": short_sha,
@@ -54,19 +76,30 @@ def environment_metadata() -> dict[str, str]:
     }
 
 
-def summarize_results(rows: list[dict[str, object]]) -> dict[str, object]:
+def summarize_results(
+    rows: list[dict[str, object]],
+    failures: list[dict[str, object]] | None = None,
+) -> dict[str, object]:
     """Create a compact summary across analyzed files."""
+    failures = failures or []
     buckets = Counter(row["bucket"] for row in rows)
     source_kinds = Counter(row["source_kind"] for row in rows)
     return {
-        "total_files": len(rows),
+        "total_files": len(rows) + len(failures),
+        "passed_files": len(rows),
+        "failed_files": len(failures),
         "buckets": dict(buckets),
         "source_kinds": dict(source_kinds),
     }
 
 
-def render_summary_markdown(metadata: dict[str, object], summary: dict[str, object]) -> str:
+def render_summary_markdown(
+    metadata: dict[str, object],
+    summary: dict[str, object],
+    failures: list[dict[str, object]] | None = None,
+) -> str:
     """Render a readable benchmark run summary."""
+    failures = failures or []
     lines = [
         "# Benchmark Run",
         "",
@@ -82,15 +115,19 @@ def render_summary_markdown(metadata: dict[str, object], summary: dict[str, obje
         "## Counts",
         "",
         f"- Total files: {summary['total_files']}",
+        f"- Passed files: {summary['passed_files']}",
+        f"- Failed files: {summary['failed_files']}",
     ]
     for bucket, count in sorted(summary["buckets"].items()):
         lines.append(f"- Bucket `{bucket}`: {count}")
     for source_kind, count in sorted(summary["source_kinds"].items()):
         lines.append(f"- Source kind `{source_kind}`: {count}")
+    if failures:
+        lines.extend(["", "## Failed Entries", ""])
+        for failure in failures:
+            entry_id = failure.get("entry_id", "<unknown-entry>")
+            error_type = failure.get("error_type", "Error")
+            message = failure.get("error", "<no-message>")
+            lines.append(f"- `{entry_id}`: {error_type} - {message}")
     lines.append("")
     return "\n".join(lines)
-
-
-def asdict_rows(values: list[object]) -> list[dict[str, object]]:
-    """Convert dataclasses into dictionaries."""
-    return [asdict(value) for value in values]

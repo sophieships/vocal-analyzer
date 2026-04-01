@@ -83,10 +83,10 @@ For a **system architecture** overview, see:
 
 ```bash
 # Run tests
-uv run pytest
+uv run pytest -q
 
 # Run linter
-uv run ruff check src/ tests/
+uv run ruff check src tests benchmarks
 
 # Run the CLI
 uv run vocal-analyzer --help
@@ -100,10 +100,12 @@ spend CI minutes on a hosted smoke suite.
 
 See [BENCHMARKS.md](BENCHMARKS.md) for:
 
+- public-seed, sustained-vowel, and private-local suite workflows
 - corpus download and normalization
 - derived edge-control generation
 - run artifact layout and local history logging
 - baseline blessing and comparison workflow
+- hosted CI smoke wiring
 - opt-in pytest regression commands
 
 ## License

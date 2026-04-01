@@ -6,12 +6,13 @@ import argparse
 import json
 import shutil
 from collections import defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 
-from benchmarks.history import append_history
-from benchmarks.paths import PUBLIC_BASELINES_DIR
+from benchmarks.history import append_history, build_history_record
 from benchmarks.reporting import write_json
-from benchmarks.run import run_public_suite
+from benchmarks.run import run_suite
+from benchmarks.suites import baseline_root, history_suite_name, subset_choices, suite_choices
 from benchmarks.tolerances import METRIC_TOLERANCES
 
 
@@ -68,10 +69,14 @@ def compare_exact_rows(
     return mismatches
 
 
-def exact_stability_check() -> dict[str, object]:
-    """Run the public suite twice and compare normalized payloads."""
-    first_run = run_public_suite()
-    second_run = run_public_suite()
+def exact_stability_check(
+    suite_name: str = "public-seed",
+    *,
+    subset: str = "all",
+) -> dict[str, object]:
+    """Run one suite twice and compare normalized payloads."""
+    first_run = run_suite(suite_name, subset=subset)
+    second_run = run_suite(suite_name, subset=subset)
     first_rows = _read_json(first_run / "results.json")
     second_rows = _read_json(second_run / "results.json")
     mismatches = compare_exact_rows(first_rows, second_rows)
@@ -80,17 +85,44 @@ def exact_stability_check() -> dict[str, object]:
         "second_run": str(second_run),
         "mismatches": mismatches,
         "passed": not mismatches,
+        "suite": suite_name,
+        "subset": subset,
     }
 
 
-def baseline_dir(name: str) -> Path:
-    """Return the path for one named public baseline bundle."""
-    return PUBLIC_BASELINES_DIR / name
+def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
+    if suite_name is not None:
+        return suite_name
+    metadata_path = run_dir / "metadata.json"
+    if not metadata_path.exists():
+        return "public-seed"
+
+    metadata = _read_json(metadata_path)
+    if not isinstance(metadata, dict):
+        raise ValueError(f"Run metadata at {metadata_path} must contain a JSON object.")
+    suite = metadata.get("suite")
+    if not isinstance(suite, str) or not suite:
+        raise ValueError(
+            f"Run metadata at {metadata_path} is missing a valid string 'suite' field."
+        )
+    return suite
 
 
-def bless_run(run_dir: Path, baseline_name: str, *, force: bool = False) -> Path:
-    """Copy one run into the committed public-baseline directory."""
-    destination = baseline_dir(baseline_name)
+def baseline_dir(name: str, suite_name: str = "public-seed") -> Path:
+    """Return the baseline path for one named suite."""
+    return baseline_root(suite_name) / name
+
+
+def bless_run(
+    run_dir: Path,
+    baseline_name: str,
+    *,
+    force: bool = False,
+    suite_name: str | None = None,
+) -> Path:
+    """Copy one run into the suite-specific baseline directory."""
+    resolved_suite = _suite_from_run_dir(run_dir, suite_name)
+    destination = baseline_dir(baseline_name, resolved_suite)
     if destination.exists() and not force:
         raise FileExistsError(
             f"Baseline '{baseline_name}' already exists at {destination}. "
@@ -110,9 +142,17 @@ def bless_run(run_dir: Path, baseline_name: str, *, force: bool = False) -> Path
 
 
 def _get_metric(row: dict[str, object], path: str) -> float:
-    value: object = row["result"]
+    value: object = row.get("result")
     for part in path.split("."):
+        if not isinstance(value, Mapping) or part not in value:
+            entry_id = row.get("entry_id", "<unknown-entry>")
+            raise ValueError(
+                f"Metric lookup failed for entry '{entry_id}' at '{path}'"
+            )
         value = value[part]
+    if value is None:
+        entry_id = row.get("entry_id", "<unknown-entry>")
+        raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
     return float(value)
 
 
@@ -122,7 +162,7 @@ def _has_metric(row: dict[str, object], path: str) -> bool:
         if not isinstance(value, dict) or part not in value:
             return False
         value = value[part]
-    return True
+    return value is not None
 
 
 def _anchor_flip_severity(row: dict[str, object]) -> str:
@@ -130,23 +170,36 @@ def _anchor_flip_severity(row: dict[str, object]) -> str:
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
 
 
-def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
+def compare_to_baseline(
+    run_dir: Path,
+    baseline_name: str,
+    *,
+    suite_name: str | None = None,
+) -> dict[str, object]:
     """Compare one run bundle against a blessed baseline."""
-    baseline = baseline_dir(baseline_name)
+    resolved_suite = _suite_from_run_dir(run_dir, suite_name)
+    baseline = baseline_dir(baseline_name, resolved_suite)
     current_rows = _read_json(run_dir / "results.json")
+    run_failures_path = run_dir / "failures.json"
+    run_failures = _read_json(run_failures_path) if run_failures_path.exists() else []
     baseline_rows = _read_json(baseline / "results.json")
     if not baseline_rows:
         raise ValueError(
             f"Baseline '{baseline_name}' has no result rows — "
             f"cannot compare against an empty baseline."
         )
-    if not current_rows:
+    if not current_rows and not run_failures:
         raise ValueError(
             f"Run directory '{run_dir}' has no result rows — "
             f"cannot compare an empty run."
         )
 
     baseline_index = {row["entry_id"]: row for row in baseline_rows}
+    run_failure_index = {
+        failure["entry_id"]: failure
+        for failure in run_failures
+        if isinstance(failure, dict) and "entry_id" in failure
+    }
     failures: list[dict[str, object]] = []
     warnings: list[dict[str, object]] = []
 
@@ -215,9 +268,20 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     current_entry_ids = {row["entry_id"] for row in current_rows}
     for baseline_row in baseline_rows:
         if baseline_row["entry_id"] not in current_entry_ids:
-            warnings.append(
-                {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
-            )
+            run_failure = run_failure_index.get(baseline_row["entry_id"])
+            if run_failure is not None:
+                failures.append(
+                    {
+                        "entry_id": baseline_row["entry_id"],
+                        "kind": "run_failure",
+                        "error_type": run_failure.get("error_type", "Error"),
+                        "error": run_failure.get("error", "<no-message>"),
+                    }
+                )
+            else:
+                warnings.append(
+                    {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
+                )
 
     relation_findings = relation_checks(current_rows)
     failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
@@ -225,7 +289,7 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     return {
         "baseline_name": baseline_name,
         "run_dir": str(run_dir),
-        "total_files": len(current_rows),
+        "total_files": len(current_rows) + len(run_failure_index),
         "failures": failures,
         "warnings": warnings,
         "passed": not failures,
@@ -353,6 +417,56 @@ def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
                         ),
                     }
                 )
+        elif group.startswith("sustained-vowel-"):
+            a_row = items.get("a", [None])[0]
+            e_row = items.get("e", [None])[0]
+            i_row = items.get("i", [None])[0]
+            o_row = items.get("o", [None])[0]
+            u_row = items.get("u", [None])[0]
+            if a_row and i_row and (
+                _get_metric(a_row, "formants.f1_median") <= _get_metric(i_row, "formants.f1_median")
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "sustained /a/ should keep a higher F1 than sustained /i/",
+                    }
+                )
+            if a_row and u_row and (
+                _get_metric(a_row, "formants.f1_median") <= _get_metric(u_row, "formants.f1_median")
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "sustained /a/ should keep a higher F1 than sustained /u/",
+                    }
+                )
+            if i_row and o_row and (
+                _get_metric(i_row, "formants.f2_median") <= _get_metric(o_row, "formants.f2_median")
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "front vowel /i/ should keep a higher F2 than back vowel /o/",
+                    }
+                )
+            if e_row and u_row and (
+                _get_metric(e_row, "formants.f2_median") <= _get_metric(u_row, "formants.f2_median")
+            ):
+                findings.append(
+                    {
+                        "severity": "fail",
+                        "kind": "relation",
+                        "group": group,
+                        "message": "front vowel /e/ should keep a higher F2 than back vowel /u/",
+                    }
+                )
 
     return findings
 
@@ -361,11 +475,31 @@ def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    subparsers.add_parser("stability", help="Run the exact same suite twice and compare outputs.")
+    stability = subparsers.add_parser(
+        "stability", help="Run the exact same suite twice and compare outputs."
+    )
+    stability.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default="public-seed",
+        help="Benchmark suite to run twice.",
+    )
+    stability.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Optional suite subset to run twice.",
+    )
 
-    bless = subparsers.add_parser("bless", help="Copy one run into the public baseline bundle.")
+    bless = subparsers.add_parser("bless", help="Copy one run into the suite baseline bundle.")
     bless.add_argument("run_dir", help="Path to a run artifact directory.")
     bless.add_argument("baseline_name", help="Name for the baseline bundle.")
+    bless.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default=None,
+        help="Benchmark suite that owns the target baseline; infer from run metadata when omitted.",
+    )
     bless.add_argument(
         "--force", action="store_true", help="Allow overwriting an existing baseline."
     )
@@ -373,49 +507,68 @@ def _parse_args() -> argparse.Namespace:
     compare = subparsers.add_parser("against-baseline", help="Compare a run against a baseline.")
     compare.add_argument("run_dir", help="Path to a run artifact directory.")
     compare.add_argument("baseline_name", help="Name of the blessed baseline bundle.")
+    compare.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default=None,
+        help="Benchmark suite that owns the target baseline; infer from run metadata when omitted.",
+    )
 
     return parser.parse_args()
 
 
 def main() -> None:
-    args = _parse_args()
-    if args.command == "stability":
-        print(json.dumps(exact_stability_check(), indent=2))
-        return
+    try:
+        args = _parse_args()
+        if args.command == "stability":
+            print(json.dumps(exact_stability_check(args.suite, subset=args.subset), indent=2))
+            return
 
-    if args.command == "bless":
-        print(bless_run(Path(args.run_dir), args.baseline_name, force=args.force))
-        return
+        if args.command == "bless":
+            print(
+                bless_run(
+                    Path(args.run_dir),
+                    args.baseline_name,
+                    force=args.force,
+                    suite_name=args.suite,
+                )
+            )
+            return
 
-    if args.command == "against-baseline":
-        result = compare_to_baseline(Path(args.run_dir), args.baseline_name)
-        write_path = Path(args.run_dir) / "comparison.json"
-        write_path.write_text(json.dumps(result, indent=2) + "\n")
-        metadata = _read_json(Path(args.run_dir) / "metadata.json")
-        append_history(
-            {
-                "mode": "compare",
-                "timestamp": metadata["timestamp"],
-                "suite": metadata["suite"],
-                "baseline_version": result["baseline_name"],
-                "branch": metadata["git"]["branch"],
-                "short_sha": metadata["git"]["short_sha"],
-                "dirty": metadata["git"]["dirty"],
-                "machine": metadata["environment"]["machine"],
-                "python_version": metadata["environment"]["python_version"],
-                "parselmouth_version": metadata["environment"]["parselmouth_version"],
-                "pass_count": result["total_files"] - len(
-                    {f["entry_id"] for f in result["failures"] if "entry_id" in f}
-                ),
-                "warn_count": result["summary"]["warning_count"],
-                "fail_count": result["summary"]["failure_count"],
-                "artifact_dir": str(Path(args.run_dir)),
-            }
-        )
-        print(json.dumps(result, indent=2))
-        return
+        if args.command == "against-baseline":
+            result = compare_to_baseline(
+                Path(args.run_dir),
+                args.baseline_name,
+                suite_name=args.suite,
+            )
+            write_path = Path(args.run_dir) / "comparison.json"
+            write_path.write_text(json.dumps(result, indent=2) + "\n")
+            metadata = _read_json(Path(args.run_dir) / "metadata.json")
+            append_history(
+                build_history_record(
+                    mode="compare",
+                    timestamp=metadata["timestamp"],
+                    suite=history_suite_name(
+                        metadata["suite"],
+                        metadata.get("subset", "all"),
+                    ),
+                    baseline_version=result["baseline_name"],
+                    git=metadata["git"],
+                    environment=metadata["environment"],
+                    pass_count=result["total_files"] - len(
+                        {f["entry_id"] for f in result["failures"] if "entry_id" in f}
+                    ),
+                    warn_count=result["summary"]["warning_count"],
+                    fail_count=result["summary"]["failure_count"],
+                    artifact_dir=str(Path(args.run_dir)),
+                )
+            )
+            print(json.dumps(result, indent=2))
+            return
 
-    raise ValueError(f"Unsupported command: {args.command}")
+        raise ValueError(f"Unsupported command: {args.command}")
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

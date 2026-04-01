@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,15 +29,45 @@ class _BrokenResponse:
         raise OSError("interrupted download")
 
 
-def _manifest() -> SuiteManifest:
+class _AudioResponse:
+    def __init__(
+        self,
+        payload: bytes,
+        *,
+        url: str,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        self._payload = payload
+        self._cursor = 0
+        self._url = url
+        self.headers = headers or {}
+
+    def __enter__(self) -> _AudioResponse:
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return False
+
+    def read(self, size: int = -1) -> bytes:
+        if size < 0:
+            size = len(self._payload) - self._cursor
+        chunk = self._payload[self._cursor : self._cursor + size]
+        self._cursor += len(chunk)
+        return chunk
+
+    def geturl(self) -> str:
+        return self._url
+
+
+def _manifest(*, archive_format: str = "zip") -> SuiteManifest:
     return SuiteManifest(
         name="public_seed",
         version="v1",
         archives={
             "archive": ArchiveSpec(
                 key="archive",
-                url="https://example.test/archive.zip",
-                format="zip",
+                url=f"https://example.test/archive.{archive_format.replace('.', '-')}",
+                format=archive_format,
             )
         },
         entries=(
@@ -52,7 +85,41 @@ def _manifest() -> SuiteManifest:
     )
 
 
-def test_download_archive_cleans_up_partial_temp_file(monkeypatch, tmp_path: Path) -> None:
+def _hf_manifest() -> SuiteManifest:
+    return SuiteManifest(
+        name="public_seed",
+        version="v1",
+        archives={
+            "thorsten": ArchiveSpec(
+                key="thorsten",
+                url=(
+                    "https://datasets-server.huggingface.co/rows"
+                    "?dataset=Thorsten-Voice%2FTV-44kHz-Full"
+                    "&config=TV-2021.02-Neutral"
+                    "&split=train"
+                ),
+                format="hf_rows",
+            )
+        },
+        entries=(
+            CorpusEntry(
+                entry_id="entry-1",
+                dataset="thorsten_voice",
+                archive_key="thorsten",
+                source_name="sample-row.wav",
+                speaker_id="thorsten",
+                language="de",
+                bucket="regression_baseline",
+                expected_stressor="none",
+            ),
+        ),
+    )
+
+
+def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
     monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
     monkeypatch.setattr(
         download,
@@ -67,13 +134,19 @@ def test_download_archive_cleans_up_partial_temp_file(monkeypatch, tmp_path: Pat
         format="zip",
     )
 
-    with pytest.raises(OSError, match="interrupted download"):
+    with pytest.raises(RuntimeError) as exc_info:
         download.download_archive(spec)
 
+    assert "archive" in str(exc_info.value)
+    assert "https://example.test/archive.zip" in str(exc_info.value)
+    assert "interrupted download" in str(exc_info.value)
     assert list(tmp_path.iterdir()) == []
 
 
-def test_materialize_manifest_retries_bad_zip_once(monkeypatch, tmp_path: Path) -> None:
+def test_materialize_manifest_retries_bad_zip_once(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
     manifest = _manifest()
     archive_path = tmp_path / "archive.zip"
     raw_path = tmp_path / "corpus" / "entry-1.wav"
@@ -88,6 +161,8 @@ def test_materialize_manifest_retries_bad_zip_once(monkeypatch, tmp_path: Path) 
         _archive_file: Path,
         _manifest: SuiteManifest,
         entries: list[CorpusEntry],
+        *,
+        destinations: dict[str, Path] | None = None,
     ) -> dict[str, str]:
         calls["copy"] += 1
         if calls["copy"] == 1:
@@ -104,7 +179,10 @@ def test_materialize_manifest_retries_bad_zip_once(monkeypatch, tmp_path: Path) 
     assert calls == {"download": 2, "copy": 2}
 
 
-def test_materialize_manifest_does_not_retry_missing_member(monkeypatch, tmp_path: Path) -> None:
+def test_materialize_manifest_does_not_retry_missing_member(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
     manifest = _manifest()
     archive_path = tmp_path / "archive.zip"
     calls = {"download": 0}
@@ -118,6 +196,8 @@ def test_materialize_manifest_does_not_retry_missing_member(monkeypatch, tmp_pat
         _archive_file: Path,
         _manifest: SuiteManifest,
         _entries: list[CorpusEntry],
+        *,
+        destinations: dict[str, Path] | None = None,
     ) -> dict[str, str]:
         raise FileNotFoundError("missing member")
 
@@ -129,6 +209,316 @@ def test_materialize_manifest_does_not_retry_missing_member(monkeypatch, tmp_pat
         download.materialize_manifest(manifest)
 
     assert calls["download"] == 1
+
+
+@pytest.mark.parametrize(
+    ("archive_format", "mode"),
+    [("tar.gz", "r:gz"), ("tar.bz2", "r:bz2")],
+)
+def test_materialize_entry_uses_batch_tar_helper(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    archive_format: str,
+    mode: str,
+) -> None:
+    manifest = _manifest(archive_format=archive_format)
+    entry = manifest.entries[0]
+    archive_path = tmp_path / f"archive.{archive_format.replace('.', '-')}"
+    raw_path = (
+        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    )
+    calls: dict[str, object] = {}
+
+    def fake_download_archive(_spec: ArchiveSpec, *, force: bool = False) -> Path:
+        archive_path.write_bytes(b"archive-data")
+        return archive_path
+
+    def fake_copy_tar_members(
+        _archive_file: Path,
+        _manifest: SuiteManifest,
+        entries: list[CorpusEntry],
+        requested_mode: str,
+        *,
+        destinations: dict[str, Path] | None = None,
+    ) -> dict[str, str]:
+        calls["entries"] = entries
+        calls["mode"] = requested_mode
+        calls["destinations"] = destinations
+        assert destinations is not None
+        destination = destinations[entry.entry_id]
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"wav-data")
+        return {entry.entry_id: str(destination)}
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "download_archive", fake_download_archive)
+    monkeypatch.setattr(download, "_copy_tar_members", fake_copy_tar_members)
+
+    materialized = download.materialize_entry(manifest, entry)
+
+    assert materialized == raw_path
+    assert raw_path.read_bytes() == b"wav-data"
+    assert calls["entries"] == [entry]
+    assert calls["mode"] == mode
+    assert calls["destinations"] == {entry.entry_id: raw_path}
+
+
+def test_materialize_entry_uses_batch_zip_helper(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = _manifest()
+    entry = manifest.entries[0]
+    archive_path = tmp_path / "archive.zip"
+    raw_path = (
+        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    )
+    calls: dict[str, object] = {}
+
+    def fake_download_archive(_spec: ArchiveSpec, *, force: bool = False) -> Path:
+        archive_path.write_bytes(b"archive-data")
+        return archive_path
+
+    def fake_copy_zip_members(
+        _archive_file: Path,
+        _manifest: SuiteManifest,
+        entries: list[CorpusEntry],
+        *,
+        destinations: dict[str, Path] | None = None,
+    ) -> dict[str, str]:
+        calls["entries"] = entries
+        calls["destinations"] = destinations
+        assert destinations is not None
+        destination = destinations[entry.entry_id]
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"wav-data")
+        return {entry.entry_id: str(destination)}
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "download_archive", fake_download_archive)
+    monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
+
+    materialized = download.materialize_entry(manifest, entry)
+
+    assert materialized == raw_path
+    assert raw_path.read_bytes() == b"wav-data"
+    assert calls["entries"] == [entry]
+    assert calls["destinations"] == {entry.entry_id: raw_path}
+
+
+def test_hf_rows_requires_rows_list_with_context(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", lambda _url: {"rows": {}})
+
+    with pytest.raises(ValueError) as exc_info:
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
+
+    message = str(exc_info.value)
+    assert "dataset=Thorsten-Voice/TV-44kHz-Full" in message
+    assert "config=TV-2021.02-Neutral" in message
+    assert "offset=0" in message
+    assert "rows to be a list" in message
+
+
+@pytest.mark.parametrize(
+    ("row_payload", "expected_fragment"),
+    [
+        (
+            {"row_idx": 0, "row": {"id": 123, "audio": [{"src": "https://audio.test/sample.wav"}]}},
+            "row.id",
+        ),
+        (
+            {"row_idx": 0, "row": {"id": "sample-row", "audio": "bad-audio"}},
+            "row.audio",
+        ),
+        (
+            {"row_idx": 0, "row": {"id": "sample-row", "audio": [{"src": None}]}},
+            "row.audio[0].src",
+        ),
+    ],
+)
+def test_hf_rows_rejects_invalid_row_fields_with_actionable_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    row_payload: dict[str, object],
+    expected_fragment: str,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", lambda _url: {"rows": [row_payload]})
+
+    with pytest.raises(ValueError) as exc_info:
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
+
+    message = str(exc_info.value)
+    assert expected_fragment in message
+    assert "dataset=Thorsten-Voice/TV-44kHz-Full" in message
+    assert "config=TV-2021.02-Neutral" in message
+    assert "offset=0" in message
+    assert "row_idx=0" in message
+
+
+@pytest.mark.parametrize(
+    "audio_src",
+    ["file:///tmp/sample.wav", "ftp://audio.test/sample.wav", "audio.test/sample.wav"],
+)
+def test_hf_rows_rejects_non_http_audio_urls(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    audio_src: str,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(
+        download,
+        "_fetch_json",
+        lambda _url: {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": audio_src}],
+                    },
+                }
+            ]
+        },
+    )
+
+    with pytest.raises(ValueError) as exc_info:
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
+
+    message = str(exc_info.value)
+    assert "row.audio[0].src" in message
+    assert "http or https" in message
+    assert audio_src in message
+
+
+def test_hf_rows_download_writes_audio_and_provenance_sidecar(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+    entry = manifest.entries[0]
+    audio_bytes = b"RIFF....WAVE"
+
+    def fake_fetch_json(_url: str) -> object:
+        return {
+            "rows": [
+                {
+                    "row_idx": 7,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [
+                            {
+                                "src": "https://audio.test/sample.wav",
+                                "type": "audio/wav",
+                            }
+                        ],
+                    },
+                }
+            ]
+        }
+
+    def fake_urlopen(request: object) -> _AudioResponse:
+        assert getattr(request, "full_url", "") == "https://audio.test/sample.wav"
+        return _AudioResponse(
+            audio_bytes,
+            url="https://cdn.test/cached/sample.wav",
+            headers={
+                "Content-Type": "audio/wav",
+                "Content-Length": str(len(audio_bytes)),
+                "ETag": '"etag-123"',
+                "Last-Modified": "Wed, 01 Apr 2026 07:05:22 GMT",
+            },
+        )
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+
+    resolved = download._copy_hf_rows_entries(spec, manifest, [entry])
+    raw_path = (
+        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    )
+    provenance_path = raw_path.with_suffix(".wav.provenance.json")
+
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert raw_path.read_bytes() == audio_bytes
+
+    provenance = json.loads(provenance_path.read_text())
+    assert provenance["source_type"] == "huggingface_rows"
+    assert provenance["archive_key"] == "thorsten"
+    assert provenance["dataset"] == "Thorsten-Voice/TV-44kHz-Full"
+    assert provenance["config"] == "TV-2021.02-Neutral"
+    assert provenance["split"] == "train"
+    assert provenance["offset"] == 0
+    assert provenance["row_idx"] == 7
+    assert provenance["row_id"] == "sample-row"
+    assert provenance["source_name"] == "sample-row.wav"
+    assert provenance["local_filename"] == "entry-1.wav"
+    assert provenance["audio"]["requested_url"] == "https://audio.test/sample.wav"
+    assert provenance["audio"]["response_url"] == "https://cdn.test/cached/sample.wav"
+    assert provenance["audio"]["content_type"] == "audio/wav"
+    assert provenance["audio"]["content_length"] == str(len(audio_bytes))
+    assert provenance["audio"]["etag"] == '"etag-123"'
+    assert provenance["audio"]["last_modified"] == "Wed, 01 Apr 2026 07:05:22 GMT"
+    assert provenance["audio"]["size_bytes"] == len(audio_bytes)
+    assert provenance["audio"]["sha256"] == hashlib.sha256(audio_bytes).hexdigest()
+    assert provenance["downloaded_at"]
+
+
+def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        download,
+        "_parse_args",
+        lambda: SimpleNamespace(
+            suite="sustained-vowel",
+            subset="smoke",
+            force=False,
+            digests=False,
+        ),
+    )
+    monkeypatch.setattr(
+        download,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad subset")),
+    )
+
+    with pytest.raises(SystemExit, match="bad subset"):
+        download.main()
+
+
+def test_download_main_exits_cleanly_for_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        download,
+        "_parse_args",
+        lambda: SimpleNamespace(
+            suite="public-seed",
+            subset="all",
+            force=False,
+            digests=False,
+        ),
+    )
+    monkeypatch.setattr(
+        download,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+    )
+
+    with pytest.raises(SystemExit, match="network failure"):
+        download.main()
 
 
 def test_member_name_matches_handles_case_and_index_quirks() -> None:

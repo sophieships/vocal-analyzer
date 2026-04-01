@@ -15,6 +15,7 @@ References:
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable
 
@@ -22,12 +23,16 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.models.results import VowelClassSummary, VowelSegment
+from vocal_analyzer.models.results import (
+    VowelClassName,
+    VowelClassSummary,
+    VowelSegment,
+)
 
 # --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
 # Used for classifying detected segments into broad vowel classes.
 # Gender-neutral midpoints; classification is for grouping, not assessment.
-VOWEL_CLASSES = {
+VOWEL_CLASSES: dict[VowelClassName, dict[str, float | str]] = {
     "close-front": {"f1_center": 360, "f2_center": 2500, "label": "close-front (ee, ih)"},
     "mid-front": {"f1_center": 530, "f2_center": 2050, "label": "mid-front (eh, ay)"},
     "open": {"f1_center": 720, "f2_center": 1250, "label": "open (ah, aa)"},
@@ -40,6 +45,7 @@ MIN_SEGMENT_DURATION = 0.03  # 30ms — short vowels can be this brief
 MIN_STABLE_FRAMES = 3
 MAX_FORMANT_CV = 0.15  # 15% coefficient of variation for "stable" segments
 REJECTION_CV = 0.30  # segments above this CV are rejected entirely
+logger = logging.getLogger(__name__)
 
 
 def detect_vowel_segments(
@@ -216,13 +222,19 @@ def _expand_and_validate_segment(
     center_f1 = f1_arr[f1_trim:-f1_trim] if len(f1_arr) > 2 * f1_trim else f1_arr
     center_f2 = f2_arr[f1_trim:-f1_trim] if len(f2_arr) > 2 * f1_trim else f2_arr
 
-    f3_arr = np.array(f3_vals) if f3_vals else np.array([0.0])
-    f3_trim = max(1, len(f3_arr) // 5)
-    center_f3 = f3_arr[f3_trim:-f3_trim] if len(f3_arr) > 2 * f3_trim else f3_arr
+    center_f3: np.ndarray | None = None
+    if f3_vals:
+        f3_arr = np.array(f3_vals)
+        f3_trim = max(1, len(f3_arr) // 5)
+        center_f3 = f3_arr[f3_trim:-f3_trim] if len(f3_arr) > 2 * f3_trim else f3_arr
 
     f1_median = round(float(np.median(center_f1)), 1)
     f2_median = round(float(np.median(center_f2)), 1)
-    f3_median = round(float(np.median(center_f3)), 1) if len(center_f3) > 0 else 0.0
+    f3_median = (
+        round(float(np.median(center_f3)), 1)
+        if center_f3 is not None and len(center_f3) > 0
+        else None
+    )
 
     vowel_class = _classify_vowel(f1_median, f2_median)
 
@@ -238,12 +250,12 @@ def _expand_and_validate_segment(
     )
 
 
-def _classify_vowel(f1: float, f2: float) -> str:
+def _classify_vowel(f1: float, f2: float) -> VowelClassName:
     """Classify a vowel segment by its F1/F2 position in vowel space.
 
     Uses normalized Euclidean distance to the nearest vowel class center.
     """
-    best_class = "mid-central"
+    best_class: VowelClassName = "mid-central"
     best_dist = float("inf")
 
     # Normalize: F1 range ~250-900, F2 range ~800-2800
@@ -306,7 +318,7 @@ def summarize_by_vowel_class(
     if not segments:
         return []
 
-    groups: dict[str, list[VowelSegment]] = {}
+    groups: dict[VowelClassName, list[VowelSegment]] = {}
     for seg in segments:
         groups.setdefault(seg.vowel_class, []).append(seg)
 
@@ -314,11 +326,11 @@ def summarize_by_vowel_class(
     for cls_name, segs in sorted(groups.items()):
         f1_values = np.array([s.f1 for s in segs])
         f2_values = np.array([s.f2 for s in segs])
-        f3_values = np.array([s.f3 for s in segs if s.f3 > 0])
+        f3_values = np.array([s.f3 for s in segs if s.f3 is not None])
 
         f1_med = round(float(np.median(f1_values)), 1)
         f2_med = round(float(np.median(f2_values)), 1)
-        f3_med = round(float(np.median(f3_values)), 1) if len(f3_values) > 0 else 0.0
+        f3_med = round(float(np.median(f3_values)), 1) if len(f3_values) > 0 else None
 
         classification = classify_f2(f2_med) if classify_f2 else ""
 
@@ -338,30 +350,34 @@ def summarize_by_vowel_class(
 
 def compute_weighted_formants(
     segments: list[VowelSegment],
-) -> tuple[float, float, float]:
+) -> tuple[float, float, float | None]:
     """Compute stability-weighted average formants across all segments.
 
     Segments with higher stability scores and longer durations contribute
     more to the final values. Falls back to simple median if all weights
-    are zero.
+    are zero. Returns (0.0, 0.0, None) when no segments are available.
 
     Returns:
-        Tuple of (f1_weighted, f2_weighted, f3_weighted).
+        Tuple of (f1_weighted, f2_weighted, f3_weighted_or_none).
     """
     if not segments:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, None
 
     weights = np.array([s.stability_score * s.duration for s in segments])
     total_weight = float(np.sum(weights))
 
     if total_weight == 0:
+        logger.warning(
+            "Per-vowel formant analysis falling back to unweighted medians: all segment "
+            "weights were zero."
+        )
         f1s = [s.f1 for s in segments]
         f2s = [s.f2 for s in segments]
-        f3s = [s.f3 for s in segments if s.f3 > 0]
+        f3s = [s.f3 for s in segments if s.f3 is not None]
         return (
             round(float(np.median(f1s)), 1),
             round(float(np.median(f2s)), 1),
-            round(float(np.median(f3s)), 1) if f3s else 0.0,
+            round(float(np.median(f3s)), 1) if f3s else None,
         )
 
     f1_weighted = round(
@@ -371,13 +387,13 @@ def compute_weighted_formants(
         float(sum(s.f2 * w for s, w in zip(segments, weights, strict=True)) / total_weight), 1,
     )
 
-    f3_pairs = [(s, w) for s, w in zip(segments, weights, strict=True) if s.f3 > 0]
+    f3_pairs = [(s, w) for s, w in zip(segments, weights, strict=True) if s.f3 is not None]
     if f3_pairs:
         f3_total_w = sum(w for _, w in f3_pairs)
         f3_weighted = round(
             float(sum(s.f3 * w for s, w in f3_pairs) / f3_total_w), 1,
-        ) if f3_total_w > 0 else 0.0
+        ) if f3_total_w > 0 else None
     else:
-        f3_weighted = 0.0
+        f3_weighted = None
 
     return f1_weighted, f2_weighted, f3_weighted

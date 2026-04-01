@@ -33,6 +33,11 @@ COLORS = {
 BAR_WIDTH = 40
 
 
+def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
+    """Format a possibly-missing formant value for terminal or markdown output."""
+    return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
+
+
 def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     """Render a colored bar showing where a value falls on the spectrum."""
     full_low = ranges.masculine.low
@@ -155,7 +160,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         console.print(
             f"  Aggregate F1 {aggregate.f1_median:.1f} Hz"
             f" | F2 {aggregate.f2_median:.1f} Hz"
-            f" | F3 {aggregate.f3_median:.1f} Hz"
+            f" | F3 {_format_optional_hz(aggregate.f3_median)}"
         )
         console.print()
 
@@ -184,7 +189,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
                 str(vs.count),
                 f"{vs.f1_median:.0f} Hz",
                 f"{vs.f2_median:.0f} Hz",
-                f"{vs.f3_median:.0f} Hz" if vs.f3_median > 0 else "—",
+                _format_optional_hz(vs.f3_median, precision=0),
                 classification,
             )
 
@@ -271,6 +276,11 @@ def render_comparison(
                 display_a = f"{val_a:.1f} {unit}"
             if val_b is not None:
                 display_b = f"{val_b:.1f} {unit}"
+            if name == "F3 median":
+                if val_a is None:
+                    display_a = "unavailable"
+                if val_b is None:
+                    display_b = "unavailable"
             arrow = "[dim]N/A[/dim]"
         else:
             delta = val_b - val_a
@@ -400,7 +410,7 @@ def render_markdown(
             "### Per-Vowel Formants",
             f"- **Aggregate F1:** {aggregate.f1_median:.1f} Hz",
             f"- **Aggregate F2:** {aggregate.f2_median:.1f} Hz",
-            f"- **Aggregate F3:** {aggregate.f3_median:.1f} Hz",
+            f"- **Aggregate F3:** {_format_optional_hz(aggregate.f3_median)}",
             "",
             "### Per-Vowel Resonance Breakdown",
             "",
@@ -409,7 +419,7 @@ def render_markdown(
         ]
         for vs in result.formants.vowel_summaries:
             vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
-            f3_str = f"{vs.f3_median:.0f} Hz" if vs.f3_median > 0 else "—"
+            f3_str = _format_optional_hz(vs.f3_median, precision=0)
             cls_str = vs.classification.capitalize() if vs.classification else "—"
             lines.append(
                 f"| {vowel_label} | {vs.count} "
