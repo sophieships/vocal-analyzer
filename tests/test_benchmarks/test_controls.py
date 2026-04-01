@@ -49,3 +49,28 @@ def test_short_variant_creates_parent_directory(monkeypatch, tmp_path: Path) -> 
 
     assert output_path.exists()
 
+
+def test_generate_controls_uses_table_driven_builder(monkeypatch, tmp_path: Path) -> None:
+    calls: list[tuple[Path, Path]] = []
+    control = controls.DerivedControl(
+        control_id="control-mp3-cmu-slt-a0001",
+        base_entry_id="base",
+        output_name="out.wav",
+        format="wav",
+        description="test control",
+    )
+
+    monkeypatch.setattr(controls, "DERIVED_CONTROLS", (control,))
+    monkeypatch.setattr(controls, "ensure_layout", lambda: None)
+    monkeypatch.setattr(controls, "_load_base_audio", lambda: {"base": tmp_path / "input.wav"})
+    monkeypatch.setattr(
+        controls,
+        "CONTROL_BUILDERS",
+        {"control-mp3-cmu-slt-a0001": lambda src, dest: calls.append((src, dest))},
+    )
+    monkeypatch.setattr(controls, "controls_dir", lambda: tmp_path)
+
+    rows = controls.generate_controls(force=True)
+
+    assert rows == [{**control.__dict__, "path": str(tmp_path / "out.wav")}]
+    assert calls == [(tmp_path / "input.wav", tmp_path / "out.wav")]

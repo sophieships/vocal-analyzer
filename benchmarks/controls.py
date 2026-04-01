@@ -6,7 +6,9 @@ import argparse
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -209,6 +211,22 @@ def _short_variant(input_path: Path, output_path: Path) -> None:
     clipped.save(str(output_path), parselmouth.SoundFileFormat.WAV)
 
 
+# Keep control generation table-driven so adding a new deterministic control
+# is one mapping entry instead of another branch in a long conditional chain.
+CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
+    "control-mp3-cmu-slt-a0001": _mp3_transcode,
+    "control-stereo-cmu-bdl-a0010": _stereo_variant,
+    "control-low-sr-cmu-clb-a0010": _low_sr_variant,
+    "control-noise-cmu-rms-a0010": _noise_variant,
+    "control-clipped-ravdess-actor01-neutral": _clipped_variant,
+    "control-short-cmu-slt-a0030": _short_variant,
+    # These ratios intentionally straddle the masculine/androgynous boundary so
+    # the controls stay useful as classification drift detectors.
+    "control-boundary-cmu-bdl-a0001-165hz": partial(_pitch_shift, ratio=1.375),
+    "control-boundary-cmu-slt-a0001-170hz": partial(_pitch_shift, ratio=0.81),
+}
+
+
 def generate_controls(*, force: bool = False) -> list[dict[str, str]]:
     """Build all deterministic derived controls and return a report."""
     ensure_layout()
@@ -222,24 +240,10 @@ def generate_controls(*, force: bool = False) -> list[dict[str, str]]:
             continue
 
         input_path = base_audio[control.base_entry_id]
-        if control.control_id == "control-mp3-cmu-slt-a0001":
-            _mp3_transcode(input_path, output_path)
-        elif control.control_id == "control-stereo-cmu-bdl-a0010":
-            _stereo_variant(input_path, output_path)
-        elif control.control_id == "control-low-sr-cmu-clb-a0010":
-            _low_sr_variant(input_path, output_path)
-        elif control.control_id == "control-noise-cmu-rms-a0010":
-            _noise_variant(input_path, output_path)
-        elif control.control_id == "control-clipped-ravdess-actor01-neutral":
-            _clipped_variant(input_path, output_path)
-        elif control.control_id == "control-short-cmu-slt-a0030":
-            _short_variant(input_path, output_path)
-        elif control.control_id == "control-boundary-cmu-bdl-a0001-165hz":
-            _pitch_shift(input_path, output_path, ratio=1.375)
-        elif control.control_id == "control-boundary-cmu-slt-a0001-170hz":
-            _pitch_shift(input_path, output_path, ratio=0.81)
-        else:
+        builder = CONTROL_BUILDERS.get(control.control_id)
+        if builder is None:
             raise ValueError(f"Unknown control: {control.control_id}")
+        builder(input_path, output_path)
 
         rows.append(asdict(control) | {"path": str(output_path)})
 
