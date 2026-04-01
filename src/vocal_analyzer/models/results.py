@@ -197,6 +197,7 @@ class AudioInfo:
     sample_rate: int
     num_channels: int
     file_path: str
+    recording_date: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -204,6 +205,7 @@ class AudioInfo:
             "sample_rate": self.sample_rate,
             "num_channels": self.num_channels,
             "file_path": self.file_path,
+            "recording_date": self.recording_date,
         }
 
     @classmethod
@@ -213,6 +215,7 @@ class AudioInfo:
             sample_rate=data["sample_rate"],
             num_channels=data["num_channels"],
             file_path=data["file_path"],
+            recording_date=data.get("recording_date"),
         )
 
 

@@ -34,6 +34,7 @@ def _make_result(
             sample_rate=44100,
             num_channels=1,
             file_path="/tmp/test.wav",
+            recording_date="2026-03-28T18:00:00+00:00",
         ),
         pitch=PitchResult(
             mean=pitch_median,
@@ -100,7 +101,7 @@ def _render(**kwargs) -> str:
 def test_render_markdown_contains_header():
     md = _render()
     assert "# Voice Analysis" in md
-    assert "2026.03.30" in md
+    assert "2026.03.28" in md
 
 
 def test_render_markdown_with_label():
@@ -110,14 +111,16 @@ def test_render_markdown_with_label():
 
 def test_render_markdown_without_label():
     md = _render()
-    # Header should end with the date, no trailing label text
+    # Header should end with the recording date, no trailing label text
     header_line = md.split("\n")[0]
-    assert header_line == "# Voice Analysis — 2026.03.30"
+    assert header_line == "# Voice Analysis — 2026.03.28"
 
 
 def test_render_markdown_metadata():
     md = _render()
     assert "`/tmp/test.wav`" in md
+    assert "**Recorded:** 2026-03-28" in md
+    assert "**Analyzed:** 2026-03-30" in md
     assert "44100 Hz" in md
     assert "5.0s" in md
     assert "85%" in md

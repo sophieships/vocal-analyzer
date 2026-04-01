@@ -21,6 +21,7 @@ def _make_result() -> AnalysisResult:
             sample_rate=44100,
             num_channels=1,
             file_path="/tmp/test.wav",
+            recording_date="2025-01-01T00:00:00+00:00",
         ),
         pitch=PitchResult(
             mean=180.0,
@@ -57,10 +58,22 @@ def test_round_trip_serialization():
     restored = AnalysisResult.from_dict(data)
 
     assert restored.audio_info.duration_seconds == original.audio_info.duration_seconds
+    assert restored.audio_info.recording_date == original.audio_info.recording_date
     assert restored.pitch.median == original.pitch.median
     assert restored.formants.f2_median == original.formants.f2_median
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
     assert restored.timestamp == original.timestamp
+
+
+def test_audio_info_from_dict_without_recording_date():
+    data = {
+        "duration_seconds": 5.0,
+        "sample_rate": 44100,
+        "num_channels": 1,
+        "file_path": "/tmp/test.wav",
+    }
+    info = AudioInfo.from_dict(data)
+    assert info.recording_date is None
 
 
 def test_to_dict_structure():

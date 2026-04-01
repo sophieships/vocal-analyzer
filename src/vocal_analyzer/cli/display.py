@@ -92,10 +92,17 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     console.print()
 
     # Header
+    if result.audio_info.recording_date:
+        rec_dt = datetime.fromisoformat(result.audio_info.recording_date)
+        recorded_line = f"Recorded: {rec_dt.strftime('%Y-%m-%d')} | "
+    else:
+        recorded_line = ""
+    analysis_dt = datetime.fromisoformat(result.timestamp)
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
             f"File: {result.audio_info.file_path}\n"
+            f"{recorded_line}Analyzed: {analysis_dt.strftime('%Y-%m-%d')}\n"
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
             f"Voiced: {result.pitch.percentage_voiced:.0%}",
@@ -350,10 +357,17 @@ def render_markdown(
 
     Returns the markdown string; the caller is responsible for writing it to disk.
     """
-    dt = datetime.fromisoformat(result.timestamp)
-    date_str = dt.strftime("%Y.%m.%d")
+    analysis_dt = datetime.fromisoformat(result.timestamp)
 
-    title = f"# Voice Analysis — {date_str}"
+    if result.audio_info.recording_date:
+        recording_dt = datetime.fromisoformat(result.audio_info.recording_date)
+        title_date = recording_dt.strftime("%Y.%m.%d")
+        recorded_str = recording_dt.strftime("%Y-%m-%d")
+    else:
+        title_date = analysis_dt.strftime("%Y.%m.%d")
+        recorded_str = "unknown"
+
+    title = f"# Voice Analysis — {title_date}"
     if label:
         title += f" {label}"
 
@@ -361,7 +375,8 @@ def render_markdown(
         title,
         "",
         f"**File:** `{result.audio_info.file_path}`  ",
-        f"**Date:** {dt.strftime('%Y-%m-%d')}  ",
+        f"**Recorded:** {recorded_str}  ",
+        f"**Analyzed:** {analysis_dt.strftime('%Y-%m-%d')}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",

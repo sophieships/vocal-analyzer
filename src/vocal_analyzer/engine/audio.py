@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import parselmouth
@@ -59,9 +61,16 @@ def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
             f"Minimum is {MIN_DURATION_SECONDS}s."
         )
 
+    try:
+        mtime = os.path.getmtime(file_path)
+        recording_date: str | None = datetime.fromtimestamp(mtime, tz=UTC).isoformat()
+    except OSError:
+        recording_date = None
+
     return AudioInfo(
         duration_seconds=round(duration, 2),
         sample_rate=sample_rate,
         num_channels=num_channels,
         file_path=str(file_path),
+        recording_date=recording_date,
     )
