@@ -2,6 +2,7 @@
 
 import numpy as np
 import parselmouth
+import pytest
 
 from vocal_analyzer.engine.formants import extract_formants
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
@@ -41,3 +42,10 @@ def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
     assert result.f2_median == 0.0
     assert result.f3_median == 0.0
     assert result.num_voiced_frames == 0
+
+
+def test_extract_formants_rejects_invalid_mode(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+
+    with pytest.raises(ValueError, match="Unsupported formant mode"):
+        extract_formants(sine_200hz, voiced_info=voiced_info, mode="banana")  # type: ignore[arg-type]
