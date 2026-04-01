@@ -53,6 +53,14 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
     ]
 
 
+def test_manifest_for_subset_rejects_smoke_for_non_public_suite() -> None:
+    with pytest.raises(
+        ValueError,
+        match="Subset 'smoke' is only defined for the public-seed suite",
+    ):
+        suites.manifest_for_subset("sustained-vowel", "smoke")
+
+
 def test_load_private_manifest_requires_local_file(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(manifest_private_local, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
 
