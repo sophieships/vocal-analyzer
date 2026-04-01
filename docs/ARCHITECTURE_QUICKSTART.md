@@ -1,0 +1,108 @@
+# vocal-analyzer architect quickstart
+
+This is the fastest way to understand the repository without reading the entire implementation.
+
+Reading rule: treat the diagrams and maps in this doc set as **concept-first**. File paths are examples that help you navigate the current tree, but the architecture is defined by responsibilities, seams, and invariants.
+
+## 30-second summary
+
+`vocal-analyzer` is a **single-process Python CLI** for offline voice analysis. It loads a local audio file, extracts acoustic metrics via **Parselmouth/Praat**, maps those metrics into research-derived perception ranges, renders user-facing output, and optionally stores the session in a local JSON history file.
+
+The repository has two major halves:
+
+- `src/vocal_analyzer/`: the installable product
+- `benchmarks/`: a local-first regression harness that batch-runs the product against normalized public audio corpora
+
+## Mental model
+
+```mermaid
+flowchart LR
+    User[User / developer] --> CLI[vocal-analyzer CLI]
+    CLI --> Engine[Analysis engine]
+    Engine --> Praat[Parselmouth / Praat]
+    Engine --> Result[AnalysisResult]
+    Result --> Summary[Plain-English interpretation]
+    Result --> Display[Rich / JSON / Markdown output]
+    Result --> Storage[Local JSON session history]
+    Engine --> Bench[Benchmark harness reuses engine]
+```
+
+## Repo map
+
+Implementation note: this table is a **navigation aid**, not the canonical architecture. Update it when directories move or responsibilities are redistributed.
+
+| Path | What lives here | Why it matters |
+|------|------------------|----------------|
+| `src/vocal_analyzer/cli/` | Typer commands and renderers | The entire user-facing surface area |
+| `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, HNR, orchestration | Core computation and the main extension seam |
+| `src/vocal_analyzer/models/` | `AnalysisResult`, `Session`, metric ranges | Serialization contract and policy boundary |
+| `src/vocal_analyzer/summaries/` | Insight generation and plain-English summary text | Converts analysis into coaching guidance |
+| `src/vocal_analyzer/storage/` | JSON file persistence | Only durable product state |
+| `benchmarks/` | Corpus manifests, normalization, controls, runs, comparisons | Regression safety net and baseline management |
+| `tests/` | Unit/integration/regression coverage | Mirrors the major runtime and benchmark modules |
+| `docs/` | Architecture material | Entry point for human reviewers and maintainers |
+
+## Core runtime flow
+
+1. `cli/analyze_cmd.py` collects flags and creates `AnalysisConfig`.
+2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
+3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
+4. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`, `per_vowel`, or `both`.
+5. `extract_hnr()` computes voice-quality signal strength.
+6. The engine returns one `AnalysisResult`.
+7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
+8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
+9. `storage/json_storage.py` optionally appends a `Session` to local history.
+
+## What is architecturally special here
+
+- The repo is deliberately **not** a service. There is no API server, queue, or database.
+- `analyze_sound()` is the clean computation seam and should stay reusable and test-friendly.
+- The formant pipeline has **two modes**:
+  - whole-recording: historical continuity baseline
+  - per-vowel: more precise but additive
+- Benchmarks are a **separate subsystem** that reuses the product as a library rather than duplicating analysis logic.
+- Comparison logic intentionally strips raw per-vowel segment detail so benchmark stability tracks only the stable aggregate metrics.
+
+## Key invariants
+
+- Whole-recording formants back the flat `f1_median` / `f2_median` / `f3_median` fields whenever available.
+- Per-vowel analysis is additive and must not silently redefine historical benchmark or history semantics.
+- `benchmarks/` stays outside the packaged wheel.
+- Product state is local-only JSON under `platformdirs.user_data_dir("vocal-analyzer")`.
+- The benchmark harness emits structured artifacts under `benchmarks/.artifacts/` and committed baselines under `benchmarks/baselines/public/`.
+
+## Change review checklist
+
+If you are reviewing a design or PR, ask these questions first:
+
+1. Does it preserve the `analyze_sound()` computation boundary?
+2. Does it keep whole-recording formants as the continuity baseline when both formant modes exist?
+3. Will it change the serialized `AnalysisResult` or `Session` shape?
+4. Does it require updating range classification or summary text?
+5. Will it invalidate benchmark baselines, tolerances, or normalization assumptions?
+6. Does it add user-visible output that should appear in rich, JSON, and Markdown modes?
+
+## Best files to read next
+
+Implementation note: this is a current reading order through today's tree, so it should be refreshed when files move or the main orchestration seam changes.
+
+1. `src/vocal_analyzer/engine/analyzer.py`
+2. `src/vocal_analyzer/models/results.py`
+3. `src/vocal_analyzer/summaries/interpreter.py`
+4. `src/vocal_analyzer/cli/analyze_cmd.py`
+5. `benchmarks/run.py`
+6. `benchmarks/compare.py`
+
+## Verification commands
+
+```bash
+uv run pytest -q
+uv run ruff check src tests benchmarks
+```
+
+## Companion docs
+
+- `docs/ARCHITECTURE.md`: full architecture reference with diagrams
+- `docs/architecture-map.html`: interactive visual system map
+- `BENCHMARKS.md`: benchmark workflow and artifact policy

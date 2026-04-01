@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vocal-analyzer architecture map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=Newsreader:opsz,wght@6..72,400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: rgba(20, 27, 36, 0.78);
+      --panel-strong: rgba(27, 35, 47, 0.9);
+      --line: rgba(246, 190, 96, 0.35);
+      --text: #f4ead9;
+      --muted: #c8bba4;
+      --accent: #f6be60;
+      --accent-2: #66d9b8;
+      --accent-3: #ff7b72;
+      --accent-4: #9cb4ff;
+      --shadow: 0 22px 80px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Newsreader", serif;
+      background:
+        radial-gradient(circle at top left, rgba(246, 190, 96, 0.18), transparent 22rem),
+        radial-gradient(circle at 85% 15%, rgba(102, 217, 184, 0.12), transparent 18rem),
+        linear-gradient(135deg, #080b10 0%, #10151d 45%, #141a23 100%);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: radial-gradient(circle at center, black 48%, transparent 100%);
+    }
+
+    .shell {
+      width: min(1400px, calc(100vw - 48px));
+      margin: 0 auto;
+      padding: 36px 0 56px;
+      position: relative;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 24px;
+    }
+
+    .hero-main,
+    .hero-side,
+    .panel,
+    .node,
+    .matrix-card {
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--shadow);
+    }
+
+    .hero-main {
+      padding: 28px 30px 26px;
+      border-radius: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-main::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -70px;
+      width: 220px;
+      height: 220px;
+      transform: rotate(14deg);
+      background: linear-gradient(135deg, rgba(246, 190, 96, 0.18), transparent 70%);
+      border: 1px solid rgba(246, 190, 96, 0.18);
+    }
+
+    .eyebrow,
+    .tag,
+    .path,
+    .metric,
+    .mini-label {
+      font-family: "IBM Plex Mono", monospace;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 0.75rem;
+      margin-bottom: 14px;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: "Syne", sans-serif;
+      margin: 0;
+      line-height: 0.96;
+    }
+
+    h1 {
+      font-size: clamp(2.8rem, 6vw, 5.5rem);
+      max-width: 10ch;
+    }
+
+    .hero-copy {
+      margin-top: 18px;
+      max-width: 62ch;
+      font-size: 1.15rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .hero-side {
+      padding: 22px 24px;
+      border-radius: 24px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .stat strong {
+      display: block;
+      font-family: "Syne", sans-serif;
+      font-size: 1.25rem;
+      margin-top: 4px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 24px 0 18px;
+    }
+
+    .tab {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 12px 18px;
+      cursor: pointer;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.77rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: transform 140ms ease, color 140ms ease, border-color 140ms ease,
+        background 140ms ease;
+    }
+
+    .tab:hover,
+    .tab.active {
+      color: var(--text);
+      border-color: rgba(246, 190, 96, 0.45);
+      background: rgba(246, 190, 96, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .view {
+      display: none;
+      animation: fade-slide 240ms ease;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fade-slide {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .panel {
+      border-radius: 28px;
+      padding: 24px;
+      margin-bottom: 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel-header p {
+      margin: 0;
+      max-width: 55ch;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 1.03rem;
+    }
+
+    .path {
+      font-size: 0.7rem;
+      color: var(--accent-2);
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .stack {
+      padding: 18px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .stack h3 {
+      margin-bottom: 12px;
+      font-size: 1.2rem;
+    }
+
+    .stack ul,
+    .matrix-card ul,
+    .detail-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .tag {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.68rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tag.stable {
+      border-color: rgba(102, 217, 184, 0.38);
+      background: rgba(102, 217, 184, 0.1);
+      color: #d8fff2;
+    }
+
+    .tag.snapshot {
+      border-color: rgba(246, 190, 96, 0.38);
+      background: rgba(246, 190, 96, 0.1);
+      color: #ffe7b9;
+    }
+
+    .runtime-grid,
+    .benchmark-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .node {
+      min-height: 112px;
+      padding: 16px;
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .node::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), transparent 58%);
+      pointer-events: none;
+    }
+
+    .node h3 {
+      font-size: 1.08rem;
+      margin-bottom: 8px;
+    }
+
+    .node p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: 0.97rem;
+    }
+
+    .accent-gold { border-color: rgba(246, 190, 96, 0.35); }
+    .accent-mint { border-color: rgba(102, 217, 184, 0.35); }
+    .accent-red { border-color: rgba(255, 123, 114, 0.35); }
+    .accent-blue { border-color: rgba(156, 180, 255, 0.35); }
+
+    .span-2 { grid-column: span 2; }
+    .span-3 { grid-column: span 3; }
+    .span-4 { grid-column: span 4; }
+
+    .arrow-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0 18px;
+      align-items: center;
+      color: var(--accent);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    .arrow-row div {
+      padding: 6px 0;
+      opacity: 0.85;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+    }
+
+    .model-tree {
+      display: grid;
+      gap: 12px;
+    }
+
+    .model-card {
+      border-radius: 20px;
+      padding: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .model-card strong {
+      display: block;
+      font-family: "Syne", sans-serif;
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+
+    .model-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .side-notes {
+      display: grid;
+      gap: 12px;
+    }
+
+    .note {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .note h3 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .matrix-card {
+      border-radius: 22px;
+      padding: 18px;
+    }
+
+    .matrix-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 10px;
+    }
+
+    .matrix-card p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .footer-note {
+      margin-top: 24px;
+      color: var(--muted);
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 1100px) {
+      .hero,
+      .data-grid,
+      .overview-grid,
+      .matrix {
+        grid-template-columns: 1fr;
+      }
+
+      .runtime-grid,
+      .benchmark-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .span-2,
+      .span-3,
+      .span-4 {
+        grid-column: span 1;
+      }
+
+      .arrow-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .shell {
+        width: min(100vw - 24px, 100%);
+        padding-top: 18px;
+      }
+
+      .panel,
+      .hero-main,
+      .hero-side {
+        border-radius: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <article class="hero-main">
+        <div class="eyebrow">Architectural Orientation</div>
+        <h1>vocal-analyzer system map</h1>
+        <p class="hero-copy">
+          A local-first voice analysis CLI with one production runtime, one benchmark
+          harness, and a deliberate split between stable historical aggregates and
+          additive per-vowel detail.
+        </p>
+        <p class="hero-copy" style="font-size: 0.98rem; max-width: 56ch;">
+          This map is intentionally concept-first. Paths shown in labels are current
+          anchors for navigation, not the architecture itself. If code moves but the
+          contracts and responsibilities stay the same, this map should still hold.
+        </p>
+        <div class="tag-row">
+          <span class="tag stable">canonical stable views</span>
+          <span class="tag snapshot">current anchors labeled</span>
+          <span class="tag">single-process CLI</span>
+          <span class="tag">local JSON persistence</span>
+          <span class="tag">Parselmouth / Praat</span>
+          <span class="tag">benchmark harness</span>
+        </div>
+      </article>
+      <aside class="hero-side">
+        <div class="eyebrow">Reading posture</div>
+        <div class="stat-grid">
+          <div class="stat">
+            <span class="mini-label">Runtime</span>
+            <strong>CLI only</strong>
+          </div>
+          <div class="stat">
+            <span class="mini-label">Persistence</span>
+            <strong>Local JSON</strong>
+          </div>
+          <div class="stat">
+            <span class="mini-label">Core seam</span>
+            <strong><code>analyze_sound()</code></strong>
+          </div>
+          <div class="stat">
+            <span class="mini-label">QA model</span>
+            <strong>Local-first baselines</strong>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <nav class="tabs" aria-label="Architecture views">
+      <button class="tab active" data-view="overview">System layers</button>
+      <button class="tab" data-view="runtime">Runtime path</button>
+      <button class="tab" data-view="data">Data contract</button>
+      <button class="tab" data-view="benchmarks">Benchmark subsystem</button>
+      <button class="tab" data-view="impact">Change impact</button>
+    </nav>
+
+    <section class="view active" id="overview">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">View 01</div>
+            <h2>System layers</h2>
+          </div>
+          <p>
+            The installable product lives under <code>src/vocal_analyzer/</code>.
+            The benchmark harness is a sibling subsystem that imports the product as a
+            library and writes its own artifacts under <code>benchmarks/.artifacts/</code>.
+            The cards below name representative anchors, not an exhaustive file inventory.
+          </p>
+        </div>
+        <div class="overview-grid">
+          <section class="stack">
+            <div class="path">interface</div>
+            <h3>CLI surface</h3>
+            <ul>
+              <li><code>cli/app.py</code> registers commands</li>
+              <li><code>cli/analyze_cmd.py</code> drives analysis</li>
+              <li><code>cli/history_cmd.py</code> renders history and comparisons</li>
+            </ul>
+          </section>
+          <section class="stack">
+            <div class="path">runtime core</div>
+            <h3>Analysis engine</h3>
+            <ul>
+              <li><code>engine/analyzer.py</code> orchestrates the pipeline</li>
+              <li><code>pitch.py</code> produces pitch + voiced frames</li>
+              <li><code>formants.py</code> runs whole-recording and per-vowel modes</li>
+              <li><code>harmonicity.py</code> extracts HNR</li>
+            </ul>
+          </section>
+          <section class="stack">
+            <div class="path">semantics</div>
+            <h3>Domain contract</h3>
+            <ul>
+              <li><code>models/results.py</code> is the serialization boundary</li>
+              <li><code>models/ranges.py</code> defines classification policy</li>
+              <li><code>summaries/interpreter.py</code> maps numbers to guidance</li>
+            </ul>
+          </section>
+          <section class="stack">
+            <div class="path">state + qa</div>
+            <h3>Persistence and regression</h3>
+            <ul>
+              <li><code>storage/json_storage.py</code> appends session history</li>
+              <li><code>benchmarks/run.py</code> batch-runs the analyzer</li>
+              <li><code>benchmarks/compare.py</code> handles baseline checks</li>
+            </ul>
+          </section>
+        </div>
+      </article>
+    </section>
+
+    <section class="view" id="runtime">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">View 02</div>
+            <h2>Runtime path</h2>
+          </div>
+          <p>
+            This is the end-to-end product execution path from a user-supplied audio
+            file to displayed results and optional persisted session history.
+          </p>
+        </div>
+
+        <div class="runtime-grid">
+          <article class="node accent-gold span-2">
+            <div class="path">entrypoint</div>
+            <h3>User + Typer CLI</h3>
+            <p>Flags become <code>AnalysisConfig</code> and determine formant mode, pitch floor, and output format.</p>
+          </article>
+          <article class="node accent-blue span-2">
+            <div class="path">file boundary</div>
+            <h3><code>analyze_file()</code></h3>
+            <p>Loads audio and converts external file paths into an internal <code>parselmouth.Sound</code>.</p>
+          </article>
+          <article class="node accent-mint span-2">
+            <div class="path">core seam</div>
+            <h3><code>analyze_sound()</code></h3>
+            <p>Main computation boundary. Reused by tests and benchmark infrastructure.</p>
+          </article>
+          <article class="node accent-red span-2">
+            <div class="path">payload</div>
+            <h3><code>AnalysisResult</code></h3>
+            <p>Single structured result containing audio info, pitch, formants, and harmonicity.</p>
+          </article>
+        </div>
+
+        <div class="arrow-row" aria-hidden="true">
+          <div>user input</div>
+          <div>&rarr;</div>
+          <div>file loading</div>
+          <div>&rarr;</div>
+          <div>metric extraction</div>
+          <div>&rarr;</div>
+          <div>result payload</div>
+        </div>
+
+        <div class="runtime-grid">
+          <article class="node accent-blue span-2">
+            <div class="path">validation</div>
+            <h3>Audio metadata</h3>
+            <p><code>audio.py</code> validates duration and captures sample rate, channels, and source path.</p>
+          </article>
+          <article class="node accent-mint span-2">
+            <div class="path">signal</div>
+            <h3>Pitch extraction</h3>
+            <p><code>pitch.py</code> calculates F0 stats and emits <code>VoicedFrameInfo</code> for downstream formant sampling.</p>
+          </article>
+          <article class="node accent-gold span-2">
+            <div class="path">branching path</div>
+            <h3>Formants</h3>
+            <p><code>formants.py</code> can compute whole-recording medians, per-vowel segments, or both.</p>
+          </article>
+          <article class="node accent-red span-2">
+            <div class="path">voice quality</div>
+            <h3>HNR</h3>
+            <p><code>harmonicity.py</code> filters Praat undefined frames and averages valid HNR values.</p>
+          </article>
+        </div>
+
+        <div class="arrow-row" aria-hidden="true">
+          <div>domain policy</div>
+          <div>&rarr;</div>
+          <div>interpretation</div>
+          <div>&rarr;</div>
+          <div>render</div>
+          <div>&rarr;</div>
+          <div>persist optional</div>
+        </div>
+
+        <div class="runtime-grid">
+          <article class="node accent-blue span-2">
+            <div class="path">classification</div>
+            <h3><code>models/ranges.py</code></h3>
+            <p>Research-derived masculine / androgynous / feminine bands drive both user summaries and benchmark classifications.</p>
+          </article>
+          <article class="node accent-mint span-2">
+            <div class="path">narrative</div>
+            <h3><code>summaries/interpreter.py</code></h3>
+            <p>Transforms raw metrics into insights, explanations, suggestions, and an overall summary paragraph.</p>
+          </article>
+          <article class="node accent-gold span-2">
+            <div class="path">presentation</div>
+            <h3><code>cli/display.py</code></h3>
+            <p>Renders rich terminal UI plus JSON and Markdown output views using the same result object.</p>
+          </article>
+          <article class="node accent-red span-2">
+            <div class="path">history</div>
+            <h3><code>JsonStorage</code></h3>
+            <p>Stores a JSON array of <code>Session</code> entries under the OS user-data directory unless <code>--no-save</code> is used.</p>
+          </article>
+        </div>
+      </article>
+    </section>
+
+    <section class="view" id="data">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">View 03</div>
+            <h2>Data contract</h2>
+          </div>
+          <p>
+            The most important structural object is <code>AnalysisResult</code>.
+            It is the interchange format between engine, summaries, CLI rendering,
+            persistence, and the benchmark harness.
+          </p>
+        </div>
+        <div class="data-grid">
+          <div class="model-tree">
+            <div class="model-card">
+              <strong>Session</strong>
+              <p>Persistence wrapper with <code>id</code>, timestamp, label, source file path, and embedded <code>AnalysisResult</code>.</p>
+            </div>
+            <div class="model-card">
+              <strong>AnalysisResult</strong>
+              <p>Contains <code>AudioInfo</code>, <code>PitchResult</code>, <code>FormantResult</code>, and <code>HarmonicityResult</code>.</p>
+            </div>
+            <div class="model-card">
+              <strong>FormantResult</strong>
+              <p>Can expose <code>whole_recording</code>, <code>per_vowel</code>, or both. Flat <code>f1/f2/f3</code> accessors prefer whole-recording when present.</p>
+            </div>
+            <div class="model-card">
+              <strong>PerVowelFormantAnalysis</strong>
+              <p>Contains an aggregate plus raw <code>vowel_segments</code> and grouped <code>vowel_summaries</code>.</p>
+            </div>
+          </div>
+          <div class="side-notes">
+            <div class="note">
+              <h3>Compatibility rule</h3>
+              <p>Legacy flat formant payloads are still accepted on read, so serialized history stays backward-compatible.</p>
+            </div>
+            <div class="note">
+              <h3>Architectural subtlety</h3>
+              <p>Per-vowel detail exists for better resonance measurement, but the historical baseline still comes from whole-recording medians.</p>
+            </div>
+            <div class="note">
+              <h3>Benchmark normalization</h3>
+              <p>Raw per-vowel segments and summaries are stripped during comparisons so noisy detail does not create false benchmark regressions.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="view" id="benchmarks">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">View 04</div>
+            <h2>Benchmark subsystem</h2>
+          </div>
+          <p>
+            The benchmark harness is intentionally local-first. It downloads public
+            corpora, normalizes them, derives controls, reuses the production
+            analyzer, and compares results to blessed baselines.
+          </p>
+        </div>
+        <div class="benchmark-grid">
+          <article class="node accent-blue span-2">
+            <div class="path">corpus policy</div>
+            <h3><code>manifest_public.py</code></h3>
+            <p>Declares archives, dataset entries, relation groups, tags, and stressors.</p>
+          </article>
+          <article class="node accent-gold span-2">
+            <div class="path">ingest</div>
+            <h3><code>download.py</code></h3>
+            <p>Fetches or materializes raw public corpus assets into local cache.</p>
+          </article>
+          <article class="node accent-mint span-2">
+            <div class="path">stability prep</div>
+            <h3><code>normalize.py</code></h3>
+            <p>Converts audio into mono 44.1 kHz WAV with peak normalization for repeatable analysis.</p>
+          </article>
+          <article class="node accent-red span-2">
+            <div class="path">synthetic probes</div>
+            <h3><code>controls.py</code></h3>
+            <p>Generates deterministic derived controls to probe edge behavior.</p>
+          </article>
+        </div>
+
+        <div class="arrow-row" aria-hidden="true">
+          <div>suite definition</div>
+          <div>&rarr;</div>
+          <div>raw corpus</div>
+          <div>&rarr;</div>
+          <div>normalized inputs</div>
+          <div>&rarr;</div>
+          <div>controlled cases</div>
+        </div>
+
+        <div class="benchmark-grid">
+          <article class="node accent-blue span-3">
+            <div class="path">batch run</div>
+            <h3><code>run.py</code></h3>
+            <p>Calls <code>analyze_file()</code>, <code>interpret_result()</code>, and <code>generate_summary()</code> for each corpus row, then emits structured artifacts.</p>
+          </article>
+          <article class="node accent-gold span-3">
+            <div class="path">artifacts</div>
+            <h3><code>.artifacts/runs/&lt;timestamp-shortsha&gt;/</code></h3>
+            <p>Stores <code>metadata.json</code>, <code>results.json</code>, <code>comparison.json</code>, and <code>summary.md</code>, plus append-only history logging.</p>
+          </article>
+          <article class="node accent-red span-2">
+            <div class="path">blessed state</div>
+            <h3><code>baselines/public/</code></h3>
+            <p>Committed public baselines used for regression comparison and reviewable re-blessing.</p>
+          </article>
+        </div>
+
+        <div class="arrow-row" aria-hidden="true">
+          <div>current run</div>
+          <div>&rarr;</div>
+          <div>tolerances</div>
+          <div>&rarr;</div>
+          <div>baseline compare</div>
+          <div>&rarr;</div>
+          <div>history trail</div>
+        </div>
+
+        <div class="benchmark-grid">
+          <article class="node accent-mint span-3">
+            <div class="path">regression rules</div>
+            <h3><code>compare.py</code> + <code>tolerances.py</code></h3>
+            <p>Runs exact stability checks, delta comparisons, classification flip checks, and grouped relation checks.</p>
+          </article>
+          <article class="node accent-blue span-3">
+            <div class="path">sanitization</div>
+            <h3>Normalized comparison payload</h3>
+            <p>Removes timestamps, artifact paths, source file paths, and raw per-vowel segment detail before exact comparisons.</p>
+          </article>
+          <article class="node accent-gold span-2">
+            <div class="path">audit trail</div>
+            <h3><code>history.py</code></h3>
+            <p>Appends one JSON line per run or compare action for local forensic review.</p>
+          </article>
+        </div>
+      </article>
+    </section>
+
+    <section class="view" id="impact">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">View 05</div>
+            <h2>Change impact</h2>
+          </div>
+          <p>
+            Common architecture review scenarios and the subsystems they usually affect.
+            This is the quickest way to estimate blast radius before a refactor.
+          </p>
+        </div>
+        <div class="matrix">
+          <article class="matrix-card">
+            <div class="path">metric algorithms</div>
+            <h3>Pitch or formant changes</h3>
+            <p>Touches engine math, result shapes, interpretation, display, and tests.</p>
+            <ul>
+              <li><code>engine/pitch.py</code>, <code>engine/formants.py</code>, <code>engine/vowel_segments.py</code></li>
+              <li><code>models/results.py</code> if payload shape shifts</li>
+              <li><code>summaries/interpreter.py</code> and benchmark tolerances</li>
+            </ul>
+          </article>
+          <article class="matrix-card">
+            <div class="path">user semantics</div>
+            <h3>Range or summary policy</h3>
+            <p>Classification rules are shared between user-facing guidance and benchmark classifications.</p>
+            <ul>
+              <li><code>models/ranges.py</code></li>
+              <li><code>summaries/interpreter.py</code></li>
+              <li><code>benchmarks/run.py</code> classification output</li>
+            </ul>
+          </article>
+          <article class="matrix-card">
+            <div class="path">persistence</div>
+            <h3>History model changes</h3>
+            <p>Session storage is simple, but it is a durable compatibility boundary.</p>
+            <ul>
+              <li><code>models/session.py</code></li>
+              <li><code>storage/json_storage.py</code></li>
+              <li><code>cli/history_cmd.py</code></li>
+            </ul>
+          </article>
+          <article class="matrix-card">
+            <div class="path">cli surface</div>
+            <h3>New commands or formats</h3>
+            <p>The CLI layer is shallow, but every new output should stay aligned across modes.</p>
+            <ul>
+              <li><code>cli/app.py</code> registration</li>
+              <li><code>cli/analyze_cmd.py</code>, <code>cli/history_cmd.py</code></li>
+              <li><code>cli/display.py</code> renderers</li>
+            </ul>
+          </article>
+          <article class="matrix-card">
+            <div class="path">regression strategy</div>
+            <h3>Benchmark policy shifts</h3>
+            <p>Changes here can alter what the team considers a safe refactor.</p>
+            <ul>
+              <li><code>benchmarks/manifest_public.py</code></li>
+              <li><code>benchmarks/compare.py</code>, <code>tolerances.py</code></li>
+              <li>blessed baselines in <code>benchmarks/baselines/public/</code></li>
+            </ul>
+          </article>
+          <article class="matrix-card">
+            <div class="path">core invariant</div>
+            <h3>Formant mode semantics</h3>
+            <p>The repo’s most important nuance is that whole-recording remains the continuity baseline when both modes exist.</p>
+            <ul>
+              <li>Historical flat fields prefer whole-recording aggregates</li>
+              <li>Per-vowel is additive and benchmark-normalized</li>
+              <li>Breaking this would ripple through history and comparisons</li>
+            </ul>
+          </article>
+        </div>
+      </article>
+    </section>
+
+    <div class="footer-note">
+      <span>Companion docs: <code>ARCHITECTURE.md</code>, <code>ARCHITECTURE_QUICKSTART.md</code>, <code>BENCHMARKS.md</code></span>
+      <span>Drift-prone implementation snapshots live in the appendix sections of <code>ARCHITECTURE.md</code></span>
+    </div>
+  </main>
+
+  <script>
+    const tabs = Array.from(document.querySelectorAll(".tab"));
+    const views = Array.from(document.querySelectorAll(".view"));
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const candidate of tabs) candidate.classList.remove("active");
+        for (const view of views) view.classList.remove("active");
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.view).classList.add("active");
+      });
+    }
+  </script>
+</body>
+</html>

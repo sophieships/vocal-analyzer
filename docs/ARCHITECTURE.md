@@ -1,0 +1,349 @@
+# vocal-analyzer — system architecture
+
+This document is aimed at **software architects** onboarding to the codebase: boundaries, data flow, persistence, and the separate benchmark harness. It complements [README.md](../README.md) (user-facing) and [BENCHMARKS.md](../BENCHMARKS.md) (benchmark workflow).
+
+Architect starter pack:
+
+- Start with [ARCHITECTURE_QUICKSTART.md](ARCHITECTURE_QUICKSTART.md) for the 5-minute view.
+- Use [architecture-map.html](architecture-map.html) for an interactive systems map.
+- Use this document when you need the fuller component, data, and benchmark detail.
+
+Diagram design rule:
+
+- These diagrams aim to capture **stable seams and invariants**, not every current file edge.
+- File names are included only as anchors for readers, not as the primary architectural truth.
+- If a future PR moves code without changing responsibilities or contracts, the diagrams should usually stay the same.
+
+---
+
+## 1. Executive summary
+
+| Aspect | Choice |
+|--------|--------|
+| **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
+| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR |
+| **Domain logic** | Research-derived **perception ranges** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`) |
+| **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
+| **Regression / QA** | **Local-first** `benchmarks/` package (not installed as part of the wheel); batch-runs the analyzer on normalized audio and compares to blessed baselines |
+
+Non-goals today: multi-tenant storage, cloud sync, real-time streaming analysis, or clinical certification.
+
+---
+
+## Canonical Architecture Views
+
+Treat the next sections as the **timeless architectural core** of the repo.
+They describe stable boundaries, contracts, invariants, and subsystem roles.
+If code moves in a future PR but the responsibilities stay the same, these
+sections should usually remain valid with little or no editing.
+
+## 2. System context (C4 Level 1)
+
+```mermaid
+flowchart LR
+    User([User / clinician / self-tracker])
+    CLI[vocal-analyzer CLI]
+    FS[(Audio files WAV/MP3)]
+    History[(history.json user data dir)]
+    PraatLib[[Praat via Parselmouth]]
+
+    User --> CLI
+    CLI --> FS
+    CLI --> History
+    CLI --> PraatLib
+```
+
+**External runtime:** Praat is bundled/used through `praat-parselmouth`; the CLI process loads audio into a `parselmouth.Sound` and runs Praat-backed algorithms in-process.
+
+---
+
+## 3. Containers (C4 Level 2)
+
+```mermaid
+flowchart TB
+    subgraph process [Single OS process]
+        Typer[Typer CLI layer]
+        Engine[Analysis engine]
+        Models[Domain models and ranges]
+        Summaries[Summary interpreter]
+        Display[Rich terminal + JSON/Markdown renderers]
+        Storage[JSON session storage]
+
+        Typer --> Engine
+        Typer --> Summaries
+        Typer --> Display
+        Typer --> Storage
+        Engine --> Models
+        Summaries --> Models
+        Display --> Summaries
+        Storage --> Models
+        Engine --> PM[[Parselmouth]]
+    end
+
+    Audio[(Audio files)]
+    Disk[(history.json)]
+
+    Engine --> Audio
+    Storage --> Disk
+```
+
+---
+
+## 4. Package structure and responsibilities
+
+| Path | Role |
+|------|------|
+| `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
+| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), HNR; **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes masculine / androgynous / feminine bands |
+| `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative |
+| `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
+
+The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. It is **not** part of the published package layout in `pyproject.toml` (wheel only includes `src/vocal_analyzer`).
+
+---
+
+## 5. Internal module dependency (implementation appendix, drift-prone)
+
+This section is intentionally **implementation-shaped**.
+It shows current direct `vocal_analyzer.*` imports (library layers, not third-party).
+Update it when modules move, split, merge, or invert dependencies.
+
+```mermaid
+flowchart BT
+    app[cli.app]
+    analyze_cmd[cli.analyze_cmd]
+    history_cmd[cli.history_cmd]
+    display[cli.display]
+    analyzer[engine.analyzer]
+    audio[engine.audio]
+    pitch[engine.pitch]
+    formants[engine.formants]
+    vowel_seg[engine.vowel_segments]
+    hnr[engine.harmonicity]
+    interpreter[summaries.interpreter]
+    json_st[storage.json_storage]
+    session[models.session]
+    results[models.results]
+    ranges[models.ranges]
+
+    app --> analyze_cmd
+    app --> history_cmd
+    analyze_cmd --> display
+    analyze_cmd --> analyzer
+    analyze_cmd --> interpreter
+    history_cmd --> display
+    history_cmd --> json_st
+    analyze_cmd --> json_st
+    display --> interpreter
+    display --> results
+    display --> ranges
+    interpreter --> results
+    interpreter --> ranges
+    interpreter --> vowel_seg
+    json_st --> session
+    session --> results
+    analyzer --> audio
+    analyzer --> pitch
+    analyzer --> formants
+    analyzer --> hnr
+    analyzer --> results
+    analyzer --> ranges
+    pitch --> results
+    formants --> pitch
+    formants --> vowel_seg
+    formants --> results
+    vowel_seg --> pitch
+    vowel_seg --> results
+    hnr --> results
+    audio --> results
+```
+
+---
+
+## 6. Analysis pipeline (sequence)
+
+High-level path from file to `AnalysisResult`:
+
+```mermaid
+sequenceDiagram
+    participant CLI as analyze_cmd
+    participant AF as analyze_file
+    participant A as analyze_sound
+    participant Aud as audio
+    participant P as pitch
+    participant F as formants
+    participant H as harmonicity
+
+    CLI->>AF: Path, AnalysisConfig
+    AF->>Aud: load_audio, validate_audio
+    AF->>A: Sound, config
+    A->>P: extract_pitch → PitchResult + VoicedFrameInfo
+    A->>F: extract_formants (whole / per_vowel / both)
+    A->>H: extract_hnr
+    A-->>AF: AnalysisResult
+    AF-->>CLI: AnalysisResult
+```
+
+**Formant modes:** `whole` preserves voiced-frame medians (continuity baseline for history and benchmarks). `per_vowel` adds vowel nuclei, stability weighting, and optional aggregates. `both` runs both; `FormantResult` exposes flat `f1_median` / `f2_median` / `f3_median` from **whole-recording first** when present, so downstream UX stays stable.
+
+---
+
+## 7. Data model (conceptual)
+
+```mermaid
+erDiagram
+    Session ||--|| AnalysisResult : embeds
+    AnalysisResult ||--|| AudioInfo : has
+    AnalysisResult ||--|| PitchResult : has
+    AnalysisResult ||--|| FormantResult : has
+    AnalysisResult ||--|| HarmonicityResult : has
+    FormantResult o|o| WholeRecordingFormantAnalysis : optional
+    FormantResult o|o| PerVowelFormantAnalysis : optional
+    PerVowelFormantAnalysis ||--|{ VowelSegment : contains
+    PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
+```
+
+Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`).
+
+---
+
+## 8. CLI capability flows (semi-stable)
+
+This section is more stable than a file-level flowchart, but still
+implementation-adjacent. Keep the user-visible capability flow stable, and only
+update the wording when command behavior materially changes.
+
+```mermaid
+flowchart LR
+    subgraph analyze [analyze]
+        A1[resolve audio input + config]
+        A2[run analysis engine]
+        A3[interpret + render output]
+        A4[persist session optional]
+    end
+
+    subgraph history [history]
+        H1[load recent sessions]
+        H2[render_history]
+    end
+
+    subgraph compare [compare]
+        C1[resolve two analysis sources]
+        C2[render_comparison]
+    end
+```
+
+---
+
+## 9. Benchmark harness (separate subsystem)
+
+Purpose: **reproducible regression** on a normalized public seed corpus without coupling that machinery to the wheel.
+
+```mermaid
+flowchart LR
+    Manifest[manifest_public.py]
+    Download[download.py]
+    Normalize[normalize.py]
+    Controls[controls.py]
+    Run[run.py]
+    Compare[compare.py]
+    Baselines[baselines/public/]
+    Artifacts[.artifacts/runs/]
+
+    Manifest --> Download
+    Download --> Normalize
+    Manifest --> Normalize
+    Controls --> Run
+    Normalize --> Run
+    Run --> Artifacts
+    Run --> Compare
+    Baselines --> Compare
+```
+
+`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
+
+## 10. External dependencies (implementation snapshot)
+
+Keep this section updated when the runtime stack or packaging contract changes.
+
+| Dependency | Role |
+|------------|------|
+| `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity |
+| `typer` | CLI parsing and command composition |
+| `rich` | Terminal formatting, tables, spectrum-style UI |
+| `platformdirs` | OS-appropriate `user_data_dir` for `history.json` |
+| `numpy` | Transitive / used in engine numeric paths |
+
+**Python:** `>=3.11` per `pyproject.toml`.
+
+---
+
+## 11. Operational and quality attributes
+
+| Concern | Notes |
+|---------|--------|
+| **Portability** | CLI only; no server port or DB |
+| **Privacy** | All data local; history path is standard user data dir |
+| **Testability** | `analyze_sound` avoids file I/O; engine tests use `Sound` objects |
+| **Performance** | Batch benchmarks are offline developer workflow; no SLA defined for interactive CLI |
+| **Extensibility** | New output formats hook in `cli/display.py`; new storage implements patterns in `storage/`; new metrics extend `engine/` + `models/results.py` + `ranges` + `interpreter` |
+
+---
+
+## 12. Suggested reading order for code review (implementation appendix)
+
+This is a current onboarding route through the codebase, not a permanent
+architectural truth.
+
+1. `src/vocal_analyzer/engine/analyzer.py` — orchestration contract  
+2. `src/vocal_analyzer/models/results.py` — payload shape  
+3. `src/vocal_analyzer/models/ranges.py` — perception mapping  
+4. `src/vocal_analyzer/summaries/interpreter.py` — user-facing semantics  
+5. `src/vocal_analyzer/cli/analyze_cmd.py` — end-to-end user path  
+6. `benchmarks/run.py` + `benchmarks/compare.py` — regression story  
+
+## 13. Critical invariants
+
+These rules are the most important architectural constraints to keep in mind when changing the system:
+
+| Invariant | Why it matters |
+|-----------|----------------|
+| `analyze_sound()` is the computation boundary | It keeps the core engine testable without file I/O and is the preferred programmatic API |
+| `analyze_file()` owns file loading only | CLI and benchmarks can share the same analysis semantics once a `Path` becomes a `Sound` |
+| Whole-recording formants remain the baseline aggregate | History, flat payload fields, and benchmark comparisons stay stable even when per-vowel analysis is enabled |
+| Per-vowel formants are additive, not a replacement baseline | The project can improve precision without breaking historical comparability |
+| Benchmark comparisons normalize away raw `vowel_segments` and `vowel_summaries` | Stability checks focus on aggregate metrics instead of inherently noisy segment-level detail |
+| `benchmarks/` is a sibling subsystem, not packaged app code | Corpus handling and regression machinery stay out of the installable wheel |
+| Product persistence is local JSON under `platformdirs` | The deployed product stays privacy-preserving and operationally simple |
+
+## 14. Change impact matrix
+
+When an architect is assessing a proposal, this table shows the usual blast radius:
+
+| If you change... | Expect to touch... | Hidden coupling to remember |
+|------------------|--------------------|-----------------------------|
+| Pitch extraction logic | `engine/pitch.py`, `models/results.py`, `models/ranges.py`, `summaries/interpreter.py`, tests | `formants` depends on `VoicedFrameInfo` produced by pitch extraction |
+| Formant methodology | `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, `cli/display.py`, benchmark tests | Whole-recording remains the continuity baseline even when `per_vowel` changes |
+| User-facing metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py`, tests | Benchmarks also derive classifications from the same range definitions |
+| Session/history behavior | `models/session.py`, `storage/json_storage.py`, `cli/history_cmd.py`, storage tests | `history` and `compare` assume local JSON-backed session retrieval |
+| CLI contract or output shape | `cli/app.py`, `cli/analyze_cmd.py`, `cli/history_cmd.py`, `cli/display.py`, CLI tests | Markdown/JSON/rich output modes share the same `AnalysisResult` payload |
+| Benchmark corpus composition | `benchmarks/manifest_public.py`, `download.py`, `normalize.py`, `controls.py`, regression docs | Public baselines and relation checks may need recalibration |
+| Benchmark pass/fail policy | `benchmarks/tolerances.py`, `benchmarks/compare.py`, baseline bundles, regression tests | Re-blessing baselines should happen in a dedicated reviewable change |
+
+## 15. Repo landmarks for architectural review (implementation appendix)
+
+These landmarks are current file anchors that help a reviewer navigate the
+present tree. Update them when the code layout changes.
+
+| Landmark | Path | Why review it |
+|----------|------|---------------|
+| Runtime entrypoint | `src/vocal_analyzer/cli/app.py` | Shows the full user-visible surface area |
+| Core orchestration | `src/vocal_analyzer/engine/analyzer.py` | Defines the canonical analysis pipeline |
+| Data contract | `src/vocal_analyzer/models/results.py` | Central serialization and compatibility boundary |
+| Interpretation policy | `src/vocal_analyzer/summaries/interpreter.py` | Explains how raw metrics become user guidance |
+| Persistence boundary | `src/vocal_analyzer/storage/json_storage.py` | Defines all durable product-state behavior |
+| Regression harness | `benchmarks/run.py` and `benchmarks/compare.py` | Captures how the team evaluates change safety |
+| Corpus policy | `benchmarks/manifest_public.py` | Encodes the benchmark suite's intentional coverage |
+
+Diagrams use [Mermaid](https://mermaid.js.org/); they render on GitHub/GitLab and in many Markdown preview tools.
