@@ -365,6 +365,44 @@ def test_hf_rows_rejects_invalid_row_fields_with_actionable_errors(
     assert "row_idx=0" in message
 
 
+@pytest.mark.parametrize(
+    "audio_src",
+    ["file:///tmp/sample.wav", "ftp://audio.test/sample.wav", "audio.test/sample.wav"],
+)
+def test_hf_rows_rejects_non_http_audio_urls(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    audio_src: str,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(
+        download,
+        "_fetch_json",
+        lambda _url: {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": audio_src}],
+                    },
+                }
+            ]
+        },
+    )
+
+    with pytest.raises(ValueError) as exc_info:
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries))
+
+    message = str(exc_info.value)
+    assert "row.audio[0].src" in message
+    assert "http or https" in message
+    assert audio_src in message
+
+
 def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

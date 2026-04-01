@@ -426,6 +426,17 @@ def _validated_hf_row(
                 f"got {audio_src!r}"
             ),
         )
+    parsed_audio_src = urllib.parse.urlparse(audio_src)
+    if parsed_audio_src.scheme not in {"http", "https"}:
+        raise _hf_rows_error(
+            spec,
+            offset=offset,
+            row_idx=row_idx,
+            detail=(
+                "row.audio[0].src must use http or https so benchmark downloads stay "
+                f"network-only and auditable; got {audio_src!r}"
+            ),
+        )
     return row_idx, row, row_id, audio_src
 
 
