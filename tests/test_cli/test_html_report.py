@@ -3,7 +3,12 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_html_path
-from vocal_analyzer.cli.html_report import render_html
+from vocal_analyzer.cli.html_report import (
+    _svg_gauge,
+    _svg_spectrum_bar,
+    render_html,
+)
+from vocal_analyzer.models.ranges import PITCH_RANGES
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -148,6 +153,47 @@ def test_html_contains_detailed_results():
     assert "Pitch (F0)" in html
     assert "Whole-Recording Formants" in html
     assert "Voice Quality" in html
+
+
+# ── Visualization tests ─────────────────────────────────────────────────
+
+def test_html_contains_gauge_svgs():
+    html = _render()
+    assert html.count("gauge-card") >= 3
+
+
+def test_html_contains_spectrum_bars():
+    html = _render()
+    assert "spectrum-row" in html
+    assert "spectrum-bar-wrap" in html
+
+
+# ── SVG helper unit tests ──────────────────────────────────────────────
+
+def test_svg_spectrum_bar_contains_zones():
+    svg = _svg_spectrum_bar(170.0, PITCH_RANGES)
+    assert "<svg" in svg
+    assert "rect" in svg
+    assert "polygon" in svg  # diamond marker
+
+
+def test_svg_spectrum_bar_boundary_values():
+    svg_low = _svg_spectrum_bar(85.0, PITCH_RANGES)
+    svg_high = _svg_spectrum_bar(255.0, PITCH_RANGES)
+    assert "<svg" in svg_low
+    assert "<svg" in svg_high
+
+
+def test_svg_gauge_contains_arcs():
+    svg = _svg_gauge(170.0, PITCH_RANGES, "Pitch", "Hz")
+    assert "<svg" in svg
+    assert "path" in svg
+    assert "line" in svg  # needle
+
+
+def test_svg_gauge_shows_classification():
+    svg = _svg_gauge(200.0, PITCH_RANGES, "Pitch", "Hz")
+    assert "Feminine" in svg
 
 
 # ── Path derivation ─────────────────────────────────────────────────────

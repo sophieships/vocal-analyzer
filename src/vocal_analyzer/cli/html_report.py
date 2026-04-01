@@ -8,8 +8,16 @@ chart, a vowel-space scatter plot, and per-vowel bar charts.
 from __future__ import annotations
 
 import html
+import math
 from datetime import datetime
 
+from vocal_analyzer.models.ranges import (
+    ALL_RANGES,
+    F2_RANGES,
+    HNR_RANGES,
+    PITCH_RANGES,
+    MetricRanges,
+)
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.summaries.interpreter import Insight
 
@@ -104,6 +112,92 @@ p, li {{ color: var(--text); }}
 }}
 .card-alt {{ background: var(--card-alt); }}
 
+/* Gauge row */
+.gauge-row {{
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2rem;
+  margin: 1.2rem 0;
+}}
+@media (max-width: 700px) {{
+  .gauge-row {{ grid-template-columns: 1fr; }}
+}}
+.gauge-card {{
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem 1rem 0.8rem;
+  text-align: center;
+}}
+.gauge-card h3 {{
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin: 0 0 0.6rem;
+}}
+.gauge-value {{
+  font-size: 1.6rem;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  margin-top: 0.3rem;
+}}
+.gauge-class {{
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 0.15rem;
+}}
+
+/* Spectrum bars */
+.spectrum-row {{
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.85rem;
+  gap: 0.8rem;
+}}
+.spectrum-label {{
+  width: 180px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+  text-align: right;
+}}
+.spectrum-bar-wrap {{
+  flex: 1;
+  max-width: 480px;
+}}
+.spectrum-value {{
+  width: 90px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-family: 'Menlo','Consolas','Courier New', monospace;
+  color: var(--text);
+}}
+@media (max-width: 600px) {{
+  .spectrum-label {{ width: 110px; font-size: 0.75rem; }}
+  .spectrum-value {{ width: 70px; font-size: 0.75rem; }}
+}}
+
+/* Legend */
+.legend {{
+  display: flex;
+  gap: 1.2rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  margin: 0.6rem 0 0.2rem;
+  flex-wrap: wrap;
+}}
+.legend-dot {{
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}}
+
 /* Tables */
 table {{
   width: 100%;
@@ -178,10 +272,164 @@ dd {{
   from {{ opacity:0; transform:translateY(12px); }}
   to {{ opacity:1; transform:translateY(0); }}
 }}
-.card {{
+.card, .gauge-card {{
   animation: fadeUp 0.5s ease both;
 }}
+.gauge-card:nth-child(2) {{ animation-delay: 0.08s; }}
+.gauge-card:nth-child(3) {{ animation-delay: 0.16s; }}
 """
+
+
+# ── SVG helpers ─────────────────────────────────────────────────────────
+
+def _svg_gauge(
+    value: float,
+    ranges: MetricRanges,
+    label: str,
+    unit: str,
+    size: int = 200,
+) -> str:
+    """Circular arc gauge with coloured zones and needle."""
+    cx, cy = size / 2, size / 2 + 10
+    r = size / 2 - 18
+    # Arc from 210° to -30° (240° sweep), going clockwise
+    start_angle = 210
+    sweep = 240
+
+    full_low = ranges.masculine.low
+    full_high = ranges.feminine.high
+    full_span = full_high - full_low
+
+    def _arc_point(angle_deg: float) -> tuple[float, float]:
+        rad = math.radians(angle_deg)
+        return cx + r * math.cos(rad), cy - r * math.sin(rad)
+
+    def _arc_path(a_start: float, a_end: float) -> str:
+        x1, y1 = _arc_point(a_start)
+        x2, y2 = _arc_point(a_end)
+        large = 1 if abs(a_start - a_end) > 180 else 0
+        return (
+            f"M {x1:.1f} {y1:.1f} "
+            f"A {r:.1f} {r:.1f} 0 {large} 1 {x2:.1f} {y2:.1f}"
+        )
+
+    zones = [
+        (ranges.masculine, HTML_COLORS["masculine"]),
+        (ranges.androgynous, HTML_COLORS["androgynous"]),
+        (ranges.feminine, HTML_COLORS["feminine"]),
+    ]
+
+    paths = []
+    for zone, color in zones:
+        if full_span == 0:
+            continue
+        frac_start = (zone.low - full_low) / full_span
+        frac_end = (zone.high - full_low) / full_span
+        a_s = start_angle - frac_start * sweep
+        a_e = start_angle - frac_end * sweep
+        paths.append(
+            f'<path d="{_arc_path(a_s, a_e)}" fill="none" '
+            f'stroke="{color}" stroke-width="10" '
+            f'stroke-linecap="round" opacity="0.75">'
+            f"<title>{zone.label}: "
+            f"{zone.low:.0f}-{zone.high:.0f} {unit}</title></path>"
+        )
+
+    # Needle
+    position = ranges.position(value)
+    needle_angle = start_angle - position * sweep
+    nx, ny = _arc_point(needle_angle)
+    nr = r - 20
+    nix = cx + nr * math.cos(math.radians(needle_angle))
+    niy = cy - nr * math.sin(math.radians(needle_angle))
+    needle_color = TEXT_PRIMARY
+    paths.append(
+        f'<line x1="{cx:.1f}" y1="{cy:.1f}" '
+        f'x2="{nix:.1f}" y2="{niy:.1f}" '
+        f'stroke="{needle_color}" stroke-width="2.5" '
+        f'stroke-linecap="round"/>'
+    )
+    paths.append(
+        f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="4" '
+        f'fill="{needle_color}"/>'
+    )
+    paths.append(
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="{TEXT_DIM}"/>'
+    )
+
+    classification = ranges.classify(value)
+    cls_color = HTML_COLORS[classification]
+
+    return (
+        f'<svg viewBox="0 0 {size} {size}" width="100%" '
+        f'style="max-width:{size}px" '
+        f'aria-label="{label}: {value:.1f} {unit}">\n'
+        + "\n".join(paths)
+        + f"\n</svg>\n"
+        f'<div class="gauge-value" style="color:{cls_color}">'
+        f"{value:.1f} {unit}</div>\n"
+        f'<div class="gauge-class" style="color:{cls_color}">'
+        f"{classification.capitalize()}</div>"
+    )
+
+
+def _svg_spectrum_bar(
+    value: float,
+    ranges: MetricRanges,
+    width: int = 480,
+    height: int = 24,
+) -> str:
+    """Horizontal spectrum bar with three coloured zones and diamond."""
+    full_low = ranges.masculine.low
+    full_high = ranges.feminine.high
+    full_span = full_high - full_low
+    if full_span == 0:
+        return "<span>N/A</span>"
+
+    bar_y = height / 2
+    bar_h = 8
+    rx = 4
+
+    zones = [
+        (ranges.masculine, HTML_COLORS["masculine"]),
+        (ranges.androgynous, HTML_COLORS["androgynous"]),
+        (ranges.feminine, HTML_COLORS["feminine"]),
+    ]
+
+    rects = []
+    for zone, color in zones:
+        x_start = (zone.low - full_low) / full_span * width
+        x_end = (zone.high - full_low) / full_span * width
+        rects.append(
+            f'<rect x="{x_start:.1f}" y="{bar_y - bar_h / 2:.1f}" '
+            f'width="{x_end - x_start:.1f}" height="{bar_h}" '
+            f'rx="{rx}" fill="{color}" opacity="0.7">'
+            f"<title>{zone.label}: "
+            f"{zone.low:.0f}-{zone.high:.0f} {ranges.unit}</title>"
+            f"</rect>"
+        )
+
+    pos = ranges.position(value)
+    mx = max(6, min(width - 6, pos * width))
+    ds = 6  # diamond size
+    diamond = (
+        f'<polygon points="'
+        f"{mx:.1f},{bar_y - ds:.1f} "
+        f"{mx + ds:.1f},{bar_y:.1f} "
+        f"{mx:.1f},{bar_y + ds:.1f} "
+        f"{mx - ds:.1f},{bar_y:.1f}"
+        f'" fill="white" stroke="{BG_DARK}" stroke-width="1">'
+        f"<title>{value:.1f} {ranges.unit}</title></polygon>"
+    )
+
+    return (
+        f'<svg viewBox="0 0 {width} {height}" width="100%" '
+        f'style="max-width:{width}px" '
+        f'preserveAspectRatio="xMidYMid meet" '
+        f'aria-label="{ranges.metric_name}: '
+        f'{value:.1f} {ranges.unit}">\n'
+        + "\n".join(rects) + "\n" + diamond + "\n</svg>"
+    )
 
 
 # ── Section builders ────────────────────────────────────────────────────
@@ -220,6 +468,67 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
         f'<p class="meta">Duration: {result.audio_info.duration_seconds:.1f}s '
         f"<span>|</span> {result.audio_info.sample_rate} Hz "
         f"<span>|</span> Voiced: {result.pitch.percentage_voiced:.0%}</p>\n"
+    )
+
+
+def _html_gauges(insights: list[Insight]) -> str:
+    targets = {
+        "Fundamental Frequency (F0)": PITCH_RANGES,
+        "Second Formant (F2)": F2_RANGES,
+        "Harmonics-to-Noise Ratio": HNR_RANGES,
+    }
+    gauge_cards = []
+    for insight in insights:
+        if insight.metric_name in targets:
+            rng = targets[insight.metric_name]
+            short = insight.metric_name.split("(")[0].strip()
+            if short == "Harmonics-to-Noise Ratio":
+                short = "Voice Quality (HNR)"
+            gauge_cards.append(
+                f'<div class="gauge-card">\n'
+                f"<h3>{_esc(short)}</h3>\n"
+                f"{_svg_gauge(insight.value, rng, short, insight.unit)}\n"
+                f"</div>"
+            )
+    if not gauge_cards:
+        return ""
+    return '<div class="gauge-row">\n' + "\n".join(gauge_cards) + "\n</div>\n"
+
+
+def _html_spectrum(insights: list[Insight]) -> str:
+    rows = []
+    for insight in insights:
+        for rng in ALL_RANGES:
+            if rng.metric_name == insight.metric_name:
+                rows.append(
+                    f'<div class="spectrum-row">\n'
+                    f'  <div class="spectrum-label">'
+                    f"{_esc(insight.metric_name)}</div>\n"
+                    f'  <div class="spectrum-bar-wrap">'
+                    f"{_svg_spectrum_bar(insight.value, rng)}</div>\n"
+                    f'  <div class="spectrum-value">'
+                    f"{insight.value:.1f} {insight.unit}</div>\n"
+                    f"</div>"
+                )
+                break
+    legend = (
+        '<div class="legend">'
+        f'<span><span class="legend-dot" '
+        f'style="background:{HTML_COLORS["masculine"]}"></span>'
+        f"Masculine</span>"
+        f'<span><span class="legend-dot" '
+        f'style="background:{HTML_COLORS["androgynous"]}"></span>'
+        f"Androgynous</span>"
+        f'<span><span class="legend-dot" '
+        f'style="background:{HTML_COLORS["feminine"]}"></span>'
+        f"Feminine</span>"
+        f'<span style="color:{TEXT_PRIMARY}">&#9670; = You</span>'
+        f"</div>"
+    )
+    return (
+        '<h2>Spectrum</h2>\n'
+        '<div class="card">\n'
+        + "\n".join(rows) + "\n" + legend + "\n</div>\n"
     )
 
 
@@ -317,6 +626,8 @@ def render_html(
     sections = [
         _html_head(page_title),
         _html_header(result, label),
+        _html_gauges(insights),
+        _html_spectrum(insights),
         _html_detailed(result),
         _html_insights(insights, summary),
         _html_footer(),
