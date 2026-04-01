@@ -438,7 +438,7 @@ def test_bless_run_refuses_overwrite_without_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run"})
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
     _write_json(run_dir / "results.json", [_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
@@ -456,7 +456,7 @@ def test_bless_run_overwrites_with_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run"})
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
     _write_json(run_dir / "results.json", [_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
@@ -657,8 +657,8 @@ def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert result["passed"] is True
-    assert result["warnings"] == [
+    assert result["passed"] is False
+    assert result["failures"] == [
         {
             "entry_id": "entry-1",
             "kind": "run_failure",
@@ -666,6 +666,38 @@ def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
             "error": "bad audio",
         }
     ]
+    assert result["warnings"] == []
+
+
+def test_compare_to_baseline_fails_when_all_baseline_entries_crash(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(_row("entry-1", tags=("baseline",))),
+            compare._normalized_result_payload(_row("entry-2", tags=("baseline",))),
+        ],
+    )
+    _write_json(tmp_path / "run" / "results.json", [])
+    _write_json(
+        tmp_path / "run" / "failures.json",
+        [
+            {"entry_id": "entry-1", "error_type": "ValueError", "error": "bad audio"},
+            {"entry_id": "entry-2", "error_type": "KeyError", "error": "missing key"},
+        ],
+    )
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is False
+    assert result["summary"]["failure_count"] == 2
+    assert {failure["kind"] for failure in result["failures"]} == {"run_failure"}
 
 
 def test_pass_count_deduplicates_by_entry_id(
@@ -701,3 +733,16 @@ def test_pass_count_deduplicates_by_entry_id(
     assert failed_files == 1  # but only one file failed
     pass_count = result["total_files"] - failed_files
     assert pass_count == 1  # entry-2 passed
+
+
+def test_suite_from_run_dir_uses_legacy_fallback_without_metadata(tmp_path: Path) -> None:
+    assert compare._suite_from_run_dir(tmp_path / "run", None) == "public-seed"
+
+
+def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"suite": None})
+
+    with pytest.raises(ValueError, match="valid string 'suite' field"):
+        compare._suite_from_run_dir(run_dir, None)

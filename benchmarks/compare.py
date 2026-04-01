@@ -95,11 +95,18 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
     if suite_name is not None:
         return suite_name
     metadata_path = run_dir / "metadata.json"
-    if metadata_path.exists():
-        metadata = _read_json(metadata_path)
-        if isinstance(metadata, dict) and isinstance(metadata.get("suite"), str):
-            return metadata["suite"]
-    return "public-seed"
+    if not metadata_path.exists():
+        return "public-seed"
+
+    metadata = _read_json(metadata_path)
+    if not isinstance(metadata, dict):
+        raise ValueError(f"Run metadata at {metadata_path} must contain a JSON object.")
+    suite = metadata.get("suite")
+    if not isinstance(suite, str) or not suite:
+        raise ValueError(
+            f"Run metadata at {metadata_path} is missing a valid string 'suite' field."
+        )
+    return suite
 
 
 def baseline_dir(name: str, suite_name: str = "public-seed") -> Path:
@@ -266,7 +273,7 @@ def compare_to_baseline(
         if baseline_row["entry_id"] not in current_entry_ids:
             run_failure = run_failure_index.get(baseline_row["entry_id"])
             if run_failure is not None:
-                warnings.append(
+                failures.append(
                     {
                         "entry_id": baseline_row["entry_id"],
                         "kind": "run_failure",
