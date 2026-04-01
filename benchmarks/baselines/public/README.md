@@ -19,3 +19,14 @@ The public benchmark suite now supports two formant analysis tracks:
 
 This keeps historical comparisons stable while allowing the segmented
 analysis to develop its own regression contract.
+
+## Source Provenance
+
+- CMU ARCTIC now downloads from an HTTPS SourceForge mirror instead of the
+  legacy `festvox.org` HTTP endpoints. The existing SHA-256 pins remain the
+  byte-identity check for those archives.
+- Hugging Face rows-backed clips now write a sibling
+  `*.wav.provenance.json` file alongside each downloaded raw clip. Those
+  sidecars record the stable rows identity (`dataset`, `config`, `split`,
+  `offset`, `row_idx`, `row_id`) plus the fetched audio URL, response
+  metadata, and a SHA-256 digest of the downloaded bytes.

@@ -4,34 +4,38 @@ from __future__ import annotations
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
+CMU_ARCTIC_TLS_MIRROR = (
+    "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices"
+)
+
 ARCHIVES: dict[str, ArchiveSpec] = {
     "cmu_bdl": ArchiveSpec(
         key="cmu_bdl",
-        url="http://festvox.org/cmu_arctic/cmu_arctic/packed/cmu_us_bdl_arctic-0.95-release.tar.bz2",
+        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_bdl_arctic-0.95-release.tar.bz2/download",
         format="tar.bz2",
         expected_digest="3c9ec89942056cb4609ea788a6a455d507f5fa3729fc5d0ffcb6ba7ae1d594c9",
-        note="CMU ARCTIC speaker bdl archive.",
+        note="CMU ARCTIC speaker bdl archive via TLS mirror; digest pin preserves original bytes.",
     ),
     "cmu_clb": ArchiveSpec(
         key="cmu_clb",
-        url="http://festvox.org/cmu_arctic/cmu_arctic/packed/cmu_us_clb_arctic-0.95-release.tar.bz2",
+        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_clb_arctic-0.95-release.tar.bz2/download",
         format="tar.bz2",
         expected_digest="399e49e8a3ad310e5aa1ab57b215dc4abb06013da634e09a0f800220ec19ed35",
-        note="CMU ARCTIC speaker clb archive.",
+        note="CMU ARCTIC speaker clb archive via TLS mirror; digest pin preserves original bytes.",
     ),
     "cmu_rms": ArchiveSpec(
         key="cmu_rms",
-        url="http://festvox.org/cmu_arctic/cmu_arctic/packed/cmu_us_rms_arctic-0.95-release.tar.bz2",
+        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_rms_arctic-0.95-release.tar.bz2/download",
         format="tar.bz2",
         expected_digest="86fbf03c366775e962bb576597fb47bcfe7805206b35b5aee564c0920f9e00f1",
-        note="CMU ARCTIC speaker rms archive.",
+        note="CMU ARCTIC speaker rms archive via TLS mirror; digest pin preserves original bytes.",
     ),
     "cmu_slt": ArchiveSpec(
         key="cmu_slt",
-        url="http://festvox.org/cmu_arctic/cmu_arctic/packed/cmu_us_slt_arctic-0.95-release.tar.bz2",
+        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_slt_arctic-0.95-release.tar.bz2/download",
         format="tar.bz2",
         expected_digest="9fddec16fbfbfb7d4989dff0fe77ccbe31f80b07b57be49d09994aa7a67d6dba",
-        note="CMU ARCTIC speaker slt archive.",
+        note="CMU ARCTIC speaker slt archive via TLS mirror; digest pin preserves original bytes.",
     ),
     "ravdess_speech": ArchiveSpec(
         key="ravdess_speech",
@@ -115,7 +119,10 @@ ARCHIVES: dict[str, ArchiveSpec] = {
             "&split=train"
         ),
         format="hf_rows",
-        note="Thorsten-Voice 2021.02 neutral rows endpoint for exact 44.1 kHz clips.",
+        note=(
+            "Thorsten-Voice 2021.02 neutral rows endpoint for exact 44.1 kHz clips; "
+            "downloaded clips persist row-level provenance sidecars."
+        ),
     ),
 }
 
