@@ -693,7 +693,7 @@ def main() -> None:
 
         resolved = materialize_manifest(manifest, force=args.force)
         print(json.dumps({"suite": args.suite, "subset": args.subset, "files": resolved}, indent=2))
-    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

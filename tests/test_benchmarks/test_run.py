@@ -306,3 +306,19 @@ def test_run_main_exits_cleanly_for_value_error(monkeypatch) -> None:
 
     with pytest.raises(SystemExit, match="bad subset"):
         run.main()
+
+
+def test_run_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        run,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="public-seed", subset="all", json=True),
+    )
+    monkeypatch.setattr(
+        run,
+        "run_suite",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+    )
+
+    with pytest.raises(SystemExit, match="network failure"):
+        run.main()

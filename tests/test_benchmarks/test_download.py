@@ -500,6 +500,27 @@ def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyP
         download.main()
 
 
+def test_download_main_exits_cleanly_for_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        download,
+        "_parse_args",
+        lambda: SimpleNamespace(
+            suite="public-seed",
+            subset="all",
+            force=False,
+            digests=False,
+        ),
+    )
+    monkeypatch.setattr(
+        download,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+    )
+
+    with pytest.raises(SystemExit, match="network failure"):
+        download.main()
+
+
 def test_member_name_matches_handles_case_and_index_quirks() -> None:
     assert download._member_name_matches("ARCTIC_A0001.WAV", "arctic_a0001.wav") is True
     assert download._member_name_matches("Neutral_1-15_0001.wav", "neutral_9-99_0001.wav") is True

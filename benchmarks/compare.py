@@ -567,7 +567,7 @@ def main() -> None:
             return
 
         raise ValueError(f"Unsupported command: {args.command}")
-    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

@@ -263,7 +263,7 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     run_dir = RUNS_DIR / f"{timestamp_slug(timestamp)}-{git['short_sha']}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    public_rows, public_failures = _run_manifest_entries(
+    manifest_rows, manifest_failures = _run_manifest_entries(
         manifest,
         source_kind=_source_kind_for_suite(suite_name),
     )
@@ -271,8 +271,8 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     control_failures: list[dict[str, object]] = []
     if suite_name == "public-seed":
         control_rows, control_failures = _run_controls(subset)
-    rows = public_rows + control_rows
-    failures = public_failures + control_failures
+    rows = manifest_rows + control_rows
+    failures = manifest_failures + control_failures
     metadata = {
         "timestamp": timestamp.isoformat(),
         "suite": suite_name,
@@ -345,7 +345,7 @@ def main() -> None:
             print(json.dumps(payload, indent=2))
         else:
             print(run_dir)
-    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

@@ -160,3 +160,19 @@ def test_normalize_main_exits_cleanly_for_value_error(monkeypatch) -> None:
 
     with pytest.raises(SystemExit, match="bad subset"):
         normalize.main()
+
+
+def test_normalize_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        normalize,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="public-seed", subset="all", force=False),
+    )
+    monkeypatch.setattr(
+        normalize,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+    )
+
+    with pytest.raises(SystemExit, match="network failure"):
+        normalize.main()

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from benchmarks import controls
 
@@ -84,3 +87,55 @@ def test_controls_for_subset_smoke_returns_only_ci_control() -> None:
     assert [control.control_id for control in controls.controls_for_subset("smoke")] == [
         "control-mp3-cmu-slt-a0001"
     ]
+
+
+def test_controls_main_exits_cleanly_for_missing_ffmpeg(monkeypatch) -> None:
+    monkeypatch.setattr(
+        controls,
+        "_parse_args",
+        lambda: SimpleNamespace(force=False),
+    )
+    monkeypatch.setattr(
+        controls,
+        "generate_controls",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            FileNotFoundError("ffmpeg is required"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="ffmpeg is required"):
+        controls.main()
+
+
+def test_controls_main_exits_cleanly_for_unknown_control(monkeypatch) -> None:
+    monkeypatch.setattr(
+        controls,
+        "_parse_args",
+        lambda: SimpleNamespace(force=False),
+    )
+    monkeypatch.setattr(
+        controls,
+        "generate_controls",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("Unknown control: bad")),
+    )
+
+    with pytest.raises(SystemExit, match="Unknown control: bad"):
+        controls.main()
+
+
+def test_controls_main_exits_cleanly_for_ffmpeg_runtime_failure(monkeypatch) -> None:
+    monkeypatch.setattr(
+        controls,
+        "_parse_args",
+        lambda: SimpleNamespace(force=False),
+    )
+    monkeypatch.setattr(
+        controls,
+        "generate_controls",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            RuntimeError("ffmpeg mp3 transcode failed"),
+        ),
+    )
+
+    with pytest.raises(SystemExit, match="ffmpeg mp3 transcode failed"):
+        controls.main()

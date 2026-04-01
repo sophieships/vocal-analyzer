@@ -850,3 +850,28 @@ def test_compare_main_exits_cleanly_for_value_error(monkeypatch, tmp_path: Path)
 
     with pytest.raises(SystemExit, match="bad suite"):
         compare.main()
+
+
+def test_compare_main_exits_cleanly_for_runtime_error(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        compare,
+        "_parse_args",
+        lambda: type(
+            "Args",
+            (),
+            {
+                "command": "against-baseline",
+                "run_dir": str(tmp_path / "run"),
+                "baseline_name": "public-seed-v1",
+                "suite": None,
+            },
+        )(),
+    )
+    monkeypatch.setattr(
+        compare,
+        "compare_to_baseline",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+    )
+
+    with pytest.raises(SystemExit, match="network failure"):
+        compare.main()

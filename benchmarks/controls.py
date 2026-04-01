@@ -224,8 +224,8 @@ def _short_variant(input_path: Path, output_path: Path) -> None:
     clipped.save(str(output_path), parselmouth.SoundFileFormat.WAV)
 
 
-# Keep control generation table-driven so adding a new deterministic control
-# is one mapping entry instead of another branch in a long conditional chain.
+# Keep control generation table-driven so control wiring stays in definitions
+# and mapping entries instead of another branch in a long conditional chain.
 CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
     "control-mp3-cmu-slt-a0001": _mp3_transcode,
     "control-stereo-cmu-bdl-a0010": _stereo_variant,
@@ -298,8 +298,11 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    print(json.dumps(generate_controls(force=args.force), indent=2))
+    try:
+        args = _parse_args()
+        print(json.dumps(generate_controls(force=args.force), indent=2))
+    except (FileNotFoundError, FileExistsError, RuntimeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":
