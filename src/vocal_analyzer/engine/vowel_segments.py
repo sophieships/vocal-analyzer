@@ -358,7 +358,7 @@ def compute_weighted_formants(
     are zero.
 
     Returns:
-        Tuple of (f1_weighted, f2_weighted, f3_weighted).
+        Tuple of (f1_weighted, f2_weighted, f3_weighted_or_none).
     """
     if not segments:
         return 0.0, 0.0, None
@@ -367,7 +367,7 @@ def compute_weighted_formants(
     total_weight = float(np.sum(weights))
 
     if total_weight == 0:
-        logger.info(
+        logger.warning(
             "Per-vowel formant analysis falling back to unweighted medians: all segment "
             "weights were zero."
         )

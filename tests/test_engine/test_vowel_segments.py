@@ -155,7 +155,7 @@ def test_weighted_formants_zero_stability_falls_back_to_median(
         VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
                       stability_score=0.0, vowel_class="open"),
     ]
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.WARNING):
         f1, f2, f3 = compute_weighted_formants(segments)
 
     assert f1 == 500.0  # median of 400, 600

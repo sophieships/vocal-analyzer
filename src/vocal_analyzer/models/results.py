@@ -17,7 +17,7 @@ VowelClassName: TypeAlias = Literal[
 
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
-    """Normalize legacy per-vowel F3 sentinels to an explicit missing value."""
+    """Normalize legacy F3 sentinels to an explicit missing value."""
     if value in (None, 0.0):
         return None
     return value
@@ -334,10 +334,10 @@ class FormantResult:
     @classmethod
     def from_dict(cls, data: dict) -> FormantResult:
         available_modes = set(data.get("available_modes", []))
-        has_flat_aggregate = all(
-            key in data for key in ("f1_median", "f2_median", "f3_median")
+        has_flat_aggregate = all(key in data for key in ("f1_median", "f2_median"))
+        has_flat_whole = all(
+            key in data for key in ("f1_median", "f2_median", "f3_median", "num_voiced_frames")
         )
-        has_flat_whole = has_flat_aggregate and "num_voiced_frames" in data
         flat_aggregate = (
             FormantAggregate(
                 f1_median=data["f1_median"],

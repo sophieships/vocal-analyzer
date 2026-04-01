@@ -271,3 +271,43 @@ def test_formant_result_from_dict_normalizes_legacy_per_vowel_f3_sentinel():
     assert restored.per_vowel.aggregate.f3_median is None
     assert restored.vowel_segments[0].f3 is None
     assert restored.vowel_summaries[0].f3_median is None
+
+
+def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key():
+    payload = {
+        "available_modes": ["per_vowel"],
+        "f1_median": 515.0,
+        "f2_median": 1720.0,
+        "vowel_segments": [
+            {
+                "start_time": 0.1,
+                "end_time": 0.2,
+                "duration": 0.1,
+                "f1": 500.0,
+                "f2": 1700.0,
+                "f3": None,
+                "stability_score": 0.9,
+                "vowel_class": "open",
+            },
+        ],
+        "vowel_summaries": [
+            {
+                "vowel_class": "open",
+                "count": 1,
+                "f1_median": 500.0,
+                "f2_median": 1700.0,
+                "f3_median": None,
+                "f1_std": 0.0,
+                "f2_std": 0.0,
+                "classification": "feminine",
+            },
+        ],
+    }
+
+    restored = FormantResult.from_dict(payload)
+
+    assert restored.whole_recording is None
+    assert restored.per_vowel is not None
+    assert restored.per_vowel.aggregate.f1_median == 515.0
+    assert restored.per_vowel.aggregate.f2_median == 1720.0
+    assert restored.per_vowel.aggregate.f3_median is None
