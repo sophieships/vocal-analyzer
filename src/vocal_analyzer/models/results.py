@@ -86,7 +86,12 @@ class VowelClassSummary:
 
 @dataclass
 class FormantAggregate:
-    """Three-formant aggregate used by one analysis mode."""
+    """Three-formant aggregate used by one analysis mode.
+
+    Whole-recording analysis populates these fields with voiced-frame medians.
+    Per-vowel analysis reuses the same field names for stability-and-duration-
+    weighted aggregates to preserve compatibility with existing payload keys.
+    """
 
     f1_median: float
     f2_median: float
@@ -238,7 +243,6 @@ class FormantResult:
     per_vowel: PerVowelFormantAnalysis | None = None
 
     def _primary_aggregate(self) -> FormantAggregate | None:
-        # Keep this priority order in sync with summaries.interpreter._primary_formant_aggregate.
         if self.whole_recording is not None:
             return FormantAggregate(
                 f1_median=self.whole_recording.f1_median,
@@ -248,6 +252,14 @@ class FormantResult:
         if self.per_vowel is not None:
             return self.per_vowel.aggregate
         return None
+
+    def _primary_source(self) -> str:
+        """Return the analysis mode currently backing the flat aggregate fields."""
+        if self.whole_recording is not None:
+            return "whole-recording"
+        if self.per_vowel is not None:
+            return "per-vowel"
+        return "unavailable"
 
     @property
     def f1_median(self) -> float:
@@ -293,8 +305,9 @@ class FormantResult:
                 "f1_median": aggregate.f1_median,
                 "f2_median": aggregate.f2_median,
                 "f3_median": aggregate.f3_median,
-                "num_voiced_frames": self.num_voiced_frames,
             })
+        if self.whole_recording is not None:
+            result["num_voiced_frames"] = self.whole_recording.num_voiced_frames
         if self.whole_recording is not None:
             result["whole_recording"] = self.whole_recording.to_dict()
         if self.per_vowel is not None:

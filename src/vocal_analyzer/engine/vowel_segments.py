@@ -207,7 +207,8 @@ def _expand_and_validate_segment(
     if avg_cv > REJECTION_CV:
         return None
 
-    # Stability score: 1.0 at CV=0, 0.0 at CV=MAX_FORMANT_CV, clamped [0, 1]
+    # Stability score: 1.0 at CV=0, 0.0 at CV=MAX_FORMANT_CV, clamped [0, 1].
+    # Segments above MAX_FORMANT_CV but below REJECTION_CV survive with zero weight.
     stability = max(0.0, min(1.0, 1.0 - avg_cv / MAX_FORMANT_CV))
 
     # Use stable center: trim outer 20% on each side to avoid transitions
@@ -265,19 +266,21 @@ def _merge_overlapping(segments: list[VowelSegment]) -> list[VowelSegment]:
     if len(segments) <= 1:
         return segments
 
-    segments.sort(key=lambda s: s.start_time)
-    merged = [segments[0]]
+    ordered_segments = sorted(segments, key=lambda s: s.start_time)
+    merged = [ordered_segments[0]]
 
-    for seg in segments[1:]:
+    for seg in ordered_segments[1:]:
         prev = merged[-1]
         if seg.start_time <= prev.end_time + 0.01 and seg.vowel_class == prev.vowel_class:
             # Keep formant values from the higher-stability segment
             better = seg if seg.stability_score >= prev.stability_score else prev
             new_end = max(prev.end_time, seg.end_time)
+            overlap = max(0.0, prev.end_time - seg.start_time)
+            merged_duration = round(prev.duration + seg.duration - overlap, 4)
             merged[-1] = VowelSegment(
                 start_time=prev.start_time,
                 end_time=new_end,
-                duration=round(new_end - prev.start_time, 4),
+                duration=merged_duration,
                 f1=better.f1,
                 f2=better.f2,
                 f3=better.f3,

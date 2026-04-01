@@ -8,6 +8,7 @@ producing more accurate resonance measurements.
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable
 from typing import Literal
@@ -29,6 +30,7 @@ from vocal_analyzer.models.results import (
 )
 
 FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
+logger = logging.getLogger(__name__)
 
 
 def extract_formants(
@@ -141,12 +143,16 @@ def extract_per_vowel_formants(
     if len(voiced_info.voiced_times) == 0:
         return None
 
-    segments = detect_vowel_segments(
-        sound,
-        voiced_info,
-        max_formant=max_formant,
-        max_number_of_formants=max_number_of_formants,
-    )
+    try:
+        segments = detect_vowel_segments(
+            sound,
+            voiced_info,
+            max_formant=max_formant,
+            max_number_of_formants=max_number_of_formants,
+        )
+    except parselmouth.PraatError as exc:
+        logger.warning("Per-vowel formant analysis unavailable: %s", exc)
+        return None
     if not segments:
         return None
 

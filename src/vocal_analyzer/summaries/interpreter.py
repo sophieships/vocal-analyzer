@@ -128,19 +128,7 @@ def _primary_formant_aggregate(
     result: AnalysisResult,
 ) -> tuple[FormantAggregate | None, str]:
     """Return the aggregate we should use for resonance guidance."""
-    # Keep this priority order in sync with FormantResult._primary_aggregate.
-    if result.formants.whole_recording is not None:
-        return (
-            FormantAggregate(
-                f1_median=result.formants.whole_recording.f1_median,
-                f2_median=result.formants.whole_recording.f2_median,
-                f3_median=result.formants.whole_recording.f3_median,
-            ),
-            "whole-recording",
-        )
-    if result.formants.per_vowel is not None:
-        return result.formants.per_vowel.aggregate, "per-vowel"
-    return None, "unavailable"
+    return result.formants._primary_aggregate(), result.formants._primary_source()
 
 
 def _vowel_class_label(vowel_class: str) -> str:
@@ -312,6 +300,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         n_segs = len(result.formants.vowel_segments)
         n_classes = len(result.formants.vowel_summaries)
         per_vowel_f2 = result.formants.per_vowel.aggregate.f2_median
+        per_vowel_f2_class = F2_RANGES.classify(per_vowel_f2)
         parts.append(
             "\n\nNote: Whole-recording formants remain the continuity baseline for "
             "history and benchmark comparisons."
@@ -324,7 +313,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
         mixed = [
             s for s in result.formants.vowel_summaries
-            if s.classification and s.classification != f2_class
+            if s.classification and s.classification != per_vowel_f2_class
         ]
         if mixed:
             vowel_notes = ", ".join(
@@ -338,7 +327,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         parts.append(
             f"\n\nFormant values are based on {n_segs} detected vowel "
             f"segment{'s' if n_segs != 1 else ''} across {n_classes} vowel "
-            f"class{'es' if n_classes != 1 else ''}, weighted by stability. "
+            f"class{'es' if n_classes != 1 else ''}, weighted by stability and duration. "
             "This per-vowel analysis is more accurate than a whole-recording average."
         )
         mixed = [

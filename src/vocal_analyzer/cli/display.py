@@ -298,7 +298,7 @@ def render_comparison(
 def render_history(sessions: list[dict]) -> None:
     """Render a history table of past sessions.
 
-    Expects a list of dicts with keys: date, label, pitch_median, f2_median, hnr, classification.
+    Expects a list of dicts with keys: date, label, pitch_median, f2_median, hnr.
     """
     console.print()
     console.print("[bold]Session History[/bold]")
