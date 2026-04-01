@@ -95,7 +95,7 @@ def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():
     assert data["f1_median"] == 520.0
     assert data["f2_median"] == 1710.0
     assert data["f3_median"] == 2830.0
-    assert data["num_voiced_frames"] == 0
+    assert "num_voiced_frames" not in data
 
     restored = FormantResult.from_dict(data)
     assert restored.whole_recording is None
@@ -121,6 +121,18 @@ def test_formant_result_accessors_fall_back_to_per_vowel_aggregate():
     assert result.f2_median == 1680.0
     assert result.f3_median == 2810.0
     assert result.num_voiced_frames == 0
+
+
+def test_empty_formant_result_round_trip():
+    original = FormantResult()
+
+    data = original.to_dict()
+    restored = FormantResult.from_dict(data)
+
+    assert data == {"available_modes": []}
+    assert restored.whole_recording is None
+    assert restored.per_vowel is None
+    assert restored.available_modes == []
 
 
 def test_formant_result_from_dict_supports_top_level_vowel_compatibility_payload():

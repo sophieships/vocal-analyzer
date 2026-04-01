@@ -185,3 +185,40 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
     assert "close-front (ee, ih) (feminine)" in summary
     assert "open (ah, aa) (masculine)" in summary
     assert "close-front (feminine)" not in summary
+    assert "weighted by stability and duration" in summary
+
+
+def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
+    result = _make_result(include_whole=True, include_per_vowel=True)
+    assert result.formants.whole_recording is not None
+    assert result.formants.per_vowel is not None
+
+    result.formants.whole_recording.f2_median = 1400.0
+    result.formants.per_vowel.aggregate.f2_median = 1750.0
+    result.formants.per_vowel.vowel_summaries = [
+        VowelClassSummary(
+            vowel_class="close-front",
+            count=1,
+            f1_median=350.0,
+            f2_median=1800.0,
+            f3_median=2900.0,
+            f1_std=0.0,
+            f2_std=0.0,
+            classification="feminine",
+        ),
+        VowelClassSummary(
+            vowel_class="open",
+            count=1,
+            f1_median=700.0,
+            f2_median=1300.0,
+            f3_median=2700.0,
+            f1_std=0.0,
+            f2_std=0.0,
+            classification="masculine",
+        ),
+    ]
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "open (ah, aa) (masculine)" in summary
+    assert "close-front (ee, ih) (feminine)" not in summary

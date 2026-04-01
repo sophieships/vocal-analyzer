@@ -90,6 +90,26 @@ def test_merge_keeps_better_stability():
     assert merged[0].stability_score == 0.9
 
 
+def test_merge_does_not_mutate_input_list():
+    first = _seg(0.19, 0.3, "open")
+    second = _seg(0.1, 0.2, "open")
+    segments = [first, second]
+
+    _merge_overlapping(segments)
+
+    assert segments == [first, second]
+
+
+def test_merge_adjacent_segments_does_not_count_gap_in_duration():
+    segments = [_seg(0.1, 0.2, "open"), _seg(0.205, 0.3, "open")]
+
+    merged = _merge_overlapping(segments)
+
+    assert len(merged) == 1
+    assert merged[0].end_time == 0.3
+    assert merged[0].duration == 0.195
+
+
 # --- Weighted formants tests ---
 
 
@@ -134,6 +154,21 @@ def test_weighted_formants_zero_stability_falls_back_to_median():
     assert f1 == 500.0  # median of 400, 600
     assert f2 == 1700.0
     assert f3 == 2900.0
+
+
+def test_weighted_formants_with_no_positive_f3_returns_zero_f3():
+    segments = [
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=0.0,
+                      stability_score=1.0, vowel_class="open"),
+        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=0.0,
+                      stability_score=1.0, vowel_class="open"),
+    ]
+
+    f1, f2, f3 = compute_weighted_formants(segments)
+
+    assert f1 == 500.0
+    assert f2 == 1700.0
+    assert f3 == 0.0
 
 
 # --- Vowel class summary tests ---

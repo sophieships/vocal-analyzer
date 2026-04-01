@@ -1,9 +1,12 @@
 """Tests for formant extraction."""
 
+import logging
+
 import numpy as np
 import parselmouth
 import pytest
 
+from vocal_analyzer.engine import formants as formants_module
 from vocal_analyzer.engine.formants import extract_formants
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 
@@ -49,3 +52,23 @@ def test_extract_formants_rejects_invalid_mode(sine_200hz: parselmouth.Sound):
 
     with pytest.raises(ValueError, match="Unsupported formant mode"):
         extract_formants(sine_200hz, voiced_info=voiced_info, mode="banana")  # type: ignore[arg-type]
+
+
+def test_extract_formants_falls_back_when_per_vowel_detection_raises_praat_error(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    _, voiced_info = extract_pitch(sine_200hz)
+
+    def _boom(*_args, **_kwargs):
+        raise parselmouth.PraatError("degenerate audio")
+
+    monkeypatch.setattr(formants_module, "detect_vowel_segments", _boom)
+
+    with caplog.at_level(logging.WARNING):
+        result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="both")
+
+    assert result.whole_recording is not None
+    assert result.per_vowel is None
+    assert "Per-vowel formant analysis unavailable" in caplog.text

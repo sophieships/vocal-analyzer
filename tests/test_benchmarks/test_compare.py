@@ -532,6 +532,29 @@ def test_compare_to_baseline_ignores_new_per_vowel_metrics_when_baseline_lacks_t
     assert result["warnings"] == []
 
 
+def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",))
+    current_row = _row("entry-1", tags=("baseline",))
+    del current_row["result"]["formants"]["f2_median"]
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is False
+    missing = [failure for failure in result["failures"] if failure["kind"] == "missing_metric"]
+    assert len(missing) == 1
+    assert missing[0]["metric"] == "formants.f2_median"
+
+
 def test_pass_count_deduplicates_by_entry_id(
     tmp_path: Path,
     monkeypatch,
