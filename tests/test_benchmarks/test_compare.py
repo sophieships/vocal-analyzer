@@ -216,6 +216,30 @@ def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missin
     assert result["warnings"] == [{"entry_id": "entry-2", "kind": "missing_baseline"}]
 
 
+def test_compare_to_baseline_skips_optional_null_metrics(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", include_per_vowel=True)
+    current_row = _row("entry-1", include_per_vowel=True)
+    baseline_row["result"]["formants"]["per_vowel"]["aggregate"]["f3_median"] = None
+    current_row["result"]["formants"]["per_vowel"]["aggregate"]["f3_median"] = None
+    baseline_row["classifications"].pop("f3_per_vowel")
+    current_row["classifications"].pop("f3_per_vowel")
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is True
+    assert result["summary"] == {"failure_count": 0, "warning_count": 0}
+
+
 def test_relation_checks_emits_expected_failures_and_warnings() -> None:
     rows = [
         _row(
@@ -359,6 +383,51 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
     ]
     findings = compare.relation_checks(rows)
     assert findings == []
+
+
+def test_relation_checks_emits_sustained_vowel_anchor_failures() -> None:
+    findings = compare.relation_checks(
+        [
+            _row(
+                "spaa-a",
+                f1=300.0,
+                f2=1200.0,
+                relation_group="sustained-vowel-female",
+                relation_role="a",
+            ),
+            _row(
+                "spaa-e",
+                f1=450.0,
+                f2=1100.0,
+                relation_group="sustained-vowel-female",
+                relation_role="e",
+            ),
+            _row(
+                "spaa-i",
+                f1=500.0,
+                f2=1000.0,
+                relation_group="sustained-vowel-female",
+                relation_role="i",
+            ),
+            _row(
+                "spaa-o",
+                f1=430.0,
+                f2=1400.0,
+                relation_group="sustained-vowel-female",
+                relation_role="o",
+            ),
+            _row(
+                "spaa-u",
+                f1=420.0,
+                f2=1300.0,
+                relation_group="sustained-vowel-female",
+                relation_role="u",
+            ),
+        ]
+    )
+
+    assert len(findings) == 4
+    assert {finding["severity"] for finding in findings} == {"fail"}
 
 
 def test_bless_run_refuses_overwrite_without_force(

@@ -1,0 +1,5 @@
+# Keep local-only manifests and baselines out of git while preserving the
+# workflow docs in this directory.
+*
+!.gitignore
+!README.md

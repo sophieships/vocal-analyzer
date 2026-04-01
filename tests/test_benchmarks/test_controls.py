@@ -74,3 +74,9 @@ def test_generate_controls_uses_table_driven_builder(monkeypatch, tmp_path: Path
 
     assert rows == [{**control.__dict__, "path": str(tmp_path / "out.wav")}]
     assert calls == [(tmp_path / "input.wav", tmp_path / "out.wav")]
+
+
+def test_controls_for_subset_smoke_returns_only_ci_control() -> None:
+    assert [control.control_id for control in controls.controls_for_subset("smoke")] == [
+        "control-mp3-cmu-slt-a0001"
+    ]

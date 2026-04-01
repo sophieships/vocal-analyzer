@@ -16,9 +16,9 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
+from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 
 
 def _archive_suffix(spec: ArchiveSpec) -> str:
@@ -95,7 +95,18 @@ def _raw_entry_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
 def _copy_zip_member(archive_file: Path, entry: CorpusEntry, destination: Path) -> None:
     _copy_zip_members(
         archive_file,
-        SuiteManifest(name="_single_entry", version="local", archives={}, entries=(entry,)),
+        SuiteManifest(
+            name="_single_entry",
+            version="local",
+            archives={
+                entry.archive_key: ArchiveSpec(
+                    key=entry.archive_key,
+                    url="file://local-only.zip",
+                    format="zip",
+                )
+            },
+            entries=(entry,),
+        ),
         [entry],
         destinations={entry.entry_id: destination},
     )
@@ -142,9 +153,21 @@ def _copy_zip_members(
 
 
 def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, mode: str) -> None:
+    archive_format = "tar.gz" if mode == "r:gz" else "tar.bz2"
     _copy_tar_members(
         archive_file,
-        SuiteManifest(name="_single_entry", version="local", archives={}, entries=(entry,)),
+        SuiteManifest(
+            name="_single_entry",
+            version="local",
+            archives={
+                entry.archive_key: ArchiveSpec(
+                    key=entry.archive_key,
+                    url=f"file://local-only.{archive_format}",
+                    format=archive_format,
+                )
+            },
+            entries=(entry,),
+        ),
         [entry],
         mode,
         destinations={entry.entry_id: destination},
@@ -625,6 +648,18 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default="public-seed",
+        help="Benchmark suite to materialize.",
+    )
+    parser.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Optional suite subset to materialize.",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Re-download archives and re-extract raw corpus files.",
@@ -638,13 +673,17 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    if args.digests:
-        print(json.dumps(digest_report(PUBLIC_SEED_MANIFEST), indent=2))
-        return
+    try:
+        args = _parse_args()
+        manifest = manifest_for_subset(args.suite, args.subset)
+        if args.digests:
+            print(json.dumps(digest_report(manifest), indent=2))
+            return
 
-    resolved = materialize_manifest(PUBLIC_SEED_MANIFEST, force=args.force)
-    print(json.dumps({"suite": PUBLIC_SEED_MANIFEST.name, "files": resolved}, indent=2))
+        resolved = materialize_manifest(manifest, force=args.force)
+        print(json.dumps({"suite": args.suite, "subset": args.subset, "files": resolved}, indent=2))
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

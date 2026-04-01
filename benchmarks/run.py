@@ -9,9 +9,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TypeVar
 
-from benchmarks.controls import DERIVED_CONTROLS, control_path, generate_controls
+from benchmarks.controls import (
+    DERIVED_CONTROLS,
+    control_path,
+    controls_for_subset,
+    generate_selected_controls,
+)
 from benchmarks.history import append_history, build_history_record
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
+from benchmarks.models import SuiteManifest
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
 from benchmarks.reporting import (
@@ -22,6 +28,13 @@ from benchmarks.reporting import (
     summarize_results,
     timestamp_slug,
     write_json,
+)
+from benchmarks.suites import (
+    PUBLIC_SMOKE_ENTRY_IDS,
+    history_suite_name,
+    manifest_for_subset,
+    subset_choices,
+    suite_choices,
 )
 from vocal_analyzer.engine.analyzer import analyze_file
 from vocal_analyzer.models.ranges import (
@@ -37,25 +50,36 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 T = TypeVar("T")
 
 
+def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
+    value = payload.get(key)
+    if isinstance(value, (int, float)):
+        return float(value)
+    return None
+
+
 def _classifications(result: dict[str, object]) -> dict[str, str]:
     classifications = {
         "pitch": PITCH_RANGES.classify(result["pitch"]["median"]),
         "pitch_variability": PITCH_VARIABILITY_RANGES.classify(result["pitch"]["std_dev"]),
         "f1": F1_RANGES.classify(result["formants"]["f1_median"]),
         "f2": F2_RANGES.classify(result["formants"]["f2_median"]),
-        "f3": F3_RANGES.classify(result["formants"]["f3_median"]),
         "hnr": HNR_RANGES.classify(result["harmonicity"]["mean_hnr_db"]),
     }
+    f3_value = _metric_value(result["formants"], "f3_median")
+    if f3_value is not None:
+        classifications["f3"] = F3_RANGES.classify(f3_value)
     per_vowel = result["formants"].get("per_vowel")
     aggregate = per_vowel.get("aggregate") if isinstance(per_vowel, dict) else None
     if isinstance(aggregate, dict):
-        classifications.update(
-            {
-                "f1_per_vowel": F1_RANGES.classify(aggregate["f1_median"]),
-                "f2_per_vowel": F2_RANGES.classify(aggregate["f2_median"]),
-                "f3_per_vowel": F3_RANGES.classify(aggregate["f3_median"]),
-            }
-        )
+        f1_per_vowel = _metric_value(aggregate, "f1_median")
+        f2_per_vowel = _metric_value(aggregate, "f2_median")
+        f3_per_vowel = _metric_value(aggregate, "f3_median")
+        if f1_per_vowel is not None:
+            classifications["f1_per_vowel"] = F1_RANGES.classify(f1_per_vowel)
+        if f2_per_vowel is not None:
+            classifications["f2_per_vowel"] = F2_RANGES.classify(f2_per_vowel)
+        if f3_per_vowel is not None:
+            classifications["f3_per_vowel"] = F3_RANGES.classify(f3_per_vowel)
     return classifications
 
 
@@ -179,10 +203,12 @@ def _run_targets(
     return rows, failures
 
 
-def _run_public_entries() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    normalized = normalize_manifest(PUBLIC_SEED_MANIFEST)
+def _run_manifest_entries(
+    manifest,
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    normalized = normalize_manifest(manifest)
     return _run_targets(
-        list(PUBLIC_SEED_MANIFEST.entries),
+        list(manifest.entries),
         path_for=lambda entry: Path(normalized[entry.entry_id]),
         entry_id_for=lambda entry: entry.entry_id,
         dataset_for=lambda entry: entry.dataset,
@@ -193,10 +219,11 @@ def _run_public_entries() -> tuple[list[dict[str, object]], list[dict[str, objec
     )
 
 
-def _run_controls() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    generate_controls()
+def _run_controls(subset: str) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    selected_controls = DERIVED_CONTROLS if subset == "all" else controls_for_subset(subset)
+    generate_selected_controls(selected_controls)
     return _run_targets(
-        list(DERIVED_CONTROLS),
+        list(selected_controls),
         path_for=control_path,
         entry_id_for=lambda control: control.control_id,
         dataset_for=lambda _control: "derived_controls",
@@ -207,22 +234,50 @@ def _run_controls() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     )
 
 
-def run_public_suite() -> Path:
-    """Run the public benchmark suite and write structured artifacts."""
+def _manifest_for_run(suite_name: str, subset: str) -> SuiteManifest:
+    if suite_name != "public-seed":
+        return manifest_for_subset(suite_name, subset)
+    if subset == "all":
+        return PUBLIC_SEED_MANIFEST
+    if subset != "smoke":
+        raise ValueError(f"Unsupported benchmark subset: {subset}")
+
+    requested_public_entries = {
+        entry_id for entry_id in PUBLIC_SMOKE_ENTRY_IDS if not entry_id.startswith("control-")
+    }
+    return SuiteManifest(
+        name=PUBLIC_SEED_MANIFEST.name,
+        version=PUBLIC_SEED_MANIFEST.version,
+        archives=PUBLIC_SEED_MANIFEST.archives,
+        entries=tuple(
+            entry
+            for entry in PUBLIC_SEED_MANIFEST.entries
+            if entry.entry_id in requested_public_entries
+        ),
+    )
+
+
+def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
+    """Run one named benchmark suite and write structured artifacts."""
     ensure_layout()
+    manifest = _manifest_for_run(suite_name, subset)
     timestamp = now_utc()
     git = git_metadata()
     run_dir = RUNS_DIR / f"{timestamp_slug(timestamp)}-{git['short_sha']}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    public_rows, public_failures = _run_public_entries()
-    control_rows, control_failures = _run_controls()
+    public_rows, public_failures = _run_manifest_entries(manifest)
+    control_rows: list[dict[str, object]] = []
+    control_failures: list[dict[str, object]] = []
+    if suite_name == "public-seed":
+        control_rows, control_failures = _run_controls(subset)
     rows = public_rows + control_rows
     failures = public_failures + control_failures
     metadata = {
         "timestamp": timestamp.isoformat(),
-        "suite": PUBLIC_SEED_MANIFEST.name,
-        "baseline_version": PUBLIC_SEED_MANIFEST.version,
+        "suite": suite_name,
+        "subset": subset,
+        "baseline_version": manifest.version,
         "git": git,
         "environment": environment_metadata(),
         "artifact_dir": str(run_dir),
@@ -241,7 +296,7 @@ def run_public_suite() -> Path:
         build_history_record(
             mode="run",
             timestamp=metadata["timestamp"],
-            suite=metadata["suite"],
+            suite=history_suite_name(suite_name, subset),
             baseline_version=metadata["baseline_version"],
             git=git,
             environment=metadata["environment"],
@@ -254,8 +309,25 @@ def run_public_suite() -> Path:
     return run_dir
 
 
+def run_public_suite() -> Path:
+    """Backward-compatible wrapper for the public full-suite run."""
+    return run_suite("public-seed", subset="all")
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--suite",
+        choices=suite_choices(),
+        default="public-seed",
+        help="Benchmark suite to run.",
+    )
+    parser.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Optional suite subset to run.",
+    )
     parser.add_argument(
         "--json",
         action="store_true",
@@ -265,13 +337,16 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    run_dir = run_public_suite()
-    payload = {"run_dir": str(run_dir)}
-    if args.json:
-        print(json.dumps(payload, indent=2))
-    else:
-        print(run_dir)
+    try:
+        args = _parse_args()
+        run_dir = run_suite(args.suite, subset=args.subset)
+        payload = {"run_dir": str(run_dir)}
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(run_dir)
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

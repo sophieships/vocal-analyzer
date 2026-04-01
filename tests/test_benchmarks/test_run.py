@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from benchmarks import history, run
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
@@ -75,6 +78,41 @@ def test_classifications_skip_incomplete_per_vowel_payload() -> None:
     classifications = run._classifications(result)
 
     assert "f2_per_vowel" not in classifications
+
+
+def test_classifications_skip_missing_per_vowel_f3() -> None:
+    result = _FakeResult("entry").to_dict()
+    result["formants"]["per_vowel"] = {
+        "aggregate": {
+            "f1_median": 600.0,
+            "f2_median": 1500.0,
+            "f3_median": None,
+        }
+    }
+
+    classifications = run._classifications(result)
+
+    assert "f1_per_vowel" in classifications
+    assert "f2_per_vowel" in classifications
+    assert "f3_per_vowel" not in classifications
+
+
+def test_manifest_for_run_smoke_filters_public_manifest(monkeypatch) -> None:
+    manifest = _manifest(
+        (
+            _entry("cmu-bdl-a0001"),
+            _entry("ravdess-actor01-neutral"),
+            _entry("skip-entry"),
+        )
+    )
+    monkeypatch.setattr(run, "PUBLIC_SEED_MANIFEST", manifest)
+
+    smoke_manifest = run._manifest_for_run("public-seed", "smoke")
+
+    assert [entry.entry_id for entry in smoke_manifest.entries] == [
+        "cmu-bdl-a0001",
+        "ravdess-actor01-neutral",
+    ]
 
 
 def test_run_public_suite_records_failures_without_aborting(
@@ -168,3 +206,19 @@ def test_run_public_suite_records_failures_without_aborting(
             artifact_dir=str(run_dir),
         )
     ]
+
+
+def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> None:
+    monkeypatch.setattr(
+        run,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="private-local", subset="all", json=True),
+    )
+
+    def raise_missing_manifest(*_args, **_kwargs):
+        raise FileNotFoundError("Private-local benchmark suite is not configured.")
+
+    monkeypatch.setattr(run, "run_suite", raise_missing_manifest)
+
+    with pytest.raises(SystemExit, match="Private-local benchmark suite is not configured"):
+        run.main()

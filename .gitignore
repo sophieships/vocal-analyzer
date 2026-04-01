@@ -47,7 +47,9 @@ htmlcov/
 # Local benchmark artifacts and caches
 benchmarks/.cache/
 benchmarks/.artifacts/
-benchmarks/private_local/
+benchmarks/private_local/*
+!benchmarks/private_local/.gitignore
+!benchmarks/private_local/README.md
 
 # Committed public benchmark baselines
 !benchmarks/baselines/

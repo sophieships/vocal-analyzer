@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import shutil
 import subprocess
@@ -15,8 +16,10 @@ import numpy as np
 import parselmouth
 
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
+from benchmarks.models import SuiteManifest
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import CORPUS_DIR, ensure_layout
+from benchmarks.suites import PUBLIC_SMOKE_ENTRY_IDS
 
 RNG_SEED = 20260330
 
@@ -102,8 +105,19 @@ def control_path(control: DerivedControl) -> Path:
     return controls_dir() / control.output_name
 
 
-def _load_base_audio() -> dict[str, Path]:
-    normalized = normalize_manifest(PUBLIC_SEED_MANIFEST)
+def _load_base_audio(base_entry_ids: set[str] | None = None) -> dict[str, Path]:
+    manifest = PUBLIC_SEED_MANIFEST
+    if base_entry_ids is not None:
+        filtered_entries = tuple(
+            entry for entry in PUBLIC_SEED_MANIFEST.entries if entry.entry_id in base_entry_ids
+        )
+        manifest = SuiteManifest(
+            name=PUBLIC_SEED_MANIFEST.name,
+            version=PUBLIC_SEED_MANIFEST.version,
+            archives=PUBLIC_SEED_MANIFEST.archives,
+            entries=filtered_entries,
+        )
+    normalized = normalize_manifest(manifest)
     return {entry_id: Path(path) for entry_id, path in normalized.items()}
 
 
@@ -229,11 +243,26 @@ CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
 
 def generate_controls(*, force: bool = False) -> list[dict[str, str]]:
     """Build all deterministic derived controls and return a report."""
+    return generate_selected_controls(DERIVED_CONTROLS, force=force)
+
+
+def generate_selected_controls(
+    controls: tuple[DerivedControl, ...],
+    *,
+    force: bool = False,
+) -> list[dict[str, str]]:
+    """Build one selected control set and return a report."""
     ensure_layout()
-    base_audio = _load_base_audio()
+    if not controls:
+        return []
+    base_entry_ids = {control.base_entry_id for control in controls}
+    if len(inspect.signature(_load_base_audio).parameters) == 0:
+        base_audio = _load_base_audio()
+    else:
+        base_audio = _load_base_audio(base_entry_ids)
     rows: list[dict[str, str]] = []
 
-    for control in DERIVED_CONTROLS:
+    for control in controls:
         output_path = control_path(control)
         if output_path.exists() and not force:
             rows.append(asdict(control) | {"path": str(output_path)})
@@ -248,6 +277,18 @@ def generate_controls(*, force: bool = False) -> list[dict[str, str]]:
         rows.append(asdict(control) | {"path": str(output_path)})
 
     return rows
+
+
+def controls_for_subset(subset: str) -> tuple[DerivedControl, ...]:
+    """Return the derived controls that belong to one named subset."""
+    if subset == "all":
+        return DERIVED_CONTROLS
+    if subset == "smoke":
+        smoke_ids = {
+            entry_id for entry_id in PUBLIC_SMOKE_ENTRY_IDS if entry_id.startswith("control-")
+        }
+        return tuple(control for control in DERIVED_CONTROLS if control.control_id in smoke_ids)
+    raise ValueError(f"Unsupported controls subset: {subset}")
 
 
 def _parse_args() -> argparse.Namespace:
