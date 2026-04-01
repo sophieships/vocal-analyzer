@@ -128,7 +128,7 @@ def _primary_formant_aggregate(
     result: AnalysisResult,
 ) -> tuple[FormantAggregate | None, str]:
     """Return the aggregate we should use for resonance guidance."""
-    return result.formants._primary_aggregate(), result.formants._primary_source()
+    return result.formants.primary_aggregate(), result.formants.primary_source()
 
 
 def _vowel_class_label(vowel_class: VowelClassName) -> str:

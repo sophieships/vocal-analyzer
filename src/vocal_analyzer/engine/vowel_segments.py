@@ -355,7 +355,7 @@ def compute_weighted_formants(
 
     Segments with higher stability scores and longer durations contribute
     more to the final values. Falls back to simple median if all weights
-    are zero.
+    are zero. Returns (0.0, 0.0, None) when no segments are available.
 
     Returns:
         Tuple of (f1_weighted, f2_weighted, f3_weighted_or_none).

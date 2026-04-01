@@ -259,7 +259,7 @@ class FormantResult:
     whole_recording: WholeRecordingFormantAnalysis | None = None
     per_vowel: PerVowelFormantAnalysis | None = None
 
-    def _primary_aggregate(self) -> FormantAggregate | None:
+    def primary_aggregate(self) -> FormantAggregate | None:
         if self.whole_recording is not None:
             return FormantAggregate(
                 f1_median=self.whole_recording.f1_median,
@@ -270,7 +270,7 @@ class FormantResult:
             return self.per_vowel.aggregate
         return None
 
-    def _primary_source(self) -> str:
+    def primary_source(self) -> str:
         """Return the analysis mode currently backing the flat aggregate fields."""
         if self.whole_recording is not None:
             return "whole-recording"
@@ -280,17 +280,17 @@ class FormantResult:
 
     @property
     def f1_median(self) -> float:
-        aggregate = self._primary_aggregate()
+        aggregate = self.primary_aggregate()
         return aggregate.f1_median if aggregate is not None else 0.0
 
     @property
     def f2_median(self) -> float:
-        aggregate = self._primary_aggregate()
+        aggregate = self.primary_aggregate()
         return aggregate.f2_median if aggregate is not None else 0.0
 
     @property
     def f3_median(self) -> float | None:
-        aggregate = self._primary_aggregate()
+        aggregate = self.primary_aggregate()
         return aggregate.f3_median if aggregate is not None else None
 
     @property
@@ -316,7 +316,7 @@ class FormantResult:
 
     def to_dict(self) -> dict:
         result = {"available_modes": self.available_modes}
-        aggregate = self._primary_aggregate()
+        aggregate = self.primary_aggregate()
         if aggregate is not None:
             result.update({
                 "f1_median": aggregate.f1_median,
@@ -325,7 +325,6 @@ class FormantResult:
             })
         if self.whole_recording is not None:
             result["num_voiced_frames"] = self.whole_recording.num_voiced_frames
-        if self.whole_recording is not None:
             result["whole_recording"] = self.whole_recording.to_dict()
         if self.per_vowel is not None:
             result["per_vowel"] = self.per_vowel.to_dict()

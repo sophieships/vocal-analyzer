@@ -311,3 +311,68 @@ def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key
     assert restored.per_vowel.aggregate.f1_median == 515.0
     assert restored.per_vowel.aggregate.f2_median == 1720.0
     assert restored.per_vowel.aggregate.f3_median is None
+
+
+def test_formant_result_primary_aggregate_prefers_whole_recording() -> None:
+    result = FormantResult(
+        whole_recording=WholeRecordingFormantAnalysis(
+            f1_median=550.0,
+            f2_median=1650.0,
+            f3_median=2800.0,
+            num_voiced_frames=100,
+        ),
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=570.0,
+                f2_median=1725.0,
+                f3_median=2820.0,
+            ),
+        ),
+    )
+
+    aggregate = result.primary_aggregate()
+
+    assert aggregate is not None
+    assert aggregate.f1_median == 550.0
+    assert aggregate.f2_median == 1650.0
+    assert aggregate.f3_median == 2800.0
+
+
+def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:
+    result = FormantResult(
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=510.0,
+                f2_median=1680.0,
+                f3_median=None,
+            ),
+        ),
+    )
+
+    aggregate = result.primary_aggregate()
+
+    assert aggregate is not None
+    assert aggregate.f1_median == 510.0
+    assert aggregate.f2_median == 1680.0
+    assert aggregate.f3_median is None
+
+
+def test_formant_result_primary_source_reports_selected_mode() -> None:
+    assert FormantResult().primary_source() == "unavailable"
+    assert FormantResult(
+        whole_recording=WholeRecordingFormantAnalysis(
+            f1_median=550.0,
+            f2_median=1650.0,
+            f3_median=2800.0,
+            num_voiced_frames=100,
+        )
+    ).primary_source() == "whole-recording"
+    assert FormantResult(
+        per_vowel=PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=510.0,
+                f2_median=1680.0,
+                f3_median=None,
+            ),
+        )
+    ).primary_source() == "per-vowel"
