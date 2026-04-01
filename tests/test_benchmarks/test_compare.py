@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -128,7 +129,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
         run_dir / "metadata.json",
         {
             "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
-            "suite": "public_seed",
+            "suite": "public-seed",
             "timestamp": "2026-03-30T23:10:25.817812+00:00",
             "git": {"branch": "feat", "short_sha": "abc123", "dirty": False},
             "environment": {
@@ -151,7 +152,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
     )
     (run_dir / "summary.md").write_text("# summary\n")
 
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
 
     destination = compare.bless_run(run_dir, "public-seed-v1")
 
@@ -189,7 +190,7 @@ def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missin
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -220,7 +221,7 @@ def test_compare_to_baseline_skips_optional_null_metrics(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -434,7 +435,7 @@ def test_bless_run_refuses_overwrite_without_force(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -452,7 +453,7 @@ def test_bless_run_overwrites_with_force(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -469,7 +470,7 @@ def test_compare_to_baseline_raises_on_empty_baseline(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -484,7 +485,7 @@ def test_compare_to_baseline_raises_on_empty_current_run(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -502,7 +503,7 @@ def test_compare_to_baseline_detects_missing_in_current_run(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -529,7 +530,7 @@ def test_compare_to_baseline_handles_new_classification_metric(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -586,7 +587,7 @@ def test_compare_to_baseline_ignores_new_per_vowel_metrics_when_baseline_lacks_t
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -605,7 +606,7 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -636,7 +637,7 @@ def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -673,7 +674,7 @@ def test_compare_to_baseline_fails_when_all_baseline_entries_crash(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -705,7 +706,7 @@ def test_pass_count_deduplicates_by_entry_id(
     monkeypatch,
 ) -> None:
     """One file with multiple failures should count as one failed file, not many."""
-    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
@@ -746,3 +747,55 @@ def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> No
 
     with pytest.raises(ValueError, match="valid string 'suite' field"):
         compare._suite_from_run_dir(run_dir, None)
+
+
+def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", ["public-seed"])
+
+    with pytest.raises(ValueError, match="must contain a JSON object"):
+        compare._suite_from_run_dir(run_dir, None)
+
+
+def test_baseline_dir_rejects_unknown_suite() -> None:
+    with pytest.raises(ValueError, match="Unsupported benchmark suite"):
+        compare.baseline_dir("baseline", "typo-suite")
+
+
+def test_parse_args_leaves_suite_unset_for_bless(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["compare", "bless", "run-dir", "baseline-name"])
+
+    args = compare._parse_args()
+
+    assert args.command == "bless"
+    assert args.suite is None
+
+
+def test_parse_args_leaves_suite_unset_for_against_baseline(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["compare", "against-baseline", "run-dir", "baseline-name"],
+    )
+
+    args = compare._parse_args()
+
+    assert args.command == "against-baseline"
+    assert args.suite is None
+
+
+def test_bless_run_infers_suite_from_metadata_when_omitted(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "sustained-vowel"})
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    destination = compare.bless_run(run_dir, "sustained-vowel-v1")
+
+    assert destination == tmp_path / "sustained-vowel" / "sustained-vowel-v1"

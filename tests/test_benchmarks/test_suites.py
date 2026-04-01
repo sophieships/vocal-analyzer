@@ -75,8 +75,13 @@ def test_load_private_manifest_reads_suite_manifest(monkeypatch, tmp_path: Path)
 
 
 def test_baseline_dir_routes_private_local_to_private_root(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(compare, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
+    monkeypatch.setattr(suites, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
 
     assert compare.baseline_dir("private-v1", "private-local") == (
         tmp_path / "private_local" / "baselines" / "private-v1"
     )
+
+
+def test_baseline_root_rejects_unknown_suite() -> None:
+    with pytest.raises(ValueError, match="Unsupported benchmark suite"):
+        suites.baseline_root("typo-suite")

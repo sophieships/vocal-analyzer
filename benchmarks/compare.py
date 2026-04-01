@@ -10,10 +10,9 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from benchmarks.history import append_history, build_history_record
-from benchmarks.paths import PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
 from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
-from benchmarks.suites import history_suite_name, subset_choices, suite_choices
+from benchmarks.suites import baseline_root, history_suite_name, subset_choices, suite_choices
 from benchmarks.tolerances import METRIC_TOLERANCES
 
 
@@ -111,9 +110,7 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
 
 def baseline_dir(name: str, suite_name: str = "public-seed") -> Path:
     """Return the baseline path for one named suite."""
-    if suite_name == "private-local":
-        return PRIVATE_LOCAL_DIR / "baselines" / name
-    return PUBLIC_BASELINES_DIR / name
+    return baseline_root(suite_name) / name
 
 
 def bless_run(
@@ -500,8 +497,8 @@ def _parse_args() -> argparse.Namespace:
     bless.add_argument(
         "--suite",
         choices=suite_choices(),
-        default="public-seed",
-        help="Benchmark suite that owns the target baseline.",
+        default=None,
+        help="Benchmark suite that owns the target baseline; infer from run metadata when omitted.",
     )
     bless.add_argument(
         "--force", action="store_true", help="Allow overwriting an existing baseline."
@@ -513,8 +510,8 @@ def _parse_args() -> argparse.Namespace:
     compare.add_argument(
         "--suite",
         choices=suite_choices(),
-        default="public-seed",
-        help="Benchmark suite that owns the target baseline.",
+        default=None,
+        help="Benchmark suite that owns the target baseline; infer from run metadata when omitted.",
     )
 
     return parser.parse_args()

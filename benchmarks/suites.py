@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
@@ -34,11 +36,13 @@ def history_suite_name(suite_name: str, subset: str) -> str:
     return suite_name if subset == "all" else f"{suite_name}:{subset}"
 
 
-def baseline_root(suite_name: str):
+def baseline_root(suite_name: str) -> Path:
     """Return the committed or local-only baseline root for one suite."""
+    if suite_name in {"public-seed", "sustained-vowel"}:
+        return PUBLIC_BASELINES_DIR
     if suite_name == "private-local":
         return PRIVATE_LOCAL_DIR / "baselines"
-    return PUBLIC_BASELINES_DIR
+    raise ValueError(f"Unsupported benchmark suite: {suite_name}")
 
 
 def get_suite_manifest(suite_name: str) -> SuiteManifest:
