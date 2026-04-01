@@ -4,6 +4,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Literal, TypeAlias
+
+VowelClassName: TypeAlias = Literal[
+    "close-front",
+    "mid-front",
+    "open",
+    "mid-back",
+    "close-back",
+    "mid-central",
+]
+
+
+def _deserialize_optional_f3(value: float | None) -> float | None:
+    """Normalize legacy per-vowel F3 sentinels to an explicit missing value."""
+    if value in (None, 0.0):
+        return None
+    return value
 
 
 @dataclass
@@ -15,9 +32,9 @@ class VowelSegment:
     duration: float
     f1: float
     f2: float
-    f3: float
+    f3: float | None
     stability_score: float  # 0.0-1.0, how stable formants were in this segment
-    vowel_class: str  # e.g. "close-front", "open", "mid-central"
+    vowel_class: VowelClassName
 
     def to_dict(self) -> dict:
         return {
@@ -39,7 +56,7 @@ class VowelSegment:
             duration=data["duration"],
             f1=data["f1"],
             f2=data["f2"],
-            f3=data["f3"],
+            f3=_deserialize_optional_f3(data.get("f3")),
             stability_score=data["stability_score"],
             vowel_class=data["vowel_class"],
         )
@@ -49,11 +66,11 @@ class VowelSegment:
 class VowelClassSummary:
     """Aggregated formant statistics for a vowel class."""
 
-    vowel_class: str
+    vowel_class: VowelClassName
     count: int
     f1_median: float
     f2_median: float
-    f3_median: float
+    f3_median: float | None
     f1_std: float
     f2_std: float
     classification: str  # "masculine", "androgynous", or "feminine" based on F2
@@ -77,7 +94,7 @@ class VowelClassSummary:
             count=data["count"],
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
-            f3_median=data["f3_median"],
+            f3_median=_deserialize_optional_f3(data.get("f3_median")),
             f1_std=data["f1_std"],
             f2_std=data["f2_std"],
             classification=data["classification"],
@@ -95,7 +112,7 @@ class FormantAggregate:
 
     f1_median: float
     f2_median: float
-    f3_median: float
+    f3_median: float | None
 
     def to_dict(self) -> dict:
         return {
@@ -109,7 +126,7 @@ class FormantAggregate:
         return cls(
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
-            f3_median=data["f3_median"],
+            f3_median=_deserialize_optional_f3(data.get("f3_median")),
         )
 
 
@@ -272,9 +289,9 @@ class FormantResult:
         return aggregate.f2_median if aggregate is not None else 0.0
 
     @property
-    def f3_median(self) -> float:
+    def f3_median(self) -> float | None:
         aggregate = self._primary_aggregate()
-        return aggregate.f3_median if aggregate is not None else 0.0
+        return aggregate.f3_median if aggregate is not None else None
 
     @property
     def num_voiced_frames(self) -> int:
@@ -325,7 +342,7 @@ class FormantResult:
             FormantAggregate(
                 f1_median=data["f1_median"],
                 f2_median=data["f2_median"],
-                f3_median=data["f3_median"],
+                f3_median=_deserialize_optional_f3(data.get("f3_median")),
             )
             if has_flat_aggregate
             else None

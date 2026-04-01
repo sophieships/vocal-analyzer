@@ -22,6 +22,7 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 def _make_result(
     pitch_median: float = 170.0,
     f2_median: float = 1600.0,
+    per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     std_dev: float = 30.0,
     label: str | None = None,
@@ -54,7 +55,7 @@ def _make_result(
                 aggregate=FormantAggregate(
                     f1_median=515.0,
                     f2_median=f2_median + 75.0,
-                    f3_median=2825.0,
+                    f3_median=per_vowel_f3,
                 ),
                 vowel_segments=[
                     VowelSegment(
@@ -63,7 +64,7 @@ def _make_result(
                         duration=0.1,
                         f1=515.0,
                         f2=f2_median + 75.0,
-                        f3=2825.0,
+                        f3=per_vowel_f3,
                         stability_score=0.9,
                         vowel_class="open",
                     ),
@@ -74,7 +75,7 @@ def _make_result(
                         count=1,
                         f1_median=515.0,
                         f2_median=f2_median + 75.0,
-                        f3_median=2825.0,
+                        f3_median=per_vowel_f3,
                         f1_std=0.0,
                         f2_std=0.0,
                         classification="androgynous",
@@ -166,6 +167,15 @@ def test_render_markdown_populated_per_vowel_table():
     assert "*1 vowel segment detected, formants weighted by stability and duration.*" in md
 
 
+def test_render_markdown_marks_missing_per_vowel_f3_unavailable():
+    md = _render(include_vowel_summary=True, per_vowel_f3=None)
+
+    assert "- **Aggregate F3:** unavailable" in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | unavailable | Androgynous |" in md
+    assert "- **Aggregate F3:** 0.0 Hz" not in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 0 Hz | Androgynous |" not in md
+
+
 def test_render_comparison_marks_missing_formants_unavailable():
     result_with_formants = _make_result(include_vowel_summary=True)
     result_without_formants = AnalysisResult(
@@ -198,6 +208,22 @@ def test_render_comparison_marks_missing_formants_unavailable():
     assert "N/A" in output
     assert "+1600.0 Hz" not in output
     assert "+2800.0 Hz" not in output
+
+
+def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
+    left = _make_result(include_vowel_summary=True, per_vowel_f3=None)
+    left.formants.whole_recording = None
+    right = _make_result(include_vowel_summary=True, per_vowel_f3=2825.0)
+    right.formants.whole_recording = None
+
+    with console.capture() as capture:
+        render_comparison("left", left, "right", right)
+
+    output = capture.get()
+
+    assert "F3 median" in output
+    assert "unavailable" in output
+    assert "+2825.0 Hz" not in output
 
 
 def test_derive_md_path():

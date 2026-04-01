@@ -17,6 +17,7 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 def _make_result(
     pitch_median: float = 170.0,
     f2_median: float = 1600.0,
+    per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     std_dev: float = 30.0,
     include_whole: bool = True,
@@ -38,7 +39,7 @@ def _make_result(
             aggregate=FormantAggregate(
                 f1_median=520.0,
                 f2_median=f2_median + 50.0,
-                f3_median=2825.0,
+                f3_median=per_vowel_f3,
             ),
             vowel_summaries=[
                 VowelClassSummary(
@@ -46,7 +47,7 @@ def _make_result(
                     count=1,
                     f1_median=520.0,
                     f2_median=f2_median + 50.0,
-                    f3_median=2825.0,
+                    f3_median=per_vowel_f3,
                     f1_std=0.0,
                     f2_std=0.0,
                     classification="feminine" if f2_median + 50.0 >= 1700 else "androgynous",
@@ -132,6 +133,17 @@ def test_interpret_uses_per_vowel_guidance_when_whole_recording_is_absent():
 
     f2_insight = next(i for i in insights if "F2" in i.metric_name)
     assert "per-vowel vocal resonance" in f2_insight.explanation
+
+
+def test_interpret_skips_f3_insight_when_per_vowel_f3_is_unavailable():
+    result = _make_result(include_whole=False, include_per_vowel=True, per_vowel_f3=None)
+
+    insights = interpret_result(result)
+    metric_names = [i.metric_name for i in insights]
+
+    assert any("F1" in name for name in metric_names)
+    assert any("F2" in name for name in metric_names)
+    assert all("F3" not in name for name in metric_names)
 
 
 def test_interpret_omits_formant_insights_when_formants_are_unavailable():

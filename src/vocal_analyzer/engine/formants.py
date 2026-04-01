@@ -154,6 +154,7 @@ def extract_per_vowel_formants(
         logger.warning("Per-vowel formant analysis unavailable: %s", exc)
         return None
     if not segments:
+        logger.info("Per-vowel formant analysis found no usable vowel segments.")
         return None
 
     f1_weighted, f2_weighted, f3_weighted = compute_weighted_formants(segments)

@@ -17,7 +17,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     PITCH_VARIABILITY_RANGES,
 )
-from vocal_analyzer.models.results import AnalysisResult, FormantAggregate
+from vocal_analyzer.models.results import AnalysisResult, FormantAggregate, VowelClassName
 
 
 @dataclass
@@ -131,7 +131,7 @@ def _primary_formant_aggregate(
     return result.formants._primary_aggregate(), result.formants._primary_source()
 
 
-def _vowel_class_label(vowel_class: str) -> str:
+def _vowel_class_label(vowel_class: VowelClassName) -> str:
     """Return the user-facing label for a vowel class id."""
     return VOWEL_CLASSES.get(vowel_class, {}).get("label", vowel_class)
 
@@ -173,7 +173,6 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
     if formants is not None:
         f1_class = F1_RANGES.classify(formants.f1_median)
         f2_class = F2_RANGES.classify(formants.f2_median)
-        f3_class = F3_RANGES.classify(formants.f3_median)
 
         f2_explanation = (
             f"Your {formant_source} vocal resonance (F2) is at {formants.f2_median:.0f} Hz. "
@@ -209,17 +208,19 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             suggestion="",  # Covered by the F2 resonance suggestion above
         ))
 
-        insights.append(Insight(
-            metric_name=F3_RANGES.metric_name,
-            value=formants.f3_median,
-            unit=F3_RANGES.unit,
-            classification=f3_class,
-            explanation=(
-                f"F3 is at {formants.f3_median:.0f} Hz. "
-                "This relates to vocal tract shape and individuality."
-            ),
-            suggestion="",  # Less actionable than F1/F2
-        ))
+        if formants.f3_median is not None:
+            f3_class = F3_RANGES.classify(formants.f3_median)
+            insights.append(Insight(
+                metric_name=F3_RANGES.metric_name,
+                value=formants.f3_median,
+                unit=F3_RANGES.unit,
+                classification=f3_class,
+                explanation=(
+                    f"F3 is at {formants.f3_median:.0f} Hz. "
+                    "This relates to vocal tract shape and individuality."
+                ),
+                suggestion="",  # Less actionable than F1/F2
+            ))
 
     # HNR (voice quality)
     hnr_class = HNR_RANGES.classify(result.harmonicity.mean_hnr_db)

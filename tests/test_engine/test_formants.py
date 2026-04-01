@@ -72,3 +72,20 @@ def test_extract_formants_falls_back_when_per_vowel_detection_raises_praat_error
     assert result.whole_recording is not None
     assert result.per_vowel is None
     assert "Per-vowel formant analysis unavailable" in caplog.text
+
+
+def test_extract_formants_logs_when_no_usable_vowel_segments_are_found(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    _, voiced_info = extract_pitch(sine_200hz)
+
+    monkeypatch.setattr(formants_module, "detect_vowel_segments", lambda *_args, **_kwargs: [])
+
+    with caplog.at_level(logging.INFO):
+        result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="per_vowel")
+
+    assert result.whole_recording is None
+    assert result.per_vowel is None
+    assert "Per-vowel formant analysis found no usable vowel segments." in caplog.text

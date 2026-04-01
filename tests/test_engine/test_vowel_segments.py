@@ -1,7 +1,10 @@
 """Tests for vowel segment detection and classification."""
 
+import logging
+
 import numpy as np
 import parselmouth
+import pytest
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.vowel_segments import (
@@ -140,27 +143,32 @@ def test_weighted_formants_stability_bias():
 
 
 def test_weighted_formants_empty():
-    assert compute_weighted_formants([]) == (0.0, 0.0, 0.0)
+    assert compute_weighted_formants([]) == (0.0, 0.0, None)
 
 
-def test_weighted_formants_zero_stability_falls_back_to_median():
+def test_weighted_formants_zero_stability_falls_back_to_median(
+    caplog: pytest.LogCaptureFixture,
+):
     segments = [
         VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
                       stability_score=0.0, vowel_class="open"),
         VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
                       stability_score=0.0, vowel_class="open"),
     ]
-    f1, f2, f3 = compute_weighted_formants(segments)
+    with caplog.at_level(logging.INFO):
+        f1, f2, f3 = compute_weighted_formants(segments)
+
     assert f1 == 500.0  # median of 400, 600
     assert f2 == 1700.0
     assert f3 == 2900.0
+    assert "falling back to unweighted medians" in caplog.text
 
 
-def test_weighted_formants_with_no_positive_f3_returns_zero_f3():
+def test_weighted_formants_with_no_positive_f3_returns_none_for_f3():
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=0.0,
+        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=None,
                       stability_score=1.0, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=0.0,
+        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=None,
                       stability_score=1.0, vowel_class="open"),
     ]
 
@@ -168,7 +176,7 @@ def test_weighted_formants_with_no_positive_f3_returns_zero_f3():
 
     assert f1 == 500.0
     assert f2 == 1700.0
-    assert f3 == 0.0
+    assert f3 is None
 
 
 # --- Vowel class summary tests ---
