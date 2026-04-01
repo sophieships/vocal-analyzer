@@ -6,9 +6,10 @@ import argparse
 import json
 import shutil
 from collections import defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 
-from benchmarks.history import append_history
+from benchmarks.history import append_history, build_history_record
 from benchmarks.paths import PUBLIC_BASELINES_DIR
 from benchmarks.reporting import write_json
 from benchmarks.run import run_public_suite
@@ -110,8 +111,13 @@ def bless_run(run_dir: Path, baseline_name: str, *, force: bool = False) -> Path
 
 
 def _get_metric(row: dict[str, object], path: str) -> float:
-    value: object = row["result"]
+    value: object = row.get("result")
     for part in path.split("."):
+        if not isinstance(value, Mapping) or part not in value:
+            entry_id = row.get("entry_id", "<unknown-entry>")
+            raise ValueError(
+                f"Metric lookup failed for entry '{entry_id}' at '{path}'"
+            )
         value = value[part]
     return float(value)
 
@@ -134,19 +140,26 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     """Compare one run bundle against a blessed baseline."""
     baseline = baseline_dir(baseline_name)
     current_rows = _read_json(run_dir / "results.json")
+    run_failures_path = run_dir / "failures.json"
+    run_failures = _read_json(run_failures_path) if run_failures_path.exists() else []
     baseline_rows = _read_json(baseline / "results.json")
     if not baseline_rows:
         raise ValueError(
             f"Baseline '{baseline_name}' has no result rows — "
             f"cannot compare against an empty baseline."
         )
-    if not current_rows:
+    if not current_rows and not run_failures:
         raise ValueError(
             f"Run directory '{run_dir}' has no result rows — "
             f"cannot compare an empty run."
         )
 
     baseline_index = {row["entry_id"]: row for row in baseline_rows}
+    run_failure_index = {
+        failure["entry_id"]: failure
+        for failure in run_failures
+        if isinstance(failure, dict) and "entry_id" in failure
+    }
     failures: list[dict[str, object]] = []
     warnings: list[dict[str, object]] = []
 
@@ -215,9 +228,20 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     current_entry_ids = {row["entry_id"] for row in current_rows}
     for baseline_row in baseline_rows:
         if baseline_row["entry_id"] not in current_entry_ids:
-            warnings.append(
-                {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
-            )
+            run_failure = run_failure_index.get(baseline_row["entry_id"])
+            if run_failure is not None:
+                warnings.append(
+                    {
+                        "entry_id": baseline_row["entry_id"],
+                        "kind": "run_failure",
+                        "error_type": run_failure.get("error_type", "Error"),
+                        "error": run_failure.get("error", "<no-message>"),
+                    }
+                )
+            else:
+                warnings.append(
+                    {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
+                )
 
     relation_findings = relation_checks(current_rows)
     failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
@@ -225,7 +249,7 @@ def compare_to_baseline(run_dir: Path, baseline_name: str) -> dict[str, object]:
     return {
         "baseline_name": baseline_name,
         "run_dir": str(run_dir),
-        "total_files": len(current_rows),
+        "total_files": len(current_rows) + len(run_failure_index),
         "failures": failures,
         "warnings": warnings,
         "passed": not failures,
@@ -393,24 +417,20 @@ def main() -> None:
         write_path.write_text(json.dumps(result, indent=2) + "\n")
         metadata = _read_json(Path(args.run_dir) / "metadata.json")
         append_history(
-            {
-                "mode": "compare",
-                "timestamp": metadata["timestamp"],
-                "suite": metadata["suite"],
-                "baseline_version": result["baseline_name"],
-                "branch": metadata["git"]["branch"],
-                "short_sha": metadata["git"]["short_sha"],
-                "dirty": metadata["git"]["dirty"],
-                "machine": metadata["environment"]["machine"],
-                "python_version": metadata["environment"]["python_version"],
-                "parselmouth_version": metadata["environment"]["parselmouth_version"],
-                "pass_count": result["total_files"] - len(
+            build_history_record(
+                mode="compare",
+                timestamp=metadata["timestamp"],
+                suite=metadata["suite"],
+                baseline_version=result["baseline_name"],
+                git=metadata["git"],
+                environment=metadata["environment"],
+                pass_count=result["total_files"] - len(
                     {f["entry_id"] for f in result["failures"] if "entry_id" in f}
                 ),
-                "warn_count": result["summary"]["warning_count"],
-                "fail_count": result["summary"]["failure_count"],
-                "artifact_dir": str(Path(args.run_dir)),
-            }
+                warn_count=result["summary"]["warning_count"],
+                fail_count=result["summary"]["failure_count"],
+                artifact_dir=str(Path(args.run_dir)),
+            )
         )
         print(json.dumps(result, indent=2))
         return

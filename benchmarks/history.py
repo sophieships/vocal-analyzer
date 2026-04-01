@@ -4,8 +4,42 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Mapping
 
+from benchmarks.models import HistoryRecord
 from benchmarks.paths import HISTORY_FILE, ensure_layout
+
+
+def build_history_record(
+    *,
+    mode: str,
+    timestamp: str,
+    suite: str,
+    baseline_version: str,
+    git: Mapping[str, object],
+    environment: Mapping[str, object],
+    pass_count: int,
+    warn_count: int,
+    fail_count: int,
+    artifact_dir: str,
+) -> HistoryRecord:
+    """Build one normalized history record payload."""
+    return {
+        "mode": mode,
+        "timestamp": timestamp,
+        "suite": suite,
+        "baseline_version": baseline_version,
+        "branch": git.get("branch", "unknown"),
+        "short_sha": git.get("short_sha", "unknown"),
+        "dirty": git.get("dirty", False),
+        "machine": environment.get("machine", "unknown"),
+        "python_version": environment.get("python_version", "unknown"),
+        "parselmouth_version": environment.get("parselmouth_version", "unknown"),
+        "pass_count": pass_count,
+        "warn_count": warn_count,
+        "fail_count": fail_count,
+        "artifact_dir": artifact_dir,
+    }
 
 
 def append_history(record: dict[str, object]) -> None:
@@ -19,7 +53,17 @@ def read_history() -> list[dict[str, object]]:
     """Read the local run history, newest last."""
     if not HISTORY_FILE.exists():
         return []
-    return [json.loads(line) for line in HISTORY_FILE.read_text().splitlines() if line.strip()]
+    rows: list[dict[str, object]] = []
+    for line in HISTORY_FILE.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            rows.append(payload)
+    return rows
 
 
 def render_history(limit: int = 10) -> str:
@@ -30,12 +74,20 @@ def render_history(limit: int = 10) -> str:
 
     lines = ["Recent benchmark runs:", ""]
     for row in reversed(rows):
-        mode = row.get("mode", "run")
+        mode = str(row.get("mode", "run"))
+        timestamp = str(row.get("timestamp", "<unknown-timestamp>"))
+        branch = str(row.get("branch", "unknown"))
+        short_sha = str(row.get("short_sha", "unknown"))
+        suite = str(row.get("suite", "unknown"))
+        pass_count = row.get("pass_count", "?")
+        warn_count = row.get("warn_count", "?")
+        fail_count = row.get("fail_count", "?")
+        artifact_dir = str(row.get("artifact_dir", "<unknown-artifact-dir>"))
         lines.append(
-            f"- {row['timestamp']} | {row['branch']}@{row['short_sha']} | "
-            f"{row['suite']} [{mode}] | pass={row['pass_count']} "
-            f"warn={row['warn_count']} fail={row['fail_count']} | "
-            f"{row['artifact_dir']}"
+            f"- {timestamp} | {branch}@{short_sha} | "
+            f"{suite} [{mode}] | pass={pass_count} "
+            f"warn={warn_count} fail={fail_count} | "
+            f"{artifact_dir}"
         )
     return "\n".join(lines)
 

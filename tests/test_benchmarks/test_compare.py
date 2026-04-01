@@ -555,6 +555,50 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
     assert missing[0]["metric"] == "formants.f2_median"
 
 
+def test_get_metric_includes_entry_id_and_path_context() -> None:
+    row = _row("entry-1")
+    del row["result"]["formants"]["f2_median"]
+
+    with pytest.raises(ValueError, match="entry-1"):
+        compare._get_metric(row, "formants.f2_median")
+
+
+def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "PUBLIC_BASELINES_DIR", tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",))
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [])
+    _write_json(
+        tmp_path / "run" / "failures.json",
+        [
+            {
+                "entry_id": "entry-1",
+                "error_type": "ValueError",
+                "error": "bad audio",
+            }
+        ],
+    )
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is True
+    assert result["warnings"] == [
+        {
+            "entry_id": "entry-1",
+            "kind": "run_failure",
+            "error_type": "ValueError",
+            "error": "bad audio",
+        }
+    ]
+
+
 def test_pass_count_deduplicates_by_entry_id(
     tmp_path: Path,
     monkeypatch,
