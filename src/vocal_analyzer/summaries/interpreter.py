@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     F1_RANGES,
     F2_RANGES,
@@ -126,7 +127,8 @@ def _variability_suggestion(classification: str, std_dev: float) -> str:
 def _primary_formant_aggregate(
     result: AnalysisResult,
 ) -> tuple[FormantAggregate | None, str]:
-    """Return the aggregate we should use for legacy resonance guidance."""
+    """Return the aggregate we should use for resonance guidance."""
+    # Keep this priority order in sync with FormantResult._primary_aggregate.
     if result.formants.whole_recording is not None:
         return (
             FormantAggregate(
@@ -139,6 +141,11 @@ def _primary_formant_aggregate(
     if result.formants.per_vowel is not None:
         return result.formants.per_vowel.aggregate, "per-vowel"
     return None, "unavailable"
+
+
+def _vowel_class_label(vowel_class: str) -> str:
+    """Return the user-facing label for a vowel class id."""
+    return VOWEL_CLASSES.get(vowel_class, {}).get("label", vowel_class)
 
 
 def interpret_result(result: AnalysisResult) -> list[Insight]:
@@ -321,12 +328,13 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         ]
         if mixed:
             vowel_notes = ", ".join(
-                f"{s.vowel_class} ({s.classification})" for s in mixed
+                f"{_vowel_class_label(s.vowel_class)} ({s.classification})" for s in mixed
             )
             parts.append(f" Some vowel classes read differently: {vowel_notes}.")
     elif result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
         n_classes = len(result.formants.vowel_summaries)
+        f2_class = F2_RANGES.classify(formants.f2_median)
         parts.append(
             f"\n\nFormant values are based on {n_segs} detected vowel "
             f"segment{'s' if n_segs != 1 else ''} across {n_classes} vowel "
@@ -339,7 +347,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         ]
         if mixed:
             vowel_notes = ", ".join(
-                f"{s.vowel_class} ({s.classification})" for s in mixed
+                f"{_vowel_class_label(s.vowel_class)} ({s.classification})" for s in mixed
             )
             parts.append(
                 f" Note: some vowel classes read differently — {vowel_notes}."
