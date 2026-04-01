@@ -171,7 +171,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         vowel_table.add_column("F2 Range", width=14, justify="center")
 
         for vs in result.formants.vowel_summaries:
-            label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
             color = COLORS.get(vs.classification, "white")
             classification = (
                 Text(vs.classification.capitalize(), style=f"bold {color}")
@@ -180,7 +180,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
             )
 
             vowel_table.add_row(
-                label,
+                vowel_label,
                 str(vs.count),
                 f"{vs.f1_median:.0f} Hz",
                 f"{vs.f2_median:.0f} Hz",
@@ -193,7 +193,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         n_segs = len(result.formants.vowel_segments)
         console.print(
             f"  [dim]{n_segs} vowel segment{'s' if n_segs != 1 else ''} detected, "
-            "formants weighted by stability score[/dim]",
+            "formants weighted by stability and duration[/dim]",
         )
         console.print()
 
@@ -408,11 +408,11 @@ def render_markdown(
             "|-------------|------:|---:|---:|---:|:--------:|",
         ]
         for vs in result.formants.vowel_summaries:
-            label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
             f3_str = f"{vs.f3_median:.0f} Hz" if vs.f3_median > 0 else "—"
             cls_str = vs.classification.capitalize() if vs.classification else "—"
             lines.append(
-                f"| {label} | {vs.count} "
+                f"| {vowel_label} | {vs.count} "
                 f"| {vs.f1_median:.0f} Hz | {vs.f2_median:.0f} Hz "
                 f"| {f3_str} | {cls_str} |"
             )
@@ -420,7 +420,7 @@ def render_markdown(
         lines.append("")
         lines.append(
             f"*{n_segs} vowel segment{'s' if n_segs != 1 else ''} detected, "
-            "formants weighted by stability score.*"
+            "formants weighted by stability and duration.*"
         )
 
     lines += [
