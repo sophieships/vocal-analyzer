@@ -11,6 +11,7 @@ import html
 import math
 from datetime import datetime
 
+from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     F2_RANGES,
@@ -26,6 +27,15 @@ HTML_COLORS = {
     "masculine": "#4A90D9",
     "androgynous": "#E6C04A",
     "feminine": "#D94A8C",
+}
+
+VOWEL_DOT_COLORS: dict[str, str] = {
+    "close-front": "#7ECFB0",
+    "mid-front": "#E6C04A",
+    "open": "#E8845C",
+    "mid-back": "#4A90D9",
+    "close-back": "#9B72CF",
+    "mid-central": "#D94A8C",
 }
 
 BG_DARK = "#0F1117"
@@ -198,6 +208,20 @@ p, li {{ color: var(--text); }}
   vertical-align: middle;
 }}
 
+/* Radar + vowel side by side */
+.viz-row {{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+  margin: 1.2rem 0;
+}}
+@media (max-width: 800px) {{
+  .viz-row {{ grid-template-columns: 1fr; }}
+}}
+
+/* Vowel bars */
+.vowel-bars-wrap {{ position: relative; }}
+
 /* Tables */
 table {{
   width: 100%;
@@ -272,7 +296,7 @@ dd {{
   from {{ opacity:0; transform:translateY(12px); }}
   to {{ opacity:1; transform:translateY(0); }}
 }}
-.card, .gauge-card {{
+.card, .gauge-card, .viz-row > div {{
   animation: fadeUp 0.5s ease both;
 }}
 .gauge-card:nth-child(2) {{ animation-delay: 0.08s; }}
@@ -432,6 +456,315 @@ def _svg_spectrum_bar(
     )
 
 
+def _svg_radar(
+    metrics: list[tuple[str, float, MetricRanges]],
+    size: int = 340,
+) -> str:
+    """Radar / spider chart with all metrics normalised to 0-1."""
+    cx, cy = size / 2, size / 2
+    r_max = size / 2 - 40
+    n = len(metrics)
+    if n == 0:
+        return ""
+
+    angle_step = 2 * math.pi / n
+
+    def _point(idx: int, radius: float) -> tuple[float, float]:
+        angle = -math.pi / 2 + idx * angle_step
+        return cx + radius * math.cos(angle), cy + radius * math.sin(angle)
+
+    # Grid rings
+    grid_lines = []
+    for frac in (0.25, 0.5, 0.75, 1.0):
+        ring_r = frac * r_max
+        pts = " ".join(
+            f"{_point(i, ring_r)[0]:.1f},{_point(i, ring_r)[1]:.1f}"
+            for i in range(n)
+        )
+        grid_lines.append(
+            f'<polygon points="{pts}" fill="none" '
+            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+        )
+    for i in range(n):
+        x, y = _point(i, r_max)
+        grid_lines.append(
+            f'<line x1="{cx:.1f}" y1="{cy:.1f}" '
+            f'x2="{x:.1f}" y2="{y:.1f}" '
+            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+        )
+
+    # Androgynous zone fill
+    andro_pts = " ".join(
+        f"{_point(i, 0.5 * r_max)[0]:.1f},"
+        f"{_point(i, 0.5 * r_max)[1]:.1f}"
+        for i in range(n)
+    )
+    grid_lines.append(
+        f'<polygon points="{andro_pts}" '
+        f'fill="{HTML_COLORS["androgynous"]}" opacity="0.04"/>'
+    )
+
+    # Data polygon
+    data_pts = []
+    for i, (_, val, rng) in enumerate(metrics):
+        pos = rng.position(val)
+        px, py = _point(i, pos * r_max)
+        data_pts.append(f"{px:.1f},{py:.1f}")
+    data_polygon = (
+        f'<polygon points="{" ".join(data_pts)}" '
+        f'fill="{HTML_COLORS["androgynous"]}" fill-opacity="0.12" '
+        f'stroke="{HTML_COLORS["androgynous"]}" stroke-width="1.5"/>'
+    )
+
+    # Data dots and labels
+    dots = []
+    labels = []
+    for i, (name, val, rng) in enumerate(metrics):
+        pos = rng.position(val)
+        px, py = _point(i, pos * r_max)
+        cls = rng.classify(val)
+        color = HTML_COLORS[cls]
+        dots.append(
+            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" '
+            f'fill="{color}" stroke="{BG_DARK}" stroke-width="1.5">'
+            f"<title>{_esc(name)}: {val:.1f} {rng.unit} "
+            f"({cls})</title></circle>"
+        )
+        lx, ly = _point(i, r_max + 18)
+        anchor = "middle"
+        if lx < cx - 10:
+            anchor = "end"
+        elif lx > cx + 10:
+            anchor = "start"
+        short_name = name.split("(")[0].strip() if "(" in name else name
+        if len(short_name) > 14:
+            short_name = short_name[:12] + ".."
+        labels.append(
+            f'<text x="{lx:.1f}" y="{ly:.1f}" '
+            f'text-anchor="{anchor}" font-size="10" '
+            f'fill="{TEXT_SECONDARY}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{_esc(short_name)}</text>"
+        )
+
+    return (
+        f'<svg viewBox="0 0 {size} {size}" width="100%" '
+        f'style="max-width:{size}px" '
+        f'aria-label="Voice profile radar chart">\n'
+        + "\n".join(grid_lines) + "\n" + data_polygon + "\n"
+        + "\n".join(dots) + "\n"
+        + "\n".join(labels) + "\n</svg>"
+    )
+
+
+def _svg_vowel_space(
+    result: AnalysisResult,
+    size: int = 400,
+) -> str:
+    """F1 x F2 scatter chart (traditional vowel trapezoid orientation)."""
+    segments = result.formants.vowel_segments
+    if not segments:
+        return ""
+
+    f2_min, f2_max = 800, 2800
+    f1_min, f1_max = 200, 900
+    pad = 45
+
+    def _map(f1: float, f2: float) -> tuple[float, float]:
+        x = pad + (f2_max - f2) / (f2_max - f2_min) * (size - 2 * pad)
+        y = pad + (f1 - f1_min) / (f1_max - f1_min) * (size - 2 * pad)
+        return x, y
+
+    grid = []
+    for f2_tick in range(1000, 2800, 400):
+        x, _ = _map(0, f2_tick)
+        grid.append(
+            f'<line x1="{x:.0f}" y1="{pad}" '
+            f'x2="{x:.0f}" y2="{size - pad}" '
+            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+        )
+        grid.append(
+            f'<text x="{x:.0f}" y="{size - pad + 14}" '
+            f'text-anchor="middle" font-size="9" '
+            f'fill="{TEXT_DIM}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{f2_tick}</text>"
+        )
+    for f1_tick in range(300, 900, 200):
+        _, y = _map(f1_tick, 0)
+        grid.append(
+            f'<line x1="{pad}" y1="{y:.0f}" '
+            f'x2="{size - pad}" y2="{y:.0f}" '
+            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+        )
+        grid.append(
+            f'<text x="{pad - 6}" y="{y + 3:.0f}" '
+            f'text-anchor="end" font-size="9" '
+            f'fill="{TEXT_DIM}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{f1_tick}</text>"
+        )
+
+    # Axis labels
+    grid.append(
+        f'<text x="{size / 2}" y="{size - 4}" '
+        f'text-anchor="middle" font-size="10" '
+        f'fill="{TEXT_SECONDARY}" '
+        f'font-family="Menlo,Consolas,monospace">'
+        f"F2 (Hz) \u2190 front &emsp; back \u2192</text>"
+    )
+    grid.append(
+        f'<text x="10" y="{size / 2}" text-anchor="middle" '
+        f'font-size="10" fill="{TEXT_SECONDARY}" '
+        f'font-family="Menlo,Consolas,monospace" '
+        f'transform="rotate(-90 10 {size / 2})">'
+        f"F1 (Hz) \u2191 close &emsp; open \u2193</text>"
+    )
+
+    # Reference centers
+    ref_marks = []
+    for vc_name, vc_data in VOWEL_CLASSES.items():
+        f1c = float(vc_data["f1_center"])
+        f2c = float(vc_data["f2_center"])
+        rx, ry = _map(f1c, f2c)
+        color = VOWEL_DOT_COLORS.get(vc_name, TEXT_DIM)
+        short_label = str(vc_data.get("label", vc_name))
+        short_label = short_label.split("(")[0].strip()
+        ref_marks.append(
+            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="12" '
+            f'fill="{color}" opacity="0.12"/>'
+        )
+        ref_marks.append(
+            f'<text x="{rx:.1f}" y="{ry - 14:.1f}" '
+            f'text-anchor="middle" font-size="8" '
+            f'fill="{color}" opacity="0.6" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{_esc(short_label)}</text>"
+        )
+
+    dots = []
+    for seg in segments:
+        sx, sy = _map(seg.f1, seg.f2)
+        color = VOWEL_DOT_COLORS.get(seg.vowel_class, TEXT_DIM)
+        dot_r = 2.5 + seg.stability_score * 2.5
+        dots.append(
+            f'<circle cx="{sx:.1f}" cy="{sy:.1f}" '
+            f'r="{dot_r:.1f}" fill="{color}" opacity="0.65">'
+            f"<title>{seg.vowel_class}: "
+            f"F1={seg.f1:.0f} F2={seg.f2:.0f} "
+            f"(stability={seg.stability_score:.2f})"
+            f"</title></circle>"
+        )
+
+    return (
+        f'<svg viewBox="0 0 {size} {size}" width="100%" '
+        f'style="max-width:{size}px" '
+        f'aria-label="Vowel space scatter chart">\n'
+        + "\n".join(grid) + "\n"
+        + "\n".join(ref_marks) + "\n"
+        + "\n".join(dots) + "\n</svg>"
+    )
+
+
+def _svg_vowel_bars(
+    result: AnalysisResult,
+    width: int = 500,
+    height: int = 220,
+) -> str:
+    """Per-vowel F2 grouped bar chart with gender zone bands."""
+    summaries = result.formants.vowel_summaries
+    if not summaries:
+        return ""
+
+    pad_l, pad_r, pad_t, pad_b = 50, 20, 20, 40
+    chart_w = width - pad_l - pad_r
+    chart_h = height - pad_t - pad_b
+
+    f2_lo, f2_hi = 800, 2400
+    f2_span = f2_hi - f2_lo
+
+    def _y(f2: float) -> float:
+        return pad_t + chart_h - (f2 - f2_lo) / f2_span * chart_h
+
+    zones_svg = []
+    for zone, color in [
+        (F2_RANGES.masculine, HTML_COLORS["masculine"]),
+        (F2_RANGES.androgynous, HTML_COLORS["androgynous"]),
+        (F2_RANGES.feminine, HTML_COLORS["feminine"]),
+    ]:
+        y_top = _y(min(zone.high, f2_hi))
+        y_bot = _y(max(zone.low, f2_lo))
+        if y_bot > y_top:
+            zones_svg.append(
+                f'<rect x="{pad_l}" y="{y_top:.1f}" '
+                f'width="{chart_w}" height="{y_bot - y_top:.1f}" '
+                f'fill="{color}" opacity="0.07"/>'
+            )
+
+    y_ticks = []
+    for tick in range(1000, 2400, 400):
+        y = _y(tick)
+        y_ticks.append(
+            f'<line x1="{pad_l}" y1="{y:.1f}" '
+            f'x2="{pad_l + chart_w}" y2="{y:.1f}" '
+            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+        )
+        y_ticks.append(
+            f'<text x="{pad_l - 6}" y="{y + 3:.1f}" '
+            f'text-anchor="end" font-size="9" '
+            f'fill="{TEXT_DIM}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{tick}</text>"
+        )
+
+    n = len(summaries)
+    bar_group_w = chart_w / max(n, 1)
+    bar_w = min(bar_group_w * 0.6, 50)
+    bars = []
+    for i, vs in enumerate(summaries):
+        bx = pad_l + i * bar_group_w + (bar_group_w - bar_w) / 2
+        bar_top = _y(vs.f2_median)
+        bar_bot = _y(f2_lo)
+        cls_color = HTML_COLORS.get(vs.classification, TEXT_DIM)
+        bars.append(
+            f'<rect x="{bx:.1f}" y="{bar_top:.1f}" '
+            f'width="{bar_w:.1f}" '
+            f'height="{bar_bot - bar_top:.1f}" '
+            f'rx="3" fill="{cls_color}" opacity="0.7">'
+            f"<title>{vs.vowel_class}: "
+            f"F2={vs.f2_median:.0f} Hz "
+            f"({vs.classification})</title></rect>"
+        )
+        bars.append(
+            f'<text x="{bx + bar_w / 2:.1f}" '
+            f'y="{bar_top - 5:.1f}" text-anchor="middle" '
+            f'font-size="9" fill="{cls_color}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{vs.f2_median:.0f}</text>"
+        )
+        label = VOWEL_CLASSES.get(
+            vs.vowel_class, {}
+        ).get("label", vs.vowel_class)
+        short = label.split("(")[0].strip() if "(" in label else label
+        bars.append(
+            f'<text x="{bx + bar_w / 2:.1f}" '
+            f'y="{height - pad_b + 14:.1f}" '
+            f'text-anchor="middle" font-size="8" '
+            f'fill="{TEXT_SECONDARY}" '
+            f'font-family="Menlo,Consolas,monospace">'
+            f"{_esc(short)}</text>"
+        )
+
+    return (
+        f'<svg viewBox="0 0 {width} {height}" width="100%" '
+        f'style="max-width:{width}px" '
+        f'aria-label="Per-vowel F2 bar chart">\n'
+        + "\n".join(zones_svg) + "\n"
+        + "\n".join(y_ticks) + "\n"
+        + "\n".join(bars) + "\n</svg>"
+    )
+
+
 # ── Section builders ────────────────────────────────────────────────────
 
 def _html_head(title: str) -> str:
@@ -532,6 +865,94 @@ def _html_spectrum(insights: list[Insight]) -> str:
     )
 
 
+def _html_radar(insights: list[Insight]) -> str:
+    metrics = []
+    for insight in insights:
+        for rng in ALL_RANGES:
+            if rng.metric_name == insight.metric_name:
+                metrics.append((insight.metric_name, insight.value, rng))
+                break
+    if not metrics:
+        return ""
+    return (
+        '<div class="card">\n<h3>Voice Profile</h3>\n'
+        + _svg_radar(metrics)
+        + "\n</div>\n"
+    )
+
+
+def _html_vowel_space(result: AnalysisResult) -> str:
+    if not result.formants.vowel_segments:
+        return ""
+    svg = _svg_vowel_space(result)
+    legend_items = []
+    for vc_name, vc_data in VOWEL_CLASSES.items():
+        color = VOWEL_DOT_COLORS.get(vc_name, TEXT_DIM)
+        label = str(vc_data.get("label", vc_name))
+        legend_items.append(
+            f'<span><span class="legend-dot" '
+            f'style="background:{color}"></span>'
+            f"{_esc(label)}</span>"
+        )
+    return (
+        '<div class="card">\n'
+        '<h3>Vowel Space (F1 \u00d7 F2)</h3>\n'
+        + svg
+        + '\n<div class="legend">'
+        + " ".join(legend_items) + "</div>\n</div>\n"
+    )
+
+
+def _html_vowel_bars(result: AnalysisResult) -> str:
+    if not result.formants.vowel_summaries:
+        return ""
+    return (
+        '<h2>Per-Vowel Resonance</h2>\n'
+        '<div class="card vowel-bars-wrap">\n'
+        + _svg_vowel_bars(result)
+        + "\n</div>\n"
+    )
+
+
+def _html_vowel_table(result: AnalysisResult) -> str:
+    """Tabular vowel class breakdown."""
+    summaries = result.formants.vowel_summaries
+    if not summaries:
+        return ""
+    rows = []
+    for vs in summaries:
+        label = VOWEL_CLASSES.get(
+            vs.vowel_class, {}
+        ).get("label", vs.vowel_class)
+        f3_str = (
+            f"{vs.f3_median:.0f} Hz"
+            if vs.f3_median is not None else "n/a"
+        )
+        cls_color = HTML_COLORS.get(vs.classification, TEXT_DIM)
+        rows.append(
+            f"<tr><td>{_esc(str(label))}</td>"
+            f'<td class="num">{vs.count}</td>'
+            f'<td class="num">{vs.f1_median:.0f} Hz</td>'
+            f'<td class="num">{vs.f2_median:.0f} Hz</td>'
+            f'<td class="num">{f3_str}</td>'
+            f"<td style=\"color:{cls_color}\">"
+            f"{vs.classification.capitalize()}</td></tr>"
+        )
+    n_segs = len(result.formants.vowel_segments)
+    return (
+        '<div class="card card-alt">\n<table>\n'
+        "<thead><tr><th>Vowel Class</th><th>Count</th>"
+        "<th>F1</th><th>F2</th><th>F3</th>"
+        "<th>F2 Range</th></tr></thead>\n"
+        "<tbody>\n" + "\n".join(rows) + "\n</tbody>\n</table>\n"
+        f'<p style="font-size:0.78rem;color:{TEXT_DIM};'
+        f'margin-top:0.5rem">'
+        f"{n_segs} vowel segment{'s' if n_segs != 1 else ''} "
+        f"detected, formants weighted by stability and duration."
+        f"</p>\n</div>\n"
+    )
+
+
 def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
 
@@ -623,11 +1044,30 @@ def render_html(
     if label:
         page_title += f" {label}"
 
+    has_vowel_data = bool(result.formants.vowel_segments)
+
     sections = [
         _html_head(page_title),
         _html_header(result, label),
         _html_gauges(insights),
         _html_spectrum(insights),
+    ]
+
+    # Radar + vowel space side by side, or radar alone
+    radar = _html_radar(insights)
+    vowel_space = _html_vowel_space(result) if has_vowel_data else ""
+    if radar and vowel_space:
+        sections.append(
+            f'<div class="viz-row">\n{radar}\n{vowel_space}\n</div>\n'
+        )
+    elif radar:
+        sections.append(radar)
+
+    if has_vowel_data:
+        sections.append(_html_vowel_bars(result))
+        sections.append(_html_vowel_table(result))
+
+    sections += [
         _html_detailed(result),
         _html_insights(insights, summary),
         _html_footer(),

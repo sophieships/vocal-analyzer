@@ -5,10 +5,13 @@ from pathlib import Path
 from vocal_analyzer.cli.analyze_cmd import _derive_html_path
 from vocal_analyzer.cli.html_report import (
     _svg_gauge,
+    _svg_radar,
     _svg_spectrum_bar,
+    _svg_vowel_bars,
+    _svg_vowel_space,
     render_html,
 )
-from vocal_analyzer.models.ranges import PITCH_RANGES
+from vocal_analyzer.models.ranges import F2_RANGES, HNR_RANGES, PITCH_RANGES
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -194,6 +197,77 @@ def test_svg_gauge_contains_arcs():
 def test_svg_gauge_shows_classification():
     svg = _svg_gauge(200.0, PITCH_RANGES, "Pitch", "Hz")
     assert "Feminine" in svg
+
+
+def test_html_contains_radar_chart():
+    html = _render()
+    assert "Voice Profile" in html
+    assert "radar chart" in html.lower()
+
+
+def test_html_contains_vowel_space_when_data_present():
+    html = _render(include_vowel_data=True)
+    assert "Vowel Space" in html
+    assert "vowel space scatter" in html.lower()
+
+
+def test_html_omits_vowel_space_without_data():
+    html = _render(include_vowel_data=False)
+    assert "Vowel Space" not in html
+
+
+def test_html_contains_vowel_bars_when_data_present():
+    html = _render(include_vowel_data=True)
+    assert "Per-Vowel Resonance" in html
+
+
+def test_html_omits_vowel_bars_without_data():
+    html = _render(include_vowel_data=False)
+    assert "Per-Vowel Resonance" not in html
+
+
+def test_html_contains_vowel_table_when_data_present():
+    html = _render(include_vowel_data=True)
+    assert "Vowel Class" in html
+    assert "open (ah, aa)" in html
+    assert "close-front (ee, ih)" in html
+
+
+def test_svg_radar_produces_polygon():
+    metrics = [
+        ("Pitch", 170.0, PITCH_RANGES),
+        ("F2", 1600.0, F2_RANGES),
+        ("HNR", 22.0, HNR_RANGES),
+    ]
+    svg = _svg_radar(metrics)
+    assert "<svg" in svg
+    assert "polygon" in svg
+
+
+def test_svg_vowel_space_plots_segments():
+    result = _make_result(include_vowel_data=True)
+    svg = _svg_vowel_space(result)
+    assert "<svg" in svg
+    assert svg.count("<circle") >= 2
+
+
+def test_svg_vowel_space_empty_without_segments():
+    result = _make_result(include_vowel_data=False)
+    svg = _svg_vowel_space(result)
+    assert svg == ""
+
+
+def test_svg_vowel_bars_renders_bars():
+    result = _make_result(include_vowel_data=True)
+    svg = _svg_vowel_bars(result)
+    assert "<svg" in svg
+    assert "rect" in svg
+
+
+def test_svg_vowel_bars_empty_without_summaries():
+    result = _make_result(include_vowel_data=False)
+    svg = _svg_vowel_bars(result)
+    assert svg == ""
 
 
 # ── Path derivation ─────────────────────────────────────────────────────
