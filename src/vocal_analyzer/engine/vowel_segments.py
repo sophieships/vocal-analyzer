@@ -24,7 +24,7 @@ import parselmouth
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.models.results import VowelClassSummary, VowelSegment
 
-# --- Normative vowel space data (Hillenbrand et al. 1995, adult averages) ---
+# --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
 # Used for classifying detected segments into broad vowel classes.
 # Gender-neutral midpoints; classification is for grouping, not assessment.
 VOWEL_CLASSES = {
@@ -57,6 +57,7 @@ def detect_vowel_segments(
     4. Check formant stability within each segment
     5. Extract per-segment F1/F2/F3 from the stable center
     6. Classify each segment by vowel class
+    7. Merge overlapping or adjacent segments of the same vowel class
 
     Args:
         sound: The audio to analyze.
