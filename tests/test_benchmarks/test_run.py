@@ -98,21 +98,23 @@ def test_classifications_skip_missing_per_vowel_f3() -> None:
 
 
 def test_manifest_for_run_smoke_filters_public_manifest(monkeypatch) -> None:
-    manifest = _manifest(
-        (
-            _entry("cmu-bdl-a0001"),
-            _entry("ravdess-actor01-neutral"),
-            _entry("skip-entry"),
-        )
-    )
-    monkeypatch.setattr(run, "PUBLIC_SEED_MANIFEST", manifest)
+    manifest = _manifest((_entry("cmu-bdl-a0001"),))
+    calls: list[tuple[str, str]] = []
 
-    smoke_manifest = run._manifest_for_run("public-seed", "smoke")
+    def fake_manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
+        calls.append((suite_name, subset))
+        return manifest
 
-    assert [entry.entry_id for entry in smoke_manifest.entries] == [
-        "cmu-bdl-a0001",
-        "ravdess-actor01-neutral",
-    ]
+    monkeypatch.setattr(run, "manifest_for_subset", fake_manifest_for_subset)
+
+    assert run._manifest_for_run("public-seed", "smoke") is manifest
+    assert calls == [("public-seed", "smoke")]
+
+
+def test_source_kind_for_suite_uses_private_for_private_local() -> None:
+    assert run._source_kind_for_suite("public-seed") == "public"
+    assert run._source_kind_for_suite("sustained-vowel") == "public"
+    assert run._source_kind_for_suite("private-local") == "private"
 
 
 def test_run_public_suite_records_failures_without_aborting(
@@ -126,7 +128,11 @@ def test_run_public_suite_records_failures_without_aborting(
     run_dir_root = tmp_path / "runs"
     recorded_history: list[dict[str, object]] = []
 
-    monkeypatch.setattr(run, "PUBLIC_SEED_MANIFEST", manifest)
+    monkeypatch.setattr(
+        run,
+        "manifest_for_subset",
+        lambda suite_name, subset: manifest,
+    )
     monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
     monkeypatch.setattr(
         run,
@@ -211,6 +217,63 @@ def test_run_public_suite_records_failures_without_aborting(
             artifact_dir=str(run_dir),
         )
     ]
+
+
+def test_run_suite_tags_private_local_entries_as_private_source(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    private_entry = CorpusEntry(
+        entry_id="private-entry",
+        dataset="private_holdout",
+        archive_key="archive",
+        source_name="private-entry.wav",
+        speaker_id="speaker-1",
+        language="en",
+        bucket="holdout",
+        expected_stressor="none",
+    )
+    manifest = _manifest((private_entry,))
+    run_dir_root = tmp_path / "runs"
+
+    monkeypatch.setattr(run, "manifest_for_subset", lambda suite_name, subset: manifest)
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
+    monkeypatch.setattr(
+        run,
+        "normalize_manifest",
+        lambda _manifest: {"private-entry": str(tmp_path / "private.wav")},
+    )
+    monkeypatch.setattr(run, "RUNS_DIR", run_dir_root)
+    monkeypatch.setattr(
+        run,
+        "ensure_layout",
+        lambda: run_dir_root.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(run, "append_history", lambda _record: None)
+    monkeypatch.setattr(run, "now_utc", lambda: datetime(2026, 4, 1, tzinfo=UTC))
+    monkeypatch.setattr(
+        run,
+        "git_metadata",
+        lambda: {"sha": "abc", "short_sha": "abc123", "branch": "main", "dirty": False},
+    )
+    monkeypatch.setattr(
+        run,
+        "environment_metadata",
+        lambda: {
+            "machine": "local",
+            "python_version": "3.14.0",
+            "parselmouth_version": "0.4.7",
+        },
+    )
+    monkeypatch.setattr(run, "interpret_result", lambda _result: ["insight"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result, _insights: "summary")
+    monkeypatch.setattr(run, "analyze_file", lambda _path: _FakeResult("private"))
+
+    run_dir = run.run_suite("private-local")
+
+    results = json.loads((run_dir / "results.json").read_text())
+
+    assert results[0]["source_kind"] == "private"
 
 
 def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> None:

@@ -18,8 +18,6 @@ from benchmarks.controls import (
     generate_selected_controls,
 )
 from benchmarks.history import append_history, build_history_record
-from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
-from benchmarks.models import SuiteManifest
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
 from benchmarks.reporting import (
@@ -32,7 +30,6 @@ from benchmarks.reporting import (
     write_json,
 )
 from benchmarks.suites import (
-    PUBLIC_SMOKE_ENTRY_IDS,
     history_suite_name,
     manifest_for_subset,
     subset_choices,
@@ -218,6 +215,8 @@ def _run_targets(
 
 def _run_manifest_entries(
     manifest,
+    *,
+    source_kind: str,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     normalized = normalize_manifest(manifest)
     return _run_targets(
@@ -227,7 +226,7 @@ def _run_manifest_entries(
         dataset_for=lambda entry: entry.dataset,
         bucket_for=lambda entry: entry.bucket,
         speaker_id_for=lambda entry: entry.speaker_id,
-        source_kind="public",
+        source_kind=source_kind,
         metadata_for=asdict,
     )
 
@@ -247,27 +246,12 @@ def _run_controls(subset: str) -> tuple[list[dict[str, object]], list[dict[str, 
     )
 
 
-def _manifest_for_run(suite_name: str, subset: str) -> SuiteManifest:
-    if suite_name != "public-seed":
-        return manifest_for_subset(suite_name, subset)
-    if subset == "all":
-        return PUBLIC_SEED_MANIFEST
-    if subset != "smoke":
-        raise ValueError(f"Unsupported benchmark subset: {subset}")
+def _manifest_for_run(suite_name: str, subset: str):
+    return manifest_for_subset(suite_name, subset)
 
-    requested_public_entries = {
-        entry_id for entry_id in PUBLIC_SMOKE_ENTRY_IDS if not entry_id.startswith("control-")
-    }
-    return SuiteManifest(
-        name=PUBLIC_SEED_MANIFEST.name,
-        version=PUBLIC_SEED_MANIFEST.version,
-        archives=PUBLIC_SEED_MANIFEST.archives,
-        entries=tuple(
-            entry
-            for entry in PUBLIC_SEED_MANIFEST.entries
-            if entry.entry_id in requested_public_entries
-        ),
-    )
+
+def _source_kind_for_suite(suite_name: str) -> str:
+    return "private" if suite_name == "private-local" else "public"
 
 
 def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
@@ -279,7 +263,10 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     run_dir = RUNS_DIR / f"{timestamp_slug(timestamp)}-{git['short_sha']}"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    public_rows, public_failures = _run_manifest_entries(manifest)
+    public_rows, public_failures = _run_manifest_entries(
+        manifest,
+        source_kind=_source_kind_for_suite(suite_name),
+    )
     control_rows: list[dict[str, object]] = []
     control_failures: list[dict[str, object]] = []
     if suite_name == "public-seed":

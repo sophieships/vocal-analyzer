@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import shutil
 import subprocess
@@ -256,10 +255,7 @@ def generate_selected_controls(
     if not controls:
         return []
     base_entry_ids = {control.base_entry_id for control in controls}
-    if len(inspect.signature(_load_base_audio).parameters) == 0:
-        base_audio = _load_base_audio()
-    else:
-        base_audio = _load_base_audio(base_entry_ids)
+    base_audio = _load_base_audio(base_entry_ids)
     rows: list[dict[str, str]] = []
 
     for control in controls:

@@ -62,7 +62,11 @@ def test_generate_controls_uses_table_driven_builder(monkeypatch, tmp_path: Path
 
     monkeypatch.setattr(controls, "DERIVED_CONTROLS", (control,))
     monkeypatch.setattr(controls, "ensure_layout", lambda: None)
-    monkeypatch.setattr(controls, "_load_base_audio", lambda: {"base": tmp_path / "input.wav"})
+    monkeypatch.setattr(
+        controls,
+        "_load_base_audio",
+        lambda base_entry_ids: {"base": tmp_path / "input.wav"},
+    )
     monkeypatch.setattr(
         controls,
         "CONTROL_BUILDERS",
