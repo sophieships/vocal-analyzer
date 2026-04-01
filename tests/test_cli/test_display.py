@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
-from vocal_analyzer.cli.display import render_markdown
+from vocal_analyzer.cli.display import console, render_comparison, render_markdown
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -163,7 +163,41 @@ def test_render_markdown_populated_per_vowel_table():
 
     assert "| Vowel Class | Count | F1 | F2 | F3 | F2 Range |" in md
     assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 2825 Hz | Androgynous |" in md
-    assert "*1 vowel segment detected, formants weighted by stability score.*" in md
+    assert "*1 vowel segment detected, formants weighted by stability and duration.*" in md
+
+
+def test_render_comparison_marks_missing_formants_unavailable():
+    result_with_formants = _make_result(include_vowel_summary=True)
+    result_without_formants = AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/missing.wav",
+        ),
+        pitch=PitchResult(
+            mean=170.0,
+            median=170.0,
+            min=140.0,
+            max=200.0,
+            std_dev=30.0,
+            range=60.0,
+            percentage_voiced=0.85,
+        ),
+        formants=FormantResult(),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.0),
+        timestamp="2026-03-30T12:00:00+00:00",
+    )
+
+    with console.capture() as capture:
+        render_comparison("missing", result_without_formants, "present", result_with_formants)
+
+    output = capture.get()
+
+    assert "F2 median" in output
+    assert "N/A" in output
+    assert "+1600.0 Hz" not in output
+    assert "+2800.0 Hz" not in output
 
 
 def test_derive_md_path():
