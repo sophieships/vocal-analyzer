@@ -290,3 +290,19 @@ def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> Non
 
     with pytest.raises(SystemExit, match="Private-local benchmark suite is not configured"):
         run.main()
+
+
+def test_run_main_exits_cleanly_for_value_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        run,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="public-seed", subset="all", json=True),
+    )
+    monkeypatch.setattr(
+        run,
+        "run_suite",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad subset")),
+    )
+
+    with pytest.raises(SystemExit, match="bad subset"):
+        run.main()

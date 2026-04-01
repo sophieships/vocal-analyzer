@@ -74,7 +74,7 @@ def exact_stability_check(
     *,
     subset: str = "all",
 ) -> dict[str, object]:
-    """Run the public suite twice and compare normalized payloads."""
+    """Run one suite twice and compare normalized payloads."""
     first_run = run_suite(suite_name, subset=subset)
     second_run = run_suite(suite_name, subset=subset)
     first_rows = _read_json(first_run / "results.json")
@@ -491,7 +491,7 @@ def _parse_args() -> argparse.Namespace:
         help="Optional suite subset to run twice.",
     )
 
-    bless = subparsers.add_parser("bless", help="Copy one run into the public baseline bundle.")
+    bless = subparsers.add_parser("bless", help="Copy one run into the suite baseline bundle.")
     bless.add_argument("run_dir", help="Path to a run artifact directory.")
     bless.add_argument("baseline_name", help="Name for the baseline bundle.")
     bless.add_argument(
@@ -567,7 +567,7 @@ def main() -> None:
             return
 
         raise ValueError(f"Unsupported command: {args.command}")
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

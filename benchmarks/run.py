@@ -345,7 +345,7 @@ def main() -> None:
             print(json.dumps(payload, indent=2))
         else:
             print(run_dir)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

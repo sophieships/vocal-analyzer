@@ -12,7 +12,7 @@ plus an append-only history log.
 - `benchmarks/manifest_private_local.py`: private-local manifest loader
 - `benchmarks/suites.py`: suite registry, subset filtering, and baseline roots
 - `benchmarks/download.py`: archive download and raw-file extraction
-- `benchmarks/normalize.py`: mono 44.1 kHz normalization for public corpus files
+- `benchmarks/normalize.py`: mono 44.1 kHz normalization for benchmark suite files
 - `benchmarks/controls.py`: deterministic derived controls
 - `benchmarks/run.py`: batch benchmark runner and artifact emission
 - `benchmarks/compare.py`: stability checks, baseline blessing, and baseline comparison

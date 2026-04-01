@@ -92,7 +92,7 @@ def main() -> None:
                 indent=2,
             )
         )
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
         raise SystemExit(str(exc)) from exc
 
 

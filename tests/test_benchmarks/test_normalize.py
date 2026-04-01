@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from benchmarks import normalize
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
@@ -142,3 +144,19 @@ def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path
         manifest, manifest.entries[0], tmp_path / "raw.wav", force=True
     )
     assert sound_created
+
+
+def test_normalize_main_exits_cleanly_for_value_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        normalize,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="sustained-vowel", subset="smoke", force=False),
+    )
+    monkeypatch.setattr(
+        normalize,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad subset")),
+    )
+
+    with pytest.raises(SystemExit, match="bad subset"):
+        normalize.main()

@@ -4,6 +4,7 @@ import hashlib
 import json
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -476,6 +477,27 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     assert provenance["audio"]["size_bytes"] == len(audio_bytes)
     assert provenance["audio"]["sha256"] == hashlib.sha256(audio_bytes).hexdigest()
     assert provenance["downloaded_at"]
+
+
+def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        download,
+        "_parse_args",
+        lambda: SimpleNamespace(
+            suite="sustained-vowel",
+            subset="smoke",
+            force=False,
+            digests=False,
+        ),
+    )
+    monkeypatch.setattr(
+        download,
+        "manifest_for_subset",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad subset")),
+    )
+
+    with pytest.raises(SystemExit, match="bad subset"):
+        download.main()
 
 
 def test_member_name_matches_handles_case_and_index_quirks() -> None:

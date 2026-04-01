@@ -799,3 +799,54 @@ def test_bless_run_infers_suite_from_metadata_when_omitted(
     destination = compare.bless_run(run_dir, "sustained-vowel-v1")
 
     assert destination == tmp_path / "sustained-vowel" / "sustained-vowel-v1"
+
+
+def test_compare_main_exits_cleanly_for_existing_baseline(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        compare,
+        "_parse_args",
+        lambda: type(
+            "Args",
+            (),
+            {
+                "command": "bless",
+                "run_dir": str(tmp_path / "run"),
+                "baseline_name": "public-seed-v1",
+                "force": False,
+                "suite": None,
+            },
+        )(),
+    )
+    monkeypatch.setattr(
+        compare,
+        "bless_run",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(FileExistsError("already exists")),
+    )
+
+    with pytest.raises(SystemExit, match="already exists"):
+        compare.main()
+
+
+def test_compare_main_exits_cleanly_for_value_error(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        compare,
+        "_parse_args",
+        lambda: type(
+            "Args",
+            (),
+            {
+                "command": "against-baseline",
+                "run_dir": str(tmp_path / "run"),
+                "baseline_name": "public-seed-v1",
+                "suite": None,
+            },
+        )(),
+    )
+    monkeypatch.setattr(
+        compare,
+        "compare_to_baseline",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad suite")),
+    )
+
+    with pytest.raises(SystemExit, match="bad suite"):
+        compare.main()
