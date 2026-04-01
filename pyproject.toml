@@ -39,5 +39,18 @@ select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "pytest-cov>=6.0",
     "ruff>=0.15.8",
+]
+
+[tool.coverage.run]
+source = ["vocal_analyzer", "benchmarks"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+exclude_lines = [
+    "if __name__ == .__main__.",
+    "pragma: no cover",
 ]
