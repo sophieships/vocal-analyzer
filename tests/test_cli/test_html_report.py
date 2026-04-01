@@ -1,0 +1,164 @@
+"""Tests for the HTML report renderer."""
+
+from pathlib import Path
+
+from vocal_analyzer.cli.analyze_cmd import _derive_html_path
+from vocal_analyzer.cli.html_report import render_html
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    AudioInfo,
+    FormantAggregate,
+    FormantResult,
+    HarmonicityResult,
+    PerVowelFormantAnalysis,
+    PitchResult,
+    VowelClassSummary,
+    VowelSegment,
+    WholeRecordingFormantAnalysis,
+)
+from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+
+
+def _make_result(
+    include_vowel_data: bool = True,
+    per_vowel_f3: float | None = 2825.0,
+) -> AnalysisResult:
+    vowel_segments = []
+    vowel_summaries = []
+    if include_vowel_data:
+        vowel_segments = [
+            VowelSegment(
+                start_time=0.1, end_time=0.2, duration=0.1,
+                f1=515.0, f2=1675.0, f3=per_vowel_f3,
+                stability_score=0.9, vowel_class="open",
+            ),
+            VowelSegment(
+                start_time=0.3, end_time=0.4, duration=0.1,
+                f1=330.0, f2=2100.0, f3=2800.0,
+                stability_score=0.85, vowel_class="close-front",
+            ),
+        ]
+        vowel_summaries = [
+            VowelClassSummary(
+                vowel_class="open", count=1,
+                f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
+                f1_std=0.0, f2_std=0.0, classification="androgynous",
+            ),
+            VowelClassSummary(
+                vowel_class="close-front", count=1,
+                f1_median=330.0, f2_median=2100.0, f3_median=2800.0,
+                f1_std=0.0, f2_std=0.0, classification="feminine",
+            ),
+        ]
+
+    return AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+            recording_date="2026-03-28T18:00:00+00:00",
+        ),
+        pitch=PitchResult(
+            mean=170.0, median=170.0, min=140.0, max=200.0,
+            std_dev=30.0, range=60.0, percentage_voiced=0.85,
+        ),
+        formants=FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=500.0, f2_median=1600.0,
+                f3_median=2800.0, num_voiced_frames=100,
+            ),
+            per_vowel=PerVowelFormantAnalysis(
+                aggregate=FormantAggregate(
+                    f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
+                ),
+                vowel_segments=vowel_segments,
+                vowel_summaries=vowel_summaries,
+            ),
+        ),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.0),
+        timestamp="2026-03-30T12:00:00+00:00",
+    )
+
+
+def _render(**kwargs) -> str:
+    result = _make_result(**kwargs)
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+    return render_html(result, insights, summary)
+
+
+# ── Structure tests ─────────────────────────────────────────────────────
+
+def test_html_contains_doctype_and_structure():
+    html = _render()
+    assert html.startswith("<!DOCTYPE html>")
+    assert "<html" in html
+    assert "<head>" in html
+    assert "<body>" in html
+    assert "</html>" in html
+
+
+def test_html_has_inline_css_no_external_links():
+    html = _render()
+    assert "<style>" in html
+    assert '<link rel="stylesheet"' not in html
+    assert "<script src=" not in html
+
+
+def test_html_contains_no_external_urls():
+    html = _render()
+    assert "https://" not in html
+    assert "http://" not in html
+
+
+# ── Content tests ───────────────────────────────────────────────────────
+
+def test_html_contains_both_dates():
+    html = _render()
+    assert "2026-03-28" in html  # recording date
+    assert "2026-03-30" in html  # analysis date
+
+
+def test_html_title_uses_recording_date():
+    html = _render()
+    assert "2026.03.28" in html
+
+
+def test_html_contains_file_path():
+    html = _render()
+    assert "/tmp/test.wav" in html
+
+
+def test_html_contains_metric_values():
+    html = _render()
+    assert "170.0" in html  # pitch median
+    assert "1600.0" in html  # F2 median
+    assert "22.0" in html   # HNR
+
+
+def test_html_contains_insights_section():
+    html = _render()
+    assert "Insights" in html
+    assert "Summary" in html
+
+
+def test_html_contains_detailed_results():
+    html = _render()
+    assert "Pitch (F0)" in html
+    assert "Whole-Recording Formants" in html
+    assert "Voice Quality" in html
+
+
+# ── Path derivation ─────────────────────────────────────────────────────
+
+def test_derive_html_path():
+    assert _derive_html_path(Path("/foo/bar.wav")) == Path(
+        "/foo/bar_analysis.html"
+    )
+
+
+def test_derive_html_path_preserves_directory():
+    p = _derive_html_path(Path("/some/deep/dir/recording.wav"))
+    assert p.parent == Path("/some/deep/dir")
+    assert p.name == "recording_analysis.html"
