@@ -1,13 +1,16 @@
 # Local Benchmark Workflow
 
-The benchmark harness is intentionally local-first. It downloads a public seed
-corpus, normalizes the public corpus inputs, generates deterministic edge controls,
-runs the analyzer in batch, and writes structured artifacts plus an append-only
-history log.
+The benchmark harness is intentionally local-first. It downloads benchmark
+corpora, normalizes the inputs, generates deterministic edge controls for the
+public seed suite, runs the analyzer in batch, and writes structured artifacts
+plus an append-only history log.
 
 ## Layout
 
-- `benchmarks/manifest_public.py`: public seed corpus definition
+- `benchmarks/manifest_public.py`: public-seed corpus definition
+- `benchmarks/manifest_sustained_vowel.py`: sustained-vowel anchor suite
+- `benchmarks/manifest_private_local.py`: private-local manifest loader
+- `benchmarks/suites.py`: suite registry, subset filtering, and baseline roots
 - `benchmarks/download.py`: archive download and raw-file extraction
 - `benchmarks/normalize.py`: mono 44.1 kHz normalization for public corpus files
 - `benchmarks/controls.py`: deterministic derived controls
@@ -27,24 +30,37 @@ Committed public baselines:
 
 - `benchmarks/baselines/public/<baseline-name>/`
 
+Local-only private baselines:
+
+- `benchmarks/private_local/baselines/<baseline-name>/`
+
+## Suites
+
+- `public-seed`: whole-recording continuity suite plus derived edge controls
+- `sustained-vowel`: 10 sustained-vowel anchors for formant-focused checks
+- `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
+
 ## Commands
 
-Download and extract the public seed corpus:
+Download and extract one suite:
 
 ```bash
-uv run python -m benchmarks.download
+uv run python -m benchmarks.download --suite public-seed
+uv run python -m benchmarks.download --suite sustained-vowel
+uv run python -m benchmarks.download --suite public-seed --subset smoke
 ```
 
 Print computed archive digests for downloaded archives:
 
 ```bash
-uv run python -m benchmarks.download --digests
+uv run python -m benchmarks.download --suite sustained-vowel --digests
 ```
 
-Normalize the public corpus for deterministic analysis:
+Normalize one suite for deterministic analysis:
 
 ```bash
-uv run python -m benchmarks.normalize
+uv run python -m benchmarks.normalize --suite public-seed
+uv run python -m benchmarks.normalize --suite sustained-vowel
 ```
 
 Generate deterministic edge controls:
@@ -53,24 +69,35 @@ Generate deterministic edge controls:
 uv run python -m benchmarks.controls
 ```
 
-Run the public benchmark suite and emit artifacts:
+Run one benchmark suite and emit artifacts:
 
 ```bash
-uv run python -m benchmarks.run
+uv run python -m benchmarks.run --suite public-seed
+uv run python -m benchmarks.run --suite sustained-vowel
+uv run python -m benchmarks.run --suite public-seed --subset smoke
 ```
 
 Run the exact same suite twice and check local stability:
 
 ```bash
-uv run python -m benchmarks.compare stability
+uv run python -m benchmarks.compare stability --suite public-seed
+uv run python -m benchmarks.compare stability --suite public-seed --subset smoke
 ```
 
-Bless a run as the public baseline:
+Bless a run as a suite baseline:
 
 ```bash
 uv run python -m benchmarks.compare bless \
   benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  public-seed-v1
+  public-seed-v1 \
+  --suite public-seed
+```
+
+```bash
+uv run python -m benchmarks.compare bless \
+  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
+  sustained-vowel-v1 \
+  --suite sustained-vowel
 ```
 
 Compare a run against the blessed baseline:
@@ -78,7 +105,15 @@ Compare a run against the blessed baseline:
 ```bash
 uv run python -m benchmarks.compare against-baseline \
   benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  public-seed-v1
+  public-seed-v1 \
+  --suite public-seed
+```
+
+```bash
+uv run python -m benchmarks.compare against-baseline \
+  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
+  sustained-vowel-v1 \
+  --suite sustained-vowel
 ```
 
 Review recent benchmark history:
@@ -99,6 +134,7 @@ Every benchmark run writes:
 
 - `metadata.json`
 - `results.json`
+- `failures.json`
 - `comparison.json` (placeholder until `compare against-baseline` is run)
 - `summary.md`
 
@@ -109,24 +145,17 @@ directory.
 ## Baseline Policy
 
 - Public baselines are committed under `benchmarks/baselines/public/`.
+- Private-local baselines stay under `benchmarks/private_local/baselines/`.
 - Raw downloads, normalized audio, derived controls, and local history are not
   committed.
+- Private manifests, private downloads, and private baselines are not committed.
 - Re-blessing a baseline should happen in a dedicated reviewable commit.
 - Comparison output should be reviewed before changing tolerances or baselines.
 
 ## Current Scope
 
-V1 includes:
-
-- public seed corpus
-- deterministic derived controls
-- exact same-machine stability checks
-- baseline comparison
-- grouped relation checks
-- local run history
-
-Still planned after V1:
-
-- sustained-vowel anchors
-- private in-domain holdout evaluation
-- minimal hosted CI smoke benchmark
+- `public-seed-v1` remains the whole-recording continuity baseline.
+- `sustained-vowel-v1` is the formant-anchor baseline for sustained vowels.
+- Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
+- `private-local` is workflow-ready but depends on your local manifest and recordings.
+- Hosted CI runs the `public-seed` smoke subset only; local runs remain the primary gate.
