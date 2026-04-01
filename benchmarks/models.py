@@ -21,6 +21,7 @@ class BenchmarkFailureRow(TypedDict):
     analysis_path: str
     error_type: str
     error: str
+    traceback: str
 
 
 class HistoryRecord(TypedDict):

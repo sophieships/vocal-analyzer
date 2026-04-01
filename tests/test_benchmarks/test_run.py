@@ -118,6 +118,7 @@ def test_manifest_for_run_smoke_filters_public_manifest(monkeypatch) -> None:
 def test_run_public_suite_records_failures_without_aborting(
     monkeypatch,
     tmp_path: Path,
+    caplog,
 ) -> None:
     good = _entry("good-entry")
     bad = _entry("bad-entry")
@@ -167,6 +168,7 @@ def test_run_public_suite_records_failures_without_aborting(
 
     monkeypatch.setattr(run, "analyze_file", fake_analyze_file)
 
+    caplog.set_level("WARNING")
     run_dir = run.run_public_suite()
 
     results = json.loads((run_dir / "results.json").read_text())
@@ -184,10 +186,13 @@ def test_run_public_suite_records_failures_without_aborting(
             "error_type": "ValueError",
             "source_kind": "public",
             "speaker_id": "speaker-1",
+            "traceback": failures[0]["traceback"],
         }
     ]
+    assert "ValueError: bad audio" in failures[0]["traceback"]
     assert "Failed files: 1" in summary
     assert "`bad-entry`" in summary
+    assert "Benchmark entry failed: bad-entry" in caplog.text
     assert recorded_history == [
         history.build_history_record(
             mode="run",

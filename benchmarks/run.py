@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
+import traceback
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from pathlib import Path
@@ -48,6 +50,7 @@ from vocal_analyzer.models.ranges import (
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
 
 
 def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
@@ -122,6 +125,9 @@ def _build_failure_row(
     path: Path,
     error: Exception,
 ) -> dict[str, object]:
+    traceback_text = "".join(
+        traceback.format_exception(type(error), error, error.__traceback__)
+    )
     return {
         "entry_id": entry_id,
         "dataset": dataset,
@@ -131,6 +137,7 @@ def _build_failure_row(
         "analysis_path": str(path),
         "error_type": type(error).__name__,
         "error": str(error),
+        "traceback": traceback_text,
     }
 
 
@@ -150,6 +157,12 @@ def _analyze_target(
         insights = interpret_result(result_obj)
         summary = generate_summary(result_obj, insights)
     except Exception as exc:  # pragma: no cover - exercised through callers
+        logger.warning(
+            "Benchmark entry failed: %s (%s)",
+            entry_id,
+            path,
+            exc_info=True,
+        )
         return None, _build_failure_row(
             entry_id=entry_id,
             dataset=dataset,
