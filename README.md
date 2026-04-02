@@ -1,5 +1,8 @@
 # vocal-analyzer
 
+[![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/sophieships/vocal-analyzer/graph/badge.svg)](https://codecov.io/gh/sophieships/vocal-analyzer)
+
 A command-line voice analysis tool for tracking voice feminization progress.
 
 Analyzes voice recordings and maps acoustic metrics (pitch, resonance, voice quality) onto masculine/androgynous/feminine perception ranges, providing clear, actionable feedback in plain English.
