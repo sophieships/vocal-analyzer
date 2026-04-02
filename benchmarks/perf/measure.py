@@ -216,7 +216,7 @@ def check_scaling_linearity(rows: list[dict[str, object]]) -> bool:
     """Return True if scaling across durations looks linear.
 
     Checks that the ratio of max to min ms-per-second is below 1.5.
-    Requires at least 2 rows.
+    Returns True when fewer than two usable rows are available.
     """
     rates = [float(r["ms_per_s"]) for r in rows if float(r["ms_per_s"]) > 0]
     if len(rates) < 2:

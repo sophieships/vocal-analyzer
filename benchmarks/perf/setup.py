@@ -1,4 +1,4 @@
-"""Copy an audio file into the performance benchmark fixture location."""
+"""Copy a WAV file into the performance benchmark fixture location."""
 
 from __future__ import annotations
 
