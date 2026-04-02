@@ -88,7 +88,7 @@ class VowelSegment:
             f2=data["f2"],
             f3=_deserialize_optional_f3(data.get("f3")),
             stability_score=data["stability_score"],
-            vowel_class=_validate_vowel_class_name(data["vowel_class"]),
+            vowel_class=data["vowel_class"],
         )
 
 
@@ -135,7 +135,7 @@ class VowelClassSummary:
             f3_median=_deserialize_optional_f3(data.get("f3_median")),
             f1_std=data["f1_std"],
             f2_std=data["f2_std"],
-            classification=_validate_classification_label(data["classification"]),
+            classification=data["classification"],
         )
 
 
