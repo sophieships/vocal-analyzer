@@ -18,37 +18,42 @@ from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
 
 
 def measure_imports() -> dict[str, float]:
-    """Time cold imports of parselmouth and vocal_analyzer.
+    """Time in-process reimports of parselmouth and vocal_analyzer.
 
-    Returns timings in milliseconds.  Because the modules are already
-    loaded in the current process, this measures *reload* cost — a
-    reasonable proxy for cold-start on subsequent invocations.
+    Returns timings in milliseconds. Because the modules are already
+    loaded in the current process, this measures an unload/reimport
+    approximation rather than a true cold-start import.
     """
     import importlib
     import sys
 
-    # Snapshot which submodules are loaded so we can restore later.
-    pm_keys = [k for k in sys.modules if k == "parselmouth" or k.startswith("parselmouth.")]
-    va_keys = [k for k in sys.modules if k.startswith("vocal_analyzer")]
+    def _matching_keys(root: str) -> list[str]:
+        return [k for k in sys.modules if k == root or k.startswith(f"{root}.")]
 
-    # --- parselmouth ---
-    for k in pm_keys:
-        del sys.modules[k]
-    t0 = time.perf_counter()
-    importlib.import_module("parselmouth")
-    t1 = time.perf_counter()
+    def _timed_reimport(import_target: str, root: str, original: dict[str, object]) -> float:
+        for key in original:
+            sys.modules.pop(key, None)
 
-    # --- vocal_analyzer ---
-    for k in va_keys:
-        del sys.modules[k]
-    t2 = time.perf_counter()
-    importlib.import_module("vocal_analyzer.engine.analyzer")
-    t3 = time.perf_counter()
+        t0 = time.perf_counter()
+        try:
+            importlib.import_module(import_target)
+            return time.perf_counter() - t0
+        finally:
+            for key in _matching_keys(root):
+                sys.modules.pop(key, None)
+            sys.modules.update(original)
+
+    # Snapshot module objects so we can restore them after timing.
+    pm_modules = {k: sys.modules[k] for k in _matching_keys("parselmouth")}
+    va_modules = {k: sys.modules[k] for k in _matching_keys("vocal_analyzer")}
+
+    pm_elapsed = _timed_reimport("parselmouth", "parselmouth", pm_modules)
+    va_elapsed = _timed_reimport("vocal_analyzer.engine.analyzer", "vocal_analyzer", va_modules)
 
     return {
-        "parselmouth_ms": round((t1 - t0) * 1000, 1),
-        "vocal_analyzer_ms": round((t3 - t2) * 1000, 1),
-        "total_ms": round((t1 - t0 + t3 - t2) * 1000, 1),
+        "parselmouth_ms": round(pm_elapsed * 1000, 1),
+        "vocal_analyzer_ms": round(va_elapsed * 1000, 1),
+        "total_ms": round((pm_elapsed + va_elapsed) * 1000, 1),
     }
 
 
@@ -62,6 +67,9 @@ def measure_analysis(
     A warmup run is executed and discarded before timed runs begin.
     Returns per-mode statistics (median, min, max, std) in milliseconds.
     """
+    if runs < 1:
+        raise ValueError("runs must be >= 1")
+
     config = config or AnalysisConfig()
     modes = ["whole", "per_vowel", "both"]
     mode_results: dict[str, dict[str, object]] = {}
@@ -108,10 +116,12 @@ def measure_memory(
     config = config or AnalysisConfig()
 
     tracemalloc.start()
-    tracemalloc.reset_peak()
-    analyze_sound(sound, config=config)
-    _, analysis_peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    try:
+        tracemalloc.reset_peak()
+        analyze_sound(sound, config=config)
+        _, analysis_peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
 
     usage = resource.getrusage(resource.RUSAGE_SELF)
     # macOS reports ru_maxrss in bytes; Linux in kilobytes.

@@ -1,9 +1,14 @@
 """Tests for benchmarks.perf.measure — uses synthetic audio, no fixture needed."""
 
+import importlib
+import sys
+import tracemalloc
+
 import numpy as np
 import parselmouth
 import pytest
 
+import benchmarks.perf.measure as perf_measure
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
@@ -52,6 +57,24 @@ class TestMeasureImports:
         assert result["vocal_analyzer_ms"] >= 0
         assert result["total_ms"] >= 0
 
+    def test_restores_modules_after_failed_reimport(self, monkeypatch):
+        original_parselmouth = sys.modules["parselmouth"]
+        original_analyzer = sys.modules["vocal_analyzer.engine.analyzer"]
+        real_import_module = importlib.import_module
+
+        def fake_import_module(name):
+            if name == "parselmouth":
+                raise ImportError("boom")
+            return real_import_module(name)
+
+        monkeypatch.setattr(importlib, "import_module", fake_import_module)
+
+        with pytest.raises(ImportError, match="boom"):
+            measure_imports()
+
+        assert sys.modules["parselmouth"] is original_parselmouth
+        assert sys.modules["vocal_analyzer.engine.analyzer"] is original_analyzer
+
 
 class TestMeasureAnalysis:
     def test_returns_expected_keys(self, speech_like_sound):
@@ -76,6 +99,10 @@ class TestMeasureAnalysis:
         for mode in ("whole", "per_vowel", "both"):
             assert result["modes"][mode]["runs"] == 3
 
+    def test_rejects_runs_below_one(self, speech_like_sound):
+        with pytest.raises(ValueError, match="runs must be >= 1"):
+            measure_analysis(speech_like_sound, runs=0)
+
 
 class TestMeasureMemory:
     def test_returns_expected_keys(self, speech_like_sound):
@@ -89,6 +116,19 @@ class TestMeasureMemory:
         assert result["peak_rss_mb"] > 0
         assert result["analysis_peak_mb"] >= 0
         assert result["audio_array_mb"] > 0
+
+    def test_stops_tracemalloc_when_analysis_fails(self, speech_like_sound, monkeypatch):
+        assert tracemalloc.is_tracing() is False
+
+        def boom(*_args, **_kwargs):
+            raise RuntimeError("analysis failed")
+
+        monkeypatch.setattr(perf_measure, "analyze_sound", boom)
+
+        with pytest.raises(RuntimeError, match="analysis failed"):
+            measure_memory(speech_like_sound)
+
+        assert tracemalloc.is_tracing() is False
 
 
 class TestMeasureScaling:
