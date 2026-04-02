@@ -241,6 +241,38 @@ def _parse_scaling_durations(raw: str | None) -> list[int | str]:
     return durations
 
 
+def _load_fixture_sound(fixture_path: Path) -> parselmouth.Sound:
+    try:
+        return parselmouth.Sound(str(fixture_path))
+    except Exception as exc:
+        raise ValueError(f"Failed to load fixture audio: {fixture_path}") from exc
+
+
+def _measure_step(label: str, fn):
+    try:
+        return fn()
+    except Exception as exc:
+        raise ValueError(f"Failed during {label} measurement: {exc}") from exc
+
+
+def _write_artifacts(
+    *,
+    run_dir: Path,
+    results_payload: dict[str, object],
+    summary_md: str,
+    history_record: dict[str, object],
+) -> None:
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        write_json(run_dir / "results.json", results_payload)
+        (run_dir / "summary.md").write_text(summary_md)
+        _append_history(history_record)
+    except OSError as exc:
+        raise ValueError(
+            f"Failed to write benchmark artifacts under {run_dir}: {exc}"
+        ) from exc
+
+
 # ---- main --------------------------------------------------------------------
 
 
@@ -288,34 +320,66 @@ def main() -> None:
     ensure_perf_layout()
 
     print(f"Loading fixture: {fixture_path}")
-    sound = parselmouth.Sound(str(fixture_path))
+    try:
+        sound = _load_fixture_sound(fixture_path)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     file_info = measure_file_info(sound)
 
     print(f"  {file_info['duration_s']}s, {file_info['channels']}ch, "
           f"{file_info['sample_rate']} Hz, {file_info['array_mb']} MB")
 
     print("Measuring imports...")
-    imports = measure_imports()
+    try:
+        imports = _measure_step("imports", measure_imports)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     print(f"Measuring analysis ({args.runs} runs per mode)...")
-    analysis = measure_analysis(sound, runs=args.runs)
+    try:
+        analysis = _measure_step(
+            "analysis",
+            lambda: measure_analysis(sound, runs=args.runs),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     print("Measuring memory...")
-    memory = measure_memory(sound)
+    try:
+        memory = _measure_step("memory", lambda: measure_memory(sound))
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     print("Measuring scaling...")
-    scaling = measure_scaling(sound, scaling_durations)
+    try:
+        scaling = _measure_step(
+            "scaling",
+            lambda: measure_scaling(sound, scaling_durations),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     scaling_linear = check_scaling_linearity(scaling)
 
     # Collect metadata.
     git = git_metadata()
     env = environment_metadata()
     ts = timestamp_slug()
+    run_dir = _build_run_dir(ts, git)
+
+    _print_summary(
+        fixture_path=fixture_path,
+        file_info=file_info,
+        git=git,
+        env=env,
+        imports=imports,
+        analysis=analysis,
+        memory=memory,
+        scaling=scaling,
+        scaling_linear=scaling_linear,
+        run_dir=run_dir,
+    )
 
     # Write artifacts.
-    run_dir = _build_run_dir(ts, git)
-    run_dir.mkdir(parents=True, exist_ok=True)
-
     results_payload = {
         "timestamp": ts,
         "git": git,
@@ -340,7 +404,6 @@ def main() -> None:
         scaling=scaling,
         scaling_linear=scaling_linear,
     )
-    (run_dir / "summary.md").write_text(summary_md)
 
     # Append to history.
     history_record = _build_history_record(
@@ -353,20 +416,15 @@ def main() -> None:
         scaling_linear=scaling_linear,
         artifact_dir=str(run_dir),
     )
-    _append_history(history_record)
-
-    _print_summary(
-        fixture_path=fixture_path,
-        file_info=file_info,
-        git=git,
-        env=env,
-        imports=imports,
-        analysis=analysis,
-        memory=memory,
-        scaling=scaling,
-        scaling_linear=scaling_linear,
-        run_dir=run_dir,
-    )
+    try:
+        _write_artifacts(
+            run_dir=run_dir,
+            results_payload=results_payload,
+            summary_md=summary_md,
+            history_record=history_record,
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":
