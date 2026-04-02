@@ -8,8 +8,19 @@ import shutil
 from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path
+from typing import cast
 
 from benchmarks.history import append_history, build_history_record
+from benchmarks.models import (
+    BenchmarkFailureRow,
+    BenchmarkResultRow,
+    ComparisonFinding,
+    ComparisonResult,
+    ComparisonSummary,
+    ExactRowMismatch,
+    RunMetadata,
+    StabilityResult,
+)
 from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
 from benchmarks.suites import baseline_root, history_suite_name, subset_choices, suite_choices
@@ -20,8 +31,8 @@ def _read_json(path: Path) -> object:
     return json.loads(path.read_text())
 
 
-def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
-    payload = json.loads(json.dumps(row))
+def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
+    payload = cast(BenchmarkResultRow, json.loads(json.dumps(row)))
     payload["analysis_path"] = "<normalized>"
     payload["result"]["timestamp"] = "<timestamp>"
     payload["result"]["audio_info"]["file_path"] = "<audio-path>"
@@ -36,18 +47,18 @@ def _normalized_result_payload(row: dict[str, object]) -> dict[str, object]:
     return payload
 
 
-def _sanitized_metadata_payload(payload: dict[str, object]) -> dict[str, object]:
-    sanitized = json.loads(json.dumps(payload))
+def _sanitized_metadata_payload(payload: RunMetadata) -> RunMetadata:
+    sanitized = cast(RunMetadata, json.loads(json.dumps(payload)))
     sanitized["artifact_dir"] = "<artifact-dir>"
     return sanitized
 
 
 def compare_exact_rows(
-    first_rows: list[dict[str, object]],
-    second_rows: list[dict[str, object]],
-) -> list[dict[str, object]]:
+    first_rows: list[BenchmarkResultRow],
+    second_rows: list[BenchmarkResultRow],
+) -> list[ExactRowMismatch]:
     """Return exact-stability mismatches after stripping non-semantic fields."""
-    mismatches: list[dict[str, object]] = []
+    mismatches: list[ExactRowMismatch] = []
     second_index = {row["entry_id"]: row for row in second_rows}
     first_entry_ids: set[object] = set()
 
@@ -73,12 +84,12 @@ def exact_stability_check(
     suite_name: str = "public-seed",
     *,
     subset: str = "all",
-) -> dict[str, object]:
+) -> StabilityResult:
     """Run one suite twice and compare normalized payloads."""
     first_run = run_suite(suite_name, subset=subset)
     second_run = run_suite(suite_name, subset=subset)
-    first_rows = _read_json(first_run / "results.json")
-    second_rows = _read_json(second_run / "results.json")
+    first_rows = cast(list[BenchmarkResultRow], _read_json(first_run / "results.json"))
+    second_rows = cast(list[BenchmarkResultRow], _read_json(second_run / "results.json"))
     mismatches = compare_exact_rows(first_rows, second_rows)
     return {
         "first_run": str(first_run),
@@ -97,7 +108,7 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
     if not metadata_path.exists():
         return "public-seed"
 
-    metadata = _read_json(metadata_path)
+    metadata = cast(object, _read_json(metadata_path))
     if not isinstance(metadata, dict):
         raise ValueError(f"Run metadata at {metadata_path} must contain a JSON object.")
     suite = metadata.get("suite")
@@ -129,8 +140,8 @@ def bless_run(
             f"Pass force=True to overwrite."
         )
     destination.mkdir(parents=True, exist_ok=True)
-    metadata = _read_json(run_dir / "metadata.json")
-    results = _read_json(run_dir / "results.json")
+    metadata = cast(RunMetadata, _read_json(run_dir / "metadata.json"))
+    results = cast(list[BenchmarkResultRow], _read_json(run_dir / "results.json"))
 
     write_json(destination / "metadata.json", _sanitized_metadata_payload(metadata))
     write_json(
@@ -141,7 +152,7 @@ def bless_run(
     return destination
 
 
-def _get_metric(row: dict[str, object], path: str) -> float:
+def _get_metric(row: BenchmarkResultRow, path: str) -> float:
     value: object = row.get("result")
     for part in path.split("."):
         if not isinstance(value, Mapping) or part not in value:
@@ -156,7 +167,7 @@ def _get_metric(row: dict[str, object], path: str) -> float:
     return float(value)
 
 
-def _has_metric(row: dict[str, object], path: str) -> bool:
+def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
     value: object = row["result"]
     for part in path.split("."):
         if not isinstance(value, dict) or part not in value:
@@ -165,7 +176,7 @@ def _has_metric(row: dict[str, object], path: str) -> bool:
     return value is not None
 
 
-def _anchor_flip_severity(row: dict[str, object]) -> str:
+def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     tags = set(row["metadata"].get("tags", []))
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
 
@@ -175,14 +186,18 @@ def compare_to_baseline(
     baseline_name: str,
     *,
     suite_name: str | None = None,
-) -> dict[str, object]:
+) -> ComparisonResult:
     """Compare one run bundle against a blessed baseline."""
     resolved_suite = _suite_from_run_dir(run_dir, suite_name)
     baseline = baseline_dir(baseline_name, resolved_suite)
-    current_rows = _read_json(run_dir / "results.json")
+    current_rows = cast(list[BenchmarkResultRow], _read_json(run_dir / "results.json"))
     run_failures_path = run_dir / "failures.json"
-    run_failures = _read_json(run_failures_path) if run_failures_path.exists() else []
-    baseline_rows = _read_json(baseline / "results.json")
+    run_failures = (
+        cast(list[BenchmarkFailureRow], _read_json(run_failures_path))
+        if run_failures_path.exists()
+        else []
+    )
+    baseline_rows = cast(list[BenchmarkResultRow], _read_json(baseline / "results.json"))
     if not baseline_rows:
         raise ValueError(
             f"Baseline '{baseline_name}' has no result rows — "
@@ -200,8 +215,8 @@ def compare_to_baseline(
         for failure in run_failures
         if isinstance(failure, dict) and "entry_id" in failure
     }
-    failures: list[dict[str, object]] = []
-    warnings: list[dict[str, object]] = []
+    failures: list[ComparisonFinding] = []
+    warnings: list[ComparisonFinding] = []
 
     for row in current_rows:
         baseline_row = baseline_index.get(row["entry_id"])
@@ -286,6 +301,10 @@ def compare_to_baseline(
     relation_findings = relation_checks(current_rows)
     failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
     warnings.extend(finding for finding in relation_findings if finding["severity"] == "warn")
+    summary: ComparisonSummary = {
+        "failure_count": len(failures),
+        "warning_count": len(warnings),
+    }
     return {
         "baseline_name": baseline_name,
         "run_dir": str(run_dir),
@@ -293,16 +312,13 @@ def compare_to_baseline(
         "failures": failures,
         "warnings": warnings,
         "passed": not failures,
-        "summary": {
-            "failure_count": len(failures),
-            "warning_count": len(warnings),
-        },
+        "summary": summary,
     }
 
 
-def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
+def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
     """Evaluate grouped directional checks on one benchmark run."""
-    grouped: dict[str, dict[str, list[dict[str, object]]]] = defaultdict(
+    grouped: dict[str, dict[str, list[BenchmarkResultRow]]] = defaultdict(
         lambda: defaultdict(list)
     )
     for row in rows:
@@ -311,7 +327,7 @@ def relation_checks(rows: list[dict[str, object]]) -> list[dict[str, object]]:
         if relation_group and relation_role:
             grouped[relation_group][relation_role].append(row)
 
-    findings: list[dict[str, object]] = []
+    findings: list[ComparisonFinding] = []
     for group, items in grouped.items():
         if group.startswith("ravdess-"):
             neutral_list = items.get("neutral", [])
@@ -543,7 +559,7 @@ def main() -> None:
             )
             write_path = Path(args.run_dir) / "comparison.json"
             write_path.write_text(json.dumps(result, indent=2) + "\n")
-            metadata = _read_json(Path(args.run_dir) / "metadata.json")
+            metadata = cast(RunMetadata, _read_json(Path(args.run_dir) / "metadata.json"))
             append_history(
                 build_history_record(
                     mode="compare",

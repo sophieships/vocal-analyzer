@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Mapping
 
-from benchmarks.models import HistoryRecord
+from benchmarks.models import EnvironmentMetadata, GitMetadata, HistoryRecord
 from benchmarks.paths import HISTORY_FILE, ensure_layout
 
 
@@ -16,8 +15,8 @@ def build_history_record(
     timestamp: str,
     suite: str,
     baseline_version: str,
-    git: Mapping[str, object],
-    environment: Mapping[str, object],
+    git: GitMetadata,
+    environment: EnvironmentMetadata,
     pass_count: int,
     warn_count: int,
     fail_count: int,
@@ -42,18 +41,18 @@ def build_history_record(
     }
 
 
-def append_history(record: dict[str, object]) -> None:
+def append_history(record: HistoryRecord) -> None:
     """Append one run record to the local history log."""
     ensure_layout()
     with HISTORY_FILE.open("a") as handle:
         handle.write(json.dumps(record, sort_keys=True) + "\n")
 
 
-def read_history() -> list[dict[str, object]]:
+def read_history() -> list[HistoryRecord]:
     """Read the local run history, newest last."""
     if not HISTORY_FILE.exists():
         return []
-    rows: list[dict[str, object]] = []
+    rows: list[HistoryRecord] = []
     for line in HISTORY_FILE.read_text().splitlines():
         if not line.strip():
             continue

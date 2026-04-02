@@ -9,7 +9,7 @@ import traceback
 from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from pathlib import Path
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from benchmarks.controls import (
     DERIVED_CONTROLS,
@@ -18,6 +18,15 @@ from benchmarks.controls import (
     generate_selected_controls,
 )
 from benchmarks.history import append_history, build_history_record
+from benchmarks.models import (
+    AnalysisPayload,
+    BenchmarkEntryMetadata,
+    BenchmarkFailureRow,
+    BenchmarkResultRow,
+    BenchmarkSourceKind,
+    ComparisonPlaceholder,
+    RunMetadata,
+)
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
 from benchmarks.reporting import (
@@ -57,7 +66,7 @@ def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
     return None
 
 
-def _classifications(result: dict[str, object]) -> dict[str, str]:
+def _classifications(result: AnalysisPayload) -> dict[str, str]:
     classifications = {
         "pitch": PITCH_RANGES.classify(result["pitch"]["median"]),
         "pitch_variability": PITCH_VARIABILITY_RANGES.classify(result["pitch"]["std_dev"]),
@@ -91,11 +100,11 @@ def _build_result_row(
     speaker_id: str,
     source_kind: str,
     path: Path,
-    metadata: Mapping[str, object],
-    result: dict[str, object],
+    metadata: BenchmarkEntryMetadata,
+    result: AnalysisPayload,
     insights: list[object],
     summary: str,
-) -> dict[str, object]:
+) -> BenchmarkResultRow:
     return {
         "entry_id": entry_id,
         "dataset": dataset,
@@ -121,7 +130,7 @@ def _build_failure_row(
     source_kind: str,
     path: Path,
     error: Exception,
-) -> dict[str, object]:
+) -> BenchmarkFailureRow:
     traceback_text = "".join(
         traceback.format_exception(type(error), error, error.__traceback__)
     )
@@ -146,11 +155,11 @@ def _analyze_target(
     speaker_id: str,
     source_kind: str,
     path: Path,
-    metadata: Mapping[str, object],
-) -> tuple[dict[str, object] | None, dict[str, object] | None]:
+    metadata: BenchmarkEntryMetadata,
+) -> tuple[BenchmarkResultRow | None, BenchmarkFailureRow | None]:
     try:
         result_obj = analyze_file(path)
-        result = result_obj.to_dict()
+        result = cast(AnalysisPayload, result_obj.to_dict())
         insights = interpret_result(result_obj)
         summary = generate_summary(result_obj, insights)
     except Exception as exc:  # pragma: no cover - exercised through callers
@@ -192,10 +201,10 @@ def _run_targets(
     bucket_for: Callable[[T], str],
     speaker_id_for: Callable[[T], str],
     source_kind: str,
-    metadata_for: Callable[[T], Mapping[str, object]],
-) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    rows: list[dict[str, object]] = []
-    failures: list[dict[str, object]] = []
+    metadata_for: Callable[[T], BenchmarkEntryMetadata],
+) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
+    rows: list[BenchmarkResultRow] = []
+    failures: list[BenchmarkFailureRow] = []
     for target in targets:
         row, failure = _analyze_target(
             entry_id=entry_id_for(target),
@@ -216,8 +225,8 @@ def _run_targets(
 def _run_manifest_entries(
     manifest,
     *,
-    source_kind: str,
-) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    source_kind: BenchmarkSourceKind,
+) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     normalized = normalize_manifest(manifest)
     return _run_targets(
         list(manifest.entries),
@@ -227,11 +236,11 @@ def _run_manifest_entries(
         bucket_for=lambda entry: entry.bucket,
         speaker_id_for=lambda entry: entry.speaker_id,
         source_kind=source_kind,
-        metadata_for=asdict,
+        metadata_for=lambda entry: cast(BenchmarkEntryMetadata, asdict(entry)),
     )
 
 
-def _run_controls(subset: str) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+def _run_controls(subset: str) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     selected_controls = DERIVED_CONTROLS if subset == "all" else controls_for_subset(subset)
     generate_selected_controls(selected_controls)
     return _run_targets(
@@ -242,7 +251,7 @@ def _run_controls(subset: str) -> tuple[list[dict[str, object]], list[dict[str, 
         bucket_for=lambda _control: "edge_controls",
         speaker_id_for=lambda control: control.base_entry_id,
         source_kind="derived",
-        metadata_for=asdict,
+        metadata_for=lambda control: cast(BenchmarkEntryMetadata, asdict(control)),
     )
 
 
@@ -267,13 +276,13 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
         manifest,
         source_kind=_source_kind_for_suite(suite_name),
     )
-    control_rows: list[dict[str, object]] = []
-    control_failures: list[dict[str, object]] = []
+    control_rows: list[BenchmarkResultRow] = []
+    control_failures: list[BenchmarkFailureRow] = []
     if suite_name == "public-seed":
         control_rows, control_failures = _run_controls(subset)
     rows = manifest_rows + control_rows
     failures = manifest_failures + control_failures
-    metadata = {
+    metadata: RunMetadata = {
         "timestamp": timestamp.isoformat(),
         "suite": suite_name,
         "subset": subset,
@@ -289,7 +298,7 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     write_json(run_dir / "failures.json", failures)
     write_json(
         run_dir / "comparison.json",
-        {"status": "not_run", "summary": "comparison added later"},
+        cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
     )
     (run_dir / "summary.md").write_text(render_summary_markdown(metadata, summary, failures))
     append_history(

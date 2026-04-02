@@ -5,9 +5,214 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
-from typing import Literal, TypedDict
+from typing import Literal, TypeAlias, TypedDict
 
 ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
+ControlFormat = Literal["wav", "mp3"]
+BenchmarkSourceKind = Literal["public", "private", "derived"]
+ComparisonMismatchReason = Literal[
+    "missing_in_second_run",
+    "payload_mismatch",
+    "missing_in_first_run",
+]
+
+VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = ("tar.bz2", "tar.gz", "zip", "hf_rows")
+VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
+
+
+class GitMetadata(TypedDict):
+    """Git metadata embedded in benchmark artifacts."""
+
+    sha: str
+    short_sha: str
+    branch: str
+    dirty: bool
+
+
+class EnvironmentMetadata(TypedDict):
+    """Local environment metadata embedded in benchmark artifacts."""
+
+    machine: str
+    platform: str
+    python_version: str
+    parselmouth_version: str
+
+
+class RunSummary(TypedDict):
+    """Compact run summary written to markdown and history."""
+
+    total_files: int
+    passed_files: int
+    failed_files: int
+    buckets: dict[str, int]
+    source_kinds: dict[str, int]
+
+
+class RunMetadata(TypedDict):
+    """Top-level benchmark run metadata JSON payload."""
+
+    timestamp: str
+    suite: str
+    subset: str
+    baseline_version: str
+    git: GitMetadata
+    environment: EnvironmentMetadata
+    artifact_dir: str
+
+
+class ComparisonPlaceholder(TypedDict):
+    """Initial comparison.json payload before baseline comparison runs."""
+
+    status: str
+    summary: str
+
+
+class CorpusEntryMetadata(TypedDict):
+    """Metadata copied from one corpus manifest entry into a result row."""
+
+    entry_id: str
+    dataset: str
+    archive_key: str
+    source_name: str
+    speaker_id: str
+    language: str
+    bucket: str
+    expected_stressor: str
+    tags: list[str]
+    relation_group: str | None
+    relation_role: str | None
+    license_note: str | None
+
+
+class DerivedControlMetadata(TypedDict):
+    """Metadata copied from one derived control definition into a result row."""
+
+    control_id: str
+    base_entry_id: str
+    output_name: str
+    format: ControlFormat
+    description: str
+
+
+BenchmarkEntryMetadata: TypeAlias = CorpusEntryMetadata | DerivedControlMetadata
+
+
+class AudioInfoPayload(TypedDict):
+    """Serialized audio metadata embedded in a benchmark result row."""
+
+    duration_seconds: float
+    sample_rate: int
+    num_channels: int
+    file_path: str
+    recording_date: str | None
+
+
+class PitchPayload(TypedDict):
+    """Serialized pitch payload embedded in a benchmark result row."""
+
+    mean: float
+    median: float
+    min: float
+    max: float
+    std_dev: float
+    range: float
+    percentage_voiced: float
+
+
+class FormantAggregatePayload(TypedDict):
+    """Serialized three-formant aggregate payload."""
+
+    f1_median: float
+    f2_median: float
+    f3_median: float | None
+
+
+class WholeRecordingFormantPayload(TypedDict):
+    """Serialized whole-recording formant payload."""
+
+    f1_median: float
+    f2_median: float
+    f3_median: float
+    num_voiced_frames: int
+
+
+class VowelSegmentPayload(TypedDict):
+    """Serialized per-segment vowel payload."""
+
+    start_time: float
+    end_time: float
+    duration: float
+    f1: float
+    f2: float
+    f3: float | None
+    stability_score: float
+    vowel_class: str
+
+
+class VowelClassSummaryPayload(TypedDict):
+    """Serialized per-class vowel aggregate payload."""
+
+    vowel_class: str
+    count: int
+    f1_median: float
+    f2_median: float
+    f3_median: float | None
+    f1_std: float
+    f2_std: float
+    classification: str
+
+
+class PerVowelFormantPayload(TypedDict, total=False):
+    """Serialized per-vowel formant payload."""
+
+    aggregate: FormantAggregatePayload
+    vowel_segments: list[VowelSegmentPayload]
+    vowel_summaries: list[VowelClassSummaryPayload]
+
+
+class FormantPayload(TypedDict, total=False):
+    """Serialized formant payload embedded in a benchmark result row."""
+
+    available_modes: list[str]
+    f1_median: float
+    f2_median: float
+    f3_median: float | None
+    num_voiced_frames: int
+    whole_recording: WholeRecordingFormantPayload
+    per_vowel: PerVowelFormantPayload
+
+
+class HarmonicityPayload(TypedDict):
+    """Serialized harmonicity payload embedded in a benchmark result row."""
+
+    mean_hnr_db: float
+
+
+class AnalysisPayload(TypedDict):
+    """Serialized analysis result payload stored in benchmark rows."""
+
+    audio_info: AudioInfoPayload
+    pitch: PitchPayload
+    formants: FormantPayload
+    harmonicity: HarmonicityPayload
+    timestamp: str
+
+
+class BenchmarkResultRow(TypedDict):
+    """Structured result payload written when one benchmark entry succeeds."""
+
+    entry_id: str
+    dataset: str
+    bucket: str
+    speaker_id: str
+    source_kind: BenchmarkSourceKind
+    analysis_path: str
+    analysis_modes: list[str]
+    metadata: BenchmarkEntryMetadata
+    result: AnalysisPayload
+    classifications: dict[str, str]
+    summary: str
+    insight_count: int
 
 
 class BenchmarkFailureRow(TypedDict):
@@ -17,11 +222,76 @@ class BenchmarkFailureRow(TypedDict):
     dataset: str
     bucket: str
     speaker_id: str
-    source_kind: str
+    source_kind: BenchmarkSourceKind
     analysis_path: str
     error_type: str
     error: str
     traceback: str
+
+
+class ExactRowMismatch(TypedDict):
+    """One exact-stability mismatch after normalization."""
+
+    entry_id: str
+    reason: ComparisonMismatchReason
+
+
+class StabilityResult(TypedDict):
+    """Top-level exact-stability result payload."""
+
+    first_run: str
+    second_run: str
+    mismatches: list[ExactRowMismatch]
+    passed: bool
+    suite: str
+    subset: str
+
+
+class ComparisonFinding(TypedDict, total=False):
+    """One warning/failure finding emitted by baseline comparison."""
+
+    entry_id: str
+    kind: str
+    metric: str
+    expected: float | str
+    actual: float | str
+    delta: float
+    allowed: float
+    error_type: str
+    error: str
+    severity: Literal["fail", "warn"]
+    group: str
+    message: str
+
+
+class ComparisonSummary(TypedDict):
+    """Summary counts for a baseline comparison."""
+
+    failure_count: int
+    warning_count: int
+
+
+class ComparisonResult(TypedDict):
+    """Top-level against-baseline comparison payload."""
+
+    baseline_name: str
+    run_dir: str
+    total_files: int
+    failures: list[ComparisonFinding]
+    warnings: list[ComparisonFinding]
+    passed: bool
+    summary: ComparisonSummary
+
+
+class ControlReportRow(TypedDict):
+    """Report row returned after generating one derived control."""
+
+    control_id: str
+    base_entry_id: str
+    output_name: str
+    format: ControlFormat
+    description: str
+    path: str
 
 
 class HistoryRecord(TypedDict):
@@ -59,6 +329,10 @@ class ArchiveSpec:
             raise ValueError("ArchiveSpec.key must be non-empty")
         if not self.url:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a URL")
+        if self.format not in VALID_ARCHIVE_FORMATS:
+            raise ValueError(
+                f"ArchiveSpec '{self.key}' uses unsupported format '{self.format}'"
+            )
         if not self.digest_algorithm:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a digest algorithm")
         if self.expected_digest == "":
@@ -96,6 +370,8 @@ class CorpusEntry:
             if not getattr(self, field_name):
                 raise ValueError(f"CorpusEntry.{field_name} must be non-empty")
         object.__setattr__(self, "tags", tuple(self.tags))
+        if any(not isinstance(tag, str) or not tag for tag in self.tags):
+            raise ValueError(f"CorpusEntry '{self.entry_id}' cannot contain empty tags")
         if (self.relation_group is None) != (self.relation_role is None):
             raise ValueError(
                 f"CorpusEntry '{self.entry_id}' must define relation_group "
@@ -152,7 +428,7 @@ class SuiteManifest:
     def by_bucket(self, bucket: str) -> tuple[CorpusEntry, ...]:
         return tuple(entry for entry in self.entries if entry.bucket == bucket)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {
             "name": self.name,
             "version": self.version,
