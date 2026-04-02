@@ -7,7 +7,7 @@ from pathlib import Path
 
 import parselmouth
 
-from vocal_analyzer.engine.audio import load_audio, validate_audio
+from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate_audio
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
@@ -43,6 +43,10 @@ def analyze_sound(
         pitch_floor=config.pitch_floor,
         pitch_ceiling=config.pitch_ceiling,
     )
+    if len(voiced_info.voiced_times) == 0:
+        raise UnusableAudioError(
+            "Recording contains no voiced audio and cannot be analyzed reliably."
+        )
     formant_result = extract_formants(
         sound,
         voiced_info=voiced_info,

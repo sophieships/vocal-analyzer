@@ -6,6 +6,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import parselmouth
 
 from vocal_analyzer.models.results import AudioInfo
@@ -21,6 +22,10 @@ class AudioLoadError(Exception):
 
 class AudioTooShortError(Exception):
     """Audio file is shorter than the minimum recommended duration."""
+
+
+class UnusableAudioError(Exception):
+    """Audio cannot be analyzed reliably."""
 
 
 def load_audio(path: Path) -> parselmouth.Sound:
@@ -48,12 +53,19 @@ def load_audio(path: Path) -> parselmouth.Sound:
 def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
     """Validate audio and return metadata.
 
-    Raises AudioTooShortError if the recording is too short to analyze.
-    Returns AudioInfo with a warning flag if below recommended duration.
+    Raises if the recording is structurally invalid or too short to analyze.
     """
     duration = sound.get_total_duration()
     sample_rate = int(sound.sampling_frequency)
     num_channels = sound.n_channels
+    values = np.asarray(sound.values)
+
+    if values.size == 0:
+        raise UnusableAudioError("Recording is empty and cannot be analyzed.")
+    if not np.isfinite(values).all():
+        raise UnusableAudioError(
+            "Recording contains non-finite sample values and cannot be analyzed."
+        )
 
     if duration < MIN_DURATION_SECONDS:
         raise AudioTooShortError(
