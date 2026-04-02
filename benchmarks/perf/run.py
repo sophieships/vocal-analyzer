@@ -1,0 +1,430 @@
+"""Run performance benchmarks and record results.
+
+Usage::
+
+    uv run python -m benchmarks.perf.run
+    uv run python -m benchmarks.perf.run --runs 10
+    uv run python -m benchmarks.perf.run --fixture /alt/path.wav
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import parselmouth
+
+from benchmarks.perf.measure import (
+    check_scaling_linearity,
+    measure_analysis,
+    measure_file_info,
+    measure_imports,
+    measure_memory,
+    measure_scaling,
+)
+from benchmarks.perf.paths import (
+    DEFAULT_FIXTURE,
+    PERF_HISTORY_FILE,
+    PERF_RUNS_DIR,
+    ensure_perf_layout,
+)
+from benchmarks.reporting import (
+    environment_metadata,
+    git_metadata,
+    timestamp_slug,
+    write_json,
+)
+
+DEFAULT_SCALING_DURATIONS: list[int | str] = [30, 60, 120, "full"]
+
+
+# ---- artifact helpers -------------------------------------------------------
+
+
+def _build_run_dir(ts: str, git: dict[str, object]) -> Path:
+    short_sha = str(git.get("short_sha", "nogit"))
+    return PERF_RUNS_DIR / f"{ts}-{short_sha}"
+
+
+def _append_history(record: dict[str, object]) -> None:
+    ensure_perf_layout()
+    with PERF_HISTORY_FILE.open("a") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def _build_history_record(
+    *,
+    timestamp: str,
+    git: dict[str, object],
+    env: dict[str, str],
+    file_info: dict[str, object],
+    analysis: dict[str, object],
+    memory: dict[str, float],
+    scaling_linear: bool,
+    artifact_dir: str,
+) -> dict[str, object]:
+    modes = analysis.get("modes", {})
+    both = modes.get("both", {})
+    whole = modes.get("whole", {})
+    return {
+        "timestamp": timestamp,
+        "branch": git.get("branch", "unknown"),
+        "short_sha": git.get("short_sha", "unknown"),
+        "dirty": git.get("dirty", False),
+        "machine": env.get("machine", "unknown"),
+        "python_version": env.get("python_version", "unknown"),
+        "parselmouth_version": env.get("parselmouth_version", "unknown"),
+        "fixture_duration_s": file_info.get("duration_s"),
+        "both_median_ms": both.get("median_ms"),
+        "whole_median_ms": whole.get("median_ms"),
+        "peak_rss_mb": memory.get("peak_rss_mb"),
+        "scaling_linear": scaling_linear,
+        "artifact_dir": artifact_dir,
+    }
+
+
+def _render_summary_md(
+    *,
+    timestamp: str,
+    git: dict[str, object],
+    env: dict[str, str],
+    file_info: dict[str, object],
+    imports: dict[str, float],
+    analysis: dict[str, object],
+    memory: dict[str, float],
+    scaling: list[dict[str, object]],
+    scaling_linear: bool,
+) -> str:
+    lines = [
+        "# Performance Benchmark Run",
+        "",
+        f"- Timestamp: {timestamp}",
+        f"- Git SHA: {git.get('sha', 'unknown')}",
+        f"- Branch: {git.get('branch', 'unknown')}",
+        f"- Dirty: {git.get('dirty', False)}",
+        f"- Machine: {env.get('machine', 'unknown')}",
+        f"- Python: {env.get('python_version', 'unknown')}",
+        f"- Parselmouth: {env.get('parselmouth_version', 'unknown')}",
+        "",
+        "## Fixture",
+        "",
+        f"- Duration: {file_info.get('duration_s')}s",
+        f"- Sample rate: {file_info.get('sample_rate')} Hz",
+        f"- Channels: {file_info.get('channels')}",
+        f"- Array size: {file_info.get('array_mb')} MB",
+        "",
+        "## Import Times",
+        "",
+        f"- parselmouth: {imports.get('parselmouth_ms')}ms",
+        f"- vocal_analyzer: {imports.get('vocal_analyzer_ms')}ms",
+        "",
+        "## Analysis Times",
+        "",
+        "| Mode | Median | Min | Max | Std |",
+        "|------|--------|-----|-----|-----|",
+    ]
+    for mode_name in ("whole", "per_vowel", "both"):
+        m = analysis.get("modes", {}).get(mode_name, {})
+        lines.append(
+            f"| {mode_name} | {m.get('median_ms')}ms "
+            f"| {m.get('min_ms')}ms | {m.get('max_ms')}ms "
+            f"| {m.get('std_ms')}ms |"
+        )
+    lines.extend([
+        "",
+        "## Memory",
+        "",
+        f"- Peak RSS: {memory.get('peak_rss_mb')} MB",
+        f"- Analysis allocations: {memory.get('analysis_peak_mb')} MB",
+        f"- Audio array: {memory.get('audio_array_mb')} MB",
+        "",
+        "## Scaling",
+        "",
+        "| Duration | both (ms) | whole (ms) | ms/s | Segments |",
+        "|----------|-----------|------------|------|----------|",
+    ])
+    for row in scaling:
+        lines.append(
+            f"| {row['duration_s']}s | {row['both_ms']} "
+            f"| {row['whole_ms']} | {row['ms_per_s']} | {row['segments']} |"
+        )
+    marker = "linear" if scaling_linear else "NON-LINEAR"
+    lines.extend(["", f"Scaling: **{marker}**", ""])
+    return "\n".join(lines)
+
+
+# ---- terminal output ---------------------------------------------------------
+
+
+def _print_summary(
+    *,
+    fixture_path: Path,
+    file_info: dict[str, object],
+    git: dict[str, object],
+    env: dict[str, str],
+    imports: dict[str, float],
+    analysis: dict[str, object],
+    memory: dict[str, float],
+    scaling: list[dict[str, object]],
+    scaling_linear: bool,
+    run_dir: Path,
+) -> None:
+    print()
+    print("=== Performance Benchmark Results ===")
+    print(
+        f"Fixture: {fixture_path} "
+        f"({file_info['duration_s']}s, {file_info['channels']}ch, "
+        f"{file_info['sample_rate']} Hz)"
+    )
+    sha = git.get("short_sha", "?")
+    branch = git.get("branch", "?")
+    dirty = ", dirty" if git.get("dirty") else ", clean"
+    print(f"Git: {sha} ({branch}{dirty})")
+    print(
+        f"Machine: {env.get('machine', '?')} "
+        f"({env.get('platform', '?')}, Python {env.get('python_version', '?')})"
+    )
+    print()
+    print(f"Imports: parselmouth {imports['parselmouth_ms']}ms, "
+          f"vocal_analyzer {imports['vocal_analyzer_ms']}ms")
+    print()
+    print(f"{'Mode':<12} {'Median':>8} {'Min':>8} {'Max':>8} {'Std':>8}")
+    for mode_name in ("whole", "per_vowel", "both"):
+        m = analysis.get("modes", {}).get(mode_name, {})
+        print(
+            f"{mode_name:<12} {m.get('median_ms', 0):>7.0f}ms "
+            f"{m.get('min_ms', 0):>7.0f}ms {m.get('max_ms', 0):>7.0f}ms "
+            f"{m.get('std_ms', 0):>7.0f}ms"
+        )
+    print()
+    print(
+        f"Memory: {memory['peak_rss_mb']} MB peak RSS, "
+        f"{memory['analysis_peak_mb']} MB analysis allocations"
+    )
+    print()
+    print("Scaling (both mode):")
+    for row in scaling:
+        print(f"  {row['duration_s']:>5.0f}s -> {row['both_ms']:>7.0f}ms  ({row['ms_per_s']} ms/s)")
+    marker = "linear" if scaling_linear else "NON-LINEAR"
+    print(f"  Scaling: {marker}")
+    print()
+    print(f"Artifacts: {run_dir}")
+
+
+def _parse_scaling_durations(raw: str | None) -> list[int | str]:
+    if raw is None:
+        return DEFAULT_SCALING_DURATIONS.copy()
+
+    durations: list[int | str] = []
+    for token in raw.split(","):
+        value = token.strip()
+        if not value:
+            raise ValueError(
+                "--scaling-durations must be a comma-separated list of positive integers or 'full'."
+            )
+        if value == "full":
+            durations.append("full")
+            continue
+        try:
+            seconds = int(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid scaling duration '{value}'. Use positive integers or 'full'."
+            ) from exc
+        if seconds < 1:
+            raise ValueError(
+                f"Invalid scaling duration '{value}'. Use positive integers or 'full'."
+            )
+        durations.append(seconds)
+
+    return durations
+
+
+def _load_fixture_sound(fixture_path: Path) -> parselmouth.Sound:
+    try:
+        return parselmouth.Sound(str(fixture_path))
+    except Exception as exc:
+        raise ValueError(f"Failed to load fixture audio: {fixture_path}") from exc
+
+
+def _measure_step(label: str, fn):
+    try:
+        return fn()
+    except Exception as exc:
+        raise ValueError(f"Failed during {label} measurement: {exc}") from exc
+
+
+def _write_artifacts(
+    *,
+    run_dir: Path,
+    results_payload: dict[str, object],
+    summary_md: str,
+    history_record: dict[str, object],
+) -> None:
+    try:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        write_json(run_dir / "results.json", results_payload)
+        (run_dir / "summary.md").write_text(summary_md)
+        _append_history(history_record)
+    except OSError as exc:
+        raise ValueError(
+            f"Failed to write benchmark artifacts under {run_dir}: {exc}"
+        ) from exc
+
+
+# ---- main --------------------------------------------------------------------
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--fixture",
+        type=Path,
+        default=DEFAULT_FIXTURE,
+        help="Path to the audio fixture file.",
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=5,
+        help="Number of timed runs per mode (default: 5).",
+    )
+    parser.add_argument(
+        "--scaling-durations",
+        type=str,
+        default=None,
+        help="Comma-separated durations in seconds for scaling check (e.g. 30,60,120,full).",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = _parse_args()
+    fixture_path: Path = args.fixture
+
+    if not fixture_path.exists():
+        raise SystemExit(
+            f"Fixture not found: {fixture_path}\n"
+            "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.wav"
+        )
+
+    if args.runs < 1:
+        raise SystemExit("--runs must be >= 1")
+
+    try:
+        scaling_durations = _parse_scaling_durations(args.scaling_durations)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+    ensure_perf_layout()
+
+    print(f"Loading fixture: {fixture_path}")
+    try:
+        sound = _load_fixture_sound(fixture_path)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    file_info = measure_file_info(sound)
+
+    print(f"  {file_info['duration_s']}s, {file_info['channels']}ch, "
+          f"{file_info['sample_rate']} Hz, {file_info['array_mb']} MB")
+
+    print("Measuring imports...")
+    try:
+        imports = _measure_step("imports", measure_imports)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+    print(f"Measuring analysis ({args.runs} runs per mode)...")
+    try:
+        analysis = _measure_step(
+            "analysis",
+            lambda: measure_analysis(sound, runs=args.runs),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+    print("Measuring memory...")
+    try:
+        memory = _measure_step("memory", lambda: measure_memory(sound))
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+    print("Measuring scaling...")
+    try:
+        scaling = _measure_step(
+            "scaling",
+            lambda: measure_scaling(sound, scaling_durations),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    scaling_linear = check_scaling_linearity(scaling)
+
+    # Collect metadata.
+    git = git_metadata()
+    env = environment_metadata()
+    ts = timestamp_slug()
+    run_dir = _build_run_dir(ts, git)
+
+    _print_summary(
+        fixture_path=fixture_path,
+        file_info=file_info,
+        git=git,
+        env=env,
+        imports=imports,
+        analysis=analysis,
+        memory=memory,
+        scaling=scaling,
+        scaling_linear=scaling_linear,
+        run_dir=run_dir,
+    )
+
+    # Write artifacts.
+    results_payload = {
+        "timestamp": ts,
+        "git": git,
+        "environment": env,
+        "file_info": file_info,
+        "imports": imports,
+        "analysis": analysis,
+        "memory": memory,
+        "scaling": scaling,
+        "scaling_linear": scaling_linear,
+    }
+
+    summary_md = _render_summary_md(
+        timestamp=ts,
+        git=git,
+        env=env,
+        file_info=file_info,
+        imports=imports,
+        analysis=analysis,
+        memory=memory,
+        scaling=scaling,
+        scaling_linear=scaling_linear,
+    )
+
+    # Append to history.
+    history_record = _build_history_record(
+        timestamp=ts,
+        git=git,
+        env=env,
+        file_info=file_info,
+        analysis=analysis,
+        memory=memory,
+        scaling_linear=scaling_linear,
+        artifact_dir=str(run_dir),
+    )
+    try:
+        _write_artifacts(
+            run_dir=run_dir,
+            results_payload=results_payload,
+            summary_md=summary_md,
+            history_record=history_record,
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+if __name__ == "__main__":
+    main()

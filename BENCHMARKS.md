@@ -152,6 +152,62 @@ directory.
 - Re-blessing a baseline should happen in a dedicated reviewable commit.
 - Comparison output should be reviewed before changing tolerances or baselines.
 
+## Performance Benchmarks
+
+Track analysis speed and memory usage over time. Separate from the
+accuracy regression harness — performance benchmarks measure *how fast*,
+not *how correct*.
+
+### Setup
+
+Copy a WAV voice recording into the fixture location (2+ minutes recommended):
+
+```bash
+uv run python -m benchmarks.perf.setup --source /path/to/recording.wav
+```
+
+The setup helper currently accepts `.wav` only. Transcode other formats before
+installing the fixture. The fixture is gitignored and never committed.
+
+### Run
+
+```bash
+uv run python -m benchmarks.perf.run
+uv run python -m benchmarks.perf.run --runs 10
+uv run python -m benchmarks.perf.run --fixture /alt/path.wav
+```
+
+### View history
+
+```bash
+uv run python -m benchmarks.perf.history
+uv run python -m benchmarks.perf.history --limit 20
+```
+
+### Compare two runs
+
+```bash
+uv run python -m benchmarks.perf.history --compare <prefix-a> <prefix-b>
+```
+
+Flags regressions at >15% (warn) and >30% (fail) thresholds.
+
+### What it measures
+
+- **Import time**: in-process reimport timing for parselmouth and vocal\_analyzer
+- **Analysis time**: per-mode timing (whole, per\_vowel, both) with warmup
+  and statistical summary (median, min, max, std over N runs)
+- **Memory**: peak process RSS and analysis-only allocations via tracemalloc
+- **Scaling linearity**: analysis on time slices of the fixture to verify
+  wall-clock time grows linearly with recording duration. Fewer than two
+  usable slice rows are treated as inconclusive and reported as linear.
+
+### Artifacts
+
+- `benchmarks/.artifacts/perf/runs/<timestamp>-<shortsha>/results.json`
+- `benchmarks/.artifacts/perf/runs/<timestamp>-<shortsha>/summary.md`
+- `benchmarks/.artifacts/perf/history.jsonl` (append-only)
+
 ## Current Scope
 
 - `public-seed-v1` remains the whole-recording continuity baseline.
