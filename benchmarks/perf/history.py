@@ -91,11 +91,17 @@ def _load_run(run_dir: Path) -> dict[str, object]:
     results_path = run_dir / "results.json"
     if not results_path.exists():
         raise FileNotFoundError(f"No results.json in {run_dir}")
-    return json.loads(results_path.read_text())
+    try:
+        payload = json.loads(results_path.read_text())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in {results_path}: {exc.msg}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"Expected JSON object in {results_path}")
+    return payload
 
 
-def _pct_change(before: float, after: float) -> float:
-    """Compute percentage change from *before* to *after*."""
+def _fraction_change(before: float, after: float) -> float:
+    """Compute fractional change from *before* to *after*."""
     if before == 0:
         return 0.0
     return (after - before) / before
@@ -105,7 +111,7 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     """Compare two performance runs by timestamp prefix.
 
     Returns a comparison payload with per-metric changes and severity
-    flags.  Writes the result to both run directories.
+    flags, and writes ``comparison.json`` to both run directories.
     """
     dir_a = _find_run_dir(prefix_a)
     dir_b = _find_run_dir(prefix_b)
@@ -123,7 +129,7 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
         after = float(modes_b.get(mode, {}).get("median_ms", 0))
         if before == 0:
             continue
-        change = _pct_change(before, after)
+        change = _fraction_change(before, after)
         severity = "ok"
         if change > FAIL_THRESHOLD:
             severity = "fail"
@@ -143,7 +149,7 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     rss_before = float(mem_a.get("peak_rss_mb", 0))
     rss_after = float(mem_b.get("peak_rss_mb", 0))
     if rss_before > 0:
-        change = _pct_change(rss_before, rss_after)
+        change = _fraction_change(rss_before, rss_after)
         severity = "ok"
         if change > FAIL_THRESHOLD:
             severity = "fail"
@@ -156,6 +162,11 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
             "change_pct": round(change * 100, 1),
             "severity": severity,
         })
+
+    if not findings:
+        raise ValueError(
+            f"No comparable metrics found between {dir_a.name} and {dir_b.name}."
+        )
 
     has_regression = any(f["severity"] in ("warn", "fail") for f in findings)
 

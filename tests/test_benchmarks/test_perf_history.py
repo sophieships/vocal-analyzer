@@ -5,7 +5,9 @@ import json
 import pytest
 
 from benchmarks.perf.history import (
-    _pct_change,
+    _find_run_dir,
+    _fraction_change,
+    _load_run,
     compare_runs,
     read_history,
     render_comparison,
@@ -69,18 +71,55 @@ class TestRenderHistory:
         assert "15000" in output
 
 
-class TestPctChange:
+class TestFractionChange:
     def test_increase(self):
-        assert _pct_change(100, 130) == pytest.approx(0.3)
+        assert _fraction_change(100, 130) == pytest.approx(0.3)
 
     def test_decrease(self):
-        assert _pct_change(100, 80) == pytest.approx(-0.2)
+        assert _fraction_change(100, 80) == pytest.approx(-0.2)
 
     def test_zero_before(self):
-        assert _pct_change(0, 100) == 0.0
+        assert _fraction_change(0, 100) == 0.0
 
     def test_no_change(self):
-        assert _pct_change(100, 100) == pytest.approx(0.0)
+        assert _fraction_change(100, 100) == pytest.approx(0.0)
+
+
+class TestFindRunDir:
+    def test_raises_when_no_match(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("benchmarks.perf.history.PERF_RUNS_DIR", tmp_path)
+
+        with pytest.raises(
+            FileNotFoundError,
+            match="No run directory matching prefix '20260401'",
+        ):
+            _find_run_dir("20260401")
+
+    def test_raises_when_prefix_is_ambiguous(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("benchmarks.perf.history.PERF_RUNS_DIR", tmp_path)
+        (tmp_path / "20260401T100000Z-aaa").mkdir()
+        (tmp_path / "20260401T100500Z-bbb").mkdir()
+
+        with pytest.raises(ValueError, match="Ambiguous prefix '20260401T10'"):
+            _find_run_dir("20260401T10")
+
+
+class TestLoadRun:
+    def test_raises_with_path_for_invalid_json(self, tmp_path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
+        (run_dir / "results.json").write_text("{not-json")
+
+        with pytest.raises(ValueError, match=r"Invalid JSON in .*results.json"):
+            _load_run(run_dir)
+
+    def test_rejects_non_object_payload(self, tmp_path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
+        (run_dir / "results.json").write_text("[]")
+
+        with pytest.raises(ValueError, match=r"Expected JSON object in .*results.json"):
+            _load_run(run_dir)
 
 
 class TestCompareRuns:
@@ -147,6 +186,27 @@ class TestCompareRuns:
 
         result = compare_runs("20260401T100000Z", "20260401T120000Z")
         assert result["has_regression"] is False
+
+    def test_warns_for_moderate_regression(self, two_runs):
+        _dir_a, dir_b, base = two_runs
+        warned = json.loads(json.dumps(base))
+        warned["analysis"]["modes"]["both"]["median_ms"] = 3600
+        (dir_b / "results.json").write_text(json.dumps(warned))
+
+        result = compare_runs("20260401T100000Z", "20260401T120000Z")
+        both_finding = next(f for f in result["findings"] if f["metric"] == "both_median_ms")
+        assert both_finding["severity"] == "warn"
+        assert both_finding["change_pct"] == 20.0
+
+    def test_errors_when_no_metrics_are_comparable(self, two_runs):
+        dir_a, dir_b, _base = two_runs
+        empty_a = {"analysis": {"modes": {}}, "memory": {"peak_rss_mb": 0}}
+        empty_b = {"analysis": {"modes": {}}, "memory": {"peak_rss_mb": 0}}
+        (dir_a / "results.json").write_text(json.dumps(empty_a))
+        (dir_b / "results.json").write_text(json.dumps(empty_b))
+
+        with pytest.raises(ValueError, match="No comparable metrics found"):
+            compare_runs("20260401T100000Z", "20260401T120000Z")
 
 
 class TestRenderComparison:
