@@ -1,5 +1,7 @@
 """Tests for result data model serialization."""
 
+import pytest
+
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -389,3 +391,35 @@ def test_formant_result_primary_source_reports_selected_mode() -> None:
             ),
         )
     ).primary_source() == "per-vowel"
+
+
+def test_vowel_segment_from_dict_rejects_invalid_vowel_class():
+    with pytest.raises(ValueError, match="Unsupported vowel_class"):
+        VowelSegment.from_dict(
+            {
+                "start_time": 0.1,
+                "end_time": 0.2,
+                "duration": 0.1,
+                "f1": 500.0,
+                "f2": 1700.0,
+                "f3": 2800.0,
+                "stability_score": 0.9,
+                "vowel_class": "banana",
+            }
+        )
+
+
+def test_vowel_class_summary_from_dict_rejects_invalid_classification():
+    with pytest.raises(ValueError, match="Unsupported classification"):
+        VowelClassSummary.from_dict(
+            {
+                "vowel_class": "open",
+                "count": 1,
+                "f1_median": 500.0,
+                "f2_median": 1700.0,
+                "f3_median": 2800.0,
+                "f1_std": 0.0,
+                "f2_std": 0.0,
+                "classification": "unknown",
+            }
+        )
