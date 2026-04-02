@@ -1,16 +1,21 @@
 """Tests for result data model serialization."""
 
 import pytest
+from typing import get_args
 
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    ClassificationLabel,
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VALID_CLASSIFICATION_LABELS,
+    VALID_VOWEL_CLASS_NAMES,
     VowelClassSummary,
+    VowelClassName,
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
@@ -423,3 +428,39 @@ def test_vowel_class_summary_from_dict_rejects_invalid_classification():
                 "classification": "unknown",
             }
         )
+
+
+def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
+    with pytest.raises(ValueError, match="Unsupported vowel_class"):
+        VowelSegment(
+            start_time=0.1,
+            end_time=0.2,
+            duration=0.1,
+            f1=500.0,
+            f2=1700.0,
+            f3=2800.0,
+            stability_score=0.9,
+            vowel_class="banana",  # type: ignore[arg-type]
+        )
+
+
+def test_vowel_class_summary_direct_constructor_rejects_invalid_classification():
+    with pytest.raises(ValueError, match="Unsupported classification"):
+        VowelClassSummary(
+            vowel_class="open",
+            count=1,
+            f1_median=500.0,
+            f2_median=1700.0,
+            f3_median=2800.0,
+            f1_std=0.0,
+            f2_std=0.0,
+            classification="unknown",  # type: ignore[arg-type]
+        )
+
+
+def test_vowel_class_literal_matches_allowed_names() -> None:
+    assert set(get_args(VowelClassName)) == set(VALID_VOWEL_CLASS_NAMES)
+
+
+def test_classification_literal_matches_allowed_labels() -> None:
+    assert set(get_args(ClassificationLabel)) == set(VALID_CLASSIFICATION_LABELS)

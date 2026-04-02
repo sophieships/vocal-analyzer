@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+from typing import get_args
 from types import MappingProxyType
 
 import pytest
 
 from benchmarks.controls import DerivedControl
-from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from benchmarks.models import (
+    ArchiveFormat,
+    ArchiveSpec,
+    ControlFormat,
+    CorpusEntry,
+    SuiteManifest,
+    VALID_ARCHIVE_FORMATS,
+    VALID_CONTROL_FORMATS,
+)
 
 
 def _entry(*, entry_id: str = "entry-1", archive_key: str = "archive") -> CorpusEntry:
@@ -160,3 +169,11 @@ def test_derived_control_rejects_suffix_mismatch() -> None:
             format="mp3",
             description="bad suffix",
         )
+
+
+def test_archive_format_literal_matches_allowed_formats() -> None:
+    assert set(get_args(ArchiveFormat)) == set(VALID_ARCHIVE_FORMATS)
+
+
+def test_control_format_literal_matches_allowed_formats() -> None:
+    assert set(get_args(ControlFormat)) == set(VALID_CONTROL_FORMATS)
