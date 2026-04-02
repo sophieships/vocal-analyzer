@@ -82,6 +82,23 @@ def test_load_private_manifest_reads_suite_manifest(monkeypatch, tmp_path: Path)
     assert [entry.entry_id for entry in manifest.entries] == ["speaker-001-neutral"]
 
 
+def test_load_private_manifest_rejects_invalid_archive_format(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    private_dir = tmp_path / "private_local"
+    manifest_path = private_dir / "manifest.json"
+    monkeypatch.setattr(manifest_private_local, "PRIVATE_LOCAL_DIR", private_dir)
+    _write_private_manifest(manifest_path)
+
+    payload = json.loads(manifest_path.read_text())
+    payload["archives"]["session_pack"]["format"] = "rar"
+    manifest_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+    with pytest.raises(ValueError, match="unsupported format"):
+        manifest_private_local.load_manifest()
+
+
 def test_baseline_dir_routes_private_local_to_private_root(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(suites, "PRIVATE_LOCAL_DIR", tmp_path / "private_local")
 

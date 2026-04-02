@@ -11,7 +11,7 @@ import typer
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
-from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
+from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.formants import FormantAnalysisMode
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -86,6 +86,9 @@ def analyze(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
     except AudioTooShortError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1) from None
+    except UnusableAudioError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
 

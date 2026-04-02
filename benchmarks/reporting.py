@@ -11,6 +11,15 @@ from pathlib import Path
 
 import parselmouth
 
+from benchmarks.models import (
+    BenchmarkFailureRow,
+    BenchmarkResultRow,
+    EnvironmentMetadata,
+    GitMetadata,
+    RunMetadata,
+    RunSummary,
+)
+
 
 def now_utc() -> datetime:
     """Return a timezone-aware UTC timestamp."""
@@ -42,7 +51,7 @@ def _run_git_command(*args: str) -> str | None:
     return value or None
 
 
-def git_metadata() -> dict[str, object]:
+def git_metadata() -> GitMetadata:
     """Collect the git metadata needed to interpret benchmark runs."""
     sha = _run_git_command("rev-parse", "HEAD")
     short_sha = _run_git_command("rev-parse", "--short", "HEAD")
@@ -66,7 +75,7 @@ def git_metadata() -> dict[str, object]:
     }
 
 
-def environment_metadata() -> dict[str, str]:
+def environment_metadata() -> EnvironmentMetadata:
     """Collect local environment metadata for one benchmark run."""
     return {
         "machine": platform.node(),
@@ -77,9 +86,9 @@ def environment_metadata() -> dict[str, str]:
 
 
 def summarize_results(
-    rows: list[dict[str, object]],
-    failures: list[dict[str, object]] | None = None,
-) -> dict[str, object]:
+    rows: list[BenchmarkResultRow],
+    failures: list[BenchmarkFailureRow] | None = None,
+) -> RunSummary:
     """Create a compact summary across analyzed files."""
     failures = failures or []
     buckets = Counter(row["bucket"] for row in rows)
@@ -94,9 +103,9 @@ def summarize_results(
 
 
 def render_summary_markdown(
-    metadata: dict[str, object],
-    summary: dict[str, object],
-    failures: list[dict[str, object]] | None = None,
+    metadata: RunMetadata,
+    summary: RunSummary,
+    failures: list[BenchmarkFailureRow] | None = None,
 ) -> str:
     """Render a readable benchmark run summary."""
     failures = failures or []

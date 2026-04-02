@@ -2,3 +2,4 @@ Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -
 Commit style here is small and scoped: `fix(...)`, `test(...)`, `docs(...)`, `feat(...)`.
 When both formant modes exist, whole-recording stays the continuity baseline for history/benchmarks/comparisons; per-vowel is additive.
 Benchmark normalization intentionally strips raw `vowel_segments`/`vowel_summaries` and compares aggregate metrics only.
+When merging PRs, always use `gh pr merge --merge` (merge commit, not squash or rebase).

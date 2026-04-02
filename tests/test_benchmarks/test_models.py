@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 from types import MappingProxyType
+from typing import get_args
 
 import pytest
 
-from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from benchmarks.controls import DerivedControl
+from benchmarks.models import (
+    VALID_ARCHIVE_FORMATS,
+    VALID_CONTROL_FORMATS,
+    ArchiveFormat,
+    ArchiveSpec,
+    ControlFormat,
+    CorpusEntry,
+    SuiteManifest,
+)
 
 
 def _entry(*, entry_id: str = "entry-1", archive_key: str = "archive") -> CorpusEntry:
@@ -82,3 +92,88 @@ def test_corpus_entry_requires_relation_pair() -> None:
             expected_stressor="none",
             relation_group="group-only",
         )
+
+
+def test_archive_spec_rejects_invalid_format() -> None:
+    with pytest.raises(ValueError, match="unsupported format"):
+        ArchiveSpec(
+            key="archive",
+            url="https://example.test/archive.bin",
+            format="bin",  # type: ignore[arg-type]
+        )
+
+
+def test_suite_manifest_rejects_duplicate_entry_ids() -> None:
+    with pytest.raises(ValueError, match="duplicate entry_id"):
+        SuiteManifest(
+            name="suite",
+            version="v1",
+            archives={
+                "archive": ArchiveSpec(
+                    key="archive",
+                    url="https://example.test/archive.zip",
+                    format="zip",
+                )
+            },
+            entries=(_entry(entry_id="duplicate"), _entry(entry_id="duplicate")),
+        )
+
+
+def test_corpus_entry_rejects_empty_tag() -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        CorpusEntry(
+            entry_id="entry-1",
+            dataset="dataset",
+            archive_key="archive",
+            source_name="sample.wav",
+            speaker_id="speaker-1",
+            language="en",
+            bucket="baseline",
+            expected_stressor="none",
+            tags=("",),
+        )
+
+
+def test_corpus_entry_rejects_non_string_tag() -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        CorpusEntry(
+            entry_id="entry-1",
+            dataset="dataset",
+            archive_key="archive",
+            source_name="sample.wav",
+            speaker_id="speaker-1",
+            language="en",
+            bucket="baseline",
+            expected_stressor="none",
+            tags=("ok", 1),  # type: ignore[arg-type]
+        )
+
+
+def test_derived_control_rejects_invalid_format() -> None:
+    with pytest.raises(ValueError, match="unsupported format"):
+        DerivedControl(
+            control_id="control",
+            base_entry_id="entry-1",
+            output_name="control.flac",
+            format="flac",  # type: ignore[arg-type]
+            description="bad format",
+        )
+
+
+def test_derived_control_rejects_suffix_mismatch() -> None:
+    with pytest.raises(ValueError, match=r"must end with '.mp3'"):
+        DerivedControl(
+            control_id="control",
+            base_entry_id="entry-1",
+            output_name="control.wav",
+            format="mp3",
+            description="bad suffix",
+        )
+
+
+def test_archive_format_literal_matches_allowed_formats() -> None:
+    assert set(get_args(ArchiveFormat)) == set(VALID_ARCHIVE_FORMATS)
+
+
+def test_control_format_literal_matches_allowed_formats() -> None:
+    assert set(get_args(ControlFormat)) == set(VALID_CONTROL_FORMATS)

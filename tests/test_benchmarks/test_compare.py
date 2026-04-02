@@ -633,6 +633,14 @@ def test_get_metric_includes_entry_id_and_path_context() -> None:
         compare._get_metric(row, "formants.f2_median")
 
 
+def test_get_metric_rejects_non_finite_metric_values() -> None:
+    row = _row("entry-1")
+    row["result"]["formants"]["f2_median"] = float("nan")
+
+    with pytest.raises(ValueError, match="non-finite value"):
+        compare._get_metric(row, "formants.f2_median")
+
+
 def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
     tmp_path: Path,
     monkeypatch,

@@ -14,12 +14,39 @@ VowelClassName: TypeAlias = Literal[
     "close-back",
     "mid-central",
 ]
+ClassificationLabel: TypeAlias = Literal["", "masculine", "androgynous", "feminine"]
+VALID_VOWEL_CLASS_NAMES: tuple[VowelClassName, ...] = (
+    "close-front",
+    "mid-front",
+    "open",
+    "mid-back",
+    "close-back",
+    "mid-central",
+)
+VALID_CLASSIFICATION_LABELS: tuple[ClassificationLabel, ...] = (
+    "",
+    "masculine",
+    "androgynous",
+    "feminine",
+)
 
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
     """Normalize legacy F3 sentinels to an explicit missing value."""
     if value in (None, 0.0):
         return None
+    return value
+
+
+def _validate_vowel_class_name(value: str) -> VowelClassName:
+    if value not in VALID_VOWEL_CLASS_NAMES:
+        raise ValueError(f"Unsupported vowel_class '{value}'")
+    return value
+
+
+def _validate_classification_label(value: str) -> ClassificationLabel:
+    if value not in VALID_CLASSIFICATION_LABELS:
+        raise ValueError(f"Unsupported classification '{value}'")
     return value
 
 
@@ -35,6 +62,9 @@ class VowelSegment:
     f3: float | None
     stability_score: float  # 0.0-1.0, how stable formants were in this segment
     vowel_class: VowelClassName
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "vowel_class", _validate_vowel_class_name(self.vowel_class))
 
     def to_dict(self) -> dict:
         return {
@@ -73,7 +103,15 @@ class VowelClassSummary:
     f3_median: float | None
     f1_std: float
     f2_std: float
-    classification: str  # "masculine", "androgynous", or "feminine" based on F2
+    classification: ClassificationLabel
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "vowel_class", _validate_vowel_class_name(self.vowel_class))
+        object.__setattr__(
+            self,
+            "classification",
+            _validate_classification_label(self.classification),
+        )
 
     def to_dict(self) -> dict:
         return {
