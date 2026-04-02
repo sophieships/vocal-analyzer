@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, TypeAlias, TypedDict
 
+from vocal_analyzer.models.results import ClassificationLabel, VowelClassName
+
 ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
@@ -146,20 +148,20 @@ class VowelSegmentPayload(TypedDict):
     f2: float
     f3: float | None
     stability_score: float
-    vowel_class: str
+    vowel_class: VowelClassName
 
 
 class VowelClassSummaryPayload(TypedDict):
     """Serialized per-class vowel aggregate payload."""
 
-    vowel_class: str
+    vowel_class: VowelClassName
     count: int
     f1_median: float
     f2_median: float
     f3_median: float | None
     f1_std: float
     f2_std: float
-    classification: str
+    classification: ClassificationLabel
 
 
 class PerVowelFormantPayload(TypedDict, total=False):
@@ -371,7 +373,9 @@ class CorpusEntry:
                 raise ValueError(f"CorpusEntry.{field_name} must be non-empty")
         object.__setattr__(self, "tags", tuple(self.tags))
         if any(not isinstance(tag, str) or not tag for tag in self.tags):
-            raise ValueError(f"CorpusEntry '{self.entry_id}' cannot contain empty tags")
+            raise ValueError(
+                f"CorpusEntry '{self.entry_id}' tags must be non-empty strings"
+            )
         if (self.relation_group is None) != (self.relation_role is None):
             raise ValueError(
                 f"CorpusEntry '{self.entry_id}' must define relation_group "

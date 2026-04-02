@@ -98,7 +98,7 @@ def _build_result_row(
     dataset: str,
     bucket: str,
     speaker_id: str,
-    source_kind: str,
+    source_kind: BenchmarkSourceKind,
     path: Path,
     metadata: BenchmarkEntryMetadata,
     result: AnalysisPayload,
@@ -127,7 +127,7 @@ def _build_failure_row(
     dataset: str,
     bucket: str,
     speaker_id: str,
-    source_kind: str,
+    source_kind: BenchmarkSourceKind,
     path: Path,
     error: Exception,
 ) -> BenchmarkFailureRow:
@@ -153,7 +153,7 @@ def _analyze_target(
     dataset: str,
     bucket: str,
     speaker_id: str,
-    source_kind: str,
+    source_kind: BenchmarkSourceKind,
     path: Path,
     metadata: BenchmarkEntryMetadata,
 ) -> tuple[BenchmarkResultRow | None, BenchmarkFailureRow | None]:
@@ -200,7 +200,7 @@ def _run_targets(
     dataset_for: Callable[[T], str],
     bucket_for: Callable[[T], str],
     speaker_id_for: Callable[[T], str],
-    source_kind: str,
+    source_kind: BenchmarkSourceKind,
     metadata_for: Callable[[T], BenchmarkEntryMetadata],
 ) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     rows: list[BenchmarkResultRow] = []
@@ -259,7 +259,7 @@ def _manifest_for_run(suite_name: str, subset: str):
     return manifest_for_subset(suite_name, subset)
 
 
-def _source_kind_for_suite(suite_name: str) -> str:
+def _source_kind_for_suite(suite_name: str) -> BenchmarkSourceKind:
     return "private" if suite_name == "private-local" else "public"
 
 

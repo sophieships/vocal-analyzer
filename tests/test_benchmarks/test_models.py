@@ -111,7 +111,7 @@ def test_suite_manifest_rejects_duplicate_entry_ids() -> None:
 
 
 def test_corpus_entry_rejects_empty_tag() -> None:
-    with pytest.raises(ValueError, match="empty tags"):
+    with pytest.raises(ValueError, match="non-empty strings"):
         CorpusEntry(
             entry_id="entry-1",
             dataset="dataset",
@@ -122,6 +122,21 @@ def test_corpus_entry_rejects_empty_tag() -> None:
             bucket="baseline",
             expected_stressor="none",
             tags=("",),
+        )
+
+
+def test_corpus_entry_rejects_non_string_tag() -> None:
+    with pytest.raises(ValueError, match="non-empty strings"):
+        CorpusEntry(
+            entry_id="entry-1",
+            dataset="dataset",
+            archive_key="archive",
+            source_name="sample.wav",
+            speaker_id="speaker-1",
+            language="en",
+            bucket="baseline",
+            expected_stressor="none",
+            tags=("ok", 1),  # type: ignore[arg-type]
         )
 
 
