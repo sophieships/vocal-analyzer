@@ -1,9 +1,11 @@
 """Tests for benchmarks.perf.history — history I/O and comparison logic."""
 
+import argparse
 import json
 
 import pytest
 
+import benchmarks.perf.history as perf_history
 from benchmarks.perf.history import (
     _find_run_dir,
     _fraction_change,
@@ -16,6 +18,30 @@ from benchmarks.perf.history import (
 
 
 class TestReadHistory:
+    def test_main_reports_unreadable_history_file(self, monkeypatch):
+        class BrokenPath:
+            def exists(self):
+                return True
+
+            def read_text(self):
+                raise OSError("permission denied")
+
+            def __str__(self):
+                return "/tmp/history.jsonl"
+
+        monkeypatch.setattr(perf_history, "PERF_HISTORY_FILE", BrokenPath())
+        monkeypatch.setattr(
+            perf_history,
+            "_parse_args",
+            lambda: argparse.Namespace(compare=None, limit=10),
+        )
+
+        with pytest.raises(
+            SystemExit,
+            match=r"Failed to read history file /tmp/history\.jsonl",
+        ):
+            perf_history.main()
+
     def test_empty_when_no_file(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
             "benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl"
@@ -35,6 +61,14 @@ class TestReadHistory:
     def test_skips_malformed_lines(self, tmp_path, monkeypatch):
         history_file = tmp_path / "history.jsonl"
         history_file.write_text('{"good": 1}\nnot-json\n{"also_good": 2}\n')
+
+        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
+        rows = read_history()
+        assert len(rows) == 2
+
+    def test_skips_non_dict_json_lines(self, tmp_path, monkeypatch):
+        history_file = tmp_path / "history.jsonl"
+        history_file.write_text('{"good": 1}\n[]\n42\n{"also_good": 2}\n')
 
         monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
         rows = read_history()
@@ -105,6 +139,13 @@ class TestFindRunDir:
 
 
 class TestLoadRun:
+    def test_raises_when_results_json_missing(self, tmp_path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
+
+        with pytest.raises(FileNotFoundError, match=r"No results\.json in"):
+            _load_run(run_dir)
+
     def test_raises_with_path_for_invalid_json(self, tmp_path):
         run_dir = tmp_path / "run"
         run_dir.mkdir()
@@ -206,6 +247,45 @@ class TestCompareRuns:
         (dir_b / "results.json").write_text(json.dumps(empty_b))
 
         with pytest.raises(ValueError, match="No comparable metrics found"):
+            compare_runs("20260401T100000Z", "20260401T120000Z")
+
+    @pytest.mark.parametrize(
+        ("payload", "message"),
+        [
+            (
+                {"analysis": [], "memory": {"peak_rss_mb": 500}},
+                r"Expected object for .*\.analysis",
+            ),
+            (
+                {"analysis": {"modes": []}, "memory": {"peak_rss_mb": 500}},
+                r"Expected object for .*\.analysis\.modes",
+            ),
+            (
+                {"analysis": {"modes": {"both": []}}, "memory": {"peak_rss_mb": 500}},
+                r"Expected object for .*\.analysis\.modes\.both",
+            ),
+            (
+                {"analysis": {"modes": {}}, "memory": []},
+                r"Expected object for .*\.memory",
+            ),
+        ],
+    )
+    def test_rejects_malformed_nested_payloads(self, two_runs, payload, message):
+        dir_a, dir_b, _base = two_runs
+        valid = {
+            "analysis": {
+                "modes": {
+                    "whole": {"median_ms": 1000},
+                    "per_vowel": {"median_ms": 2000},
+                    "both": {"median_ms": 3000},
+                }
+            },
+            "memory": {"peak_rss_mb": 500},
+        }
+        (dir_a / "results.json").write_text(json.dumps(payload))
+        (dir_b / "results.json").write_text(json.dumps(valid))
+
+        with pytest.raises(ValueError, match=message):
             compare_runs("20260401T100000Z", "20260401T120000Z")
 
 

@@ -28,7 +28,11 @@ def read_history() -> list[dict[str, object]]:
     if not PERF_HISTORY_FILE.exists():
         return []
     rows: list[dict[str, object]] = []
-    for line in PERF_HISTORY_FILE.read_text().splitlines():
+    try:
+        contents = PERF_HISTORY_FILE.read_text()
+    except OSError as exc:
+        raise ValueError(f"Failed to read history file {PERF_HISTORY_FILE}: {exc}") from exc
+    for line in contents.splitlines():
         if not line.strip():
             continue
         try:
@@ -107,6 +111,28 @@ def _fraction_change(before: float, after: float) -> float:
     return (after - before) / before
 
 
+def _mapping_field(
+    payload: dict[str, object],
+    field: str,
+    *,
+    context: str,
+) -> dict[str, object]:
+    value = payload.get(field, {})
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected object for {context}.{field}")
+    return value
+
+
+def _mapping_value(value: object, *, context: str) -> dict[str, object]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected object for {context}")
+    return value
+
+
 def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     """Compare two performance runs by timestamp prefix.
 
@@ -121,12 +147,22 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     findings: list[dict[str, object]] = []
 
     # Compare analysis modes.
-    modes_a = run_a.get("analysis", {}).get("modes", {})
-    modes_b = run_b.get("analysis", {}).get("modes", {})
+    analysis_a = _mapping_field(run_a, "analysis", context=dir_a.name)
+    analysis_b = _mapping_field(run_b, "analysis", context=dir_b.name)
+    modes_a = _mapping_field(analysis_a, "modes", context=f"{dir_a.name}.analysis")
+    modes_b = _mapping_field(analysis_b, "modes", context=f"{dir_b.name}.analysis")
 
     for mode in ("whole", "per_vowel", "both"):
-        before = float(modes_a.get(mode, {}).get("median_ms", 0))
-        after = float(modes_b.get(mode, {}).get("median_ms", 0))
+        mode_a = _mapping_value(
+            modes_a.get(mode, {}),
+            context=f"{dir_a.name}.analysis.modes.{mode}",
+        )
+        mode_b = _mapping_value(
+            modes_b.get(mode, {}),
+            context=f"{dir_b.name}.analysis.modes.{mode}",
+        )
+        before = float(mode_a.get("median_ms", 0))
+        after = float(mode_b.get("median_ms", 0))
         if before == 0:
             continue
         change = _fraction_change(before, after)
@@ -144,8 +180,8 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
         })
 
     # Compare memory.
-    mem_a = run_a.get("memory", {})
-    mem_b = run_b.get("memory", {})
+    mem_a = _mapping_field(run_a, "memory", context=dir_a.name)
+    mem_b = _mapping_field(run_b, "memory", context=dir_b.name)
     rss_before = float(mem_a.get("peak_rss_mb", 0))
     rss_after = float(mem_b.get("peak_rss_mb", 0))
     if rss_before > 0:
@@ -227,16 +263,15 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-
-    if args.compare:
-        try:
+    try:
+        args = _parse_args()
+        if args.compare:
             result = compare_runs(args.compare[0], args.compare[1])
             print(render_comparison(result))
-        except (FileNotFoundError, ValueError) as exc:
-            raise SystemExit(str(exc)) from exc
-    else:
-        print(render_history(limit=args.limit))
+        else:
+            print(render_history(limit=args.limit))
+    except (FileNotFoundError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

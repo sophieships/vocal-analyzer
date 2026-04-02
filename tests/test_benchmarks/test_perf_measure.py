@@ -152,6 +152,11 @@ class TestMeasureScaling:
         for key in ("duration_s", "both_ms", "whole_ms", "segments", "ms_per_s"):
             assert key in row
 
+    @pytest.mark.parametrize("durations", [[2.5], ["2.5"], [0], [-1], [True], [object()]])
+    def test_rejects_invalid_duration_types(self, speech_like_sound, durations):
+        with pytest.raises(ValueError, match="Invalid scaling duration"):
+            measure_scaling(speech_like_sound, durations)
+
 
 class TestCheckScalingLinearity:
     def test_linear_rates(self):

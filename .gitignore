@@ -51,8 +51,8 @@ benchmarks/private_local/*
 !benchmarks/private_local/.gitignore
 !benchmarks/private_local/README.md
 
-# Performance benchmark fixtures (audio files — overlapping with global
-# audio rules above, but makes intent explicit for contributors)
+# Performance benchmark fixtures (audio files — explicit local rules make
+# the perf fixture location obvious for contributors)
 benchmarks/perf/fixtures/*.wav
 benchmarks/perf/fixtures/*.mp3
 benchmarks/perf/fixtures/*.aiff

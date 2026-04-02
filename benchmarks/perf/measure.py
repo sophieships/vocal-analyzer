@@ -1,7 +1,7 @@
-"""Core performance measurement functions.
+"""Core performance measurement functions for the perf benchmark harness.
 
-All functions accept a parselmouth.Sound so they can be tested with
-synthetic audio — no fixture file dependency.
+Functions that operate on benchmark audio accept a ``parselmouth.Sound``
+so they can be tested with synthetic audio instead of fixture files.
 """
 
 from __future__ import annotations
@@ -162,7 +162,7 @@ def measure_scaling(
             slice_values = values
             actual_dur = total_duration
         else:
-            dur_s = int(dur)
+            dur_s = _parse_scaling_duration(dur)
             if dur_s > total_duration:
                 continue
             end_sample = int(dur_s * sr)
@@ -222,6 +222,26 @@ def check_scaling_linearity(rows: list[dict[str, object]]) -> bool:
     if len(rates) < 2:
         return True
     return max(rates) / min(rates) < 1.5
+
+
+def _parse_scaling_duration(dur: int | str) -> int:
+    if isinstance(dur, bool):
+        raise ValueError(f"Invalid scaling duration {dur!r}. Use positive integers or 'full'.")
+    if isinstance(dur, int):
+        duration_s = dur
+    elif isinstance(dur, str):
+        try:
+            duration_s = int(dur)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid scaling duration {dur!r}. Use positive integers or 'full'."
+            ) from exc
+    else:
+        raise ValueError(f"Invalid scaling duration {dur!r}. Use positive integers or 'full'.")
+
+    if duration_s < 1:
+        raise ValueError(f"Invalid scaling duration {dur!r}. Use positive integers or 'full'.")
+    return duration_s
 
 
 def measure_file_info(sound: parselmouth.Sound) -> dict[str, object]:
