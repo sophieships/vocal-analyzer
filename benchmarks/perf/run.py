@@ -159,6 +159,7 @@ def _render_summary_md(
 
 def _print_summary(
     *,
+    fixture_path: Path,
     file_info: dict[str, object],
     git: dict[str, object],
     env: dict[str, str],
@@ -172,7 +173,7 @@ def _print_summary(
     print()
     print("=== Performance Benchmark Results ===")
     print(
-        f"Fixture: sample-recording.wav "
+        f"Fixture: {fixture_path} "
         f"({file_info['duration_s']}s, {file_info['channels']}ch, "
         f"{file_info['sample_rate']} Hz)"
     )
@@ -211,6 +212,35 @@ def _print_summary(
     print(f"Artifacts: {run_dir}")
 
 
+def _parse_scaling_durations(raw: str | None) -> list[int | str]:
+    if raw is None:
+        return DEFAULT_SCALING_DURATIONS.copy()
+
+    durations: list[int | str] = []
+    for token in raw.split(","):
+        value = token.strip()
+        if not value:
+            raise ValueError(
+                "--scaling-durations must be a comma-separated list of positive integers or 'full'."
+            )
+        if value == "full":
+            durations.append("full")
+            continue
+        try:
+            seconds = int(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid scaling duration '{value}'. Use positive integers or 'full'."
+            ) from exc
+        if seconds < 1:
+            raise ValueError(
+                f"Invalid scaling duration '{value}'. Use positive integers or 'full'."
+            )
+        durations.append(seconds)
+
+    return durations
+
+
 # ---- main --------------------------------------------------------------------
 
 
@@ -247,12 +277,13 @@ def main() -> None:
             "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.wav"
         )
 
-    scaling_durations: list[int | str] = DEFAULT_SCALING_DURATIONS
-    if args.scaling_durations:
-        scaling_durations = [
-            s.strip() if s.strip() == "full" else int(s.strip())
-            for s in args.scaling_durations.split(",")
-        ]
+    if args.runs < 1:
+        raise SystemExit("--runs must be >= 1")
+
+    try:
+        scaling_durations = _parse_scaling_durations(args.scaling_durations)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
     ensure_perf_layout()
 
@@ -325,6 +356,7 @@ def main() -> None:
     _append_history(history_record)
 
     _print_summary(
+        fixture_path=fixture_path,
         file_info=file_info,
         git=git,
         env=env,

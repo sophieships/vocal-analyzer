@@ -10,7 +10,7 @@ import parselmouth
 
 from benchmarks.perf.paths import DEFAULT_FIXTURE, ensure_perf_layout
 
-SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
+SUPPORTED_EXTENSIONS = {".wav"}
 
 
 def setup_fixture(source: Path) -> Path:
