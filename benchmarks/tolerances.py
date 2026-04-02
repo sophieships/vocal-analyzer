@@ -12,6 +12,12 @@ class MetricTolerance:
     absolute: float
     relative: float | None = None
 
+    def __post_init__(self) -> None:
+        if self.absolute < 0:
+            raise ValueError("MetricTolerance.absolute must be non-negative")
+        if self.relative is not None and self.relative < 0:
+            raise ValueError("MetricTolerance.relative must be non-negative")
+
     def allowed_delta(self, expected: float) -> float:
         relative_delta = abs(expected) * self.relative if self.relative is not None else 0.0
         return max(self.absolute, relative_delta)

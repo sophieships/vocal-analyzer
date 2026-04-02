@@ -10,12 +10,18 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import parselmouth
 
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
-from benchmarks.models import SuiteManifest
+from benchmarks.models import (
+    VALID_CONTROL_FORMATS,
+    ControlFormat,
+    ControlReportRow,
+    SuiteManifest,
+)
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import CORPUS_DIR, ensure_layout
 from benchmarks.suites import PUBLIC_SMOKE_ENTRY_IDS
@@ -30,8 +36,21 @@ class DerivedControl:
     control_id: str
     base_entry_id: str
     output_name: str
-    format: str
+    format: ControlFormat
     description: str
+
+    def __post_init__(self) -> None:
+        for field_name in ("control_id", "base_entry_id", "output_name", "description"):
+            if not getattr(self, field_name):
+                raise ValueError(f"DerivedControl.{field_name} must be non-empty")
+        if self.format not in VALID_CONTROL_FORMATS:
+            raise ValueError(
+                f"DerivedControl '{self.control_id}' uses unsupported format '{self.format}'"
+            )
+        if Path(self.output_name).suffix.lower() != f".{self.format}":
+            raise ValueError(
+                f"DerivedControl '{self.control_id}' output_name must end with '.{self.format}'"
+            )
 
 
 DERIVED_CONTROLS: tuple[DerivedControl, ...] = (
@@ -240,7 +259,7 @@ CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
 }
 
 
-def generate_controls(*, force: bool = False) -> list[dict[str, str]]:
+def generate_controls(*, force: bool = False) -> list[ControlReportRow]:
     """Build all deterministic derived controls and return a report."""
     return generate_selected_controls(DERIVED_CONTROLS, force=force)
 
@@ -249,19 +268,19 @@ def generate_selected_controls(
     controls: tuple[DerivedControl, ...],
     *,
     force: bool = False,
-) -> list[dict[str, str]]:
+) -> list[ControlReportRow]:
     """Build one selected control set and return a report."""
     ensure_layout()
     if not controls:
         return []
     base_entry_ids = {control.base_entry_id for control in controls}
     base_audio = _load_base_audio(base_entry_ids)
-    rows: list[dict[str, str]] = []
+    rows: list[ControlReportRow] = []
 
     for control in controls:
         output_path = control_path(control)
         if output_path.exists() and not force:
-            rows.append(asdict(control) | {"path": str(output_path)})
+            rows.append(cast(ControlReportRow, asdict(control) | {"path": str(output_path)}))
             continue
 
         input_path = base_audio[control.base_entry_id]
@@ -270,7 +289,7 @@ def generate_selected_controls(
             raise ValueError(f"Unknown control: {control.control_id}")
         builder(input_path, output_path)
 
-        rows.append(asdict(control) | {"path": str(output_path)})
+        rows.append(cast(ControlReportRow, asdict(control) | {"path": str(output_path)}))
 
     return rows
 
