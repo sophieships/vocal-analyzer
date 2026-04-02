@@ -51,6 +51,12 @@ benchmarks/private_local/*
 !benchmarks/private_local/.gitignore
 !benchmarks/private_local/README.md
 
+# Performance benchmark fixtures (audio files — redundant with global
+# audio rules above, but makes intent explicit for contributors)
+benchmarks/perf/fixtures/*.wav
+benchmarks/perf/fixtures/*.mp3
+benchmarks/perf/fixtures/*.aiff
+
 # Committed public benchmark baselines
 !benchmarks/baselines/
 !benchmarks/baselines/public/
