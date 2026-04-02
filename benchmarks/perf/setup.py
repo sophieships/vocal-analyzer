@@ -31,7 +31,10 @@ def setup_fixture(source: Path) -> Path:
 
 def print_fixture_info(path: Path) -> None:
     """Print audio metadata for the installed fixture."""
-    sound = parselmouth.Sound(str(path))
+    try:
+        sound = parselmouth.Sound(str(path))
+    except Exception as exc:
+        raise ValueError(f"Failed to load fixture WAV: {path}") from exc
     duration = sound.get_total_duration()
     print(f"Fixture installed: {path}")
     print(f"  Duration:    {duration:.1f}s ({duration / 60:.1f} min)")
@@ -46,7 +49,7 @@ def _parse_args() -> argparse.Namespace:
         "--source",
         type=Path,
         required=True,
-        help="Path to the audio file to use as the performance fixture.",
+        help="Path to the WAV file to use as the performance fixture.",
     )
     return parser.parse_args()
 
@@ -57,6 +60,8 @@ def main() -> None:
         dest = setup_fixture(args.source)
         print_fixture_info(dest)
     except (FileNotFoundError, ValueError) as exc:
+        if "dest" in locals() and dest.exists():
+            dest.unlink()
         raise SystemExit(str(exc)) from exc
 
 
