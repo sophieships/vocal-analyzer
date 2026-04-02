@@ -20,3 +20,13 @@ def test_metric_tolerance_rejects_negative_absolute() -> None:
 def test_metric_tolerance_rejects_negative_relative() -> None:
     with pytest.raises(ValueError, match="relative must be non-negative"):
         MetricTolerance(absolute=1.0, relative=-0.1)
+
+
+def test_metric_tolerance_rejects_nan_absolute() -> None:
+    with pytest.raises(ValueError, match="absolute must not be NaN"):
+        MetricTolerance(absolute=float("nan"))
+
+
+def test_metric_tolerance_rejects_nan_relative() -> None:
+    with pytest.raises(ValueError, match="relative must not be NaN"):
+        MetricTolerance(absolute=1.0, relative=float("nan"))
