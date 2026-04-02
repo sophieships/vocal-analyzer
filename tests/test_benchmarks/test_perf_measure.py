@@ -1,0 +1,146 @@
+"""Tests for benchmarks.perf.measure — uses synthetic audio, no fixture needed."""
+
+import numpy as np
+import parselmouth
+import pytest
+
+from benchmarks.perf.measure import (
+    check_scaling_linearity,
+    measure_analysis,
+    measure_file_info,
+    measure_imports,
+    measure_memory,
+    measure_scaling,
+)
+
+
+@pytest.fixture
+def speech_like_sound() -> parselmouth.Sound:
+    """A 5-second speech-like signal with voiced and unvoiced segments."""
+    sr = 44100
+    duration = 5.0
+    t = np.arange(0, duration, 1 / sr)
+    signal = np.zeros(len(t))
+
+    # Alternate voiced (180 Hz + harmonics) and silent segments.
+    pos = 0
+    for _i in range(10):
+        voiced_len = int(0.3 * sr)
+        silent_len = int(0.2 * sr)
+        end_v = min(pos + voiced_len, len(signal))
+        seg_t = np.arange(0, (end_v - pos) / sr, 1 / sr)[: end_v - pos]
+        signal[pos:end_v] = 0.5 * np.sin(2 * np.pi * 180 * seg_t) + 0.2 * np.sin(
+            2 * np.pi * 360 * seg_t
+        )
+        pos = end_v
+        pos = min(pos + silent_len, len(signal))
+
+    signal += np.random.default_rng(42).normal(0, 0.01, len(signal))
+    return parselmouth.Sound(signal.astype(np.float64), sampling_frequency=sr)
+
+
+class TestMeasureImports:
+    def test_returns_expected_keys(self):
+        result = measure_imports()
+        assert "parselmouth_ms" in result
+        assert "vocal_analyzer_ms" in result
+        assert "total_ms" in result
+
+    def test_timings_positive(self):
+        result = measure_imports()
+        assert result["parselmouth_ms"] >= 0
+        assert result["vocal_analyzer_ms"] >= 0
+        assert result["total_ms"] >= 0
+
+
+class TestMeasureAnalysis:
+    def test_returns_expected_keys(self, speech_like_sound):
+        result = measure_analysis(speech_like_sound, runs=1)
+        assert "duration_seconds" in result
+        assert "modes" in result
+        for mode in ("whole", "per_vowel", "both"):
+            assert mode in result["modes"]
+            m = result["modes"][mode]
+            assert "median_ms" in m
+            assert "min_ms" in m
+            assert "max_ms" in m
+            assert "runs" in m
+
+    def test_timing_positive(self, speech_like_sound):
+        result = measure_analysis(speech_like_sound, runs=2)
+        for mode in ("whole", "per_vowel", "both"):
+            assert result["modes"][mode]["median_ms"] > 0
+
+    def test_runs_count_matches(self, speech_like_sound):
+        result = measure_analysis(speech_like_sound, runs=3)
+        for mode in ("whole", "per_vowel", "both"):
+            assert result["modes"][mode]["runs"] == 3
+
+
+class TestMeasureMemory:
+    def test_returns_expected_keys(self, speech_like_sound):
+        result = measure_memory(speech_like_sound)
+        assert "peak_rss_mb" in result
+        assert "analysis_peak_mb" in result
+        assert "audio_array_mb" in result
+
+    def test_values_positive(self, speech_like_sound):
+        result = measure_memory(speech_like_sound)
+        assert result["peak_rss_mb"] > 0
+        assert result["analysis_peak_mb"] >= 0
+        assert result["audio_array_mb"] > 0
+
+
+class TestMeasureScaling:
+    def test_skips_durations_exceeding_fixture(self, speech_like_sound):
+        # Fixture is 5 seconds; 10s should be skipped.
+        rows = measure_scaling(speech_like_sound, [2, 10])
+        durations = [r["duration_s"] for r in rows]
+        assert 2 in durations
+        assert 10 not in durations
+
+    def test_full_duration_included(self, speech_like_sound):
+        rows = measure_scaling(speech_like_sound, [2, "full"])
+        durations = [r["duration_s"] for r in rows]
+        assert len(durations) == 2
+        assert durations[-1] == 5.0
+
+    def test_returns_expected_keys(self, speech_like_sound):
+        rows = measure_scaling(speech_like_sound, [2])
+        assert len(rows) == 1
+        row = rows[0]
+        for key in ("duration_s", "both_ms", "whole_ms", "segments", "ms_per_s"):
+            assert key in row
+
+
+class TestCheckScalingLinearity:
+    def test_linear_rates(self):
+        rows = [
+            {"ms_per_s": 30.0},
+            {"ms_per_s": 32.0},
+            {"ms_per_s": 29.0},
+        ]
+        assert check_scaling_linearity(rows) is True
+
+    def test_nonlinear_rates(self):
+        rows = [
+            {"ms_per_s": 30.0},
+            {"ms_per_s": 60.0},
+        ]
+        assert check_scaling_linearity(rows) is False
+
+    def test_single_row_is_linear(self):
+        assert check_scaling_linearity([{"ms_per_s": 30.0}]) is True
+
+    def test_empty_is_linear(self):
+        assert check_scaling_linearity([]) is True
+
+
+class TestMeasureFileInfo:
+    def test_returns_expected_keys(self, speech_like_sound):
+        info = measure_file_info(speech_like_sound)
+        assert info["duration_s"] == 5.0
+        assert info["sample_rate"] == 44100
+        assert info["channels"] == 1
+        assert info["samples"] > 0
+        assert info["array_mb"] > 0
