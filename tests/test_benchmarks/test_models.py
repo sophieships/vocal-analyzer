@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from typing import get_args
 from types import MappingProxyType
+from typing import get_args
 
 import pytest
 
 from benchmarks.controls import DerivedControl
 from benchmarks.models import (
+    VALID_ARCHIVE_FORMATS,
+    VALID_CONTROL_FORMATS,
     ArchiveFormat,
     ArchiveSpec,
     ControlFormat,
     CorpusEntry,
     SuiteManifest,
-    VALID_ARCHIVE_FORMATS,
-    VALID_CONTROL_FORMATS,
 )
 
 

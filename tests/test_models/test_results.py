@@ -1,9 +1,12 @@
 """Tests for result data model serialization."""
 
-import pytest
 from typing import get_args
 
+import pytest
+
 from vocal_analyzer.models.results import (
+    VALID_CLASSIFICATION_LABELS,
+    VALID_VOWEL_CLASS_NAMES,
     AnalysisResult,
     AudioInfo,
     ClassificationLabel,
@@ -12,10 +15,8 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
-    VALID_CLASSIFICATION_LABELS,
-    VALID_VOWEL_CLASS_NAMES,
-    VowelClassSummary,
     VowelClassName,
+    VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
