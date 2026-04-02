@@ -391,7 +391,6 @@ def main() -> None:
         "scaling": scaling,
         "scaling_linear": scaling_linear,
     }
-    write_json(run_dir / "results.json", results_payload)
 
     summary_md = _render_summary_md(
         timestamp=ts,
