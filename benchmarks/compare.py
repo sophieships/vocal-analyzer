@@ -7,6 +7,7 @@ import json
 import shutil
 from collections import defaultdict
 from collections.abc import Mapping
+from math import isfinite
 from pathlib import Path
 from typing import cast
 
@@ -164,7 +165,13 @@ def _get_metric(row: BenchmarkResultRow, path: str) -> float:
     if value is None:
         entry_id = row.get("entry_id", "<unknown-entry>")
         raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
-    return float(value)
+    metric = float(value)
+    if not isfinite(metric):
+        entry_id = row.get("entry_id", "<unknown-entry>")
+        raise ValueError(
+            f"Metric lookup failed for entry '{entry_id}' at '{path}': non-finite value"
+        )
+    return metric
 
 
 def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
