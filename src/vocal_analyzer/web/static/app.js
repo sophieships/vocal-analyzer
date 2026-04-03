@@ -1,0 +1,224 @@
+/**
+ * Main application — wires upload, analysis, audio playback, timeline,
+ * and summary together.
+ */
+
+(function() {
+  'use strict';
+
+  // DOM elements
+  const uploadBtn = document.getElementById('upload-btn');
+  const emptyUploadBtn = document.getElementById('empty-upload-btn');
+  const fileInput = document.getElementById('file-input');
+  const statusText = document.getElementById('status-text');
+  const loadingBar = document.getElementById('loading-bar');
+  const dropOverlay = document.getElementById('drop-overlay');
+  const playerBar = document.getElementById('player-bar');
+  const playBtn = document.getElementById('play-btn');
+  const timeDisplay = document.getElementById('time-display');
+  const speedBtn = document.getElementById('speed-btn');
+  const timelineContainer = document.getElementById('timeline-container');
+  const mainContent = document.getElementById('main-content');
+  const emptyState = document.getElementById('empty-state');
+
+  // Controllers
+  const audio = new AudioController();
+  const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
+
+  let currentJobId = null;
+
+  // ── Upload ──────────────────────────────────────────
+
+  function triggerUpload() { fileInput.click(); }
+
+  uploadBtn.addEventListener('click', triggerUpload);
+  emptyUploadBtn.addEventListener('click', triggerUpload);
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+  });
+
+  // Drag and drop
+  document.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropOverlay.classList.add('active');
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (e.relatedTarget === null) dropOverlay.classList.remove('active');
+  });
+  document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropOverlay.classList.remove('active');
+    if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+  });
+
+  async function handleFile(file) {
+    // Validate extension
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['wav', 'mp3', 'aiff', 'aif'].includes(ext)) {
+      setStatus('Unsupported format. Use WAV, MP3, or AIFF.', true);
+      return;
+    }
+
+    setStatus('Uploading...');
+    showLoading(true);
+    hideResults();
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await resp.json();
+      if (!resp.ok || data.error || data.detail) {
+        setStatus(data.error || data.detail || 'Upload failed.', true);
+        showLoading(false);
+        return;
+      }
+
+      currentJobId = data.job_id;
+      pollStatus(data.job_id);
+    } catch (err) {
+      setStatus('Upload failed: ' + err.message, true);
+      showLoading(false);
+    }
+  }
+
+  // ── Status polling ──────────────────────────────────
+
+  async function pollStatus(jobId) {
+    try {
+      const resp = await fetch(`/api/status/${jobId}`);
+      const data = await resp.json();
+
+      if (data.status === 'done') {
+        setStatus(data.filename + ' — done');
+        showLoading(false);
+        await loadResults(jobId);
+      } else if (data.status === 'error') {
+        setStatus(data.error || 'Analysis failed', true);
+        showLoading(false);
+      } else {
+        setStatus(data.progress || data.status);
+        setTimeout(() => pollStatus(jobId), 1000);
+      }
+    } catch (err) {
+      setStatus('Connection error', true);
+      showLoading(false);
+    }
+  }
+
+  // ── Results loading ─────────────────────────────────
+
+  async function loadResults(jobId) {
+    try {
+      const resp = await fetch(`/api/result/${jobId}`);
+      const result = await resp.json();
+      if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
+
+      // Load audio for playback
+      await audio.load(`/api/audio/${jobId}`);
+
+      // Show UI
+      playerBar.classList.remove('hidden');
+      timelineContainer.classList.remove('hidden');
+      mainContent.classList.remove('hidden');
+      emptyState.style.display = 'none';
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      // Set up timeline after layout is visible so canvas sizing is correct.
+      timeline.setData(result.timeline, result.ranges);
+
+      // Build summary
+      buildSummary(result);
+
+      updateTimeDisplay();
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load results: ' + err.message, true);
+    }
+  }
+
+  // ── Player controls ─────────────────────────────────
+
+  playBtn.addEventListener('click', async () => {
+    try {
+      const playing = await audio.toggle();
+      playBtn.innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Playback failed: ' + err.message, true);
+    }
+  });
+
+  speedBtn.addEventListener('click', () => {
+    const next = audio.cycleSpeed();
+    speedBtn.textContent = next + 'x';
+  });
+
+  audio.onTimeUpdate((time) => {
+    timeline.setCursorTime(time);
+    updateTimeDisplay();
+  });
+
+  audio.onEnded(() => {
+    playBtn.innerHTML = '&#9654;';
+    updateTimeDisplay();
+  });
+
+  timeline.onSeek((time) => {
+    audio.seek(time);
+    timeline.setCursorTime(time);
+    updateTimeDisplay();
+  });
+
+  function updateTimeDisplay() {
+    timeDisplay.textContent = formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration);
+  }
+
+  function formatTime(s) {
+    if (!s || isNaN(s)) return '00:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return m.toString().padStart(2, '0') + ':' + sec.toString().padStart(2, '0');
+  }
+
+  // ── Keyboard shortcuts ──────────────────────────────
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      playBtn.click();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      audio.seek(audio.currentTime - 5);
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      audio.seek(audio.currentTime + 5);
+    }
+  });
+
+  // ── Helpers ─────────────────────────────────────────
+
+  function setStatus(msg, isError) {
+    statusText.textContent = msg;
+    statusText.style.color = isError ? 'var(--error)' : 'var(--text-2)';
+  }
+
+  function showLoading(show) {
+    loadingBar.classList.toggle('hidden', !show);
+  }
+
+  function hideResults() {
+    playerBar.classList.add('hidden');
+    timelineContainer.classList.add('hidden');
+    mainContent.classList.add('hidden');
+    const transcriptCard = document.getElementById('transcript-card');
+    const transcriptText = document.getElementById('transcript-text');
+    transcriptCard.style.display = 'none';
+    transcriptText.textContent = '';
+  }
+
+})();
