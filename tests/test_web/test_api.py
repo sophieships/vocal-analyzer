@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.engine.audio import AudioLoadError
+from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
@@ -311,10 +312,88 @@ def test_upload_happy_path_returns_completed_result(client):
     assert set(payload["ranges"]) == {"pitch", "pitch_variability", "f1", "f2", "f3", "hnr"}
     assert payload["summary"] == "Looks good."
     assert payload["transcript"]["full_text"] == "hello world"
+    assert payload["transcript_status"] is None
     assert payload["timeline"]["word_segments"] == [
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
     ]
+
+
+def test_upload_marks_whisper_unavailable_without_failing_job(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"] == {
+        "state": "unavailable",
+        "message": "Transcription unavailable for this recording.",
+    }
+    assert payload["timeline"]["word_segments"] == []
+
+
+def test_upload_marks_transcription_exception_without_failing_job(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=RuntimeError("decoder exploded"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"] == {
+        "state": "error",
+        "message": "Transcription failed, so these results do not include transcript data.",
+    }
+    assert payload["timeline"]["word_segments"] == []
+
+
+def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
+    audio_path = tmp_path / "voice.wav"
+    audio_path.write_bytes(b"audio")
+    monkeypatch.setattr(api, "_jobs", {})
+    _seed_job("evicted1", audio_path=audio_path)
+
+    original_update_job = api._update_job
+
+    def _evicting_update_job(job_id: str, **fields):
+        if fields.get("progress") == "Building timeline data...":
+            with api._jobs_lock:
+                api._jobs.pop(job_id, None)
+            return False
+        return original_update_job(job_id, **fields)
+
+    monkeypatch.setattr(api, "_update_job", _evicting_update_job)
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        api._run_analysis("evicted1", audio_path)
+
+    with api._jobs_lock:
+        assert "evicted1" not in api._jobs
 
 
 def test_upload_sanitizes_filename(client):

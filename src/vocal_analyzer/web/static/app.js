@@ -24,6 +24,7 @@
   // Controllers
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
+  const transcript = new SyncTranscript(document.getElementById('transcript-card'));
   const POLL_INTERVAL_MS = 1000;
   const POLL_TIMEOUT_MS = 5 * 60 * 1000;
   const POLL_ERROR_RETRY_LIMIT = 3;
@@ -151,32 +152,88 @@
 
   // ── Results loading ─────────────────────────────────
 
+  function setSummaryFallbackState(message) {
+    const targets = [
+      document.getElementById('gauge-row'),
+      document.getElementById('spectrum-bars'),
+      document.getElementById('radar-container'),
+      document.getElementById('insights-list'),
+    ];
+
+    for (const container of targets) {
+      if (!container) continue;
+      container.replaceChildren();
+
+      const placeholder = document.createElement('p');
+      placeholder.textContent = message;
+      placeholder.style.color = 'var(--text-dim)';
+      container.appendChild(placeholder);
+    }
+  }
+
   async function loadResults(jobId) {
+    let result;
     try {
       const resp = await fetch(`/api/result/${jobId}`);
-      const result = await resp.json();
+      result = await resp.json();
       if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
-
-      // Load audio for playback
-      await audio.load(`/api/audio/${jobId}`);
-
-      // Show UI
-      playerBar.classList.remove('hidden');
-      timelineContainer.classList.remove('hidden');
-      mainContent.classList.remove('hidden');
-      emptyState.style.display = 'none';
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-
-      // Set up timeline after layout is visible so canvas sizing is correct.
-      timeline.setData(result.timeline, result.ranges);
-
-      // Build summary
-      buildSummary(result);
-
-      updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
-      setStatus('Failed to load results: ' + err.message, true);
+      setStatus('Failed to fetch analysis results: ' + err.message, true);
+      return;
+    }
+
+    try {
+      await audio.load(`/api/audio/${jobId}`);
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load audio: ' + err.message, true);
+      return;
+    }
+
+    // Show UI
+    playerBar.classList.remove('hidden');
+    timelineContainer.classList.remove('hidden');
+    mainContent.classList.remove('hidden');
+    emptyState.style.display = 'none';
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const renderWarnings = [];
+
+    try {
+      // Set up timeline after layout is visible so canvas sizing is correct.
+      timeline.setData(result.timeline, result.ranges);
+    } catch (err) {
+      timelineContainer.classList.add('hidden');
+      renderWarnings.push('Timeline unavailable: ' + err.message);
+    }
+
+    try {
+      buildSummary(result);
+    } catch (err) {
+      setSummaryFallbackState('Summary unavailable.');
+      renderWarnings.push('Summary unavailable: ' + err.message);
+    }
+
+    try {
+      if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
+        transcript.setData(result.transcript, result.ranges);
+      } else {
+        transcript.clear();
+      }
+    } catch (err) {
+      transcript.clear();
+      renderWarnings.push('Transcript unavailable: ' + err.message);
+    }
+
+    updateTimeDisplay();
+
+    if (result.transcript_status && result.transcript_status.message) {
+      renderWarnings.push(result.transcript_status.message);
+    }
+
+    if (renderWarnings.length) {
+      setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
     }
   }
 
@@ -199,6 +256,7 @@
 
   audio.onTimeUpdate((time) => {
     timeline.setCursorTime(time);
+    transcript.update(time);
     updateTimeDisplay();
   });
 
@@ -210,6 +268,14 @@
   timeline.onSeek((time) => {
     audio.seek(time);
     timeline.setCursorTime(time);
+    transcript.update(time);
+    updateTimeDisplay();
+  });
+
+  transcript.onSeek((time) => {
+    audio.seek(time);
+    timeline.setCursorTime(time);
+    transcript.update(time);
     updateTimeDisplay();
   });
 
@@ -256,10 +322,7 @@
     playerBar.classList.add('hidden');
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
-    const transcriptCard = document.getElementById('transcript-card');
-    const transcriptText = document.getElementById('transcript-text');
-    transcriptCard.style.display = 'none';
-    transcriptText.textContent = '';
+    transcript.clear();
   }
 
 })();

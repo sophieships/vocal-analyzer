@@ -82,9 +82,9 @@ def extract_segment_formants(
         results.append(
             VowelFormant(
                 segment=seg,
-                f1_median=round(float(np.median(f1_values)), 1) if f1_values else 0.0,
-                f2_median=round(float(np.median(f2_values)), 1) if f2_values else 0.0,
-                f3_median=round(float(np.median(f3_values)), 1) if f3_values else 0.0,
+                f1_median=round(float(np.median(f1_values)), 1) if f1_values else None,
+                f2_median=round(float(np.median(f2_values)), 1) if f2_values else None,
+                f3_median=round(float(np.median(f3_values)), 1) if f3_values else None,
                 num_frames=num_frames,
             )
         )
