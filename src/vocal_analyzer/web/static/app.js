@@ -211,6 +211,8 @@
 
     if (renderWarnings.length) {
       setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
+    } else if (result.transcript_status && result.transcript_status.message) {
+      setStatus(result.transcript_status.message, true);
     }
   }
 

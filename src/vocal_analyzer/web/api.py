@@ -191,6 +191,7 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
 
         # Try transcription if whisper is available
         transcript_data = None
+        transcript_status = None
         try:
             if not _update_job(
                 job_id,
@@ -219,8 +220,16 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
             ]
         except WhisperNotAvailableError:
             logger.info("Skipping transcription because Whisper is unavailable.")
+            transcript_status = {
+                "state": "unavailable",
+                "message": "Transcription unavailable for this recording.",
+            }
         except Exception:
             logger.exception("Transcription failed during web analysis for job %s.", job_id)
+            transcript_status = {
+                "state": "error",
+                "message": "Transcription failed, so these results do not include transcript data.",
+            }
 
         # Generate insights
         insights = interpret_result(result)
@@ -238,6 +247,7 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "analysis": result.to_dict(),
                 "timeline": timeline.to_dict(),
                 "transcript": transcript_data,
+                "transcript_status": transcript_status,
                 "insights": [
                     {
                         "metric_name": i.metric_name,
