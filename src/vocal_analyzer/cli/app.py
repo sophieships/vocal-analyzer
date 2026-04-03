@@ -23,3 +23,21 @@ def _register_history_commands() -> None:
 
 
 _register_history_commands()
+
+
+def _register_transcribe_command() -> None:
+    from vocal_analyzer.cli.transcribe_cmd import transcribe
+
+    app.command()(transcribe)
+
+
+_register_transcribe_command()
+
+
+def _register_serve_command() -> None:
+    from vocal_analyzer.cli.serve_cmd import serve
+
+    app.command()(serve)
+
+
+_register_serve_command()

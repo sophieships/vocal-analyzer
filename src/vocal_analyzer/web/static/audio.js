@@ -1,0 +1,152 @@
+/**
+ * Audio playback controller using HTMLAudioElement.
+ *
+ * Provides play/pause, seeking, speed control, and current-time queries
+ * for synchronising the timeline cursor.
+ */
+
+class AudioController {
+  constructor() {
+    this._audio = new Audio();
+    this._audio.crossOrigin = 'anonymous';
+    this._playing = false;
+    this._speed = 1.0;
+    this._duration = 0;
+    this._onTimeUpdate = null;
+    this._onEnded = null;
+    this._rafId = null;
+
+    this._audio.addEventListener('loadedmetadata', () => {
+      this._duration = this._audio.duration;
+    });
+
+    this._audio.addEventListener('ended', () => {
+      this._playing = false;
+      this._stopAnimationLoop();
+      if (this._onEnded) this._onEnded();
+    });
+  }
+
+  /** Load audio from a URL (e.g. /api/audio/{jobId}). */
+  load(url, timeoutMs = 10000) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timeoutId = null;
+
+      const cleanup = () => {
+        this._audio.removeEventListener('canplay', onReady);
+        this._audio.removeEventListener('error', onError);
+        if (timeoutId !== null) clearTimeout(timeoutId);
+      };
+
+      const finish = (fn) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        fn();
+      };
+
+      const onReady = () => {
+        finish(() => {
+          this._duration = this._audio.duration;
+          resolve();
+        });
+      };
+
+      const onError = () => {
+        finish(() => {
+          reject(new Error(this._formatMediaError()));
+        });
+      };
+
+      this.pause();
+      this._audio.src = url;
+      this._audio.load();
+      this._audio.addEventListener('canplay', onReady, { once: true });
+      this._audio.addEventListener('error', onError, { once: true });
+      timeoutId = setTimeout(() => {
+        onError();
+      }, timeoutMs);
+    });
+  }
+
+  get duration() { return this._duration; }
+  get currentTime() { return this._audio.currentTime; }
+  get playing() { return this._playing; }
+  get speed() { return this._speed; }
+
+  async play() {
+    await this._audio.play();
+    this._playing = true;
+    this._startAnimationLoop();
+  }
+
+  pause() {
+    this._audio.pause();
+    this._playing = false;
+    this._stopAnimationLoop();
+  }
+
+  async toggle() {
+    if (this._playing) {
+      this.pause();
+      return false;
+    }
+    await this.play();
+    return true;
+  }
+
+  seek(time) {
+    this._audio.currentTime = Math.max(0, Math.min(time, this._duration));
+    if (this._onTimeUpdate) this._onTimeUpdate(this._audio.currentTime);
+  }
+
+  setSpeed(speed) {
+    this._speed = speed;
+    this._audio.playbackRate = speed;
+  }
+
+  cycleSpeed() {
+    const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    const idx = speeds.indexOf(this._speed);
+    const next = speeds[(idx + 1) % speeds.length];
+    this.setSpeed(next);
+    return next;
+  }
+
+  onTimeUpdate(fn) { this._onTimeUpdate = fn; }
+  onEnded(fn) { this._onEnded = fn; }
+
+  _startAnimationLoop() {
+    const loop = () => {
+      if (!this._playing) return;
+      if (this._onTimeUpdate) this._onTimeUpdate(this._audio.currentTime);
+      this._rafId = requestAnimationFrame(loop);
+    };
+    this._rafId = requestAnimationFrame(loop);
+  }
+
+  _stopAnimationLoop() {
+    if (this._rafId) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+
+  _formatMediaError() {
+    const error = this._audio.error;
+    if (!error) return 'Audio loading timed out.';
+
+    const messages = {
+      1: 'Audio loading was aborted.',
+      2: 'A network error interrupted audio loading.',
+      3: 'Audio decoding failed.',
+      4: 'The audio format is not supported.',
+    };
+    const detail = error.message ? ` ${error.message}` : '';
+    return `${messages[error.code] || 'Audio playback failed.'}${detail}`;
+  }
+}
+
+// Export as global
+window.AudioController = AudioController;

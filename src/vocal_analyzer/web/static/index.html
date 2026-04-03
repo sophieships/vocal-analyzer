@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocal Analyzer</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <h1>Vocal Analyzer</h1>
+    <div class="upload-area">
+      <span class="status-text" id="status-text"></span>
+      <button class="upload-btn" id="upload-btn">Upload Audio</button>
+      <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
+    </div>
+  </div>
+
+  <!-- Loading bar -->
+  <div class="loading-bar hidden" id="loading-bar"></div>
+
+  <!-- Drop zone overlay -->
+  <div class="drop-overlay" id="drop-overlay">
+    Drop audio file here
+  </div>
+
+  <!-- Player bar -->
+  <div class="player-bar hidden" id="player-bar">
+    <button class="play-btn" id="play-btn" title="Play/Pause">&#9654;</button>
+    <span class="time-display" id="time-display">00:00 / 00:00</span>
+    <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
+  </div>
+
+  <!-- Timeline -->
+  <div class="timeline-container hidden" id="timeline-container">
+    <canvas id="timeline-canvas" height="340"></canvas>
+  </div>
+
+  <!-- Main content (summary + insights) -->
+  <div class="main-content hidden" id="main-content">
+    <div class="summary-panel" id="summary-panel">
+      <!-- Gauges -->
+      <div class="gauge-row" id="gauge-row"></div>
+      <!-- Spectrum bars -->
+      <div class="card" id="spectrum-card">
+        <h2>Gender Perception Spectrum</h2>
+        <div id="spectrum-bars"></div>
+      </div>
+      <!-- Radar chart -->
+      <div class="card">
+        <h2>Voice Profile</h2>
+        <div class="radar-container" id="radar-container"></div>
+      </div>
+    </div>
+
+    <div class="insights-panel" id="insights-panel">
+      <div class="card">
+        <h2>Coaching Insights</h2>
+        <div id="insights-list"></div>
+      </div>
+      <!-- Transcript -->
+      <div class="card" id="transcript-card" style="display:none">
+        <h2>Transcript</h2>
+        <p id="transcript-text" style="font-size:0.9rem; color:var(--text-2); line-height:1.8;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty-state" id="empty-state">
+    <h2>Voice Analysis Studio</h2>
+    <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline with coaching insights.</p>
+    <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>
+    <p style="font-size:0.75rem; color:var(--text-dim);">Supports WAV, MP3, AIFF</p>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="timeline.js"></script>
+  <script src="summary.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

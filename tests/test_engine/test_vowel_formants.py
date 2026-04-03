@@ -1,0 +1,94 @@
+"""Tests for per-segment vowel formant extraction."""
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+from vocal_analyzer.models.transcription import TranscriptSegment
+
+
+def _make_sound(duration: float = 3.0, sr: int = 44100) -> parselmouth.Sound:
+    """Create a synthetic sound with harmonic content for formant extraction."""
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    # Combine harmonics to produce formant-like content
+    samples = (
+        np.sin(2 * np.pi * 200 * t)
+        + 0.5 * np.sin(2 * np.pi * 400 * t)
+        + 0.3 * np.sin(2 * np.pi * 800 * t)
+    )
+    return parselmouth.Sound(samples, sampling_frequency=sr)
+
+
+def test_extract_segment_formants_returns_results():
+    sound = _make_sound()
+    segments = [
+        TranscriptSegment(text="hello", start=0.5, end=1.5),
+        TranscriptSegment(text="world", start=1.6, end=2.5),
+    ]
+    results = extract_segment_formants(sound, segments)
+    assert len(results) > 0
+    for vf in results:
+        assert vf.num_frames > 0
+
+
+def test_extract_segment_formants_empty_segments():
+    sound = _make_sound()
+    results = extract_segment_formants(sound, [])
+    assert results == []
+
+
+def test_extract_segment_formants_preserves_segment_text():
+    sound = _make_sound()
+    segments = [TranscriptSegment(text="test", start=0.5, end=1.5)]
+    results = extract_segment_formants(sound, segments)
+    assert len(results) == 1
+    assert results[0].segment.text == "test"
+    assert results[0].segment.start == 0.5
+    assert results[0].segment.end == 1.5
+
+
+def test_extract_segment_formants_out_of_bounds():
+    """Segments outside audio range should be skipped (no frames)."""
+    sound = _make_sound(duration=2.0)
+    segments = [TranscriptSegment(text="beyond", start=10.0, end=11.0)]
+    results = extract_segment_formants(sound, segments)
+    # Formant extraction beyond audio bounds yields NaN -> no frames -> skipped
+    assert len(results) == 0
+
+
+def test_extract_segment_formants_multiple_words():
+    sound = _make_sound(duration=3.0)
+    segments = [
+        TranscriptSegment(text="a", start=0.2, end=0.5),
+        TranscriptSegment(text="b", start=0.6, end=1.0),
+        TranscriptSegment(text="c", start=1.1, end=1.5),
+    ]
+    results = extract_segment_formants(sound, segments)
+    assert len(results) >= 1  # At least some words should have formant data
+    texts = [vf.segment.text for vf in results]
+    # The in-range segments should all produce results
+    for seg_text in ["a", "b", "c"]:
+        assert seg_text in texts
+
+
+def test_formant_values_are_positive():
+    sound = _make_sound()
+    segments = [TranscriptSegment(text="word", start=0.5, end=1.5)]
+    results = extract_segment_formants(sound, segments)
+    assert len(results) == 1
+    vf = results[0]
+    # At least F1 and F2 should be positive for a harmonic sound
+    assert vf.f1_median > 0
+    assert vf.f2_median > 0
+
+
+def test_extract_segment_formants_skips_zero_or_negative_duration_segments():
+    sound = _make_sound()
+    segments = [
+        TranscriptSegment(text="flat", start=0.5, end=0.5),
+        TranscriptSegment(text="backwards", start=1.0, end=0.8),
+    ]
+
+    results = extract_segment_formants(sound, segments)
+
+    assert results == []

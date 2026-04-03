@@ -1,0 +1,92 @@
+"""Per-word formant extraction using transcript timestamps.
+
+Given a transcript with word-level timing, this module extracts formant
+values within each word's time window. This yields per-word resonance data
+in addition to the whole-recording formant baseline.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.models.transcription import TranscriptSegment, VowelFormant
+
+
+def extract_segment_formants(
+    sound: parselmouth.Sound,
+    segments: list[TranscriptSegment],
+    max_formant: float = 5500.0,
+    max_number_of_formants: int = 5,
+    time_step: float = 0.01,
+) -> list[VowelFormant]:
+    """Extract median F1/F2/F3 within each transcript segment's time window.
+
+    For each word in the transcript, sample formant values at regular
+    intervals between the word's start and end timestamps. This gives
+    per-word resonance data that can reveal how formants shift across
+    different speech contexts.
+
+    Args:
+        sound: The audio to analyze.
+        segments: Word-level transcript segments with timestamps.
+        max_formant: Maximum formant frequency for Burg analysis.
+        max_number_of_formants: Number of formants to track.
+        time_step: Sampling interval in seconds within each segment.
+    """
+    if not segments:
+        return []
+
+    formant_obj = sound.to_formant_burg(
+        maximum_formant=max_formant,
+        max_number_of_formants=max_number_of_formants,
+    )
+
+    results: list[VowelFormant] = []
+    sound_duration = sound.get_total_duration()
+
+    for seg in segments:
+        if seg.end <= seg.start:
+            continue
+
+        f1_values: list[float] = []
+        f2_values: list[float] = []
+        f3_values: list[float] = []
+
+        start = max(seg.start, 0.0)
+        end = min(seg.end, sound_duration)
+        if end <= start:
+            continue
+
+        t = start
+        while t <= end:
+            f1 = formant_obj.get_value_at_time(1, t)
+            f2 = formant_obj.get_value_at_time(2, t)
+            f3 = formant_obj.get_value_at_time(3, t)
+
+            if not math.isnan(f1):
+                f1_values.append(f1)
+            if not math.isnan(f2):
+                f2_values.append(f2)
+            if not math.isnan(f3):
+                f3_values.append(f3)
+
+            t += time_step
+
+        num_frames = max(len(f1_values), len(f2_values), len(f3_values))
+        if num_frames == 0:
+            continue
+
+        results.append(
+            VowelFormant(
+                segment=seg,
+                f1_median=round(float(np.median(f1_values)), 1) if f1_values else 0.0,
+                f2_median=round(float(np.median(f2_values)), 1) if f2_values else 0.0,
+                f3_median=round(float(np.median(f3_values)), 1) if f3_values else 0.0,
+                num_frames=num_frames,
+            )
+        )
+
+    return results

@@ -1,0 +1,394 @@
+"""REST API routes for the vocal-analyzer web frontend."""
+
+from __future__ import annotations
+
+import atexit
+import json
+import logging
+import mimetypes
+import tempfile
+import time
+import uuid
+from collections.abc import AsyncIterator, Iterable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from pathlib import Path
+from threading import Lock
+from typing import Any
+
+from fastapi import APIRouter, UploadFile
+from fastapi.responses import JSONResponse
+
+from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+    load_audio,
+)
+from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.models.ranges import (
+    F1_RANGES,
+    F2_RANGES,
+    F3_RANGES,
+    HNR_RANGES,
+    PITCH_RANGES,
+    PITCH_VARIABILITY_RANGES,
+    MetricRanges,
+)
+from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+
+router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# In-memory job store — sufficient for single-user local use.
+_jobs: dict[str, dict[str, Any]] = {}
+_jobs_lock = Lock()
+_executor = ThreadPoolExecutor(max_workers=2)
+_upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
+UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
+UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
+JOB_TTL_SECONDS = 60 * 60
+TERMINAL_JOB_STATUSES = {"done", "error"}
+FRONTEND_RANGES: dict[str, MetricRanges] = {
+    "pitch": PITCH_RANGES,
+    "pitch_variability": PITCH_VARIABILITY_RANGES,
+    "f1": F1_RANGES,
+    "f2": F2_RANGES,
+    "f3": F3_RANGES,
+    "hnr": HNR_RANGES,
+}
+
+
+def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
+    """Convert a metric range into the JSON payload expected by the frontend."""
+    return {
+        "metric_name": rng.metric_name,
+        "unit": rng.unit,
+        "masculine": {"low": rng.masculine.low, "high": rng.masculine.high},
+        "androgynous": {"low": rng.androgynous.low, "high": rng.androgynous.high},
+        "feminine": {"low": rng.feminine.low, "high": rng.feminine.high},
+    }
+
+
+def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) -> None:
+    """Record a terminal job state and completion timestamp."""
+    _update_job(
+        job_id,
+        status=status,
+        error=error,
+        completed_at=time.time(),
+    )
+
+
+def _update_job(job_id: str, **fields: Any) -> bool:
+    """Atomically update a job record if it still exists."""
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        if job is None:
+            return False
+        job.update(fields)
+        return True
+
+
+def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
+    """Return a shallow copy of one job for consistent route reads."""
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        return None if job is None else job.copy()
+
+
+def _expire_jobs(now: float | None = None) -> None:
+    """Remove old terminal jobs and their uploaded audio files."""
+    cutoff = (now or time.time()) - JOB_TTL_SECONDS
+    expired_paths: list[Path] = []
+
+    with _jobs_lock:
+        expired_job_ids = [
+            job_id
+            for job_id, job in _jobs.items()
+            if job.get("status") in TERMINAL_JOB_STATUSES
+            and (job.get("completed_at") or 0) <= cutoff
+        ]
+        for job_id in expired_job_ids:
+            job = _jobs.pop(job_id)
+            audio_path = job.get("audio_path")
+            if audio_path:
+                expired_paths.append(Path(audio_path))
+
+    _safe_unlink_paths(expired_paths)
+
+
+def shutdown_resources() -> None:
+    """Clean up executor threads and temporary upload artifacts."""
+    _executor.shutdown(wait=False, cancel_futures=True)
+
+    with _jobs_lock:
+        audio_paths = [
+            Path(job["audio_path"])
+            for job in _jobs.values()
+            if job.get("audio_path")
+        ]
+        _jobs.clear()
+
+    _safe_unlink_paths(audio_paths)
+
+    if _upload_dir.exists():
+        for leftover_path in _upload_dir.iterdir():
+            if leftover_path.is_file():
+                _safe_unlink(leftover_path)
+        with suppress(OSError):
+            _upload_dir.rmdir()
+
+
+def _safe_unlink(path: Path) -> None:
+    """Best-effort file deletion that never crashes request handling."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Failed to remove temporary file %s.", path, exc_info=True)
+
+
+def _safe_unlink_paths(paths: Iterable[Path]) -> None:
+    """Best-effort cleanup for a batch of files."""
+    for path in paths:
+        _safe_unlink(path)
+
+
+async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
+    """Yield upload chunks until EOF without blocking the event loop."""
+    while True:
+        chunk = await upload.read(UPLOAD_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        yield chunk
+
+
+atexit.register(shutdown_resources)
+
+
+def _run_analysis(job_id: str, audio_path: Path) -> None:
+    """Run full analysis + timeline extraction in a background thread."""
+    try:
+        if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
+            return
+
+        sound = load_audio(audio_path)
+
+        if not _update_job(job_id, progress="Extracting pitch, formants, HNR..."):
+            return
+        config = AnalysisConfig()
+        result = analyze_sound(sound, config=config, file_path=str(audio_path))
+
+        if not _update_job(job_id, progress="Building timeline data..."):
+            return
+        timeline = extract_timeline(
+            sound,
+            pitch_floor=config.pitch_floor,
+            pitch_ceiling=config.pitch_ceiling,
+            max_formant=config.max_formant,
+        )
+
+        # Try transcription if whisper is available
+        transcript_data = None
+        try:
+            if not _update_job(
+                job_id,
+                status="transcribing",
+                progress="Transcribing with Whisper...",
+            ):
+                return
+            from vocal_analyzer.engine.transcription import (
+                WhisperNotAvailableError,
+                transcribe_audio,
+            )
+            from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+            from vocal_analyzer.models.timeline import WordSegment
+
+            transcript = transcribe_audio(audio_path)
+            vowel_formants = extract_segment_formants(
+                sound, transcript.segments, max_formant=config.max_formant
+            )
+            transcript.vowel_formants = vowel_formants
+            transcript_data = transcript.to_dict()
+
+            # Populate timeline word segments from transcript
+            timeline.word_segments = [
+                WordSegment(text=seg.text, start=seg.start, end=seg.end)
+                for seg in transcript.segments
+            ]
+        except WhisperNotAvailableError:
+            logger.info("Skipping transcription because Whisper is unavailable.")
+        except Exception:
+            logger.exception("Transcription failed during web analysis for job %s.", job_id)
+
+        # Generate insights
+        insights = interpret_result(result)
+        summary = generate_summary(result, insights)
+
+        # Build ranges info for the frontend
+        ranges_data = {
+            name: _serialize_range(rng)
+            for name, rng in FRONTEND_RANGES.items()
+        }
+
+        if not _update_job(
+            job_id,
+            result={
+                "analysis": result.to_dict(),
+                "timeline": timeline.to_dict(),
+                "transcript": transcript_data,
+                "insights": [
+                    {
+                        "metric_name": i.metric_name,
+                        "value": i.value,
+                        "classification": i.classification,
+                        "explanation": i.explanation,
+                        "suggestion": i.suggestion,
+                    }
+                    for i in insights
+                ],
+                "summary": summary,
+                "ranges": ranges_data,
+            },
+            progress="Complete",
+        ):
+            return
+        _mark_job_terminal(job_id, status="done")
+
+    except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
+        _mark_job_terminal(job_id, status="error", error=str(e))
+    except Exception as e:
+        logger.exception("Web analysis failed for job %s.", job_id)
+        _mark_job_terminal(job_id, status="error", error=f"Analysis failed: {e}")
+
+
+@router.post("/upload")
+async def upload_audio(file: UploadFile) -> JSONResponse:
+    """Accept an audio file upload, start background analysis."""
+    _expire_jobs()
+    if not file.filename:
+        return JSONResponse({"error": "No file provided"}, status_code=400)
+
+    job_id = str(uuid.uuid4())[:8]
+    filename = Path(file.filename).name
+    audio_path = _upload_dir / f"{job_id}_{filename}"
+    bytes_written = 0
+    upload_too_large = False
+
+    try:
+        with audio_path.open("wb") as handle:
+            async for chunk in _iter_upload_chunks(file):
+                bytes_written += len(chunk)
+                if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
+                    upload_too_large = True
+                    break
+                handle.write(chunk)
+    except OSError:
+        logger.exception("Failed to write uploaded audio for job %s.", job_id)
+        _safe_unlink(audio_path)
+        return JSONResponse(
+            {"error": "Failed to save uploaded audio."},
+            status_code=500,
+        )
+    finally:
+        await file.close()
+
+    if upload_too_large:
+        _safe_unlink(audio_path)
+        return JSONResponse(
+            {"error": "Upload exceeds 500 MB limit"},
+            status_code=413,
+        )
+
+    with _jobs_lock:
+        _jobs[job_id] = {
+            "status": "queued",
+            "progress": "Queued for analysis",
+            "filename": filename,
+            "audio_path": str(audio_path),
+            "result": None,
+            "error": None,
+            "completed_at": None,
+        }
+
+    _executor.submit(_run_analysis, job_id, audio_path)
+
+    return JSONResponse({"job_id": job_id})
+
+
+@router.get("/status/{job_id}")
+async def get_status(job_id: str) -> JSONResponse:
+    """Poll analysis job status."""
+    _expire_jobs()
+    job = _get_job_snapshot(job_id)
+    if not job:
+        return JSONResponse({"error": "Job not found"}, status_code=404)
+
+    return JSONResponse({
+        "status": job["status"],
+        "progress": job["progress"],
+        "filename": job["filename"],
+        "error": job.get("error"),
+    })
+
+
+@router.get("/result/{job_id}")
+async def get_result(job_id: str) -> JSONResponse:
+    """Get full analysis results for a completed job."""
+    _expire_jobs()
+    job = _get_job_snapshot(job_id)
+    if not job:
+        return JSONResponse({"error": "Job not found"}, status_code=404)
+
+    if job["status"] != "done":
+        return JSONResponse(
+            {"error": f"Job not complete (status: {job['status']})"},
+            status_code=409,
+        )
+
+    return JSONResponse(job["result"])
+
+
+@router.get("/audio/{job_id}")
+async def get_audio(job_id: str):
+    """Serve the uploaded audio file back for playback."""
+    from fastapi.responses import FileResponse
+
+    _expire_jobs()
+    job = _get_job_snapshot(job_id)
+    if not job:
+        return JSONResponse({"error": "Job not found"}, status_code=404)
+
+    audio_path = Path(job["audio_path"])
+    if not audio_path.exists():
+        return JSONResponse({"error": "Audio file not found"}, status_code=404)
+
+    media_type = mimetypes.guess_type(job["filename"])[0] or "application/octet-stream"
+    return FileResponse(audio_path, media_type=media_type, filename=job["filename"])
+
+
+@router.get("/sessions")
+async def list_sessions() -> JSONResponse:
+    """List saved analysis sessions."""
+    _expire_jobs()
+    from vocal_analyzer.storage.json_storage import JsonStorage
+
+    try:
+        storage = JsonStorage()
+        sessions = storage.list_sessions(limit=50)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to load saved sessions.")
+        return JSONResponse(
+            {"error": f"Failed to load saved sessions: {exc}"},
+            status_code=500,
+        )
+    return JSONResponse([
+        {
+            "id": s.id,
+            "label": s.label,
+            "timestamp": s.timestamp,
+            "filename": s.result.audio_info.file_path if s.result else None,
+        }
+        for s in sessions
+    ])
