@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import atexit
+import json
 import logging
 import mimetypes
 import tempfile
 import time
 import uuid
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from pathlib import Path
@@ -80,13 +81,14 @@ def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) ->
     )
 
 
-def _update_job(job_id: str, **fields: Any) -> None:
+def _update_job(job_id: str, **fields: Any) -> bool:
     """Atomically update a job record if it still exists."""
     with _jobs_lock:
         job = _jobs.get(job_id)
         if job is None:
-            return
+            return False
         job.update(fields)
+        return True
 
 
 def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
@@ -114,8 +116,7 @@ def _expire_jobs(now: float | None = None) -> None:
             if audio_path:
                 expired_paths.append(Path(audio_path))
 
-    for audio_path in expired_paths:
-        audio_path.unlink(missing_ok=True)
+    _safe_unlink_paths(expired_paths)
 
 
 def shutdown_resources() -> None:
@@ -130,21 +131,34 @@ def shutdown_resources() -> None:
         ]
         _jobs.clear()
 
-    for audio_path in audio_paths:
-        audio_path.unlink(missing_ok=True)
+    _safe_unlink_paths(audio_paths)
 
     if _upload_dir.exists():
         for leftover_path in _upload_dir.iterdir():
             if leftover_path.is_file():
-                leftover_path.unlink(missing_ok=True)
+                _safe_unlink(leftover_path)
         with suppress(OSError):
             _upload_dir.rmdir()
 
 
-def _iter_upload_chunks(upload: UploadFile) -> Iterable[bytes]:
-    """Yield upload chunks until EOF."""
+def _safe_unlink(path: Path) -> None:
+    """Best-effort file deletion that never crashes request handling."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Failed to remove temporary file %s.", path, exc_info=True)
+
+
+def _safe_unlink_paths(paths: Iterable[Path]) -> None:
+    """Best-effort cleanup for a batch of files."""
+    for path in paths:
+        _safe_unlink(path)
+
+
+async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
+    """Yield upload chunks until EOF without blocking the event loop."""
     while True:
-        chunk = upload.file.read(UPLOAD_READ_CHUNK_BYTES)
+        chunk = await upload.read(UPLOAD_READ_CHUNK_BYTES)
         if not chunk:
             break
         yield chunk
@@ -156,15 +170,18 @@ atexit.register(shutdown_resources)
 def _run_analysis(job_id: str, audio_path: Path) -> None:
     """Run full analysis + timeline extraction in a background thread."""
     try:
-        _update_job(job_id, status="analyzing", progress="Loading audio...")
+        if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
+            return
 
         sound = load_audio(audio_path)
 
-        _update_job(job_id, progress="Extracting pitch, formants, HNR...")
+        if not _update_job(job_id, progress="Extracting pitch, formants, HNR..."):
+            return
         config = AnalysisConfig()
         result = analyze_sound(sound, config=config, file_path=str(audio_path))
 
-        _update_job(job_id, progress="Building timeline data...")
+        if not _update_job(job_id, progress="Building timeline data..."):
+            return
         timeline = extract_timeline(
             sound,
             pitch_floor=config.pitch_floor,
@@ -175,7 +192,12 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
         # Try transcription if whisper is available
         transcript_data = None
         try:
-            _update_job(job_id, status="transcribing", progress="Transcribing with Whisper...")
+            if not _update_job(
+                job_id,
+                status="transcribing",
+                progress="Transcribing with Whisper...",
+            ):
+                return
             from vocal_analyzer.engine.transcription import (
                 WhisperNotAvailableError,
                 transcribe_audio,
@@ -210,7 +232,7 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
             for name, rng in FRONTEND_RANGES.items()
         }
 
-        _update_job(
+        if not _update_job(
             job_id,
             result={
                 "analysis": result.to_dict(),
@@ -230,7 +252,8 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "ranges": ranges_data,
             },
             progress="Complete",
-        )
+        ):
+            return
         _mark_job_terminal(job_id, status="done")
 
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
@@ -254,15 +277,22 @@ async def upload_audio(file: UploadFile) -> JSONResponse:
 
     try:
         with audio_path.open("wb") as handle:
-            for chunk in _iter_upload_chunks(file):
+            async for chunk in _iter_upload_chunks(file):
                 bytes_written += len(chunk)
                 if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
-                    audio_path.unlink(missing_ok=True)
+                    _safe_unlink(audio_path)
                     return JSONResponse(
                         {"error": "Upload exceeds 500 MB limit"},
                         status_code=413,
                     )
                 handle.write(chunk)
+    except OSError:
+        logger.exception("Failed to write uploaded audio for job %s.", job_id)
+        _safe_unlink(audio_path)
+        return JSONResponse(
+            {"error": "Failed to save uploaded audio."},
+            status_code=500,
+        )
     finally:
         await file.close()
 
@@ -339,8 +369,15 @@ async def list_sessions() -> JSONResponse:
     _expire_jobs()
     from vocal_analyzer.storage.json_storage import JsonStorage
 
-    storage = JsonStorage()
-    sessions = storage.list_sessions(limit=50)
+    try:
+        storage = JsonStorage()
+        sessions = storage.list_sessions(limit=50)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to load saved sessions.")
+        return JSONResponse(
+            {"error": f"Failed to load saved sessions: {exc}"},
+            status_code=500,
+        )
     return JSONResponse([
         {
             "id": s.id,
