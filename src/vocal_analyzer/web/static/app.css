@@ -364,3 +364,106 @@ body {
   justify-content: center;
   padding: 0.5rem 0;
 }
+
+/* ── Synced transcript ─────────────────────────────── */
+
+#transcript-card {
+  display: none;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 1.2rem 1.5rem;
+  margin: 0 auto;
+  max-width: 1400px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+#transcript-card h2 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.transcript-body {
+  line-height: 2;
+  font-size: 0.9rem;
+}
+
+.transcript-word {
+  display: inline;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+  padding: 0.1em 0.15em;
+  border-radius: 3px;
+}
+
+.transcript-word:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Classification colors — base (future/unspoken) */
+.word-masculine  { color: var(--masc); opacity: 0.3; }
+.word-androgynous { color: var(--andro); opacity: 0.3; }
+.word-feminine   { color: var(--fem); opacity: 0.3; }
+.word-neutral    { color: var(--text-2); opacity: 0.3; }
+
+/* Spoken (past) */
+.transcript-word.spoken { opacity: 0.55; }
+
+/* Active (current) */
+.transcript-word.active {
+  opacity: 1;
+  transform: scale(1.05);
+  display: inline-block;
+}
+
+.word-masculine.active {
+  text-shadow: 0 0 8px rgba(74, 144, 217, 0.6);
+  background-color: rgba(74, 144, 217, 0.12);
+}
+
+.word-androgynous.active {
+  text-shadow: 0 0 8px rgba(230, 192, 74, 0.6);
+  background-color: rgba(230, 192, 74, 0.12);
+}
+
+.word-feminine.active {
+  text-shadow: 0 0 8px rgba(217, 74, 140, 0.6);
+  background-color: rgba(217, 74, 140, 0.12);
+}
+
+.word-neutral.active {
+  text-shadow: 0 0 8px rgba(139, 143, 163, 0.6);
+  background-color: rgba(139, 143, 163, 0.12);
+}
+
+/* Legend */
+.transcript-legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+}
+
+.transcript-legend-item {
+  font-family: 'Menlo', 'Consolas', monospace;
+  font-size: 0.7rem;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.transcript-legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
