@@ -24,8 +24,12 @@
   // Controllers
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
+  const POLL_INTERVAL_MS = 1000;
+  const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+  const POLL_ERROR_RETRY_LIMIT = 3;
 
   let currentJobId = null;
+  let pollGeneration = 0;
 
   // ── Upload ──────────────────────────────────────────
 
@@ -63,6 +67,7 @@
     setStatus('Uploading...');
     showLoading(true);
     hideResults();
+    pollGeneration += 1;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -77,7 +82,11 @@
       }
 
       currentJobId = data.job_id;
-      pollStatus(data.job_id);
+      pollStatus(data.job_id, {
+        consecutiveErrors: 0,
+        startedAt: Date.now(),
+        generation: pollGeneration,
+      });
     } catch (err) {
       setStatus('Upload failed: ' + err.message, true);
       showLoading(false);
@@ -86,25 +95,57 @@
 
   // ── Status polling ──────────────────────────────────
 
-  async function pollStatus(jobId) {
+  function isPollCurrent(jobId, pollState) {
+    return currentJobId === jobId && pollState.generation === pollGeneration;
+  }
+
+  function stopPolling(message, isError) {
+    currentJobId = null;
+    setStatus(message, isError);
+    showLoading(false);
+  }
+
+  async function pollStatus(jobId, pollState) {
+    if (!isPollCurrent(jobId, pollState)) return;
+    if (Date.now() - pollState.startedAt >= POLL_TIMEOUT_MS) {
+      stopPolling('Analysis timed out after 5 minutes. Please try again.', true);
+      return;
+    }
+
     try {
       const resp = await fetch(`/api/status/${jobId}`);
       const data = await resp.json();
+      if (!resp.ok) {
+        stopPolling(data.error || 'Failed to check analysis status.', true);
+        return;
+      }
+      pollState.consecutiveErrors = 0;
+      if (!isPollCurrent(jobId, pollState)) return;
 
       if (data.status === 'done') {
-        setStatus(data.filename + ' — done');
-        showLoading(false);
+        stopPolling(data.filename + ' — done', false);
         await loadResults(jobId);
       } else if (data.status === 'error') {
-        setStatus(data.error || 'Analysis failed', true);
-        showLoading(false);
+        stopPolling(data.error || 'Analysis failed', true);
       } else {
         setStatus(data.progress || data.status);
-        setTimeout(() => pollStatus(jobId), 1000);
+        setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
       }
     } catch (err) {
-      setStatus('Connection error', true);
-      showLoading(false);
+      if (!isPollCurrent(jobId, pollState)) return;
+      pollState.consecutiveErrors += 1;
+      if (pollState.consecutiveErrors > POLL_ERROR_RETRY_LIMIT) {
+        stopPolling(
+          'Connection lost while checking analysis status. Please try again.',
+          true
+        );
+        return;
+      }
+      setStatus(
+        `Connection issue, retrying (${pollState.consecutiveErrors}/${POLL_ERROR_RETRY_LIMIT})...`,
+        true
+      );
+      setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
     }
   }
 
