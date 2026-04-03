@@ -34,9 +34,9 @@ class VowelFormant:
     """Formant measurements for a specific segment of speech."""
 
     segment: TranscriptSegment
-    f1_median: float
-    f2_median: float
-    f3_median: float
+    f1_median: float | None
+    f2_median: float | None
+    f3_median: float | None
     num_frames: int
 
     def to_dict(self) -> dict:

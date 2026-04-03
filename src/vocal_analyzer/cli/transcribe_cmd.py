@@ -111,8 +111,8 @@ def _render_transcription(transcript: TranscriptResult) -> None:
     table.add_column("F3 (Hz)", width=10, justify="right")
 
     for vf in transcript.vowel_formants:
-        f1_class = F1_RANGES.classify(vf.f1_median) if vf.f1_median > 0 else "—"
-        f2_class = F2_RANGES.classify(vf.f2_median) if vf.f2_median > 0 else "—"
+        f1_class = F1_RANGES.classify(vf.f1_median) if vf.f1_median is not None else "—"
+        f2_class = F2_RANGES.classify(vf.f2_median) if vf.f2_median is not None else "—"
 
         f1_style = COLORS.get(f1_class, "dim")
         f2_style = COLORS.get(f2_class, "dim")
@@ -120,11 +120,11 @@ def _render_transcription(transcript: TranscriptResult) -> None:
         table.add_row(
             vf.segment.text,
             f"{vf.segment.start:.2f}-{vf.segment.end:.2f}s",
-            f"{vf.f1_median:.0f}" if vf.f1_median > 0 else "—",
+            f"{vf.f1_median:.0f}" if vf.f1_median is not None else "—",
             f"[{f1_style}]{f1_class.capitalize() if f1_class != '—' else '—'}[/{f1_style}]",
-            f"{vf.f2_median:.0f}" if vf.f2_median > 0 else "—",
+            f"{vf.f2_median:.0f}" if vf.f2_median is not None else "—",
             f"[{f2_style}]{f2_class.capitalize() if f2_class != '—' else '—'}[/{f2_style}]",
-            f"{vf.f3_median:.0f}" if vf.f3_median > 0 else "—",
+            f"{vf.f3_median:.0f}" if vf.f3_median is not None else "—",
         )
 
     console.print(table)
@@ -133,12 +133,12 @@ def _render_transcription(transcript: TranscriptResult) -> None:
     feminine_words = [
         vf
         for vf in transcript.vowel_formants
-        if vf.f2_median > 0 and F2_RANGES.classify(vf.f2_median) == "feminine"
+        if vf.f2_median is not None and F2_RANGES.classify(vf.f2_median) == "feminine"
     ]
     masculine_words = [
         vf
         for vf in transcript.vowel_formants
-        if vf.f2_median > 0 and F2_RANGES.classify(vf.f2_median) == "masculine"
+        if vf.f2_median is not None and F2_RANGES.classify(vf.f2_median) == "masculine"
     ]
     total = len(transcript.vowel_formants)
 
