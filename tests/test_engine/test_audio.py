@@ -9,7 +9,12 @@ import numpy as np
 import parselmouth
 import pytest
 
-from vocal_analyzer.engine.audio import AudioLoadError, UnusableAudioError, load_audio, validate_audio
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    UnusableAudioError,
+    load_audio,
+    validate_audio,
+)
 
 
 def test_load_audio_converts_stereo_to_mono(monkeypatch, tmp_path: Path) -> None:
@@ -54,7 +59,7 @@ def test_load_audio_wraps_praat_errors(monkeypatch, tmp_path: Path) -> None:
         lambda _path: (_ for _ in ()).throw(parselmouth.PraatError("decode failed")),
     )
 
-    with pytest.raises(AudioLoadError, match="Failed to load 'bad.wav': decode failed"):
+    with pytest.raises(AudioLoadError, match=r"Failed to load 'bad\.wav': decode failed"):
         load_audio(audio_file)
 
 

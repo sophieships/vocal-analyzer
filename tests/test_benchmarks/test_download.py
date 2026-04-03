@@ -211,9 +211,11 @@ def test_materialize_manifest_does_not_retry_missing_member(
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
     monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
 
-    with caplog.at_level(logging.WARNING):
-        with pytest.raises(FileNotFoundError, match="missing member"):
-            download.materialize_manifest(manifest)
+    with (
+        caplog.at_level(logging.WARNING),
+        pytest.raises(FileNotFoundError, match="missing member"),
+    ):
+        download.materialize_manifest(manifest)
 
     assert calls["download"] == 1
     assert "Archive recovery retry" not in caplog.text
