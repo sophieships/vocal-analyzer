@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
@@ -30,12 +33,13 @@ class _FakeAnalysisResult:
 
 
 class _FakeTimeline:
-    def __init__(self) -> None:
+    def __init__(self, duration: float = 1.5) -> None:
+        self.duration = duration
         self.word_segments = []
 
     def to_dict(self) -> dict:
         return {
-            "duration": 1.5,
+            "duration": self.duration,
             "pitch_contour": [[0.1, 205.0]],
             "formant_tracks": [[0.1, 620.0, 1820.0, 3010.0]],
             "intensity_contour": [[0.1, 70.0]],
@@ -43,6 +47,12 @@ class _FakeTimeline:
             "waveform_sample_rate": 100.0,
             "word_segments": [segment.to_dict() for segment in self.word_segments],
         }
+
+
+def _run_inline_allow_error(fn, *args, **kwargs):
+    """Execute a submitted job inline without post-run assertions."""
+    fn(*args, **kwargs)
+    return SimpleNamespace(result=lambda: None)
 
 
 @pytest.fixture
@@ -53,17 +63,40 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_jobs", {})
 
-    def _run_inline(fn, *args, **kwargs):
+    def _run_inline_strict(fn, *args, **kwargs):
         fn(*args, **kwargs)
+        job_id = args[0] if args else None
+        if job_id is not None:
+            with api._jobs_lock:
+                job = api._jobs.get(job_id)
+            if job and job.get("status") == "error":
+                raise AssertionError(f"Inline analysis failed during test: {job['error']}")
         return SimpleNamespace(result=lambda: None)
 
-    monkeypatch.setattr(api._executor, "submit", _run_inline)
+    monkeypatch.setattr(api._executor, "submit", _run_inline_strict)
 
     with TestClient(create_app()) as test_client:
         yield test_client
 
 
-def _patch_analysis_stack(include_transcript: bool = True):
+def _upload(
+    client: TestClient,
+    *,
+    filename: str = "voice.wav",
+    content: bytes = b"RIFF....WAVE",
+    content_type: str = "audio/wav",
+):
+    return client.post(
+        "/api/upload",
+        files={"file": (filename, BytesIO(content), content_type)},
+    )
+
+
+def _analysis_patches(
+    *,
+    include_transcript: bool = True,
+    load_audio_side_effect: Exception | None = None,
+):
     transcript = SimpleNamespace(
         full_text="hello world",
         segments=[
@@ -93,8 +126,15 @@ def _patch_analysis_stack(include_transcript: bool = True):
         )
     ]
 
+    load_audio_patch = patch(
+        "vocal_analyzer.web.api.load_audio",
+        side_effect=load_audio_side_effect,
+    )
+    if load_audio_side_effect is None:
+        load_audio_patch = patch("vocal_analyzer.web.api.load_audio", return_value=object())
+
     patches = [
-        patch("vocal_analyzer.web.api.load_audio", return_value=object()),
+        load_audio_patch,
         patch("vocal_analyzer.web.api.analyze_sound", return_value=_FakeAnalysisResult()),
         patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline()),
         patch("vocal_analyzer.web.api.interpret_result", return_value=insights),
@@ -116,6 +156,42 @@ def _patch_analysis_stack(include_transcript: bool = True):
     return patches
 
 
+def _enter_analysis_patches(
+    stack: ExitStack,
+    *,
+    include_transcript: bool = True,
+    load_audio_side_effect: Exception | None = None,
+) -> None:
+    for patcher in _analysis_patches(
+        include_transcript=include_transcript,
+        load_audio_side_effect=load_audio_side_effect,
+    ):
+        stack.enter_context(patcher)
+
+
+def _seed_job(
+    job_id: str,
+    *,
+    status: str = "queued",
+    filename: str = "voice.wav",
+    audio_path: Path | None = None,
+    result: dict | None = None,
+    error: str | None = None,
+    completed_at: float | None = None,
+) -> None:
+    path = audio_path or (api._upload_dir / f"{job_id}_{filename}")
+    with api._jobs_lock:
+        api._jobs[job_id] = {
+            "status": status,
+            "progress": status.capitalize(),
+            "filename": filename,
+            "audio_path": str(path),
+            "result": result,
+            "error": error,
+            "completed_at": completed_at,
+        }
+
+
 def test_upload_no_file(client):
     """Upload with no file should return 422 (validation error)."""
     resp = client.post("/api/upload")
@@ -135,10 +211,37 @@ def test_result_unknown_job(client):
     assert resp.status_code == 404
 
 
+def test_result_returns_409_until_job_finishes(client):
+    """Incomplete jobs should not expose partial results."""
+    _seed_job("queued123", status="queued", result=None)
+
+    resp = client.get("/api/result/queued123")
+
+    assert resp.status_code == 409
+    assert "queued" in resp.json()["error"]
+
+
 def test_audio_unknown_job(client):
     """Requesting audio for a non-existent job should return 404."""
     resp = client.get("/api/audio/nonexistent")
     assert resp.status_code == 404
+
+
+def test_audio_missing_file_returns_404(client):
+    """Existing jobs should still 404 if the audio file is gone."""
+    missing_path = api._upload_dir / "missing.wav"
+    _seed_job(
+        "missing1",
+        status="done",
+        audio_path=missing_path,
+        result={"ok": True},
+        completed_at=10**12,
+    )
+
+    resp = client.get("/api/audio/missing1")
+
+    assert resp.status_code == 404
+    assert resp.json()["error"] == "Audio file not found"
 
 
 def test_sessions_endpoint(client):
@@ -169,6 +272,18 @@ def test_sessions_endpoint(client):
     ]
 
 
+def test_sessions_endpoint_handles_corrupt_history(client):
+    """Corrupt session history should return a safe JSON error."""
+    with patch(
+        "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
+        side_effect=KeyError("bad session payload"),
+    ):
+        resp = client.get("/api/sessions")
+
+    assert resp.status_code == 500
+    assert "Failed to load saved sessions" in resp.json()["error"]
+
+
 def test_static_index(client):
     """The index.html should be served at root."""
     resp = client.get("/")
@@ -178,19 +293,9 @@ def test_static_index(client):
 
 def test_upload_happy_path_returns_completed_result(client):
     """Uploading audio should synchronously produce a completed result in tests."""
-    with (
-        _patch_analysis_stack()[0],
-        _patch_analysis_stack()[1],
-        _patch_analysis_stack()[2],
-        _patch_analysis_stack()[3],
-        _patch_analysis_stack()[4],
-        _patch_analysis_stack()[5],
-        _patch_analysis_stack()[6],
-    ):
-        resp = client.post(
-            "/api/upload",
-            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client)
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
@@ -214,17 +319,9 @@ def test_upload_happy_path_returns_completed_result(client):
 
 def test_upload_sanitizes_filename(client):
     """Multipart filenames should be reduced to a safe basename."""
-    with (
-        _patch_analysis_stack(include_transcript=False)[0],
-        _patch_analysis_stack(include_transcript=False)[1],
-        _patch_analysis_stack(include_transcript=False)[2],
-        _patch_analysis_stack(include_transcript=False)[3],
-        _patch_analysis_stack(include_transcript=False)[4],
-    ):
-        resp = client.post(
-            "/api/upload",
-            files={"file": ("../../evil.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        resp = _upload(client, filename="../../evil.wav")
 
     job_id = resp.json()["job_id"]
     status_resp = client.get(f"/api/status/{job_id}")
@@ -240,28 +337,76 @@ def test_upload_rejects_oversized_files(client, monkeypatch):
     """Uploads larger than the configured limit should return 413."""
     monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
 
-    resp = client.post(
-        "/api/upload",
-        files={"file": ("voice.wav", BytesIO(b"12345"), "audio/wav")},
-    )
+    resp = _upload(client, content=b"12345")
 
     assert resp.status_code == 413
     assert "500 MB limit" in resp.json()["error"]
     assert not any(api._upload_dir.iterdir())
 
 
+def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client, monkeypatch):
+    """Disk write failures should not leak raw 500s or temp files."""
+
+    class _BrokenWriter:
+        def __init__(self, path: Path) -> None:
+            self.path = path
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def write(self, _chunk: bytes) -> None:
+            self.path.touch(exist_ok=True)
+            raise OSError("disk full")
+
+    async def _fake_chunks(_upload):
+        yield b"chunk"
+
+    def _broken_open(path: Path, *_args, **_kwargs):
+        return _BrokenWriter(path)
+
+    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(api.Path, "open", _broken_open, raising=False)
+
+    resp = _upload(client)
+
+    assert resp.status_code == 500
+    assert resp.json()["error"] == "Failed to save uploaded audio."
+    assert not any(api._upload_dir.iterdir())
+
+
+def test_analysis_failure_sets_error_status(client, monkeypatch):
+    """Known analysis failures should transition the job into error state."""
+    monkeypatch.setattr(api._executor, "submit", _run_inline_allow_error)
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(
+            stack,
+            include_transcript=False,
+            load_audio_side_effect=AudioLoadError("bad audio"),
+        )
+        upload_resp = _upload(client)
+
+    job_id = upload_resp.json()["job_id"]
+    status_resp = client.get(f"/api/status/{job_id}")
+
+    assert upload_resp.status_code == 200
+    assert status_resp.status_code == 200
+    assert status_resp.json()["status"] == "error"
+    assert status_resp.json()["error"] == "bad audio"
+
+
 def test_audio_endpoint_uses_guessed_mime_type(client):
     """Audio playback should preserve a more specific content type than audio/wav."""
-    with (
-        _patch_analysis_stack(include_transcript=False)[0],
-        _patch_analysis_stack(include_transcript=False)[1],
-        _patch_analysis_stack(include_transcript=False)[2],
-        _patch_analysis_stack(include_transcript=False)[3],
-        _patch_analysis_stack(include_transcript=False)[4],
-    ):
-        upload_resp = client.post(
-            "/api/upload",
-            files={"file": ("voice.mp3", BytesIO(b"fake-mp3"), "audio/mpeg")},
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        upload_resp = _upload(
+            client,
+            filename="voice.mp3",
+            content=b"fake-mp3",
+            content_type="audio/mpeg",
         )
 
     job_id = upload_resp.json()["job_id"]
@@ -269,3 +414,45 @@ def test_audio_endpoint_uses_guessed_mime_type(client):
 
     assert audio_resp.status_code == 200
     assert audio_resp.headers["content-type"].startswith("audio/mpeg")
+
+
+def test_expire_jobs_removes_stale_jobs_and_files(client):
+    """Expired terminal jobs should be evicted along with their temp files."""
+    audio_path = api._upload_dir / "expired.wav"
+    audio_path.write_bytes(b"audio")
+    _seed_job(
+        "expired1",
+        status="done",
+        audio_path=audio_path,
+        result={"ok": True},
+        completed_at=10.0,
+    )
+
+    api._expire_jobs(now=10.0 + api.JOB_TTL_SECONDS + 1)
+
+    with api._jobs_lock:
+        assert "expired1" not in api._jobs
+    assert not audio_path.exists()
+
+
+def test_expire_jobs_ignores_unlink_errors(client, monkeypatch):
+    """Cleanup failures should not crash request-time expiration."""
+    audio_path = api._upload_dir / "locked.wav"
+    audio_path.write_bytes(b"audio")
+    _seed_job(
+        "locked1",
+        status="done",
+        audio_path=audio_path,
+        result={"ok": True},
+        completed_at=10.0,
+    )
+
+    def _locked_unlink(self, *args, **kwargs):
+        raise PermissionError("locked by scanner")
+
+    monkeypatch.setattr(api.Path, "unlink", _locked_unlink, raising=False)
+
+    api._expire_jobs(now=10.0 + api.JOB_TTL_SECONDS + 1)
+
+    with api._jobs_lock:
+        assert "locked1" not in api._jobs
