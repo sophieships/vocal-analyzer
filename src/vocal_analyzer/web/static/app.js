@@ -152,6 +152,25 @@
 
   // ── Results loading ─────────────────────────────────
 
+  function setSummaryFallbackState(message) {
+    const targets = [
+      document.getElementById('gauge-row'),
+      document.getElementById('spectrum-bars'),
+      document.getElementById('radar-container'),
+      document.getElementById('insights-list'),
+    ];
+
+    for (const container of targets) {
+      if (!container) continue;
+      container.replaceChildren();
+
+      const placeholder = document.createElement('p');
+      placeholder.textContent = message;
+      placeholder.style.color = 'var(--text-dim)';
+      container.appendChild(placeholder);
+    }
+  }
+
   async function loadResults(jobId) {
     let result;
     try {
@@ -192,7 +211,7 @@
     try {
       buildSummary(result);
     } catch (err) {
-      mainContent.classList.add('hidden');
+      setSummaryFallbackState('Summary unavailable.');
       renderWarnings.push('Summary unavailable: ' + err.message);
     }
 
@@ -209,10 +228,12 @@
 
     updateTimeDisplay();
 
+    if (result.transcript_status && result.transcript_status.message) {
+      renderWarnings.push(result.transcript_status.message);
+    }
+
     if (renderWarnings.length) {
       setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
-    } else if (result.transcript_status && result.transcript_status.message) {
-      setStatus(result.transcript_status.message, true);
     }
   }
 

@@ -1,0 +1,229 @@
+"""Targeted regression tests for frontend result-loading behavior."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import textwrap
+from pathlib import Path
+
+import pytest
+
+APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
+
+
+def _extract_function_source(source: str, signature: str) -> str:
+    start = source.index(signature)
+    brace_start = source.index("{", start)
+    depth = 0
+
+    for idx in range(brace_start, len(source)):
+        char = source[idx]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start : idx + 1]
+
+    raise ValueError(f"Could not extract function body for: {signature}")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_load_results_preserves_partial_results_when_summary_render_fails() -> None:
+    result = _run_load_results_scenario(
+        {
+            "buildSummaryThrows": True,
+            "transcriptStatusMessage": None,
+            "transcript": {
+                "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
+                "vowel_formants": [],
+            },
+        }
+    )
+
+    assert result["mainContentHidden"] is False
+    assert result["timelineHidden"] is False
+    assert result["transcriptSetDataCalls"] == 1
+    assert result["statusMessages"] == [
+        "Results loaded with warnings. Summary unavailable: summary boom"
+    ]
+    assert result["gaugeRowText"] == "Summary unavailable."
+    assert result["spectrumBarsText"] == "Summary unavailable."
+    assert result["radarContainerText"] == "Summary unavailable."
+    assert result["insightsListText"] == "Summary unavailable."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_load_results_combines_render_warnings_with_transcript_status_message() -> None:
+    result = _run_load_results_scenario(
+        {
+            "buildSummaryThrows": True,
+            "transcriptStatusMessage": "Transcription unavailable for this recording.",
+            "transcript": None,
+        }
+    )
+
+    assert result["statusMessages"] == [
+        "Results loaded with warnings. "
+        "Summary unavailable: summary boom Transcription unavailable for this recording."
+    ]
+    assert result["transcriptClearCalls"] == 1
+
+
+def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
+    source = APP_JS_PATH.read_text()
+    helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
+    load_results_source = _extract_function_source(source, "async function loadResults(jobId)")
+    config_json = json.dumps(config)
+
+    script = textwrap.dedent(
+        f"""
+        const config = {config_json};
+        {helper_source}
+        {load_results_source}
+
+        class ClassList {{
+          constructor(initial = []) {{
+            this._set = new Set(initial);
+          }}
+
+          add(name) {{ this._set.add(name); }}
+          remove(name) {{ this._set.delete(name); }}
+          contains(name) {{ return this._set.has(name); }}
+        }}
+
+        function createElement(id = '') {{
+          return {{
+            id,
+            classList: new ClassList(),
+            style: {{}},
+            children: [],
+            textContent: '',
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((child) => child.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const elements = {{
+          'player-bar': createElement('player-bar'),
+          'timeline-container': createElement('timeline-container'),
+          'main-content': createElement('main-content'),
+          'empty-state': createElement('empty-state'),
+          'gauge-row': createElement('gauge-row'),
+          'spectrum-bars': createElement('spectrum-bars'),
+          'radar-container': createElement('radar-container'),
+          'insights-list': createElement('insights-list'),
+        }};
+        elements['player-bar'].classList.add('hidden');
+        elements['timeline-container'].classList.add('hidden');
+        elements['main-content'].classList.add('hidden');
+
+        const document = {{
+          getElementById(id) {{
+            return elements[id];
+          }},
+          createElement(tag) {{
+            return {{
+              tag,
+              style: {{}},
+              textContent: '',
+              children: [],
+              appendChild(child) {{
+                this.children.push(child);
+                this.textContent += child.textContent || '';
+              }},
+            }};
+          }},
+        }};
+
+        const playerBar = elements['player-bar'];
+        const timelineContainer = elements['timeline-container'];
+        const mainContent = elements['main-content'];
+        const emptyState = elements['empty-state'];
+        const playBtn = {{ innerHTML: '' }};
+        const statusMessages = [];
+        const timeline = {{
+          setData() {{}},
+        }};
+        const transcript = {{
+          setDataCalls: 0,
+          clearCalls: 0,
+          setData() {{ this.setDataCalls += 1; }},
+          clear() {{ this.clearCalls += 1; }},
+        }};
+        const audio = {{
+          load() {{
+            return Promise.resolve();
+          }},
+        }};
+
+        function buildSummary() {{
+          if (config.buildSummaryThrows) {{
+            throw new Error('summary boom');
+          }}
+        }}
+
+        function updateTimeDisplay() {{}}
+        function setStatus(message) {{
+          statusMessages.push(message);
+        }}
+        function requestAnimationFrame(callback) {{
+          callback();
+          return 1;
+        }}
+        async function fetch() {{
+          return {{
+            ok: true,
+            async json() {{
+              return {{
+                timeline: {{}},
+                ranges: {{}},
+                transcript: config.transcript,
+                transcript_status: config.transcriptStatusMessage
+                  ? {{ message: config.transcriptStatusMessage }}
+                  : null,
+              }};
+            }},
+          }};
+        }}
+
+        globalThis.document = document;
+        globalThis.requestAnimationFrame = requestAnimationFrame;
+        globalThis.fetch = fetch;
+
+        (async () => {{
+          await loadResults('job-1');
+          console.log(JSON.stringify({{
+            mainContentHidden: mainContent.classList.contains('hidden'),
+            timelineHidden: timelineContainer.classList.contains('hidden'),
+            transcriptSetDataCalls: transcript.setDataCalls,
+            transcriptClearCalls: transcript.clearCalls,
+            statusMessages,
+            gaugeRowText: elements['gauge-row'].textContent,
+            spectrumBarsText: elements['spectrum-bars'].textContent,
+            radarContainerText: elements['radar-container'].textContent,
+            insightsListText: elements['insights-list'].textContent,
+          }}));
+        }})().catch((error) => {{
+          console.error(error);
+          process.exit(1);
+        }});
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    return json.loads(completed.stdout.strip())
