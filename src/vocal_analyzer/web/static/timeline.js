@@ -63,18 +63,24 @@ class TimelineRenderer {
 
   /** Convert time to x pixel coordinate. */
   _timeToX(t) {
-    return ((t - this.viewStart) / (this.viewEnd - this.viewStart)) * this.width;
+    const viewDuration = this.viewEnd - this.viewStart;
+    if (viewDuration <= 0 || this.width <= 0) return 0;
+    return ((t - this.viewStart) / viewDuration) * this.width;
   }
 
   /** Convert x pixel to time. */
   _xToTime(x) {
-    return this.viewStart + (x / this.width) * (this.viewEnd - this.viewStart);
+    const viewDuration = this.viewEnd - this.viewStart;
+    if (viewDuration <= 0 || this.width <= 0) return this.viewStart;
+    return this.viewStart + (x / this.width) * viewDuration;
   }
 
   render() {
     if (!this.data) return;
     const ctx = this.ctx;
     const w = this.width;
+    const viewDuration = this.viewEnd - this.viewStart;
+    if (w <= 0 || viewDuration <= 0) return;
 
     // Clear
     ctx.fillStyle = '#0F1117';
@@ -261,6 +267,7 @@ class TimelineRenderer {
 
   _drawTimeAxis(ctx, w) {
     const viewDuration = this.viewEnd - this.viewStart;
+    if (viewDuration <= 0) return;
     // Choose nice tick interval
     const intervals = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60];
     let tickInterval = intervals[intervals.length - 1];

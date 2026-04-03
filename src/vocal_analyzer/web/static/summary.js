@@ -42,7 +42,7 @@ function renderGauge(label, value, unit, range) {
     <div class="gauge-card">
       <h3>${label}</h3>
       <svg viewBox="0 0 120 75" width="120" style="display:block;margin:0 auto">
-        ${_gaugeArc(60, 60, 45, range)}
+        ${_gaugeArc(60, 60, 45)}
         ${_gaugeNeedle(60, 60, 45, rangePosition(value, range))}
       </svg>
       <div class="gauge-value" style="color:${color}">${typeof value === 'number' ? value.toFixed(1) : value} ${unit}</div>
@@ -50,7 +50,7 @@ function renderGauge(label, value, unit, range) {
     </div>`;
 }
 
-function _gaugeArc(cx, cy, r, range) {
+function _gaugeArc(cx, cy, r) {
   const zones = [
     { frac: [0, 0.333], color: COLORS.masculine },
     { frac: [0.333, 0.667], color: COLORS.androgynous },
