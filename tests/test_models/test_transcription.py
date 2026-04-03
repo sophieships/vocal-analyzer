@@ -72,6 +72,22 @@ def test_transcript_result_empty_vowel_formants():
     assert restored.vowel_formants == []
 
 
+def test_vowel_formant_round_trip_with_missing_values():
+    vf = VowelFormant(
+        segment=TranscriptSegment(text="rest", start=0.0, end=0.4),
+        f1_median=520.3,
+        f2_median=None,
+        f3_median=None,
+        num_frames=4,
+    )
+
+    restored = VowelFormant.from_dict(vf.to_dict())
+
+    assert restored.f1_median == 520.3
+    assert restored.f2_median is None
+    assert restored.f3_median is None
+
+
 def test_to_dict_structure():
     seg = TranscriptSegment(text="hi", start=0.1, end=0.3)
     data = seg.to_dict()

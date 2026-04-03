@@ -1,5 +1,7 @@
 """Tests for per-segment vowel formant extraction."""
 
+import math
+
 import numpy as np
 import parselmouth
 
@@ -92,3 +94,32 @@ def test_extract_segment_formants_skips_zero_or_negative_duration_segments():
     results = extract_segment_formants(sound, segments)
 
     assert results == []
+
+
+def test_extract_segment_formants_uses_none_for_missing_formants():
+    class _FakeFormant:
+        n_frames = 1
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            values = {
+                1: 500.0,
+                2: math.nan,
+                3: math.nan,
+            }
+            return values[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    segments = [TranscriptSegment(text="word", start=0.1, end=0.2)]
+
+    results = extract_segment_formants(_FakeSound(), segments, time_step=0.2)
+
+    assert len(results) == 1
+    assert results[0].f1_median == 500.0
+    assert results[0].f2_median is None
+    assert results[0].f3_median is None
