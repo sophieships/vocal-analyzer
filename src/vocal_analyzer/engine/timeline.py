@@ -1,0 +1,122 @@
+"""Extract frame-by-frame contour data for the web timeline visualization."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.models.timeline import TimelineData
+
+TARGET_WAVEFORM_POINTS = 4000
+
+
+def extract_timeline(
+    sound: parselmouth.Sound,
+    pitch_floor: float = 75.0,
+    pitch_ceiling: float = 600.0,
+    max_formant: float = 5500.0,
+) -> TimelineData:
+    """Extract time-series contour data from a Sound for visualization.
+
+    Returns pitch contour, formant tracks, intensity contour, and a
+    downsampled waveform envelope — everything the Canvas timeline needs.
+    """
+    duration = sound.get_total_duration()
+
+    pitch_contour = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
+    formant_tracks = _extract_formant_tracks(sound, max_formant)
+    intensity_contour = _extract_intensity_contour(sound, pitch_floor)
+    waveform_samples, waveform_sr = _extract_waveform(sound)
+
+    return TimelineData(
+        duration=duration,
+        pitch_contour=pitch_contour,
+        formant_tracks=formant_tracks,
+        intensity_contour=intensity_contour,
+        waveform_samples=waveform_samples,
+        waveform_sample_rate=waveform_sr,
+    )
+
+
+def _extract_pitch_contour(
+    sound: parselmouth.Sound,
+    pitch_floor: float,
+    pitch_ceiling: float,
+) -> list[tuple[float, float | None]]:
+    """Extract (time, f0_or_none) pairs from the pitch analysis."""
+    pitch = sound.to_pitch_ac(
+        pitch_floor=pitch_floor,
+        pitch_ceiling=pitch_ceiling,
+        very_accurate=True,
+    )
+    contour: list[tuple[float, float | None]] = []
+    for i in range(pitch.n_frames):
+        t = pitch.get_time_from_frame_number(i + 1)
+        f0 = pitch.get_value_in_frame(i + 1)
+        contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
+    return contour
+
+
+def _extract_formant_tracks(
+    sound: parselmouth.Sound,
+    max_formant: float,
+) -> list[tuple[float, float | None, float | None, float | None]]:
+    """Extract (time, f1, f2, f3) tuples from formant analysis."""
+    formant = sound.to_formant_burg(
+        maximum_formant=max_formant,
+        max_number_of_formants=5,
+    )
+    tracks: list[tuple[float, float | None, float | None, float | None]] = []
+    for i in range(formant.n_frames):
+        t = formant.get_time_from_frame_number(i + 1)
+        vals: list[float | None] = []
+        for fn in (1, 2, 3):
+            v = formant.get_value_at_time(fn, t)
+            vals.append(round(v, 1) if not math.isnan(v) else None)
+        tracks.append((round(t, 4), vals[0], vals[1], vals[2]))
+    return tracks
+
+
+def _extract_intensity_contour(
+    sound: parselmouth.Sound,
+    min_pitch: float,
+) -> list[tuple[float, float]]:
+    """Extract (time, dB) pairs from the intensity analysis."""
+    intensity = sound.to_intensity(minimum_pitch=min_pitch)
+    contour: list[tuple[float, float]] = []
+    # Access intensity values through the underlying matrix (row 0)
+    values = intensity.values[0]
+    for i in range(intensity.n_frames):
+        t = intensity.get_time_from_frame_number(i + 1)
+        db = float(values[i])
+        if not math.isnan(db):
+            contour.append((round(t, 4), round(db, 1)))
+    return contour
+
+
+def _extract_waveform(
+    sound: parselmouth.Sound,
+) -> tuple[list[float], float]:
+    """Downsample audio to ~4000 points for waveform display.
+
+    Returns (samples, effective_sample_rate).
+    """
+    samples = sound.values[0]  # first channel
+    n = len(samples)
+    sr = sound.sampling_frequency
+
+    if n <= TARGET_WAVEFORM_POINTS:
+        return [round(float(s), 6) for s in samples], sr
+
+    # Downsample by taking the max absolute value in each bin (envelope)
+    bin_size = n // TARGET_WAVEFORM_POINTS
+    n_bins = n // bin_size
+    trimmed = samples[: n_bins * bin_size].reshape(n_bins, bin_size)
+
+    # Compute a peak envelope by taking the max absolute value in each bin.
+    peaks = np.max(np.abs(trimmed), axis=1)
+    effective_sr = sr / bin_size
+
+    return [round(float(p), 6) for p in peaks], effective_sr
