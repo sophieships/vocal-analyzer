@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 from pathlib import Path
 
 from benchmarks.perf.paths import PERF_HISTORY_FILE, PERF_RUNS_DIR
@@ -32,12 +33,16 @@ def read_history() -> list[dict[str, object]]:
         contents = PERF_HISTORY_FILE.read_text()
     except OSError as exc:
         raise ValueError(f"Failed to read history file {PERF_HISTORY_FILE}: {exc}") from exc
-    for line in contents.splitlines():
+    for line_number, line in enumerate(contents.splitlines(), start=1):
         if not line.strip():
             continue
         try:
             payload = json.loads(line)
         except json.JSONDecodeError:
+            warnings.warn(
+                f"Skipping malformed performance history row {line_number} in {PERF_HISTORY_FILE}.",
+                stacklevel=2,
+            )
             continue
         if isinstance(payload, dict):
             rows.append(payload)

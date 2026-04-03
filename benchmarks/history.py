@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import warnings
 
 from benchmarks.models import EnvironmentMetadata, GitMetadata, HistoryRecord
 from benchmarks.paths import HISTORY_FILE, ensure_layout
@@ -53,12 +54,16 @@ def read_history() -> list[HistoryRecord]:
     if not HISTORY_FILE.exists():
         return []
     rows: list[HistoryRecord] = []
-    for line in HISTORY_FILE.read_text().splitlines():
+    for line_number, line in enumerate(HISTORY_FILE.read_text().splitlines(), start=1):
         if not line.strip():
             continue
         try:
             payload = json.loads(line)
         except json.JSONDecodeError:
+            warnings.warn(
+                f"Skipping malformed history row {line_number} in {HISTORY_FILE}.",
+                stacklevel=2,
+            )
             continue
         if isinstance(payload, dict):
             rows.append(payload)
