@@ -1,0 +1,86 @@
+"""Data models for Whisper transcription results."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass
+class TranscriptSegment:
+    """A single word or segment from the transcript with timing info."""
+
+    text: str
+    start: float  # seconds
+    end: float  # seconds
+
+    def to_dict(self) -> dict:
+        return {
+            "text": self.text,
+            "start": self.start,
+            "end": self.end,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> TranscriptSegment:
+        return cls(
+            text=data["text"],
+            start=data["start"],
+            end=data["end"],
+        )
+
+
+@dataclass
+class VowelFormant:
+    """Formant measurements for a specific segment of speech."""
+
+    segment: TranscriptSegment
+    f1_median: float
+    f2_median: float
+    f3_median: float
+    num_frames: int
+
+    def to_dict(self) -> dict:
+        return {
+            "segment": self.segment.to_dict(),
+            "f1_median": self.f1_median,
+            "f2_median": self.f2_median,
+            "f3_median": self.f3_median,
+            "num_frames": self.num_frames,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> VowelFormant:
+        return cls(
+            segment=TranscriptSegment.from_dict(data["segment"]),
+            f1_median=data["f1_median"],
+            f2_median=data["f2_median"],
+            f3_median=data["f3_median"],
+            num_frames=data["num_frames"],
+        )
+
+
+@dataclass
+class TranscriptResult:
+    """Complete transcription result with optional per-segment formants."""
+
+    full_text: str
+    segments: list[TranscriptSegment]
+    model_name: str
+    vowel_formants: list[VowelFormant]
+
+    def to_dict(self) -> dict:
+        return {
+            "full_text": self.full_text,
+            "segments": [s.to_dict() for s in self.segments],
+            "model_name": self.model_name,
+            "vowel_formants": [v.to_dict() for v in self.vowel_formants],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> TranscriptResult:
+        return cls(
+            full_text=data["full_text"],
+            segments=[TranscriptSegment.from_dict(s) for s in data["segments"]],
+            model_name=data["model_name"],
+            vowel_formants=[VowelFormant.from_dict(v) for v in data["vowel_formants"]],
+        )
