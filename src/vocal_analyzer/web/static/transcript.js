@@ -10,6 +10,7 @@ class SyncTranscript {
     this._container = containerEl;
     this._words = [];       // flat array of {el, start, end}
     this._activeIndex = -1;
+    this._lastSpokenIndex = -1;
     this._seekFn = null;
 
     this._container.addEventListener('click', (e) => {
@@ -28,6 +29,7 @@ class SyncTranscript {
   setData(transcript, ranges) {
     this._words = [];
     this._activeIndex = -1;
+    this._lastSpokenIndex = -1;
     this._container.innerHTML = '';
 
     const heading = document.createElement('h2');
@@ -96,7 +98,7 @@ class SyncTranscript {
 
   /**
    * Classify a word's F2 formant value.
-   * Matches word against vowel_formants by overlapping timestamps, then
+   * Matches word against vowel_formants by matching or contained timestamps, then
    * classifies f2_median against ranges.f2.
    */
   _classifyWord(word, formantMap, ranges) {
@@ -109,7 +111,7 @@ class SyncTranscript {
       return classify(vf.f2_median, ranges.f2);
     }
 
-    // Fallback: find any vowel formant that overlaps this word's time range
+    // Fallback: find any vowel formant fully contained within this word's time range.
     for (const [, entry] of formantMap) {
       const s = entry.segment;
       if (s.start >= word.start && s.end <= word.end && entry.f2_median != null) {
@@ -126,8 +128,9 @@ class SyncTranscript {
    */
   update(currentTime) {
     const idx = this._findActiveIndex(currentTime);
+    const lastSpokenIndex = idx === -1 ? this._findLastSpokenIndex(currentTime) : idx - 1;
 
-    if (idx === this._activeIndex) return;
+    if (idx === this._activeIndex && lastSpokenIndex === this._lastSpokenIndex) return;
 
     // Remove active from previous
     if (this._activeIndex >= 0 && this._activeIndex < this._words.length) {
@@ -136,8 +139,10 @@ class SyncTranscript {
       prev.classList.add('spoken');
     }
 
-    // Mark all words up to new index as spoken
-    if (idx > this._activeIndex) {
+    if (idx === -1) {
+      this._syncSpokenState(lastSpokenIndex);
+    } else if (idx > this._activeIndex) {
+      // Mark all words up to new index as spoken.
       const from = Math.max(0, this._activeIndex + 1);
       for (let i = from; i < idx; i++) {
         const w = this._words[i].el;
@@ -145,24 +150,20 @@ class SyncTranscript {
         w.classList.add('spoken');
       }
     } else if (idx < this._activeIndex) {
-      // Seeking backward — remove spoken from future words
-      for (let i = idx + 1; i < this._words.length; i++) {
-        this._words[i].el.classList.remove('spoken', 'active');
-      }
-      // Mark words before idx as spoken
-      for (let i = 0; i < idx; i++) {
-        this._words[i].el.classList.add('spoken');
-        this._words[i].el.classList.remove('active');
-      }
+      // Seeking backward — preserve only the words before the new cursor.
+      this._syncSpokenState(idx - 1);
     }
 
     this._activeIndex = idx;
+    this._lastSpokenIndex = lastSpokenIndex;
 
     if (idx >= 0 && idx < this._words.length) {
       const active = this._words[idx].el;
       active.classList.add('active');
       active.classList.remove('spoken');
-      active.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (this._needsScroll(active)) {
+        active.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+      }
     }
   }
 
@@ -185,10 +186,51 @@ class SyncTranscript {
     return -1; // silence gap
   }
 
+  /** Binary search for the last word ending before the current time. */
+  _findLastSpokenIndex(time) {
+    const words = this._words;
+    let lo = 0;
+    let hi = words.length - 1;
+    let lastSpoken = -1;
+
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      if (words[mid].end < time) {
+        lastSpoken = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+
+    return lastSpoken;
+  }
+
+  /** Ensure only words up to lastSpokenIndex retain the spoken state. */
+  _syncSpokenState(lastSpokenIndex) {
+    for (let i = 0; i < this._words.length; i++) {
+      const word = this._words[i].el;
+      word.classList.remove('active');
+      if (i <= lastSpokenIndex) {
+        word.classList.add('spoken');
+      } else {
+        word.classList.remove('spoken');
+      }
+    }
+  }
+
+  /** Only scroll when the active word is outside the visible card viewport. */
+  _needsScroll(wordEl) {
+    const containerRect = this._container.getBoundingClientRect();
+    const wordRect = wordEl.getBoundingClientRect();
+    return wordRect.top < containerRect.top || wordRect.bottom > containerRect.bottom;
+  }
+
   /** Clear all state and DOM. */
   clear() {
     this._words = [];
     this._activeIndex = -1;
+    this._lastSpokenIndex = -1;
     this._container.innerHTML = '';
     this._container.style.display = 'none';
   }
