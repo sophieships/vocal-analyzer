@@ -9,7 +9,7 @@ import numpy as np
 import parselmouth
 import pytest
 
-from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate_audio
+from vocal_analyzer.engine.audio import AudioLoadError, UnusableAudioError, load_audio, validate_audio
 
 
 def test_load_audio_converts_stereo_to_mono(monkeypatch, tmp_path: Path) -> None:
@@ -42,6 +42,34 @@ def test_load_audio_returns_mono_unchanged(monkeypatch, tmp_path: Path) -> None:
 
     assert loaded is mono_sound
     mono_sound.convert_to_mono.assert_not_called()
+
+
+def test_load_audio_wraps_praat_errors(monkeypatch, tmp_path: Path) -> None:
+    audio_file = tmp_path / "bad.wav"
+    audio_file.write_bytes(b"fake")
+
+    monkeypatch.setattr(
+        parselmouth,
+        "Sound",
+        lambda _path: (_ for _ in ()).throw(parselmouth.PraatError("decode failed")),
+    )
+
+    with pytest.raises(AudioLoadError, match="Failed to load 'bad.wav': decode failed"):
+        load_audio(audio_file)
+
+
+def test_load_audio_does_not_wrap_unexpected_errors(monkeypatch, tmp_path: Path) -> None:
+    audio_file = tmp_path / "huge.wav"
+    audio_file.write_bytes(b"fake")
+
+    monkeypatch.setattr(
+        parselmouth,
+        "Sound",
+        lambda _path: (_ for _ in ()).throw(MemoryError("out of memory")),
+    )
+
+    with pytest.raises(MemoryError, match="out of memory"):
+        load_audio(audio_file)
 
 
 def test_validate_audio_rejects_empty_sound() -> None:

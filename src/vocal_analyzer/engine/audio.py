@@ -46,7 +46,7 @@ def load_audio(path: Path) -> parselmouth.Sound:
 
     try:
         sound = parselmouth.Sound(str(path))
-    except Exception as e:
+    except (OSError, parselmouth.PraatError) as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
 
     if sound.n_channels > 1:
