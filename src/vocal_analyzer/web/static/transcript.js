@@ -38,35 +38,35 @@ class SyncTranscript {
     body.className = 'transcript-body';
 
     // Build a lookup from (start, end) -> vowel formant data
+    // Each vowel_formant has {segment: {text, start, end}, f2_median, ...}
     const formantMap = new Map();
     if (transcript.vowel_formants) {
       for (const vf of transcript.vowel_formants) {
-        const key = vf.start.toFixed(3) + ':' + vf.end.toFixed(3);
+        const seg = vf.segment;
+        const key = seg.start.toFixed(3) + ':' + seg.end.toFixed(3);
         formantMap.set(key, vf);
       }
     }
 
+    // Segments are flat: [{text, start, end}, ...]
     let wordIndex = 0;
-    for (const segment of transcript.segments) {
-      if (!segment.words) continue;
-      for (const word of segment.words) {
-        const span = document.createElement('span');
-        span.className = 'transcript-word';
-        span.dataset.index = wordIndex;
-        span.dataset.start = word.start;
-        span.dataset.end = word.end;
-        span.textContent = word.word;
+    for (const seg of transcript.segments) {
+      const span = document.createElement('span');
+      span.className = 'transcript-word';
+      span.dataset.index = wordIndex;
+      span.dataset.start = seg.start;
+      span.dataset.end = seg.end;
+      span.textContent = seg.text;
 
-        // Classify by F2 formant
-        const cls = this._classifyWord(word, formantMap, ranges);
-        span.classList.add('word-' + cls);
+      // Classify by F2 formant
+      const cls = this._classifyWord(seg, formantMap, ranges);
+      span.classList.add('word-' + cls);
 
-        body.appendChild(span);
-        body.appendChild(document.createTextNode(' '));
+      body.appendChild(span);
+      body.appendChild(document.createTextNode(' '));
 
-        this._words.push({ el: span, start: word.start, end: word.end });
-        wordIndex++;
-      }
+      this._words.push({ el: span, start: seg.start, end: seg.end });
+      wordIndex++;
     }
 
     this._container.appendChild(body);
@@ -111,7 +111,8 @@ class SyncTranscript {
 
     // Fallback: find any vowel formant that overlaps this word's time range
     for (const [, entry] of formantMap) {
-      if (entry.start >= word.start && entry.end <= word.end && entry.f2_median != null) {
+      const s = entry.segment;
+      if (s.start >= word.start && s.end <= word.end && entry.f2_median != null) {
         return classify(entry.f2_median, ranges.f2);
       }
     }
