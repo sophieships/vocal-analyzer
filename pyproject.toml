@@ -12,6 +12,14 @@ dependencies = [
     "platformdirs>=4.0.0",
 ]
 
+[project.optional-dependencies]
+transcribe = ["openai-whisper>=20231117"]
+web = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "python-multipart>=0.0.9",
+]
+
 [project.scripts]
 vocal-analyzer = "vocal_analyzer.cli.app:app"
 
@@ -38,9 +46,13 @@ select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.115.0",
+    "httpx>=0.28.1",
+    "python-multipart>=0.0.9",
     "pytest>=9.0.2",
     "pytest-cov>=6.0",
     "ruff>=0.15.8",
+    "uvicorn>=0.34.0",
 ]
 
 [tool.coverage.run]
