@@ -153,36 +153,64 @@
   // ── Results loading ─────────────────────────────────
 
   async function loadResults(jobId) {
+    let result;
     try {
       const resp = await fetch(`/api/result/${jobId}`);
-      const result = await resp.json();
+      result = await resp.json();
       if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
-
-      // Load audio for playback
-      await audio.load(`/api/audio/${jobId}`);
-
-      // Show UI
-      playerBar.classList.remove('hidden');
-      timelineContainer.classList.remove('hidden');
-      mainContent.classList.remove('hidden');
-      emptyState.style.display = 'none';
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-
-      // Set up timeline after layout is visible so canvas sizing is correct.
-      timeline.setData(result.timeline, result.ranges);
-
-      // Build summary
-      buildSummary(result);
-
-      // Build synced transcript
-      if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
-        transcript.setData(result.transcript, result.ranges);
-      }
-
-      updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
-      setStatus('Failed to load results: ' + err.message, true);
+      setStatus('Failed to fetch analysis results: ' + err.message, true);
+      return;
+    }
+
+    try {
+      await audio.load(`/api/audio/${jobId}`);
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load audio: ' + err.message, true);
+      return;
+    }
+
+    // Show UI
+    playerBar.classList.remove('hidden');
+    timelineContainer.classList.remove('hidden');
+    mainContent.classList.remove('hidden');
+    emptyState.style.display = 'none';
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    const renderWarnings = [];
+
+    try {
+      // Set up timeline after layout is visible so canvas sizing is correct.
+      timeline.setData(result.timeline, result.ranges);
+    } catch (err) {
+      timelineContainer.classList.add('hidden');
+      renderWarnings.push('Timeline unavailable: ' + err.message);
+    }
+
+    try {
+      buildSummary(result);
+    } catch (err) {
+      mainContent.classList.add('hidden');
+      renderWarnings.push('Summary unavailable: ' + err.message);
+    }
+
+    try {
+      if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
+        transcript.setData(result.transcript, result.ranges);
+      } else {
+        transcript.clear();
+      }
+    } catch (err) {
+      transcript.clear();
+      renderWarnings.push('Transcript unavailable: ' + err.message);
+    }
+
+    updateTimeDisplay();
+
+    if (renderWarnings.length) {
+      setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
     }
   }
 
