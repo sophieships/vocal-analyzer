@@ -45,9 +45,14 @@ def load_audio(path: Path) -> parselmouth.Sound:
         )
 
     try:
-        return parselmouth.Sound(str(path))
+        sound = parselmouth.Sound(str(path))
     except Exception as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+    if sound.n_channels > 1:
+        sound = sound.convert_to_mono()
+
+    return sound
 
 
 def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
