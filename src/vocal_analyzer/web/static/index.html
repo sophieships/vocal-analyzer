@@ -37,6 +37,9 @@
     <canvas id="timeline-canvas" height="340"></canvas>
   </div>
 
+  <!-- Synced transcript (between timeline and summary grid) -->
+  <div id="transcript-card" style="display:none"></div>
+
   <!-- Main content (summary + insights) -->
   <div class="main-content hidden" id="main-content">
     <div class="summary-panel" id="summary-panel">
@@ -59,11 +62,6 @@
         <h2>Coaching Insights</h2>
         <div id="insights-list"></div>
       </div>
-      <!-- Transcript -->
-      <div class="card" id="transcript-card" style="display:none">
-        <h2>Transcript</h2>
-        <p id="transcript-text" style="font-size:0.9rem; color:var(--text-2); line-height:1.8;"></p>
-      </div>
     </div>
   </div>
 
@@ -78,6 +76,7 @@
   <script src="audio.js"></script>
   <script src="timeline.js"></script>
   <script src="summary.js"></script>
+  <script src="transcript.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

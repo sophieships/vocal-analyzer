@@ -24,6 +24,7 @@
   // Controllers
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
+  const transcript = new SyncTranscript(document.getElementById('transcript-card'));
   const POLL_INTERVAL_MS = 1000;
   const POLL_TIMEOUT_MS = 5 * 60 * 1000;
   const POLL_ERROR_RETRY_LIMIT = 3;
@@ -173,6 +174,11 @@
       // Build summary
       buildSummary(result);
 
+      // Build synced transcript
+      if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
+        transcript.setData(result.transcript, result.ranges);
+      }
+
       updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
@@ -199,6 +205,7 @@
 
   audio.onTimeUpdate((time) => {
     timeline.setCursorTime(time);
+    transcript.update(time);
     updateTimeDisplay();
   });
 
@@ -210,6 +217,14 @@
   timeline.onSeek((time) => {
     audio.seek(time);
     timeline.setCursorTime(time);
+    transcript.update(time);
+    updateTimeDisplay();
+  });
+
+  transcript.onSeek((time) => {
+    audio.seek(time);
+    timeline.setCursorTime(time);
+    transcript.update(time);
     updateTimeDisplay();
   });
 
@@ -256,10 +271,7 @@
     playerBar.classList.add('hidden');
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
-    const transcriptCard = document.getElementById('transcript-card');
-    const transcriptText = document.getElementById('transcript-text');
-    transcriptCard.style.display = 'none';
-    transcriptText.textContent = '';
+    transcript.clear();
   }
 
 })();

@@ -289,16 +289,6 @@ function buildSummary(result) {
   // Insights
   const insightsList = document.getElementById('insights-list');
   renderInsights(insightsList, insights);
-
-  // Transcript
-  const card = document.getElementById('transcript-card');
-  const text = document.getElementById('transcript-text');
-  text.textContent = '';
-  card.style.display = 'none';
-  if (result.transcript && result.transcript.full_text) {
-    text.textContent = result.transcript.full_text;
-    card.style.display = 'block';
-  }
 }
 
 window.buildSummary = buildSummary;
