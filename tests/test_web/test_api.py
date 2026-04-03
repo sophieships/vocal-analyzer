@@ -344,6 +344,54 @@ def test_upload_rejects_oversized_files(client, monkeypatch):
     assert not any(api._upload_dir.iterdir())
 
 
+def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch):
+    """Oversized cleanup should unlink only after the file handle has closed."""
+    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    writer_state: dict[str, object] = {}
+    unlink_closed_states: list[bool] = []
+
+    class _TrackingWriter:
+        def __init__(self, path: Path) -> None:
+            self.path = path
+            self.closed = False
+            self.writes: list[bytes] = []
+
+        def __enter__(self):
+            self.path.touch(exist_ok=True)
+            writer_state["writer"] = self
+            return self
+
+        def __exit__(self, *_args):
+            self.closed = True
+            return False
+
+        def write(self, chunk: bytes) -> None:
+            self.writes.append(chunk)
+
+    async def _fake_chunks(_upload):
+        yield b"1234"
+        yield b"1"
+
+    def _tracking_open(path: Path, *_args, **_kwargs):
+        return _TrackingWriter(path)
+
+    def _tracking_safe_unlink(path: Path) -> None:
+        writer = writer_state["writer"]
+        unlink_closed_states.append(getattr(writer, "closed", False))
+        path.unlink(missing_ok=True)
+
+    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(api.Path, "open", _tracking_open, raising=False)
+    monkeypatch.setattr(api, "_safe_unlink", _tracking_safe_unlink)
+
+    resp = _upload(client)
+
+    assert resp.status_code == 413
+    assert resp.json()["error"] == "Upload exceeds 500 MB limit"
+    assert unlink_closed_states == [True]
+    assert not any(api._upload_dir.iterdir())
+
+
 def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client, monkeypatch):
     """Disk write failures should not leak raw 500s or temp files."""
 

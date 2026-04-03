@@ -274,17 +274,15 @@ async def upload_audio(file: UploadFile) -> JSONResponse:
     filename = Path(file.filename).name
     audio_path = _upload_dir / f"{job_id}_{filename}"
     bytes_written = 0
+    upload_too_large = False
 
     try:
         with audio_path.open("wb") as handle:
             async for chunk in _iter_upload_chunks(file):
                 bytes_written += len(chunk)
                 if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
-                    _safe_unlink(audio_path)
-                    return JSONResponse(
-                        {"error": "Upload exceeds 500 MB limit"},
-                        status_code=413,
-                    )
+                    upload_too_large = True
+                    break
                 handle.write(chunk)
     except OSError:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
@@ -295,6 +293,13 @@ async def upload_audio(file: UploadFile) -> JSONResponse:
         )
     finally:
         await file.close()
+
+    if upload_too_large:
+        _safe_unlink(audio_path)
+        return JSONResponse(
+            {"error": "Upload exceeds 500 MB limit"},
+            status_code=413,
+        )
 
     with _jobs_lock:
         _jobs[job_id] = {
