@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import re
 import shutil
 import tarfile
@@ -19,6 +20,8 @@ from pathlib import Path
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
+
+logger = logging.getLogger(__name__)
 
 
 def _archive_suffix(spec: ArchiveSpec) -> str:
@@ -627,9 +630,15 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
                 else:
                     raise ValueError(f"Unsupported archive format: {spec.format}")
                 break
-            except (EOFError, tarfile.TarError, zipfile.BadZipFile):
+            except (EOFError, tarfile.TarError, zipfile.BadZipFile) as exc:
                 if not retry_with_redownload:
                     raise
+                logger.warning(
+                    "Archive recovery retry for %s at %s after extract failure: %s",
+                    spec.key,
+                    archive_file,
+                    exc,
+                )
                 archive_file.unlink(missing_ok=True)
                 download_force = True
                 retry_with_redownload = False

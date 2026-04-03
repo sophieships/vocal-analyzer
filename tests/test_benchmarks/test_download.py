@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -146,6 +147,7 @@ def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
 def test_materialize_manifest_retries_bad_zip_once(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     manifest = _manifest()
     archive_path = tmp_path / "archive.zip"
@@ -173,15 +175,19 @@ def test_materialize_manifest_retries_bad_zip_once(
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
     monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
 
-    resolved = download.materialize_manifest(manifest)
+    with caplog.at_level(logging.WARNING):
+        resolved = download.materialize_manifest(manifest)
 
     assert resolved == {"entry-1": str(raw_path)}
     assert calls == {"download": 2, "copy": 2}
+    assert "Archive recovery retry for archive" in caplog.text
+    assert "bad zip" in caplog.text
 
 
 def test_materialize_manifest_does_not_retry_missing_member(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     manifest = _manifest()
     archive_path = tmp_path / "archive.zip"
@@ -205,10 +211,12 @@ def test_materialize_manifest_does_not_retry_missing_member(
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
     monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
 
-    with pytest.raises(FileNotFoundError, match="missing member"):
-        download.materialize_manifest(manifest)
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(FileNotFoundError, match="missing member"):
+            download.materialize_manifest(manifest)
 
     assert calls["download"] == 1
+    assert "Archive recovery retry" not in caplog.text
 
 
 @pytest.mark.parametrize(
