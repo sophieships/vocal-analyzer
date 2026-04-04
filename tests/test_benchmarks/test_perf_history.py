@@ -63,7 +63,8 @@ class TestReadHistory:
         history_file.write_text('{"good": 1}\nnot-json\n{"also_good": 2}\n')
 
         monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
-        rows = read_history()
+        with pytest.warns(UserWarning, match="Skipping malformed performance history row 2"):
+            rows = read_history()
         assert len(rows) == 2
 
     def test_skips_non_dict_json_lines(self, tmp_path, monkeypatch):

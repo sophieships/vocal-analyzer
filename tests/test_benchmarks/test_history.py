@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from benchmarks import history
 
 
@@ -20,7 +22,8 @@ def test_read_history_skips_malformed_json(monkeypatch, tmp_path: Path) -> None:
     )
     monkeypatch.setattr(history, "HISTORY_FILE", history_file)
 
-    rows = history.read_history()
+    with pytest.warns(UserWarning, match="Skipping malformed history row 2"):
+        rows = history.read_history()
 
     assert [row["timestamp"] for row in rows] == [
         "2026-04-01T00:00:00Z",
