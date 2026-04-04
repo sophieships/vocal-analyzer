@@ -965,7 +965,12 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append(f"<dt>Median</dt><dd>{result.pitch.median:.1f} Hz</dd>\n")
     range_str = f"{result.pitch.min:.1f} \u2013 {result.pitch.max:.1f} Hz"
     parts.append(f"<dt>Range</dt><dd>{range_str}</dd>\n")
-    parts.append(f"<dt>Std Dev</dt><dd>{result.pitch.std_dev:.1f} Hz</dd>\n")
+    expressiveness = (
+        f"{result.pitch.std_dev_semitones:.1f} ST"
+        if result.pitch.std_dev_semitones is not None
+        else "unavailable in this saved result"
+    )
+    parts.append(f"<dt>Pitch expressiveness</dt><dd>{expressiveness}</dd>\n")
     parts.append("</dl>\n")
 
     if result.formants.whole_recording is not None:
