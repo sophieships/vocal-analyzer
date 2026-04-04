@@ -72,15 +72,15 @@ class MetricRanges:
 
 
 # --- Fundamental Frequency (F0) ---
-# Male typical: 85-155 Hz (avg ~120 Hz)
-# Female typical: 185-255 Hz (avg ~210 Hz)
-# Androgynous perception: ~155-185 Hz
+# Male typical: ~85-150 Hz (avg ~120 Hz)
+# Female typical: ~180-255 Hz (avg ~210 Hz)
+# Androgynous perception: ~150-180 Hz
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
-    masculine=Range("Masculine", 85, 155),
-    androgynous=Range("Androgynous", 155, 185),
-    feminine=Range("Feminine", 185, 255),
+    masculine=Range("Masculine", 85, 150),
+    androgynous=Range("Androgynous", 150, 180),
+    feminine=Range("Feminine", 180, 255),
 )
 
 # --- Formant Frequencies ---
@@ -132,21 +132,9 @@ HNR_RANGES = MetricRanges(
     feminine=Range("Feminine", 26, 35),
 )
 
-# Pitch variability (standard deviation of F0)
-# Feminine speech tends to have more intonation variation.
-# Male typical: ~15-30 Hz std dev, Female typical: ~30-55 Hz
-PITCH_VARIABILITY_RANGES = MetricRanges(
-    metric_name="Pitch Variability (F0 Std Dev)",
-    unit="Hz",
-    masculine=Range("Masculine", 10, 25),
-    androgynous=Range("Androgynous", 25, 35),
-    feminine=Range("Feminine", 35, 60),
-)
-
 # Ordered list of all metrics for iteration
 ALL_RANGES = [
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
     F1_RANGES,
     F2_RANGES,
     F3_RANGES,

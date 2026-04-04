@@ -33,7 +33,6 @@ from vocal_analyzer.models.ranges import (
     F3_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
@@ -52,7 +51,6 @@ JOB_TTL_SECONDS = 60 * 60
 TERMINAL_JOB_STATUSES = {"done", "error"}
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
-    "pitch_variability": PITCH_VARIABILITY_RANGES,
     "f1": F1_RANGES,
     "f2": F2_RANGES,
     "f3": F3_RANGES,

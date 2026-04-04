@@ -51,7 +51,6 @@ from vocal_analyzer.models.ranges import (
     F3_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -69,7 +68,6 @@ def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
 def _classifications(result: AnalysisPayload) -> dict[str, str]:
     classifications = {
         "pitch": PITCH_RANGES.classify(result["pitch"]["median"]),
-        "pitch_variability": PITCH_VARIABILITY_RANGES.classify(result["pitch"]["std_dev"]),
         "f1": F1_RANGES.classify(result["formants"]["f1_median"]),
         "f2": F2_RANGES.classify(result["formants"]["f2_median"]),
         "hnr": HNR_RANGES.classify(result["harmonicity"]["mean_hnr_db"]),

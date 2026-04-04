@@ -49,6 +49,7 @@ def extract_pitch(
                 std_dev=0.0,
                 range=0.0,
                 percentage_voiced=0.0,
+                std_dev_semitones=None,
             ),
             VoicedFrameInfo(
                 voiced_times=np.array([]),
@@ -65,6 +66,7 @@ def extract_pitch(
     ])
 
     percentage_voiced = len(voiced_values) / len(pitch_values)
+    std_dev_semitones = _std_dev_semitones(voiced_values)
 
     result = PitchResult(
         mean=round(float(np.mean(voiced_values)), 1),
@@ -74,6 +76,7 @@ def extract_pitch(
         std_dev=round(float(np.std(voiced_values)), 1),
         range=round(float(np.max(voiced_values) - np.min(voiced_values)), 1),
         percentage_voiced=round(percentage_voiced, 3),
+        std_dev_semitones=round(std_dev_semitones, 2),
     )
 
     voiced_info = VoicedFrameInfo(
@@ -83,3 +86,16 @@ def extract_pitch(
     )
 
     return result, voiced_info
+
+
+def _std_dev_semitones(voiced_values: np.ndarray) -> float:
+    """Return pitch variability on a semitone scale around the median F0."""
+    if len(voiced_values) == 0:
+        return 0.0
+
+    median_f0 = float(np.median(voiced_values))
+    if median_f0 <= 0:
+        return 0.0
+
+    semitone_values = 12 * np.log2(voiced_values / median_f0)
+    return float(np.std(semitone_values))

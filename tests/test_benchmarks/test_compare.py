@@ -55,7 +55,6 @@ def _row(
     }
     classifications = {
         "pitch": pitch_label,
-        "pitch_variability": "androgynous",
         "f1": "androgynous",
         "f2": "androgynous",
         "f3": "androgynous",

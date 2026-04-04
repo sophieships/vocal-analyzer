@@ -83,6 +83,8 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
 
 def _format_classification(classification: str) -> Text:
     """Format a classification label with color."""
+    if not classification:
+        return Text("—", style="dim")
     color = COLORS.get(classification, "white")
     return Text(classification.capitalize(), style=f"bold {color}")
 
@@ -149,6 +151,13 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     legend.append("= You", style="dim")
     console.print(legend)
     console.print()
+
+    if result.pitch.std_dev_semitones is not None:
+        console.print(
+            "[bold]Pitch Expressiveness[/bold] "
+            f"{result.pitch.std_dev_semitones:.1f} ST (semitone SD around your median pitch)"
+        )
+        console.print()
 
     if result.formants.whole_recording is not None:
         console.print("[bold]Whole-Recording Resonance[/bold]")
@@ -268,7 +277,12 @@ def render_comparison(
     b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
         ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz"),
-        ("Pitch Std Dev", a.pitch.std_dev, b.pitch.std_dev, "Hz"),
+        (
+            "Pitch Expressiveness",
+            a.pitch.std_dev_semitones,
+            b.pitch.std_dev_semitones,
+            "ST",
+        ),
         ("F1 median", a_f1, b_f1, "Hz"),
         ("F2 median", a_f2, b_f2, "Hz"),
         ("F3 median", a_f3, b_f3, "Hz"),
@@ -390,11 +404,14 @@ def render_markdown(
     ]
 
     for insight in insights:
-        lines.append(
-            f"| {insight.metric_name} "
-            f"| {insight.value:.1f} {insight.unit} "
-            f"| {insight.classification.capitalize()} |"
-        )
+        # The summary table is intentionally limited to classified metrics.
+        # Descriptive-only insights like Pitch Expressiveness live below.
+        if insight.classification:
+            lines.append(
+                f"| {insight.metric_name} "
+                f"| {insight.value:.1f} {insight.unit} "
+                f"| {insight.classification.capitalize()} |"
+            )
 
     lines += [
         "",
@@ -404,7 +421,11 @@ def render_markdown(
         f"- **Mean:** {result.pitch.mean:.1f} Hz",
         f"- **Median:** {result.pitch.median:.1f} Hz",
         f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
-        f"- **Std Dev:** {result.pitch.std_dev:.1f} Hz",
+        (
+            f"- **Pitch expressiveness:** {result.pitch.std_dev_semitones:.1f} ST"
+            if result.pitch.std_dev_semitones is not None
+            else "- **Pitch expressiveness:** unavailable in this saved result"
+        ),
         "",
     ]
 

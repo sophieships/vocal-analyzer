@@ -31,6 +31,7 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 def _make_result(
     include_vowel_data: bool = True,
     per_vowel_f3: float | None = 2825.0,
+    std_dev_semitones: float | None = 3.2,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -70,7 +71,10 @@ def _make_result(
         ),
         pitch=PitchResult(
             mean=170.0, median=170.0, min=140.0, max=200.0,
-            std_dev=30.0, range=60.0, percentage_voiced=0.85,
+            std_dev=30.0,
+            range=60.0,
+            percentage_voiced=0.85,
+            std_dev_semitones=std_dev_semitones,
         ),
         formants=FormantResult(
             whole_recording=WholeRecordingFormantAnalysis(
@@ -174,8 +178,15 @@ def test_html_contains_insights_section():
 def test_html_contains_detailed_results():
     html = _render()
     assert "Pitch (F0)" in html
+    assert "Pitch expressiveness" in html
     assert "Whole-Recording Formants" in html
     assert "Voice Quality" in html
+
+
+def test_html_legacy_pitch_expressiveness_fallback():
+    html = _render(std_dev_semitones=None)
+
+    assert "unavailable in this saved result" in html
 
 
 # ── Visualization tests ─────────────────────────────────────────────────

@@ -183,12 +183,15 @@ function renderInsights(container, insights) {
 
     const metric = document.createElement('div');
     metric.className = 'insight-metric';
-    metric.textContent = `${insight.metric_name} `;
+    metric.textContent = insight.metric_name;
 
-    const classification = document.createElement('span');
-    classification.className = `class-${insight.classification}`;
-    classification.textContent = insight.classification;
-    metric.appendChild(classification);
+    if (insight.classification) {
+      metric.appendChild(document.createTextNode(' '));
+      const classification = document.createElement('span');
+      classification.className = `class-${insight.classification}`;
+      classification.textContent = insight.classification;
+      metric.appendChild(classification);
+    }
 
     const explanation = document.createElement('div');
     explanation.className = 'insight-explanation';
@@ -235,9 +238,6 @@ function buildSummary(result) {
   let bars = '';
   if (analysis.pitch) {
     bars += renderSpectrumBar('Pitch (F0)', analysis.pitch.mean, 'Hz', ranges.pitch);
-    if (analysis.pitch.std_dev !== undefined && ranges.pitch_variability) {
-      bars += renderSpectrumBar('Pitch Variability', analysis.pitch.std_dev, 'Hz', ranges.pitch_variability);
-    }
   }
   if (analysis.formants) {
     const f1 = analysis.formants.f1_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f1_median);
@@ -275,13 +275,6 @@ function buildSummary(result) {
       label: 'HNR',
       pos: rangePosition(analysis.harmonicity.mean_hnr_db, ranges.hnr),
       cls: classify(analysis.harmonicity.mean_hnr_db, ranges.hnr),
-    });
-  }
-  if (analysis.pitch && analysis.pitch.std_dev !== undefined && ranges.pitch_variability) {
-    radarMetrics.push({
-      label: 'Variability',
-      pos: rangePosition(analysis.pitch.std_dev, ranges.pitch_variability),
-      cls: classify(analysis.pitch.std_dev, ranges.pitch_variability),
     });
   }
   radarContainer.innerHTML = renderRadar(radarMetrics);

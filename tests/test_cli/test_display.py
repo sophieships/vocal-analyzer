@@ -25,6 +25,7 @@ def _make_result(
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     std_dev: float = 30.0,
+    std_dev_semitones: float | None = 3.2,
     label: str | None = None,
     include_vowel_summary: bool = False,
 ) -> AnalysisResult:
@@ -44,6 +45,7 @@ def _make_result(
             std_dev=std_dev,
             range=60.0,
             percentage_voiced=0.85,
+            std_dev_semitones=std_dev_semitones,
         ),
         formants=FormantResult(
             whole_recording=WholeRecordingFormantAnalysis(
@@ -131,6 +133,7 @@ def test_render_markdown_metrics_table():
     assert "| Metric | Value | Classification |" in md
     assert "170.0 Hz" in md  # pitch median
     assert "1600.0 Hz" in md  # F2 median
+    assert "Pitch Expressiveness" not in md.split("## Detailed Results")[0]
 
 
 def test_render_markdown_detailed_results():
@@ -139,11 +142,18 @@ def test_render_markdown_detailed_results():
     assert "### Pitch (F0)" in md
     assert "**Mean:** 170.0 Hz" in md
     assert "**Median:** 170.0 Hz" in md
+    assert "**Pitch expressiveness:** 3.2 ST" in md
     assert "### Whole-Recording Formants" in md
     assert "### Per-Vowel Formants" in md
     assert "**F2 median:** 1600.0 Hz" in md
     assert "### Voice Quality" in md
     assert "**HNR:** 22.0 dB" in md
+
+
+def test_render_markdown_legacy_pitch_expressiveness_fallback():
+    md = _render(std_dev_semitones=None)
+
+    assert "**Pitch expressiveness:** unavailable in this saved result" in md
 
 
 def test_render_markdown_insights():
@@ -196,6 +206,7 @@ def test_render_comparison_marks_missing_formants_unavailable():
             std_dev=30.0,
             range=60.0,
             percentage_voiced=0.85,
+            std_dev_semitones=None,
         ),
         formants=FormantResult(),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
