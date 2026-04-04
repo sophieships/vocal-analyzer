@@ -51,6 +51,7 @@ logger = logging.getLogger(__name__)
 def detect_vowel_segments(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
+    formant: parselmouth.Formant | None = None,
     max_formant: float = 5500.0,
     max_number_of_formants: int = 5,
 ) -> list[VowelSegment]:
@@ -78,7 +79,7 @@ def detect_vowel_segments(
         return []
 
     intensity = sound.to_intensity(minimum_pitch=75.0)
-    formant = sound.to_formant_burg(
+    formant = formant or sound.to_formant_burg(
         maximum_formant=max_formant,
         max_number_of_formants=max_number_of_formants,
     )

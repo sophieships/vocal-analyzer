@@ -38,6 +38,13 @@ def _deserialize_optional_f3(value: float | None) -> float | None:
     return value
 
 
+def _deserialize_optional_positive(value: float | None) -> float | None:
+    """Normalize optional positive-only metrics to an explicit missing value."""
+    if value in (None, 0.0):
+        return None
+    return value
+
+
 def _validate_vowel_class_name(value: str) -> VowelClassName:
     if value not in VALID_VOWEL_CLASS_NAMES:
         raise ValueError(f"Unsupported vowel_class '{value}'")
@@ -176,14 +183,27 @@ class WholeRecordingFormantAnalysis:
     f2_median: float
     f3_median: float
     num_voiced_frames: int
+    f4_median: float | None = None
+    formant_ceiling_hz: float | None = None
+    formant_dispersion_hz: float | None = None
+    vtl_cm: float | None = None
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "f1_median": self.f1_median,
             "f2_median": self.f2_median,
             "f3_median": self.f3_median,
             "num_voiced_frames": self.num_voiced_frames,
         }
+        if self.f4_median is not None:
+            result["f4_median"] = self.f4_median
+        if self.formant_ceiling_hz is not None:
+            result["formant_ceiling_hz"] = self.formant_ceiling_hz
+        if self.formant_dispersion_hz is not None:
+            result["formant_dispersion_hz"] = self.formant_dispersion_hz
+        if self.vtl_cm is not None:
+            result["vtl_cm"] = self.vtl_cm
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> WholeRecordingFormantAnalysis:
@@ -192,6 +212,12 @@ class WholeRecordingFormantAnalysis:
             f2_median=data["f2_median"],
             f3_median=data["f3_median"],
             num_voiced_frames=data["num_voiced_frames"],
+            f4_median=_deserialize_optional_positive(data.get("f4_median")),
+            formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
+            formant_dispersion_hz=_deserialize_optional_positive(
+                data.get("formant_dispersion_hz")
+            ),
+            vtl_cm=_deserialize_optional_positive(data.get("vtl_cm")),
         )
 
 
@@ -338,6 +364,22 @@ class FormantResult:
         return aggregate.f3_median if aggregate is not None else None
 
     @property
+    def f4_median(self) -> float | None:
+        return self.whole_recording.f4_median if self.whole_recording else None
+
+    @property
+    def formant_ceiling_hz(self) -> float | None:
+        return self.whole_recording.formant_ceiling_hz if self.whole_recording else None
+
+    @property
+    def formant_dispersion_hz(self) -> float | None:
+        return self.whole_recording.formant_dispersion_hz if self.whole_recording else None
+
+    @property
+    def vtl_cm(self) -> float | None:
+        return self.whole_recording.vtl_cm if self.whole_recording else None
+
+    @property
     def num_voiced_frames(self) -> int:
         return self.whole_recording.num_voiced_frames if self.whole_recording else 0
 
@@ -367,6 +409,14 @@ class FormantResult:
                 "f2_median": aggregate.f2_median,
                 "f3_median": aggregate.f3_median,
             })
+        if self.f4_median is not None:
+            result["f4_median"] = self.f4_median
+        if self.formant_ceiling_hz is not None:
+            result["formant_ceiling_hz"] = self.formant_ceiling_hz
+        if self.formant_dispersion_hz is not None:
+            result["formant_dispersion_hz"] = self.formant_dispersion_hz
+        if self.vtl_cm is not None:
+            result["vtl_cm"] = self.vtl_cm
         if self.whole_recording is not None:
             result["num_voiced_frames"] = self.whole_recording.num_voiced_frames
             result["whole_recording"] = self.whole_recording.to_dict()
@@ -402,6 +452,12 @@ class FormantResult:
                 f2_median=data["f2_median"],
                 f3_median=data["f3_median"],
                 num_voiced_frames=data["num_voiced_frames"],
+                f4_median=_deserialize_optional_positive(data.get("f4_median")),
+                formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
+                formant_dispersion_hz=_deserialize_optional_positive(
+                    data.get("formant_dispersion_hz")
+                ),
+                vtl_cm=_deserialize_optional_positive(data.get("vtl_cm")),
             )
         else:
             whole_recording = None
