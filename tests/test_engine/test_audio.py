@@ -63,6 +63,20 @@ def test_load_audio_wraps_praat_errors(monkeypatch, tmp_path: Path) -> None:
         load_audio(audio_file)
 
 
+def test_load_audio_wraps_downmix_praat_errors(monkeypatch, tmp_path: Path) -> None:
+    audio_file = tmp_path / "bad-stereo.wav"
+    audio_file.write_bytes(b"fake")
+
+    stereo_sound = MagicMock(name="stereo_sound")
+    stereo_sound.n_channels = 2
+    stereo_sound.convert_to_mono.side_effect = parselmouth.PraatError("downmix failed")
+
+    monkeypatch.setattr(parselmouth, "Sound", lambda _path: stereo_sound)
+
+    with pytest.raises(AudioLoadError, match=r"Failed to load 'bad-stereo\.wav': downmix failed"):
+        load_audio(audio_file)
+
+
 def test_load_audio_does_not_wrap_unexpected_errors(monkeypatch, tmp_path: Path) -> None:
     audio_file = tmp_path / "huge.wav"
     audio_file.write_bytes(b"fake")
