@@ -2,6 +2,7 @@
 
 import numpy as np
 import parselmouth
+import pytest
 
 from vocal_analyzer.engine.pitch import _std_dev_semitones, extract_pitch
 
@@ -24,6 +25,7 @@ def test_pitch_silence(silence: parselmouth.Sound):
     result, voiced_info = extract_pitch(silence)
     assert result.median == 0.0
     assert result.percentage_voiced == 0.0
+    assert result.std_dev_semitones is None
     assert len(voiced_info.voiced_times) == 0
 
 
@@ -38,4 +40,16 @@ def test_std_dev_semitones_uses_log_pitch_scale():
 
     std_dev = _std_dev_semitones(voiced_values)
 
-    assert std_dev == 9.797958971132712
+    assert std_dev == pytest.approx(9.797958971132712)
+
+
+def test_std_dev_semitones_empty_array_returns_zero():
+    assert _std_dev_semitones(np.array([])) == 0.0
+
+
+def test_std_dev_semitones_non_positive_median_returns_zero():
+    assert _std_dev_semitones(np.array([0.0])) == 0.0
+
+
+def test_std_dev_semitones_single_positive_value_returns_zero():
+    assert _std_dev_semitones(np.array([220.0])) == 0.0
