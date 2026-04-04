@@ -79,10 +79,11 @@ def detect_vowel_segments(
         return []
 
     intensity = sound.to_intensity(minimum_pitch=75.0)
-    formant = formant or sound.to_formant_burg(
-        maximum_formant=max_formant,
-        max_number_of_formants=max_number_of_formants,
-    )
+    if formant is None:
+        formant = sound.to_formant_burg(
+            maximum_formant=max_formant,
+            max_number_of_formants=max_number_of_formants,
+        )
 
     nuclei = _find_intensity_peaks(intensity, sound)
     if not nuclei:
