@@ -69,8 +69,11 @@ def detect_vowel_segments(
     Args:
         sound: The audio to analyze.
         voiced_info: Voiced frame timestamps from pitch extraction.
-        max_formant: Maximum formant frequency for Burg analysis.
-        max_number_of_formants: Number of formants to track.
+        formant: Optional precomputed Burg formant object to reuse.
+        max_formant: Maximum formant frequency for Burg analysis when
+            building a local Burg object.
+        max_number_of_formants: Number of formants to track when building
+            a local Burg object.
 
     Returns:
         List of detected VowelSegment objects, sorted by start time.

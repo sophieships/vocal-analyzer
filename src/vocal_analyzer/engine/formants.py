@@ -1,4 +1,4 @@
-"""Formant frequency extraction (F1, F2, F3) with vowel segmentation.
+"""Formant frequency extraction (F1, F2, F3, F4) with vowel segmentation.
 
 Provides both whole-recording median formants (backward compatible) and
 per-vowel-segment formant analysis. When segmentation is enabled, formant
@@ -99,7 +99,7 @@ def extract_whole_recording_formants(
     *,
     analysis: PreparedFormantAnalysis,
 ) -> WholeRecordingFormantAnalysis:
-    """Extract median F1, F2, F3 over all voiced frames (original algorithm).
+    """Extract median F1, F2, F3, and F4 over all voiced frames.
 
     Used for compatibility, benchmarking continuity, and comparison with
     the segmented per-vowel analysis.

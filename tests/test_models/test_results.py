@@ -19,6 +19,7 @@ from vocal_analyzer.models.results import (
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
+    _deserialize_optional_positive,
 )
 
 
@@ -120,6 +121,12 @@ def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
     )
 
     assert pitch.std_dev_semitones is None
+
+
+def test_deserialize_optional_positive_normalizes_sentinels() -> None:
+    assert _deserialize_optional_positive(None) is None
+    assert _deserialize_optional_positive(0.0) is None
+    assert _deserialize_optional_positive(5250.0) == 5250.0
 
 
 def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():

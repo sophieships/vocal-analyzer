@@ -1,10 +1,12 @@
 """Tests for the transcribe CLI command."""
 
+import math
 from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
+from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis, select_formant_ceiling
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.models.results import PitchResult
 
@@ -92,3 +94,70 @@ def test_transcribe_invalid_model(tmp_path):
 
     # The ValueError propagates — typer shows an error
     assert result.exit_code != 0
+
+
+def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
+    """Silence-style median=0 should not degrade the automatic ceiling to 5000 Hz."""
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+
+    mock_transcript = TranscriptResult(
+        full_text="hello",
+        segments=[TranscriptSegment(text="hello", start=0.0, end=0.5)],
+        model_name="base",
+        vowel_formants=[],
+    )
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    class _FakeFormant:
+        def get_value_at_time(self, _formant_index: int, _time: float) -> float:
+            return math.nan
+
+    def _prepare_with_unknown_fallback(*_args, **kwargs):
+        assert kwargs["pitch_median_hz"] == 0.0
+        assert kwargs["max_formant"] is None
+        assert select_formant_ceiling(kwargs["pitch_median_hz"]) == 5500.0
+        return PreparedFormantAnalysis(
+            formant=_FakeFormant(),
+            formant_ceiling_hz=5500.0,
+        )
+
+    with (
+        patch(
+            "vocal_analyzer.engine.transcription.transcribe_audio",
+            return_value=mock_transcript,
+        ),
+        patch(
+            "vocal_analyzer.engine.audio.load_audio",
+            return_value=_FakeSound(),
+        ),
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            return_value=(
+                PitchResult(
+                    mean=0.0,
+                    median=0.0,
+                    min=0.0,
+                    max=0.0,
+                    std_dev=0.0,
+                    range=0.0,
+                    percentage_voiced=0.0,
+                    std_dev_semitones=None,
+                ),
+                MagicMock(),
+            ),
+        ),
+        patch(
+            "vocal_analyzer.engine.vowel_formants.prepare_formant_analysis",
+            side_effect=_prepare_with_unknown_fallback,
+        ) as prepare_mock,
+    ):
+        result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
+
+    assert result.exit_code == 0
+    prepare_mock.assert_called_once()

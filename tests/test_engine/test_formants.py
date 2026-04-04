@@ -7,7 +7,7 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine import formants as formants_module
-from vocal_analyzer.engine.formant_analysis import select_formant_ceiling
+from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis, select_formant_ceiling
 from vocal_analyzer.engine.formants import extract_formants
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 
@@ -47,6 +47,7 @@ def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
     assert result.f2_median == 0.0
     assert result.f3_median == 0.0
     assert result.num_voiced_frames == 0
+    assert result.formant_ceiling_hz == 5500.0
 
 
 def test_extract_formants_rejects_invalid_mode(sine_200hz: parselmouth.Sound):
@@ -133,10 +134,27 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
 
 
 def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
+    assert select_formant_ceiling(None) == 5500.0
+    assert select_formant_ceiling(0.0) == 5500.0
     assert select_formant_ceiling(120.0) == 5000.0
+    assert select_formant_ceiling(150.0) == 5250.0
     assert select_formant_ceiling(160.0) == 5250.0
+    assert select_formant_ceiling(180.0) == 5500.0
     assert select_formant_ceiling(210.0) == 5500.0
 
 
 def test_select_formant_ceiling_respects_manual_override() -> None:
     assert select_formant_ceiling(120.0, max_formant=5100.0) == 5100.0
+
+
+def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            raise parselmouth.PraatError("burg exploded")
+
+    with caplog.at_level(logging.WARNING), pytest.raises(parselmouth.PraatError):
+        prepare_formant_analysis(_FakeSound(), pitch_median_hz=160.0)
+
+    assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text

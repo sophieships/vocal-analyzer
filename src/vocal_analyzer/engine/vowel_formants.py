@@ -35,7 +35,9 @@ def extract_segment_formants(
     Args:
         sound: The audio to analyze.
         segments: Word-level transcript segments with timestamps.
-        max_formant: Maximum formant frequency for Burg analysis.
+        max_formant: Optional manual maximum formant override.
+        pitch_median_hz: Median F0 used for automatic ceiling selection.
+        formant_obj: Optional precomputed Burg formant object to reuse.
         max_number_of_formants: Number of formants to track.
         time_step: Sampling interval in seconds within each segment.
     """
