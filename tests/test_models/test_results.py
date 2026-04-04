@@ -39,6 +39,7 @@ def _make_result() -> AnalysisResult:
             std_dev=25.0,
             range=70.0,
             percentage_voiced=0.85,
+            std_dev_semitones=3.2,
         ),
         formants=FormantResult(
             whole_recording=WholeRecordingFormantAnalysis(
@@ -68,6 +69,7 @@ def test_round_trip_serialization():
     assert restored.audio_info.duration_seconds == original.audio_info.duration_seconds
     assert restored.audio_info.recording_date == original.audio_info.recording_date
     assert restored.pitch.median == original.pitch.median
+    assert restored.pitch.std_dev_semitones == original.pitch.std_dev_semitones
     assert restored.formants.f2_median == original.formants.f2_median
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
     assert restored.timestamp == original.timestamp
@@ -94,9 +96,26 @@ def test_to_dict_structure():
     assert "harmonicity" in data
     assert "timestamp" in data
     assert data["pitch"]["median"] == 178.5
+    assert data["pitch"]["std_dev_semitones"] == 3.2
     assert data["formants"]["f2_median"] == 1650.0
     assert data["formants"]["whole_recording"]["f2_median"] == 1650.0
     assert data["formants"]["per_vowel"]["aggregate"]["f2_median"] == 1725.0
+
+
+def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
+    pitch = PitchResult.from_dict(
+        {
+            "mean": 180.0,
+            "median": 178.5,
+            "min": 150.0,
+            "max": 220.0,
+            "std_dev": 25.0,
+            "range": 70.0,
+            "percentage_voiced": 0.85,
+        }
+    )
+
+    assert pitch.std_dev_semitones is None
 
 
 def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():

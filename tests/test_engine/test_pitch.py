@@ -1,8 +1,9 @@
 """Tests for pitch extraction."""
 
+import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.engine.pitch import _std_dev_semitones, extract_pitch
 
 
 def test_pitch_200hz_sine(sine_200hz: parselmouth.Sound):
@@ -30,3 +31,11 @@ def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     assert len(voiced_info.voiced_times) > 0
     assert voiced_info.total_frames > 0
+
+
+def test_std_dev_semitones_uses_log_pitch_scale():
+    voiced_values = np.array([100.0, 200.0, 400.0])
+
+    std_dev = _std_dev_semitones(voiced_values)
+
+    assert std_dev == 9.797958971132712

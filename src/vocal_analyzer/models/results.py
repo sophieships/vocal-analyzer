@@ -268,6 +268,7 @@ class PitchResult:
     std_dev: float
     range: float
     percentage_voiced: float  # 0.0 to 1.0
+    std_dev_semitones: float | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -278,6 +279,7 @@ class PitchResult:
             "std_dev": self.std_dev,
             "range": self.range,
             "percentage_voiced": self.percentage_voiced,
+            "std_dev_semitones": self.std_dev_semitones,
         }
 
     @classmethod
@@ -290,6 +292,7 @@ class PitchResult:
             std_dev=data["std_dev"],
             range=data["range"],
             percentage_voiced=data["percentage_voiced"],
+            std_dev_semitones=data.get("std_dev_semitones"),
         )
 
 
