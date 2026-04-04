@@ -178,10 +178,8 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
         config = AnalysisConfig()
         result = analyze_sound(sound, config=config, file_path=str(audio_path))
         analysis_payload = result.to_dict()
-        formants_payload = analysis_payload.get("formants", {})
-        pitch_payload = analysis_payload.get("pitch", {})
-        selected_formant_ceiling = formants_payload.get("formant_ceiling_hz")
-        pitch_median = pitch_payload.get("median")
+        selected_formant_ceiling = result.formants.formant_ceiling_hz
+        pitch_median = result.pitch.median
 
         if not _update_job(job_id, progress="Building timeline data..."):
             return

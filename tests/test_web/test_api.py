@@ -13,24 +13,60 @@ from fastapi.testclient import TestClient
 
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    AudioInfo,
+    FormantResult,
+    HarmonicityResult,
+    PitchResult,
+    WholeRecordingFormantAnalysis,
+)
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
 
 class _FakeAnalysisResult:
+    def __init__(self) -> None:
+        self._result = AnalysisResult(
+            audio_info=AudioInfo(
+                duration_seconds=1.5,
+                sample_rate=44_100,
+                num_channels=1,
+                file_path="synthetic.wav",
+            ),
+            pitch=PitchResult(
+                mean=205.0,
+                median=205.0,
+                min=180.0,
+                max=230.0,
+                std_dev=32.0,
+                range=50.0,
+                percentage_voiced=0.95,
+                std_dev_semitones=2.1,
+            ),
+            formants=FormantResult(
+                whole_recording=WholeRecordingFormantAnalysis(
+                    f1_median=620.0,
+                    f2_median=1820.0,
+                    f3_median=3010.0,
+                    num_voiced_frames=120,
+                    f4_median=3900.0,
+                    formant_ceiling_hz=5250.0,
+                ),
+            ),
+            harmonicity=HarmonicityResult(mean_hnr_db=27.0),
+        )
+
+    @property
+    def pitch(self) -> PitchResult:
+        return self._result.pitch
+
+    @property
+    def formants(self) -> FormantResult:
+        return self._result.formants
+
     def to_dict(self) -> dict:
-        return {
-            "pitch": {"mean": 205.0, "std_dev": 32.0},
-            "formants": {
-                "whole_recording": {
-                    "f1_median": 620.0,
-                    "f2_median": 1820.0,
-                    "f3_median": 3010.0,
-                }
-            },
-            "harmonicity": {"mean_hnr_db": 27.0},
-            "audio_info": {"file_path": "synthetic.wav"},
-        }
+        return self._result.to_dict()
 
 
 class _FakeTimeline:
@@ -134,10 +170,11 @@ def _analysis_patches(
     if load_audio_side_effect is None:
         load_audio_patch = patch("vocal_analyzer.web.api.load_audio", return_value=object())
 
+    timeline = _FakeTimeline()
     patches = [
         load_audio_patch,
         patch("vocal_analyzer.web.api.analyze_sound", return_value=_FakeAnalysisResult()),
-        patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline()),
+        patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline),
         patch("vocal_analyzer.web.api.interpret_result", return_value=insights),
         patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good."),
     ]
@@ -296,6 +333,15 @@ def test_upload_happy_path_returns_completed_result(client):
     """Uploading audio should synchronously produce a completed result in tests."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
+        timeline_mock = stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        segment_formants_mock = stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
         resp = _upload(client)
 
     assert resp.status_code == 200
@@ -317,6 +363,12 @@ def test_upload_happy_path_returns_completed_result(client):
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
     ]
+    timeline_mock.assert_called_once()
+    assert timeline_mock.call_args.kwargs["max_formant"] == 5250.0
+    assert timeline_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    segment_formants_mock.assert_called_once()
+    assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
+    assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
 
 
 def test_upload_marks_whisper_unavailable_without_failing_job(client):
