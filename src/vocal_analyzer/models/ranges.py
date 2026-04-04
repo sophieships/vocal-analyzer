@@ -132,16 +132,6 @@ HNR_RANGES = MetricRanges(
     feminine=Range("Feminine", 26, 35),
 )
 
-# Legacy descriptive range retained for compatibility with older consumers.
-# Pitch variability is no longer part of the gendered metric set.
-PITCH_VARIABILITY_RANGES = MetricRanges(
-    metric_name="Pitch Variability (F0 Std Dev)",
-    unit="ST",
-    masculine=Range("Low", 0.5, 2.0),
-    androgynous=Range("Moderate", 2.0, 4.0),
-    feminine=Range("High", 4.0, 7.0),
-)
-
 # Ordered list of all metrics for iteration
 ALL_RANGES = [
     PITCH_RANGES,
