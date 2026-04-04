@@ -27,9 +27,9 @@ class Insight:
     metric_name: str
     value: float
     unit: str
-    classification: str  # "masculine", "androgynous", "feminine"
     explanation: str
     suggestion: str
+    classification: str = ""
 
 
 def _pitch_suggestion(classification: str, median: float) -> str:
@@ -42,15 +42,16 @@ def _pitch_suggestion(classification: str, median: float) -> str:
         return (
             f"Your pitch is in the androgynous range at {median:.0f} Hz. "
             "To move toward feminine perception, aim for a habitual speaking pitch "
-            "above 185 Hz. Try reading aloud while targeting 200-220 Hz, "
-            "but prioritize comfort over hitting a number."
+            "above 180 Hz. Pitch is the strongest single cue, but resonance still "
+            "matters, so keep building both together. Try reading aloud while "
+            "targeting 190-210 Hz, but prioritize comfort over hitting a number."
         )
     else:
         return (
             f"Your pitch is in the masculine range at {median:.0f} Hz. "
             "Raising pitch is often the first step, but don't force it — "
             "gradual increases with vocal exercises are safer. "
-            "Aim to first reach the 155-185 Hz androgynous zone."
+            "Aim to first reach the 150-180 Hz androgynous zone."
         )
 
 
@@ -103,25 +104,21 @@ def _hnr_suggestion(classification: str, value: float) -> str:
         )
 
 
-def _variability_suggestion(classification: str, std_dev: float) -> str:
-    if classification == "feminine":
+def _variability_suggestion(std_dev_semitones: float) -> str:
+    if std_dev_semitones < 2.0:
         return (
-            "Your pitch variability is in the feminine range — you're using "
-            "expressive intonation, which contributes to feminine perception."
+            "Your pitch movement is fairly compact. If you want a more expressive "
+            "speaking style, practice adding a bit more rise and fall to phrases."
         )
-    elif classification == "androgynous":
+    if std_dev_semitones < 4.0:
         return (
-            "Your intonation is in the androgynous range. Feminine speech tends "
-            "to use more pitch variation. Try exaggerating your intonation when "
-            "reading aloud — go up and down more than feels natural."
+            "Your pitch movement is moderately expressive. That's a healthy middle "
+            "ground for conversational speech."
         )
-    else:
-        return (
-            "Your pitch pattern is quite flat, which reads masculine. "
-            "Feminine speech typically has more melodic intonation. "
-            "Practice reading with exaggerated ups and downs — it'll feel "
-            "ridiculous at first, but it trains the habit."
-        )
+    return (
+        "Your pitch movement is quite expressive. Keep an eye on comfort and "
+        "consistency so the extra variation still feels easy to sustain."
+    )
 
 
 def _primary_formant_aggregate(
@@ -155,18 +152,17 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
     ))
 
     # Pitch variability
-    var_class = PITCH_VARIABILITY_RANGES.classify(result.pitch.std_dev)
-    insights.append(Insight(
-        metric_name=PITCH_VARIABILITY_RANGES.metric_name,
-        value=result.pitch.std_dev,
-        unit=PITCH_VARIABILITY_RANGES.unit,
-        classification=var_class,
-        explanation=(
-            f"Your pitch varies by about {result.pitch.std_dev:.0f} Hz "
-            f"around your average."
-        ),
-        suggestion=_variability_suggestion(var_class, result.pitch.std_dev),
-    ))
+    if result.pitch.std_dev_semitones is not None:
+        insights.append(Insight(
+            metric_name="Pitch Expressiveness",
+            value=result.pitch.std_dev_semitones,
+            unit="ST",
+            explanation=(
+                f"Your pitch varies by about {result.pitch.std_dev_semitones:.1f} semitones "
+                "around your median pitch."
+            ),
+            suggestion=_variability_suggestion(result.pitch.std_dev_semitones),
+        ))
 
     # Formants (resonance)
     formants, formant_source = _primary_formant_aggregate(result)
