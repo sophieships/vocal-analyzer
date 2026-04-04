@@ -1,10 +1,12 @@
 """Tests for the analysis orchestrator."""
 
+from pathlib import Path
+
 import numpy as np
 import parselmouth
 import pytest
 
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 
 
@@ -54,3 +56,60 @@ def test_analyze_sound_rejects_non_finite_audio():
 
     with pytest.raises(UnusableAudioError, match="non-finite"):
         analyze_sound(sound, file_path="nan.wav")
+
+
+def _write_wav(path: Path, samples: np.ndarray, *, sample_rate: int = 44_100) -> None:
+    sound = parselmouth.Sound(samples, sampling_frequency=sample_rate)
+    sound.save(str(path), parselmouth.SoundFileFormat.WAV)
+
+
+def test_analyze_file_downmixes_stereo_without_changing_results(tmp_path: Path) -> None:
+    sample_rate = 44_100
+    duration = 3.0
+    amplitude = 0.2
+    t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False)
+    mono_samples = amplitude * np.sin(2 * np.pi * 200 * t)
+    stereo_samples = np.vstack([mono_samples, mono_samples])
+
+    mono_path = tmp_path / "mono.wav"
+    stereo_path = tmp_path / "stereo.wav"
+    _write_wav(mono_path, mono_samples, sample_rate=sample_rate)
+    _write_wav(stereo_path, stereo_samples, sample_rate=sample_rate)
+
+    mono_result = analyze_file(mono_path)
+    stereo_result = analyze_file(stereo_path)
+
+    assert mono_result.audio_info.num_channels == 1
+    assert stereo_result.audio_info.num_channels == 1
+    assert stereo_result.audio_info.sample_rate == mono_result.audio_info.sample_rate
+    assert stereo_result.audio_info.duration_seconds == pytest.approx(
+        mono_result.audio_info.duration_seconds,
+        abs=0.01,
+    )
+
+    assert stereo_result.pitch.mean == pytest.approx(mono_result.pitch.mean, abs=0.01)
+    assert stereo_result.pitch.median == pytest.approx(mono_result.pitch.median, abs=0.01)
+    assert stereo_result.pitch.percentage_voiced == pytest.approx(
+        mono_result.pitch.percentage_voiced,
+        abs=0.001,
+    )
+
+    assert mono_result.formants.whole_recording is not None
+    assert stereo_result.formants.whole_recording is not None
+    assert stereo_result.formants.whole_recording.f1_median == pytest.approx(
+        mono_result.formants.whole_recording.f1_median,
+        abs=0.01,
+    )
+    assert stereo_result.formants.whole_recording.f2_median == pytest.approx(
+        mono_result.formants.whole_recording.f2_median,
+        abs=0.01,
+    )
+    assert stereo_result.formants.whole_recording.f3_median == pytest.approx(
+        mono_result.formants.whole_recording.f3_median,
+        abs=0.01,
+    )
+
+    assert stereo_result.harmonicity.mean_hnr_db == pytest.approx(
+        mono_result.harmonicity.mean_hnr_db,
+        abs=0.01,
+    )
