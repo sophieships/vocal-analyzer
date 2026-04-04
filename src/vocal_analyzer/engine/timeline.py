@@ -7,6 +7,7 @@ import math
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.models.timeline import TimelineData
 
 TARGET_WAVEFORM_POINTS = 4000
@@ -16,7 +17,8 @@ def extract_timeline(
     sound: parselmouth.Sound,
     pitch_floor: float = 75.0,
     pitch_ceiling: float = 600.0,
-    max_formant: float = 5500.0,
+    max_formant: float | None = None,
+    pitch_median_hz: float | None = None,
 ) -> TimelineData:
     """Extract time-series contour data from a Sound for visualization.
 
@@ -26,7 +28,12 @@ def extract_timeline(
     duration = sound.get_total_duration()
 
     pitch_contour = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
-    formant_tracks = _extract_formant_tracks(sound, max_formant)
+    formant_analysis = prepare_formant_analysis(
+        sound,
+        pitch_median_hz=pitch_median_hz,
+        max_formant=max_formant,
+    )
+    formant_tracks = _extract_formant_tracks(formant_analysis.formant)
     intensity_contour = _extract_intensity_contour(sound, pitch_floor)
     waveform_samples, waveform_sr = _extract_waveform(sound)
 
@@ -60,14 +67,9 @@ def _extract_pitch_contour(
 
 
 def _extract_formant_tracks(
-    sound: parselmouth.Sound,
-    max_formant: float,
+    formant: parselmouth.Formant,
 ) -> list[tuple[float, float | None, float | None, float | None]]:
     """Extract (time, f1, f2, f3) tuples from formant analysis."""
-    formant = sound.to_formant_burg(
-        maximum_formant=max_formant,
-        max_number_of_formants=5,
-    )
     tracks: list[tuple[float, float | None, float | None, float | None]] = []
     for i in range(formant.n_frames):
         t = formant.get_time_from_frame_number(i + 1)

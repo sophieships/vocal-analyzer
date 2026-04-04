@@ -177,6 +177,11 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
             return
         config = AnalysisConfig()
         result = analyze_sound(sound, config=config, file_path=str(audio_path))
+        analysis_payload = result.to_dict()
+        formants_payload = analysis_payload.get("formants", {})
+        pitch_payload = analysis_payload.get("pitch", {})
+        selected_formant_ceiling = formants_payload.get("formant_ceiling_hz")
+        pitch_median = pitch_payload.get("median")
 
         if not _update_job(job_id, progress="Building timeline data..."):
             return
@@ -184,7 +189,8 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
             sound,
             pitch_floor=config.pitch_floor,
             pitch_ceiling=config.pitch_ceiling,
-            max_formant=config.max_formant,
+            max_formant=selected_formant_ceiling,
+            pitch_median_hz=pitch_median,
         )
 
         # Try transcription if whisper is available
@@ -206,7 +212,10 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
 
             transcript = transcribe_audio(audio_path)
             vowel_formants = extract_segment_formants(
-                sound, transcript.segments, max_formant=config.max_formant
+                sound,
+                transcript.segments,
+                max_formant=selected_formant_ceiling,
+                pitch_median_hz=pitch_median,
             )
             transcript.vowel_formants = vowel_formants
             transcript_data = transcript.to_dict()
@@ -242,7 +251,7 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
         if not _update_job(
             job_id,
             result={
-                "analysis": result.to_dict(),
+                "analysis": analysis_payload,
                 "timeline": timeline.to_dict(),
                 "transcript": transcript_data,
                 "transcript_status": transcript_status,

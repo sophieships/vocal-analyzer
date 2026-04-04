@@ -21,7 +21,7 @@ class AnalysisConfig:
 
     pitch_floor: float = 75.0
     pitch_ceiling: float = 600.0
-    max_formant: float = 5500.0
+    max_formant: float | None = None
     formant_mode: FormantAnalysisMode = "both"
 
 
@@ -50,6 +50,7 @@ def analyze_sound(
     formant_result = extract_formants(
         sound,
         voiced_info=voiced_info,
+        pitch_median_hz=pitch_result.median,
         max_formant=config.max_formant,
         mode=config.formant_mode,
         classify_f2=F2_RANGES.classify,
