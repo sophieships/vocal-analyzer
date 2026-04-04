@@ -133,6 +133,7 @@ def test_render_markdown_metrics_table():
     assert "| Metric | Value | Classification |" in md
     assert "170.0 Hz" in md  # pitch median
     assert "1600.0 Hz" in md  # F2 median
+    assert "Pitch Expressiveness" not in md.split("## Detailed Results")[0]
 
 
 def test_render_markdown_detailed_results():
@@ -147,6 +148,12 @@ def test_render_markdown_detailed_results():
     assert "**F2 median:** 1600.0 Hz" in md
     assert "### Voice Quality" in md
     assert "**HNR:** 22.0 dB" in md
+
+
+def test_render_markdown_legacy_pitch_expressiveness_fallback():
+    md = _render(std_dev_semitones=None)
+
+    assert "**Pitch expressiveness:** unavailable in this saved result" in md
 
 
 def test_render_markdown_insights():

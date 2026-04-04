@@ -404,6 +404,8 @@ def render_markdown(
     ]
 
     for insight in insights:
+        # The summary table is intentionally limited to classified metrics.
+        # Descriptive-only insights like Pitch Expressiveness live below.
         if insight.classification:
             lines.append(
                 f"| {insight.metric_name} "

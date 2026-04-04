@@ -11,7 +11,11 @@ from vocal_analyzer.models.results import (
     VowelClassSummary,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import (
+    _variability_suggestion,
+    generate_summary,
+    interpret_result,
+)
 
 
 def _make_result(
@@ -168,6 +172,31 @@ def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semit
     insights = interpret_result(result)
 
     assert all(insight.metric_name != "Pitch Expressiveness" for insight in insights)
+
+
+def test_variability_suggestion_low_branch():
+    suggestion = _variability_suggestion(1.5)
+    assert "fairly compact" in suggestion
+
+
+def test_variability_suggestion_middle_branch():
+    suggestion = _variability_suggestion(3.0)
+    assert "moderately expressive" in suggestion
+
+
+def test_variability_suggestion_high_branch():
+    suggestion = _variability_suggestion(5.0)
+    assert "quite expressive" in suggestion
+
+
+def test_variability_suggestion_boundary_at_two_semitones_uses_middle_branch():
+    suggestion = _variability_suggestion(2.0)
+    assert "moderately expressive" in suggestion
+
+
+def test_variability_suggestion_boundary_at_four_semitones_uses_high_branch():
+    suggestion = _variability_suggestion(4.0)
+    assert "quite expressive" in suggestion
 
 
 def test_summary_reports_when_formants_are_unavailable():

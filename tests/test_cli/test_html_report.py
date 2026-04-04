@@ -183,6 +183,12 @@ def test_html_contains_detailed_results():
     assert "Voice Quality" in html
 
 
+def test_html_legacy_pitch_expressiveness_fallback():
+    html = _render(std_dev_semitones=None)
+
+    assert "unavailable in this saved result" in html
+
+
 # ── Visualization tests ─────────────────────────────────────────────────
 
 def test_html_contains_gauge_svgs():
