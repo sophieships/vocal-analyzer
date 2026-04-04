@@ -15,7 +15,6 @@ from vocal_analyzer.models.ranges import (
     F3_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
-    PITCH_VARIABILITY_RANGES,
 )
 from vocal_analyzer.models.results import AnalysisResult, FormantAggregate, VowelClassName
 

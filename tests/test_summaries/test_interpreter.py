@@ -20,6 +20,7 @@ def _make_result(
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     std_dev: float = 30.0,
+    std_dev_semitones: float | None = 3.2,
     include_whole: bool = True,
     include_per_vowel: bool = True,
     include_vowel_summary: bool = False,
@@ -65,7 +66,7 @@ def _make_result(
         pitch=PitchResult(
             mean=pitch_median, median=pitch_median, min=pitch_median - 30,
             max=pitch_median + 30, std_dev=std_dev, range=60.0,
-            percentage_voiced=0.85,
+            percentage_voiced=0.85, std_dev_semitones=std_dev_semitones,
         ),
         formants=FormantResult(
             whole_recording=whole_recording,
@@ -79,9 +80,10 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, variability, F1, F2, F3, HNR
+    # Should have pitch, expressiveness, F1, F2, F3, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
+    assert any("Expressiveness" in n for n in metric_names)
     assert any("F2" in n for n in metric_names)
     assert any("Harmonics" in n for n in metric_names)
 
@@ -119,7 +121,7 @@ def test_summary_low_voicing_warning():
     result = _make_result()
     result.pitch = PitchResult(
         mean=170.0, median=170.0, min=140.0, max=200.0,
-        std_dev=30.0, range=60.0, percentage_voiced=0.3,
+        std_dev=30.0, range=60.0, percentage_voiced=0.3, std_dev_semitones=3.2,
     )
     insights = interpret_result(result)
     summary = generate_summary(result, insights)
@@ -154,6 +156,18 @@ def test_interpret_omits_formant_insights_when_formants_are_unavailable():
 
     assert all("Formant" not in name for name in metric_names)
     assert len(insights) == 3
+
+
+def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semitones():
+    result = _make_result(
+        include_whole=False,
+        include_per_vowel=False,
+        std_dev_semitones=None,
+    )
+
+    insights = interpret_result(result)
+
+    assert all(insight.metric_name != "Pitch Expressiveness" for insight in insights)
 
 
 def test_summary_reports_when_formants_are_unavailable():
