@@ -6,6 +6,7 @@ from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.models.results import PitchResult
 
 runner = CliRunner()
 
@@ -49,6 +50,22 @@ def test_transcribe_json_output(tmp_path):
         patch(
             "vocal_analyzer.engine.audio.load_audio",
             return_value=mock_sound,
+        ),
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            return_value=(
+                PitchResult(
+                    mean=180.0,
+                    median=178.0,
+                    min=160.0,
+                    max=200.0,
+                    std_dev=10.0,
+                    range=40.0,
+                    percentage_voiced=1.0,
+                    std_dev_semitones=1.2,
+                ),
+                MagicMock(),
+            ),
         ),
         patch(
             "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
