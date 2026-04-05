@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from math import isfinite
 from typing import Literal, TypeAlias
 
 from vocal_analyzer.models.acoustics import (
@@ -47,6 +48,15 @@ def _deserialize_optional_f3(value: float | None) -> float | None:
 def _deserialize_optional_positive(value: float | None) -> float | None:
     """Normalize optional positive-only metrics to an explicit missing value."""
     if value is None or value <= 0:
+        return None
+    return value
+
+
+def _deserialize_optional_finite(value: float | None) -> float | None:
+    """Normalize optional finite metrics to an explicit missing value."""
+    if value is None:
+        return None
+    if not isfinite(value):
         return None
     return value
 
@@ -554,18 +564,26 @@ class AnalysisResult:
     pitch: PitchResult
     formants: FormantResult
     harmonicity: HarmonicityResult
+    spectral_tilt: float | None = None
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).isoformat()
     )
 
+    def __post_init__(self) -> None:
+        if self.spectral_tilt is not None and not isfinite(self.spectral_tilt):
+            raise ValueError("spectral_tilt must be finite when provided")
+
     def to_dict(self) -> dict:
-        return {
+        result = {
             "audio_info": self.audio_info.to_dict(),
             "pitch": self.pitch.to_dict(),
             "formants": self.formants.to_dict(),
             "harmonicity": self.harmonicity.to_dict(),
             "timestamp": self.timestamp,
         }
+        if self.spectral_tilt is not None:
+            result["spectral_tilt"] = self.spectral_tilt
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> AnalysisResult:
@@ -574,5 +592,6 @@ class AnalysisResult:
             pitch=PitchResult.from_dict(data["pitch"]),
             formants=FormantResult.from_dict(data["formants"]),
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
+            spectral_tilt=_deserialize_optional_finite(data.get("spectral_tilt")),
             timestamp=data["timestamp"],
         )

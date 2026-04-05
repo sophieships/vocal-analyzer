@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import NotRequired, TypedDict
 
 from rich.console import Console
 from rich.panel import Panel
@@ -14,8 +15,8 @@ from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
-    HNR_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
@@ -31,6 +32,17 @@ COLORS = {
 }
 
 BAR_WIDTH = 40
+
+
+class HistoryRow(TypedDict):
+    """CLI history row with optional descriptive-only metrics."""
+
+    date: str
+    label: str
+    pitch_median: float
+    hnr: float
+    formant_dispersion_hz: NotRequired[float | None]
+    spectral_tilt: NotRequired[float | None]
 
 
 def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
@@ -122,6 +134,8 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     # Map insights to their ranges
     metric_range_map: list[tuple[Insight, MetricRanges]] = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for r in ALL_RANGES:
             if r.metric_name == insight.metric_name:
                 metric_range_map.append((insight, r))
@@ -172,6 +186,18 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
             f" | {result.formants.whole_recording.num_voiced_frames} voiced frames"
         )
         console.print()
+
+    console.print("[bold]Voice Quality[/bold]")
+    spectral_tilt = (
+        f"{result.spectral_tilt:.1f} dB"
+        if result.spectral_tilt is not None
+        else "unavailable in this saved result"
+    )
+    console.print(
+        f"  Spectral tilt (H1-H2) {spectral_tilt}"
+        f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
+    )
+    console.print()
 
     # Per-vowel breakdown (if segments were detected)
     if result.formants.per_vowel is not None:
@@ -242,6 +268,13 @@ def render_comparison(
     result_b: AnalysisResult,
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
+    def _format_change(delta: float, unit: str) -> str:
+        if delta > 0:
+            return f"[dim]▲ +{delta:.1f} {unit}[/dim]"
+        if delta < 0:
+            return f"[dim]▼ {delta:.1f} {unit}[/dim]"
+        return f"[dim]- 0.0 {unit}[/dim]"
+
     def _comparison_formants(
         result: AnalysisResult,
     ) -> tuple[float | None, float | None, float | None]:
@@ -278,7 +311,7 @@ def render_comparison(
             a.pitch.std_dev_semitones,
             b.pitch.std_dev_semitones,
             "ST",
-            True,
+            None,
         ),
         (
             "Formant Dispersion",
@@ -287,11 +320,18 @@ def render_comparison(
             "Hz",
             True,
         ),
-        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", False),
-        ("F1 median", a_f1, b_f1, "Hz", True),
-        ("F2 median", a_f2, b_f2, "Hz", True),
-        ("F3 median", a_f3, b_f3, "Hz", True),
-        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", True),
+        (
+            "Spectral Tilt (H1-H2)",
+            a.spectral_tilt,
+            b.spectral_tilt,
+            "dB",
+            True,
+        ),
+        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", None),
+        ("F1 median", a_f1, b_f1, "Hz", None),
+        ("F2 median", a_f2, b_f2, "Hz", None),
+        ("F3 median", a_f3, b_f3, "Hz", None),
+        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", None),
     ]
 
     for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
@@ -312,19 +352,24 @@ def render_comparison(
             delta = val_b - val_a
             display_a = f"{val_a:.1f} {unit}"
             display_b = f"{val_b:.1f} {unit}"
-            is_progress = delta > 0 if higher_is_more_feminine else delta < 0
-            if is_progress:
-                if delta > 0:
-                    arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
-                else:
-                    arrow = f"[green]▼ {delta:.1f} {unit}[/green]"
-            elif delta != 0:
-                if delta > 0:
-                    arrow = f"[red]▲ +{delta:.1f} {unit}[/red]"
-                else:
-                    arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+            if higher_is_more_feminine is None:
+                arrow = _format_change(delta, unit)
             else:
-                arrow = f"[dim]- 0.0 {unit}[/dim]"
+                is_progress = (
+                    delta > 0 if higher_is_more_feminine else delta < 0
+                )
+                if is_progress:
+                    if delta > 0:
+                        arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
+                    else:
+                        arrow = f"[green]▼ {delta:.1f} {unit}[/green]"
+                elif delta != 0:
+                    if delta > 0:
+                        arrow = f"[red]▲ +{delta:.1f} {unit}[/red]"
+                    else:
+                        arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+                else:
+                    arrow = f"[dim]- 0.0 {unit}[/dim]"
 
         table.add_row(
             name,
@@ -337,11 +382,11 @@ def render_comparison(
     console.print()
 
 
-def render_history(sessions: list[dict]) -> None:
+def render_history(sessions: list[HistoryRow]) -> None:
     """Render a history table of past sessions.
 
-    Expects a list of dicts with keys: date, label, pitch_median,
-    formant_dispersion_hz, hnr.
+    Required keys: date, label, pitch_median, hnr.
+    Optional descriptive-only keys: formant_dispersion_hz, spectral_tilt.
     """
     console.print()
     console.print("[bold]Session History[/bold]")
@@ -353,16 +398,24 @@ def render_history(sessions: list[dict]) -> None:
     table.add_column("Label", width=20)
     table.add_column("Pitch (F0)", width=12, justify="right")
     table.add_column("Dispersion", width=14, justify="right")
+    table.add_column("Tilt", width=10, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
     for i, session in enumerate(sessions, 1):
         pitch_class = PITCH_RANGES.classify(session["pitch_median"])
-        hnr_class = HNR_RANGES.classify(session["hnr"])
         dispersion = session.get("formant_dispersion_hz")
+        spectral_tilt = session.get("spectral_tilt")
         dispersion_text = Text("unavailable", style="dim")
+        spectral_tilt_text = Text("unavailable", style="dim")
         if dispersion is not None:
             dispersion_class = FORMANT_DISPERSION_RANGES.classify(dispersion)
             dispersion_text = Text(f"{dispersion:.0f} Hz", style=COLORS[dispersion_class])
+        if spectral_tilt is not None:
+            spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(spectral_tilt)
+            spectral_tilt_text = Text(
+                f"{spectral_tilt:.1f} dB",
+                style=COLORS[spectral_tilt_class],
+            )
 
         table.add_row(
             str(i),
@@ -370,7 +423,8 @@ def render_history(sessions: list[dict]) -> None:
             session.get("label", "—"),
             Text(f"{session['pitch_median']:.0f} Hz", style=COLORS[pitch_class]),
             dispersion_text,
-            Text(f"{session['hnr']:.1f} dB", style=COLORS[hnr_class]),
+            spectral_tilt_text,
+            Text(f"{session['hnr']:.1f} dB"),
         )
 
     console.print(table)
@@ -498,6 +552,11 @@ def render_markdown(
     lines += [
         "",
         "### Voice Quality",
+        (
+            f"- **Spectral tilt (H1-H2):** {result.spectral_tilt:.1f} dB"
+            if result.spectral_tilt is not None
+            else "- **Spectral tilt (H1-H2):** unavailable in this saved result"
+        ),
         f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
         "",
         "## Insights & Suggestions",

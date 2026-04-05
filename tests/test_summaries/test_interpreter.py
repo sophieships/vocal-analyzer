@@ -12,7 +12,9 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import (
+    _hnr_clarity_suggestion,
     _resonance_suggestion,
+    _spectral_tilt_suggestion,
     _variability_suggestion,
     generate_summary,
     interpret_result,
@@ -24,6 +26,7 @@ def _make_result(
     f2_median: float = 1600.0,
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
+    spectral_tilt: float | None = 4.8,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     include_whole: bool = True,
@@ -81,6 +84,7 @@ def _make_result(
             per_vowel=per_vowel,
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        spectral_tilt=spectral_tilt,
     )
 
 
@@ -88,14 +92,15 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, HNR
+    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, tilt, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
     assert any("Expressiveness" in n for n in metric_names)
     assert "Formant Dispersion" in metric_names
     assert "Estimated Vocal Tract Length" in metric_names
     assert "Raw Formant Display" in metric_names
-    assert any("Harmonics" in n for n in metric_names)
+    assert "Spectral Tilt (H1-H2)" in metric_names
+    assert "Voice Clarity (HNR)" in metric_names
 
 
 def test_androgynous_pitch_classification():
@@ -166,7 +171,7 @@ def test_interpret_omits_formant_insights_when_formants_are_unavailable():
     metric_names = [i.metric_name for i in insights]
 
     assert all("Formant" not in name for name in metric_names)
-    assert len(insights) == 3
+    assert len(insights) == 4
 
 
 def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semitones():
@@ -179,6 +184,64 @@ def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semit
     insights = interpret_result(result)
 
     assert all(insight.metric_name != "Pitch Expressiveness" for insight in insights)
+
+
+def test_interpret_reports_legacy_voice_quality_without_classifying_hnr():
+    result = _make_result(spectral_tilt=None)
+
+    insights = interpret_result(result)
+
+    hnr_insight = next(i for i in insights if i.metric_name == "Voice Clarity (HNR)")
+
+    assert all(i.metric_name != "Spectral Tilt (H1-H2)" for i in insights)
+    assert hnr_insight.classification == ""
+    assert "not as a gender category" in hnr_insight.explanation
+
+
+def test_summary_mentions_spectral_tilt_when_available():
+    result = _make_result()
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "spectral tilt (h1-h2) is 4.8 db" in summary.lower()
+
+
+def test_summary_mentions_unavailable_spectral_tilt_for_legacy_results():
+    result = _make_result(spectral_tilt=None)
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "voice-quality classification is unavailable" in summary.lower()
+
+
+def test_spectral_tilt_suggestion_feminine_branch():
+    suggestion = _spectral_tilt_suggestion("feminine")
+    assert "feminine range" in suggestion
+
+
+def test_spectral_tilt_suggestion_androgynous_branch():
+    suggestion = _spectral_tilt_suggestion("androgynous")
+    assert "androgynous range" in suggestion
+
+
+def test_spectral_tilt_suggestion_masculine_branch():
+    suggestion = _spectral_tilt_suggestion("masculine")
+    assert "lower side" in suggestion
+
+
+def test_hnr_clarity_suggestion_high_branch():
+    suggestion = _hnr_clarity_suggestion(25.0)
+    assert "strong harmonic clarity" in suggestion
+
+
+def test_hnr_clarity_suggestion_moderate_branch():
+    suggestion = _hnr_clarity_suggestion(20.0)
+    assert "moderate vocal clarity" in suggestion
+
+
+def test_hnr_clarity_suggestion_low_branch():
+    suggestion = _hnr_clarity_suggestion(15.0)
+    assert "noisy or rough" in suggestion
 
 
 def test_variability_suggestion_low_branch():

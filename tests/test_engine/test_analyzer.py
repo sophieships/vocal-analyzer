@@ -6,6 +6,7 @@ import numpy as np
 import parselmouth
 import pytest
 
+import vocal_analyzer.engine.analyzer as analyzer_module
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 
@@ -25,6 +26,28 @@ def test_custom_config(sine_200hz: parselmouth.Sound):
     config = AnalysisConfig(pitch_floor=100.0, pitch_ceiling=400.0)
     result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
     assert result.pitch.median > 0
+
+
+def test_analyze_sound_propagates_spectral_tilt(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(analyzer_module, "extract_spectral_tilt", lambda *_args, **_kwargs: 4.2)
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.spectral_tilt == 4.2
+
+
+def test_analyze_sound_tolerates_missing_spectral_tilt(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(analyzer_module, "extract_spectral_tilt", lambda *_args, **_kwargs: None)
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.spectral_tilt is None
 
 
 def test_analyze_sound_rejects_short_audio(short_sine: parselmouth.Sound):

@@ -82,12 +82,12 @@ def test_build_summary_keeps_zero_dispersion_visible() -> None:
           analysis: {{
             pitch: {{ mean: 170.0 }},
             formants: {{ formant_dispersion_hz: 0 }},
-            harmonicity: {{ mean_hnr_db: 22.0 }},
+            spectral_tilt: 4.8,
           }},
           ranges: {{
             pitch: {{}},
             formant_dispersion: {{}},
-            hnr: {{}},
+            spectral_tilt: {{}},
           }},
           insights: [],
         }});
@@ -110,5 +110,8 @@ def test_build_summary_keeps_zero_dispersion_visible() -> None:
     result = json.loads(completed.stdout.strip())
 
     assert "Formant Dispersion:0" in result["gaugeRow"]
+    assert "Spectral Tilt (H1-H2):4.8" in result["gaugeRow"]
     assert "Formant Dispersion:0" in result["spectrumBars"]
+    assert "Spectral Tilt (H1-H2):4.8" in result["spectrumBars"]
     assert "Dispersion" in result["radar"]
+    assert "Tilt" in result["radar"]

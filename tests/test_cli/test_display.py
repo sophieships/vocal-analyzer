@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
-from vocal_analyzer.cli.display import console, render_comparison, render_markdown
+from vocal_analyzer.cli.display import console, render_comparison, render_history, render_markdown
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -24,6 +24,7 @@ def _make_result(
     f2_median: float = 1600.0,
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
+    spectral_tilt: float | None = 4.8,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     label: str | None = None,
@@ -90,6 +91,7 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        spectral_tilt=spectral_tilt,
         timestamp="2026-03-30T12:00:00+00:00",
     )
 
@@ -139,6 +141,12 @@ def test_render_markdown_metrics_table():
     assert "Pitch Expressiveness" not in md.split("## Detailed Results")[0]
 
 
+def test_render_markdown_skips_unavailable_spectral_tilt_in_metrics_table():
+    md = _render(spectral_tilt=None)
+
+    assert "Spectral Tilt (H1-H2)" not in md.split("## Detailed Results")[0]
+
+
 def test_render_markdown_detailed_results():
     md = _render()
     assert "## Detailed Results" in md
@@ -152,6 +160,7 @@ def test_render_markdown_detailed_results():
     assert "**Formant dispersion:** 1133.3 Hz" in md
     assert "**Estimated VTL:** 15.44 cm" in md
     assert "### Voice Quality" in md
+    assert "**Spectral tilt (H1-H2):** 4.8 dB" in md
     assert "**HNR:** 22.0 dB" in md
 
 
@@ -245,7 +254,7 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "+2825.0 Hz" not in output
 
 
-def test_render_comparison_treats_lower_vtl_as_progress():
+def test_render_comparison_shows_descriptive_vtl_change():
     left = _make_result()
     right = _make_result()
     left.formants.whole_recording = WholeRecordingFormantAnalysis(
@@ -274,6 +283,40 @@ def test_render_comparison_treats_lower_vtl_as_progress():
 
     assert "Estimated VTL" in output
     assert "▼ -2.0 cm" in output
+
+
+def test_render_history_handles_missing_spectral_tilt() -> None:
+    sessions = [
+        {
+            "date": "2026-03-30",
+            "label": "legacy",
+            "pitch_median": 170.0,
+            "formant_dispersion_hz": 1133.3,
+            "hnr": 22.0,
+        }
+    ]
+
+    with console.capture() as capture:
+        render_history(sessions)
+
+    output = capture.get()
+
+    assert "Session History" in output
+    assert "legacy" in output
+    assert "unava" in output
+
+
+def test_render_comparison_shows_spectral_tilt_delta() -> None:
+    left = _make_result(spectral_tilt=2.0)
+    right = _make_result(spectral_tilt=5.0)
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Spectral Tilt" in output
+    assert "▲ +3.0 dB" in output
 
 
 def test_derive_md_path():

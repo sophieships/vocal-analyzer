@@ -15,8 +15,8 @@ from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
-    HNR_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
@@ -791,15 +791,17 @@ def _html_gauges(insights: list[Insight]) -> str:
     targets = {
         "Fundamental Frequency (F0)": PITCH_RANGES,
         "Formant Dispersion": FORMANT_DISPERSION_RANGES,
-        "Harmonics-to-Noise Ratio": HNR_RANGES,
+        "Spectral Tilt (H1-H2)": SPECTRAL_TILT_RANGES,
     }
     gauge_cards = []
     for insight in insights:
+        if not insight.classification:
+            continue
         if insight.metric_name in targets:
             rng = targets[insight.metric_name]
             short = insight.metric_name.split("(")[0].strip()
-            if short == "Harmonics-to-Noise Ratio":
-                short = "Voice Quality (HNR)"
+            if short == "Spectral Tilt":
+                short = "Voice Quality"
             gauge_cards.append(
                 f'<div class="gauge-card">\n'
                 f"<h3>{_esc(short)}</h3>\n"
@@ -814,6 +816,8 @@ def _html_gauges(insights: list[Insight]) -> str:
 def _html_spectrum(insights: list[Insight]) -> str:
     rows = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for rng in ALL_RANGES:
             if rng.metric_name == insight.metric_name:
                 rows.append(
@@ -851,6 +855,8 @@ def _html_spectrum(insights: list[Insight]) -> str:
 def _html_radar(insights: list[Insight]) -> str:
     metrics = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for rng in ALL_RANGES:
             if rng.metric_name == insight.metric_name:
                 metrics.append((insight.metric_name, insight.value, rng))
@@ -979,6 +985,15 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append("</dl>\n")
 
     parts.append("<h3>Voice Quality</h3>\n<dl>\n")
+    spectral_tilt = (
+        f"{result.spectral_tilt:.1f} dB"
+        if result.spectral_tilt is not None
+        else "unavailable in this saved result"
+    )
+    parts.append(
+        "<dt>Spectral tilt (H1-H2)</dt><dd>"
+        f"{spectral_tilt}</dd>\n"
+    )
     parts.append(
         f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n"
     )
