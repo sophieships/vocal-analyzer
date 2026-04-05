@@ -133,11 +133,20 @@ FORMANT_DISPERSION_RANGES = MetricRanges(
     feminine=Range("Feminine", 1150, 1300),
 )
 
+# --- Spectral Tilt (H1-H2) ---
+# Higher H1-H2 generally reflects a steeper source tilt and breathier quality.
+# Conservative defaults center the overlap zone around the audit's cited
+# ~3-6 dB sex difference for H1-H2.
+SPECTRAL_TILT_RANGES = MetricRanges(
+    metric_name="Spectral Tilt (H1-H2)",
+    unit="dB",
+    masculine=Range("Masculine", -6, 1),
+    androgynous=Range("Androgynous", 1, 4),
+    feminine=Range("Feminine", 4, 10),
+)
+
 # --- Harmonics-to-Noise Ratio (HNR) ---
-# Higher HNR = cleaner, less breathy voice.
-# Female voices tend toward higher HNR (breathier quality is more complex —
-# some breathiness is perceived as feminine, but HNR itself tends higher).
-# Male typical: ~10-20 dB, Female typical: ~20-30+ dB
+# Retained for descriptive clarity and benchmark continuity only.
 HNR_RANGES = MetricRanges(
     metric_name="Harmonics-to-Noise Ratio",
     unit="dB",
@@ -150,5 +159,5 @@ HNR_RANGES = MetricRanges(
 ALL_RANGES = [
     PITCH_RANGES,
     FORMANT_DISPERSION_RANGES,
-    HNR_RANGES,
+    SPECTRAL_TILT_RANGES,
 ]
