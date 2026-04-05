@@ -226,8 +226,8 @@ function buildSummary(result) {
   }
   if (analysis.formants) {
     const dispersion = analysis.formants.formant_dispersion_hz
-      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion && ranges.formant_dispersion) {
+      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
       gauges.push(renderGauge('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion));
     }
   }
@@ -244,8 +244,8 @@ function buildSummary(result) {
   }
   if (analysis.formants) {
     const dispersion = analysis.formants.formant_dispersion_hz
-      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion && ranges.formant_dispersion) {
+      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
       bars += renderSpectrumBar('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion);
     }
   }
@@ -266,8 +266,8 @@ function buildSummary(result) {
   }
   if (analysis.formants) {
     const dispersion = analysis.formants.formant_dispersion_hz
-      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion && ranges.formant_dispersion) {
+      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
       radarMetrics.push({
         label: 'Dispersion',
         pos: rangePosition(dispersion, ranges.formant_dispersion),

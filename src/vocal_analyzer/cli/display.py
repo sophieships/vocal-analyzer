@@ -272,27 +272,29 @@ def render_comparison(
     a_f1, a_f2, a_f3 = _comparison_formants(a)
     b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
-        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz"),
+        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz", True),
         (
             "Pitch Expressiveness",
             a.pitch.std_dev_semitones,
             b.pitch.std_dev_semitones,
             "ST",
+            True,
         ),
         (
             "Formant Dispersion",
             a.formants.formant_dispersion_hz,
             b.formants.formant_dispersion_hz,
             "Hz",
+            True,
         ),
-        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm"),
-        ("F1 median", a_f1, b_f1, "Hz"),
-        ("F2 median", a_f2, b_f2, "Hz"),
-        ("F3 median", a_f3, b_f3, "Hz"),
-        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB"),
+        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", False),
+        ("F1 median", a_f1, b_f1, "Hz", True),
+        ("F2 median", a_f2, b_f2, "Hz", True),
+        ("F3 median", a_f3, b_f3, "Hz", True),
+        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", True),
     ]
 
-    for name, val_a, val_b, unit in comparisons:
+    for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
         if val_a is None or val_b is None:
             display_a = "—"
             display_b = "—"
@@ -310,11 +312,17 @@ def render_comparison(
             delta = val_b - val_a
             display_a = f"{val_a:.1f} {unit}"
             display_b = f"{val_b:.1f} {unit}"
-            # For all our metrics, higher = more feminine
-            if delta > 0:
-                arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
-            elif delta < 0:
-                arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+            is_progress = delta > 0 if higher_is_more_feminine else delta < 0
+            if is_progress:
+                if delta > 0:
+                    arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
+                else:
+                    arrow = f"[green]▼ {delta:.1f} {unit}[/green]"
+            elif delta != 0:
+                if delta > 0:
+                    arrow = f"[red]▲ +{delta:.1f} {unit}[/red]"
+                else:
+                    arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
             else:
                 arrow = f"[dim]- 0.0 {unit}[/dim]"
 
