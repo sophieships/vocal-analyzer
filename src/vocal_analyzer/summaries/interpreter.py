@@ -165,6 +165,31 @@ def _hnr_clarity_suggestion(value: float) -> str:
     )
 
 
+def _spectral_tilt_summary_note(spectral_tilt: float | None) -> str:
+    """Return one brief voice-quality note for the overall summary."""
+    if spectral_tilt is None:
+        return (
+            "Voice-quality classification is unavailable for this result because "
+            "spectral tilt (H1-H2) could not be measured."
+        )
+
+    spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(spectral_tilt)
+    if spectral_tilt_class == "feminine":
+        return (
+            f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, which also reads in the "
+            "feminine range."
+        )
+    if spectral_tilt_class == "androgynous":
+        return (
+            f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, sitting in the "
+            "androgynous range."
+        )
+    return (
+        f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, which still reads on the "
+        "lower side."
+    )
+
+
 def _variability_suggestion(std_dev_semitones: float) -> str:
     if std_dev_semitones < 2.0:
         return (
@@ -287,15 +312,6 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             ),
             suggestion=_spectral_tilt_suggestion(spectral_tilt_class),
         ))
-    else:
-        insights.append(Insight(
-            metric_name="Spectral Tilt (H1-H2)",
-            value=0.0,
-            unit="dB",
-            explanation=_spectral_tilt_unavailable_explanation(),
-            suggestion="",
-        ))
-
     # HNR remains descriptive only as a clarity/noise context metric.
     insights.append(Insight(
         metric_name="Voice Clarity (HNR)",
@@ -406,6 +422,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
                 f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
                 "Pitch and resonance work together, so building both gradually is key."
             )
+
+    parts.append(f"\n\n{_spectral_tilt_summary_note(result.spectral_tilt)}")
 
     # Voicing quality note
     if result.pitch.percentage_voiced < 0.5:
