@@ -8,11 +8,12 @@
     "python_version": "3.14.2"
   },
   "git": {
-    "branch": "feat/local-regression-harness-v1",
+    "branch": "feat/science-benchmarks-docs",
     "dirty": false,
-    "sha": "91a3a6c444aaf78a37b2c5cf4486b8c18ab47632",
-    "short_sha": "91a3a6c"
+    "sha": "350c5152dc14def0c0c088862ecb37743e3bdb42",
+    "short_sha": "350c515"
   },
-  "suite": "public_seed",
-  "timestamp": "2026-03-30T23:10:25.817812+00:00"
+  "subset": "all",
+  "suite": "public-seed",
+  "timestamp": "2026-04-05T09:47:19.460831+00:00"
 }

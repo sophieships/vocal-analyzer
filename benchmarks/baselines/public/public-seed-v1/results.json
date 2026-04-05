@@ -1,18 +1,19 @@
 [
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-bdl-a0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_bdl",
       "bucket": "regression_baseline",
@@ -38,13 +39,39 @@
         "duration_seconds": 3.24,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:25.901537+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 461.5,
-        "f2_median": 1653.1,
-        "f3_median": 2853.5,
-        "num_voiced_frames": 166
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 454.9,
+        "f2_median": 1428.7,
+        "f3_median": 2705.2,
+        "f4_median": 3416.0,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1016.0,
+        "num_voiced_frames": 166,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 507.7,
+            "f2_median": 1441.6,
+            "f3_median": 2423.5
+          }
+        },
+        "vtl_cm": 17.22,
+        "whole_recording": {
+          "f1_median": 454.9,
+          "f2_median": 1428.7,
+          "f3_median": 2705.2,
+          "f4_median": 3416.0,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1016.0,
+          "num_voiced_frames": 166,
+          "vtl_cm": 17.22
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.4
@@ -56,28 +83,31 @@
         "min": 75.1,
         "percentage_voiced": 0.525,
         "range": 414.3,
-        "std_dev": 43.9
+        "std_dev": 43.9,
+        "std_dev_semitones": 3.77
       },
+      "spectral_tilt": 0.02,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bdl",
-    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 0.0 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-bdl-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_bdl",
       "bucket": "regression_baseline",
@@ -102,13 +132,39 @@
         "duration_seconds": 3.33,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:25.947465+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 461.2,
-        "f2_median": 1796.6,
-        "f3_median": 2810.7,
-        "num_voiced_frames": 228
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 438.4,
+        "f2_median": 1556.9,
+        "f3_median": 2682.7,
+        "f4_median": 3384.0,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 996.3,
+        "num_voiced_frames": 228,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 456.6,
+            "f2_median": 1336.0,
+            "f3_median": 2701.1
+          }
+        },
+        "vtl_cm": 17.56,
+        "whole_recording": {
+          "f1_median": 438.4,
+          "f2_median": 1556.9,
+          "f3_median": 2682.7,
+          "f4_median": 3384.0,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 996.3,
+          "num_voiced_frames": 228,
+          "vtl_cm": 17.56
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.0
@@ -120,28 +176,31 @@
         "min": 89.2,
         "percentage_voiced": 0.702,
         "range": 467.0,
-        "std_dev": 45.9
+        "std_dev": 45.9,
+        "std_dev_semitones": 3.64
       },
+      "spectral_tilt": -1.39,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bdl",
-    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -1.4 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 12 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-bdl-a0030",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_bdl",
       "bucket": "regression_baseline",
@@ -166,13 +225,39 @@
         "duration_seconds": 1.29,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:25.965677+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 480.4,
-        "f2_median": 1675.8,
-        "f3_median": 2757.9,
-        "num_voiced_frames": 76
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 481.8,
+        "f2_median": 1633.8,
+        "f3_median": 2692.3,
+        "f4_median": 3441.3,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 993.7,
+        "num_voiced_frames": 76,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 527.2,
+            "f2_median": 1995.1,
+            "f3_median": 2615.9
+          }
+        },
+        "vtl_cm": 17.61,
+        "whole_recording": {
+          "f1_median": 481.8,
+          "f2_median": 1633.8,
+          "f3_median": 2692.3,
+          "f4_median": 3441.3,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 993.7,
+          "num_voiced_frames": 76,
+          "vtl_cm": 17.61
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.8
@@ -184,28 +269,31 @@
         "min": 77.4,
         "percentage_voiced": 0.628,
         "range": 60.5,
-        "std_dev": 15.7
+        "std_dev": 15.7,
+        "std_dev_semitones": 2.57
       },
+      "spectral_tilt": -3.16,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bdl",
-    "summary": "Your pitch (119 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (119 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -3.2 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 4 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-bdl-a0050",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_bdl",
       "bucket": "regression_baseline",
@@ -230,13 +318,39 @@
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.016784+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 415.4,
-        "f2_median": 1694.1,
-        "f3_median": 2782.7,
-        "num_voiced_frames": 216
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 400.3,
+        "f2_median": 1568.6,
+        "f3_median": 2651.2,
+        "f4_median": 3406.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1010.1,
+        "num_voiced_frames": 216,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 435.9,
+            "f2_median": 1603.3,
+            "f3_median": 2485.4
+          }
+        },
+        "vtl_cm": 17.33,
+        "whole_recording": {
+          "f1_median": 400.3,
+          "f2_median": 1568.6,
+          "f3_median": 2651.2,
+          "f4_median": 3406.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1010.1,
+          "num_voiced_frames": 216,
+          "vtl_cm": 17.33
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.6
@@ -248,28 +362,31 @@
         "min": 90.4,
         "percentage_voiced": 0.592,
         "range": 59.5,
-        "std_dev": 12.1
+        "std_dev": 12.1,
+        "std_dev_semitones": 1.78
       },
+      "spectral_tilt": 0.33,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bdl",
-    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 0.3 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 13 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "feminine",
-      "hnr": "androgynous",
+      "formant_dispersion": "feminine",
       "pitch": "androgynous",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-clb-a0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_clb",
       "bucket": "regression_baseline",
@@ -295,13 +412,39 @@
         "duration_seconds": 3.69,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.067191+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 423.4,
-        "f2_median": 1664.1,
-        "f3_median": 3011.6,
-        "num_voiced_frames": 237
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 459.5,
+        "f2_median": 1685.1,
+        "f3_median": 2984.7,
+        "f4_median": 3979.8,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1186.0,
+        "num_voiced_frames": 237,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 580.5,
+            "f2_median": 1450.4,
+            "f3_median": 3135.1
+          }
+        },
+        "vtl_cm": 14.76,
+        "whole_recording": {
+          "f1_median": 459.5,
+          "f2_median": 1685.1,
+          "f3_median": 2984.7,
+          "f4_median": 3979.8,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1186.0,
+          "num_voiced_frames": 237,
+          "vtl_cm": 14.76
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 21.9
@@ -313,28 +456,31 @@
         "min": 144.4,
         "percentage_voiced": 0.657,
         "range": 89.3,
-        "std_dev": 22.9
+        "std_dev": 22.9,
+        "std_dev_semitones": 2.17
       },
+      "spectral_tilt": 13.15,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "clb",
-    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 13.2 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 10 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "feminine",
-      "hnr": "androgynous",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-clb-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_clb",
       "bucket": "regression_baseline",
@@ -359,13 +505,39 @@
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.118201+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 453.4,
         "f2_median": 1596.1,
         "f3_median": 3024.8,
-        "num_voiced_frames": 275
+        "f4_median": 4049.0,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1221.5,
+        "num_voiced_frames": 275,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 468.5,
+            "f2_median": 1124.6,
+            "f3_median": 3060.1
+          }
+        },
+        "vtl_cm": 14.33,
+        "whole_recording": {
+          "f1_median": 453.4,
+          "f2_median": 1596.1,
+          "f3_median": 3024.8,
+          "f4_median": 4049.0,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1221.5,
+          "num_voiced_frames": 275,
+          "vtl_cm": 14.33
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 21.1
@@ -377,28 +549,31 @@
         "min": 82.1,
         "percentage_voiced": 0.753,
         "range": 149.4,
-        "std_dev": 23.2
+        "std_dev": 23.2,
+        "std_dev_semitones": 2.45
       },
+      "spectral_tilt": 17.86,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "clb",
-    "summary": "Your pitch (186 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 17.9 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 4 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "androgynous",
+      "formant_dispersion": "feminine",
       "pitch": "androgynous",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-clb-a0030",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_clb",
       "bucket": "regression_baseline",
@@ -423,13 +598,39 @@
         "duration_seconds": 1.74,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.141693+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 527.6,
-        "f2_median": 1997.7,
-        "f3_median": 3023.6,
-        "num_voiced_frames": 109
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 544.9,
+        "f2_median": 1988.3,
+        "f3_median": 3037.6,
+        "f4_median": 4072.1,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1163.1,
+        "num_voiced_frames": 109,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 422.7,
+            "f2_median": 2570.4,
+            "f3_median": 3166.3
+          }
+        },
+        "vtl_cm": 15.05,
+        "whole_recording": {
+          "f1_median": 544.9,
+          "f2_median": 1988.3,
+          "f3_median": 3037.6,
+          "f4_median": 4072.1,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1163.1,
+          "num_voiced_frames": 109,
+          "vtl_cm": 15.05
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 21.7
@@ -441,28 +642,31 @@
         "min": 145.7,
         "percentage_voiced": 0.657,
         "range": 90.2,
-        "std_dev": 21.9
+        "std_dev": 21.9,
+        "std_dev_semitones": 2.14
       },
+      "spectral_tilt": 17.66,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "clb",
-    "summary": "Your pitch (179 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (179 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 17.7 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 2 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "androgynous",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-clb-a0050",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_clb",
       "bucket": "regression_baseline",
@@ -487,13 +691,39 @@
         "duration_seconds": 4.43,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.202644+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 412.9,
         "f2_median": 1842.9,
         "f3_median": 2968.6,
-        "num_voiced_frames": 267
+        "f4_median": 4045.4,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1202.3,
+        "num_voiced_frames": 267,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 394.1,
+            "f2_median": 1753.0,
+            "f3_median": 2893.3
+          }
+        },
+        "vtl_cm": 14.56,
+        "whole_recording": {
+          "f1_median": 412.9,
+          "f2_median": 1842.9,
+          "f3_median": 2968.6,
+          "f4_median": 4045.4,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1202.3,
+          "num_voiced_frames": 267,
+          "vtl_cm": 14.56
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 20.1
@@ -505,28 +735,31 @@
         "min": 146.7,
         "percentage_voiced": 0.614,
         "range": 83.6,
-        "std_dev": 20.2
+        "std_dev": 20.2,
+        "std_dev_semitones": 1.88
       },
+      "spectral_tilt": 12.68,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "clb",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 12.7 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 13 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-rms-a0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_rms",
       "bucket": "regression_baseline",
@@ -552,13 +785,39 @@
         "duration_seconds": 3.01,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.247057+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 437.5,
-        "f2_median": 1509.5,
-        "f3_median": 2526.7,
-        "num_voiced_frames": 148
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 418.3,
+        "f2_median": 1375.3,
+        "f3_median": 2452.1,
+        "f4_median": 3484.1,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1027.4,
+        "num_voiced_frames": 148,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 478.6,
+            "f2_median": 1288.4,
+            "f3_median": 2161.8
+          }
+        },
+        "vtl_cm": 17.03,
+        "whole_recording": {
+          "f1_median": 418.3,
+          "f2_median": 1375.3,
+          "f3_median": 2452.1,
+          "f4_median": 3484.1,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1027.4,
+          "num_voiced_frames": 148,
+          "vtl_cm": 17.03
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.0
@@ -570,28 +829,31 @@
         "min": 75.0,
         "percentage_voiced": 0.505,
         "range": 62.7,
-        "std_dev": 11.7
+        "std_dev": 11.7,
+        "std_dev_semitones": 2.13
       },
+      "spectral_tilt": 0.48,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "rms",
-    "summary": "Your pitch (92 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (92 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 0.5 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-rms-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_rms",
       "bucket": "regression_baseline",
@@ -616,13 +878,39 @@
         "duration_seconds": 3.22,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.291663+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 421.5,
-        "f2_median": 1531.6,
-        "f3_median": 2496.7,
-        "num_voiced_frames": 227
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 414.6,
+        "f2_median": 1421.9,
+        "f3_median": 2428.5,
+        "f4_median": 3731.9,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1095.8,
+        "num_voiced_frames": 227,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 458.2,
+            "f2_median": 1680.3,
+            "f3_median": 2293.8
+          }
+        },
+        "vtl_cm": 15.97,
+        "whole_recording": {
+          "f1_median": 414.6,
+          "f2_median": 1421.9,
+          "f3_median": 2428.5,
+          "f4_median": 3731.9,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1095.8,
+          "num_voiced_frames": 227,
+          "vtl_cm": 15.97
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.6
@@ -634,28 +922,31 @@
         "min": 75.1,
         "percentage_voiced": 0.723,
         "range": 504.0,
-        "std_dev": 47.4
+        "std_dev": 47.4,
+        "std_dev_semitones": 3.91
       },
+      "spectral_tilt": -1.7,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "rms",
-    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -1.7 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-rms-a0030",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_rms",
       "bucket": "regression_baseline",
@@ -680,13 +971,39 @@
         "duration_seconds": 1.53,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.313173+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 402.8,
-        "f2_median": 1714.8,
-        "f3_median": 2559.7,
-        "num_voiced_frames": 87
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 372.0,
+        "f2_median": 1659.9,
+        "f3_median": 2503.2,
+        "f4_median": 3586.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1048.6,
+        "num_voiced_frames": 87,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 420.4,
+            "f2_median": 1881.0,
+            "f3_median": 2452.6
+          }
+        },
+        "vtl_cm": 16.69,
+        "whole_recording": {
+          "f1_median": 372.0,
+          "f2_median": 1659.9,
+          "f3_median": 2503.2,
+          "f4_median": 3586.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1048.6,
+          "num_voiced_frames": 87,
+          "vtl_cm": 16.69
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.1
@@ -698,28 +1015,31 @@
         "min": 75.0,
         "percentage_voiced": 0.6,
         "range": 72.8,
-        "std_dev": 15.0
+        "std_dev": 15.0,
+        "std_dev_semitones": 2.63
       },
+      "spectral_tilt": 3.57,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "rms",
-    "summary": "Your pitch (88 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (88 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 3.6 dB, sitting in the androgynous range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 3 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-rms-a0050",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_rms",
       "bucket": "regression_baseline",
@@ -744,13 +1064,39 @@
         "duration_seconds": 4.1,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.369608+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 411.0,
-        "f2_median": 1580.1,
-        "f3_median": 2728.7,
-        "num_voiced_frames": 203
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 385.3,
+        "f2_median": 1497.8,
+        "f3_median": 2432.0,
+        "f4_median": 3425.1,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1005.4,
+        "num_voiced_frames": 203,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 412.9,
+            "f2_median": 1524.2,
+            "f3_median": 2263.2
+          }
+        },
+        "vtl_cm": 17.41,
+        "whole_recording": {
+          "f1_median": 385.3,
+          "f2_median": 1497.8,
+          "f3_median": 2432.0,
+          "f4_median": 3425.1,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1005.4,
+          "num_voiced_frames": 203,
+          "vtl_cm": 17.41
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.0
@@ -762,28 +1108,31 @@
         "min": 75.5,
         "percentage_voiced": 0.505,
         "range": 63.3,
-        "std_dev": 15.7
+        "std_dev": 15.7,
+        "std_dev_semitones": 2.7
       },
+      "spectral_tilt": -2.17,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "rms",
-    "summary": "Your pitch (93 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (93 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -2.2 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 15 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-slt-a0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_slt",
       "bucket": "regression_baseline",
@@ -809,13 +1158,39 @@
         "duration_seconds": 3.36,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.416095+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 594.1,
         "f2_median": 1754.9,
         "f3_median": 3103.0,
-        "num_voiced_frames": 207
+        "f4_median": 4164.5,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1205.9,
+        "num_voiced_frames": 207,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 606.2,
+            "f2_median": 1612.0,
+            "f3_median": 2607.2
+          }
+        },
+        "vtl_cm": 14.51,
+        "whole_recording": {
+          "f1_median": 594.1,
+          "f2_median": 1754.9,
+          "f3_median": 3103.0,
+          "f4_median": 4164.5,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1205.9,
+          "num_voiced_frames": 207,
+          "vtl_cm": 14.51
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 16.2
@@ -827,28 +1202,31 @@
         "min": 153.3,
         "percentage_voiced": 0.631,
         "range": 154.6,
-        "std_dev": 24.6
+        "std_dev": 24.6,
+        "std_dev_semitones": 2.05
       },
+      "spectral_tilt": 4.35,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "slt",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 4.3 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
-      "pitch": "androgynous",
-      "pitch_variability": "masculine"
+      "formant_dispersion": "feminine",
+      "pitch": "feminine",
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-slt-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_slt",
       "bucket": "regression_baseline",
@@ -873,13 +1251,39 @@
         "duration_seconds": 3.02,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.458025+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 511.0,
         "f2_median": 1703.7,
         "f3_median": 3098.9,
-        "num_voiced_frames": 224
+        "f4_median": 4172.6,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1238.0,
+        "num_voiced_frames": 224,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 541.6,
+            "f2_median": 1194.2,
+            "f3_median": 3374.1
+          }
+        },
+        "vtl_cm": 14.14,
+        "whole_recording": {
+          "f1_median": 511.0,
+          "f2_median": 1703.7,
+          "f3_median": 3098.9,
+          "f4_median": 4172.6,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1238.0,
+          "num_voiced_frames": 224,
+          "vtl_cm": 14.14
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 18.2
@@ -891,28 +1295,31 @@
         "min": 81.9,
         "percentage_voiced": 0.762,
         "range": 184.5,
-        "std_dev": 23.0
+        "std_dev": 23.0,
+        "std_dev_semitones": 2.46
       },
+      "spectral_tilt": 9.99,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "slt",
-    "summary": "Your pitch (182 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 10.0 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "androgynous",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-slt-a0030",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_slt",
       "bucket": "regression_baseline",
@@ -937,13 +1344,39 @@
         "duration_seconds": 1.48,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.479050+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 551.2,
-        "f2_median": 1993.0,
-        "f3_median": 3068.1,
-        "num_voiced_frames": 84
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 540.4,
+        "f2_median": 1954.4,
+        "f3_median": 3068.7,
+        "f4_median": 4273.0,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1231.2,
+        "num_voiced_frames": 84,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 768.3,
+            "f2_median": 2335.0,
+            "f3_median": 3141.9
+          }
+        },
+        "vtl_cm": 14.21,
+        "whole_recording": {
+          "f1_median": 540.4,
+          "f2_median": 1954.4,
+          "f3_median": 3068.7,
+          "f4_median": 4273.0,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1231.2,
+          "num_voiced_frames": 84,
+          "vtl_cm": 14.21
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 19.3
@@ -955,28 +1388,31 @@
         "min": 160.3,
         "percentage_voiced": 0.6,
         "range": 68.2,
-        "std_dev": 13.2
+        "std_dev": 13.2,
+        "std_dev_semitones": 1.2
       },
+      "spectral_tilt": 5.49,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "slt",
-    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 5.5 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 3 vowel segments across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "regression_baseline",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "cmu_arctic",
     "entry_id": "cmu-slt-a0050",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "cmu_slt",
       "bucket": "regression_baseline",
@@ -1001,13 +1437,39 @@
         "duration_seconds": 3.72,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.530010+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 475.5,
         "f2_median": 1876.7,
         "f3_median": 2963.4,
-        "num_voiced_frames": 236
+        "f4_median": 4102.7,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1196.8,
+        "num_voiced_frames": 236,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 541.0,
+            "f2_median": 1878.6,
+            "f3_median": 2667.3
+          }
+        },
+        "vtl_cm": 14.62,
+        "whole_recording": {
+          "f1_median": 475.5,
+          "f2_median": 1876.7,
+          "f3_median": 2963.4,
+          "f4_median": 4102.7,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1196.8,
+          "num_voiced_frames": 236,
+          "vtl_cm": 14.62
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 17.0
@@ -1019,28 +1481,31 @@
         "min": 159.1,
         "percentage_voiced": 0.648,
         "range": 99.1,
-        "std_dev": 19.7
+        "std_dev": 19.7,
+        "std_dev_semitones": 1.73
       },
+      "spectral_tilt": 4.48,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "slt",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 4.5 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 15 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-neutral",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1066,13 +1531,39 @@
         "duration_seconds": 3.3,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.581752+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 466.3,
-        "f2_median": 1541.5,
-        "f3_median": 2513.6,
-        "num_voiced_frames": 101
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 425.5,
+        "f2_median": 1517.0,
+        "f3_median": 2469.1,
+        "f4_median": 3385.1,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 983.1,
+        "num_voiced_frames": 101,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 508.5,
+            "f2_median": 1437.8,
+            "f3_median": 2445.6
+          }
+        },
+        "vtl_cm": 17.8,
+        "whole_recording": {
+          "f1_median": 425.5,
+          "f2_median": 1517.0,
+          "f3_median": 2469.1,
+          "f4_median": 3385.1,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 983.1,
+          "num_voiced_frames": 101,
+          "vtl_cm": 17.8
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 7.6
@@ -1084,28 +1575,31 @@
         "min": 80.5,
         "percentage_voiced": 0.313,
         "range": 77.0,
-        "std_dev": 17.7
+        "std_dev": 17.7,
+        "std_dev_semitones": 2.69
       },
+      "spectral_tilt": -0.51,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -0.5 dB, which still reads on the lower side.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-calm-low",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1130,13 +1624,39 @@
         "duration_seconds": 3.54,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.635151+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 413.9,
-        "f2_median": 1491.7,
-        "f3_median": 2494.4,
-        "num_voiced_frames": 116
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 410.9,
+        "f2_median": 1474.3,
+        "f3_median": 2440.1,
+        "f4_median": 3449.2,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1008.1,
+        "num_voiced_frames": 116,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 488.1,
+            "f2_median": 1476.0,
+            "f3_median": 2452.3
+          }
+        },
+        "vtl_cm": 17.36,
+        "whole_recording": {
+          "f1_median": 410.9,
+          "f2_median": 1474.3,
+          "f3_median": 2440.1,
+          "f4_median": 3449.2,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1008.1,
+          "num_voiced_frames": 116,
+          "vtl_cm": 17.36
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.0
@@ -1148,28 +1668,31 @@
         "min": 83.4,
         "percentage_voiced": 0.335,
         "range": 72.0,
-        "std_dev": 19.5
+        "std_dev": 19.5,
+        "std_dev_semitones": 2.82
       },
+      "spectral_tilt": -0.32,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -0.3 dB, which still reads on the lower side.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-calm-high",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1194,13 +1717,39 @@
         "duration_seconds": 3.7,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.690891+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 410.6,
-        "f2_median": 1534.1,
-        "f3_median": 2445.3,
-        "num_voiced_frames": 146
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 393.6,
+        "f2_median": 1456.2,
+        "f3_median": 2357.9,
+        "f4_median": 3441.7,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1004.6,
+        "num_voiced_frames": 146,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 490.3,
+            "f2_median": 1357.3,
+            "f3_median": 2434.7
+          }
+        },
+        "vtl_cm": 17.42,
+        "whole_recording": {
+          "f1_median": 393.6,
+          "f2_median": 1456.2,
+          "f3_median": 2357.9,
+          "f4_median": 3441.7,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1004.6,
+          "num_voiced_frames": 146,
+          "vtl_cm": 17.42
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.3
@@ -1212,28 +1761,31 @@
         "min": 81.7,
         "percentage_voiced": 0.402,
         "range": 54.9,
-        "std_dev": 9.5
+        "std_dev": 9.5,
+        "std_dev_semitones": 1.59
       },
+      "spectral_tilt": 7.38,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (97 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 40% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (97 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 7.4 dB, which also reads in the feminine range.\n\nNote: Only 40% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-happy-low",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1258,13 +1810,39 @@
         "duration_seconds": 3.47,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.743417+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 423.5,
-        "f2_median": 1595.8,
-        "f3_median": 2555.7,
-        "num_voiced_frames": 119
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 411.1,
+        "f2_median": 1537.9,
+        "f3_median": 2454.0,
+        "f4_median": 3446.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1002.3,
+        "num_voiced_frames": 119,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 507.2,
+            "f2_median": 1428.2,
+            "f3_median": 2400.5
+          }
+        },
+        "vtl_cm": 17.46,
+        "whole_recording": {
+          "f1_median": 411.1,
+          "f2_median": 1537.9,
+          "f3_median": 2454.0,
+          "f4_median": 3446.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1002.3,
+          "num_voiced_frames": 119,
+          "vtl_cm": 17.46
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.6
@@ -1276,28 +1854,31 @@
         "min": 86.9,
         "percentage_voiced": 0.35,
         "range": 106.0,
-        "std_dev": 22.3
+        "std_dev": 22.3,
+        "std_dev_semitones": 2.91
       },
+      "spectral_tilt": 1.05,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (142 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (142 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 1.1 dB, sitting in the androgynous range.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-happy-high",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1322,13 +1903,39 @@
         "duration_seconds": 3.67,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.798723+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 483.3,
         "f2_median": 1596.6,
         "f3_median": 2485.8,
-        "num_voiced_frames": 124
+        "f4_median": 3589.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1020.9,
+        "num_voiced_frames": 124,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 565.4,
+            "f2_median": 1500.1,
+            "f3_median": 2469.9
+          }
+        },
+        "vtl_cm": 17.14,
+        "whole_recording": {
+          "f1_median": 483.3,
+          "f2_median": 1596.6,
+          "f3_median": 2485.8,
+          "f4_median": 3589.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1020.9,
+          "num_voiced_frames": 124,
+          "vtl_cm": 17.14
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.5
@@ -1340,28 +1947,31 @@
         "min": 137.6,
         "percentage_voiced": 0.344,
         "range": 458.4,
-        "std_dev": 85.8
+        "std_dev": 85.8,
+        "std_dev_semitones": 4.73
       },
+      "spectral_tilt": -0.04,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (198 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (198 Hz) is in the feminine range, but your resonance spacing is still reading masculine. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -0.0 dB, which still reads on the lower side.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-sad",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1386,13 +1996,39 @@
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.856507+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 463.4,
-        "f2_median": 1531.5,
-        "f3_median": 2495.8,
-        "num_voiced_frames": 125
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 391.3,
+        "f2_median": 1417.9,
+        "f3_median": 2343.5,
+        "f4_median": 3362.3,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 983.9,
+        "num_voiced_frames": 125,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 478.9,
+            "f2_median": 1475.8,
+            "f3_median": 2381.0
+          }
+        },
+        "vtl_cm": 17.79,
+        "whole_recording": {
+          "f1_median": 391.3,
+          "f2_median": 1417.9,
+          "f3_median": 2343.5,
+          "f4_median": 3362.3,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 983.9,
+          "num_voiced_frames": 125,
+          "vtl_cm": 17.79
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.4
@@ -1404,28 +2040,31 @@
         "min": 82.6,
         "percentage_voiced": 0.332,
         "range": 76.6,
-        "std_dev": 16.5
+        "std_dev": 16.5,
+        "std_dev_semitones": 2.39
       },
+      "spectral_tilt": 1.15,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (125 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (125 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 1.1 dB, sitting in the androgynous range.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "masculine",
-      "hnr": "masculine",
-      "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "formant_dispersion": "masculine",
+      "pitch": "androgynous",
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-angry-low",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1450,13 +2089,39 @@
         "duration_seconds": 3.87,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.916556+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 429.6,
-        "f2_median": 1718.0,
-        "f3_median": 2626.1,
-        "num_voiced_frames": 110
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 425.4,
+        "f2_median": 1570.5,
+        "f3_median": 2563.0,
+        "f4_median": 3476.6,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1014.6,
+        "num_voiced_frames": 110,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 518.2,
+            "f2_median": 1714.6,
+            "f3_median": 2689.1
+          }
+        },
+        "vtl_cm": 17.25,
+        "whole_recording": {
+          "f1_median": 425.4,
+          "f2_median": 1570.5,
+          "f3_median": 2563.0,
+          "f4_median": 3476.6,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1014.6,
+          "num_voiced_frames": 110,
+          "vtl_cm": 17.25
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 7.2
@@ -1468,28 +2133,31 @@
         "min": 115.0,
         "percentage_voiced": 0.289,
         "range": 150.0,
-        "std_dev": 40.6
+        "std_dev": 40.6,
+        "std_dev_semitones": 3.91
       },
+      "spectral_tilt": 1.79,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (153 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 29% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (153 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 1.8 dB, sitting in the androgynous range.\n\nNote: Only 29% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "feminine",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-angry-high",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1514,13 +2182,39 @@
         "duration_seconds": 4.1,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:26.977965+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 718.5,
         "f2_median": 1802.5,
         "f3_median": 2795.3,
-        "num_voiced_frames": 153
+        "f4_median": 3954.0,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1069.9,
+        "num_voiced_frames": 153,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 519.7,
+            "f2_median": 1778.9,
+            "f3_median": 2814.5
+          }
+        },
+        "vtl_cm": 16.36,
+        "whole_recording": {
+          "f1_median": 718.5,
+          "f2_median": 1802.5,
+          "f3_median": 2795.3,
+          "f4_median": 3954.0,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1069.9,
+          "num_voiced_frames": 153,
+          "vtl_cm": 16.36
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.3
@@ -1532,28 +2226,31 @@
         "min": 107.3,
         "percentage_voiced": 0.38,
         "range": 314.3,
-        "std_dev": 68.4
+        "std_dev": 68.4,
+        "std_dev_semitones": 4.65
       },
+      "spectral_tilt": 4.07,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (339 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 4.1 dB, which also reads in the feminine range.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-fearful",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1578,13 +2275,39 @@
         "duration_seconds": 3.67,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.033243+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 459.2,
-        "f2_median": 1430.8,
-        "f3_median": 2467.2,
-        "num_voiced_frames": 121
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 437.5,
+        "f2_median": 1346.9,
+        "f3_median": 2378.5,
+        "f4_median": 3468.0,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1012.3,
+        "num_voiced_frames": 121,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 494.6,
+            "f2_median": 1367.5,
+            "f3_median": 2416.1
+          }
+        },
+        "vtl_cm": 17.29,
+        "whole_recording": {
+          "f1_median": 437.5,
+          "f2_median": 1346.9,
+          "f3_median": 2378.5,
+          "f4_median": 3468.0,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1012.3,
+          "num_voiced_frames": 121,
+          "vtl_cm": 17.29
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.5
@@ -1596,28 +2319,31 @@
         "min": 108.0,
         "percentage_voiced": 0.336,
         "range": 372.6,
-        "std_dev": 44.3
+        "std_dev": 44.3,
+        "std_dev_semitones": 3.33
       },
+      "spectral_tilt": 2.81,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (141 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (141 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 2.8 dB, sitting in the androgynous range.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-disgust",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1642,13 +2368,39 @@
         "duration_seconds": 3.87,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.091272+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 400.7,
-        "f2_median": 1511.0,
-        "f3_median": 2556.9,
-        "num_voiced_frames": 115
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 396.2,
+        "f2_median": 1508.8,
+        "f3_median": 2555.0,
+        "f4_median": 3466.9,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1025.8,
+        "num_voiced_frames": 115,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 474.0,
+            "f2_median": 1509.1,
+            "f3_median": 2531.4
+          }
+        },
+        "vtl_cm": 17.06,
+        "whole_recording": {
+          "f1_median": 396.2,
+          "f2_median": 1508.8,
+          "f3_median": 2555.0,
+          "f4_median": 3466.9,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1025.8,
+          "num_voiced_frames": 115,
+          "vtl_cm": 17.06
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.4
@@ -1660,28 +2412,31 @@
         "min": 81.5,
         "percentage_voiced": 0.303,
         "range": 175.1,
-        "std_dev": 42.1
+        "std_dev": 42.1,
+        "std_dev_semitones": 4.62
       },
+      "spectral_tilt": -1.16,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (130 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (130 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -1.2 dB, which still reads on the lower side.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor01-surprise",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1706,13 +2461,39 @@
         "duration_seconds": 3.4,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.143530+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 419.0,
-        "f2_median": 1587.8,
-        "f3_median": 2531.4,
-        "num_voiced_frames": 112
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 394.1,
+        "f2_median": 1526.3,
+        "f3_median": 2464.4,
+        "f4_median": 3433.3,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1005.6,
+        "num_voiced_frames": 112,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 461.8,
+            "f2_median": 1506.5,
+            "f3_median": 2492.5
+          }
+        },
+        "vtl_cm": 17.4,
+        "whole_recording": {
+          "f1_median": 394.1,
+          "f2_median": 1526.3,
+          "f3_median": 2464.4,
+          "f4_median": 3433.3,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1005.6,
+          "num_voiced_frames": 112,
+          "vtl_cm": 17.4
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.0
@@ -1724,28 +2505,31 @@
         "min": 104.0,
         "percentage_voiced": 0.336,
         "range": 115.6,
-        "std_dev": 35.5
+        "std_dev": 35.5,
+        "std_dev_semitones": 4.08
       },
+      "spectral_tilt": 2.74,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_01",
-    "summary": "Your pitch (139 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (139 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 2.7 dB, sitting in the androgynous range.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor02-neutral",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1771,13 +2555,39 @@
         "duration_seconds": 3.64,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.198169+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 574.9,
         "f2_median": 1709.2,
         "f3_median": 2857.9,
-        "num_voiced_frames": 105
+        "f4_median": 3947.0,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1126.5,
+        "num_voiced_frames": 105,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 726.7,
+            "f2_median": 1788.3,
+            "f3_median": 2794.5
+          }
+        },
+        "vtl_cm": 15.53,
+        "whole_recording": {
+          "f1_median": 574.9,
+          "f2_median": 1709.2,
+          "f3_median": 2857.9,
+          "f4_median": 3947.0,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1126.5,
+          "num_voiced_frames": 105,
+          "vtl_cm": 15.53
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.1
@@ -1789,28 +2599,31 @@
         "min": 172.4,
         "percentage_voiced": 0.295,
         "range": 212.6,
-        "std_dev": 60.1
+        "std_dev": 60.1,
+        "std_dev_semitones": 3.88
       },
+      "spectral_tilt": 3.33,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_02",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (214 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 3.3 dB, sitting in the androgynous range.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 7 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor02-calm-low",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1835,13 +2648,39 @@
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.256546+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 546.6,
         "f2_median": 1686.9,
         "f3_median": 2938.2,
-        "num_voiced_frames": 141
+        "f4_median": 4067.7,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1181.5,
+        "num_voiced_frames": 141,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 695.8,
+            "f2_median": 1924.0,
+            "f3_median": 2979.6
+          }
+        },
+        "vtl_cm": 14.81,
+        "whole_recording": {
+          "f1_median": 546.6,
+          "f2_median": 1686.9,
+          "f3_median": 2938.2,
+          "f4_median": 4067.7,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1181.5,
+          "num_voiced_frames": 141,
+          "vtl_cm": 14.81
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 14.3
@@ -1853,28 +2692,31 @@
         "min": 85.7,
         "percentage_voiced": 0.375,
         "range": 435.2,
-        "std_dev": 74.1
+        "std_dev": 74.1,
+        "std_dev_semitones": 7.02
       },
+      "spectral_tilt": 7.62,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_02",
-    "summary": "Your pitch (234 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 7.6 dB, which also reads in the feminine range.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 5 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor02-happy-low",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1899,13 +2741,39 @@
         "duration_seconds": 3.6,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.325373+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 570.9,
         "f2_median": 1661.6,
         "f3_median": 2872.4,
-        "num_voiced_frames": 123
+        "f4_median": 3923.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1127.0,
+        "num_voiced_frames": 123,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 694.6,
+            "f2_median": 1905.5,
+            "f3_median": 2972.3
+          }
+        },
+        "vtl_cm": 15.53,
+        "whole_recording": {
+          "f1_median": 570.9,
+          "f2_median": 1661.6,
+          "f3_median": 2872.4,
+          "f4_median": 3923.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1127.0,
+          "num_voiced_frames": 123,
+          "vtl_cm": 15.53
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 13.2
@@ -1917,28 +2785,31 @@
         "min": 110.9,
         "percentage_voiced": 0.348,
         "range": 280.8,
-        "std_dev": 64.0
+        "std_dev": 64.0,
+        "std_dev_semitones": 4.37
       },
+      "spectral_tilt": 2.68,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_02",
-    "summary": "Your pitch (240 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (240 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 2.7 dB, sitting in the androgynous range.\n\nNote: Only 35% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "androgynous"
+      "spectral_tilt": "feminine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor02-sad",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -1963,13 +2834,39 @@
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.383217+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 519.0,
         "f2_median": 1673.7,
         "f3_median": 2699.9,
-        "num_voiced_frames": 142
+        "f4_median": 3960.6,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1135.1,
+        "num_voiced_frames": 142,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 617.3,
+            "f2_median": 1827.7,
+            "f3_median": 2854.1
+          }
+        },
+        "vtl_cm": 15.42,
+        "whole_recording": {
+          "f1_median": 519.0,
+          "f2_median": 1673.7,
+          "f3_median": 2699.9,
+          "f4_median": 3960.6,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1135.1,
+          "num_voiced_frames": 142,
+          "vtl_cm": 15.42
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 14.9
@@ -1981,28 +2878,31 @@
         "min": 195.6,
         "percentage_voiced": 0.378,
         "range": 124.6,
-        "std_dev": 30.9
+        "std_dev": 30.9,
+        "std_dev_semitones": 2.17
       },
+      "spectral_tilt": 4.02,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_02",
-    "summary": "Your pitch (215 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (215 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 4.0 dB, which also reads in the feminine range.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "validated_emotion",
     "classifications": {
-      "f1": "feminine",
-      "f2": "androgynous",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "ravdess",
     "entry_id": "ravdess-actor02-angry-high",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "ravdess_speech",
       "bucket": "validated_emotion",
@@ -2027,13 +2927,39 @@
         "duration_seconds": 3.9,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.442064+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 603.7,
         "f2_median": 1591.8,
         "f3_median": 2960.2,
-        "num_voiced_frames": 129
+        "f4_median": 3932.3,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1135.4,
+        "num_voiced_frames": 129,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 746.9,
+            "f2_median": 1760.3,
+            "f3_median": 2857.6
+          }
+        },
+        "vtl_cm": 15.41,
+        "whole_recording": {
+          "f1_median": 603.7,
+          "f2_median": 1591.8,
+          "f3_median": 2960.2,
+          "f4_median": 3932.3,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1135.4,
+          "num_voiced_frames": 129,
+          "vtl_cm": 15.41
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.0
@@ -2045,28 +2971,31 @@
         "min": 163.1,
         "percentage_voiced": 0.337,
         "range": 301.9,
-        "std_dev": 82.6
+        "std_dev": 82.6,
+        "std_dev_semitones": 4.71
       },
+      "spectral_tilt": -0.42,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "actor_02",
-    "summary": "Your pitch (352 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (352 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -0.4 dB, which still reads on the lower side.\n\nNote: Only 34% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-bea-neutral-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_bea_neutral",
       "bucket": "secondary_emotion",
@@ -2092,13 +3021,39 @@
         "duration_seconds": 4.15,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.455835+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 578.0,
         "f2_median": 1563.7,
         "f3_median": 2874.2,
-        "num_voiced_frames": 160
+        "f4_median": 3927.3,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1135.8,
+        "num_voiced_frames": 160,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 705.1,
+            "f2_median": 1560.1,
+            "f3_median": 2640.4
+          }
+        },
+        "vtl_cm": 15.41,
+        "whole_recording": {
+          "f1_median": 578.0,
+          "f2_median": 1563.7,
+          "f3_median": 2874.2,
+          "f4_median": 3927.3,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1135.8,
+          "num_voiced_frames": 160,
+          "vtl_cm": 15.41
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.7
@@ -2110,28 +3065,31 @@
         "min": 131.9,
         "percentage_voiced": 0.393,
         "range": 213.3,
-        "std_dev": 44.0
+        "std_dev": 44.0,
+        "std_dev_semitones": 3.64
       },
+      "spectral_tilt": -2.19,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bea",
-    "summary": "Your pitch (188 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Only 39% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (188 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -2.2 dB, which still reads on the lower side.\n\nNote: Only 39% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-bea-amused-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_bea_amused",
       "bucket": "secondary_emotion",
@@ -2156,13 +3114,39 @@
         "duration_seconds": 4.38,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.470422+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 596.7,
         "f2_median": 1640.9,
         "f3_median": 3005.8,
-        "num_voiced_frames": 243
+        "f4_median": 3952.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1143.3,
+        "num_voiced_frames": 243,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 658.8,
+            "f2_median": 1674.8,
+            "f3_median": 2855.6
+          }
+        },
+        "vtl_cm": 15.31,
+        "whole_recording": {
+          "f1_median": 596.7,
+          "f2_median": 1640.9,
+          "f3_median": 3005.8,
+          "f4_median": 3952.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1143.3,
+          "num_voiced_frames": 243,
+          "vtl_cm": 15.31
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.1
@@ -2174,28 +3158,31 @@
         "min": 173.9,
         "percentage_voiced": 0.564,
         "range": 397.7,
-        "std_dev": 59.3
+        "std_dev": 59.3,
+        "std_dev_semitones": 3.21
       },
+      "spectral_tilt": -5.6,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bea",
-    "summary": "Your pitch (291 Hz) is in the feminine range, but your resonance is still reading androgynous. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (291 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -5.6 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 17 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "feminine",
-      "f2": "feminine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-bea-anger-0011",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_bea_anger",
       "bucket": "secondary_emotion",
@@ -2220,13 +3207,39 @@
         "duration_seconds": 4.53,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.488034+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 689.2,
         "f2_median": 1771.8,
         "f3_median": 2685.0,
-        "num_voiced_frames": 241
+        "f4_median": 3563.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 953.7,
+        "num_voiced_frames": 241,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 913.6,
+            "f2_median": 1732.6,
+            "f3_median": 2566.5
+          }
+        },
+        "vtl_cm": 18.35,
+        "whole_recording": {
+          "f1_median": 689.2,
+          "f2_median": 1771.8,
+          "f3_median": 2685.0,
+          "f4_median": 3563.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 953.7,
+          "num_voiced_frames": 241,
+          "vtl_cm": 18.35
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.5
@@ -2238,28 +3251,31 @@
         "min": 174.4,
         "percentage_voiced": 0.542,
         "range": 241.5,
-        "std_dev": 51.0
+        "std_dev": 51.0,
+        "std_dev_semitones": 3.13
       },
+      "spectral_tilt": -8.13,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "bea",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (251 Hz) is in the feminine range, but your resonance spacing is still reading masculine. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -8.1 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 12 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-jenie-neutral-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_jenie_neutral",
       "bucket": "secondary_emotion",
@@ -2285,13 +3301,39 @@
         "duration_seconds": 5.13,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.562107+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 553.7,
         "f2_median": 1718.9,
         "f3_median": 3023.4,
-        "num_voiced_frames": 191
+        "f4_median": 4074.8,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1186.8,
+        "num_voiced_frames": 191,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 648.3,
+            "f2_median": 1586.6,
+            "f3_median": 2670.4
+          }
+        },
+        "vtl_cm": 14.75,
+        "whole_recording": {
+          "f1_median": 553.7,
+          "f2_median": 1718.9,
+          "f3_median": 3023.4,
+          "f4_median": 4074.8,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1186.8,
+          "num_voiced_frames": 191,
+          "vtl_cm": 14.75
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 14.1
@@ -2303,28 +3345,31 @@
         "min": 79.3,
         "percentage_voiced": 0.377,
         "range": 207.4,
-        "std_dev": 42.3
+        "std_dev": 42.3,
+        "std_dev_semitones": 4.94
       },
+      "spectral_tilt": -0.89,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "jenie",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is -0.9 dB, which still reads on the lower side.\n\nNote: Only 38% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-jenie-amused-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_jenie_amused",
       "bucket": "secondary_emotion",
@@ -2349,13 +3394,39 @@
         "duration_seconds": 4.2,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.622597+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 532.2,
         "f2_median": 1809.1,
         "f3_median": 2839.5,
-        "num_voiced_frames": 251
+        "f4_median": 3982.6,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1138.2,
+        "num_voiced_frames": 251,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 564.3,
+            "f2_median": 1790.0,
+            "f3_median": 2737.9
+          }
+        },
+        "vtl_cm": 15.38,
+        "whole_recording": {
+          "f1_median": 532.2,
+          "f2_median": 1809.1,
+          "f3_median": 2839.5,
+          "f4_median": 3982.6,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1138.2,
+          "num_voiced_frames": 251,
+          "vtl_cm": 15.38
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 14.2
@@ -2367,28 +3438,31 @@
         "min": 115.3,
         "percentage_voiced": 0.608,
         "range": 464.5,
-        "std_dev": 61.7
+        "std_dev": 61.7,
+        "std_dev_semitones": 3.43
       },
+      "spectral_tilt": 4.68,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "jenie",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (306 Hz) is in the feminine range, but your resonance spacing is still reading androgynous. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 4.7 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 13 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "feminine",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "feminine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-jenie-anger-0011",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_jenie_anger",
       "bucket": "secondary_emotion",
@@ -2413,13 +3487,39 @@
         "duration_seconds": 5.56,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.702996+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 703.7,
         "f2_median": 1839.1,
         "f3_median": 2831.7,
-        "num_voiced_frames": 315
+        "f4_median": 3793.6,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1026.2,
+        "num_voiced_frames": 315,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 879.1,
+            "f2_median": 1714.8,
+            "f3_median": 2657.3
+          }
+        },
+        "vtl_cm": 17.05,
+        "whole_recording": {
+          "f1_median": 703.7,
+          "f2_median": 1839.1,
+          "f3_median": 2831.7,
+          "f4_median": 3793.6,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1026.2,
+          "num_voiced_frames": 315,
+          "vtl_cm": 17.05
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 13.1
@@ -2431,28 +3531,31 @@
         "min": 217.3,
         "percentage_voiced": 0.575,
         "range": 379.9,
-        "std_dev": 55.2
+        "std_dev": 55.2,
+        "std_dev_semitones": 2.88
       },
+      "spectral_tilt": -0.29,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "jenie",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (338 Hz) is in the feminine range, but your resonance spacing is still reading masculine. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is -0.3 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 13 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "emov_db",
     "entry_id": "emov-sam-neutral-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_sam_neutral",
       "bucket": "secondary_emotion",
@@ -2478,13 +3581,39 @@
         "duration_seconds": 5.38,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.781016+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 455.6,
-        "f2_median": 1540.7,
-        "f3_median": 2733.0,
-        "num_voiced_frames": 174
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 451.7,
+        "f2_median": 1484.0,
+        "f3_median": 2593.5,
+        "f4_median": 3336.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 976.4,
+        "num_voiced_frames": 174,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 469.0,
+            "f2_median": 1423.4,
+            "f3_median": 2356.4
+          }
+        },
+        "vtl_cm": 17.92,
+        "whole_recording": {
+          "f1_median": 451.7,
+          "f2_median": 1484.0,
+          "f3_median": 2593.5,
+          "f4_median": 3336.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 976.4,
+          "num_voiced_frames": 174,
+          "vtl_cm": 17.92
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.0
@@ -2496,28 +3625,31 @@
         "min": 89.1,
         "percentage_voiced": 0.328,
         "range": 444.9,
-        "std_dev": 68.0
+        "std_dev": 68.0,
+        "std_dev_semitones": 4.8
       },
+      "spectral_tilt": 1.52,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "sam",
-    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 1.5 dB, sitting in the androgynous range.\n\nNote: Only 33% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
-      "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "formant_dispersion": "masculine",
+      "pitch": "androgynous",
+      "spectral_tilt": "feminine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-sam-amused-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_sam_amused",
       "bucket": "secondary_emotion",
@@ -2542,13 +3674,39 @@
         "duration_seconds": 6.11,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.869624+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 445.9,
-        "f2_median": 1608.3,
-        "f3_median": 2709.5,
-        "num_voiced_frames": 218
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 441.2,
+        "f2_median": 1571.3,
+        "f3_median": 2634.6,
+        "f4_median": 3339.9,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 975.9,
+        "num_voiced_frames": 218,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 455.5,
+            "f2_median": 1671.5,
+            "f3_median": 2589.6
+          }
+        },
+        "vtl_cm": 17.93,
+        "whole_recording": {
+          "f1_median": 441.2,
+          "f2_median": 1571.3,
+          "f3_median": 2634.6,
+          "f4_median": 3339.9,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 975.9,
+          "num_voiced_frames": 218,
+          "vtl_cm": 17.93
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.7
@@ -2560,28 +3718,31 @@
         "min": 102.9,
         "percentage_voiced": 0.361,
         "range": 489.3,
-        "std_dev": 95.4
+        "std_dev": 95.4,
+        "std_dev_semitones": 6.26
       },
+      "spectral_tilt": 4.8,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "sam",
-    "summary": "Your pitch (153 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 36% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (153 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 4.8 dB, which also reads in the feminine range.\n\nNote: Only 36% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 13 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "androgynous",
-      "pitch_variability": "androgynous"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "emov_db",
     "entry_id": "emov-sam-anger-0011",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_sam_anger",
       "bucket": "secondary_emotion",
@@ -2606,13 +3767,39 @@
         "duration_seconds": 4.31,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.931384+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 568.4,
-        "f2_median": 1672.6,
-        "f3_median": 2831.2,
-        "num_voiced_frames": 265
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 534.3,
+        "f2_median": 1643.3,
+        "f3_median": 2661.9,
+        "f4_median": 3565.6,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1011.2,
+        "num_voiced_frames": 265,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 538.3,
+            "f2_median": 1453.7,
+            "f3_median": 2362.4
+          }
+        },
+        "vtl_cm": 17.31,
+        "whole_recording": {
+          "f1_median": 534.3,
+          "f2_median": 1643.3,
+          "f3_median": 2661.9,
+          "f4_median": 3565.6,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1011.2,
+          "num_voiced_frames": 265,
+          "vtl_cm": 17.31
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.5
@@ -2624,28 +3811,31 @@
         "min": 99.7,
         "percentage_voiced": 0.625,
         "range": 127.1,
-        "std_dev": 29.6
+        "std_dev": 29.6,
+        "std_dev_semitones": 3.16
       },
+      "spectral_tilt": 1.48,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "sam",
-    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (177 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 1.5 dB, sitting in the androgynous range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "androgynous"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "emov_db",
     "entry_id": "emov-josh-neutral-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_josh_neutral",
       "bucket": "secondary_emotion",
@@ -2671,13 +3861,39 @@
         "duration_seconds": 3.66,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:27.983921+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 530.2,
-        "f2_median": 1463.0,
-        "f3_median": 2478.3,
-        "num_voiced_frames": 134
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 492.0,
+        "f2_median": 1402.6,
+        "f3_median": 2356.9,
+        "f4_median": 3322.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 944.5,
+        "num_voiced_frames": 134,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 506.9,
+            "f2_median": 1394.6,
+            "f3_median": 2304.9
+          }
+        },
+        "vtl_cm": 18.53,
+        "whole_recording": {
+          "f1_median": 492.0,
+          "f2_median": 1402.6,
+          "f3_median": 2356.9,
+          "f4_median": 3322.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 944.5,
+          "num_voiced_frames": 134,
+          "vtl_cm": 18.53
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.7
@@ -2689,28 +3905,31 @@
         "min": 91.6,
         "percentage_voiced": 0.374,
         "range": 103.7,
-        "std_dev": 30.5
+        "std_dev": 30.5,
+        "std_dev_semitones": 3.89
       },
+      "spectral_tilt": 2.28,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "josh",
-    "summary": "Your pitch (118 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 37% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (118 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 2.3 dB, sitting in the androgynous range.\n\nNote: Only 37% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "emov_db",
     "entry_id": "emov-josh-amused-0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_josh_amused",
       "bucket": "secondary_emotion",
@@ -2735,13 +3954,39 @@
         "duration_seconds": 4.72,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.051584+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 513.7,
-        "f2_median": 1578.3,
-        "f3_median": 2540.6,
-        "num_voiced_frames": 138
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 451.2,
+        "f2_median": 1442.6,
+        "f3_median": 2352.0,
+        "f4_median": 3189.2,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 912.3,
+        "num_voiced_frames": 138,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 474.8,
+            "f2_median": 1433.6,
+            "f3_median": 2290.4
+          }
+        },
+        "vtl_cm": 19.18,
+        "whole_recording": {
+          "f1_median": 451.2,
+          "f2_median": 1442.6,
+          "f3_median": 2352.0,
+          "f4_median": 3189.2,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 912.3,
+          "num_voiced_frames": 138,
+          "vtl_cm": 19.18
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.0
@@ -2753,28 +3998,31 @@
         "min": 87.7,
         "percentage_voiced": 0.297,
         "range": 436.0,
-        "std_dev": 51.0
+        "std_dev": 51.0,
+        "std_dev_semitones": 3.99
       },
+      "spectral_tilt": 3.9,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "josh",
-    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (115 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 3.9 dB, sitting in the androgynous range.\n\nNote: Only 30% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "secondary_emotion",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "androgynous"
+      "spectral_tilt": "masculine"
     },
     "dataset": "emov_db",
     "entry_id": "emov-josh-neutral-0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "emov_josh_neutral",
       "bucket": "secondary_emotion",
@@ -2799,13 +4047,39 @@
         "duration_seconds": 3.04,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.095666+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 527.0,
-        "f2_median": 1739.7,
-        "f3_median": 2480.8,
-        "num_voiced_frames": 163
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 458.5,
+        "f2_median": 1527.6,
+        "f3_median": 2404.3,
+        "f4_median": 3321.2,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 946.5,
+        "num_voiced_frames": 163,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 537.5,
+            "f2_median": 1563.6,
+            "f3_median": 2350.5
+          }
+        },
+        "vtl_cm": 18.49,
+        "whole_recording": {
+          "f1_median": 458.5,
+          "f2_median": 1527.6,
+          "f3_median": 2404.3,
+          "f4_median": 3321.2,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 946.5,
+          "num_voiced_frames": 163,
+          "vtl_cm": 18.49
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.8
@@ -2817,28 +4091,31 @@
         "min": 82.3,
         "percentage_voiced": 0.549,
         "range": 101.2,
-        "std_dev": 27.0
+        "std_dev": 27.0,
+        "std_dev_semitones": 3.73
       },
+      "spectral_tilt": 0.37,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "josh",
-    "summary": "Your pitch (114 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (114 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 0.4 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-4dd341",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -2863,13 +4140,39 @@
         "duration_seconds": 4.45,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.102346+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 375.4,
-        "f2_median": 1471.4,
-        "f3_median": 2448.5,
-        "num_voiced_frames": 257
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 375.9,
+        "f2_median": 1368.9,
+        "f3_median": 2342.8,
+        "f4_median": 3461.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1023.1,
+        "num_voiced_frames": 257,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 462.3,
+            "f2_median": 1393.0,
+            "f3_median": 2258.5
+          }
+        },
+        "vtl_cm": 17.1,
+        "whole_recording": {
+          "f1_median": 375.9,
+          "f2_median": 1368.9,
+          "f3_median": 2342.8,
+          "f4_median": 3461.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1023.1,
+          "num_voiced_frames": 257,
+          "vtl_cm": 17.1
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.3
@@ -2881,28 +4184,31 @@
         "min": 89.1,
         "percentage_voiced": 0.588,
         "range": 508.3,
-        "std_dev": 73.7
+        "std_dev": 73.7,
+        "std_dev_semitones": 5.47
       },
+      "spectral_tilt": 4.32,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (124 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (124 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 4.3 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 17 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-26e059",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -2927,13 +4233,39 @@
         "duration_seconds": 2.75,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.106460+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 414.5,
-        "f2_median": 1524.3,
-        "f3_median": 2420.7,
-        "num_voiced_frames": 114
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 400.7,
+        "f2_median": 1477.3,
+        "f3_median": 2299.2,
+        "f4_median": 3520.7,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1018.2,
+        "num_voiced_frames": 114,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 497.6,
+            "f2_median": 1488.0,
+            "f3_median": 2218.9
+          }
+        },
+        "vtl_cm": 17.19,
+        "whole_recording": {
+          "f1_median": 400.7,
+          "f2_median": 1477.3,
+          "f3_median": 2299.2,
+          "f4_median": 3520.7,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1018.2,
+          "num_voiced_frames": 114,
+          "vtl_cm": 17.19
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 8.8
@@ -2945,28 +4277,31 @@
         "min": 85.5,
         "percentage_voiced": 0.427,
         "range": 494.6,
-        "std_dev": 65.2
+        "std_dev": 65.2,
+        "std_dev_semitones": 5.13
       },
+      "spectral_tilt": 3.71,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 43% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 3.7 dB, sitting in the androgynous range.\n\nNote: Only 43% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 8 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "androgynous"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-d3d6f7",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -2991,13 +4326,39 @@
         "duration_seconds": 2.71,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.110713+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 337.9,
-        "f2_median": 1630.1,
-        "f3_median": 2504.7,
-        "num_voiced_frames": 173
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 334.5,
+        "f2_median": 1572.3,
+        "f3_median": 2360.6,
+        "f4_median": 3421.1,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1004.8,
+        "num_voiced_frames": 173,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 355.6,
+            "f2_median": 1535.8,
+            "f3_median": 2331.1
+          }
+        },
+        "vtl_cm": 17.42,
+        "whole_recording": {
+          "f1_median": 334.5,
+          "f2_median": 1572.3,
+          "f3_median": 2360.6,
+          "f4_median": 3421.1,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1004.8,
+          "num_voiced_frames": 173,
+          "vtl_cm": 17.42
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 11.7
@@ -3009,28 +4370,31 @@
         "min": 76.1,
         "percentage_voiced": 0.655,
         "range": 404.8,
-        "std_dev": 46.6
+        "std_dev": 46.6,
+        "std_dev_semitones": 4.53
       },
+      "spectral_tilt": 2.64,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (120 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 2.6 dB, sitting in the androgynous range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-805dcc",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -3055,13 +4419,39 @@
         "duration_seconds": 1.29,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.112708+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 465.3,
-        "f2_median": 1344.4,
-        "f3_median": 2550.3,
-        "num_voiced_frames": 77
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 424.2,
+        "f2_median": 1296.2,
+        "f3_median": 2422.0,
+        "f4_median": 3505.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1036.9,
+        "num_voiced_frames": 77,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 601.8,
+            "f2_median": 1118.0,
+            "f3_median": 2447.0
+          }
+        },
+        "vtl_cm": 16.88,
+        "whole_recording": {
+          "f1_median": 424.2,
+          "f2_median": 1296.2,
+          "f3_median": 2422.0,
+          "f4_median": 3505.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1036.9,
+          "num_voiced_frames": 77,
+          "vtl_cm": 16.88
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 9.8
@@ -3073,28 +4463,31 @@
         "min": 94.8,
         "percentage_voiced": 0.631,
         "range": 49.7,
-        "std_dev": 14.1
+        "std_dev": 14.1,
+        "std_dev_semitones": 2.08
       },
+      "spectral_tilt": 0.63,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (117 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 0.6 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 3 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-6583be",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -3119,13 +4512,39 @@
         "duration_seconds": 2.92,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.117874+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 341.9,
-        "f2_median": 1588.3,
-        "f3_median": 2445.7,
-        "num_voiced_frames": 161
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 358.0,
+        "f2_median": 1547.9,
+        "f3_median": 2402.2,
+        "f4_median": 3705.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1089.6,
+        "num_voiced_frames": 161,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 398.8,
+            "f2_median": 1666.0,
+            "f3_median": 2197.8
+          }
+        },
+        "vtl_cm": 16.06,
+        "whole_recording": {
+          "f1_median": 358.0,
+          "f2_median": 1547.9,
+          "f3_median": 2402.2,
+          "f4_median": 3705.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1089.6,
+          "num_voiced_frames": 161,
+          "vtl_cm": 16.06
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.4
@@ -3137,28 +4556,31 @@
         "min": 85.4,
         "percentage_voiced": 0.567,
         "range": 495.4,
-        "std_dev": 106.1
+        "std_dev": 106.1,
+        "std_dev_semitones": 7.41
       },
+      "spectral_tilt": -2.06,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (129 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -2.1 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "language_robustness",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "thorsten_voice",
     "entry_id": "thorsten-ce775b",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "archive_key": "thorsten_2021_02",
       "bucket": "language_robustness",
@@ -3183,13 +4605,39 @@
         "duration_seconds": 3.82,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:28.123483+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 347.4,
-        "f2_median": 1704.0,
-        "f3_median": 2636.6,
-        "num_voiced_frames": 195
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 339.3,
+        "f2_median": 1550.6,
+        "f3_median": 2395.2,
+        "f4_median": 3507.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1034.9,
+        "num_voiced_frames": 195,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 457.7,
+            "f2_median": 1583.9,
+            "f3_median": 2523.4
+          }
+        },
+        "vtl_cm": 16.91,
+        "whole_recording": {
+          "f1_median": 339.3,
+          "f2_median": 1550.6,
+          "f3_median": 2395.2,
+          "f4_median": 3507.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1034.9,
+          "num_voiced_frames": 195,
+          "vtl_cm": 16.91
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.7
@@ -3201,28 +4649,31 @@
         "min": 87.8,
         "percentage_voiced": 0.52,
         "range": 500.8,
-        "std_dev": 84.8
+        "std_dev": 84.8,
+        "std_dev_semitones": 6.2
       },
+      "spectral_tilt": 4.23,
       "timestamp": "<timestamp>"
     },
     "source_kind": "public",
     "speaker_id": "thorsten_mueller",
-    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is 4.2 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 15 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-mp3-cmu-slt-a0001",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-slt-a0001",
       "control_id": "control-mp3-cmu-slt-a0001",
@@ -3235,13 +4686,39 @@
         "duration_seconds": 3.38,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.053642+00:00",
         "sample_rate": 44100
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 596.0,
         "f2_median": 1754.7,
         "f3_median": 3107.1,
-        "num_voiced_frames": 209
+        "f4_median": 4162.0,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1205.0,
+        "num_voiced_frames": 209,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 611.7,
+            "f2_median": 1614.3,
+            "f3_median": 2612.0
+          }
+        },
+        "vtl_cm": 14.52,
+        "whole_recording": {
+          "f1_median": 596.0,
+          "f2_median": 1754.7,
+          "f3_median": 3107.1,
+          "f4_median": 4162.0,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1205.0,
+          "num_voiced_frames": 209,
+          "vtl_cm": 14.52
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 16.1
@@ -3253,28 +4730,31 @@
         "min": 153.3,
         "percentage_voiced": 0.631,
         "range": 153.9,
-        "std_dev": 24.5
+        "std_dev": 24.5,
+        "std_dev_semitones": 2.06
       },
+      "spectral_tilt": 4.43,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-slt-a0001",
-    "summary": "Both your pitch and resonance are reading in the feminine range \u2014 great progress!\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Both your pitch and resonance spacing are reading in the feminine range \u2014 great progress!\n\nSpectral tilt (H1-H2) is 4.4 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 3 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-stereo-cmu-bdl-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-bdl-a0010",
       "control_id": "control-stereo-cmu-bdl-a0010",
@@ -3286,14 +4766,40 @@
       "audio_info": {
         "duration_seconds": 3.33,
         "file_path": "<audio-path>",
-        "num_channels": 2,
+        "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.067058+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 461.2,
-        "f2_median": 1796.6,
-        "f3_median": 2810.7,
-        "num_voiced_frames": 228
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 438.4,
+        "f2_median": 1556.9,
+        "f3_median": 2682.7,
+        "f4_median": 3384.0,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 996.3,
+        "num_voiced_frames": 228,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 456.6,
+            "f2_median": 1336.0,
+            "f3_median": 2701.1
+          }
+        },
+        "vtl_cm": 17.56,
+        "whole_recording": {
+          "f1_median": 438.4,
+          "f2_median": 1556.9,
+          "f3_median": 2682.7,
+          "f4_median": 3384.0,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 996.3,
+          "num_voiced_frames": 228,
+          "vtl_cm": 17.56
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 12.0
@@ -3305,28 +4811,31 @@
         "min": 89.2,
         "percentage_voiced": 0.702,
         "range": 467.0,
-        "std_dev": 45.9
+        "std_dev": 45.9,
+        "std_dev_semitones": 3.64
       },
+      "spectral_tilt": -1.39,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-bdl-a0010",
-    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (122 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -1.4 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 12 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "androgynous",
+      "formant_dispersion": "masculine",
       "pitch": "feminine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-low-sr-cmu-clb-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-clb-a0010",
       "control_id": "control-low-sr-cmu-clb-a0010",
@@ -3339,13 +4848,39 @@
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.082200+00:00",
         "sample_rate": 8000
       },
       "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
         "f1_median": 302.9,
         "f2_median": 1072.8,
         "f3_median": 2146.1,
-        "num_voiced_frames": 274
+        "f4_median": 3093.8,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 944.6,
+        "num_voiced_frames": 274,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 463.2,
+            "f2_median": 1098.8,
+            "f3_median": 1476.6
+          }
+        },
+        "vtl_cm": 18.53,
+        "whole_recording": {
+          "f1_median": 302.9,
+          "f2_median": 1072.8,
+          "f3_median": 2146.1,
+          "f4_median": 3093.8,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 944.6,
+          "num_voiced_frames": 274,
+          "vtl_cm": 18.53
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 23.2
@@ -3357,28 +4892,31 @@
         "min": 82.1,
         "percentage_voiced": 0.751,
         "range": 149.7,
-        "std_dev": 23.1
+        "std_dev": 23.1,
+        "std_dev_semitones": 2.44
       },
+      "spectral_tilt": 17.49,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-clb-a0010",
-    "summary": "Your pitch (186 Hz) is in the feminine range, but your resonance is still reading masculine. Resonance work (vocal tract shaping) is your next focus area.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (186 Hz) is in the feminine range, but your resonance spacing is still reading masculine. Resonance shaping is your next focus area.\n\nSpectral tilt (H1-H2) is 17.5 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 5 vowel segments across 2 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "masculine",
-      "f2": "feminine",
-      "f3": "androgynous",
-      "hnr": "masculine",
+      "formant_dispersion": "androgynous",
       "pitch": "masculine",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-noise-cmu-rms-a0010",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-rms-a0010",
       "control_id": "control-noise-cmu-rms-a0010",
@@ -3391,13 +4929,39 @@
         "duration_seconds": 3.22,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.106992+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 449.5,
-        "f2_median": 1791.5,
-        "f3_median": 2700.3,
-        "num_voiced_frames": 220
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 421.2,
+        "f2_median": 1590.4,
+        "f3_median": 2525.5,
+        "f4_median": 3763.5,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1096.2,
+        "num_voiced_frames": 220,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 460.9,
+            "f2_median": 1672.0,
+            "f3_median": 2327.3
+          }
+        },
+        "vtl_cm": 15.96,
+        "whole_recording": {
+          "f1_median": 421.2,
+          "f2_median": 1590.4,
+          "f3_median": 2525.5,
+          "f4_median": 3763.5,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1096.2,
+          "num_voiced_frames": 220,
+          "vtl_cm": 15.96
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.4
@@ -3409,28 +4973,31 @@
         "min": 75.2,
         "percentage_voiced": 0.701,
         "range": 504.1,
-        "std_dev": 47.9
+        "std_dev": 47.9,
+        "std_dev_semitones": 3.91
       },
+      "spectral_tilt": -1.75,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-rms-a0010",
-    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (99 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -1.8 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "masculine",
-      "f2": "androgynous",
-      "f3": "masculine",
-      "hnr": "masculine",
+      "formant_dispersion": "masculine",
       "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-clipped-ravdess-actor01-neutral",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "ravdess-actor01-neutral",
       "control_id": "control-clipped-ravdess-actor01-neutral",
@@ -3443,13 +5010,39 @@
         "duration_seconds": 3.3,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.112422+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 466.4,
-        "f2_median": 1541.1,
-        "f3_median": 2515.4,
-        "num_voiced_frames": 101
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 425.5,
+        "f2_median": 1517.2,
+        "f3_median": 2469.1,
+        "f4_median": 3389.2,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 984.3,
+        "num_voiced_frames": 101,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 508.5,
+            "f2_median": 1438.3,
+            "f3_median": 2445.6
+          }
+        },
+        "vtl_cm": 17.78,
+        "whole_recording": {
+          "f1_median": 425.5,
+          "f2_median": 1517.2,
+          "f3_median": 2469.1,
+          "f4_median": 3389.2,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 984.3,
+          "num_voiced_frames": 101,
+          "vtl_cm": 17.78
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 7.6
@@ -3461,32 +5054,35 @@
         "min": 80.5,
         "percentage_voiced": 0.313,
         "range": 77.0,
-        "std_dev": 17.7
+        "std_dev": 17.7,
+        "std_dev_semitones": 2.69
       },
+      "spectral_tilt": -0.51,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "ravdess-actor01-neutral",
-    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (109 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nSpectral tilt (H1-H2) is -0.5 dB, which still reads on the lower side.\n\nNote: Only 31% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 6 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "androgynous",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "androgynous",
-      "pitch_variability": "masculine"
+      "spectral_tilt": "feminine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-short-cmu-slt-a0030",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-slt-a0030",
       "control_id": "control-short-cmu-slt-a0030",
-      "description": "Short-but-valid clip trimmed to 1.5 seconds.",
+      "description": "Short-but-valid clip trimmed to up to 1.5 seconds.",
       "format": "wav",
       "output_name": "control-short-cmu-slt-a0030.wav"
     },
@@ -3495,13 +5091,39 @@
         "duration_seconds": 1.48,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.114790+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 551.2,
-        "f2_median": 1993.0,
-        "f3_median": 3068.1,
-        "num_voiced_frames": 84
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 540.4,
+        "f2_median": 1954.4,
+        "f3_median": 3068.7,
+        "f4_median": 4273.0,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1231.2,
+        "num_voiced_frames": 84,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 768.3,
+            "f2_median": 2335.0,
+            "f3_median": 3141.9
+          }
+        },
+        "vtl_cm": 14.21,
+        "whole_recording": {
+          "f1_median": 540.4,
+          "f2_median": 1954.4,
+          "f3_median": 3068.7,
+          "f4_median": 4273.0,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1231.2,
+          "num_voiced_frames": 84,
+          "vtl_cm": 14.21
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 19.3
@@ -3513,28 +5135,31 @@
         "min": 160.3,
         "percentage_voiced": 0.6,
         "range": 68.2,
-        "std_dev": 13.2
+        "std_dev": 13.2,
+        "std_dev_semitones": 1.2
       },
+      "spectral_tilt": 5.49,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-slt-a0030",
-    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (180 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 5.5 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 3 vowel segments across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "feminine",
-      "f2": "feminine",
-      "f3": "feminine",
-      "hnr": "masculine",
+      "formant_dispersion": "feminine",
       "pitch": "androgynous",
-      "pitch_variability": "feminine"
+      "spectral_tilt": "masculine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-boundary-cmu-bdl-a0001-165hz",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-bdl-a0001",
       "control_id": "control-boundary-cmu-bdl-a0001-165hz",
@@ -3547,13 +5172,39 @@
         "duration_seconds": 3.23,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.202749+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 640.4,
-        "f2_median": 1906.7,
-        "f3_median": 3595.2,
-        "num_voiced_frames": 190
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 643.6,
+        "f2_median": 1875.6,
+        "f3_median": 3512.0,
+        "f4_median": 4471.6,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1312.0,
+        "num_voiced_frames": 190,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 703.3,
+            "f2_median": 1949.7,
+            "f3_median": 3119.7
+          }
+        },
+        "vtl_cm": 13.34,
+        "whole_recording": {
+          "f1_median": 643.6,
+          "f2_median": 1875.6,
+          "f3_median": 3512.0,
+          "f4_median": 4471.6,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1312.0,
+          "num_voiced_frames": 190,
+          "vtl_cm": 13.34
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 10.2
@@ -3565,28 +5216,31 @@
         "min": 86.8,
         "percentage_voiced": 0.603,
         "range": 439.5,
-        "std_dev": 47.4
+        "std_dev": 47.4,
+        "std_dev_semitones": 3.95
       },
+      "spectral_tilt": 0.76,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-bdl-a0001",
-    "summary": "Your pitch (176 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (176 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 0.8 dB, which still reads on the lower side.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 9 vowel segments across 4 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   },
   {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
     "analysis_path": "<normalized>",
     "bucket": "edge_controls",
     "classifications": {
-      "f1": "masculine",
-      "f2": "masculine",
-      "f3": "masculine",
-      "hnr": "masculine",
-      "pitch": "masculine",
-      "pitch_variability": "masculine"
+      "formant_dispersion": "masculine",
+      "pitch": "androgynous",
+      "spectral_tilt": "feminine"
     },
     "dataset": "derived_controls",
     "entry_id": "control-boundary-cmu-slt-a0001-170hz",
-    "insight_count": 6,
+    "insight_count": 7,
     "metadata": {
       "base_entry_id": "cmu-slt-a0001",
       "control_id": "control-boundary-cmu-slt-a0001-170hz",
@@ -3599,13 +5253,39 @@
         "duration_seconds": 3.37,
         "file_path": "<audio-path>",
         "num_channels": 1,
+        "recording_date": "2026-03-30T23:10:34.286955+00:00",
         "sample_rate": 44100
       },
       "formants": {
-        "f1_median": 475.2,
-        "f2_median": 1479.8,
-        "f3_median": 2650.1,
-        "num_voiced_frames": 202
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 460.5,
+        "f2_median": 1394.3,
+        "f3_median": 2532.7,
+        "f4_median": 3446.3,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1009.6,
+        "num_voiced_frames": 202,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 483.8,
+            "f2_median": 1248.0,
+            "f3_median": 2195.3
+          }
+        },
+        "vtl_cm": 17.33,
+        "whole_recording": {
+          "f1_median": 460.5,
+          "f2_median": 1394.3,
+          "f3_median": 2532.7,
+          "f4_median": 3446.3,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1009.6,
+          "num_voiced_frames": 202,
+          "vtl_cm": 17.33
+        }
       },
       "harmonicity": {
         "mean_hnr_db": 15.9
@@ -3617,12 +5297,14 @@
         "min": 123.7,
         "percentage_voiced": 0.614,
         "range": 126.9,
-        "std_dev": 20.9
+        "std_dev": 20.9,
+        "std_dev_semitones": 2.13
       },
+      "spectral_tilt": 4.8,
       "timestamp": "<timestamp>"
     },
     "source_kind": "derived",
     "speaker_id": "cmu-slt-a0001",
-    "summary": "Your pitch (154 Hz) is currently in the masculine range. Pitch and resonance work together, so building both gradually is key.\n\nNote: Formant (resonance) values are averaged across the whole recording and depend on which vowels were spoken. They provide a rough directional indicator \u2014 for more precise resonance measurement, try recording a sustained \"ahhh\" or \"eee\" sound."
+    "summary": "Your pitch (154 Hz) is in the androgynous range. You're making progress \u2014 keep working on consistent pitch elevation.\n\nSpectral tilt (H1-H2) is 4.8 dB, which also reads in the feminine range.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 11 vowel segments across 5 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them."
   }
 ]

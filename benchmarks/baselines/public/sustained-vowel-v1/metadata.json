@@ -8,12 +8,12 @@
     "python_version": "3.14.2"
   },
   "git": {
-    "branch": "ship/all-open-issues",
-    "dirty": true,
-    "sha": "1beeed7739ac5a1c16b848bd04664bf6be1ff46a",
-    "short_sha": "1beeed7"
+    "branch": "feat/science-benchmarks-docs",
+    "dirty": false,
+    "sha": "350c5152dc14def0c0c088862ecb37743e3bdb42",
+    "short_sha": "350c515"
   },
   "subset": "all",
   "suite": "sustained-vowel",
-  "timestamp": "2026-04-01T07:44:29.221530+00:00"
+  "timestamp": "2026-04-05T09:47:30.758425+00:00"
 }

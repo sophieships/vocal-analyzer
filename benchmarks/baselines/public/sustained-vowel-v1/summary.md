@@ -1,10 +1,10 @@
 # Benchmark Run
 
-- Timestamp: 2026-04-01T07:44:29.221530+00:00
+- Timestamp: 2026-04-05T09:47:30.758425+00:00
 - Suite: sustained-vowel
-- Git SHA: 1beeed7739ac5a1c16b848bd04664bf6be1ff46a
-- Branch: ship/all-open-issues
-- Dirty worktree: True
+- Git SHA: 350c5152dc14def0c0c088862ecb37743e3bdb42
+- Branch: feat/science-benchmarks-docs
+- Dirty worktree: False
 - Machine: mac.lan
 - Python: 3.14.2
 - Parselmouth: 0.4.7
