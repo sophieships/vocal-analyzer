@@ -113,6 +113,15 @@ def _raw_formant_explanation(result: AnalysisResult) -> str:
     )
 
 
+def _dispersion_unavailable_explanation() -> str:
+    """Explain why whole-recording resonance could not be classified."""
+    return (
+        "Whole-recording formants were extracted, but fewer than 3 usable formants were "
+        "available for reliable formant-dispersion and VTL estimation. Resonance is shown "
+        "descriptively only for this result."
+    )
+
+
 def _hnr_suggestion(classification: str, value: float) -> str:
     if classification == "feminine":
         return (
@@ -147,6 +156,8 @@ def _variability_suggestion(std_dev_semitones: float) -> str:
         "Your pitch movement is quite expressive. Keep an eye on comfort and "
         "consistency so the extra variation still feels easy to sustain."
     )
+
+
 def interpret_result(result: AnalysisResult) -> list[Insight]:
     """Generate plain-English insights from analysis results."""
     insights = []
@@ -178,7 +189,7 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             suggestion=_variability_suggestion(result.pitch.std_dev_semitones),
         ))
 
-    # Resonance rewrite: classify the vowel-independent whole-recording spacing metric,
+    # Classify resonance using whole-recording, vowel-independent formant dispersion,
     # while leaving raw formants descriptive only.
     whole = result.formants.whole_recording
     if whole is not None and whole.formant_dispersion_hz is not None:
@@ -217,6 +228,14 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
                 ),
                 suggestion="",
             ))
+    elif whole is not None:
+        insights.append(Insight(
+            metric_name="Resonance Classification",
+            value=whole.f2_median,
+            unit="Hz",
+            explanation=_dispersion_unavailable_explanation(),
+            suggestion="",
+        ))
 
     raw_formant_explanation = _raw_formant_explanation(result)
     if raw_formant_explanation:
@@ -265,18 +284,21 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         if pitch_class == "feminine":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
-                "This result does not have whole-recording formant dispersion, "
-                "so resonance spacing is not classified here."
+                "Whole-recording formants are present, but there were not enough usable "
+                "formants to classify resonance spacing reliably in this result."
             )
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "You're making progress — keep working on consistent pitch elevation."
+                "You're making progress — keep working on consistent pitch elevation while "
+                "treating this run's resonance values as descriptive only because there "
+                "were not enough usable formants to classify resonance spacing reliably."
             )
         else:
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
-                "Pitch and resonance work together, so building both gradually is key."
+                "Pitch and resonance work together, so building both gradually is key even "
+                "when this run cannot classify resonance spacing reliably."
             )
     else:
         if pitch_class == "feminine" and dispersion_class == "feminine":
@@ -339,6 +361,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             "for continuity. Raw F1/F2/F3 values still depend on which vowels were spoken, "
             "so they are shown descriptively rather than as gender categories."
         )
+        if result.formants.whole_recording.formant_dispersion_hz is None:
+            parts.append(f" {_dispersion_unavailable_explanation()}")
     else:
         parts.append(
             "\n\nNote: We couldn't extract usable formant data from this recording, "

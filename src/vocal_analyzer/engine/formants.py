@@ -35,7 +35,9 @@ from vocal_analyzer.models.results import (
 
 FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
 logger = logging.getLogger(__name__)
+# Approximate speed of sound in warm, humid air near vocal tract conditions.
 VTL_SPEED_OF_SOUND_CM_S = 35_000.0
+MAX_CREDIBLE_VTL_CM = 25.0
 
 
 def _compute_formant_dispersion_hz(
@@ -66,14 +68,25 @@ def _compute_formant_dispersion_hz(
     slope, _intercept = np.polyfit(indices, values, deg=1)
     if not math.isfinite(slope) or slope <= 0:
         return None
-    return round(float(slope), 1)
+    dispersion_hz = round(float(slope), 1)
+    if dispersion_hz <= 0:
+        return None
+    return dispersion_hz
 
 
 def _compute_vtl_cm(formant_dispersion_hz: float | None) -> float | None:
     """Estimate vocal tract length from formant dispersion."""
     if formant_dispersion_hz is None or formant_dispersion_hz <= 0:
         return None
-    return round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
+    vtl_cm = round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
+    if vtl_cm > MAX_CREDIBLE_VTL_CM:
+        logger.warning(
+            "Discarding implausible VTL %.2f cm derived from dispersion %.3f Hz.",
+            vtl_cm,
+            formant_dispersion_hz,
+        )
+        return None
+    return vtl_cm
 
 
 def extract_formants(
@@ -98,8 +111,8 @@ def extract_formants(
         max_formant: Optional manual maximum formant override.
         max_number_of_formants: Number of formants to track.
         mode: Which formant analysis mode to run.
-        classify_f2: Optional callable for classifying F2 values into gender
-            perception categories. Passed through to vowel class summarization.
+        classify_f2: Optional callable retained for legacy/descriptive per-vowel
+            F2 summary labels. It does not drive primary resonance classification.
     """
     if mode not in ("whole", "per_vowel", "both"):
         raise ValueError(f"Unsupported formant mode: {mode}")
