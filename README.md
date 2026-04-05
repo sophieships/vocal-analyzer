@@ -68,7 +68,7 @@ uv run vocal-analyzer compare abc123 def456
 
 The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
 
-- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue, but it is not sufficient on its own.
+- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue (~42% of perception variance per Leung et al. 2018), but it is not sufficient on its own.
 - **Resonance** - Whole-recording formant dispersion and estimated vocal tract length provide the primary resonance classification, while raw F1/F2/F3 remain descriptive context.
 - **Voice quality** - Spectral tilt (H1-H2) is the classified voice-quality metric; HNR remains a descriptive measure of clarity/noise.
 
