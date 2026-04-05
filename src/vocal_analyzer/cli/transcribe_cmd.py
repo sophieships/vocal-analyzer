@@ -8,7 +8,7 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.display import COLORS, console
+from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
@@ -16,7 +16,6 @@ from vocal_analyzer.engine.transcription import (
     SUPPORTED_MODELS,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.ranges import F1_RANGES, F2_RANGES
 from vocal_analyzer.models.transcription import TranscriptResult
 
 
@@ -118,57 +117,32 @@ def _render_transcription(transcript: TranscriptResult) -> None:
     table.add_column("Word", width=16)
     table.add_column("Time", width=14)
     table.add_column("F1 (Hz)", width=10, justify="right")
-    table.add_column("F1 Range", width=14, justify="center")
     table.add_column("F2 (Hz)", width=10, justify="right")
-    table.add_column("F2 Range", width=14, justify="center")
     table.add_column("F3 (Hz)", width=10, justify="right")
 
     for vf in transcript.vowel_formants:
-        f1_class = F1_RANGES.classify(vf.f1_median) if vf.f1_median is not None else "—"
-        f2_class = F2_RANGES.classify(vf.f2_median) if vf.f2_median is not None else "—"
-
-        f1_style = COLORS.get(f1_class, "dim")
-        f2_style = COLORS.get(f2_class, "dim")
-
         table.add_row(
             vf.segment.text,
             f"{vf.segment.start:.2f}-{vf.segment.end:.2f}s",
             f"{vf.f1_median:.0f}" if vf.f1_median is not None else "—",
-            f"[{f1_style}]{f1_class.capitalize() if f1_class != '—' else '—'}[/{f1_style}]",
             f"{vf.f2_median:.0f}" if vf.f2_median is not None else "—",
-            f"[{f2_style}]{f2_class.capitalize() if f2_class != '—' else '—'}[/{f2_style}]",
             f"{vf.f3_median:.0f}" if vf.f3_median is not None else "—",
         )
 
     console.print(table)
     console.print()
 
-    feminine_words = [
-        vf
-        for vf in transcript.vowel_formants
-        if vf.f2_median is not None and F2_RANGES.classify(vf.f2_median) == "feminine"
-    ]
-    masculine_words = [
-        vf
-        for vf in transcript.vowel_formants
-        if vf.f2_median is not None and F2_RANGES.classify(vf.f2_median) == "masculine"
-    ]
     total = len(transcript.vowel_formants)
 
     if total > 0:
         console.print("[bold]Resonance Summary[/bold]")
         console.print(
-            f"  Feminine F2:  {len(feminine_words)}/{total} words "
-            f"({len(feminine_words) / total:.0%})"
-        )
-        console.print(
-            f"  Masculine F2: {len(masculine_words)}/{total} words "
-            f"({len(masculine_words) / total:.0%})"
+            f"  Measured vowel-formant windows: {total}"
         )
         console.print()
         console.print(
-            "[dim]Tip: Words with high F2 values reflect brighter, more forward "
-            "resonance. Notice which vowel sounds land in the feminine range — "
-            "these are your strengths to build on.[/dim]"
+            "[dim]Tip: Treat these per-word F1/F2/F3 values as descriptive resonance "
+            "detail, not gender labels. Compare similar vowels over time to see whether "
+            "your brighter, more forward placements are becoming easier to repeat.[/dim]"
         )
         console.print()

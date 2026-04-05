@@ -34,7 +34,7 @@ def history(
             "date": date_str,
             "label": s.label or "—",
             "pitch_median": s.result.pitch.median,
-            "f2_median": s.result.formants.f2_median,
+            "formant_dispersion_hz": s.result.formants.formant_dispersion_hz,
             "hnr": s.result.harmonicity.mean_hnr_db,
         })
 

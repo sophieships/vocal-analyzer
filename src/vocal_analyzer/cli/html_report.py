@@ -14,7 +14,7 @@ from datetime import datetime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
-    F2_RANGES,
+    FORMANT_DISPERSION_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
     MetricRanges,
@@ -671,7 +671,7 @@ def _svg_vowel_bars(
     width: int = 500,
     height: int = 220,
 ) -> str:
-    """Per-vowel F2 grouped bar chart with gender zone bands."""
+    """Per-vowel F2 grouped bar chart for descriptive resonance review."""
     summaries = result.formants.vowel_summaries
     if not summaries:
         return ""
@@ -685,21 +685,6 @@ def _svg_vowel_bars(
 
     def _y(f2: float) -> float:
         return pad_t + chart_h - (f2 - f2_lo) / f2_span * chart_h
-
-    zones_svg = []
-    for zone, color in [
-        (F2_RANGES.masculine, HTML_COLORS["masculine"]),
-        (F2_RANGES.androgynous, HTML_COLORS["androgynous"]),
-        (F2_RANGES.feminine, HTML_COLORS["feminine"]),
-    ]:
-        y_top = _y(min(zone.high, f2_hi))
-        y_bot = _y(max(zone.low, f2_lo))
-        if y_bot > y_top:
-            zones_svg.append(
-                f'<rect x="{pad_l}" y="{y_top:.1f}" '
-                f'width="{chart_w}" height="{y_bot - y_top:.1f}" '
-                f'fill="{color}" opacity="0.07"/>'
-            )
 
     y_ticks = []
     for tick in range(1000, 2400, 400):
@@ -725,20 +710,19 @@ def _svg_vowel_bars(
         bx = pad_l + i * bar_group_w + (bar_group_w - bar_w) / 2
         bar_top = _y(vs.f2_median)
         bar_bot = _y(f2_lo)
-        cls_color = HTML_COLORS.get(vs.classification, TEXT_DIM)
+        bar_color = VOWEL_DOT_COLORS.get(vs.vowel_class, TEXT_SECONDARY)
         bars.append(
             f'<rect x="{bx:.1f}" y="{bar_top:.1f}" '
             f'width="{bar_w:.1f}" '
             f'height="{bar_bot - bar_top:.1f}" '
-            f'rx="3" fill="{cls_color}" opacity="0.7">'
+            f'rx="3" fill="{bar_color}" opacity="0.75">'
             f"<title>{vs.vowel_class}: "
-            f"F2={vs.f2_median:.0f} Hz "
-            f"({vs.classification})</title></rect>"
+            f"F2={vs.f2_median:.0f} Hz</title></rect>"
         )
         bars.append(
             f'<text x="{bx + bar_w / 2:.1f}" '
             f'y="{bar_top - 5:.1f}" text-anchor="middle" '
-            f'font-size="9" fill="{cls_color}" '
+            f'font-size="9" fill="{bar_color}" '
             f'font-family="Menlo,Consolas,monospace">'
             f"{vs.f2_median:.0f}</text>"
         )
@@ -759,7 +743,6 @@ def _svg_vowel_bars(
         f'<svg viewBox="0 0 {width} {height}" width="100%" '
         f'style="max-width:{width}px" '
         f'aria-label="Per-vowel F2 bar chart">\n'
-        + "\n".join(zones_svg) + "\n"
         + "\n".join(y_ticks) + "\n"
         + "\n".join(bars) + "\n</svg>"
     )
@@ -807,7 +790,7 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
 def _html_gauges(insights: list[Insight]) -> str:
     targets = {
         "Fundamental Frequency (F0)": PITCH_RANGES,
-        "Second Formant (F2)": F2_RANGES,
+        "Formant Dispersion": FORMANT_DISPERSION_RANGES,
         "Harmonics-to-Noise Ratio": HNR_RANGES,
     }
     gauge_cards = []
@@ -928,22 +911,18 @@ def _html_vowel_table(result: AnalysisResult) -> str:
             f"{vs.f3_median:.0f} Hz"
             if vs.f3_median is not None else "n/a"
         )
-        cls_color = HTML_COLORS.get(vs.classification, TEXT_DIM)
         rows.append(
             f"<tr><td>{_esc(str(label))}</td>"
             f'<td class="num">{vs.count}</td>'
             f'<td class="num">{vs.f1_median:.0f} Hz</td>'
             f'<td class="num">{vs.f2_median:.0f} Hz</td>'
-            f'<td class="num">{f3_str}</td>'
-            f"<td style=\"color:{cls_color}\">"
-            f"{vs.classification.capitalize()}</td></tr>"
+            f'<td class="num">{f3_str}</td></tr>'
         )
     n_segs = len(result.formants.vowel_segments)
     return (
         '<div class="card card-alt">\n<table>\n'
         "<thead><tr><th>Vowel Class</th><th>Count</th>"
-        "<th>F1</th><th>F2</th><th>F3</th>"
-        "<th>F2 Range</th></tr></thead>\n"
+        "<th>F1</th><th>F2</th><th>F3</th></tr></thead>\n"
         "<tbody>\n" + "\n".join(rows) + "\n</tbody>\n</table>\n"
         f'<p style="font-size:0.78rem;color:{TEXT_DIM};'
         f'margin-top:0.5rem">'
@@ -979,6 +958,14 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(f"<dt>F1 median</dt><dd>{wr.f1_median:.1f} Hz</dd>\n")
         parts.append(f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n")
         parts.append(f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n")
+        parts.append(
+            "<dt>Formant dispersion</dt><dd>"
+            f"{_format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
+        )
+        parts.append(
+            "<dt>Estimated VTL</dt><dd>"
+            f"{f'{wr.vtl_cm:.2f} cm' if wr.vtl_cm is not None else 'unavailable'}</dd>\n"
+        )
         parts.append(f"<dt>Voiced frames</dt><dd>{wr.num_voiced_frames}</dd>\n")
         parts.append("</dl>\n")
 
