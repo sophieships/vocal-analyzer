@@ -53,6 +53,9 @@ def _make_result(
                 f2_median=f2_median,
                 f3_median=2800.0,
                 num_voiced_frames=100,
+                f4_median=3900.0,
+                formant_dispersion_hz=1133.3,
+                vtl_cm=15.44,
             ),
             per_vowel=PerVowelFormantAnalysis(
                 aggregate=FormantAggregate(
@@ -146,6 +149,8 @@ def test_render_markdown_detailed_results():
     assert "### Whole-Recording Formants" in md
     assert "### Per-Vowel Formants" in md
     assert "**F2 median:** 1600.0 Hz" in md
+    assert "**Formant dispersion:** 1133.3 Hz" in md
+    assert "**Estimated VTL:** 15.44 cm" in md
     assert "### Voice Quality" in md
     assert "**HNR:** 22.0 dB" in md
 
@@ -175,8 +180,8 @@ def test_render_markdown_summary():
 def test_render_markdown_populated_per_vowel_table():
     md = _render(include_vowel_summary=True)
 
-    assert "| Vowel Class | Count | F1 | F2 | F3 | F2 Range |" in md
-    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 2825 Hz | Androgynous |" in md
+    assert "| Vowel Class | Count | F1 | F2 | F3 |" in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 2825 Hz |" in md
     assert "*1 vowel segment detected, formants weighted by stability and duration.*" in md
 
 
@@ -184,9 +189,9 @@ def test_render_markdown_marks_missing_per_vowel_f3_unavailable():
     md = _render(include_vowel_summary=True, per_vowel_f3=None)
 
     assert "- **Aggregate F3:** unavailable" in md
-    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | unavailable | Androgynous |" in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | unavailable |" in md
     assert "- **Aggregate F3:** 0.0 Hz" not in md
-    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 0 Hz | Androgynous |" not in md
+    assert "| open (ah, aa) | 1 | 515 Hz | 1675 Hz | 0 Hz |" not in md
 
 
 def test_render_comparison_marks_missing_formants_unavailable():
@@ -238,6 +243,37 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "F3 median" in output
     assert "unavailable" in output
     assert "+2825.0 Hz" not in output
+
+
+def test_render_comparison_treats_lower_vtl_as_progress():
+    left = _make_result()
+    right = _make_result()
+    left.formants.whole_recording = WholeRecordingFormantAnalysis(
+        f1_median=500.0,
+        f2_median=1600.0,
+        f3_median=2800.0,
+        num_voiced_frames=100,
+        f4_median=3900.0,
+        formant_dispersion_hz=1029.4,
+        vtl_cm=17.0,
+    )
+    right.formants.whole_recording = WholeRecordingFormantAnalysis(
+        f1_median=500.0,
+        f2_median=1600.0,
+        f3_median=2800.0,
+        num_voiced_frames=100,
+        f4_median=3900.0,
+        formant_dispersion_hz=1166.7,
+        vtl_cm=15.0,
+    )
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Estimated VTL" in output
+    assert "▼ -2.0 cm" in output
 
 
 def test_derive_md_path():

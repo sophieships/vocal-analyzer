@@ -28,9 +28,7 @@ from vocal_analyzer.engine.audio import (
 )
 from vocal_analyzer.engine.timeline import extract_timeline
 from vocal_analyzer.models.ranges import (
-    F1_RANGES,
-    F2_RANGES,
-    F3_RANGES,
+    FORMANT_DISPERSION_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
     MetricRanges,
@@ -51,9 +49,7 @@ JOB_TTL_SECONDS = 60 * 60
 TERMINAL_JOB_STATUSES = {"done", "error"}
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
-    "f1": F1_RANGES,
-    "f2": F2_RANGES,
-    "f3": F3_RANGES,
+    "formant_dispersion": FORMANT_DISPERSION_RANGES,
     "hnr": HNR_RANGES,
 }
 

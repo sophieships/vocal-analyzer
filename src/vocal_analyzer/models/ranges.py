@@ -98,9 +98,9 @@ F1_RANGES = MetricRanges(
     feminine=Range("Feminine", 600, 800),
 )
 
-# F2 (tongue front-back position / vocal tract length)
-# This is the most important formant for gender perception.
-# Male typical: ~1000-1700 Hz, Female typical: ~1200-2000 Hz
+# F2 (tongue front-back position / vocal tract shaping)
+# Retained only for legacy/per-vowel descriptive labeling. Primary resonance
+# classification now uses vowel-independent formant dispersion instead.
 F2_RANGES = MetricRanges(
     metric_name="Second Formant (F2)",
     unit="Hz",
@@ -119,6 +119,20 @@ F3_RANGES = MetricRanges(
     feminine=Range("Feminine", 2900, 3400),
 )
 
+# --- Formant Dispersion / VTL proxy ---
+# Whole-recording dispersion provides a vowel-independent resonance estimate.
+# Lower dispersion corresponds to a longer vocal tract; higher dispersion
+# corresponds to a shorter vocal tract.
+# Conservative defaults from the scientific audit's cited typical values:
+# male ~1000 Hz, female ~1200 Hz, with an overlap zone centered at 1050/1150 Hz.
+FORMANT_DISPERSION_RANGES = MetricRanges(
+    metric_name="Formant Dispersion",
+    unit="Hz",
+    masculine=Range("Masculine", 900, 1050),
+    androgynous=Range("Androgynous", 1050, 1150),
+    feminine=Range("Feminine", 1150, 1300),
+)
+
 # --- Harmonics-to-Noise Ratio (HNR) ---
 # Higher HNR = cleaner, less breathy voice.
 # Female voices tend toward higher HNR (breathier quality is more complex —
@@ -135,8 +149,6 @@ HNR_RANGES = MetricRanges(
 # Ordered list of all metrics for iteration
 ALL_RANGES = [
     PITCH_RANGES,
-    F1_RANGES,
-    F2_RANGES,
-    F3_RANGES,
+    FORMANT_DISPERSION_RANGES,
     HNR_RANGES,
 ]

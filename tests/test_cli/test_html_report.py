@@ -12,7 +12,11 @@ from vocal_analyzer.cli.html_report import (
     _svg_vowel_space,
     render_html,
 )
-from vocal_analyzer.models.ranges import F2_RANGES, HNR_RANGES, PITCH_RANGES
+from vocal_analyzer.models.ranges import (
+    FORMANT_DISPERSION_RANGES,
+    HNR_RANGES,
+    PITCH_RANGES,
+)
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -80,6 +84,9 @@ def _make_result(
             whole_recording=WholeRecordingFormantAnalysis(
                 f1_median=500.0, f2_median=1600.0,
                 f3_median=2800.0, num_voiced_frames=100,
+                f4_median=3900.0,
+                formant_dispersion_hz=1133.3,
+                vtl_cm=15.44,
             ),
             per_vowel=PerVowelFormantAnalysis(
                 aggregate=FormantAggregate(
@@ -166,6 +173,7 @@ def test_html_contains_metric_values():
     html = _render()
     assert "170.0" in html  # pitch median
     assert "1600.0" in html  # F2 median
+    assert "1133.3" in html  # formant dispersion
     assert "22.0" in html   # HNR
 
 
@@ -180,6 +188,8 @@ def test_html_contains_detailed_results():
     assert "Pitch (F0)" in html
     assert "Pitch expressiveness" in html
     assert "Whole-Recording Formants" in html
+    assert "Formant dispersion" in html
+    assert "Estimated VTL" in html
     assert "Voice Quality" in html
 
 
@@ -267,7 +277,7 @@ def test_html_contains_vowel_table_when_data_present():
 def test_svg_radar_produces_polygon():
     metrics = [
         ("Pitch", 170.0, PITCH_RANGES),
-        ("F2", 1600.0, F2_RANGES),
+        ("Dispersion", 1133.3, FORMANT_DISPERSION_RANGES),
         ("HNR", 22.0, HNR_RANGES),
     ]
     svg = _svg_radar(metrics)

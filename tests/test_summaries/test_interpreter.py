@@ -12,6 +12,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import (
+    _resonance_suggestion,
     _variability_suggestion,
     generate_summary,
     interpret_result,
@@ -36,6 +37,9 @@ def _make_result(
             f2_median=f2_median,
             f3_median=2800.0,
             num_voiced_frames=100,
+            f4_median=3900.0,
+            formant_dispersion_hz=1133.3,
+            vtl_cm=15.44,
         )
 
     per_vowel = None
@@ -84,11 +88,13 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, expressiveness, F1, F2, F3, HNR
+    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
     assert any("Expressiveness" in n for n in metric_names)
-    assert any("F2" in n for n in metric_names)
+    assert "Formant Dispersion" in metric_names
+    assert "Estimated Vocal Tract Length" in metric_names
+    assert "Raw Formant Display" in metric_names
     assert any("Harmonics" in n for n in metric_names)
 
 
@@ -137,8 +143,9 @@ def test_interpret_uses_per_vowel_guidance_when_whole_recording_is_absent():
 
     insights = interpret_result(result)
 
-    f2_insight = next(i for i in insights if "F2" in i.metric_name)
-    assert "per-vowel vocal resonance" in f2_insight.explanation
+    raw_formant_insight = next(i for i in insights if i.metric_name == "Raw Formant Display")
+    assert "per-vowel raw formant detail only" in raw_formant_insight.explanation
+    assert all(i.metric_name != "Formant Dispersion" for i in insights)
 
 
 def test_interpret_skips_f3_insight_when_per_vowel_f3_is_unavailable():
@@ -147,9 +154,9 @@ def test_interpret_skips_f3_insight_when_per_vowel_f3_is_unavailable():
     insights = interpret_result(result)
     metric_names = [i.metric_name for i in insights]
 
-    assert any("F1" in name for name in metric_names)
-    assert any("F2" in name for name in metric_names)
-    assert all("F3" not in name for name in metric_names)
+    assert "Raw Formant Display" in metric_names
+    assert "Formant Dispersion" not in metric_names
+    assert "Estimated Vocal Tract Length" not in metric_names
 
 
 def test_interpret_omits_formant_insights_when_formants_are_unavailable():
@@ -199,6 +206,33 @@ def test_variability_suggestion_boundary_at_four_semitones_uses_high_branch():
     assert "quite expressive" in suggestion
 
 
+def test_resonance_suggestion_feminine_branch():
+    suggestion = _resonance_suggestion("feminine", "androgynous", vtl_cm=15.4)
+    assert "reading feminine" in suggestion
+
+
+def test_resonance_suggestion_pitch_ahead_branch():
+    suggestion = _resonance_suggestion("masculine", "feminine", vtl_cm=17.0)
+    assert "pitch is ahead of your resonance spacing" in suggestion
+
+
+def test_resonance_suggestion_androgynous_branch():
+    suggestion = _resonance_suggestion("androgynous", "androgynous", vtl_cm=15.8)
+    assert "androgynous range" in suggestion
+
+
+def test_resonance_suggestion_masculine_branch_includes_vtl_note():
+    suggestion = _resonance_suggestion("masculine", "masculine", vtl_cm=17.2)
+    assert "masculine range" in suggestion
+    assert "17.2 cm" in suggestion
+
+
+def test_resonance_suggestion_masculine_branch_without_vtl_note():
+    suggestion = _resonance_suggestion("masculine", "masculine", vtl_cm=None)
+    assert "masculine range" in suggestion
+    assert "cm" not in suggestion
+
+
 def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
 
@@ -206,7 +240,33 @@ def test_summary_reports_when_formants_are_unavailable():
     summary = generate_summary(result, insights)
 
     assert "couldn't extract usable formant data" in summary.lower()
-    assert "per-vowel aggregation only" not in summary.lower()
+    assert "whole-recording formants are present" not in summary.lower()
+    assert "predates whole-recording dispersion/vtl" not in summary.lower()
+
+
+def test_interpret_explains_when_whole_recording_lacks_usable_dispersion():
+    result = _make_result(include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = None
+    result.formants.whole_recording.vtl_cm = None
+
+    insights = interpret_result(result)
+
+    fallback = next(i for i in insights if i.metric_name == "Resonance Classification")
+    assert "fewer than 3 usable formants" in fallback.explanation
+    assert fallback.classification == ""
+
+
+def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
+    result = _make_result(include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = None
+    result.formants.whole_recording.vtl_cm = None
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "not enough usable formants" in summary.lower()
+    assert "descriptively" in summary.lower()
 
 
 def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
@@ -237,10 +297,38 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "close-front (ee, ih) (feminine)" in summary
-    assert "open (ah, aa) (masculine)" in summary
-    assert "close-front (feminine)" not in summary
+    assert "predates whole-recording dispersion/vtl" in summary.lower()
+    assert "descriptive only" in summary
+    assert "couldn't extract usable formant data" not in summary.lower()
+    assert "close-front (ee, ih) (feminine)" not in summary
+    assert "open (ah, aa) (masculine)" not in summary
     assert "weighted by stability and duration" in summary
+
+
+def test_summary_celebrates_both_feminine_pitch_and_resonance():
+    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1200.0
+    result.formants.whole_recording.vtl_cm = 14.58
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert (
+        "both your pitch and resonance spacing are reading in the feminine range"
+        in summary.lower()
+    )
+
+
+def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
+    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1000.0
+    result.formants.whole_recording.vtl_cm = 17.5
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "your pitch (210 hz) is in the feminine range" in summary.lower()
+    assert "resonance spacing is still reading masculine" in summary.lower()
 
 
 def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
@@ -275,5 +363,6 @@ def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "open (ah, aa) (masculine)" in summary
+    assert "Raw F1/F2/F3 values are shown descriptively only" in summary
+    assert "open (ah, aa) (masculine)" not in summary
     assert "close-front (ee, ih) (feminine)" not in summary

@@ -26,6 +26,10 @@ from vocal_analyzer.engine.vowel_segments import (
     detect_vowel_segments,
     summarize_by_vowel_class,
 )
+from vocal_analyzer.models.acoustics import (
+    MAX_CREDIBLE_VTL_CM,
+    VTL_SPEED_OF_SOUND_CM_S,
+)
 from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
@@ -35,6 +39,55 @@ from vocal_analyzer.models.results import (
 
 FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
 logger = logging.getLogger(__name__)
+
+
+def _compute_formant_dispersion_hz(
+    *,
+    f1: float | None,
+    f2: float | None,
+    f3: float | None,
+    f4: float | None,
+) -> float | None:
+    """Estimate overall formant spacing from whole-recording medians.
+
+    Uses a least-squares slope over the available formant indices. We require
+    at least three usable formants so sparse legacy payloads do not overstate
+    precision.
+    """
+    points = [
+        (1.0, f1),
+        (2.0, f2),
+        (3.0, f3),
+        (4.0, f4),
+    ]
+    usable = [(index, value) for index, value in points if value is not None and value > 0]
+    if len(usable) < 3:
+        return None
+
+    indices = np.array([index for index, _ in usable], dtype=float)
+    values = np.array([value for _, value in usable], dtype=float)
+    slope, _intercept = np.polyfit(indices, values, deg=1)
+    if not math.isfinite(slope) or slope <= 0:
+        return None
+    dispersion_hz = round(float(slope), 1)
+    if dispersion_hz <= 0:
+        return None
+    return dispersion_hz
+
+
+def _compute_vtl_cm(formant_dispersion_hz: float | None) -> float | None:
+    """Estimate vocal tract length from formant dispersion."""
+    if formant_dispersion_hz is None or formant_dispersion_hz <= 0:
+        return None
+    vtl_cm = round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
+    if vtl_cm > MAX_CREDIBLE_VTL_CM:
+        logger.warning(
+            "Discarding implausible VTL %.2f cm derived from dispersion %.3f Hz.",
+            vtl_cm,
+            formant_dispersion_hz,
+        )
+        return None
+    return vtl_cm
 
 
 def extract_formants(
@@ -59,8 +112,8 @@ def extract_formants(
         max_formant: Optional manual maximum formant override.
         max_number_of_formants: Number of formants to track.
         mode: Which formant analysis mode to run.
-        classify_f2: Optional callable for classifying F2 values into gender
-            perception categories. Passed through to vowel class summarization.
+        classify_f2: Optional callable retained for legacy/descriptive per-vowel
+            F2 summary labels. It does not drive primary resonance classification.
     """
     if mode not in ("whole", "per_vowel", "both"):
         raise ValueError(f"Unsupported formant mode: {mode}")
@@ -135,13 +188,26 @@ def extract_whole_recording_formants(
         if not math.isnan(f4):
             f4_values.append(f4)
 
+    f1_median = round(float(np.median(f1_values)), 1) if f1_values else 0.0
+    f2_median = round(float(np.median(f2_values)), 1) if f2_values else 0.0
+    f3_median = round(float(np.median(f3_values)), 1) if f3_values else 0.0
+    f4_median = round(float(np.median(f4_values)), 1) if f4_values else None
+    formant_dispersion_hz = _compute_formant_dispersion_hz(
+        f1=f1_median if f1_values else None,
+        f2=f2_median if f2_values else None,
+        f3=f3_median if f3_values else None,
+        f4=f4_median,
+    )
+
     return WholeRecordingFormantAnalysis(
-        f1_median=round(float(np.median(f1_values)), 1) if f1_values else 0.0,
-        f2_median=round(float(np.median(f2_values)), 1) if f2_values else 0.0,
-        f3_median=round(float(np.median(f3_values)), 1) if f3_values else 0.0,
+        f1_median=f1_median,
+        f2_median=f2_median,
+        f3_median=f3_median,
         num_voiced_frames=len(voiced_info.voiced_times),
-        f4_median=round(float(np.median(f4_values)), 1) if f4_values else None,
+        f4_median=f4_median,
         formant_ceiling_hz=analysis.formant_ceiling_hz,
+        formant_dispersion_hz=formant_dispersion_hz,
+        vtl_cm=_compute_vtl_cm(formant_dispersion_hz),
     )
 
 

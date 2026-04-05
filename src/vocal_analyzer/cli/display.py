@@ -13,7 +13,7 @@ from rich.text import Text
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
-    F2_RANGES,
+    FORMANT_DISPERSION_RANGES,
     HNR_RANGES,
     PITCH_RANGES,
     MetricRanges,
@@ -161,10 +161,14 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
 
     if result.formants.whole_recording is not None:
         console.print("[bold]Whole-Recording Resonance[/bold]")
+        dispersion = result.formants.whole_recording.formant_dispersion_hz
+        vtl_cm = result.formants.whole_recording.vtl_cm
         console.print(
             f"  F1 {result.formants.whole_recording.f1_median:.1f} Hz"
             f" | F2 {result.formants.whole_recording.f2_median:.1f} Hz"
             f" | F3 {result.formants.whole_recording.f3_median:.1f} Hz"
+            f" | Dispersion {_format_optional_hz(dispersion)}"
+            f" | VTL {f'{vtl_cm:.2f} cm' if vtl_cm is not None else 'unavailable'}"
             f" | {result.formants.whole_recording.num_voiced_frames} voiced frames"
         )
         console.print()
@@ -189,16 +193,9 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         vowel_table.add_column("F1", width=10, justify="right")
         vowel_table.add_column("F2", width=10, justify="right")
         vowel_table.add_column("F3", width=10, justify="right")
-        vowel_table.add_column("F2 Range", width=14, justify="center")
 
         for vs in result.formants.vowel_summaries:
             vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
-            color = COLORS.get(vs.classification, "white")
-            classification = (
-                Text(vs.classification.capitalize(), style=f"bold {color}")
-                if vs.classification
-                else Text("—", style="dim")
-            )
 
             vowel_table.add_row(
                 vowel_label,
@@ -206,7 +203,6 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
                 f"{vs.f1_median:.0f} Hz",
                 f"{vs.f2_median:.0f} Hz",
                 _format_optional_hz(vs.f3_median, precision=0),
-                classification,
             )
 
         console.print(vowel_table)
@@ -276,20 +272,29 @@ def render_comparison(
     a_f1, a_f2, a_f3 = _comparison_formants(a)
     b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
-        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz"),
+        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz", True),
         (
             "Pitch Expressiveness",
             a.pitch.std_dev_semitones,
             b.pitch.std_dev_semitones,
             "ST",
+            True,
         ),
-        ("F1 median", a_f1, b_f1, "Hz"),
-        ("F2 median", a_f2, b_f2, "Hz"),
-        ("F3 median", a_f3, b_f3, "Hz"),
-        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB"),
+        (
+            "Formant Dispersion",
+            a.formants.formant_dispersion_hz,
+            b.formants.formant_dispersion_hz,
+            "Hz",
+            True,
+        ),
+        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", False),
+        ("F1 median", a_f1, b_f1, "Hz", True),
+        ("F2 median", a_f2, b_f2, "Hz", True),
+        ("F3 median", a_f3, b_f3, "Hz", True),
+        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", True),
     ]
 
-    for name, val_a, val_b, unit in comparisons:
+    for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
         if val_a is None or val_b is None:
             display_a = "—"
             display_b = "—"
@@ -307,11 +312,17 @@ def render_comparison(
             delta = val_b - val_a
             display_a = f"{val_a:.1f} {unit}"
             display_b = f"{val_b:.1f} {unit}"
-            # For all our metrics, higher = more feminine
-            if delta > 0:
-                arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
-            elif delta < 0:
-                arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
+            is_progress = delta > 0 if higher_is_more_feminine else delta < 0
+            if is_progress:
+                if delta > 0:
+                    arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
+                else:
+                    arrow = f"[green]▼ {delta:.1f} {unit}[/green]"
+            elif delta != 0:
+                if delta > 0:
+                    arrow = f"[red]▲ +{delta:.1f} {unit}[/red]"
+                else:
+                    arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
             else:
                 arrow = f"[dim]- 0.0 {unit}[/dim]"
 
@@ -329,7 +340,8 @@ def render_comparison(
 def render_history(sessions: list[dict]) -> None:
     """Render a history table of past sessions.
 
-    Expects a list of dicts with keys: date, label, pitch_median, f2_median, hnr.
+    Expects a list of dicts with keys: date, label, pitch_median,
+    formant_dispersion_hz, hnr.
     """
     console.print()
     console.print("[bold]Session History[/bold]")
@@ -340,20 +352,24 @@ def render_history(sessions: list[dict]) -> None:
     table.add_column("Date", width=12)
     table.add_column("Label", width=20)
     table.add_column("Pitch (F0)", width=12, justify="right")
-    table.add_column("Resonance (F2)", width=14, justify="right")
+    table.add_column("Dispersion", width=14, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
     for i, session in enumerate(sessions, 1):
         pitch_class = PITCH_RANGES.classify(session["pitch_median"])
-        f2_class = F2_RANGES.classify(session["f2_median"])
         hnr_class = HNR_RANGES.classify(session["hnr"])
+        dispersion = session.get("formant_dispersion_hz")
+        dispersion_text = Text("unavailable", style="dim")
+        if dispersion is not None:
+            dispersion_class = FORMANT_DISPERSION_RANGES.classify(dispersion)
+            dispersion_text = Text(f"{dispersion:.0f} Hz", style=COLORS[dispersion_class])
 
         table.add_row(
             str(i),
             session["date"],
             session.get("label", "—"),
             Text(f"{session['pitch_median']:.0f} Hz", style=COLORS[pitch_class]),
-            Text(f"{session['f2_median']:.0f} Hz", style=COLORS[f2_class]),
+            dispersion_text,
             Text(f"{session['hnr']:.1f} dB", style=COLORS[hnr_class]),
         )
 
@@ -436,6 +452,17 @@ def render_markdown(
             f"- **F1 median:** {result.formants.whole_recording.f1_median:.1f} Hz",
             f"- **F2 median:** {result.formants.whole_recording.f2_median:.1f} Hz",
             f"- **F3 median:** {result.formants.whole_recording.f3_median:.1f} Hz",
+            (
+                "- **Formant dispersion:** "
+                f"{result.formants.whole_recording.formant_dispersion_hz:.1f} Hz"
+                if result.formants.whole_recording.formant_dispersion_hz is not None
+                else "- **Formant dispersion:** unavailable"
+            ),
+            (
+                f"- **Estimated VTL:** {result.formants.whole_recording.vtl_cm:.2f} cm"
+                if result.formants.whole_recording.vtl_cm is not None
+                else "- **Estimated VTL:** unavailable"
+            ),
             f"- **Voiced frames:** {result.formants.whole_recording.num_voiced_frames}",
         ]
 
@@ -450,17 +477,16 @@ def render_markdown(
             "",
             "### Per-Vowel Resonance Breakdown",
             "",
-            "| Vowel Class | Count | F1 | F2 | F3 | F2 Range |",
-            "|-------------|------:|---:|---:|---:|:--------:|",
+            "| Vowel Class | Count | F1 | F2 | F3 |",
+            "|-------------|------:|---:|---:|---:|",
         ]
         for vs in result.formants.vowel_summaries:
             vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
             f3_str = _format_optional_hz(vs.f3_median, precision=0)
-            cls_str = vs.classification.capitalize() if vs.classification else "—"
             lines.append(
                 f"| {vowel_label} | {vs.count} "
                 f"| {vs.f1_median:.0f} Hz | {vs.f2_median:.0f} Hz "
-                f"| {f3_str} | {cls_str} |"
+                f"| {f3_str} |"
             )
         n_segs = len(result.formants.vowel_segments)
         lines.append("")

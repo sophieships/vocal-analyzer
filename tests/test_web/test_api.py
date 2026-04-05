@@ -52,6 +52,8 @@ class _FakeAnalysisResult:
                     num_voiced_frames=120,
                     f4_median=3900.0,
                     formant_ceiling_hz=5250.0,
+                    formant_dispersion_hz=1125.0,
+                    vtl_cm=15.56,
                 ),
             ),
             harmonicity=HarmonicityResult(mean_hnr_db=27.0),
@@ -355,7 +357,8 @@ def test_upload_happy_path_returns_completed_result(client):
     result_resp = client.get(f"/api/result/{job_id}")
     assert result_resp.status_code == 200
     payload = result_resp.json()
-    assert set(payload["ranges"]) == {"pitch", "f1", "f2", "f3", "hnr"}
+    assert set(payload["ranges"]) == {"pitch", "formant_dispersion", "hnr"}
+    assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
     assert payload["summary"] == "Looks good."
     assert payload["transcript"]["full_text"] == "hello world"
     assert payload["transcript_status"] is None
