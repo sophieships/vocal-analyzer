@@ -50,6 +50,8 @@ def _make_result() -> AnalysisResult:
                 num_voiced_frames=100,
                 f4_median=3600.0,
                 formant_ceiling_hz=5250.0,
+                formant_dispersion_hz=1125.0,
+                vtl_cm=15.56,
             ),
             per_vowel=PerVowelFormantAnalysis(
                 aggregate=FormantAggregate(
@@ -105,6 +107,8 @@ def test_to_dict_structure():
     assert data["formants"]["per_vowel"]["aggregate"]["f2_median"] == 1725.0
     assert data["formants"]["f4_median"] == 3600.0
     assert data["formants"]["formant_ceiling_hz"] == 5250.0
+    assert data["formants"]["formant_dispersion_hz"] == 1125.0
+    assert data["formants"]["vtl_cm"] == 15.56
 
 
 def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
@@ -420,6 +424,8 @@ def test_formant_result_primary_source_reports_selected_mode() -> None:
             num_voiced_frames=100,
             f4_median=3600.0,
             formant_ceiling_hz=5250.0,
+            formant_dispersion_hz=1125.0,
+            vtl_cm=15.56,
         )
     ).primary_source() == "whole-recording"
     assert FormantResult(
@@ -442,6 +448,8 @@ def test_formant_result_round_trip_preserves_optional_whole_recording_metadata()
             num_voiced_frames=100,
             f4_median=3600.0,
             formant_ceiling_hz=5250.0,
+            formant_dispersion_hz=1125.0,
+            vtl_cm=15.56,
         ),
     )
 
@@ -449,6 +457,25 @@ def test_formant_result_round_trip_preserves_optional_whole_recording_metadata()
 
     assert restored.f4_median == 3600.0
     assert restored.formant_ceiling_hz == 5250.0
+    assert restored.formant_dispersion_hz == 1125.0
+    assert restored.vtl_cm == 15.56
+
+
+def test_formant_result_from_dict_supports_flat_legacy_dispersion_fields() -> None:
+    restored = FormantResult.from_dict(
+        {
+            "f1_median": 550.0,
+            "f2_median": 1650.0,
+            "f3_median": 2800.0,
+            "num_voiced_frames": 100,
+            "formant_dispersion_hz": 1125.0,
+            "vtl_cm": 15.56,
+        }
+    )
+
+    assert restored.whole_recording is not None
+    assert restored.formant_dispersion_hz == 1125.0
+    assert restored.vtl_cm == 15.56
 
 
 def test_vowel_segment_from_dict_rejects_invalid_vowel_class():

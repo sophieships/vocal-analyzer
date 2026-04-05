@@ -8,7 +8,11 @@ import pytest
 
 from vocal_analyzer.engine import formants as formants_module
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis, select_formant_ceiling
-from vocal_analyzer.engine.formants import extract_formants
+from vocal_analyzer.engine.formants import (
+    _compute_formant_dispersion_hz,
+    _compute_vtl_cm,
+    extract_formants,
+)
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 
 
@@ -131,6 +135,30 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
     extract_formants(_FakeSound(), voiced_info=voiced_info, mode="both")
 
     assert call_count == 1
+
+
+def test_compute_formant_dispersion_uses_regression_slope() -> None:
+    dispersion = _compute_formant_dispersion_hz(
+        f1=500.0,
+        f2=1600.0,
+        f3=2700.0,
+        f4=3800.0,
+    )
+
+    assert dispersion == pytest.approx(1100.0)
+    assert _compute_vtl_cm(dispersion) == pytest.approx(15.91, abs=0.01)
+
+
+def test_compute_formant_dispersion_requires_three_formants() -> None:
+    dispersion = _compute_formant_dispersion_hz(
+        f1=500.0,
+        f2=1600.0,
+        f3=None,
+        f4=None,
+    )
+
+    assert dispersion is None
+    assert _compute_vtl_cm(dispersion) is None
 
 
 def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
