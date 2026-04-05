@@ -99,6 +99,19 @@ def test_classifications_include_new_science_metrics() -> None:
     }
 
 
+def test_classifications_fall_back_to_whole_recording_dispersion() -> None:
+    result = _FakeResult("entry").to_dict()
+    result["formants"].pop("formant_dispersion_hz")
+
+    classifications = run._classifications(result)
+
+    assert classifications == {
+        "pitch": "masculine",
+        "formant_dispersion": "androgynous",
+        "spectral_tilt": "androgynous",
+    }
+
+
 def test_classifications_skip_missing_optional_science_metrics() -> None:
     result = _FakeResult("entry").to_dict()
     result["formants"].pop("formant_dispersion_hz")
