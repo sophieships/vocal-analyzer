@@ -270,6 +270,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
     """Generate a brief overall summary paragraph."""
     pitch_class = PITCH_RANGES.classify(result.pitch.median)
     whole = result.formants.whole_recording
+    per_vowel = result.formants.per_vowel
     dispersion_value = whole.formant_dispersion_hz if whole is not None else None
     dispersion_class = (
         FORMANT_DISPERSION_RANGES.classify(dispersion_value)
@@ -280,7 +281,45 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
     parts = []
 
     # Lead with the most impactful finding
-    if dispersion_class is None:
+    if whole is None and per_vowel is None:
+        if pitch_class == "feminine":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
+                "We couldn't extract usable formant data from this recording, so resonance "
+                "guidance is unavailable for this run."
+            )
+        elif pitch_class == "androgynous":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
+                "You're making progress — keep working on consistent pitch elevation while "
+                "using a longer voiced sample so resonance can be measured reliably."
+            )
+        else:
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
+                "We couldn't extract usable formant data from this recording, so resonance "
+                "guidance is unavailable for this run."
+            )
+    elif whole is None:
+        if pitch_class == "feminine":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
+                "This saved result predates whole-recording dispersion/VTL, so resonance is "
+                "shown descriptively only here."
+            )
+        elif pitch_class == "androgynous":
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
+                "You're making progress — keep working on consistent pitch elevation while "
+                "treating this legacy result's resonance values as descriptive only."
+            )
+        else:
+            parts.append(
+                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
+                "This saved result predates whole-recording dispersion/VTL, so resonance is "
+                "shown descriptively only here."
+            )
+    elif dispersion_class is None:
         if pitch_class == "feminine":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
