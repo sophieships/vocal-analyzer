@@ -6,10 +6,11 @@ variation is significant, and factors like language, age, and speaking style
 all influence perception.
 
 Key sources:
-- Hillenbrand & Clark (2009): F0 and formant effects on gender perception
-- Gelfer & Mikos (2005): Speaking fundamental frequency ranges
-- Peterson & Barney (1952): Vowel formant frequencies
-- Leung et al. (2018): Acoustic predictors of gender attribution
+- Leung et al. (2018): F0 accounts for ~42% of gender perception variance
+- Gelfer & Bennett (2013), Davies et al. (2015): F0 boundary calibration
+- Pisanski & Rendall (2011): Formant dispersion and perceived masculinity
+- Reby & McComb (2003): Formant dispersion regression method
+- Klatt & Klatt (1990): Spectral tilt (H1-H2) gender differences
 """
 
 from __future__ import annotations

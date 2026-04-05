@@ -1,9 +1,9 @@
-"""Formant frequency extraction (F1, F2, F3, F4) with vowel segmentation.
+"""Formant frequency extraction (F1-F4), dispersion, and VTL estimation.
 
-Provides both whole-recording median formants (backward compatible) and
-per-vowel-segment formant analysis. When segmentation is enabled, formant
-values are computed from detected vowel nuclei with stability weighting,
-producing more accurate resonance measurements.
+Provides whole-recording median formants and per-vowel-segment formant
+analysis. Whole-recording formant dispersion (Reby & McComb 2003
+regression method) and vocal tract length estimation (Fitch 1997) are
+computed from the median formant values.
 """
 
 from __future__ import annotations
