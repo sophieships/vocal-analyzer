@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
-from typing import Literal, TypeAlias, TypedDict
+from typing import Literal, NotRequired, TypeAlias, TypedDict
 
 from vocal_analyzer.models.results import ClassificationLabel, VowelClassName
 
@@ -119,6 +119,7 @@ class PitchPayload(TypedDict):
     std_dev: float
     range: float
     percentage_voiced: float
+    std_dev_semitones: NotRequired[float]
 
 
 class FormantAggregatePayload(TypedDict):
@@ -129,13 +130,17 @@ class FormantAggregatePayload(TypedDict):
     f3_median: float | None
 
 
-class WholeRecordingFormantPayload(TypedDict):
+class WholeRecordingFormantPayload(TypedDict, total=False):
     """Serialized whole-recording formant payload."""
 
     f1_median: float
     f2_median: float
     f3_median: float
     num_voiced_frames: int
+    f4_median: float
+    formant_ceiling_hz: float
+    formant_dispersion_hz: float
+    vtl_cm: float
 
 
 class VowelSegmentPayload(TypedDict):
@@ -179,6 +184,10 @@ class FormantPayload(TypedDict, total=False):
     f1_median: float
     f2_median: float
     f3_median: float | None
+    f4_median: float
+    formant_ceiling_hz: float
+    formant_dispersion_hz: float
+    vtl_cm: float
     num_voiced_frames: int
     whole_recording: WholeRecordingFormantPayload
     per_vowel: PerVowelFormantPayload
@@ -190,13 +199,14 @@ class HarmonicityPayload(TypedDict):
     mean_hnr_db: float
 
 
-class AnalysisPayload(TypedDict):
+class AnalysisPayload(TypedDict, total=False):
     """Serialized analysis result payload stored in benchmark rows."""
 
     audio_info: AudioInfoPayload
     pitch: PitchPayload
     formants: FormantPayload
     harmonicity: HarmonicityPayload
+    spectral_tilt: float
     timestamp: str
 
 

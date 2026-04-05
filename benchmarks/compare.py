@@ -188,6 +188,13 @@ def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
 
 
+def _pitch_variability_metric(row: BenchmarkResultRow) -> float:
+    """Use semitone variability when available, with Hz SD as legacy fallback."""
+    if _has_metric(row, "pitch.std_dev_semitones"):
+        return _get_metric(row, "pitch.std_dev_semitones")
+    return _get_metric(row, "pitch.std_dev")
+
+
 def compare_to_baseline(
     run_dir: Path,
     baseline_name: str,
@@ -346,10 +353,8 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             if (
                 neutral
                 and happy_high
-                and (
-                    _get_metric(happy_high, "pitch.std_dev")
-                    <= _get_metric(neutral, "pitch.std_dev")
-                )
+                and _pitch_variability_metric(happy_high)
+                <= _pitch_variability_metric(neutral)
             ):
                 findings.append(
                     {
@@ -364,10 +369,8 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             if (
                 neutral
                 and angry_high
-                and (
-                    _get_metric(angry_high, "pitch.std_dev")
-                    <= _get_metric(neutral, "pitch.std_dev")
-                )
+                and _pitch_variability_metric(angry_high)
+                <= _pitch_variability_metric(neutral)
             ):
                 findings.append(
                     {
@@ -389,7 +392,8 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             if (
                 neutral
                 and amused
-                and (_get_metric(amused, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+                and _pitch_variability_metric(amused)
+                <= _pitch_variability_metric(neutral)
             ):
                 findings.append(
                     {
@@ -404,7 +408,8 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             if (
                 neutral
                 and anger
-                and (_get_metric(anger, "pitch.std_dev") <= _get_metric(neutral, "pitch.std_dev"))
+                and _pitch_variability_metric(anger)
+                <= _pitch_variability_metric(neutral)
             ):
                 findings.append(
                     {

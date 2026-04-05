@@ -27,7 +27,21 @@ class _FakeResult:
                 "f1_median": 600.0,
                 "f2_median": 1500.0,
                 "f3_median": 2500.0,
+                "f4_median": 3500.0,
+                "formant_ceiling_hz": 5250.0,
+                "formant_dispersion_hz": 1125.0,
+                "vtl_cm": 15.56,
                 "available_modes": ["whole_recording"],
+                "whole_recording": {
+                    "f1_median": 600.0,
+                    "f2_median": 1500.0,
+                    "f3_median": 2500.0,
+                    "f4_median": 3500.0,
+                    "formant_ceiling_hz": 5250.0,
+                    "formant_dispersion_hz": 1125.0,
+                    "vtl_cm": 15.56,
+                    "num_voiced_frames": 100,
+                },
             },
             "harmonicity": {"mean_hnr_db": 15.0},
             "pitch": {
@@ -36,9 +50,11 @@ class _FakeResult:
                 "min": 90.0,
                 "max": 180.0,
                 "std_dev": 20.0,
+                "std_dev_semitones": 3.2,
                 "range": 90.0,
                 "percentage_voiced": 0.8,
             },
+            "spectral_tilt": 2.5,
             "timestamp": "2026-04-01T00:00:00Z",
         }
 
@@ -71,30 +87,29 @@ def _entry(entry_id: str) -> CorpusEntry:
     )
 
 
-def test_classifications_skip_incomplete_per_vowel_payload() -> None:
+def test_classifications_include_new_science_metrics() -> None:
     result = _FakeResult("entry").to_dict()
-    result["formants"]["per_vowel"] = {}
 
     classifications = run._classifications(result)
 
-    assert "f2_per_vowel" not in classifications
-
-
-def test_classifications_skip_missing_per_vowel_f3() -> None:
-    result = _FakeResult("entry").to_dict()
-    result["formants"]["per_vowel"] = {
-        "aggregate": {
-            "f1_median": 600.0,
-            "f2_median": 1500.0,
-            "f3_median": None,
-        }
+    assert classifications == {
+        "pitch": "masculine",
+        "formant_dispersion": "androgynous",
+        "spectral_tilt": "androgynous",
     }
 
+
+def test_classifications_skip_missing_optional_science_metrics() -> None:
+    result = _FakeResult("entry").to_dict()
+    result["formants"].pop("formant_dispersion_hz")
+    result["formants"]["whole_recording"].pop("formant_dispersion_hz")
+    result["formants"].pop("vtl_cm")
+    result["formants"]["whole_recording"].pop("vtl_cm")
+    result.pop("spectral_tilt")
+
     classifications = run._classifications(result)
 
-    assert "f1_per_vowel" in classifications
-    assert "f2_per_vowel" in classifications
-    assert "f3_per_vowel" not in classifications
+    assert classifications == {"pitch": "masculine"}
 
 
 def test_manifest_for_run_smoke_filters_public_manifest(monkeypatch) -> None:
