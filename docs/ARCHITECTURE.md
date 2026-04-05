@@ -263,7 +263,15 @@ flowchart LR
 
 `benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`, `spectral_tilt`), while raw F1/F2/F3 and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
 
-## 10. External dependencies (implementation snapshot)
+## 10. Methodology notes
+
+- **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a single-pass 75-600 Hz window. Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
+- **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This is equivalent to the Reby & McComb (2003) regression method and yields identical VTL estimates to the Fitch (1997) formula. The adaptive formant ceiling selects 5000/5250/5500 Hz based on median F0.
+- **Spectral tilt** (H1-H2) is extracted from a whole-recording DFT spectrum without formant correction. This is an approximation of the corrected H1\*-H2\* used in the literature (Hanson & Chuang 1999). Wide classification ranges absorb most of the correction error for connected-speech recordings.
+- **HNR** is extracted via Praat's autocorrelation method and shown descriptively only; the actual gender gap in HNR is 0-3 dB, too small for reliable classification.
+- **Source-filter coupling** at high F0 (>200 Hz) can degrade Burg LPC formant estimates due to sparse harmonic sampling (Titze 2008). This limitation is inherent to the analysis method and should be considered when interpreting results for higher-pitched voices.
+
+## 11. External dependencies (implementation snapshot)
 
 Keep this section updated when the runtime stack or packaging contract changes.
 
