@@ -36,6 +36,9 @@ def _make_result(
             f2_median=f2_median,
             f3_median=2800.0,
             num_voiced_frames=100,
+            f4_median=3900.0,
+            formant_dispersion_hz=1133.3,
+            vtl_cm=15.44,
         )
 
     per_vowel = None
@@ -84,11 +87,13 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, expressiveness, F1, F2, F3, HNR
+    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
     assert any("Expressiveness" in n for n in metric_names)
-    assert any("F2" in n for n in metric_names)
+    assert "Formant Dispersion" in metric_names
+    assert "Estimated Vocal Tract Length" in metric_names
+    assert "Raw Formant Display" in metric_names
     assert any("Harmonics" in n for n in metric_names)
 
 
@@ -137,8 +142,9 @@ def test_interpret_uses_per_vowel_guidance_when_whole_recording_is_absent():
 
     insights = interpret_result(result)
 
-    f2_insight = next(i for i in insights if "F2" in i.metric_name)
-    assert "per-vowel vocal resonance" in f2_insight.explanation
+    raw_formant_insight = next(i for i in insights if i.metric_name == "Raw Formant Display")
+    assert "per-vowel raw formant detail only" in raw_formant_insight.explanation
+    assert all(i.metric_name != "Formant Dispersion" for i in insights)
 
 
 def test_interpret_skips_f3_insight_when_per_vowel_f3_is_unavailable():
@@ -147,9 +153,9 @@ def test_interpret_skips_f3_insight_when_per_vowel_f3_is_unavailable():
     insights = interpret_result(result)
     metric_names = [i.metric_name for i in insights]
 
-    assert any("F1" in name for name in metric_names)
-    assert any("F2" in name for name in metric_names)
-    assert all("F3" not in name for name in metric_names)
+    assert "Raw Formant Display" in metric_names
+    assert "Formant Dispersion" not in metric_names
+    assert "Estimated Vocal Tract Length" not in metric_names
 
 
 def test_interpret_omits_formant_insights_when_formants_are_unavailable():
@@ -237,9 +243,9 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "close-front (ee, ih) (feminine)" in summary
-    assert "open (ah, aa) (masculine)" in summary
-    assert "close-front (feminine)" not in summary
+    assert "descriptive only" in summary
+    assert "close-front (ee, ih) (feminine)" not in summary
+    assert "open (ah, aa) (masculine)" not in summary
     assert "weighted by stability and duration" in summary
 
 
@@ -275,5 +281,6 @@ def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "open (ah, aa) (masculine)" in summary
+    assert "Raw F1/F2/F3 values are shown descriptively only" in summary
+    assert "open (ah, aa) (masculine)" not in summary
     assert "close-front (ee, ih) (feminine)" not in summary
