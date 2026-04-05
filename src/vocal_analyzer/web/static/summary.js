@@ -231,8 +231,8 @@ function buildSummary(result) {
       gauges.push(renderGauge('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion));
     }
   }
-  if (analysis.harmonicity) {
-    gauges.push(renderGauge('HNR', analysis.harmonicity.mean_hnr_db, 'dB', ranges.hnr));
+  if (analysis.spectral_tilt !== null && analysis.spectral_tilt !== undefined && ranges.spectral_tilt) {
+    gauges.push(renderGauge('Spectral Tilt (H1-H2)', analysis.spectral_tilt, 'dB', ranges.spectral_tilt));
   }
   gaugeRow.innerHTML = gauges.join('');
 
@@ -249,8 +249,8 @@ function buildSummary(result) {
       bars += renderSpectrumBar('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion);
     }
   }
-  if (analysis.harmonicity) {
-    bars += renderSpectrumBar('HNR', analysis.harmonicity.mean_hnr_db, 'dB', ranges.hnr);
+  if (analysis.spectral_tilt !== null && analysis.spectral_tilt !== undefined && ranges.spectral_tilt) {
+    bars += renderSpectrumBar('Spectral Tilt (H1-H2)', analysis.spectral_tilt, 'dB', ranges.spectral_tilt);
   }
   spectrumBars.innerHTML = bars;
 
@@ -275,11 +275,11 @@ function buildSummary(result) {
       });
     }
   }
-  if (analysis.harmonicity && ranges.hnr) {
+  if (analysis.spectral_tilt !== null && analysis.spectral_tilt !== undefined && ranges.spectral_tilt) {
     radarMetrics.push({
-      label: 'HNR',
-      pos: rangePosition(analysis.harmonicity.mean_hnr_db, ranges.hnr),
-      cls: classify(analysis.harmonicity.mean_hnr_db, ranges.hnr),
+      label: 'Tilt',
+      pos: rangePosition(analysis.spectral_tilt, ranges.spectral_tilt),
+      cls: classify(analysis.spectral_tilt, ranges.spectral_tilt),
     });
   }
   radarContainer.innerHTML = renderRadar(radarMetrics);
