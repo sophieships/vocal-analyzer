@@ -44,11 +44,14 @@ def analyze(
         typer.Option(help="Pitch ceiling in Hz for F0 detection."),
     ] = 600.0,
     max_formant: Annotated[
-        float,
+        float | None,
         typer.Option(
-            help="Maximum formant frequency in Hz. Use 5500 for feminine, 5000 for masculine."
+            help=(
+                "Optional maximum formant frequency in Hz. "
+                "Leave unset to auto-select 5000, 5250, or 5500 Hz from pitch."
+            )
         ),
-    ] = 5500.0,
+    ] = None,
     formant_mode: Annotated[
         FormantAnalysisMode,
         typer.Option(

@@ -10,6 +10,7 @@ import typer
 
 from vocal_analyzer.cli.display import COLORS, console
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
+from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
     DEFAULT_MODEL,
     SUPPORTED_MODELS,
@@ -34,11 +35,14 @@ def transcribe(
         ),
     ] = DEFAULT_MODEL,
     max_formant: Annotated[
-        float,
+        float | None,
         typer.Option(
-            help="Maximum formant frequency in Hz. Use 5500 for feminine, 5000 for masculine."
+            help=(
+                "Optional maximum formant frequency in Hz. "
+                "Leave unset to auto-select 5000, 5250, or 5500 Hz from pitch."
+            )
         ),
-    ] = 5500.0,
+    ] = None,
     output_format: Annotated[
         str,
         typer.Option("--format", "-f", help="Output format: rich or json."),
@@ -64,8 +68,17 @@ def transcribe(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
 
+    try:
+        pitch_result, _ = extract_pitch(sound)
+    except Exception as e:
+        console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+        raise typer.Exit(1) from None
+
     vowel_formants = extract_segment_formants(
-        sound, transcript.segments, max_formant=max_formant
+        sound,
+        transcript.segments,
+        max_formant=max_formant,
+        pitch_median_hz=pitch_result.median,
     )
     result = TranscriptResult(
         full_text=transcript.full_text,

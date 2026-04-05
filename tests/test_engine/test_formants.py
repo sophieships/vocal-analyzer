@@ -7,6 +7,7 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine import formants as formants_module
+from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis, select_formant_ceiling
 from vocal_analyzer.engine.formants import extract_formants
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 
@@ -18,6 +19,7 @@ def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
     # A sine wave won't have realistic formants, but values should be non-zero
     assert result.f1_median >= 0
     assert result.num_voiced_frames > 0
+    assert result.formant_ceiling_hz == 5500.0
 
 
 def test_formants_whole_mode_only_returns_whole_recording(sine_200hz: parselmouth.Sound):
@@ -45,6 +47,7 @@ def test_formants_with_no_voiced_frames(silence: parselmouth.Sound):
     assert result.f2_median == 0.0
     assert result.f3_median == 0.0
     assert result.num_voiced_frames == 0
+    assert result.formant_ceiling_hz == 5500.0
 
 
 def test_extract_formants_rejects_invalid_mode(sine_200hz: parselmouth.Sound):
@@ -89,3 +92,69 @@ def test_extract_formants_logs_when_no_usable_vowel_segments_are_found(
     assert result.whole_recording is None
     assert result.per_vowel is None
     assert "Per-vowel formant analysis found no usable vowel segments." in caplog.text
+
+
+def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):
+    call_count = 0
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            values = {1: 500.0, 2: 1600.0, 3: 2800.0, 4: 3600.0}
+            return values[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            nonlocal call_count
+            call_count += 1
+            return _FakeFormant()
+
+        def to_intensity(self, minimum_pitch: float = 75.0):
+            return parselmouth.Sound([0.1] * 1000, sampling_frequency=1000).to_intensity(
+                minimum_pitch=minimum_pitch
+            )
+
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.array([0.1, 0.2, 0.3]),
+        voiced_mask=np.array([True, True, True]),
+        total_frames=3,
+    )
+
+    monkeypatch.setattr(
+        formants_module,
+        "detect_vowel_segments",
+        lambda *_args, **_kwargs: [],
+    )
+
+    extract_formants(_FakeSound(), voiced_info=voiced_info, mode="both")
+
+    assert call_count == 1
+
+
+def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
+    assert select_formant_ceiling(None) == 5500.0
+    assert select_formant_ceiling(0.0) == 5500.0
+    assert select_formant_ceiling(120.0) == 5000.0
+    assert select_formant_ceiling(150.0) == 5250.0
+    assert select_formant_ceiling(160.0) == 5250.0
+    assert select_formant_ceiling(180.0) == 5500.0
+    assert select_formant_ceiling(210.0) == 5500.0
+
+
+def test_select_formant_ceiling_respects_manual_override() -> None:
+    assert select_formant_ceiling(120.0, max_formant=5100.0) == 5100.0
+
+
+def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            raise parselmouth.PraatError("burg exploded")
+
+    with caplog.at_level(logging.WARNING), pytest.raises(parselmouth.PraatError):
+        prepare_formant_analysis(_FakeSound(), pitch_median_hz=160.0)
+
+    assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text

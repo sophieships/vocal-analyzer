@@ -12,13 +12,16 @@ import math
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.models.transcription import TranscriptSegment, VowelFormant
 
 
 def extract_segment_formants(
     sound: parselmouth.Sound,
     segments: list[TranscriptSegment],
-    max_formant: float = 5500.0,
+    max_formant: float | None = None,
+    pitch_median_hz: float | None = None,
+    formant_obj: parselmouth.Formant | None = None,
     max_number_of_formants: int = 5,
     time_step: float = 0.01,
 ) -> list[VowelFormant]:
@@ -32,17 +35,23 @@ def extract_segment_formants(
     Args:
         sound: The audio to analyze.
         segments: Word-level transcript segments with timestamps.
-        max_formant: Maximum formant frequency for Burg analysis.
+        max_formant: Optional manual maximum formant override.
+        pitch_median_hz: Median F0 used for automatic ceiling selection.
+        formant_obj: Optional precomputed Burg formant object to reuse.
         max_number_of_formants: Number of formants to track.
         time_step: Sampling interval in seconds within each segment.
     """
     if not segments:
         return []
 
-    formant_obj = sound.to_formant_burg(
-        maximum_formant=max_formant,
-        max_number_of_formants=max_number_of_formants,
-    )
+    if formant_obj is None:
+        analysis = prepare_formant_analysis(
+            sound,
+            pitch_median_hz=pitch_median_hz,
+            max_formant=max_formant,
+            max_number_of_formants=max_number_of_formants,
+        )
+        formant_obj = analysis.formant
 
     results: list[VowelFormant] = []
     sound_duration = sound.get_total_duration()

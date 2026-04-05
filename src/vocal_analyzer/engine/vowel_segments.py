@@ -51,6 +51,7 @@ logger = logging.getLogger(__name__)
 def detect_vowel_segments(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
+    formant: parselmouth.Formant | None = None,
     max_formant: float = 5500.0,
     max_number_of_formants: int = 5,
 ) -> list[VowelSegment]:
@@ -68,8 +69,11 @@ def detect_vowel_segments(
     Args:
         sound: The audio to analyze.
         voiced_info: Voiced frame timestamps from pitch extraction.
-        max_formant: Maximum formant frequency for Burg analysis.
-        max_number_of_formants: Number of formants to track.
+        formant: Optional precomputed Burg formant object to reuse.
+        max_formant: Maximum formant frequency for Burg analysis when
+            building a local Burg object.
+        max_number_of_formants: Number of formants to track when building
+            a local Burg object.
 
     Returns:
         List of detected VowelSegment objects, sorted by start time.
@@ -78,10 +82,11 @@ def detect_vowel_segments(
         return []
 
     intensity = sound.to_intensity(minimum_pitch=75.0)
-    formant = sound.to_formant_burg(
-        maximum_formant=max_formant,
-        max_number_of_formants=max_number_of_formants,
-    )
+    if formant is None:
+        formant = sound.to_formant_burg(
+            maximum_formant=max_formant,
+            max_number_of_formants=max_number_of_formants,
+        )
 
     nuclei = _find_intensity_peaks(intensity, sound)
     if not nuclei:
