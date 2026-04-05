@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
-from vocal_analyzer.models.results import ClassificationLabel, VowelClassName
+from vocal_analyzer.models.results import VowelClassName
 
 ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
 ControlFormat = Literal["wav", "mp3"]
@@ -166,7 +166,6 @@ class VowelClassSummaryPayload(TypedDict):
     f3_median: float | None
     f1_std: float
     f2_std: float
-    classification: ClassificationLabel
 
 
 class PerVowelFormantPayload(TypedDict, total=False):

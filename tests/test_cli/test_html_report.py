@@ -57,12 +57,12 @@ def _make_result(
             VowelClassSummary(
                 vowel_class="open", count=1,
                 f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
-                f1_std=0.0, f2_std=0.0, classification="androgynous",
+                f1_std=0.0, f2_std=0.0,
             ),
             VowelClassSummary(
                 vowel_class="close-front", count=1,
                 f1_median=330.0, f2_median=2100.0, f3_median=2800.0,
-                f1_std=0.0, f2_std=0.0, classification="feminine",
+                f1_std=0.0, f2_std=0.0,
             ),
         ]
 

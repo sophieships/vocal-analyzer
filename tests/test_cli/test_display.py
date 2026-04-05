@@ -85,7 +85,6 @@ def _make_result(
                         f3_median=per_vowel_f3,
                         f1_std=0.0,
                         f2_std=0.0,
-                        classification="androgynous",
                     ),
                 ] if include_vowel_summary else [],
             ),

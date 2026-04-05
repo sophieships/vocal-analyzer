@@ -1,7 +1,6 @@
 """Tests for gender perception range classification."""
 
 from vocal_analyzer.models.ranges import (
-    HNR_RANGES,
     PITCH_RANGES,
     Range,
 )
@@ -59,7 +58,3 @@ def test_range_contains():
     assert not r.contains(99)
 
 
-def test_hnr_classification():
-    assert HNR_RANGES.classify(15.0) == "masculine"
-    assert HNR_RANGES.classify(23.0) == "androgynous"
-    assert HNR_RANGES.classify(30.0) == "feminine"

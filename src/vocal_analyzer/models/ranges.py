@@ -83,42 +83,6 @@ PITCH_RANGES = MetricRanges(
     feminine=Range("Feminine", 180, 255),
 )
 
-# --- Formant Frequencies ---
-# These are whole-recording medians and inherently approximate.
-# Formant values depend heavily on which vowels are being spoken.
-# These ranges represent general tendencies across typical speech.
-
-# F1 (tongue height / jaw opening)
-# Male typical: ~350-600 Hz, Female typical: ~400-700 Hz
-F1_RANGES = MetricRanges(
-    metric_name="First Formant (F1)",
-    unit="Hz",
-    masculine=Range("Masculine", 300, 500),
-    androgynous=Range("Androgynous", 500, 600),
-    feminine=Range("Feminine", 600, 800),
-)
-
-# F2 (tongue front-back position / vocal tract shaping)
-# Retained only for legacy/per-vowel descriptive labeling. Primary resonance
-# classification now uses vowel-independent formant dispersion instead.
-F2_RANGES = MetricRanges(
-    metric_name="Second Formant (F2)",
-    unit="Hz",
-    masculine=Range("Masculine", 1000, 1500),
-    androgynous=Range("Androgynous", 1500, 1700),
-    feminine=Range("Feminine", 1700, 2300),
-)
-
-# F3 (speaker individuality / vocal tract shape)
-# Male typical: ~2400-2800 Hz, Female typical: ~2800-3300 Hz
-F3_RANGES = MetricRanges(
-    metric_name="Third Formant (F3)",
-    unit="Hz",
-    masculine=Range("Masculine", 2400, 2700),
-    androgynous=Range("Androgynous", 2700, 2900),
-    feminine=Range("Feminine", 2900, 3400),
-)
-
 # --- Formant Dispersion / VTL proxy ---
 # Whole-recording dispersion provides a vowel-independent resonance estimate.
 # Lower dispersion corresponds to a longer vocal tract; higher dispersion
@@ -145,18 +109,7 @@ SPECTRAL_TILT_RANGES = MetricRanges(
     feminine=Range("Feminine", 4, 10),
 )
 
-# --- Harmonics-to-Noise Ratio (HNR) ---
-# Retained for descriptive display and benchmark continuity only; not used
-# for gender classification.
-HNR_RANGES = MetricRanges(
-    metric_name="Harmonics-to-Noise Ratio",
-    unit="dB",
-    masculine=Range("Masculine", 10, 20),
-    androgynous=Range("Androgynous", 20, 26),
-    feminine=Range("Feminine", 26, 35),
-)
-
-# Ordered list of all metrics for iteration
+# Ordered list of all classified metrics for iteration
 ALL_RANGES = [
     PITCH_RANGES,
     FORMANT_DISPERSION_RANGES,

@@ -208,9 +208,9 @@ def test_summarize_with_classifier():
                       stability_score=0.8, vowel_class="open"),
     ]
     summaries = summarize_by_vowel_class(
-        segments, classify_f2=lambda f2: "feminine" if f2 > 1700 else "masculine",
+        segments,
     )
-    assert summaries[0].classification == "feminine"
+    assert summaries[0].count == 1
 
 
 def test_summarize_empty():
@@ -274,7 +274,7 @@ def test_formant_result_with_segments_round_trip():
     summary = VowelClassSummary(
         vowel_class="open", count=1,
         f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
-        f1_std=10.0, f2_std=15.0, classification="androgynous",
+        f1_std=10.0, f2_std=15.0,
     )
     result = FormantResult(
         whole_recording=WholeRecordingFormantAnalysis(
@@ -297,7 +297,6 @@ def test_formant_result_with_segments_round_trip():
     assert len(restored.vowel_segments) == 1
     assert len(restored.vowel_summaries) == 1
     assert restored.vowel_segments[0].vowel_class == "open"
-    assert restored.vowel_summaries[0].classification == "androgynous"
     assert restored.whole_recording is not None
     assert restored.whole_recording.f2_median == 1550.0
 

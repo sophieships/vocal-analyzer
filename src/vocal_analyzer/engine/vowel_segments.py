@@ -312,13 +312,11 @@ def _merge_overlapping(segments: list[VowelSegment]) -> list[VowelSegment]:
 
 def summarize_by_vowel_class(
     segments: list[VowelSegment],
-    classify_f2: Callable[[float], str] | None = None,
 ) -> list[VowelClassSummary]:
     """Aggregate segment data by vowel class.
 
-    Groups segments by their vowel_class, computes median F1/F2/F3
-    per class, and optionally classifies each class's F2 on the
-    gender perception spectrum.
+    Groups segments by their vowel_class and computes median F1/F2/F3
+    per class.
     """
     if not segments:
         return []
@@ -337,8 +335,6 @@ def summarize_by_vowel_class(
         f2_med = round(float(np.median(f2_values)), 1)
         f3_med = round(float(np.median(f3_values)), 1) if len(f3_values) > 0 else None
 
-        classification = classify_f2(f2_med) if classify_f2 else ""
-
         summaries.append(VowelClassSummary(
             vowel_class=cls_name,
             count=len(segs),
@@ -347,7 +343,6 @@ def summarize_by_vowel_class(
             f3_median=f3_med,
             f1_std=round(float(np.std(f1_values)), 1),
             f2_std=round(float(np.std(f2_values)), 1),
-            classification=classification,
         ))
 
     return summaries
