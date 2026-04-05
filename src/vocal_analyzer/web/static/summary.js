@@ -225,8 +225,11 @@ function buildSummary(result) {
     gauges.push(renderGauge('Pitch (F0)', analysis.pitch.mean, 'Hz', ranges.pitch));
   }
   if (analysis.formants) {
-    const f2 = analysis.formants.f2_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f2_median);
-    if (f2) gauges.push(renderGauge('Resonance (F2)', f2, 'Hz', ranges.f2));
+    const dispersion = analysis.formants.formant_dispersion_hz
+      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion && ranges.formant_dispersion) {
+      gauges.push(renderGauge('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion));
+    }
   }
   if (analysis.harmonicity) {
     gauges.push(renderGauge('HNR', analysis.harmonicity.mean_hnr_db, 'dB', ranges.hnr));
@@ -240,10 +243,11 @@ function buildSummary(result) {
     bars += renderSpectrumBar('Pitch (F0)', analysis.pitch.mean, 'Hz', ranges.pitch);
   }
   if (analysis.formants) {
-    const f1 = analysis.formants.f1_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f1_median);
-    const f2 = analysis.formants.f2_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f2_median);
-    if (f1 && ranges.f1) bars += renderSpectrumBar('First Formant (F1)', f1, 'Hz', ranges.f1);
-    if (f2) bars += renderSpectrumBar('Second Formant (F2)', f2, 'Hz', ranges.f2);
+    const dispersion = analysis.formants.formant_dispersion_hz
+      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion && ranges.formant_dispersion) {
+      bars += renderSpectrumBar('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion);
+    }
   }
   if (analysis.harmonicity) {
     bars += renderSpectrumBar('HNR', analysis.harmonicity.mean_hnr_db, 'dB', ranges.hnr);
@@ -261,13 +265,14 @@ function buildSummary(result) {
     });
   }
   if (analysis.formants) {
-    const f1 = analysis.formants.f1_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f1_median);
-    const f2 = analysis.formants.f2_median || (analysis.formants.whole_recording && analysis.formants.whole_recording.f2_median);
-    if (f1 && ranges.f1) {
-      radarMetrics.push({ label: 'F1', pos: rangePosition(f1, ranges.f1), cls: classify(f1, ranges.f1) });
-    }
-    if (f2 && ranges.f2) {
-      radarMetrics.push({ label: 'F2', pos: rangePosition(f2, ranges.f2), cls: classify(f2, ranges.f2) });
+    const dispersion = analysis.formants.formant_dispersion_hz
+      || (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
+    if (dispersion && ranges.formant_dispersion) {
+      radarMetrics.push({
+        label: 'Dispersion',
+        pos: rangePosition(dispersion, ranges.formant_dispersion),
+        cls: classify(dispersion, ranges.formant_dispersion),
+      });
     }
   }
   if (analysis.harmonicity && ranges.hnr) {

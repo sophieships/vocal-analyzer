@@ -1,8 +1,8 @@
 /**
- * SyncTranscript — karaoke-style synchronized transcript with formant heatmap.
+ * SyncTranscript — karaoke-style synchronized transcript with descriptive resonance cues.
  *
- * Each word is color-coded by its F2 classification (masculine/androgynous/feminine)
- * and highlights in sync with audio playback.
+ * Words with measured vowel-formant data are highlighted descriptively rather than
+ * being mapped onto gendered F2 categories.
  */
 
 class SyncTranscript {
@@ -22,9 +22,9 @@ class SyncTranscript {
   }
 
   /**
-   * Build DOM spans from transcript segments with formant classification colors.
+   * Build DOM spans from transcript segments with descriptive resonance colors.
    * @param {Object} transcript - transcript object with .segments and .vowel_formants
-   * @param {Object} ranges - classification ranges (needs .f2)
+   * @param {Object} ranges - unused here; accepted for interface compatibility
    */
   setData(transcript, ranges) {
     this._words = [];
@@ -60,7 +60,7 @@ class SyncTranscript {
       span.dataset.end = seg.end;
       span.textContent = seg.text;
 
-      // Classify by F2 formant
+      // Mark whether this word has measured vowel-formant data.
       const cls = this._classifyWord(seg, formantMap, ranges);
       span.classList.add('word-' + cls);
 
@@ -77,9 +77,8 @@ class SyncTranscript {
     const legend = document.createElement('div');
     legend.className = 'transcript-legend';
     const items = [
-      { color: '#4A90D9', label: 'masculine' },
-      { color: '#E6C04A', label: 'androgynous' },
-      { color: '#D94A8C', label: 'feminine' },
+      { color: '#E6C04A', label: 'measured resonance' },
+      { color: '#8B8FA3', label: 'no measurement' },
     ];
     for (const item of items) {
       const el = document.createElement('span');
@@ -97,25 +96,23 @@ class SyncTranscript {
   }
 
   /**
-   * Classify a word's F2 formant value.
+   * Describe whether a word has measured per-word formant data.
    * Matches word against vowel_formants by matching or contained timestamps, then
-   * classifies f2_median against ranges.f2.
+   * returns a descriptive token rather than a gender category.
    */
   _classifyWord(word, formantMap, ranges) {
-    if (!ranges || !ranges.f2) return 'neutral';
-
     // Try exact key match first
     const key = word.start.toFixed(3) + ':' + word.end.toFixed(3);
     const vf = formantMap.get(key);
     if (vf && vf.f2_median != null) {
-      return classify(vf.f2_median, ranges.f2);
+      return 'measured';
     }
 
     // Fallback: find any vowel formant fully contained within this word's time range.
     for (const [, entry] of formantMap) {
       const s = entry.segment;
       if (s.start >= word.start && s.end <= word.end && entry.f2_median != null) {
-        return classify(entry.f2_median, ranges.f2);
+        return 'measured';
       }
     }
 

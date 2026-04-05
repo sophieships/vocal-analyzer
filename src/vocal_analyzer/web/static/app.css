@@ -407,10 +407,8 @@ body {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
-/* Classification colors — base (future/unspoken) */
-.word-masculine  { color: var(--masc); opacity: 0.3; }
-.word-androgynous { color: var(--andro); opacity: 0.3; }
-.word-feminine   { color: var(--fem); opacity: 0.3; }
+/* Descriptive resonance colors — base (future/unspoken) */
+.word-measured   { color: var(--andro); opacity: 0.3; }
 .word-neutral    { color: var(--text-2); opacity: 0.3; }
 
 /* Spoken (past) */
@@ -423,19 +421,9 @@ body {
   display: inline-block;
 }
 
-.word-masculine.active {
-  text-shadow: 0 0 8px rgba(74, 144, 217, 0.6);
-  background-color: rgba(74, 144, 217, 0.12);
-}
-
-.word-androgynous.active {
+.word-measured.active {
   text-shadow: 0 0 8px rgba(230, 192, 74, 0.6);
   background-color: rgba(230, 192, 74, 0.12);
-}
-
-.word-feminine.active {
-  text-shadow: 0 0 8px rgba(217, 74, 140, 0.6);
-  background-color: rgba(217, 74, 140, 0.12);
 }
 
 .word-neutral.active {
