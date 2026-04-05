@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import NotRequired, TypedDict
 
 from rich.console import Console
 from rich.panel import Panel
@@ -31,6 +32,17 @@ COLORS = {
 }
 
 BAR_WIDTH = 40
+
+
+class HistoryRow(TypedDict):
+    """CLI history row with optional descriptive-only metrics."""
+
+    date: str
+    label: str
+    pitch_median: float
+    hnr: float
+    formant_dispersion_hz: NotRequired[float | None]
+    spectral_tilt: NotRequired[float | None]
 
 
 def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
@@ -122,6 +134,8 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     # Map insights to their ranges
     metric_range_map: list[tuple[Insight, MetricRanges]] = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for r in ALL_RANGES:
             if r.metric_name == insight.metric_name:
                 metric_range_map.append((insight, r))
@@ -368,11 +382,11 @@ def render_comparison(
     console.print()
 
 
-def render_history(sessions: list[dict]) -> None:
+def render_history(sessions: list[HistoryRow]) -> None:
     """Render a history table of past sessions.
 
-    Expects a list of dicts with keys: date, label, pitch_median,
-    formant_dispersion_hz, spectral_tilt, hnr.
+    Required keys: date, label, pitch_median, hnr.
+    Optional descriptive-only keys: formant_dispersion_hz, spectral_tilt.
     """
     console.print()
     console.print("[bold]Session History[/bold]")

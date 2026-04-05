@@ -795,6 +795,8 @@ def _html_gauges(insights: list[Insight]) -> str:
     }
     gauge_cards = []
     for insight in insights:
+        if not insight.classification:
+            continue
         if insight.metric_name in targets:
             rng = targets[insight.metric_name]
             short = insight.metric_name.split("(")[0].strip()
@@ -814,6 +816,8 @@ def _html_gauges(insights: list[Insight]) -> str:
 def _html_spectrum(insights: list[Insight]) -> str:
     rows = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for rng in ALL_RANGES:
             if rng.metric_name == insight.metric_name:
                 rows.append(
@@ -851,6 +855,8 @@ def _html_spectrum(insights: list[Insight]) -> str:
 def _html_radar(insights: list[Insight]) -> str:
     metrics = []
     for insight in insights:
+        if not insight.classification:
+            continue
         for rng in ALL_RANGES:
             if rng.metric_name == insight.metric_name:
                 metrics.append((insight.metric_name, insight.value, rng))
