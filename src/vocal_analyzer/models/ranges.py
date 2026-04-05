@@ -146,7 +146,8 @@ SPECTRAL_TILT_RANGES = MetricRanges(
 )
 
 # --- Harmonics-to-Noise Ratio (HNR) ---
-# Retained for descriptive clarity and benchmark continuity only.
+# Retained for descriptive display and benchmark continuity only; not used
+# for gender classification.
 HNR_RANGES = MetricRanges(
     metric_name="Harmonics-to-Noise Ratio",
     unit="dB",
