@@ -68,7 +68,12 @@ def transcribe(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
 
-    pitch_result, _ = extract_pitch(sound)
+    try:
+        pitch_result, _ = extract_pitch(sound)
+    except Exception as e:
+        console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+        raise typer.Exit(1) from None
+
     vowel_formants = extract_segment_formants(
         sound,
         transcript.segments,

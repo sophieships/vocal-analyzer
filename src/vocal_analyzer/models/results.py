@@ -148,11 +148,10 @@ class VowelClassSummary:
 
 @dataclass
 class FormantAggregate:
-    """Three-formant aggregate used by one analysis mode.
+    """Three-formant aggregate used as the per-vowel analysis summary.
 
-    Whole-recording analysis populates these fields with voiced-frame medians.
-    Per-vowel analysis reuses the same field names for stability-and-duration-
-    weighted aggregates to preserve compatibility with existing payload keys.
+    Also returned transiently by ``FormantResult.primary_aggregate()`` to
+    provide a uniform interface across analysis modes.
     """
 
     f1_median: float

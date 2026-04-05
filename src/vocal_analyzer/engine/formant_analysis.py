@@ -15,10 +15,16 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class PreparedFormantAnalysis:
-    """A configured Burg formant object plus the selected ceiling metadata."""
+    """An already-computed Burg formant analysis bundled with the ceiling used to produce it."""
 
     formant: parselmouth.Formant
     formant_ceiling_hz: float
+
+    def __post_init__(self) -> None:
+        if self.formant_ceiling_hz <= 0:
+            raise ValueError(
+                f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}"
+            )
 
 
 def select_formant_ceiling(
@@ -33,6 +39,8 @@ def select_formant_ceiling(
     `< 150.0` -> 5000 Hz, `150.0 <= x < 180.0` -> 5250 Hz, `>= 180.0` -> 5500 Hz.
     """
     if max_formant is not None:
+        if max_formant <= 0:
+            raise ValueError(f"max_formant must be positive, got {max_formant}")
         return float(max_formant)
     if pitch_median_hz is None or pitch_median_hz <= 0:
         return HIGH_FORMANT_CEILING_HZ
@@ -50,7 +58,11 @@ def prepare_formant_analysis(
     max_formant: float | None = None,
     max_number_of_formants: int = 5,
 ) -> PreparedFormantAnalysis:
-    """Build one Burg formant analysis object using the selected ceiling."""
+    """Build one Burg formant analysis object using the selected ceiling.
+
+    Raises ``parselmouth.PraatError`` (after logging the ceiling) if Burg
+    analysis fails on the given audio.
+    """
     formant_ceiling_hz = select_formant_ceiling(
         pitch_median_hz,
         max_formant=max_formant,
