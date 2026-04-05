@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
-    HNR_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -122,23 +122,47 @@ def _dispersion_unavailable_explanation() -> str:
     )
 
 
-def _hnr_suggestion(classification: str, value: float) -> str:
+def _spectral_tilt_suggestion(classification: str) -> str:
     if classification == "feminine":
         return (
-            "Your voice quality (HNR) is in the feminine range — your voice "
-            "sounds clear and well-supported."
+            "Your spectral tilt is in the feminine range. Keep that lighter voice "
+            "quality comfortable and well-supported rather than adding extra breathiness."
         )
     elif classification == "androgynous":
         return (
-            "Your voice quality is in the androgynous range. "
-            "Breath support exercises can help improve clarity."
+            "Your spectral tilt is sitting in the androgynous range. If you want a "
+            "lighter quality, practice gentle onset and slightly easier fold closure "
+            "without letting the sound get weak or airy."
         )
     else:
         return (
-            "Your voice quality (HNR) is reading masculine. This can indicate "
-            "breathiness or roughness. Focus on steady breath support and "
-            "relaxed phonation."
+            "Your spectral tilt is reading on the lower side. Explore a slightly "
+            "lighter, less pressed source quality while keeping steady airflow and comfort."
         )
+
+
+def _spectral_tilt_unavailable_explanation() -> str:
+    return (
+        "Spectral tilt (H1-H2) could not be measured for this result, so voice-quality "
+        "classification is unavailable here."
+    )
+
+
+def _hnr_clarity_suggestion(value: float) -> str:
+    if value >= 25.0:
+        return (
+            "Your HNR suggests strong harmonic clarity. Keep the same easy support and "
+            "avoid over-darkening or over-breathing the sound."
+        )
+    if value >= 18.0:
+        return (
+            "Your HNR suggests moderate vocal clarity. If you want a cleaner tone, try "
+            "steady airflow and easy, consistent closure rather than pushing volume."
+        )
+    return (
+        "Your HNR suggests the signal is fairly noisy or rough. Gentle breath-support "
+        "work and relaxed phonation can help improve clarity."
+    )
 
 
 def _variability_suggestion(std_dev_semitones: float) -> str:
@@ -249,18 +273,39 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
                 suggestion="",
             ))
 
-    # HNR (voice quality)
-    hnr_class = HNR_RANGES.classify(result.harmonicity.mean_hnr_db)
+    # Spectral tilt is the classified voice-quality metric.
+    if result.spectral_tilt is not None:
+        spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(result.spectral_tilt)
+        insights.append(Insight(
+            metric_name=SPECTRAL_TILT_RANGES.metric_name,
+            value=result.spectral_tilt,
+            unit=SPECTRAL_TILT_RANGES.unit,
+            classification=spectral_tilt_class,
+            explanation=(
+                f"Your spectral tilt (H1-H2) is {result.spectral_tilt:.1f} dB. "
+                "Higher values usually reflect a lighter, breathier source spectrum."
+            ),
+            suggestion=_spectral_tilt_suggestion(spectral_tilt_class),
+        ))
+    else:
+        insights.append(Insight(
+            metric_name="Spectral Tilt (H1-H2)",
+            value=0.0,
+            unit="dB",
+            explanation=_spectral_tilt_unavailable_explanation(),
+            suggestion="",
+        ))
+
+    # HNR remains descriptive only as a clarity/noise context metric.
     insights.append(Insight(
-        metric_name=HNR_RANGES.metric_name,
+        metric_name="Voice Clarity (HNR)",
         value=result.harmonicity.mean_hnr_db,
-        unit=HNR_RANGES.unit,
-        classification=hnr_class,
+        unit="dB",
         explanation=(
             f"Your harmonics-to-noise ratio is {result.harmonicity.mean_hnr_db:.1f} dB. "
-            "Higher values mean a clearer, less breathy voice."
+            "This is shown descriptively as a clarity/noise measure, not as a gender category."
         ),
-        suggestion=_hnr_suggestion(hnr_class, result.harmonicity.mean_hnr_db),
+        suggestion=_hnr_clarity_suggestion(result.harmonicity.mean_hnr_db),
     ))
 
     return insights
