@@ -29,6 +29,8 @@ VALID_CLASSIFICATION_LABELS: tuple[ClassificationLabel, ...] = (
     "androgynous",
     "feminine",
 )
+VTL_SPEED_OF_SOUND_CM_S = 35_000.0
+VTL_CONSISTENCY_TOLERANCE_CM = 0.05
 
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
@@ -40,9 +42,14 @@ def _deserialize_optional_f3(value: float | None) -> float | None:
 
 def _deserialize_optional_positive(value: float | None) -> float | None:
     """Normalize optional positive-only metrics to an explicit missing value."""
-    if value in (None, 0.0):
+    if value is None or value <= 0:
         return None
     return value
+
+
+def _expected_vtl_cm(formant_dispersion_hz: float) -> float:
+    """Return the rounded VTL implied by one dispersion value."""
+    return round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
 
 
 def _validate_vowel_class_name(value: str) -> VowelClassName:
@@ -186,6 +193,30 @@ class WholeRecordingFormantAnalysis:
     formant_ceiling_hz: float | None = None
     formant_dispersion_hz: float | None = None
     vtl_cm: float | None = None
+
+    def __post_init__(self) -> None:
+        optional_positive_fields = {
+            "f4_median": self.f4_median,
+            "formant_ceiling_hz": self.formant_ceiling_hz,
+            "formant_dispersion_hz": self.formant_dispersion_hz,
+            "vtl_cm": self.vtl_cm,
+        }
+        for name, value in optional_positive_fields.items():
+            if value is not None and value <= 0:
+                raise ValueError(f"{name} must be positive when provided, got {value}")
+
+        if (self.formant_dispersion_hz is None) != (self.vtl_cm is None):
+            raise ValueError(
+                "formant_dispersion_hz and vtl_cm must be present together or both omitted"
+            )
+
+        if self.formant_dispersion_hz is not None and self.vtl_cm is not None:
+            expected_vtl_cm = _expected_vtl_cm(self.formant_dispersion_hz)
+            if abs(self.vtl_cm - expected_vtl_cm) > VTL_CONSISTENCY_TOLERANCE_CM:
+                raise ValueError(
+                    "vtl_cm must match the value implied by formant_dispersion_hz "
+                    f"within {VTL_CONSISTENCY_TOLERANCE_CM} cm"
+                )
 
     def to_dict(self) -> dict:
         result = {

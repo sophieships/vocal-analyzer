@@ -61,7 +61,7 @@ class SyncTranscript {
       span.textContent = seg.text;
 
       // Mark whether this word has measured vowel-formant data.
-      const cls = this._classifyWord(seg, formantMap, ranges);
+      const cls = this._classifyWord(seg, formantMap);
       span.classList.add('word-' + cls);
 
       body.appendChild(span);
@@ -100,7 +100,7 @@ class SyncTranscript {
    * Matches word against vowel_formants by matching or contained timestamps, then
    * returns a descriptive token rather than a gender category.
    */
-  _classifyWord(word, formantMap, ranges) {
+  _classifyWord(word, formantMap) {
     // Try exact key match first
     const key = word.start.toFixed(3) + ':' + word.end.toFixed(3);
     const vf = formantMap.get(key);

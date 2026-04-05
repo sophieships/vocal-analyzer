@@ -53,6 +53,7 @@ def analyze_sound(
         pitch_median_hz=pitch_result.median,
         max_formant=config.max_formant,
         mode=config.formant_mode,
+        # Retained only for legacy/descriptive per-vowel summary labels.
         classify_f2=F2_RANGES.classify,
     )
     hnr_result = extract_hnr(sound, min_pitch=config.pitch_floor)
