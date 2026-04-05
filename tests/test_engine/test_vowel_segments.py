@@ -201,18 +201,6 @@ def test_summarize_by_vowel_class():
     front_summary = next(s for s in summaries if s.vowel_class == "close-front")
     assert front_summary.count == 1
 
-
-def test_summarize_with_classifier():
-    segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1800.0, f3=2800.0,
-                      stability_score=0.8, vowel_class="open"),
-    ]
-    summaries = summarize_by_vowel_class(
-        segments,
-    )
-    assert summaries[0].count == 1
-
-
 def test_summarize_empty():
     assert summarize_by_vowel_class([]) == []
 

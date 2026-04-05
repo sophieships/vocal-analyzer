@@ -372,6 +372,7 @@ def test_formant_result_from_dict_normalizes_legacy_per_vowel_f3_sentinel():
             ],
             "vowel_summaries": [
                 {
+                    # Legacy saved sessions may still include this removed field.
                     "vowel_class": "open",
                     "count": 1,
                     "f1_median": 500.0,
@@ -413,6 +414,7 @@ def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key
         ],
         "vowel_summaries": [
             {
+                # Legacy saved sessions may still include this removed field.
                 "vowel_class": "open",
                 "count": 1,
                 "f1_median": 500.0,
@@ -432,6 +434,24 @@ def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key
     assert restored.per_vowel.aggregate.f1_median == 515.0
     assert restored.per_vowel.aggregate.f2_median == 1720.0
     assert restored.per_vowel.aggregate.f3_median is None
+
+
+def test_vowel_class_summary_from_dict_ignores_legacy_classification_key() -> None:
+    summary = VowelClassSummary.from_dict(
+        {
+            "vowel_class": "open",
+            "count": 1,
+            "f1_median": 500.0,
+            "f2_median": 1700.0,
+            "f3_median": 2800.0,
+            "f1_std": 0.0,
+            "f2_std": 0.0,
+            "classification": "feminine",
+        }
+    )
+
+    assert summary.vowel_class == "open"
+    assert not hasattr(summary, "classification")
 
 
 def test_formant_result_primary_aggregate_prefers_whole_recording() -> None:
