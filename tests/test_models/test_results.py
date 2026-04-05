@@ -19,6 +19,7 @@ from vocal_analyzer.models.results import (
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
+    _deserialize_optional_finite,
     _deserialize_optional_positive,
 )
 
@@ -164,6 +165,40 @@ def test_deserialize_optional_positive_normalizes_sentinels() -> None:
     assert _deserialize_optional_positive(0.0) is None
     assert _deserialize_optional_positive(-5.0) is None
     assert _deserialize_optional_positive(5250.0) == 5250.0
+
+
+def test_deserialize_optional_finite_normalizes_non_finite_values() -> None:
+    assert _deserialize_optional_finite(None) is None
+    assert _deserialize_optional_finite(float("nan")) is None
+    assert _deserialize_optional_finite(float("inf")) is None
+    assert _deserialize_optional_finite(float("-inf")) is None
+    assert _deserialize_optional_finite(-2.5) == -2.5
+
+
+@pytest.mark.parametrize("spectral_tilt", [float("nan"), float("inf"), float("-inf")])
+def test_analysis_result_rejects_non_finite_spectral_tilt(spectral_tilt: float) -> None:
+    with pytest.raises(ValueError, match="spectral_tilt must be finite"):
+        AnalysisResult(
+            audio_info=AudioInfo(
+                duration_seconds=1.0,
+                sample_rate=44100,
+                num_channels=1,
+                file_path="/tmp/test.wav",
+            ),
+            pitch=PitchResult(
+                mean=180.0,
+                median=178.5,
+                min=150.0,
+                max=220.0,
+                std_dev=25.0,
+                range=70.0,
+                percentage_voiced=0.85,
+                std_dev_semitones=3.2,
+            ),
+            formants=FormantResult(),
+            harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+            spectral_tilt=spectral_tilt,
+        )
 
 
 def test_formant_result_per_vowel_only_round_trip_uses_aggregate_flat_keys():

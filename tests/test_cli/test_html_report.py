@@ -209,6 +209,13 @@ def test_html_contains_gauge_svgs():
     assert html.count("gauge-card") >= 3
 
 
+def test_html_omits_tilt_gauge_when_spectral_tilt_is_unavailable():
+    html = _render(spectral_tilt=None)
+
+    assert html.count('<div class="gauge-card">') == 2
+    assert "Spectral Tilt (H1-H2)" not in html
+
+
 def test_html_contains_spectrum_bars():
     html = _render()
     assert "spectrum-row" in html

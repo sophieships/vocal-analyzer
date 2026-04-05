@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
-from vocal_analyzer.cli.display import console, render_comparison, render_markdown
+from vocal_analyzer.cli.display import console, render_comparison, render_history, render_markdown
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -139,6 +139,12 @@ def test_render_markdown_metrics_table():
     assert "170.0 Hz" in md  # pitch median
     assert "1600.0 Hz" in md  # F2 median
     assert "Pitch Expressiveness" not in md.split("## Detailed Results")[0]
+
+
+def test_render_markdown_skips_unavailable_spectral_tilt_in_metrics_table():
+    md = _render(spectral_tilt=None)
+
+    assert "Spectral Tilt (H1-H2)" not in md.split("## Detailed Results")[0]
 
 
 def test_render_markdown_detailed_results():
@@ -277,6 +283,27 @@ def test_render_comparison_shows_descriptive_vtl_change():
 
     assert "Estimated VTL" in output
     assert "▼ -2.0 cm" in output
+
+
+def test_render_history_handles_missing_spectral_tilt() -> None:
+    sessions = [
+        {
+            "date": "2026-03-30",
+            "label": "legacy",
+            "pitch_median": 170.0,
+            "formant_dispersion_hz": 1133.3,
+            "hnr": 22.0,
+        }
+    ]
+
+    with console.capture() as capture:
+        render_history(sessions)
+
+    output = capture.get()
+
+    assert "Session History" in output
+    assert "legacy" in output
+    assert "unava" in output
 
 
 def test_derive_md_path():

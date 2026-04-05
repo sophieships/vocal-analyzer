@@ -189,13 +189,27 @@ def test_interpret_reports_legacy_voice_quality_without_classifying_hnr():
 
     insights = interpret_result(result)
 
-    spectral_tilt_insight = next(i for i in insights if i.metric_name == "Spectral Tilt (H1-H2)")
     hnr_insight = next(i for i in insights if i.metric_name == "Voice Clarity (HNR)")
 
-    assert spectral_tilt_insight.classification == ""
-    assert "classification is unavailable" in spectral_tilt_insight.explanation
+    assert all(i.metric_name != "Spectral Tilt (H1-H2)" for i in insights)
     assert hnr_insight.classification == ""
     assert "not as a gender category" in hnr_insight.explanation
+
+
+def test_summary_mentions_spectral_tilt_when_available():
+    result = _make_result()
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "spectral tilt (h1-h2) is 4.8 db" in summary.lower()
+
+
+def test_summary_mentions_unavailable_spectral_tilt_for_legacy_results():
+    result = _make_result(spectral_tilt=None)
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "voice-quality classification is unavailable" in summary.lower()
 
 
 def test_variability_suggestion_low_branch():
