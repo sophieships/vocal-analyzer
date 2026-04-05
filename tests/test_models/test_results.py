@@ -5,11 +5,9 @@ from typing import get_args
 import pytest
 
 from vocal_analyzer.models.results import (
-    VALID_CLASSIFICATION_LABELS,
     VALID_VOWEL_CLASS_NAMES,
     AnalysisResult,
     AudioInfo,
-    ClassificationLabel,
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
@@ -277,7 +275,6 @@ def test_formant_result_per_vowel_missing_f3_round_trip_uses_none():
                     f3_median=None,
                     f1_std=0.0,
                     f2_std=0.0,
-                    classification="androgynous",
                 ),
             ],
         ),
@@ -336,7 +333,6 @@ def test_formant_result_from_dict_supports_top_level_vowel_compatibility_payload
                 f3_median=2800.0,
                 f1_std=0.0,
                 f2_std=0.0,
-                classification="feminine",
             ).to_dict(),
         ],
     }
@@ -347,7 +343,7 @@ def test_formant_result_from_dict_supports_top_level_vowel_compatibility_payload
     assert restored.whole_recording.f2_median == 1720.0
     assert restored.per_vowel is not None
     assert restored.vowel_segments[0].vowel_class == "open"
-    assert restored.vowel_summaries[0].classification == "feminine"
+    assert restored.vowel_summaries[0].vowel_class == "open"
 
 
 def test_formant_result_from_dict_normalizes_legacy_per_vowel_f3_sentinel():
@@ -376,6 +372,7 @@ def test_formant_result_from_dict_normalizes_legacy_per_vowel_f3_sentinel():
             ],
             "vowel_summaries": [
                 {
+                    # Legacy saved sessions may still include this removed field.
                     "vowel_class": "open",
                     "count": 1,
                     "f1_median": 500.0,
@@ -417,6 +414,7 @@ def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key
         ],
         "vowel_summaries": [
             {
+                # Legacy saved sessions may still include this removed field.
                 "vowel_class": "open",
                 "count": 1,
                 "f1_median": 500.0,
@@ -436,6 +434,24 @@ def test_formant_result_from_dict_supports_flat_per_vowel_payload_without_f3_key
     assert restored.per_vowel.aggregate.f1_median == 515.0
     assert restored.per_vowel.aggregate.f2_median == 1720.0
     assert restored.per_vowel.aggregate.f3_median is None
+
+
+def test_vowel_class_summary_from_dict_ignores_legacy_classification_key() -> None:
+    summary = VowelClassSummary.from_dict(
+        {
+            "vowel_class": "open",
+            "count": 1,
+            "f1_median": 500.0,
+            "f2_median": 1700.0,
+            "f3_median": 2800.0,
+            "f1_std": 0.0,
+            "f2_std": 0.0,
+            "classification": "feminine",
+        }
+    )
+
+    assert summary.vowel_class == "open"
+    assert not hasattr(summary, "classification")
 
 
 def test_formant_result_primary_aggregate_prefers_whole_recording() -> None:
@@ -623,21 +639,6 @@ def test_vowel_segment_from_dict_rejects_invalid_vowel_class():
         )
 
 
-def test_vowel_class_summary_from_dict_rejects_invalid_classification():
-    with pytest.raises(ValueError, match="Unsupported classification"):
-        VowelClassSummary.from_dict(
-            {
-                "vowel_class": "open",
-                "count": 1,
-                "f1_median": 500.0,
-                "f2_median": 1700.0,
-                "f3_median": 2800.0,
-                "f1_std": 0.0,
-                "f2_std": 0.0,
-                "classification": "unknown",
-            }
-        )
-
 
 def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
     with pytest.raises(ValueError, match="Unsupported vowel_class"):
@@ -653,23 +654,5 @@ def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
         )
 
 
-def test_vowel_class_summary_direct_constructor_rejects_invalid_classification():
-    with pytest.raises(ValueError, match="Unsupported classification"):
-        VowelClassSummary(
-            vowel_class="open",
-            count=1,
-            f1_median=500.0,
-            f2_median=1700.0,
-            f3_median=2800.0,
-            f1_std=0.0,
-            f2_std=0.0,
-            classification="unknown",  # type: ignore[arg-type]
-        )
-
-
 def test_vowel_class_literal_matches_allowed_names() -> None:
     assert set(get_args(VowelClassName)) == set(VALID_VOWEL_CLASS_NAMES)
-
-
-def test_classification_literal_matches_allowed_labels() -> None:
-    assert set(get_args(ClassificationLabel)) == set(VALID_CLASSIFICATION_LABELS)

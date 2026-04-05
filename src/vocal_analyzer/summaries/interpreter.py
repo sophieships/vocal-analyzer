@@ -38,8 +38,9 @@ def _pitch_suggestion(classification: str, median: float) -> str:
         return (
             f"Your pitch is in the androgynous range at {median:.0f} Hz. "
             "To move toward feminine perception, aim for a habitual speaking pitch "
-            "above 180 Hz. Pitch is the strongest single cue, but resonance still "
-            "matters, so keep building both together. Try reading aloud while "
+            "above 180 Hz. Pitch accounts for roughly 42% of gender perception "
+            "variance, making it the strongest single cue — but resonance matters "
+            "nearly as much. Keep building both together. Try reading aloud while "
             "targeting 190-210 Hz, but prioritize comfort over hitting a number."
         )
     else:
@@ -73,7 +74,8 @@ def _resonance_suggestion(
         return (
             "Your resonance spacing is in the androgynous range. To move further, keep "
             "practicing forward placement, lighter back-vowel shaping, and gentle larynx "
-            "height work only within a comfortable range."
+            "height work only within a comfortable range. If anything feels strained, "
+            "back off and consider working with a speech-language pathologist."
         )
     vtl_note = (
         f" Your estimated vocal tract length is about {vtl_cm:.1f} cm, which gives you "
@@ -84,7 +86,9 @@ def _resonance_suggestion(
     return (
         "Your resonance spacing is in the masculine range. Resonance is shaped by "
         "the apparent length of the vocal tract and by how forward and bright your "
-        "vowels are. Work on those resonance targets gradually rather than forcing them."
+        "vowels are. Work on those resonance targets gradually rather than forcing "
+        "them. If anything feels strained, back off and consider working with a "
+        "speech-language pathologist."
         + vtl_note
     )
 

@@ -263,7 +263,15 @@ flowchart LR
 
 `benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`, `spectral_tilt`), while raw F1/F2/F3 and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
 
-## 10. External dependencies (implementation snapshot)
+## 10. Methodology notes
+
+- **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a single-pass 75-600 Hz window. Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
+- **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This follows the Reby & McComb (2003) regression method, and VTL is then derived from that regression slope using the Fitch (1997) formula. The adaptive formant ceiling selects 5000/5250/5500 Hz based on median F0.
+- **Spectral tilt** (H1-H2) is extracted from a whole-recording DFT spectrum without formant correction. This is an approximation of the corrected H1\*-H2\* used in the literature (Hanson & Chuang 1999; Iseli & Alwan 2004). Wide classification ranges absorb most of the correction error for connected-speech recordings.
+- **HNR** is extracted via Praat's cross-correlation method (`to_harmonicity_cc`) and shown descriptively only; the actual gender gap in HNR is 0–3 dB (Goy et al. 2013), too small for reliable classification.
+- **Source-filter coupling** at high F0 (>200 Hz) can degrade Burg LPC formant estimates due to sparse harmonic sampling (Titze 2008). This limitation is inherent to the analysis method and should be considered when interpreting results for higher-pitched voices.
+
+## 11. External dependencies (implementation snapshot)
 
 Keep this section updated when the runtime stack or packaging contract changes.
 
@@ -279,7 +287,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 
 ---
 
-## 11. Operational and quality attributes
+## 12. Operational and quality attributes
 
 | Concern | Notes |
 |---------|--------|
@@ -291,7 +299,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 
 ---
 
-## 12. Suggested reading order for code review (implementation appendix)
+## 13. Suggested reading order for code review (implementation appendix)
 
 This is a current onboarding route through the codebase, not a permanent
 architectural truth.
@@ -303,7 +311,7 @@ architectural truth.
 5. `src/vocal_analyzer/cli/analyze_cmd.py` — end-to-end user path  
 6. `benchmarks/run.py` + `benchmarks/compare.py` — regression story  
 
-## 13. Critical invariants
+## 14. Critical invariants
 
 These rules are the most important architectural constraints to keep in mind when changing the system:
 
@@ -317,7 +325,7 @@ These rules are the most important architectural constraints to keep in mind whe
 | `benchmarks/` is a sibling subsystem, not packaged app code | Corpus handling and regression machinery stay out of the installable wheel |
 | Product persistence is local JSON under `platformdirs` | The deployed product stays privacy-preserving and operationally simple |
 
-## 14. Change impact matrix
+## 15. Change impact matrix
 
 When an architect is assessing a proposal, this table shows the usual blast radius:
 
@@ -331,7 +339,7 @@ When an architect is assessing a proposal, this table shows the usual blast radi
 | Benchmark corpus composition | `benchmarks/manifest_public.py`, `download.py`, `normalize.py`, `controls.py`, regression docs | Public baselines and relation checks may need recalibration |
 | Benchmark pass/fail policy | `benchmarks/tolerances.py`, `benchmarks/compare.py`, baseline bundles, regression tests | Re-blessing baselines should happen in a dedicated reviewable change |
 
-## 15. Repo landmarks for architectural review (implementation appendix)
+## 16. Repo landmarks for architectural review (implementation appendix)
 
 These landmarks are current file anchors that help a reviewer navigate the
 present tree. Update them when the code layout changes.

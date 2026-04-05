@@ -1,16 +1,15 @@
-"""Formant frequency extraction (F1, F2, F3, F4) with vowel segmentation.
+"""Formant frequency extraction (F1-F4), dispersion, and VTL estimation.
 
-Provides both whole-recording median formants (backward compatible) and
-per-vowel-segment formant analysis. When segmentation is enabled, formant
-values are computed from detected vowel nuclei with stability weighting,
-producing more accurate resonance measurements.
+Provides whole-recording median formants and per-vowel-segment formant
+analysis. Whole-recording formant dispersion follows the Reby & McComb
+(2003) regression method, and vocal tract length is derived from that
+dispersion using the Fitch (1997) formula.
 """
 
 from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
 from typing import Literal
 
 import numpy as np
@@ -97,23 +96,12 @@ def extract_formants(
     max_formant: float | None = None,
     max_number_of_formants: int = 5,
     mode: FormantAnalysisMode = "both",
-    classify_f2: Callable[[float], str] | None = None,
 ) -> FormantResult:
     """Extract formants using whole-recording, per-vowel, or both modes.
 
     Whole-recording analysis preserves the historical voiced-frame median
     algorithm. Per-vowel analysis detects vowel nuclei and computes a
     stability-weighted aggregate across detected segments.
-
-    Args:
-        sound: The audio to analyze.
-        voiced_info: Voiced frame timestamps from pitch extraction.
-        pitch_median_hz: Median F0 used for automatic ceiling selection.
-        max_formant: Optional manual maximum formant override.
-        max_number_of_formants: Number of formants to track.
-        mode: Which formant analysis mode to run.
-        classify_f2: Optional callable retained for legacy/descriptive per-vowel
-            F2 summary labels. It does not drive primary resonance classification.
     """
     if mode not in ("whole", "per_vowel", "both"):
         raise ValueError(f"Unsupported formant mode: {mode}")
@@ -138,7 +126,6 @@ def extract_formants(
             sound,
             voiced_info,
             analysis=analysis,
-            classify_f2=classify_f2,
         )
 
     return FormantResult(
@@ -216,7 +203,6 @@ def extract_per_vowel_formants(
     voiced_info: VoicedFrameInfo,
     *,
     analysis: PreparedFormantAnalysis,
-    classify_f2: Callable[[float], str] | None = None,
 ) -> PerVowelFormantAnalysis | None:
     """Extract stability-weighted formants from detected vowel segments."""
     if len(voiced_info.voiced_times) == 0:
@@ -236,7 +222,7 @@ def extract_per_vowel_formants(
         return None
 
     f1_weighted, f2_weighted, f3_weighted = compute_weighted_formants(segments)
-    summaries = summarize_by_vowel_class(segments, classify_f2=classify_f2)
+    summaries = summarize_by_vowel_class(segments)
     return PerVowelFormantAnalysis(
         aggregate=FormantAggregate(
             f1_median=f1_weighted,

@@ -68,13 +68,21 @@ uv run vocal-analyzer compare abc123 def456
 
 The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
 
-- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue, but it is not sufficient on its own.
+- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue (~42% of perception variance per Leung et al. 2018), but it is not sufficient on its own.
 - **Resonance** - Whole-recording formant dispersion and estimated vocal tract length provide the primary resonance classification, while raw F1/F2/F3 remain descriptive context.
 - **Voice quality** - Spectral tilt (H1-H2) is the classified voice-quality metric; HNR remains a descriptive measure of clarity/noise.
 
 The classified metrics are mapped onto masculine/androgynous/feminine ranges derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. Descriptive metrics remain visible in summaries, history, comparisons, and reports without gender labels.
 
 > **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity for resonance classification, and sustained vowels remain the best anchor when you want more controlled raw formant review.
+
+### Limitations & methodology notes
+
+- **Source-filter coupling at high F0.** When F0 exceeds ~200 Hz, Burg LPC formant estimation becomes less reliable because harmonics are too widely spaced to define formant peaks accurately (Titze 2008). This is the pitch range most relevant to the tool's users, so formant/dispersion/VTL estimates should be interpreted with wider confidence margins at higher pitches.
+- **Spectral tilt is raw H1-H2.** The tool measures the amplitude difference between the first two harmonics without correcting for the amplifying effect of nearby formants (H1\* and H2\* in the literature). This is acceptable for broad classification of whole-recording connected speech but is less precise than formant-corrected measures (Hanson & Chuang 1999; Iseli & Alwan 2004).
+- **Recording conditions affect measurements.** Background noise directly reduces measured HNR and can bias spectral tilt. For the most reliable results, record in a quiet environment with minimal reverb.
+- **Formant ceiling is adaptive but not fully optimized.** The tool selects one of three ceilings (5000 / 5250 / 5500 Hz) based on median F0. A more refined corridor search (Escudero et al. 2009) or Praat's FormantPath could improve accuracy.
+- **No single metric guarantees perception.** WPATH Standards of Care (Version 8) recommend individualized voice goals. Acoustic metrics are useful tracking tools but do not fully determine how a voice is perceived.
 
 ## Development
 

@@ -12,7 +12,6 @@ from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import extract_spectral_tilt
-from vocal_analyzer.models.ranges import F2_RANGES
 from vocal_analyzer.models.results import AnalysisResult
 
 
@@ -54,8 +53,6 @@ def analyze_sound(
         pitch_median_hz=pitch_result.median,
         max_formant=config.max_formant,
         mode=config.formant_mode,
-        # Retained only for legacy/descriptive per-vowel summary labels.
-        classify_f2=F2_RANGES.classify,
     )
     hnr_result = extract_hnr(sound, min_pitch=config.pitch_floor)
     spectral_tilt = extract_spectral_tilt(

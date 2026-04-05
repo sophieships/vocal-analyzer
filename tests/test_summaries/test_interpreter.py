@@ -62,7 +62,6 @@ def _make_result(
                     f3_median=per_vowel_f3,
                     f1_std=0.0,
                     f2_std=0.0,
-                    classification="feminine" if f2_median + 50.0 >= 1700 else "androgynous",
                 ),
             ] if include_vowel_summary else [],
         )
@@ -344,7 +343,6 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
             f3_median=2900.0,
             f1_std=0.0,
             f2_std=0.0,
-            classification="feminine",
         ),
         VowelClassSummary(
             vowel_class="open",
@@ -354,7 +352,6 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
             f3_median=2700.0,
             f1_std=0.0,
             f2_std=0.0,
-            classification="masculine",
         ),
     ]
 
@@ -410,7 +407,6 @@ def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
             f3_median=2900.0,
             f1_std=0.0,
             f2_std=0.0,
-            classification="feminine",
         ),
         VowelClassSummary(
             vowel_class="open",
@@ -420,7 +416,6 @@ def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
             f3_median=2700.0,
             f1_std=0.0,
             f2_std=0.0,
-            classification="masculine",
         ),
     ]
 
