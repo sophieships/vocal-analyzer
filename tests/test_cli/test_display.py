@@ -306,6 +306,19 @@ def test_render_history_handles_missing_spectral_tilt() -> None:
     assert "unava" in output
 
 
+def test_render_comparison_shows_spectral_tilt_delta() -> None:
+    left = _make_result(spectral_tilt=2.0)
+    right = _make_result(spectral_tilt=5.0)
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Spectral Tilt" in output
+    assert "▲ +3.0 dB" in output
+
+
 def test_derive_md_path():
     assert _derive_md_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.md")
 

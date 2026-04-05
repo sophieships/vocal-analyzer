@@ -141,13 +141,6 @@ def _spectral_tilt_suggestion(classification: str) -> str:
         )
 
 
-def _spectral_tilt_unavailable_explanation() -> str:
-    return (
-        "Spectral tilt (H1-H2) could not be measured for this result, so voice-quality "
-        "classification is unavailable here."
-    )
-
-
 def _hnr_clarity_suggestion(value: float) -> str:
     if value >= 25.0:
         return (

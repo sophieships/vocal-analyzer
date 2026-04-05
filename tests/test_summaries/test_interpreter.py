@@ -12,7 +12,9 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import (
+    _hnr_clarity_suggestion,
     _resonance_suggestion,
+    _spectral_tilt_suggestion,
     _variability_suggestion,
     generate_summary,
     interpret_result,
@@ -210,6 +212,36 @@ def test_summary_mentions_unavailable_spectral_tilt_for_legacy_results():
     summary = generate_summary(result, interpret_result(result))
 
     assert "voice-quality classification is unavailable" in summary.lower()
+
+
+def test_spectral_tilt_suggestion_feminine_branch():
+    suggestion = _spectral_tilt_suggestion("feminine")
+    assert "feminine range" in suggestion
+
+
+def test_spectral_tilt_suggestion_androgynous_branch():
+    suggestion = _spectral_tilt_suggestion("androgynous")
+    assert "androgynous range" in suggestion
+
+
+def test_spectral_tilt_suggestion_masculine_branch():
+    suggestion = _spectral_tilt_suggestion("masculine")
+    assert "lower side" in suggestion
+
+
+def test_hnr_clarity_suggestion_high_branch():
+    suggestion = _hnr_clarity_suggestion(25.0)
+    assert "strong harmonic clarity" in suggestion
+
+
+def test_hnr_clarity_suggestion_moderate_branch():
+    suggestion = _hnr_clarity_suggestion(20.0)
+    assert "moderate vocal clarity" in suggestion
+
+
+def test_hnr_clarity_suggestion_low_branch():
+    suggestion = _hnr_clarity_suggestion(15.0)
+    assert "noisy or rough" in suggestion
 
 
 def test_variability_suggestion_low_branch():
