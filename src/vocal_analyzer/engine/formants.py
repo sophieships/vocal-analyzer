@@ -26,6 +26,10 @@ from vocal_analyzer.engine.vowel_segments import (
     detect_vowel_segments,
     summarize_by_vowel_class,
 )
+from vocal_analyzer.models.acoustics import (
+    MAX_CREDIBLE_VTL_CM,
+    VTL_SPEED_OF_SOUND_CM_S,
+)
 from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
@@ -35,9 +39,6 @@ from vocal_analyzer.models.results import (
 
 FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
 logger = logging.getLogger(__name__)
-# Approximate speed of sound in warm, humid air near vocal tract conditions.
-VTL_SPEED_OF_SOUND_CM_S = 35_000.0
-MAX_CREDIBLE_VTL_CM = 25.0
 
 
 def _compute_formant_dispersion_hz(

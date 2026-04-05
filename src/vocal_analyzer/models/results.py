@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal, TypeAlias
 
+from vocal_analyzer.models.acoustics import (
+    MAX_CREDIBLE_VTL_CM,
+    VTL_SPEED_OF_SOUND_CM_S,
+)
+
 VowelClassName: TypeAlias = Literal[
     "close-front",
     "mid-front",
@@ -29,7 +34,6 @@ VALID_CLASSIFICATION_LABELS: tuple[ClassificationLabel, ...] = (
     "androgynous",
     "feminine",
 )
-VTL_SPEED_OF_SOUND_CM_S = 35_000.0
 VTL_CONSISTENCY_TOLERANCE_CM = 0.05
 
 
@@ -212,6 +216,10 @@ class WholeRecordingFormantAnalysis:
 
         if self.formant_dispersion_hz is not None and self.vtl_cm is not None:
             expected_vtl_cm = _expected_vtl_cm(self.formant_dispersion_hz)
+            if self.vtl_cm > MAX_CREDIBLE_VTL_CM:
+                raise ValueError(
+                    f"vtl_cm must not exceed {MAX_CREDIBLE_VTL_CM} cm, got {self.vtl_cm}"
+                )
             if abs(self.vtl_cm - expected_vtl_cm) > VTL_CONSISTENCY_TOLERANCE_CM:
                 raise ValueError(
                     "vtl_cm must match the value implied by formant_dispersion_hz "
