@@ -326,7 +326,7 @@ def test_relation_checks_falls_back_to_hz_pitch_variability_for_legacy_rows() ->
     ]
 
 
-def test_relation_checks_warns_and_skips_mixed_pitch_variability_units() -> None:
+def test_relation_checks_warns_and_skips_mixed_pitch_variability_units(caplog) -> None:
     rows = [
         _row(
             "ravdess-neutral",
@@ -344,6 +344,7 @@ def test_relation_checks_warns_and_skips_mixed_pitch_variability_units() -> None
         ),
     ]
 
+    caplog.set_level("WARNING")
     findings = compare.relation_checks(rows)
 
     assert findings == [
@@ -357,6 +358,7 @@ def test_relation_checks_warns_and_skips_mixed_pitch_variability_units() -> None
             ),
         }
     ]
+    assert "Skipping happy_high pitch variability relation" in caplog.text
 
 
 def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:

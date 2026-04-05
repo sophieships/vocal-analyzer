@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import shutil
 from collections import defaultdict
 from collections.abc import Mapping
@@ -26,6 +27,8 @@ from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
 from benchmarks.suites import baseline_root, history_suite_name, subset_choices, suite_choices
 from benchmarks.tolerances import METRIC_TOLERANCES
+
+logger = logging.getLogger(__name__)
 
 
 def _read_json(path: Path) -> object:
@@ -207,6 +210,14 @@ def _pitch_variability_relation_finding(
     comparison_unit, comparison_value = _pitch_variability_metric(comparison)
     neutral_unit, neutral_value = _pitch_variability_metric(neutral)
     if comparison_unit != neutral_unit:
+        logger.warning(
+            "Skipping %s pitch variability relation in %s because entries use "
+            "mixed units (%s vs %s)",
+            comparison_label,
+            group,
+            comparison_unit,
+            neutral_unit,
+        )
         return {
             "severity": "warn",
             "kind": "relation_skipped",

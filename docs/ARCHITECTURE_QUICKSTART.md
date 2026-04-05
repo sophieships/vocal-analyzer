@@ -48,7 +48,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
 3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
 4. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`, `per_vowel`, or `both`.
-5. `extract_hnr()` and `extract_spectral_tilt()` compute descriptive clarity plus the classified voice-quality metric.
+5. `extract_hnr()` computes descriptive clarity context, and `extract_spectral_tilt()` computes the classified voice-quality metric.
 6. The engine returns one `AnalysisResult`.
 7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
 8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
