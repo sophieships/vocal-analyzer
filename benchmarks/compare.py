@@ -188,11 +188,43 @@ def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
 
 
-def _pitch_variability_metric(row: BenchmarkResultRow) -> float:
+def _pitch_variability_metric(row: BenchmarkResultRow) -> tuple[str, float]:
     """Use semitone variability when available, with Hz SD as legacy fallback."""
     if _has_metric(row, "pitch.std_dev_semitones"):
-        return _get_metric(row, "pitch.std_dev_semitones")
-    return _get_metric(row, "pitch.std_dev")
+        return "semitones", _get_metric(row, "pitch.std_dev_semitones")
+    return "Hz", _get_metric(row, "pitch.std_dev")
+
+
+def _pitch_variability_relation_finding(
+    *,
+    group: str,
+    neutral: BenchmarkResultRow,
+    comparison: BenchmarkResultRow,
+    comparison_label: str,
+    severity: str,
+    message: str,
+) -> ComparisonFinding | None:
+    comparison_unit, comparison_value = _pitch_variability_metric(comparison)
+    neutral_unit, neutral_value = _pitch_variability_metric(neutral)
+    if comparison_unit != neutral_unit:
+        return {
+            "severity": "warn",
+            "kind": "relation_skipped",
+            "group": group,
+            "message": (
+                "skipped "
+                f"{comparison_label} vs neutral pitch variability check because entries use "
+                f"mixed units ({comparison_unit} vs {neutral_unit})"
+            ),
+        }
+    if comparison_value <= neutral_value:
+        return {
+            "severity": severity,
+            "kind": "relation",
+            "group": group,
+            "message": message,
+        }
+    return None
 
 
 def compare_to_baseline(
@@ -350,38 +382,28 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             happy_high = happy_list[0] if happy_list else None
             angry_list = items.get("angry_high", [])
             angry_high = angry_list[0] if angry_list else None
-            if (
-                neutral
-                and happy_high
-                and _pitch_variability_metric(happy_high)
-                <= _pitch_variability_metric(neutral)
-            ):
-                findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": (
-                            "happy delivery should increase pitch variability over neutral"
-                        ),
-                    }
+            if neutral and happy_high:
+                finding = _pitch_variability_relation_finding(
+                    group=group,
+                    neutral=neutral,
+                    comparison=happy_high,
+                    comparison_label="happy_high",
+                    severity="fail",
+                    message="happy delivery should increase pitch variability over neutral",
                 )
-            if (
-                neutral
-                and angry_high
-                and _pitch_variability_metric(angry_high)
-                <= _pitch_variability_metric(neutral)
-            ):
-                findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": (
-                            "high-intensity angry delivery should increase pitch variability"
-                        ),
-                    }
+                if finding is not None:
+                    findings.append(finding)
+            if neutral and angry_high:
+                finding = _pitch_variability_relation_finding(
+                    group=group,
+                    neutral=neutral,
+                    comparison=angry_high,
+                    comparison_label="angry_high",
+                    severity="fail",
+                    message="high-intensity angry delivery should increase pitch variability",
                 )
+                if finding is not None:
+                    findings.append(finding)
         elif group.startswith("emov-"):
             neutral_list = items.get("neutral", [])
             neutral = neutral_list[0] if neutral_list else None
@@ -389,36 +411,28 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
             amused = amused_list[0] if amused_list else None
             anger_list = items.get("anger", [])
             anger = anger_list[0] if anger_list else None
-            if (
-                neutral
-                and amused
-                and _pitch_variability_metric(amused)
-                <= _pitch_variability_metric(neutral)
-            ):
-                findings.append(
-                    {
-                        "severity": "warn",
-                        "kind": "relation",
-                        "group": group,
-                        "message": (
-                            "amused delivery should usually raise pitch variability above neutral"
-                        ),
-                    }
+            if neutral and amused:
+                finding = _pitch_variability_relation_finding(
+                    group=group,
+                    neutral=neutral,
+                    comparison=amused,
+                    comparison_label="amused",
+                    severity="warn",
+                    message="amused delivery should usually raise pitch variability above neutral",
                 )
-            if (
-                neutral
-                and anger
-                and _pitch_variability_metric(anger)
-                <= _pitch_variability_metric(neutral)
-            ):
-                findings.append(
-                    {
-                        "severity": "warn",
-                        "kind": "relation",
-                        "group": group,
-                        "message": ("anger should usually raise pitch variability above neutral"),
-                    }
+                if finding is not None:
+                    findings.append(finding)
+            if neutral and anger:
+                finding = _pitch_variability_relation_finding(
+                    group=group,
+                    neutral=neutral,
+                    comparison=anger,
+                    comparison_label="anger",
+                    severity="warn",
+                    message="anger should usually raise pitch variability above neutral",
                 )
+                if finding is not None:
+                    findings.append(finding)
         elif group.startswith("cmu-"):
             all_rows = [row for role_rows in items.values() for row in role_rows]
             medians = [_get_metric(row, "pitch.median") for row in all_rows]

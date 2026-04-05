@@ -296,6 +296,69 @@ def test_relation_checks_emits_expected_failures_and_warnings() -> None:
     )
 
 
+def test_relation_checks_falls_back_to_hz_pitch_variability_for_legacy_rows() -> None:
+    rows = [
+        _row(
+            "ravdess-neutral",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="neutral",
+            pitch_std=20.0,
+            pitch_std_semitones=None,
+        ),
+        _row(
+            "ravdess-happy",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="happy_high",
+            pitch_std=10.0,
+            pitch_std_semitones=None,
+        ),
+    ]
+
+    findings = compare.relation_checks(rows)
+
+    assert findings == [
+        {
+            "severity": "fail",
+            "kind": "relation",
+            "group": "ravdess-actor01-emotion",
+            "message": "happy delivery should increase pitch variability over neutral",
+        }
+    ]
+
+
+def test_relation_checks_warns_and_skips_mixed_pitch_variability_units() -> None:
+    rows = [
+        _row(
+            "ravdess-neutral",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="neutral",
+            pitch_std=20.0,
+            pitch_std_semitones=None,
+        ),
+        _row(
+            "ravdess-happy",
+            relation_group="ravdess-actor01-emotion",
+            relation_role="happy_high",
+            pitch_std=10.0,
+            pitch_std_semitones=2.0,
+        ),
+    ]
+
+    findings = compare.relation_checks(rows)
+
+    assert findings == [
+        {
+            "severity": "warn",
+            "kind": "relation_skipped",
+            "group": "ravdess-actor01-emotion",
+            "message": (
+                "skipped happy_high vs neutral pitch variability check because entries use "
+                "mixed units (semitones vs Hz)"
+            ),
+        }
+    ]
+
+
 def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:
     """All CMU repeatability rows must participate in the drift check."""
     rows = [
