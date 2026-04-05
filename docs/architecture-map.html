@@ -1433,7 +1433,7 @@
               {t:"PerVowelFormantAnalysis",p:"per_vowel",m:"per_vowel",f:[],kids:[
                 {t:"FormantAggregate",p:"aggregate",f:["f1_median: Hz","f2_median: Hz","f3_median: Hz"]},
                 {t:"VowelSegment[]",p:"vowel_segments",f:["start_time / end_time: float","duration: float","f1, f2, f3: Hz","stability_score: 0.0\u20131.0","vowel_class: str"]},
-                {t:"VowelClassSummary[]",p:"vowel_summaries",f:["vowel_class: str","count: int","f1/f2/f3_median: Hz","f1/f2_std: float","classification: str"]},
+                {t:"VowelClassSummary[]",p:"vowel_summaries",f:["vowel_class: str","count: int","f1/f2/f3_median: Hz","f1/f2_std: float"]},
               ]},
             ]},
             {t:"HarmonicityResult",p:"harmonicity",f:["mean_hnr_db: dB"]},
@@ -1518,7 +1518,7 @@
           lines.push(L("per_vowel","    "+k("per_vowel")+": {"));
           lines.push(L("aggregate","      "+k("aggregate")+": { "+k("f1_median")+": "+n("515.8")+", "+k("f2_median")+": "+n("1805.2")+", "+k("f3_median")+": "+n("2920.7")+" },"));
           lines.push(L("vowel_segments","      "+k("vowel_segments")+": [ { "+k("start_time")+": "+n("0.42")+", "+k("f1")+": "+n("510")+", "+k("vowel_class")+": "+v("mid-front")+", ... }, ... ],"));
-          lines.push(L("vowel_summaries","      "+k("vowel_summaries")+": [ { "+k("vowel_class")+": "+v("close-front")+", "+k("count")+": "+n("3")+", "+k("classification")+": "+v("feminine")+", ... }, ... ]"));
+          lines.push(L("vowel_summaries","      "+k("vowel_summaries")+": [ { "+k("vowel_class")+": "+v("close-front")+", "+k("count")+": "+n("3")+", ... }, ... ]"));
           lines.push(L("per_vowel","    }"));
         } else if (mode === "whole") {
           lines.push(L("formants","    "+k("available_modes")+": ["+v("whole_recording")+"],"));

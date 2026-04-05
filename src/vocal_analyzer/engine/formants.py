@@ -1,9 +1,9 @@
 """Formant frequency extraction (F1-F4), dispersion, and VTL estimation.
 
 Provides whole-recording median formants and per-vowel-segment formant
-analysis. Whole-recording formant dispersion (Reby & McComb 2003
-regression method) and vocal tract length estimation (Fitch 1997) are
-computed from the median formant values.
+analysis. Whole-recording formant dispersion follows the Reby & McComb
+(2003) regression method, and vocal tract length is derived from that
+dispersion using the Fitch (1997) formula.
 """
 
 from __future__ import annotations
