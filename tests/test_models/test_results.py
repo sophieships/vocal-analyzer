@@ -62,6 +62,7 @@ def _make_result() -> AnalysisResult:
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        spectral_tilt=4.8,
         timestamp="2025-01-01T00:00:00+00:00",
     )
 
@@ -77,6 +78,7 @@ def test_round_trip_serialization():
     assert restored.pitch.std_dev_semitones == original.pitch.std_dev_semitones
     assert restored.formants.f2_median == original.formants.f2_median
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
+    assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
 
 
@@ -99,6 +101,7 @@ def test_to_dict_structure():
     assert "pitch" in data
     assert "formants" in data
     assert "harmonicity" in data
+    assert data["spectral_tilt"] == 4.8
     assert "timestamp" in data
     assert data["pitch"]["median"] == 178.5
     assert data["pitch"]["std_dev_semitones"] == 3.2
@@ -125,6 +128,35 @@ def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
     )
 
     assert pitch.std_dev_semitones is None
+
+
+def test_analysis_result_from_dict_defaults_missing_spectral_tilt_to_none():
+    result = AnalysisResult.from_dict(
+        {
+            "audio_info": {
+                "duration_seconds": 5.0,
+                "sample_rate": 44100,
+                "num_channels": 1,
+                "file_path": "/tmp/test.wav",
+            },
+            "pitch": {
+                "mean": 180.0,
+                "median": 178.5,
+                "min": 150.0,
+                "max": 220.0,
+                "std_dev": 25.0,
+                "range": 70.0,
+                "percentage_voiced": 0.85,
+            },
+            "formants": {
+                "available_modes": [],
+            },
+            "harmonicity": {"mean_hnr_db": 22.5},
+            "timestamp": "2025-01-01T00:00:00+00:00",
+        }
+    )
+
+    assert result.spectral_tilt is None
 
 
 def test_deserialize_optional_positive_normalizes_sentinels() -> None:

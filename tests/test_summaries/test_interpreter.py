@@ -24,6 +24,7 @@ def _make_result(
     f2_median: float = 1600.0,
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
+    spectral_tilt: float | None = 4.8,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     include_whole: bool = True,
@@ -81,6 +82,7 @@ def _make_result(
             per_vowel=per_vowel,
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        spectral_tilt=spectral_tilt,
     )
 
 
@@ -88,14 +90,15 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, HNR
+    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, tilt, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
     assert any("Expressiveness" in n for n in metric_names)
     assert "Formant Dispersion" in metric_names
     assert "Estimated Vocal Tract Length" in metric_names
     assert "Raw Formant Display" in metric_names
-    assert any("Harmonics" in n for n in metric_names)
+    assert "Spectral Tilt (H1-H2)" in metric_names
+    assert "Voice Clarity (HNR)" in metric_names
 
 
 def test_androgynous_pitch_classification():
@@ -166,7 +169,7 @@ def test_interpret_omits_formant_insights_when_formants_are_unavailable():
     metric_names = [i.metric_name for i in insights]
 
     assert all("Formant" not in name for name in metric_names)
-    assert len(insights) == 3
+    assert len(insights) == 4
 
 
 def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semitones():
@@ -179,6 +182,20 @@ def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semit
     insights = interpret_result(result)
 
     assert all(insight.metric_name != "Pitch Expressiveness" for insight in insights)
+
+
+def test_interpret_reports_legacy_voice_quality_without_classifying_hnr():
+    result = _make_result(spectral_tilt=None)
+
+    insights = interpret_result(result)
+
+    spectral_tilt_insight = next(i for i in insights if i.metric_name == "Spectral Tilt (H1-H2)")
+    hnr_insight = next(i for i in insights if i.metric_name == "Voice Clarity (HNR)")
+
+    assert spectral_tilt_insight.classification == ""
+    assert "classification is unavailable" in spectral_tilt_insight.explanation
+    assert hnr_insight.classification == ""
+    assert "not as a gender category" in hnr_insight.explanation
 
 
 def test_variability_suggestion_low_branch():

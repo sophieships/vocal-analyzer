@@ -14,8 +14,8 @@ from vocal_analyzer.cli.html_report import (
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
-    HNR_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -36,6 +36,7 @@ def _make_result(
     include_vowel_data: bool = True,
     per_vowel_f3: float | None = 2825.0,
     std_dev_semitones: float | None = 3.2,
+    spectral_tilt: float | None = 4.8,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -97,6 +98,7 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
+        spectral_tilt=spectral_tilt,
         timestamp="2026-03-30T12:00:00+00:00",
     )
 
@@ -174,6 +176,7 @@ def test_html_contains_metric_values():
     assert "170.0" in html  # pitch median
     assert "1600.0" in html  # F2 median
     assert "1133.3" in html  # formant dispersion
+    assert "4.8" in html  # spectral tilt
     assert "22.0" in html   # HNR
 
 
@@ -278,7 +281,7 @@ def test_svg_radar_produces_polygon():
     metrics = [
         ("Pitch", 170.0, PITCH_RANGES),
         ("Dispersion", 1133.3, FORMANT_DISPERSION_RANGES),
-        ("HNR", 22.0, HNR_RANGES),
+        ("Spectral Tilt (H1-H2)", 4.8, SPECTRAL_TILT_RANGES),
     ]
     svg = _svg_radar(metrics)
     assert "<svg" in svg

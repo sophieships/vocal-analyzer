@@ -24,6 +24,7 @@ def _make_result(
     f2_median: float = 1600.0,
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
+    spectral_tilt: float | None = 4.8,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     label: str | None = None,
@@ -90,6 +91,7 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        spectral_tilt=spectral_tilt,
         timestamp="2026-03-30T12:00:00+00:00",
     )
 
@@ -152,6 +154,7 @@ def test_render_markdown_detailed_results():
     assert "**Formant dispersion:** 1133.3 Hz" in md
     assert "**Estimated VTL:** 15.44 cm" in md
     assert "### Voice Quality" in md
+    assert "**Spectral tilt (H1-H2):** 4.8 dB" in md
     assert "**HNR:** 22.0 dB" in md
 
 
@@ -245,7 +248,7 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "+2825.0 Hz" not in output
 
 
-def test_render_comparison_treats_lower_vtl_as_progress():
+def test_render_comparison_shows_descriptive_vtl_change():
     left = _make_result()
     right = _make_result()
     left.formants.whole_recording = WholeRecordingFormantAnalysis(
