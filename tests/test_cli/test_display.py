@@ -245,6 +245,37 @@ def test_render_comparison_marks_missing_per_vowel_f3_unavailable():
     assert "+2825.0 Hz" not in output
 
 
+def test_render_comparison_treats_lower_vtl_as_progress():
+    left = _make_result()
+    right = _make_result()
+    left.formants.whole_recording = WholeRecordingFormantAnalysis(
+        f1_median=500.0,
+        f2_median=1600.0,
+        f3_median=2800.0,
+        num_voiced_frames=100,
+        f4_median=3900.0,
+        formant_dispersion_hz=1029.4,
+        vtl_cm=17.0,
+    )
+    right.formants.whole_recording = WholeRecordingFormantAnalysis(
+        f1_median=500.0,
+        f2_median=1600.0,
+        f3_median=2800.0,
+        num_voiced_frames=100,
+        f4_median=3900.0,
+        formant_dispersion_hz=1166.7,
+        vtl_cm=15.0,
+    )
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Estimated VTL" in output
+    assert "▼ -2.0 cm" in output
+
+
 def test_derive_md_path():
     assert _derive_md_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.md")
 

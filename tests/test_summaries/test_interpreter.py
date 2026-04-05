@@ -12,6 +12,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import (
+    _resonance_suggestion,
     _variability_suggestion,
     generate_summary,
     interpret_result,
@@ -205,6 +206,27 @@ def test_variability_suggestion_boundary_at_four_semitones_uses_high_branch():
     assert "quite expressive" in suggestion
 
 
+def test_resonance_suggestion_feminine_branch():
+    suggestion = _resonance_suggestion("feminine", "androgynous", vtl_cm=15.4)
+    assert "reading feminine" in suggestion
+
+
+def test_resonance_suggestion_pitch_ahead_branch():
+    suggestion = _resonance_suggestion("masculine", "feminine", vtl_cm=17.0)
+    assert "pitch is ahead of your resonance spacing" in suggestion
+
+
+def test_resonance_suggestion_androgynous_branch():
+    suggestion = _resonance_suggestion("androgynous", "androgynous", vtl_cm=15.8)
+    assert "androgynous range" in suggestion
+
+
+def test_resonance_suggestion_masculine_branch_includes_vtl_note():
+    suggestion = _resonance_suggestion("masculine", "masculine", vtl_cm=17.2)
+    assert "masculine range" in suggestion
+    assert "17.2 cm" in suggestion
+
+
 def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
 
@@ -213,6 +235,31 @@ def test_summary_reports_when_formants_are_unavailable():
 
     assert "couldn't extract usable formant data" in summary.lower()
     assert "per-vowel aggregation only" not in summary.lower()
+
+
+def test_interpret_explains_when_whole_recording_lacks_usable_dispersion():
+    result = _make_result(include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = None
+    result.formants.whole_recording.vtl_cm = None
+
+    insights = interpret_result(result)
+
+    fallback = next(i for i in insights if i.metric_name == "Resonance Classification")
+    assert "fewer than 3 usable formants" in fallback.explanation
+    assert fallback.classification == ""
+
+
+def test_summary_explains_when_whole_recording_lacks_usable_dispersion():
+    result = _make_result(include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = None
+    result.formants.whole_recording.vtl_cm = None
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "not enough usable formants" in summary.lower()
+    assert "descriptively" in summary.lower()
 
 
 def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
