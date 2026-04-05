@@ -130,17 +130,17 @@ class FormantAggregatePayload(TypedDict):
     f3_median: float | None
 
 
-class WholeRecordingFormantPayload(TypedDict, total=False):
+class WholeRecordingFormantPayload(TypedDict):
     """Serialized whole-recording formant payload."""
 
     f1_median: float
     f2_median: float
     f3_median: float
     num_voiced_frames: int
-    f4_median: float
-    formant_ceiling_hz: float
-    formant_dispersion_hz: float
-    vtl_cm: float
+    f4_median: NotRequired[float]
+    formant_ceiling_hz: NotRequired[float]
+    formant_dispersion_hz: NotRequired[float]
+    vtl_cm: NotRequired[float]
 
 
 class VowelSegmentPayload(TypedDict):
@@ -199,14 +199,14 @@ class HarmonicityPayload(TypedDict):
     mean_hnr_db: float
 
 
-class AnalysisPayload(TypedDict, total=False):
+class AnalysisPayload(TypedDict):
     """Serialized analysis result payload stored in benchmark rows."""
 
     audio_info: AudioInfoPayload
     pitch: PitchPayload
     formants: FormantPayload
     harmonicity: HarmonicityPayload
-    spectral_tilt: float
+    spectral_tilt: NotRequired[float]
     timestamp: str
 
 
