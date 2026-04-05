@@ -119,6 +119,18 @@ F3_RANGES = MetricRanges(
     feminine=Range("Feminine", 2900, 3400),
 )
 
+# --- Formant Dispersion / VTL proxy ---
+# Whole-recording dispersion provides a vowel-independent resonance estimate.
+# Lower dispersion corresponds to a longer vocal tract; higher dispersion
+# corresponds to a shorter vocal tract.
+FORMANT_DISPERSION_RANGES = MetricRanges(
+    metric_name="Formant Dispersion",
+    unit="Hz",
+    masculine=Range("Masculine", 900, 1050),
+    androgynous=Range("Androgynous", 1050, 1150),
+    feminine=Range("Feminine", 1150, 1300),
+)
+
 # --- Harmonics-to-Noise Ratio (HNR) ---
 # Higher HNR = cleaner, less breathy voice.
 # Female voices tend toward higher HNR (breathier quality is more complex —
@@ -135,8 +147,6 @@ HNR_RANGES = MetricRanges(
 # Ordered list of all metrics for iteration
 ALL_RANGES = [
     PITCH_RANGES,
-    F1_RANGES,
-    F2_RANGES,
-    F3_RANGES,
+    FORMANT_DISPERSION_RANGES,
     HNR_RANGES,
 ]
