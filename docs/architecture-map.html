@@ -1203,6 +1203,8 @@
          d:"Runs whole-recording, per-vowel, or both modes. VoicedFrameInfo determines where to sample formants."},
         {id:"hn",label:"extract_hnr()",sub:"\u2192 HarmonicityResult",cx:710,cy:180,w:168,h:52,c:"red",
          d:"Praat harmonicity_cc: filters Praat undefined (-200 dB) frames, averages valid HNR values for descriptive clarity context."},
+        {id:"sp",label:"extract_spectral_tilt()",sub:"\u2192 spectral_tilt",cx:760,cy:310,w:154,h:52,c:"red",
+         d:"Computes H1-H2 spectral tilt from the voiced signal and feeds the classified voice-quality metric when available."},
         {id:"wr",label:"whole-recording",sub:"voiced-frame medians",cx:410,cy:310,w:148,h:44,c:"gold",
          d:"Historical baseline: F1/F2/F3 medians across all voiced frames. Backs the flat f1/f2/f3 accessor properties."},
         {id:"pv",label:"per-vowel",sub:"vowel nuclei segments",cx:600,cy:310,w:148,h:44,c:"gold",
@@ -1219,10 +1221,10 @@
 
       var edges = [
         {s:"cli",t:"af"},{s:"af",t:"as"},
-        {s:"as",t:"va"},{s:"as",t:"pi"},{s:"as",t:"fo"},{s:"as",t:"hn"},
+        {s:"as",t:"va"},{s:"as",t:"pi"},{s:"as",t:"fo"},{s:"as",t:"hn"},{s:"as",t:"sp"},
         {s:"pi",t:"fo",dash:true,label:"VoicedFrameInfo"},
         {s:"fo",t:"wr"},{s:"fo",t:"pv"},
-        {s:"va",t:"ar"},{s:"pi",t:"ar"},{s:"wr",t:"ar"},{s:"pv",t:"ar"},{s:"hn",t:"ar"},
+        {s:"va",t:"ar"},{s:"pi",t:"ar"},{s:"wr",t:"ar"},{s:"pv",t:"ar"},{s:"hn",t:"ar"},{s:"sp",t:"ar"},
         {s:"ar",t:"in"},{s:"ar",t:"di"},{s:"ar",t:"st",dash:true},
       ];
 
