@@ -138,6 +138,11 @@ Every benchmark run writes:
 - `comparison.json` (placeholder until `compare against-baseline` is run)
 - `summary.md`
 
+`results.json` keeps the full aggregate analysis payload, including descriptive
+raw formants, semitone variability, HNR, and the newer resonance / voice-quality
+fields. Benchmark classifications now track only `pitch`,
+`formant_dispersion`, and `spectral_tilt`.
+
 The local history log appends one JSON line per run with the timestamp, git
 revision, branch, dirty state, environment, pass/warn/fail counts, and artifact
 directory.
@@ -213,5 +218,10 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 - `public-seed-v1` remains the whole-recording continuity baseline.
 - `sustained-vowel-v1` is the formant-anchor baseline for sustained vowels.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
+- Relation checks that reason about emotional expressiveness use semitone
+  variability when available, with legacy Hz-SD fallback for older rows.
+- Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the
+  benchmark contract as descriptive continuity metrics; they are no longer
+  benchmark classifications.
 - `private-local` is workflow-ready but depends on your local manifest and recordings.
 - Hosted CI runs the `public-seed` smoke subset only; local runs remain the primary gate.

@@ -21,7 +21,7 @@ Diagram design rule:
 | Aspect | Choice |
 |--------|--------|
 | **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
-| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR |
+| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt |
 | **Domain logic** | Research-derived **perception ranges** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`) |
 | **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package (not installed as part of the wheel); batch-runs the analyzer on normalized audio and compares to blessed baselines |
@@ -94,7 +94,7 @@ flowchart TB
 | Path | Role |
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
-| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), HNR; **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), and voice quality (`extract_hnr`, `extract_spectral_tilt`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
 | `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes masculine / androgynous / feminine bands |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative |
 | `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
@@ -120,7 +120,7 @@ flowchart BT
     pitch[engine.pitch]
     formants[engine.formants]
     vowel_seg[engine.vowel_segments]
-    hnr[engine.harmonicity]
+    voiceq[engine.harmonicity / engine.voice_quality]
     interpreter[summaries.interpreter]
     json_st[storage.json_storage]
     session[models.session]
@@ -146,7 +146,7 @@ flowchart BT
     analyzer --> audio
     analyzer --> pitch
     analyzer --> formants
-    analyzer --> hnr
+    analyzer --> voiceq
     analyzer --> results
     analyzer --> ranges
     pitch --> results
@@ -155,7 +155,7 @@ flowchart BT
     formants --> results
     vowel_seg --> pitch
     vowel_seg --> results
-    hnr --> results
+    voiceq --> results
     audio --> results
 ```
 
@@ -173,14 +173,14 @@ sequenceDiagram
     participant Aud as audio
     participant P as pitch
     participant F as formants
-    participant H as harmonicity
+    participant H as voice quality
 
     CLI->>AF: Path, AnalysisConfig
     AF->>Aud: load_audio, validate_audio
     AF->>A: Sound, config
     A->>P: extract_pitch → PitchResult + VoicedFrameInfo
     A->>F: extract_formants (whole / per_vowel / both)
-    A->>H: extract_hnr
+    A->>H: extract_hnr + extract_spectral_tilt
     A-->>AF: AnalysisResult
     AF-->>CLI: AnalysisResult
 ```
@@ -204,7 +204,7 @@ erDiagram
     PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
 ```
 
-Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`).
+Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`), and legacy sessions may omit newer descriptive fields such as `std_dev_semitones`, `formant_dispersion_hz`, `vtl_cm`, and `spectral_tilt`.
 
 ---
 
@@ -261,7 +261,7 @@ flowchart LR
     Baselines --> Compare
 ```
 
-`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
+`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`, `spectral_tilt`), while raw F1/F2/F3 and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
 
 ## 10. External dependencies (implementation snapshot)
 
@@ -269,7 +269,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 
 | Dependency | Role |
 |------------|------|
-| `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity |
+| `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, and spectrum analysis |
 | `typer` | CLI parsing and command composition |
 | `rich` | Terminal formatting, tables, spectrum-style UI |
 | `platformdirs` | OS-appropriate `user_data_dir` for `history.json` |

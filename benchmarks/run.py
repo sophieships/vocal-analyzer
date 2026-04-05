@@ -46,11 +46,9 @@ from benchmarks.suites import (
 )
 from vocal_analyzer.engine.analyzer import analyze_file
 from vocal_analyzer.models.ranges import (
-    F1_RANGES,
-    F2_RANGES,
-    F3_RANGES,
-    HNR_RANGES,
+    FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -66,27 +64,22 @@ def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
 
 
 def _classifications(result: AnalysisPayload) -> dict[str, str]:
-    classifications = {
-        "pitch": PITCH_RANGES.classify(result["pitch"]["median"]),
-        "f1": F1_RANGES.classify(result["formants"]["f1_median"]),
-        "f2": F2_RANGES.classify(result["formants"]["f2_median"]),
-        "hnr": HNR_RANGES.classify(result["harmonicity"]["mean_hnr_db"]),
-    }
-    f3_value = _metric_value(result["formants"], "f3_median")
-    if f3_value is not None:
-        classifications["f3"] = F3_RANGES.classify(f3_value)
-    per_vowel = result["formants"].get("per_vowel")
-    aggregate = per_vowel.get("aggregate") if isinstance(per_vowel, dict) else None
-    if isinstance(aggregate, dict):
-        f1_per_vowel = _metric_value(aggregate, "f1_median")
-        f2_per_vowel = _metric_value(aggregate, "f2_median")
-        f3_per_vowel = _metric_value(aggregate, "f3_median")
-        if f1_per_vowel is not None:
-            classifications["f1_per_vowel"] = F1_RANGES.classify(f1_per_vowel)
-        if f2_per_vowel is not None:
-            classifications["f2_per_vowel"] = F2_RANGES.classify(f2_per_vowel)
-        if f3_per_vowel is not None:
-            classifications["f3_per_vowel"] = F3_RANGES.classify(f3_per_vowel)
+    classifications = {"pitch": PITCH_RANGES.classify(result["pitch"]["median"])}
+    formants = result["formants"]
+    dispersion = _metric_value(formants, "formant_dispersion_hz")
+    if dispersion is None:
+        whole = formants.get("whole_recording")
+        if isinstance(whole, Mapping):
+            dispersion = _metric_value(whole, "formant_dispersion_hz")
+    if dispersion is not None:
+        classifications["formant_dispersion"] = FORMANT_DISPERSION_RANGES.classify(
+            dispersion
+        )
+    spectral_tilt = result.get("spectral_tilt")
+    if isinstance(spectral_tilt, (int, float)):
+        classifications["spectral_tilt"] = SPECTRAL_TILT_RANGES.classify(
+            float(spectral_tilt)
+        )
     return classifications
 
 
