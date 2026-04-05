@@ -639,7 +639,7 @@ def test_normalized_payload_strips_vowel_segment_data() -> None:
          "stability_score": 0.85, "vowel_class": "open"},
     ]
     row["result"]["formants"]["per_vowel"]["vowel_summaries"] = [
-        # Legacy normalized payloads may still carry this removed field.
+        # Legacy normalized payloads may still carry the removed `classification` field.
         {"vowel_class": "open", "count": 1,
          "f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0,
          "f1_std": 10.0, "f2_std": 15.0, "classification": "androgynous"},
