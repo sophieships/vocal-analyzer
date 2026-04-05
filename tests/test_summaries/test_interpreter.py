@@ -227,6 +227,12 @@ def test_resonance_suggestion_masculine_branch_includes_vtl_note():
     assert "17.2 cm" in suggestion
 
 
+def test_resonance_suggestion_masculine_branch_without_vtl_note():
+    suggestion = _resonance_suggestion("masculine", "masculine", vtl_cm=None)
+    assert "masculine range" in suggestion
+    assert "cm" not in suggestion
+
+
 def test_summary_reports_when_formants_are_unavailable():
     result = _make_result(include_whole=False, include_per_vowel=False)
 
@@ -234,7 +240,8 @@ def test_summary_reports_when_formants_are_unavailable():
     summary = generate_summary(result, insights)
 
     assert "couldn't extract usable formant data" in summary.lower()
-    assert "per-vowel aggregation only" not in summary.lower()
+    assert "whole-recording formants are present" not in summary.lower()
+    assert "predates whole-recording dispersion/vtl" not in summary.lower()
 
 
 def test_interpret_explains_when_whole_recording_lacks_usable_dispersion():
@@ -290,10 +297,38 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
 
     summary = generate_summary(result, interpret_result(result))
 
+    assert "predates whole-recording dispersion/vtl" in summary.lower()
     assert "descriptive only" in summary
+    assert "couldn't extract usable formant data" not in summary.lower()
     assert "close-front (ee, ih) (feminine)" not in summary
     assert "open (ah, aa) (masculine)" not in summary
     assert "weighted by stability and duration" in summary
+
+
+def test_summary_celebrates_both_feminine_pitch_and_resonance():
+    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1200.0
+    result.formants.whole_recording.vtl_cm = 14.58
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert (
+        "both your pitch and resonance spacing are reading in the feminine range"
+        in summary.lower()
+    )
+
+
+def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
+    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1000.0
+    result.formants.whole_recording.vtl_cm = 17.5
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "your pitch (210 hz) is in the feminine range" in summary.lower()
+    assert "resonance spacing is still reading masculine" in summary.lower()
 
 
 def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():

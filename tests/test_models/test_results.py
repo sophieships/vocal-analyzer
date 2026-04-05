@@ -514,6 +514,32 @@ def test_whole_recording_formants_reject_non_positive_optional_values() -> None:
         )
 
 
+def test_whole_recording_formants_reject_implausibly_large_vtl() -> None:
+    with pytest.raises(ValueError, match="must not exceed"):
+        WholeRecordingFormantAnalysis(
+            f1_median=550.0,
+            f2_median=1650.0,
+            f3_median=2800.0,
+            num_voiced_frames=100,
+            formant_dispersion_hz=1.0,
+            vtl_cm=17500.0,
+        )
+
+
+def test_whole_recording_formants_from_dict_reject_implausibly_large_vtl() -> None:
+    with pytest.raises(ValueError, match="must not exceed"):
+        WholeRecordingFormantAnalysis.from_dict(
+            {
+                "f1_median": 550.0,
+                "f2_median": 1650.0,
+                "f3_median": 2800.0,
+                "num_voiced_frames": 100,
+                "formant_dispersion_hz": 1.0,
+                "vtl_cm": 17500.0,
+            }
+        )
+
+
 def test_vowel_segment_from_dict_rejects_invalid_vowel_class():
     with pytest.raises(ValueError, match="Unsupported vowel_class"):
         VowelSegment.from_dict(
