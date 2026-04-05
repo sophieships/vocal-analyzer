@@ -5,15 +5,15 @@
 
 A command-line voice analysis tool for tracking voice feminization progress.
 
-Analyzes voice recordings and maps acoustic metrics (pitch, resonance, voice quality) onto masculine/androgynous/feminine perception ranges, providing clear, actionable feedback in plain English.
+Analyzes voice recordings and maps core acoustic metrics (pitch, resonance, voice quality) onto masculine/androgynous/feminine perception ranges, with descriptive context for the supporting metrics that should not be gender-classified.
 
 > **Status:** Under active development. Not yet ready for general use.
 
 ## Features
 
-- **Fundamental frequency (F0) analysis** - pitch mean, median, range, and variability
-- **Formant frequency analysis** - F1, F2, F3 resonance tracking
-- **Harmonics-to-noise ratio** - voice quality measurement
+- **Fundamental frequency (F0) analysis** - pitch mean, median, range, and semitone variability
+- **Resonance analysis** - whole-recording formants plus formant dispersion and estimated VTL
+- **Voice quality analysis** - spectral tilt with HNR retained as descriptive clarity context
 - **Gender perception mapping** - visual range bars showing where you fall on each spectrum
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
@@ -68,13 +68,13 @@ uv run vocal-analyzer compare abc123 def456
 
 The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
 
-- **Pitch (F0)** - The fundamental frequency of your voice. The strongest cue for gender perception.
-- **Formants (F1, F2, F3)** - Resonance frequencies shaped by vocal tract length and tongue position. F2 is particularly important for gender perception.
-- **HNR** - Harmonics-to-noise ratio, a measure of voice clarity.
+- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue, but it is not sufficient on its own.
+- **Resonance** - Whole-recording formant dispersion and estimated vocal tract length provide the primary resonance classification, while raw F1/F2/F3 remain descriptive context.
+- **Voice quality** - Spectral tilt (H1-H2) is the classified voice-quality metric; HNR remains a descriptive measure of clarity/noise.
 
-Each metric is mapped onto masculine/androgynous/feminine ranges derived from published acoustic phonetics research, and displayed as a visual spectrum bar in the terminal.
+The classified metrics are mapped onto masculine/androgynous/feminine ranges derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. Descriptive metrics remain visible in summaries, history, comparisons, and reports without gender labels.
 
-> **Note on formant analysis:** Formant values are inherently vowel-dependent. Whole-recording medians provide a rough directional indicator of vocal tract resonance. For more precise formant analysis, record sustained vowels. See [#1](../../issues/1) for planned improvements.
+> **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity for resonance classification, and sustained vowels remain the best anchor when you want more controlled raw formant review.
 
 ## Development
 

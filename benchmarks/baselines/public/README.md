@@ -11,10 +11,14 @@ The public benchmark suite now supports two formant analysis tracks:
 
 - `public-seed-v1` remains the whole-recording continuity baseline.
 - `sustained-vowel-v1` is the public sustained-vowel anchor baseline.
+- Benchmark classifications track `pitch`, `formant_dispersion`, and
+  `spectral_tilt`.
 - Per-vowel metrics are carried in benchmark artifacts under
   `result.formants.per_vowel.aggregate.*`.
 - Stability comparisons ignore raw segment timing detail but retain the
   per-vowel aggregate metrics.
+- Raw whole-recording F1/F2/F3 values and HNR remain committed for continuity,
+  anchor checks, and descriptive comparison only.
 - Any future per-vowel-only public baseline should be added as a separate
   version rather than replacing `public-seed-v1`.
 

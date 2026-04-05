@@ -34,7 +34,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 | Path | What lives here | Why it matters |
 |------|------------------|----------------|
 | `src/vocal_analyzer/cli/` | Typer commands and renderers | The entire user-facing surface area |
-| `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, HNR, orchestration | Core computation and the main extension seam |
+| `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, voice quality, orchestration | Core computation and the main extension seam |
 | `src/vocal_analyzer/models/` | `AnalysisResult`, `Session`, metric ranges | Serialization contract and policy boundary |
 | `src/vocal_analyzer/summaries/` | Insight generation and plain-English summary text | Converts analysis into coaching guidance |
 | `src/vocal_analyzer/storage/` | JSON file persistence | Only durable product state |
@@ -48,7 +48,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
 3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
 4. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`, `per_vowel`, or `both`.
-5. `extract_hnr()` computes voice-quality signal strength.
+5. `extract_hnr()` and `extract_spectral_tilt()` compute descriptive clarity plus the classified voice-quality metric.
 6. The engine returns one `AnalysisResult`.
 7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
 8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
@@ -63,10 +63,12 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
   - per-vowel: more precise but additive
 - Benchmarks are a **separate subsystem** that reuses the product as a library rather than duplicating analysis logic.
 - Comparison logic intentionally strips raw per-vowel segment detail so benchmark stability tracks only the stable aggregate metrics.
+- The classified metric set is now `pitch`, `formant_dispersion`, and `spectral_tilt`; raw F1/F2/F3, semitone variability, and HNR remain descriptive context.
 
 ## Key invariants
 
 - Whole-recording formants back the flat `f1_median` / `f2_median` / `f3_median` fields whenever available.
+- Whole-recording resonance metadata (`f4_median`, `formant_ceiling_hz`, `formant_dispersion_hz`, `vtl_cm`) stays attached to the whole-recording baseline when present.
 - Per-vowel analysis is additive and must not silently redefine historical benchmark or history semantics.
 - `benchmarks/` stays outside the packaged wheel.
 - Product state is local-only JSON under `platformdirs.user_data_dir("vocal-analyzer")`.

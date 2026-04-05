@@ -1202,13 +1202,13 @@
         {id:"fo",label:"extract_formants()",sub:"\u2192 FormantResult",cx:480,cy:180,w:178,h:52,c:"gold",
          d:"Runs whole-recording, per-vowel, or both modes. VoicedFrameInfo determines where to sample formants."},
         {id:"hn",label:"extract_hnr()",sub:"\u2192 HarmonicityResult",cx:710,cy:180,w:168,h:52,c:"red",
-         d:"Praat harmonicity_cc: filters Praat undefined (-200 dB) frames, averages valid HNR values."},
+         d:"Praat harmonicity_cc: filters Praat undefined (-200 dB) frames, averages valid HNR values for descriptive clarity context."},
         {id:"wr",label:"whole-recording",sub:"voiced-frame medians",cx:410,cy:310,w:148,h:44,c:"gold",
          d:"Historical baseline: F1/F2/F3 medians across all voiced frames. Backs the flat f1/f2/f3 accessor properties."},
         {id:"pv",label:"per-vowel",sub:"vowel nuclei segments",cx:600,cy:310,w:148,h:44,c:"gold",
          d:"Additive detail: detects vowel segments via intensity peaks, classifies by F1/F2 position, stability-weighted aggregates."},
         {id:"ar",label:"AnalysisResult",sub:"models/results.py",cx:420,cy:430,w:218,h:52,c:"mint",
-         d:"Complete payload: AudioInfo + PitchResult + FormantResult + HarmonicityResult. The interchange contract between all subsystems."},
+         d:"Complete payload: AudioInfo + PitchResult + FormantResult + HarmonicityResult + optional spectral_tilt. The interchange contract between all subsystems."},
         {id:"in",label:"interpret_result()",sub:"\u2192 Insight[]",cx:140,cy:570,w:178,h:52,c:"blue",
          d:"Maps each metric through ranges.classify() \u2192 structured Insight with value, classification, explanation, suggestion."},
         {id:"di",label:"display.render_*()",sub:"cli/display.py",cx:400,cy:570,w:178,h:52,c:"gold",
@@ -1423,11 +1423,11 @@
       var mode = "both";
       var treeData = [
         {t:"Session",p:"session",f:["id: uuid","timestamp: datetime","label: str | None","file_path: str"],kids:[
-          {t:"AnalysisResult",p:"result",f:["timestamp: str (ISO)"],kids:[
+          {t:"AnalysisResult",p:"result",f:["timestamp: str (ISO)","spectral_tilt: dB | None"],kids:[
             {t:"AudioInfo",p:"audio_info",f:["duration_seconds: float","sample_rate: int","num_channels: int","file_path: str"]},
-            {t:"PitchResult",p:"pitch",f:["mean: Hz","median: Hz","min: Hz","max: Hz","std_dev: Hz","range: Hz","percentage_voiced: 0.0\u20131.0"]},
+            {t:"PitchResult",p:"pitch",f:["mean: Hz","median: Hz","min: Hz","max: Hz","std_dev: Hz","std_dev_semitones: ST | None","range: Hz","percentage_voiced: 0.0\u20131.0"]},
             {t:"FormantResult",p:"formants",f:[],kids:[
-              {t:"WholeRecordingFormantAnalysis",p:"whole_recording",m:"whole",f:["f1_median: Hz","f2_median: Hz","f3_median: Hz","num_voiced_frames: int"]},
+              {t:"WholeRecordingFormantAnalysis",p:"whole_recording",m:"whole",f:["f1_median: Hz","f2_median: Hz","f3_median: Hz","f4_median: Hz | None","formant_ceiling_hz: Hz | None","formant_dispersion_hz: Hz | None","vtl_cm: cm | None","num_voiced_frames: int"]},
               {t:"PerVowelFormantAnalysis",p:"per_vowel",m:"per_vowel",f:[],kids:[
                 {t:"FormantAggregate",p:"aggregate",f:["f1_median: Hz","f2_median: Hz","f3_median: Hz"]},
                 {t:"VowelSegment[]",p:"vowel_segments",f:["start_time / end_time: float","duration: float","f1, f2, f3: Hz","stability_score: 0.0\u20131.0","vowel_class: str"]},
@@ -1501,7 +1501,7 @@
         var lines = [];
         lines.push(L("","{ "));
         lines.push(L("audio_info","  "+k("audio_info")+": { "+k("duration_seconds")+": "+n("4.2")+", "+k("sample_rate")+": "+n("44100")+", "+k("num_channels")+": "+n("1")+", "+k("file_path")+": "+v("recording.wav")+" },"));
-        lines.push(L("pitch","  "+k("pitch")+": { "+k("mean")+": "+n("195.3")+", "+k("median")+": "+n("192.8")+", "+k("std_dev")+": "+n("28.4")+", "+k("percentage_voiced")+": "+n("0.82")+", ... },"));
+        lines.push(L("pitch","  "+k("pitch")+": { "+k("mean")+": "+n("195.3")+", "+k("median")+": "+n("192.8")+", "+k("std_dev")+": "+n("28.4")+", "+k("std_dev_semitones")+": "+n("3.6")+", "+k("percentage_voiced")+": "+n("0.82")+", ... },"));
 
         /* formants — varies by mode */
         lines.push(L("formants","  "+k("formants")+": {"));
@@ -1510,8 +1510,9 @@
           lines.push(L("formants","    "+k("available_modes")+": ["+v("whole_recording")+", "+v("per_vowel")+"],"));
           lines.push(L("formants","    "+k("f1_median")+": "+n("520.3")+",  "+c("\u2190 backed by whole_recording")));
           lines.push(L("formants","    "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+","));
+          lines.push(L("formants","    "+k("formant_dispersion_hz")+": "+n("1133.3")+", "+k("vtl_cm")+": "+n("15.44")+","));
           lines.push(L("formants","    "+k("num_voiced_frames")+": "+n("186")+","));
-          lines.push(L("whole_recording","    "+k("whole_recording")+": { "+k("f1_median")+": "+n("520.3")+", "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+", "+k("num_voiced_frames")+": "+n("186")+" },"));
+          lines.push(L("whole_recording","    "+k("whole_recording")+": { "+k("f1_median")+": "+n("520.3")+", "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+", "+k("formant_dispersion_hz")+": "+n("1133.3")+", "+k("vtl_cm")+": "+n("15.44")+", "+k("num_voiced_frames")+": "+n("186")+" },"));
           lines.push(L("per_vowel","    "+k("per_vowel")+": {"));
           lines.push(L("aggregate","      "+k("aggregate")+": { "+k("f1_median")+": "+n("515.8")+", "+k("f2_median")+": "+n("1805.2")+", "+k("f3_median")+": "+n("2920.7")+" },"));
           lines.push(L("vowel_segments","      "+k("vowel_segments")+": [ { "+k("start_time")+": "+n("0.42")+", "+k("f1")+": "+n("510")+", "+k("vowel_class")+": "+v("mid-front")+", ... }, ... ],"));
@@ -1520,8 +1521,9 @@
         } else if (mode === "whole") {
           lines.push(L("formants","    "+k("available_modes")+": ["+v("whole_recording")+"],"));
           lines.push(L("formants","    "+k("f1_median")+": "+n("520.3")+", "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+","));
+          lines.push(L("formants","    "+k("formant_dispersion_hz")+": "+n("1133.3")+", "+k("vtl_cm")+": "+n("15.44")+","));
           lines.push(L("formants","    "+k("num_voiced_frames")+": "+n("186")+","));
-          lines.push(L("whole_recording","    "+k("whole_recording")+": { "+k("f1_median")+": "+n("520.3")+", "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+", "+k("num_voiced_frames")+": "+n("186")+" }"));
+          lines.push(L("whole_recording","    "+k("whole_recording")+": { "+k("f1_median")+": "+n("520.3")+", "+k("f2_median")+": "+n("1780.5")+", "+k("f3_median")+": "+n("2950.1")+", "+k("formant_dispersion_hz")+": "+n("1133.3")+", "+k("vtl_cm")+": "+n("15.44")+", "+k("num_voiced_frames")+": "+n("186")+" }"));
         } else {
           lines.push(L("formants","    "+k("available_modes")+": ["+v("per_vowel")+"],"));
           lines.push(L("formants","    "+k("f1_median")+": "+n("515.8")+",  "+c("\u2190 backed by per_vowel.aggregate")));
@@ -1535,6 +1537,7 @@
 
         lines.push(L("formants","  },"));
         lines.push(L("harmonicity","  "+k("harmonicity")+": { "+k("mean_hnr_db")+": "+n("22.1")+" },"));
+        lines.push(L("","  "+k("spectral_tilt")+": "+n("4.8")+","));
         lines.push(L("","  "+k("timestamp")+": "+v("2026-03-31T14:22:08+00:00")));
         lines.push(L("","} "));
         return lines.join("\n");
@@ -1845,23 +1848,17 @@
     (function () {
       const metrics = [
         { name: "Fundamental Frequency (F0)", short: "Pitch", unit: "Hz",
-          masculine: [85, 155], androgynous: [155, 185], feminine: [185, 255] },
-        { name: "Pitch Variability (F0 Std Dev)", short: "Variability", unit: "Hz",
-          masculine: [10, 25], androgynous: [25, 35], feminine: [35, 60] },
-        { name: "First Formant (F1)", short: "F1", unit: "Hz",
-          masculine: [300, 500], androgynous: [500, 600], feminine: [600, 800] },
-        { name: "Second Formant (F2)", short: "F2", unit: "Hz",
-          masculine: [1000, 1500], androgynous: [1500, 1700], feminine: [1700, 2300] },
-        { name: "Third Formant (F3)", short: "F3", unit: "Hz",
-          masculine: [2400, 2700], androgynous: [2700, 2900], feminine: [2900, 3400] },
-        { name: "Harmonics-to-Noise Ratio", short: "HNR", unit: "dB",
-          masculine: [10, 20], androgynous: [20, 26], feminine: [26, 35] },
+          masculine: [85, 150], androgynous: [150, 180], feminine: [180, 255] },
+        { name: "Formant Dispersion", short: "Dispersion", unit: "Hz",
+          masculine: [900, 1050], androgynous: [1050, 1150], feminine: [1150, 1300] },
+        { name: "Spectral Tilt (H1-H2)", short: "Tilt", unit: "dB",
+          masculine: [-6, 1], androgynous: [1, 4], feminine: [4, 10] },
       ];
 
       const presets = {
-        masculine:  [120, 22, 420, 1300, 2600, 15],
-        androgynous:[170, 30, 550, 1600, 2800, 23],
-        feminine:   [210, 45, 650, 1900, 3100, 28],
+        masculine:  [120, 1000, 0],
+        androgynous:[170, 1100, 2.5],
+        feminine:   [210, 1200, 5.5],
       };
 
       const values = [...presets.androgynous];
