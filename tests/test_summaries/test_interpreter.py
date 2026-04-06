@@ -233,6 +233,38 @@ def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
     assert "voice-quality detail is unavailable" in summary.lower()
 
 
+def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
+    result = AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=170.0, median=170.0, min=140.0,
+            max=200.0, std_dev=30.0, range=60.0,
+            percentage_voiced=0.85, std_dev_semitones=3.2,
+        ),
+        formants=FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
+                num_voiced_frames=100, f4_median=3900.0,
+                formant_dispersion_hz=1133.3, vtl_cm=15.44,
+            ),
+            per_vowel=None,
+        ),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.0),
+        voice_quality=None,
+        spectral_tilt=4.8,
+        measurement_warnings=[],
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "voice-quality detail is unavailable" in summary.lower()
+
+
 def test_voice_quality_suggestion_includes_breathiness_caution():
     suggestion = _voice_quality_suggestion(_make_result())
     assert "not recommended as a training target" in suggestion
