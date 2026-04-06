@@ -23,6 +23,7 @@ class AnalysisConfig:
     pitch_ceiling: float = 600.0
     max_formant: float | None = None
     formant_mode: FormantAnalysisMode = "both"
+    adaptive_pitch: bool = True
 
 
 def analyze_sound(
@@ -42,6 +43,7 @@ def analyze_sound(
         sound,
         pitch_floor=config.pitch_floor,
         pitch_ceiling=config.pitch_ceiling,
+        adaptive=config.adaptive_pitch,
     )
     if len(voiced_info.voiced_times) == 0:
         raise UnusableAudioError(
@@ -54,7 +56,8 @@ def analyze_sound(
         max_formant=config.max_formant,
         mode=config.formant_mode,
     )
-    hnr_result = extract_hnr(sound, min_pitch=config.pitch_floor)
+    effective_pitch_floor = pitch_result.effective_floor_hz or config.pitch_floor
+    hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
     spectral_tilt = extract_spectral_tilt(
         sound,
         pitch_median_hz=pitch_result.median,

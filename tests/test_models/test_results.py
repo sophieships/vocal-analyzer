@@ -129,6 +129,63 @@ def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
     assert pitch.std_dev_semitones is None
 
 
+def test_pitch_result_round_trip_with_adaptive_fields():
+    pitch = PitchResult(
+        mean=200.0,
+        median=199.5,
+        min=190.0,
+        max=210.0,
+        std_dev=5.0,
+        range=20.0,
+        percentage_voiced=0.9,
+        std_dev_semitones=1.5,
+        effective_floor_hz=140.0,
+        effective_ceiling_hz=310.0,
+    )
+
+    data = pitch.to_dict()
+    assert data["effective_floor_hz"] == 140.0
+    assert data["effective_ceiling_hz"] == 310.0
+
+    restored = PitchResult.from_dict(data)
+    assert restored.effective_floor_hz == 140.0
+    assert restored.effective_ceiling_hz == 310.0
+
+
+def test_pitch_result_legacy_payload_without_adaptive_fields():
+    pitch = PitchResult.from_dict(
+        {
+            "mean": 180.0,
+            "median": 178.5,
+            "min": 150.0,
+            "max": 220.0,
+            "std_dev": 25.0,
+            "range": 70.0,
+            "percentage_voiced": 0.85,
+            "std_dev_semitones": 3.2,
+        }
+    )
+
+    assert pitch.effective_floor_hz is None
+    assert pitch.effective_ceiling_hz is None
+
+
+def test_pitch_result_to_dict_omits_none_adaptive_fields():
+    pitch = PitchResult(
+        mean=180.0,
+        median=178.5,
+        min=150.0,
+        max=220.0,
+        std_dev=25.0,
+        range=70.0,
+        percentage_voiced=0.85,
+    )
+
+    data = pitch.to_dict()
+    assert "effective_floor_hz" not in data
+    assert "effective_ceiling_hz" not in data
+
+
 def test_analysis_result_from_dict_defaults_missing_spectral_tilt_to_none():
     result = AnalysisResult.from_dict(
         {

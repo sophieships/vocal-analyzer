@@ -19,19 +19,62 @@ class VoicedFrameInfo:
     total_frames: int
 
 
+_DEFAULT_FLOOR = 75.0
+_DEFAULT_CEILING = 600.0
+
+
+def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
+    """Compute speaker-adapted pitch bounds via De Looze & Hirst (2008).
+
+    First pass with a wide range (60-700 Hz), then narrow to
+    0.75*Q1 .. 1.5*Q3 of voiced F0 values.
+    """
+    pitch = sound.to_pitch_ac(
+        pitch_floor=60.0,
+        pitch_ceiling=700.0,
+        very_accurate=True,
+    )
+    pitch_values = pitch.selected_array["frequency"]
+    voiced_values = pitch_values[pitch_values > 0]
+
+    if len(voiced_values) < 4:
+        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
+
+    q1, q3 = np.percentile(voiced_values, [25, 75])
+    floor = max(60.0, 0.75 * q1)
+    ceiling = min(700.0, 1.5 * q3)
+
+    if floor >= ceiling:
+        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
+
+    return (round(float(floor), 1), round(float(ceiling), 1))
+
+
 def extract_pitch(
     sound: parselmouth.Sound,
-    pitch_floor: float = 75.0,
-    pitch_ceiling: float = 600.0,
+    pitch_floor: float = _DEFAULT_FLOOR,
+    pitch_ceiling: float = _DEFAULT_CEILING,
+    adaptive: bool = True,
 ) -> tuple[PitchResult, VoicedFrameInfo]:
     """Extract F0 statistics from a sound.
 
     Returns the pitch result and voiced frame info (used by formant extraction
     to sample only at voiced time points).
+
+    When *adaptive* is True and floor/ceiling are at their defaults, a two-pass
+    approach (De Looze & Hirst 2008) narrows the search range to the speaker's
+    actual pitch range before the definitive extraction.
     """
+    effective_floor = pitch_floor
+    effective_ceiling = pitch_ceiling
+
+    # Use adaptive bounds when enabled and no explicit overrides were given
+    if adaptive and pitch_floor == _DEFAULT_FLOOR and pitch_ceiling == _DEFAULT_CEILING:
+        effective_floor, effective_ceiling = _adaptive_pitch_bounds(sound)
+
     pitch = sound.to_pitch_ac(
-        pitch_floor=pitch_floor,
-        pitch_ceiling=pitch_ceiling,
+        pitch_floor=effective_floor,
+        pitch_ceiling=effective_ceiling,
         very_accurate=True,
     )
 
@@ -50,6 +93,8 @@ def extract_pitch(
                 range=0.0,
                 percentage_voiced=0.0,
                 std_dev_semitones=None,
+                effective_floor_hz=effective_floor,
+                effective_ceiling_hz=effective_ceiling,
             ),
             VoicedFrameInfo(
                 voiced_times=np.array([]),
@@ -77,6 +122,8 @@ def extract_pitch(
         range=round(float(np.max(voiced_values) - np.min(voiced_values)), 1),
         percentage_voiced=round(percentage_voiced, 3),
         std_dev_semitones=round(std_dev_semitones, 2),
+        effective_floor_hz=effective_floor,
+        effective_ceiling_hz=effective_ceiling,
     )
 
     voiced_info = VoicedFrameInfo(

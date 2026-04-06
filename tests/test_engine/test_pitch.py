@@ -4,7 +4,11 @@ import numpy as np
 import parselmouth
 import pytest
 
-from vocal_analyzer.engine.pitch import _std_dev_semitones, extract_pitch
+from vocal_analyzer.engine.pitch import (
+    _adaptive_pitch_bounds,
+    _std_dev_semitones,
+    extract_pitch,
+)
 
 
 def test_pitch_200hz_sine(sine_200hz: parselmouth.Sound):
@@ -33,6 +37,51 @@ def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     assert len(voiced_info.voiced_times) > 0
     assert voiced_info.total_frames > 0
+
+
+# --- Adaptive pitch extraction tests ---
+
+
+def test_adaptive_pitch_narrows_bounds_for_200hz(sine_200hz: parselmouth.Sound):
+    result, _ = extract_pitch(sine_200hz, adaptive=True)
+    assert result.effective_floor_hz is not None
+    assert result.effective_ceiling_hz is not None
+    # Bounds should narrow around 200 Hz — floor well below, ceiling above
+    assert result.effective_floor_hz < 200
+    assert result.effective_ceiling_hz > 200
+
+
+def test_adaptive_pitch_narrows_bounds_for_120hz(sine_120hz: parselmouth.Sound):
+    result, _ = extract_pitch(sine_120hz, adaptive=True)
+    assert result.effective_floor_hz is not None
+    assert result.effective_ceiling_hz is not None
+    assert result.effective_floor_hz < 120
+    assert result.effective_ceiling_hz > 120
+
+
+def test_adaptive_pitch_silence_falls_back_to_defaults(silence: parselmouth.Sound):
+    result, _ = extract_pitch(silence, adaptive=True)
+    assert result.effective_floor_hz == 75.0
+    assert result.effective_ceiling_hz == 600.0
+
+
+def test_adaptive_false_uses_provided_bounds(sine_200hz: parselmouth.Sound):
+    result, _ = extract_pitch(sine_200hz, adaptive=False)
+    assert result.effective_floor_hz == 75.0
+    assert result.effective_ceiling_hz == 600.0
+
+
+def test_explicit_bounds_skip_adaptive(sine_200hz: parselmouth.Sound):
+    result, _ = extract_pitch(sine_200hz, pitch_floor=100.0, pitch_ceiling=400.0, adaptive=True)
+    # Explicit overrides should be used directly, not the adaptive ones
+    assert result.effective_floor_hz == 100.0
+    assert result.effective_ceiling_hz == 400.0
+
+
+def test_adaptive_bounds_helper_returns_reasonable_range(sine_200hz: parselmouth.Sound):
+    floor, ceiling = _adaptive_pitch_bounds(sine_200hz)
+    assert 60.0 <= floor < 200
+    assert 200 < ceiling <= 700.0
 
 
 def test_std_dev_semitones_uses_log_pitch_scale():
