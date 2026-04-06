@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from math import isfinite
 from typing import Literal, TypeAlias
@@ -710,10 +710,9 @@ class AnalysisResult:
                     "Backfilling voice_quality.raw_h1_h2_db from spectral_tilt=%.2f.",
                     self.spectral_tilt,
                 )
-                self.voice_quality = VoiceQualityResult(
+                self.voice_quality = replace(
+                    self.voice_quality,
                     raw_h1_h2_db=self.spectral_tilt,
-                    corrected_h1_h2_db=self.voice_quality.corrected_h1_h2_db,
-                    h1_a3_db=self.voice_quality.h1_a3_db,
                     preferred_metric=self.voice_quality.preferred_metric
                     if self.voice_quality.preferred_metric is not None
                     else "raw_h1_h2",
