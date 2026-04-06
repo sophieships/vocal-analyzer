@@ -555,7 +555,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
-                f" Speech with at least 3 distinct vowel classes usually gives more "
+                " Speech with at least 3 distinct vowel classes usually gives more "
                 "reliable resonance estimates than a narrow vowel sample."
             )
     elif result.formants.whole_recording is not None:

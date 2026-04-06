@@ -3,7 +3,7 @@
 [![CI](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/sophieships/vocal-analyzer/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/sophieships/vocal-analyzer/graph/badge.svg)](https://codecov.io/gh/sophieships/vocal-analyzer)
 
-A command-line voice analysis tool for tracking voice feminization progress.
+A command-line voice analysis tool for tracking pitch, resonance, and voice-quality changes over time.
 
 Analyzes voice recordings and maps core acoustic metrics (pitch, resonance, voice quality) onto masculine/androgynous/feminine perception ranges, with descriptive context for the supporting metrics that should not be gender-classified.
 
@@ -13,7 +13,7 @@ Analyzes voice recordings and maps core acoustic metrics (pitch, resonance, voic
 
 - **Fundamental frequency (F0) analysis** - pitch mean, median, range, and semitone variability
 - **Resonance analysis** - whole-recording formants plus formant dispersion and estimated VTL
-- **Voice quality analysis** - spectral tilt with HNR retained as descriptive clarity context
+- **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
 - **Gender perception mapping** - visual range bars showing where you fall on each spectrum
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
@@ -68,19 +68,19 @@ uv run vocal-analyzer compare abc123 def456
 
 The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
 
-- **Pitch (F0)** - The fundamental frequency of your voice. It is the strongest single acoustic cue (~42% of perception variance per Leung et al. 2018), but it is not sufficient on its own.
+- **Pitch (F0)** - The fundamental frequency of your voice. It remains one of the strongest single acoustic cues, but it is not sufficient on its own; the current perceptual bands use `90-155 / 155-165 / 165-255 Hz`.
 - **Resonance** - Whole-recording formant dispersion and estimated vocal tract length provide the primary resonance classification, while raw F1/F2/F3 remain descriptive context.
-- **Voice quality** - Spectral tilt (H1-H2) is the classified voice-quality metric; HNR remains a descriptive measure of clarity/noise.
+- **Voice quality** - Structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, or raw H1-H2 fallback) are shown as context only; HNR remains a descriptive measure of clarity/noise.
 
-The classified metrics are mapped onto masculine/androgynous/feminine ranges derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. Descriptive metrics remain visible in summaries, history, comparisons, and reports without gender labels.
+The classified metrics are mapped onto masculine/androgynous/feminine perceptual ranges derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. Descriptive metrics remain visible in summaries, history, comparisons, and reports without gender labels.
 
 > **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity for resonance classification, and sustained vowels remain the best anchor when you want more controlled raw formant review.
 
 ### Limitations & methodology notes
 
 - **Source-filter coupling at high F0.** When F0 exceeds ~200 Hz, Burg LPC formant estimation becomes less reliable because harmonics are too widely spaced to define formant peaks accurately (Titze 2008). This is the pitch range most relevant to the tool's users, so formant/dispersion/VTL estimates should be interpreted with wider confidence margins at higher pitches.
-- **Spectral tilt is raw H1-H2.** The tool measures the amplitude difference between the first two harmonics without correcting for the amplifying effect of nearby formants (H1\* and H2\* in the literature). This is acceptable for broad classification of whole-recording connected speech but is less precise than formant-corrected measures (Hanson & Chuang 1999; Iseli & Alwan 2004).
-- **Recording conditions affect measurements.** Background noise directly reduces measured HNR and can bias spectral tilt. For the most reliable results, record in a quiet environment with minimal reverb.
+- **Voice quality above 175 Hz needs extra caution.** When median F0 rises above ~175 Hz, raw H1-H2 becomes a weaker proxy for the breathiness-style contrasts people often care about. The tool keeps raw values for compatibility, but it no longer promotes raw-only H1-H2 as the preferred human-facing voice-quality metric in that range.
+- **Recording conditions affect measurements.** Background noise and telephone-quality sample rates can bias resonance and voice-quality measures. For the most reliable results, record in a quiet environment with minimal reverb and a sample rate of at least 16 kHz.
 - **Formant ceiling uses corridor optimization when voiced frames are available.** Whole-recording analysis evaluates a fixed corridor of candidate ceilings and picks the ceiling whose combined F1/F2/F3 tracks have the lowest roughness cost. Helper flows that do not have voiced-frame context still fall back to the legacy 5000 / 5250 / 5500 Hz pitch-guided heuristic.
 - **No single metric guarantees perception.** WPATH Standards of Care (Version 8) recommend individualized voice goals. Acoustic metrics are useful tracking tools but do not fully determine how a voice is perceived.
 

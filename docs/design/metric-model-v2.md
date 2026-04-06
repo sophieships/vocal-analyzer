@@ -24,10 +24,10 @@ The current analysis payload now includes:
   detail.
 - `harmonicity`: descriptive clarity/noise context.
 - `voice_quality`: structured `raw_h1_h2_db`, `corrected_h1_h2_db`, `h1_a3_db`,
-  and `preferred_metric`.
+  `preferred_metric`, and a high-F0 suppression flag for raw-only fallback.
 - `intensity`: uncalibrated mean dB-like intensity from Praat.
-- `measurement_warnings`: analysis-time caution messages for high-F0 and
-  source-filter coupling conditions.
+- `measurement_warnings`: analysis-time caution messages for high-F0,
+  low-sample-rate, and source-filter coupling conditions.
 - `spectral_tilt`: compatibility alias sourced from raw H1-H2.
 
 Compatibility guarantees currently in force:
@@ -59,6 +59,8 @@ Metric Model V2 should formalize two product classes of metrics.
   - remains descriptive-only
   - `H1*-A3*` is preferred when available, with `corrected H1*-H2*` and then
     raw `H1-H2` as fallback
+  - raw-only H1-H2 is intentionally suppressed as a preferred human-facing
+    value above 175 Hz, while the raw number is still retained for compatibility
   - should not drive a masculine/androgynous/feminine label
 - `harmonicity.mean_hnr_db`
   - remains descriptive clarity context
@@ -126,6 +128,33 @@ Validation work should include:
 - saved-session compatibility checks across historical payload shapes
 - review of classification boundary changes against known boundary controls
 - explicit user-facing copy review for descriptive vs classified terminology
+
+## Audit Response (2026-04)
+
+The current audit-response pass locks in these product decisions:
+
+- `pitch.median` uses `90-155 / 155-165 / 165-255` masculine / androgynous /
+  feminine ranges
+- `formants.whole_recording.formant_dispersion_hz` keeps `1050 / 1150`
+  classification boundaries, but raises the displayed masculine floor from
+  `950` to `990 Hz`
+- UIs and reports now read structured `voice_quality` first and use
+  `spectral_tilt` only as a legacy fallback
+- raw H1-H2 above 175 Hz is retained for serialization compatibility but is not
+  promoted as the preferred human-facing voice-quality value
+- benchmark normalization still strips raw `vowel_segments` /
+  `vowel_summaries`, so only stable aggregate metrics are compared
+- whole-recording formants remain the continuity baseline whenever both
+  whole-recording and per-vowel analysis are available
+
+## Next-Round Candidates
+
+- 5th-percentile F0 (`min_p5_hz`) to track a more stable lower-pitch limit
+- full SNR estimator rather than the current qualitative low-sample-rate warning
+- dispersion overlap-zone recentering beyond the `950 -> 990 Hz` floor fix
+- FormantPath migration
+- PESTO / CREPE neural pitch tracking
+- CPP / residual H1* voice-quality work
 
 ## Out of Scope
 

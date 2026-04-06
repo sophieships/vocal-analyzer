@@ -1014,7 +1014,11 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append("</dl>\n")
 
     parts.append("<h3>Voice Quality</h3>\n<dl>\n")
-    voice_quality_label, voice_quality_value, voice_quality_note = _voice_quality_render_parts(result)
+    (
+        voice_quality_label,
+        voice_quality_value,
+        voice_quality_note,
+    ) = _voice_quality_render_parts(result)
     parts.append(
         f"<dt>{_esc(voice_quality_label)}</dt><dd>{_esc(voice_quality_value)}</dd>\n"
     )

@@ -600,7 +600,10 @@ def test_summary_reports_both_feminine_pitch_and_resonance():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "your pitch and resonance spacing are both reading in the feminine range" in summary.lower()
+    assert (
+        "your pitch and resonance spacing are both reading in the feminine range"
+        in summary.lower()
+    )
 
 
 def test_summary_calls_out_when_pitch_is_ahead_of_resonance():

@@ -232,7 +232,11 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
     console.print()
 
     console.print("[bold]Voice Quality[/bold]")
-    voice_quality_label, voice_quality_value, voice_quality_note = _voice_quality_render_parts(result)
+    (
+        voice_quality_label,
+        voice_quality_value,
+        voice_quality_note,
+    ) = _voice_quality_render_parts(result)
     console.print(
         f"  {voice_quality_label} {voice_quality_value}"
         f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
@@ -591,7 +595,11 @@ def render_markdown(
         "",
         "### Voice Quality",
     ]
-    voice_quality_label, voice_quality_value, voice_quality_note = _voice_quality_render_parts(result)
+    (
+        voice_quality_label,
+        voice_quality_value,
+        voice_quality_note,
+    ) = _voice_quality_render_parts(result)
     lines += [
         f"- **{voice_quality_label}:** {voice_quality_value}",
         *(
