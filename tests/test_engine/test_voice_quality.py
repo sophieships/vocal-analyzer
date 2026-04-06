@@ -435,3 +435,135 @@ def test_extract_corrected_voice_quality_keeps_low_f0_raw_fallback(
     assert result.preferred_metric == "raw_h1_h2"
     assert result.raw_h1_h2_suppressed_at_high_f0 is False
     assert result.preferred_value() == 7.0
+
+
+def test_extract_corrected_voice_quality_raw_fallback_at_exactly_175_hz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At exactly 175 Hz the raw fallback path must NOT trigger suppression."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            175.0: 10.0, 350.0: 3.0
+        }.get(round(target_frequency_hz, 1)),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=175.0,
+        formant=None,
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_suppressed_at_high_f0 is False
+    assert result.preferred_metric == "raw_h1_h2"
+
+
+def test_extract_corrected_voice_quality_raw_fallback_just_above_175_hz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One step above 175 Hz on the raw fallback path the suppression triggers."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            175.1: 10.0, 350.2: 3.0
+        }.get(round(target_frequency_hz, 1)),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=175.1,
+        formant=None,
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.preferred_metric is None
+
+
+def test_extract_corrected_voice_quality_corrected_pipeline_at_exactly_175_hz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At exactly 175 Hz, with no corrected metric, fall back to raw without suppression."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            175.0: 10.0,
+            350.0: 3.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, None),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, None),
+    )
+    # Force the corrected calculation to drop out so the pipeline must
+    # decide between raw fallback and high-F0 suppression.
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude",
+        lambda *_args, **_kwargs: None,
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=175.0,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.corrected_h1_h2_db is None
+    assert result.h1_a3_db is None
+    assert result.preferred_metric == "raw_h1_h2"
+    assert result.raw_h1_h2_suppressed_at_high_f0 is False
+
+
+def test_extract_corrected_voice_quality_corrected_pipeline_just_above_175_hz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Just above 175 Hz with no corrected metric the pipeline must suppress raw H1-H2."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            175.1: 10.0,
+            350.2: 3.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, None),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, None),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude",
+        lambda *_args, **_kwargs: None,
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=175.1,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.corrected_h1_h2_db is None
+    assert result.h1_a3_db is None
+    assert result.preferred_metric is None
+    assert result.raw_h1_h2_suppressed_at_high_f0 is True
