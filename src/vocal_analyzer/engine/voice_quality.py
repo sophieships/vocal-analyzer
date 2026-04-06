@@ -30,11 +30,23 @@ def _formant_correction_db(
         or not isfinite(bandwidth)
         or bandwidth <= 0
     ):
+        logger.debug(
+            "Formant correction skipped: invalid inputs "
+            "(formant_freq=%s, bandwidth=%s).",
+            formant_freq,
+            bandwidth,
+        )
         return 0.0
     damping = bandwidth / (2.0 * pi)
     numerator = damping ** 2
     denominator = ((harmonic_freq - formant_freq) ** 2) + numerator
     if denominator <= 0:
+        logger.debug(
+            "Formant correction skipped: non-positive denominator "
+            "(harmonic_freq=%s, formant_freq=%s).",
+            harmonic_freq,
+            formant_freq,
+        )
         return 0.0
     return 10.0 * log10(1.0 + (numerator / denominator))
 

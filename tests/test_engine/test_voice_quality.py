@@ -51,6 +51,17 @@ def test_formant_correction_db_returns_zero_for_bad_bandwidth(
     assert _formant_correction_db(500.0, 600.0, bandwidth) == 0.0
 
 
+def test_formant_correction_db_logs_debug_on_invalid_inputs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        assert _formant_correction_db(500.0, None, None) == 0.0
+        assert _formant_correction_db(500.0, 600.0, 0.0) == 0.0
+        assert _formant_correction_db(500.0, 600.0, float("nan")) == 0.0
+
+    assert caplog.text.count("Formant correction skipped") == 3
+
+
 def test_correct_harmonic_amplitude_subtracts_all_corrections() -> None:
     corrected = _correct_harmonic_amplitude(
         12.0,
