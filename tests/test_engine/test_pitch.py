@@ -94,7 +94,7 @@ def test_adaptive_pitch_short_recording_graceful(short_sine: parselmouth.Sound):
 
 
 def test_adaptive_pitch_dual_tone():
-    """Dual-tone signal: adaptive bounds should encompass both frequencies."""
+    """Dual-tone signal: adaptive extraction should produce a result without error."""
     sr = 44100
     duration = 3.0
     t = np.linspace(0, duration, int(sr * duration), endpoint=False)
