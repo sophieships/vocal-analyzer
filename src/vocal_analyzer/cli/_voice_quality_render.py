@@ -1,0 +1,68 @@
+"""Shared voice-quality render helper used by both Rich and HTML renderers.
+
+Both ``cli/display.py`` and ``cli/html_report.py`` need to format the same
+``VoiceQualityResult`` payload — keeping a single source of truth here means a
+new suppression rule (or correction-failure note) only has to be added once.
+"""
+
+from __future__ import annotations
+
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.models.results import AnalysisResult
+
+
+def _label_for_preferred_metric(result: AnalysisResult) -> str:
+    """Return the display label for whichever metric will be shown.
+
+    Mirrors the dispatch order used by ``VoiceQualityResult.preferred_value``:
+    explicit ``preferred_metric`` first, then the legacy ordered fallback.
+    """
+    vq = result.voice_quality
+    if vq is None:
+        return "raw H1-H2"
+    if vq.preferred_metric == "h1_a3":
+        return "H1*-A3*"
+    if vq.preferred_metric == "corrected_h1_h2":
+        return "corrected H1*-H2*"
+    if vq.preferred_metric == "raw_h1_h2":
+        return "raw H1-H2"
+    if vq.h1_a3_db is not None:
+        return "H1*-A3*"
+    if vq.corrected_h1_h2_db is not None:
+        return "corrected H1*-H2*"
+    return "raw H1-H2"
+
+
+def voice_quality_render_parts(
+    result: AnalysisResult,
+) -> tuple[str, str, str | None]:
+    """Return ``(label, value_text, optional_note)`` for one voice-quality row.
+
+    The note slot is reserved for the high-F0 suppression caveat — renderers
+    can display it as dimmed secondary text alongside the main value.
+    """
+    vq = result.voice_quality
+    if vq is None:
+        if result.spectral_tilt is not None:
+            return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
+        return ("Voice quality", "unavailable in this saved result", None)
+
+    if vq.raw_h1_h2_suppressed_at_high_f0:
+        raw_note = (
+            f"Raw H1-H2 retained at {vq.raw_h1_h2_db:.1f} dB for compatibility."
+            if vq.raw_h1_h2_db is not None
+            else "Raw H1-H2 retained for compatibility."
+        )
+        return (
+            "Voice quality",
+            f"no preferred metric above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz",
+            raw_note,
+        )
+
+    value = vq.preferred_value()
+    if value is not None:
+        return (_label_for_preferred_metric(result), f"{value:.1f} dB", None)
+
+    if result.spectral_tilt is not None:
+        return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
+    return ("Voice quality", "unavailable in this saved result", None)
