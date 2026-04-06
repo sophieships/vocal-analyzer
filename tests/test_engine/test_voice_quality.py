@@ -44,6 +44,17 @@ def test_formant_correction_db_increases_near_formant_center() -> None:
     assert close == pytest.approx(3.01, abs=0.01)
 
 
+def test_formant_correction_db_non_trivial_reference_value() -> None:
+    # harmonic=100 Hz, formant=500 Hz, bandwidth=50 Hz
+    # damping = 50 / (2*pi) ≈ 7.9577
+    # numerator = 7.9577^2 ≈ 63.326
+    # denominator = (100-500)^2 + 63.326 = 160063.326
+    # correction = 10*log10(1 + 63.326/160063.326) ≈ 0.00172 dB
+    result = _formant_correction_db(100.0, 500.0, 50.0)
+
+    assert result == pytest.approx(0.0017, abs=0.0001)
+
+
 @pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
 def test_formant_correction_db_returns_zero_for_bad_bandwidth(
     bandwidth: float | None,
