@@ -24,6 +24,7 @@ class AnalysisConfig:
     max_formant: float | None = None
     formant_mode: FormantAnalysisMode = "both"
     adaptive_pitch: bool = True
+    optimize_formant_ceiling: bool = True
 
 
 def analyze_sound(
@@ -55,6 +56,7 @@ def analyze_sound(
         pitch_median_hz=pitch_result.median,
         max_formant=config.max_formant,
         mode=config.formant_mode,
+        optimize_ceiling=config.optimize_formant_ceiling,
     )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz

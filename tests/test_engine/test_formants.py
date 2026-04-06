@@ -7,7 +7,12 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine import formants as formants_module
-from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis, select_formant_ceiling
+from vocal_analyzer.engine.formant_analysis import (
+    _score_formant_track,
+    prepare_formant_analysis,
+    select_formant_ceiling,
+    select_formant_ceiling_corridor,
+)
 from vocal_analyzer.engine.formants import (
     _compute_formant_dispersion_hz,
     _compute_vtl_cm,
@@ -132,7 +137,9 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
         lambda *_args, **_kwargs: [],
     )
 
-    extract_formants(_FakeSound(), voiced_info=voiced_info, mode="both")
+    extract_formants(
+        _FakeSound(), voiced_info=voiced_info, mode="both", optimize_ceiling=False
+    )
 
     assert call_count == 1
 
@@ -225,6 +232,77 @@ def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
 
 def test_select_formant_ceiling_respects_manual_override() -> None:
     assert select_formant_ceiling(120.0, max_formant=5100.0) == 5100.0
+
+
+# --- Corridor ceiling optimization tests ---
+
+
+def test_corridor_ceiling_picks_a_ceiling_from_candidates(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    ceiling = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+
+
+def test_corridor_ceiling_is_deterministic(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    c1 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    c2 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    assert c1 == c2
+
+
+def test_corridor_disabled_gives_old_3tier_result(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, optimize_ceiling=False
+    )
+    assert result.formant_ceiling_hz == 5500.0
+
+
+def test_corridor_with_explicit_max_formant_bypasses_search(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, max_formant=5100.0, optimize_ceiling=True
+    )
+    assert result.formant_ceiling_hz == 5100.0
+
+
+def test_corridor_with_empty_voiced_times_falls_back(sine_200hz: parselmouth.Sound):
+    empty_info = VoicedFrameInfo(
+        voiced_times=np.array([]),
+        voiced_mask=np.array([]),
+        total_frames=0,
+    )
+    result = extract_formants(sine_200hz, voiced_info=empty_info, optimize_ceiling=True)
+    assert result.formant_ceiling_hz == 5500.0
+
+
+def test_score_formant_track_penalizes_nan_values():
+    """Formant tracks with NaN values should score worse than clean tracks."""
+    import math
+
+    class _CleanFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+
+    class _NanFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return float("nan")
+
+    times = np.array([0.1, 0.2, 0.3])
+    clean_score = _score_formant_track(_CleanFormant(), times)
+    nan_score = _score_formant_track(_NanFormant(), times)
+    assert math.isfinite(clean_score)
+    assert nan_score > clean_score
+
+
+def test_prepare_formant_analysis_corridor_selects_ceiling(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    analysis = prepare_formant_analysis(
+        sine_200hz,
+        optimize_ceiling=True,
+        voiced_times=voiced_info.voiced_times,
+    )
+    assert analysis.formant_ceiling_hz in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 
 
 def test_prepare_formant_analysis_logs_and_reraises_praat_errors(

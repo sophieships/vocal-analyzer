@@ -96,6 +96,7 @@ def extract_formants(
     max_formant: float | None = None,
     max_number_of_formants: int = 5,
     mode: FormantAnalysisMode = "both",
+    optimize_ceiling: bool = True,
 ) -> FormantResult:
     """Extract formants using whole-recording, per-vowel, or both modes.
 
@@ -111,6 +112,8 @@ def extract_formants(
         pitch_median_hz=pitch_median_hz,
         max_formant=max_formant,
         max_number_of_formants=max_number_of_formants,
+        optimize_ceiling=optimize_ceiling,
+        voiced_times=voiced_info.voiced_times,
     )
 
     whole_recording = None
