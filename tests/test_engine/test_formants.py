@@ -511,6 +511,68 @@ def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
     )
 
 
+def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure(
+    caplog: pytest.LogCaptureFixture,
+):
+    """When all corridor candidates fail, prepare_formant_analysis falls back to heuristic."""
+    burg_calls: list[float] = []
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **kwargs):
+            ceiling = kwargs["maximum_formant"]
+            burg_calls.append(ceiling)
+            # Fail during corridor phase (first 9 calls), succeed on heuristic fallback
+            if len(burg_calls) <= len(CORRIDOR_CEILINGS_HZ):
+                raise parselmouth.PraatError("boom")
+            return _FakeFormant()
+
+    with caplog.at_level(logging.INFO):
+        analysis = prepare_formant_analysis(
+            _FakeSound(),
+            pitch_median_hz=160.0,
+            optimize_ceiling=True,
+            voiced_times=np.array([0.1, 0.2, 0.3]),
+        )
+
+    assert analysis.formant_ceiling_hz == 5250.0
+    assert "Falling back to heuristic formant ceiling after corridor failure." in caplog.text
+    assert len(burg_calls) == len(CORRIDOR_CEILINGS_HZ) + 1
+
+
+def test_score_formant_track_returns_zero_for_empty_voiced_times():
+    """Scoring with no voiced times returns zero cost."""
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return 500.0
+
+    assert _score_formant_track(_FakeFormant(), np.array([])) == 0.0
+
+
+def test_score_formant_track_with_partial_nan_values():
+    """Partial NaN values accumulate penalty alongside valid-frame roughness cost."""
+    from vocal_analyzer.engine.formant_analysis import FORMANT_TRACK_NAN_PENALTY
+
+    class _PartialNanFormant:
+        def __init__(self):
+            self._calls: dict[int, int] = {}
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            self._calls[formant_index] = self._calls.get(formant_index, 0) + 1
+            if formant_index == 2 and self._calls[formant_index] == 2:
+                return float("nan")
+            return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+
+    times = np.array([0.1, 0.2, 0.3])
+    score = _score_formant_track(_PartialNanFormant(), times)
+    assert score >= FORMANT_TRACK_NAN_PENALTY
+    assert score < 2 * FORMANT_TRACK_NAN_PENALTY
+
+
 def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
