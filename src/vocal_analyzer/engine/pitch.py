@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.models.results import PitchResult
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -27,17 +30,31 @@ def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
     """Compute speaker-adapted pitch bounds via De Looze & Hirst (2008).
 
     First pass with a wide range (60-700 Hz), then narrow to
-    0.75*Q1 .. 1.5*Q3 of voiced F0 values.
+    0.75*Q1 .. 1.5*Q3 of voiced F0 values, clamped to [60, 700] Hz.
+    Falls back to default bounds (75-600 Hz) if fewer than 4 voiced
+    frames are found or if the computed range is degenerate.
     """
-    pitch = sound.to_pitch_ac(
-        pitch_floor=60.0,
-        pitch_ceiling=700.0,
-        very_accurate=True,
-    )
+    try:
+        pitch = sound.to_pitch_ac(
+            pitch_floor=60.0,
+            pitch_ceiling=700.0,
+            very_accurate=True,
+        )
+    except parselmouth.PraatError:
+        logger.warning(
+            "Adaptive pitch: first-pass extraction failed, using defaults.",
+            exc_info=True,
+        )
+        return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
+
     pitch_values = pitch.selected_array["frequency"]
     voiced_values = pitch_values[pitch_values > 0]
 
     if len(voiced_values) < 4:
+        logger.info(
+            "Adaptive pitch: only %d voiced frames in first pass, using defaults.",
+            len(voiced_values),
+        )
         return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
 
     q1, q3 = np.percentile(voiced_values, [25, 75])
@@ -45,6 +62,11 @@ def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
     ceiling = min(700.0, 1.5 * q3)
 
     if floor >= ceiling:
+        logger.warning(
+            "Adaptive pitch: computed floor %.1f Hz >= ceiling %.1f Hz "
+            "(Q1=%.1f, Q3=%.1f), using defaults.",
+            floor, ceiling, q1, q3,
+        )
         return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
 
     return (round(float(floor), 1), round(float(ceiling), 1))
