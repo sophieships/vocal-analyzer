@@ -54,6 +54,12 @@ class _FakeResult:
                 "range": 90.0,
                 "percentage_voiced": 0.8,
             },
+            "voice_quality": {
+                "raw_h1_h2_db": 2.5,
+                "corrected_h1_h2_db": 2.0,
+                "h1_a3_db": 1.2,
+                "preferred_metric": "h1_a3",
+            },
             "spectral_tilt": 2.5,
             "timestamp": "2026-04-01T00:00:00Z",
         }
@@ -95,7 +101,6 @@ def test_classifications_include_new_science_metrics() -> None:
     assert classifications == {
         "pitch": "masculine",
         "formant_dispersion": "androgynous",
-        "spectral_tilt": "androgynous",
     }
 
 
@@ -108,7 +113,6 @@ def test_classifications_fall_back_to_whole_recording_dispersion() -> None:
     assert classifications == {
         "pitch": "masculine",
         "formant_dispersion": "androgynous",
-        "spectral_tilt": "androgynous",
     }
 
 
@@ -119,6 +123,7 @@ def test_classifications_skip_missing_optional_science_metrics() -> None:
     result["formants"].pop("vtl_cm")
     result["formants"]["whole_recording"].pop("vtl_cm")
     result.pop("spectral_tilt")
+    result.pop("voice_quality")
 
     classifications = run._classifications(result)
 

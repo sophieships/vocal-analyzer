@@ -7,8 +7,8 @@ from math import isfinite, log10, pi
 from statistics import median
 
 import numpy as np
-
 import parselmouth
+
 from vocal_analyzer.models.results import VoiceQualityResult
 
 _MIN_AMPLITUDE = 1e-12

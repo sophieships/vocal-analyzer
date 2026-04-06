@@ -15,8 +15,8 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.summaries.interpreter import (
     _hnr_clarity_suggestion,
     _resonance_suggestion,
-    _voice_quality_suggestion,
     _variability_suggestion,
+    _voice_quality_suggestion,
     generate_summary,
     interpret_result,
 )
