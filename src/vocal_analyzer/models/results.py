@@ -580,7 +580,7 @@ class IntensityResult:
 
 @dataclass
 class VoiceQualityResult:
-    """Structured voice-quality metrics with legacy raw H1-H2 compatibility."""
+    """Structured voice-quality metrics with preferred-metric dispatch and validation."""
 
     raw_h1_h2_db: float | None = None
     corrected_h1_h2_db: float | None = None

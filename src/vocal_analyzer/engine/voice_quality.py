@@ -56,7 +56,10 @@ def _correct_harmonic_amplitude(
     harmonic_freq: float,
     formants_and_bandwidths: list[tuple[float | None, float | None]],
 ) -> float | None:
-    """Subtract summed formant corrections from one measured harmonic amplitude."""
+    """Subtract summed formant corrections from one measured harmonic amplitude.
+
+    Returns None if *raw_db* is None or non-finite.
+    """
     if raw_db is None or not isfinite(raw_db):
         return None
     correction_db = sum(
@@ -232,7 +235,7 @@ def extract_corrected_voice_quality(
     formant: parselmouth.Formant | None,
     voiced_times: np.ndarray,
 ) -> VoiceQualityResult | None:
-    """Extract raw and corrected voice-quality measures from one spectrum."""
+    """Extract voice-quality measures (raw and, where possible, corrected) from one spectrum."""
     if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
         logger.debug(
             "Voice quality unavailable: invalid median pitch %.3f Hz.",

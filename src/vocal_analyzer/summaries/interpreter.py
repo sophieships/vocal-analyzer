@@ -155,6 +155,7 @@ _METRIC_LABELS = {
 
 
 def _voice_quality_metric_label(result: AnalysisResult) -> str:
+    """Return the display label for the active voice-quality metric."""
     vq = result.voice_quality
     if vq is None:
         return "raw H1-H2"
@@ -168,6 +169,7 @@ def _voice_quality_metric_label(result: AnalysisResult) -> str:
 
 
 def _voice_quality_value(result: AnalysisResult) -> float | None:
+    """Return the preferred voice-quality value, or None when unavailable."""
     if result.voice_quality is not None:
         return result.voice_quality.preferred_value()
     return None
