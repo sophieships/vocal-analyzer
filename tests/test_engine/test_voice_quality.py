@@ -346,3 +346,28 @@ def test_extract_corrected_voice_quality_returns_raw_when_correction_fails(
     assert result.h1_a3_db is None
     assert result.preferred_metric == "raw_h1_h2"
     assert "returning raw H1-H2 only" in caplog.text
+
+
+def test_extract_corrected_voice_quality_with_empty_voiced_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0, 400.0: 3.0
+        }.get(round(target_frequency_hz, 1)),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=object(),
+        voiced_times=np.array([]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.corrected_h1_h2_db is None
+    assert result.h1_a3_db is None
+    assert result.preferred_metric == "raw_h1_h2"
