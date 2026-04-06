@@ -10,7 +10,7 @@ import pytest
 from benchmarks.compare import baseline_dir, compare_to_baseline, exact_stability_check
 from benchmarks.run import run_public_suite
 
-BASELINE_NAME = "public-seed-v6"
+BASELINE_NAME = "public-seed-v7"
 
 pytestmark = pytest.mark.regression
 
