@@ -122,6 +122,8 @@ def test_androgynous_pitch_classification():
     insights = interpret_result(result)
     pitch_insight = next(i for i in insights if "F0" in i.metric_name)
     assert pitch_insight.classification == "androgynous"
+    assert "percentile" in pitch_insight.explanation
+    assert "multi-dimensional" in pitch_insight.explanation
 
 
 def test_feminine_pitch_classification():
@@ -342,6 +344,24 @@ def test_resonance_suggestion_feminine_branch():
 def test_resonance_suggestion_pitch_ahead_branch():
     suggestion = _resonance_suggestion("masculine", "feminine", vtl_cm=17.0)
     assert "pitch is ahead of your resonance spacing" in suggestion
+
+
+def test_pitch_suggestion_mentions_combined_pitch_and_resonance_effectiveness():
+    result = _make_result(pitch_median=170.0)
+
+    insights = interpret_result(result)
+
+    pitch_insight = next(i for i in insights if "F0" in i.metric_name)
+    assert "pitch and resonance" in pitch_insight.suggestion.lower()
+
+
+def test_resonance_explanation_reports_continuous_position() -> None:
+    result = _make_result()
+
+    insights = interpret_result(result)
+
+    resonance = next(i for i in insights if i.metric_name == "Formant Dispersion")
+    assert "percentile" in resonance.explanation
 
 
 def test_resonance_suggestion_androgynous_branch():
