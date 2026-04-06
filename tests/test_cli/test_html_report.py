@@ -39,6 +39,7 @@ def _make_result(
     spectral_tilt: float | None = 4.8,
     voice_quality: VoiceQualityResult | None = None,
     include_voice_quality: bool = True,
+    include_per_vowel: bool = True,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -91,12 +92,16 @@ def _make_result(
                 formant_dispersion_hz=1133.3,
                 vtl_cm=15.44,
             ),
-            per_vowel=PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
-                ),
-                vowel_segments=vowel_segments,
-                vowel_summaries=vowel_summaries,
+            per_vowel=(
+                PerVowelFormantAnalysis(
+                    aggregate=FormantAggregate(
+                        f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
+                    ),
+                    vowel_segments=vowel_segments,
+                    vowel_summaries=vowel_summaries,
+                )
+                if include_per_vowel
+                else None
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
@@ -304,6 +309,22 @@ def test_html_contains_vowel_bars_when_data_present():
 def test_html_omits_vowel_bars_without_data():
     html = _render(include_vowel_data=False)
     assert "Per-Vowel Resonance" not in html
+
+
+def test_html_dl_tags_balance_when_per_vowel_missing():
+    """Whole-recording-only reports must not emit a stray </dl>."""
+    html = _render(include_per_vowel=False)
+
+    assert html.count("<dl>") == html.count("</dl>")
+    assert "Per-Vowel Formants" not in html
+
+
+def test_html_dl_tags_balance_with_per_vowel_present():
+    """Sanity check that the dual-mode shape also stays balanced."""
+    html = _render(include_per_vowel=True)
+
+    assert html.count("<dl>") == html.count("</dl>")
+    assert "Per-Vowel Formants" in html
 
 
 def test_html_contains_vowel_table_when_data_present():

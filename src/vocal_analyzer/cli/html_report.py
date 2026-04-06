@@ -1011,7 +1011,7 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(f"<dt>F2</dt><dd>{agg.f2_median:.1f} Hz</dd>\n")
         f3 = _format_optional_hz(agg.f3_median)
         parts.append(f"<dt>F3</dt><dd>{f3}</dd>\n")
-    parts.append("</dl>\n")
+        parts.append("</dl>\n")
 
     parts.append("<h3>Voice Quality</h3>\n<dl>\n")
     (
