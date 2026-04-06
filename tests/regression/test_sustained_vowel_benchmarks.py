@@ -10,7 +10,7 @@ import pytest
 from benchmarks.compare import baseline_dir, compare_to_baseline
 from benchmarks.run import run_suite
 
-BASELINE_NAME = "sustained-vowel-v5"
+BASELINE_NAME = "sustained-vowel-v6"
 
 pytestmark = pytest.mark.regression
 
