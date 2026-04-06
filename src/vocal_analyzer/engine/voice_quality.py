@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import logging
-from math import isfinite, log10
+from math import isfinite, log10, pi
+from statistics import median
+
+import numpy as np
 
 import parselmouth
 
@@ -11,6 +14,69 @@ _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
 _SEARCH_RADIUS_RATIO = 0.25
 logger = logging.getLogger(__name__)
+
+
+def _formant_correction_db(
+    harmonic_freq: float,
+    formant_freq: float | None,
+    bandwidth: float | None,
+) -> float:
+    """Return the Iseli-Alwan correction for one harmonic/formant pairing."""
+    if (
+        formant_freq is None
+        or bandwidth is None
+        or not isfinite(formant_freq)
+        or not isfinite(bandwidth)
+        or bandwidth <= 0
+    ):
+        return 0.0
+    damping = bandwidth / (2.0 * pi)
+    numerator = damping ** 2
+    denominator = ((harmonic_freq - formant_freq) ** 2) + numerator
+    if denominator <= 0:
+        return 0.0
+    return 10.0 * log10(1.0 + (numerator / denominator))
+
+
+def _correct_harmonic_amplitude(
+    raw_db: float | None,
+    harmonic_freq: float,
+    formants_and_bandwidths: list[tuple[float | None, float | None]],
+) -> float | None:
+    """Subtract summed formant corrections from one measured harmonic amplitude."""
+    if raw_db is None or not isfinite(raw_db):
+        return None
+    correction_db = sum(
+        _formant_correction_db(harmonic_freq, formant_freq, bandwidth)
+        for formant_freq, bandwidth in formants_and_bandwidths
+    )
+    return round(raw_db - correction_db, 2)
+
+
+def _extract_median_bandwidths(
+    formant_obj: parselmouth.Formant,
+    voiced_times: np.ndarray,
+) -> tuple[float | None, float | None, float | None]:
+    """Return median B1/B2/B3 bandwidths over voiced frames."""
+
+    def _median_bandwidth(formant_index: int) -> float | None:
+        values = [
+            bandwidth
+            for time in voiced_times
+            if isfinite(
+                bandwidth := formant_obj.get_bandwidth_at_time(formant_index, float(time))
+            )
+            and bandwidth > 0
+        ]
+        if not values:
+            return None
+        return round(float(median(values)), 1)
+
+    return (
+        _median_bandwidth(1),
+        _median_bandwidth(2),
+        _median_bandwidth(3),
+    )
 
 
 def _peak_amplitude_db(

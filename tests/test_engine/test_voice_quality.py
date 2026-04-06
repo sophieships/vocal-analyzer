@@ -8,7 +8,12 @@ import numpy as np
 import parselmouth
 import pytest
 
-from vocal_analyzer.engine.voice_quality import extract_spectral_tilt
+from vocal_analyzer.engine.voice_quality import (
+    _correct_harmonic_amplitude,
+    _extract_median_bandwidths,
+    _formant_correction_db,
+    extract_spectral_tilt,
+)
 
 
 def test_extract_spectral_tilt_returns_h1_minus_h2_difference() -> None:
@@ -22,6 +27,77 @@ def test_extract_spectral_tilt_returns_h1_minus_h2_difference() -> None:
     spectral_tilt = extract_spectral_tilt(sound, pitch_median_hz=f0)
 
     assert spectral_tilt == pytest.approx(6.0, abs=1.0)
+
+
+def test_formant_correction_db_is_negligible_when_formant_is_far() -> None:
+    correction = _formant_correction_db(200.0, 3000.0, 100.0)
+
+    assert correction == pytest.approx(0.0, abs=0.01)
+
+
+def test_formant_correction_db_increases_near_formant_center() -> None:
+    close = _formant_correction_db(500.0, 500.0, 100.0)
+    far = _formant_correction_db(500.0, 1500.0, 100.0)
+
+    assert close > far
+    assert close == pytest.approx(3.01, abs=0.01)
+
+
+@pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
+def test_formant_correction_db_returns_zero_for_bad_bandwidth(
+    bandwidth: float | None,
+) -> None:
+    assert _formant_correction_db(500.0, 600.0, bandwidth) == 0.0
+
+
+def test_correct_harmonic_amplitude_subtracts_all_corrections() -> None:
+    corrected = _correct_harmonic_amplitude(
+        12.0,
+        500.0,
+        [(500.0, 100.0), (1500.0, 100.0)],
+    )
+
+    assert corrected == pytest.approx(
+        round(
+            12.0
+            - _formant_correction_db(500.0, 500.0, 100.0)
+            - _formant_correction_db(500.0, 1500.0, 100.0),
+            2,
+        )
+    )
+
+
+def test_correct_harmonic_amplitude_returns_none_for_missing_raw_value() -> None:
+    assert _correct_harmonic_amplitude(None, 500.0, [(500.0, 100.0)]) is None
+
+
+def test_extract_median_bandwidths_returns_voiced_frame_medians() -> None:
+    class _FakeFormant:
+        def __init__(self) -> None:
+            self.values = {
+                1: {0.1: 80.0, 0.2: 100.0, 0.3: 120.0},
+                2: {0.1: 90.0, 0.2: 110.0, 0.3: 130.0},
+                3: {0.1: 100.0, 0.2: 140.0, 0.3: 160.0},
+            }
+
+        def get_bandwidth_at_time(self, index: int, time: float) -> float:
+            return self.values[index].get(time, float("nan"))
+
+    b1, b2, b3 = _extract_median_bandwidths(_FakeFormant(), np.array([0.1, 0.2, 0.3]))
+
+    assert (b1, b2, b3) == (100.0, 110.0, 140.0)
+
+
+def test_extract_median_bandwidths_returns_none_when_all_values_invalid() -> None:
+    class _FakeFormant:
+        def get_bandwidth_at_time(self, _index: int, _time: float) -> float:
+            return float("nan")
+
+    assert _extract_median_bandwidths(_FakeFormant(), np.array([0.1, 0.2])) == (
+        None,
+        None,
+        None,
+    )
 
 
 @pytest.mark.parametrize(
