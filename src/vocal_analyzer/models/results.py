@@ -631,11 +631,12 @@ class VoiceQualityResult:
         When ``raw_h1_h2_suppressed_at_high_f0`` is set, returns ``None`` even
         if backing fields are populated — the suppression takes precedence so
         callers don't surface a number the pipeline already flagged as
-        unreliable above 175 Hz.
+        unreliable above ``HIGH_F0_SUPPRESSION_HZ`` (see
+        ``engine/voice_quality.py``).
 
         Otherwise dispatches on ``preferred_metric``, then falls back to the
         quality-ordered chain (``h1_a3_db`` → ``corrected_h1_h2_db`` →
-        ``raw_h1_h2_db``) for legacy objects.
+        ``raw_h1_h2_db``) when ``preferred_metric`` is ``None``.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None

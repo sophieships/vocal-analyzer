@@ -42,9 +42,11 @@ def _androgynous_pitch_band_text() -> str:
 def _feminine_practice_band_text() -> str:
     """Comfortable practice band sitting just inside the feminine range.
 
-    Sourced from `PITCH_RANGES.feminine.low` so the copy stays in sync if the
-    floor is ever revised, and offset slightly so the lower bound does not
-    coincide with the high-F0 voice-quality suppression threshold (175 Hz).
+    Sourced from ``PITCH_RANGES.feminine.low`` so the copy stays in sync if
+    the floor is ever revised, and offset so the lower bound stays strictly
+    above ``HIGH_F0_SUPPRESSION_HZ`` — a practice target below the suppression
+    threshold would steer users into the exact pitch range where the
+    voice-quality measures they see in the same report stop being reliable.
     """
     feminine_low = PITCH_RANGES.feminine.low
     return f"{feminine_low + 15:.0f}-{feminine_low + 35:.0f} Hz"
