@@ -51,3 +51,12 @@ def test_intensity_result_round_trip() -> None:
     result = IntensityResult(mean_db=70.2)
 
     assert IntensityResult.from_dict(result.to_dict()) == result
+
+
+def test_intensity_result_none_round_trip() -> None:
+    result = IntensityResult(mean_db=None)
+
+    data = result.to_dict()
+
+    assert "mean_db" not in data
+    assert IntensityResult.from_dict(data) == result
