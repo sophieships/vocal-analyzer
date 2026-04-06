@@ -39,6 +39,17 @@ def _androgynous_pitch_band_text() -> str:
     )
 
 
+def _feminine_practice_band_text() -> str:
+    """Comfortable practice band sitting just inside the feminine range.
+
+    Sourced from `PITCH_RANGES.feminine.low` so the copy stays in sync if the
+    floor is ever revised, and offset slightly so the lower bound does not
+    coincide with the high-F0 voice-quality suppression threshold (175 Hz).
+    """
+    feminine_low = PITCH_RANGES.feminine.low
+    return f"{feminine_low + 15:.0f}-{feminine_low + 35:.0f} Hz"
+
+
 def _pitch_suggestion(classification: str, median: float) -> str:
     if classification == "feminine":
         return (
@@ -53,8 +64,8 @@ def _pitch_suggestion(classification: str, median: float) -> str:
             f"above {_feminine_pitch_floor_text()}. If your goal is more neutral or "
             "lower, this band can still be a useful reference point. Pitch is one "
             "major cue, but pitch and resonance both matter, so it helps to build both "
-            "together. Try reading aloud while targeting 175-200 Hz, but prioritize "
-            "comfort over hitting a number."
+            f"together. Try reading aloud while targeting {_feminine_practice_band_text()}, "
+            "but prioritize comfort over hitting a number."
         )
     else:
         return (

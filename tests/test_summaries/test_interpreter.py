@@ -247,6 +247,20 @@ def test_pitch_suggestion_uses_new_boundary_and_neutral_framing() -> None:
     assert "more feminine read" in pitch_insight.suggestion.lower()
 
 
+def test_pitch_suggestion_androgynous_target_band_derives_from_floor() -> None:
+    """The androgynous practice band should be sourced from PITCH_RANGES, not hardcoded."""
+    result = _make_result(pitch_median=160.0)
+
+    pitch_insight = next(i for i in interpret_result(result) if "F0" in i.metric_name)
+
+    # Derived band: feminine.low + 15 = 180, feminine.low + 35 = 200
+    assert "180-200 hz" in pitch_insight.suggestion.lower()
+    # The previous hardcoded "175-200 Hz" coincided with the high-F0 voice
+    # quality suppression threshold, so the explicit "175" string should not
+    # appear in this branch any more.
+    assert "175" not in pitch_insight.suggestion
+
+
 def test_pitch_suggestion_for_feminine_pitch_avoids_praise_language() -> None:
     result = _make_result(pitch_median=210.0)
 
