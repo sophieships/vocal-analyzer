@@ -7,7 +7,14 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine import formants as formants_module
-from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis, select_formant_ceiling
+from vocal_analyzer.engine.formant_analysis import (
+    CORRIDOR_CEILINGS_HZ,
+    _score_formant_track,
+    _select_formant_analysis_corridor,
+    prepare_formant_analysis,
+    select_formant_ceiling,
+    select_formant_ceiling_corridor,
+)
 from vocal_analyzer.engine.formants import (
     _compute_formant_dispersion_hz,
     _compute_vtl_cm,
@@ -18,7 +25,11 @@ from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
-    result = extract_formants(sine_200hz, voiced_info=voiced_info)
+    result = extract_formants(
+        sine_200hz,
+        voiced_info=voiced_info,
+        optimize_ceiling=False,
+    )
     assert result.whole_recording is not None
     # A sine wave won't have realistic formants, but values should be non-zero
     assert result.f1_median >= 0
@@ -132,7 +143,9 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
         lambda *_args, **_kwargs: [],
     )
 
-    extract_formants(_FakeSound(), voiced_info=voiced_info, mode="both")
+    extract_formants(
+        _FakeSound(), voiced_info=voiced_info, mode="both", optimize_ceiling=False
+    )
 
     assert call_count == 1
 
@@ -225,6 +238,339 @@ def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
 
 def test_select_formant_ceiling_respects_manual_override() -> None:
     assert select_formant_ceiling(120.0, max_formant=5100.0) == 5100.0
+
+
+# --- Corridor ceiling optimization tests ---
+
+
+def test_corridor_ceiling_picks_a_ceiling_from_candidates(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    ceiling = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+
+
+def test_corridor_ceiling_is_deterministic(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    c1 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    c2 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
+    assert c1 == c2
+
+
+def test_corridor_disabled_gives_old_3tier_result(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, optimize_ceiling=False
+    )
+    assert result.formant_ceiling_hz == 5500.0
+
+
+def test_corridor_with_explicit_max_formant_bypasses_search(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, max_formant=5100.0, optimize_ceiling=True
+    )
+    assert result.formant_ceiling_hz == 5100.0
+
+
+def test_corridor_with_empty_voiced_times_falls_back(sine_200hz: parselmouth.Sound):
+    empty_info = VoicedFrameInfo(
+        voiced_times=np.array([]),
+        voiced_mask=np.array([]),
+        total_frames=0,
+    )
+    result = extract_formants(sine_200hz, voiced_info=empty_info, optimize_ceiling=True)
+    assert result.formant_ceiling_hz == 5500.0
+
+
+def test_corridor_with_single_voiced_time_falls_back(sine_200hz: parselmouth.Sound):
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+    analysis = prepare_formant_analysis(
+        _FakeSound(),
+        pitch_median_hz=210.0,
+        optimize_ceiling=True,
+        voiced_times=np.array([0.5]),
+    )
+    assert analysis.formant_ceiling_hz == 5500.0
+
+
+def test_score_formant_track_penalizes_nan_values():
+    """Formant tracks with NaN values should score worse than clean tracks."""
+    import math
+
+    class _CleanFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+
+    class _NanFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return float("nan")
+
+    times = np.array([0.1, 0.2, 0.3])
+    clean_score = _score_formant_track(_CleanFormant(), times)
+    nan_score = _score_formant_track(_NanFormant(), times)
+    assert math.isfinite(clean_score)
+    assert nan_score > clean_score
+
+
+def test_prepare_formant_analysis_corridor_selects_ceiling(sine_200hz: parselmouth.Sound):
+    _, voiced_info = extract_pitch(sine_200hz)
+    analysis = prepare_formant_analysis(
+        sine_200hz,
+        optimize_ceiling=True,
+        voiced_times=voiced_info.voiced_times,
+    )
+    assert analysis.formant_ceiling_hz in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+
+
+def test_corridor_ceiling_high_f0_synthetic():
+    """High-F0 (250 Hz) tone: corridor should still pick a valid ceiling."""
+    sr = 44100
+    duration = 3.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * 250 * t)
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+
+    _, voiced_info = extract_pitch(sound)
+    ceiling = select_formant_ceiling_corridor(sound, voiced_info.voiced_times)
+    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+
+
+def test_corridor_whole_recording_stays_primary_source(sine_200hz: parselmouth.Sound):
+    """When both modes are present, whole_recording remains the primary source."""
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, mode="both", optimize_ceiling=True
+    )
+    assert result.primary_source() == "whole-recording"
+
+
+def test_corridor_score_prefers_smoother_tracks():
+    """A formant track with jumps should score worse than a smooth one."""
+
+    class _SmoothFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+            return base + _time * 10  # slow drift
+
+    class _JumpyFormant:
+        def __init__(self):
+            self._call = 0
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            self._call += 1
+            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+            return base + (500 if self._call % 2 == 0 else 0)
+
+    times = np.linspace(0.1, 1.0, 20)
+    smooth_score = _score_formant_track(_SmoothFormant(), times)
+    jumpy_score = _score_formant_track(_JumpyFormant(), times)
+    assert smooth_score < jumpy_score
+
+
+def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
+    caplog: pytest.LogCaptureFixture,
+):
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            raise parselmouth.PraatError("boom")
+
+    with caplog.at_level(logging.DEBUG):
+        selection = _select_formant_analysis_corridor(
+            _FakeSound(),
+            np.array([0.1, 0.2]),
+            max_number_of_formants=7,
+        )
+
+    assert selection is None
+    assert "Corridor candidate 4500 Hz failed during Burg analysis." in caplog.text
+    assert "Corridor ceiling search failed for all 9 candidates." in caplog.text
+
+
+def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            raise parselmouth.PraatError("boom")
+
+    with pytest.raises(parselmouth.PraatError, match="Corridor ceiling search failed"):
+        select_formant_ceiling_corridor(
+            _FakeSound(),
+            np.array([0.1, 0.2]),
+        )
+
+
+def test_corridor_threads_max_number_of_formants():
+    calls: list[int] = []
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **kwargs):
+            calls.append(kwargs["max_number_of_formants"])
+            return _FakeFormant()
+
+    selection = _select_formant_analysis_corridor(
+        _FakeSound(),
+        np.array([0.1, 0.2]),
+        max_number_of_formants=7,
+    )
+
+    assert selection is not None
+    assert calls == [7] * len(CORRIDOR_CEILINGS_HZ)
+
+
+def test_prepare_formant_analysis_reuses_winning_corridor_formant(
+    caplog: pytest.LogCaptureFixture,
+):
+    call_count = 0
+
+    class _FakeFormant:
+        def __init__(self, ceiling: float):
+            self.ceiling = ceiling
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {
+                1: 500.0 + self.ceiling / 1000.0,
+                2: 1500.0 + self.ceiling / 1000.0,
+                3: 2500.0 + self.ceiling / 1000.0,
+            }[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            return _FakeFormant(kwargs["maximum_formant"])
+
+    with caplog.at_level(logging.INFO):
+        analysis = prepare_formant_analysis(
+            _FakeSound(),
+            optimize_ceiling=True,
+            voiced_times=np.array([0.1, 0.2]),
+            max_number_of_formants=7,
+        )
+
+    assert call_count == len(CORRIDOR_CEILINGS_HZ)
+    assert analysis.formant_ceiling_hz == 4500.0
+    assert "Corridor ceiling search selected 4500 Hz" in caplog.text
+
+
+def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
+    caplog: pytest.LogCaptureFixture,
+):
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+    with caplog.at_level(logging.INFO):
+        analysis = prepare_formant_analysis(
+            _FakeSound(),
+            pitch_median_hz=160.0,
+            optimize_ceiling=True,
+            voiced_times=None,
+        )
+
+    assert analysis.formant_ceiling_hz == 5250.0
+    assert "Skipping corridor ceiling optimization: voiced_times unavailable" in caplog.text
+
+
+def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
+    caplog: pytest.LogCaptureFixture,
+):
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+    with caplog.at_level(logging.INFO):
+        analysis = prepare_formant_analysis(
+            _FakeSound(),
+            pitch_median_hz=160.0,
+            optimize_ceiling=True,
+            voiced_times=np.array([0.5]),
+        )
+
+    assert analysis.formant_ceiling_hz == 5250.0
+    assert (
+        "Skipping corridor ceiling optimization: need at least 2 voiced time points"
+        in caplog.text
+    )
+
+
+def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure(
+    caplog: pytest.LogCaptureFixture,
+):
+    """When all corridor candidates fail, prepare_formant_analysis falls back to heuristic."""
+    burg_calls: list[float] = []
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **kwargs):
+            ceiling = kwargs["maximum_formant"]
+            burg_calls.append(ceiling)
+            # Fail during corridor phase (first 9 calls), succeed on heuristic fallback
+            if len(burg_calls) <= len(CORRIDOR_CEILINGS_HZ):
+                raise parselmouth.PraatError("boom")
+            return _FakeFormant()
+
+    with caplog.at_level(logging.INFO):
+        analysis = prepare_formant_analysis(
+            _FakeSound(),
+            pitch_median_hz=160.0,
+            optimize_ceiling=True,
+            voiced_times=np.array([0.1, 0.2, 0.3]),
+        )
+
+    assert analysis.formant_ceiling_hz == 5250.0
+    assert "Falling back to heuristic formant ceiling after corridor failure." in caplog.text
+    assert len(burg_calls) == len(CORRIDOR_CEILINGS_HZ) + 1
+
+
+def test_score_formant_track_returns_zero_for_empty_voiced_times():
+    """Scoring with no voiced times returns zero cost."""
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return 500.0
+
+    assert _score_formant_track(_FakeFormant(), np.array([])) == 0.0
+
+
+def test_score_formant_track_with_partial_nan_values():
+    """Partial NaN values accumulate penalty alongside valid-frame roughness cost."""
+    from vocal_analyzer.engine.formant_analysis import FORMANT_TRACK_NAN_PENALTY
+
+    class _PartialNanFormant:
+        def __init__(self):
+            self._calls: dict[int, int] = {}
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            self._calls[formant_index] = self._calls.get(formant_index, 0) + 1
+            if formant_index == 2 and self._calls[formant_index] == 2:
+                return float("nan")
+            return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+
+    times = np.array([0.1, 0.2, 0.3])
+    score = _score_formant_track(_PartialNanFormant(), times)
+    assert score >= FORMANT_TRACK_NAN_PENALTY
+    assert score < 2 * FORMANT_TRACK_NAN_PENALTY
 
 
 def test_prepare_formant_analysis_logs_and_reraises_praat_errors(

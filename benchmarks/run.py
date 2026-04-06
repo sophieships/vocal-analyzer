@@ -44,7 +44,7 @@ from benchmarks.suites import (
     subset_choices,
     suite_choices,
 )
-from vocal_analyzer.engine.analyzer import analyze_file
+from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -54,6 +54,7 @@ from vocal_analyzer.summaries.interpreter import generate_summary, interpret_res
 
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
+BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(optimize_formant_ceiling=False)
 
 
 def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
@@ -149,7 +150,7 @@ def _analyze_target(
     metadata: BenchmarkEntryMetadata,
 ) -> tuple[BenchmarkResultRow | None, BenchmarkFailureRow | None]:
     try:
-        result_obj = analyze_file(path)
+        result_obj = analyze_file(path, config=BENCHMARK_ANALYSIS_CONFIG)
         result = cast(AnalysisPayload, result_obj.to_dict())
         insights = interpret_result(result_obj)
         summary = generate_summary(result_obj, insights)

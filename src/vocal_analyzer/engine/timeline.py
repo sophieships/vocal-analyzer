@@ -32,6 +32,7 @@ def extract_timeline(
         sound,
         pitch_median_hz=pitch_median_hz,
         max_formant=max_formant,
+        optimize_ceiling=False,
     )
     formant_tracks = _extract_formant_tracks(formant_analysis.formant)
     intensity_contour = _extract_intensity_contour(sound, pitch_floor)

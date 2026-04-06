@@ -48,7 +48,7 @@ def analyze(
         typer.Option(
             help=(
                 "Optional maximum formant frequency in Hz. "
-                "Leave unset to auto-select 5000, 5250, or 5500 Hz from pitch."
+                "Leave unset to automatically select an optimal ceiling via corridor search."
             )
         ),
     ] = None,

@@ -3,6 +3,7 @@
 import importlib
 import sys
 import tracemalloc
+from types import SimpleNamespace
 
 import numpy as np
 import parselmouth
@@ -103,6 +104,28 @@ class TestMeasureAnalysis:
         with pytest.raises(ValueError, match="runs must be >= 1"):
             measure_analysis(speech_like_sound, runs=0)
 
+    def test_preserves_config_flags(self, speech_like_sound, monkeypatch):
+        seen_configs = []
+
+        def fake_analyze_sound(_sound, config):
+            seen_configs.append(config)
+            return SimpleNamespace(formants=SimpleNamespace(per_vowel=None))
+
+        monkeypatch.setattr(perf_measure, "analyze_sound", fake_analyze_sound)
+
+        config = perf_measure.AnalysisConfig(
+            adaptive_pitch=False,
+            optimize_formant_ceiling=False,
+            max_formant=5100.0,
+        )
+        result = measure_analysis(speech_like_sound, config=config, runs=1)
+
+        assert result["modes"]["whole"]["runs"] == 1
+        assert {cfg.formant_mode for cfg in seen_configs} == {"whole", "per_vowel", "both"}
+        assert all(cfg.adaptive_pitch is False for cfg in seen_configs)
+        assert all(cfg.optimize_formant_ceiling is False for cfg in seen_configs)
+        assert all(cfg.max_formant == 5100.0 for cfg in seen_configs)
+
 
 class TestMeasureMemory:
     def test_returns_expected_keys(self, speech_like_sound):
@@ -156,6 +179,28 @@ class TestMeasureScaling:
     def test_rejects_invalid_duration_types(self, speech_like_sound, durations):
         with pytest.raises(ValueError, match="Invalid scaling duration"):
             measure_scaling(speech_like_sound, durations)
+
+    def test_preserves_config_flags(self, speech_like_sound, monkeypatch):
+        seen_configs = []
+
+        def fake_analyze_sound(_sound, config):
+            seen_configs.append(config)
+            return SimpleNamespace(formants=SimpleNamespace(per_vowel=None))
+
+        monkeypatch.setattr(perf_measure, "analyze_sound", fake_analyze_sound)
+
+        config = perf_measure.AnalysisConfig(
+            adaptive_pitch=False,
+            optimize_formant_ceiling=False,
+            max_formant=5100.0,
+        )
+        rows = measure_scaling(speech_like_sound, [2], config=config)
+
+        assert len(rows) == 1
+        assert {cfg.formant_mode for cfg in seen_configs} == {"both", "whole"}
+        assert all(cfg.adaptive_pitch is False for cfg in seen_configs)
+        assert all(cfg.optimize_formant_ceiling is False for cfg in seen_configs)
+        assert all(cfg.max_formant == 5100.0 for cfg in seen_configs)
 
 
 class TestCheckScalingLinearity:

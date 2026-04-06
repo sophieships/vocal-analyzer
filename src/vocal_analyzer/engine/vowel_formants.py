@@ -50,6 +50,7 @@ def extract_segment_formants(
             pitch_median_hz=pitch_median_hz,
             max_formant=max_formant,
             max_number_of_formants=max_number_of_formants,
+            optimize_ceiling=False,
         )
         formant_obj = analysis.formant
 

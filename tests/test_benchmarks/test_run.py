@@ -195,7 +195,9 @@ def test_run_public_suite_records_failures_without_aborting(
     monkeypatch.setattr(run, "interpret_result", lambda _result: ["insight"])
     monkeypatch.setattr(run, "generate_summary", lambda _result, _insights: "summary")
 
-    def fake_analyze_file(path: Path) -> _FakeResult:
+    def fake_analyze_file(path: Path, config=None) -> _FakeResult:
+        assert config is not None
+        assert config.optimize_formant_ceiling is False
         if path.name == "bad.wav":
             raise ValueError("bad audio")
         return _FakeResult(path.stem)
@@ -295,7 +297,11 @@ def test_run_suite_tags_private_local_entries_as_private_source(
     )
     monkeypatch.setattr(run, "interpret_result", lambda _result: ["insight"])
     monkeypatch.setattr(run, "generate_summary", lambda _result, _insights: "summary")
-    monkeypatch.setattr(run, "analyze_file", lambda _path: _FakeResult("private"))
+    monkeypatch.setattr(
+        run,
+        "analyze_file",
+        lambda _path, config=None: _FakeResult("private"),
+    )
 
     run_dir = run.run_suite("private-local")
 
