@@ -450,8 +450,8 @@ def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_til
                 "file_path": "/tmp/test.wav",
             },
             "pitch": {
-                "mean": 180.0,
-                "median": 178.5,
+                "mean": 170.0,
+                "median": 170.0,
                 "min": 150.0,
                 "max": 220.0,
                 "std_dev": 25.0,
@@ -470,6 +470,54 @@ def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_til
     assert result.spectral_tilt == 4.8
     assert result.voice_quality == VoiceQualityResult(
         raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2"
+    )
+
+
+def test_analysis_result_from_dict_suppresses_legacy_spectral_tilt_above_high_f0(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Legacy spectral_tilt payloads at F0 > 175 Hz must not bypass suppression.
+
+    This is the deserialization mirror of the analyzer-side suppression rule:
+    an old on-disk payload where spectral_tilt was populated at pitch > 175 Hz
+    must be rebuilt with raw_h1_h2_suppressed_at_high_f0=True rather than
+    being silently re-promoted to preferred_metric="raw_h1_h2".
+    """
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(
+            {
+                "audio_info": {
+                    "duration_seconds": 5.0,
+                    "sample_rate": 44100,
+                    "num_channels": 1,
+                    "file_path": "/tmp/test.wav",
+                },
+                "pitch": {
+                    "mean": 180.0,
+                    "median": 190.0,
+                    "min": 150.0,
+                    "max": 220.0,
+                    "std_dev": 25.0,
+                    "range": 70.0,
+                    "percentage_voiced": 0.85,
+                },
+                "formants": {"available_modes": []},
+                "harmonicity": {"mean_hnr_db": 22.5},
+                "spectral_tilt": 4.8,
+                "timestamp": "2025-01-01T00:00:00+00:00",
+            }
+        )
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.voice_quality.preferred_metric is None
+    # Post-init nulls the legacy field under suppression, matching the
+    # analyzer-side behavior.
+    assert result.spectral_tilt is None
+    assert any(
+        "exceeds the high-F0 suppression threshold" in rec.message
+        for rec in caplog.records
     )
 
 

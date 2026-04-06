@@ -800,9 +800,39 @@ class AnalysisResult:
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
-            voice_quality = VoiceQualityResult(
-                raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
-            )
+            # Import locally to avoid a circular dependency with the engine
+            # layer. This legacy rehydration path converts a bare
+            # `spectral_tilt` payload (produced before VoiceQualityResult
+            # existed) into a VoiceQualityResult, but must honour the high-F0
+            # suppression rule: at pitch > HIGH_F0_SUPPRESSION_HZ the raw H1-H2
+            # is no longer trustworthy, so promoting it to preferred_metric
+            # would silently re-introduce the suppression-bypass bug.
+            from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+
+            pitch_payload = data.get("pitch") or {}
+            legacy_median = pitch_payload.get("median") if isinstance(
+                pitch_payload, dict
+            ) else None
+            if (
+                isinstance(legacy_median, (int, float))
+                and isfinite(float(legacy_median))
+                and float(legacy_median) > HIGH_F0_SUPPRESSION_HZ
+            ):
+                logger.warning(
+                    "Legacy spectral_tilt=%s at median F0=%s Hz exceeds the "
+                    "high-F0 suppression threshold; not promoting to "
+                    "preferred_metric.",
+                    spectral_tilt,
+                    legacy_median,
+                )
+                voice_quality = VoiceQualityResult(
+                    raw_h1_h2_db=spectral_tilt,
+                    raw_h1_h2_suppressed_at_high_f0=True,
+                )
+            else:
+                voice_quality = VoiceQualityResult(
+                    raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
+                )
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
