@@ -14,7 +14,7 @@ from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
-from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.models.results import AnalysisResult, FormantResult
 
 
 @dataclass
@@ -40,8 +40,9 @@ def _build_measurement_warnings(
     warnings: list[str] = []
     if sample_rate_hz < 16_000:
         warnings.append(
-            "Sample rates below 16 kHz reduce confidence in resonance and voice-quality "
-            "measures, even when pitch remains usable."
+            "Sample rate is below 16 kHz; resonance and voice-quality metrics were "
+            "skipped because formant and harmonic estimates are unreliable below an "
+            "8 kHz Nyquist."
         )
     if pitch_median_hz > 200.0:
         warnings.append(
@@ -83,22 +84,36 @@ def analyze_sound(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
-    formant_analysis = prepare_formant_analysis(
-        sound,
-        pitch_median_hz=pitch_result.median,
-        max_formant=config.max_formant,
-        optimize_ceiling=config.optimize_formant_ceiling,
-        voiced_times=voiced_info.voiced_times,
-    )
-    formant_result = extract_formants(
-        sound,
-        voiced_info=voiced_info,
-        pitch_median_hz=pitch_result.median,
-        max_formant=config.max_formant,
-        mode=config.formant_mode,
-        optimize_ceiling=config.optimize_formant_ceiling,
-        analysis=formant_analysis,
-    )
+    if audio_info.sample_rate < 16_000:
+        # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
+        # corrections are not physically meaningful. Skip them entirely so the
+        # renderers fall through to "unavailable" rather than reporting numbers
+        # the pipeline already knows are unreliable.
+        formant_result = FormantResult()
+        voice_quality = None
+    else:
+        formant_analysis = prepare_formant_analysis(
+            sound,
+            pitch_median_hz=pitch_result.median,
+            max_formant=config.max_formant,
+            optimize_ceiling=config.optimize_formant_ceiling,
+            voiced_times=voiced_info.voiced_times,
+        )
+        formant_result = extract_formants(
+            sound,
+            voiced_info=voiced_info,
+            pitch_median_hz=pitch_result.median,
+            max_formant=config.max_formant,
+            mode=config.formant_mode,
+            optimize_ceiling=config.optimize_formant_ceiling,
+            analysis=formant_analysis,
+        )
+        voice_quality = extract_corrected_voice_quality(
+            sound,
+            pitch_median_hz=pitch_result.median,
+            formant=formant_analysis.formant,
+            voiced_times=voiced_info.voiced_times,
+        )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
@@ -106,12 +121,6 @@ def analyze_sound(
     )
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
     intensity_result = extract_intensity(sound, min_pitch=effective_pitch_floor)
-    voice_quality = extract_corrected_voice_quality(
-        sound,
-        pitch_median_hz=pitch_result.median,
-        formant=formant_analysis.formant,
-        voiced_times=voiced_info.voiced_times,
-    )
     primary_formants = formant_result.primary_aggregate()
     measurement_warnings = _build_measurement_warnings(
         pitch_median_hz=pitch_result.median,
@@ -119,7 +128,7 @@ def analyze_sound(
         has_voice_quality=voice_quality is not None,
         sample_rate_hz=audio_info.sample_rate,
     )
-    if voice_quality is None:
+    if voice_quality is None and audio_info.sample_rate >= 16_000:
         measurement_warnings.append(
             "Voice-quality extraction was unsuccessful for this recording."
         )

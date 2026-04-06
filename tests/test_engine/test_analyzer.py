@@ -399,6 +399,55 @@ def test_analyze_sound_nulls_spectral_tilt_when_raw_h1_h2_suppressed(
     assert result.spectral_tilt is None
 
 
+def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sample rates below 16 kHz must skip formant + voice-quality extraction."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "validate_audio",
+        lambda sound, path: AudioInfo(
+            duration_seconds=sound.duration,
+            sample_rate=12_000,
+            num_channels=1,
+            file_path=str(path),
+        ),
+    )
+    sentinel: dict[str, bool] = {"formant_called": False, "voice_quality_called": False}
+
+    def _fail_formant(*_args, **_kwargs):
+        sentinel["formant_called"] = True
+        raise AssertionError("extract_formants must not be called below 16 kHz")
+
+    def _fail_voice_quality(*_args, **_kwargs):
+        sentinel["voice_quality_called"] = True
+        raise AssertionError("extract_corrected_voice_quality must not be called below 16 kHz")
+
+    monkeypatch.setattr(analyzer_module, "extract_formants", _fail_formant)
+    monkeypatch.setattr(
+        analyzer_module, "extract_corrected_voice_quality", _fail_voice_quality
+    )
+
+    result = analyze_sound(sine_200hz, file_path="lowfs.wav")
+
+    assert sentinel == {"formant_called": False, "voice_quality_called": False}
+    assert result.formants.whole_recording is None
+    assert result.formants.per_vowel is None
+    assert result.voice_quality is None
+    assert result.spectral_tilt is None
+    assert result.pitch.median > 0  # pitch still computed
+    assert any(
+        "below 16 kHz" in w for w in result.measurement_warnings
+    )
+    # The generic "Voice-quality extraction was unsuccessful" message must
+    # not double-fire when the actual reason is the sample-rate gate.
+    assert not any(
+        "Voice-quality extraction was unsuccessful" in w
+        for w in result.measurement_warnings
+    )
+
+
 def test_analyze_sound_rejects_short_audio(short_sine: parselmouth.Sound):
     with pytest.raises(AudioTooShortError, match="too short to analyze"):
         analyze_sound(short_sine, file_path="short.wav")
