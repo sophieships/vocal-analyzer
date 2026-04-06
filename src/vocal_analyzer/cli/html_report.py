@@ -16,7 +16,6 @@ from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
@@ -791,7 +790,6 @@ def _html_gauges(insights: list[Insight]) -> str:
     targets = {
         "Fundamental Frequency (F0)": PITCH_RANGES,
         "Formant Dispersion": FORMANT_DISPERSION_RANGES,
-        "Spectral Tilt (H1-H2)": SPECTRAL_TILT_RANGES,
     }
     gauge_cards = []
     for insight in insights:
@@ -800,8 +798,6 @@ def _html_gauges(insights: list[Insight]) -> str:
         if insight.metric_name in targets:
             rng = targets[insight.metric_name]
             short = insight.metric_name.split("(")[0].strip()
-            if short == "Spectral Tilt":
-                short = "Voice Quality"
             gauge_cards.append(
                 f'<div class="gauge-card">\n'
                 f"<h3>{_esc(short)}</h3>\n"

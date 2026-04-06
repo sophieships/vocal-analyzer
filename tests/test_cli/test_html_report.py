@@ -15,7 +15,6 @@ from vocal_analyzer.cli.html_report import (
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -206,14 +205,7 @@ def test_html_legacy_pitch_expressiveness_fallback():
 
 def test_html_contains_gauge_svgs():
     html = _render()
-    assert html.count("gauge-card") >= 3
-
-
-def test_html_omits_tilt_gauge_when_spectral_tilt_is_unavailable():
-    html = _render(spectral_tilt=None)
-
-    assert html.count('<div class="gauge-card">') == 2
-    assert "Spectral Tilt (H1-H2)" not in html
+    assert html.count('<div class="gauge-card">') >= 2
 
 
 def test_html_contains_spectrum_bars():
@@ -288,7 +280,6 @@ def test_svg_radar_produces_polygon():
     metrics = [
         ("Pitch", 170.0, PITCH_RANGES),
         ("Dispersion", 1133.3, FORMANT_DISPERSION_RANGES),
-        ("Spectral Tilt (H1-H2)", 4.8, SPECTRAL_TILT_RANGES),
     ]
     svg = _svg_radar(metrics)
     assert "<svg" in svg

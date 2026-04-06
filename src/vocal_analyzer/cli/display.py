@@ -16,7 +16,6 @@ from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
@@ -411,11 +410,7 @@ def render_history(sessions: list[HistoryRow]) -> None:
             dispersion_class = FORMANT_DISPERSION_RANGES.classify(dispersion)
             dispersion_text = Text(f"{dispersion:.0f} Hz", style=COLORS[dispersion_class])
         if spectral_tilt is not None:
-            spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(spectral_tilt)
-            spectral_tilt_text = Text(
-                f"{spectral_tilt:.1f} dB",
-                style=COLORS[spectral_tilt_class],
-            )
+            spectral_tilt_text = Text(f"{spectral_tilt:.1f} dB")
 
         table.add_row(
             str(i),

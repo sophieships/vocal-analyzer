@@ -82,9 +82,9 @@ class MetricRanges:
 
 
 # --- Fundamental Frequency (F0) ---
-# Male typical: ~85-150 Hz (avg ~120 Hz)
+# Male typical: ~90-155 Hz (avg ~120 Hz)
 # Female typical: ~180-255 Hz (avg ~210 Hz)
-# Androgynous perception: ~150-180 Hz
+# Androgynous perception: ~155-180 Hz
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
