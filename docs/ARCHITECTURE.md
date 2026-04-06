@@ -94,7 +94,7 @@ flowchart TB
 | Path | Role |
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
-| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), and voice quality (`extract_hnr`, `extract_spectral_tilt`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), and voice quality (`extract_hnr`, `extract_corrected_voice_quality`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
 | `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes masculine / androgynous / feminine bands |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative |
 | `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
@@ -180,7 +180,7 @@ sequenceDiagram
     AF->>A: Sound, config
     A->>P: extract_pitch → PitchResult + VoicedFrameInfo
     A->>F: extract_formants (whole / per_vowel / both)
-    A->>H: extract_hnr + extract_spectral_tilt
+    A->>H: extract_hnr + extract_corrected_voice_quality
     A-->>AF: AnalysisResult
     AF-->>CLI: AnalysisResult
 ```
@@ -261,13 +261,13 @@ flowchart LR
     Baselines --> Compare
 ```
 
-`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`, `spectral_tilt`), while raw F1/F2/F3 and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
+`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
 
 ## 10. Methodology notes
 
-- **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a single-pass 75-600 Hz window. Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
-- **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This follows the Reby & McComb (2003) regression method, and VTL is then derived from that regression slope using the Fitch (1997) formula. Whole-recording analysis uses corridor optimization when voiced frames are available; helper flows without voiced-frame context fall back to the legacy 5000/5250/5500 Hz pitch-guided heuristic.
-- **Spectral tilt** (H1-H2) is extracted from a whole-recording DFT spectrum without formant correction. This is an approximation of the corrected H1\*-H2\* used in the literature (Hanson & Chuang 1999; Iseli & Alwan 2004). Wide classification ranges absorb most of the correction error for connected-speech recordings.
+- **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a speaker-adaptive two-pass window based on De Looze & Hirst (2008). Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
+- **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This follows the Reby & McComb (2003) regression method rather than adjacent-spacing averages, and VTL is then derived from that regression slope using the Fitch (1997) formula. Whole-recording analysis uses corridor optimization when voiced frames are available; helper flows without voiced-frame context fall back to the legacy 5000/5250/5500 Hz pitch-guided heuristic.
+- **Voice quality** is stored as structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, and raw H1-H2 fallback) plus a legacy `spectral_tilt` alias for compatibility. These values are interpreted descriptively rather than classified as masculine / androgynous / feminine.
 - **HNR** is extracted via Praat's cross-correlation method (`to_harmonicity_cc`) and shown descriptively only; the actual gender gap in HNR is 0–3 dB (Goy et al. 2013), too small for reliable classification.
 - **Source-filter coupling** at high F0 (>200 Hz) can degrade Burg LPC formant estimates due to sparse harmonic sampling (Titze 2008). This limitation is inherent to the analysis method and should be considered when interpreting results for higher-pitched voices.
 

@@ -15,8 +15,9 @@ The public benchmark suite now supports two formant analysis tracks:
   extraction (De Looze & Hirst 2008). Pitch range, variability, and
   min/max values shift for some speakers because octave errors and
   tracking artifacts are reduced by the narrower search range.
-- Benchmark classifications track `pitch`, `formant_dispersion`, and
-  `spectral_tilt`.
+- Benchmark classifications track `pitch` and `formant_dispersion`.
+- Structured `voice_quality` and legacy `spectral_tilt` remain in benchmark
+  payloads as descriptive continuity fields.
 - Per-vowel metrics are carried in benchmark artifacts under
   `result.formants.per_vowel.aggregate.*`.
 - Stability comparisons ignore raw segment timing detail but retain the

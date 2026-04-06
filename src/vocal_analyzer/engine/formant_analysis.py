@@ -162,6 +162,8 @@ def select_formant_ceiling(
         return HIGH_FORMANT_CEILING_HZ
     if pitch_median_hz < 150.0:
         return LOW_FORMANT_CEILING_HZ
+    # This analyzer heuristic tunes Burg ceilings; it is not the perceptual
+    # pitch boundary used for masculine/androgynous/feminine range labels.
     if pitch_median_hz < 180.0:
         return MID_FORMANT_CEILING_HZ
     return HIGH_FORMANT_CEILING_HZ

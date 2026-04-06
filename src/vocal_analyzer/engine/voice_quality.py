@@ -1,4 +1,9 @@
-"""Voice-quality feature extraction helpers."""
+"""Voice-quality feature extraction helpers.
+
+Current source-quality measures use harmonic-amplitude differences with optional
+formant correction. They do not model nasal pole-zero effects, so Simpson
+(2012) remains an important limitation when interpreting H1/H2-derived values.
+"""
 
 from __future__ import annotations
 

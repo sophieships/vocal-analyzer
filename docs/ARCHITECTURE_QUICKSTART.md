@@ -48,7 +48,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
 3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
 4. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`, `per_vowel`, or `both`.
-5. `extract_hnr()` computes descriptive clarity context, and `extract_spectral_tilt()` computes the classified voice-quality metric.
+5. `extract_hnr()` computes descriptive clarity context, and `extract_corrected_voice_quality()` computes the structured descriptive voice-quality metrics while preserving the legacy `spectral_tilt` alias.
 6. The engine returns one `AnalysisResult`.
 7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
 8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
@@ -63,7 +63,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
   - per-vowel: more precise but additive
 - Benchmarks are a **separate subsystem** that reuses the product as a library rather than duplicating analysis logic.
 - Comparison logic intentionally strips raw per-vowel segment detail so benchmark stability tracks only the stable aggregate metrics.
-- The classified metric set is now `pitch`, `formant_dispersion`, and `spectral_tilt`; raw F1/F2/F3, semitone variability, and HNR remain descriptive context.
+- The classified metric set is now `pitch` and `formant_dispersion`; voice quality, raw F1/F2/F3, semitone variability, and HNR remain descriptive context.
 
 ## Key invariants
 
