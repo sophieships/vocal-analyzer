@@ -110,6 +110,20 @@ def test_build_measurement_warnings_low_sample_rate_boundary() -> None:
     assert any("16 kHz" in w for w in below_boundary)
 
 
+def test_build_measurement_warnings_low_sr_suppresses_burg_high_f0_warning() -> None:
+    """At <16 kHz, formants are skipped, so the Burg resonance caveat is noise."""
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=220.0,
+        f1_median_hz=None,
+        has_voice_quality=False,
+        sample_rate_hz=12_000,
+    )
+
+    assert any("below 16 kHz" in w for w in warnings)
+    assert not any("Burg formant accuracy" in w for w in warnings)
+    assert not any("source-filter coupling" in w for w in warnings)
+
+
 def test_analyze_sound_adds_expected_measurement_warnings(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,

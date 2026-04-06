@@ -41,13 +41,18 @@ def _build_measurement_warnings(
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
     warnings: list[str] = []
-    if sample_rate_hz < 16_000:
+    low_sample_rate = sample_rate_hz < 16_000
+    if low_sample_rate:
         warnings.append(
             "Sample rate is below 16 kHz; resonance and voice-quality metrics were "
             "skipped because formant and harmonic estimates are unreliable below an "
             "8 kHz Nyquist."
         )
-    if pitch_median_hz > 200.0:
+    # The Burg and source-filter warnings only make sense when formants were
+    # actually extracted; below 16 kHz the analyzer skips that pipeline so the
+    # "treat resonance estimates cautiously" note would misleadingly imply
+    # resonance estimates exist.
+    if not low_sample_rate and pitch_median_hz > 200.0:
         warnings.append(
             "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
         )
