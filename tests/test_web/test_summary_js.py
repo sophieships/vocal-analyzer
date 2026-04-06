@@ -87,7 +87,6 @@ def test_build_summary_keeps_zero_dispersion_visible() -> None:
           ranges: {{
             pitch: {{}},
             formant_dispersion: {{}},
-            spectral_tilt: {{}},
           }},
           insights: [],
         }});
@@ -110,8 +109,6 @@ def test_build_summary_keeps_zero_dispersion_visible() -> None:
     result = json.loads(completed.stdout.strip())
 
     assert "Formant Dispersion:0" in result["gaugeRow"]
-    assert "Spectral Tilt (H1-H2):4.8" in result["gaugeRow"]
     assert "Formant Dispersion:0" in result["spectrumBars"]
-    assert "Spectral Tilt (H1-H2):4.8" in result["spectrumBars"]
     assert "Dispersion" in result["radar"]
-    assert "Tilt" in result["radar"]
+    assert "Tilt" not in result["radar"]

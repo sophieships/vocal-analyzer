@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -126,23 +125,36 @@ def _dispersion_unavailable_explanation() -> str:
     )
 
 
-def _spectral_tilt_suggestion(classification: str) -> str:
-    if classification == "feminine":
+def _voice_quality_metric_label(result: AnalysisResult) -> str:
+    voice_quality = result.voice_quality
+    if voice_quality is not None:
+        if voice_quality.preferred_metric == "h1_a3":
+            return "H1*-A3*"
+        if voice_quality.preferred_metric == "corrected_h1_h2":
+            return "corrected H1*-H2*"
+        if voice_quality.preferred_metric == "raw_h1_h2":
+            return "raw H1-H2"
+    return "raw H1-H2"
+
+
+def _voice_quality_value(result: AnalysisResult) -> float | None:
+    if result.voice_quality is not None:
+        return result.voice_quality.preferred_value()
+    return result.spectral_tilt
+
+
+def _voice_quality_suggestion(result: AnalysisResult) -> str:
+    suggestion = (
+        "Voice quality is shown descriptively here. A lighter source quality can read "
+        "as breathier, but breathiness is not recommended as a training target on its own."
+    )
+    if result.pitch.median > 175.0:
         return (
-            "Your spectral tilt is in the feminine range. Keep that lighter voice "
-            "quality comfortable and well-supported rather than adding extra breathiness."
+            suggestion
+            + " At higher F0 values, these measures lose some gender-discrimination power, "
+            "so treat them as supporting context rather than a target."
         )
-    elif classification == "androgynous":
-        return (
-            "Your spectral tilt is sitting in the androgynous range. If you want a "
-            "lighter quality, practice gentle onset and slightly easier fold closure "
-            "without letting the sound get weak or airy."
-        )
-    else:
-        return (
-            "Your spectral tilt is reading on the lower side. Explore a slightly "
-            "lighter, less pressed source quality while keeping steady airflow and comfort."
-        )
+    return suggestion
 
 
 def _hnr_clarity_suggestion(value: float) -> str:
@@ -162,29 +174,24 @@ def _hnr_clarity_suggestion(value: float) -> str:
     )
 
 
-def _spectral_tilt_summary_note(spectral_tilt: float | None) -> str:
+def _voice_quality_summary_note(result: AnalysisResult) -> str:
     """Return one brief voice-quality note for the overall summary."""
-    if spectral_tilt is None:
+    value = _voice_quality_value(result)
+    if value is None:
         return (
-            "Voice-quality classification is unavailable for this result because "
-            "spectral tilt (H1-H2) could not be measured."
+            "Voice-quality detail is unavailable for this result because no usable "
+            "H1/H2-based measure could be extracted."
         )
-
-    spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(spectral_tilt)
-    if spectral_tilt_class == "feminine":
-        return (
-            f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, which also reads in the "
-            "feminine range."
-        )
-    if spectral_tilt_class == "androgynous":
-        return (
-            f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, sitting in the "
-            "androgynous range."
-        )
-    return (
-        f"Spectral tilt (H1-H2) is {spectral_tilt:.1f} dB, which still reads on the "
-        "lower side."
+    note = (
+        f"Voice quality is described with {_voice_quality_metric_label(result)} at "
+        f"{value:.1f} dB."
     )
+    if result.pitch.median > 175.0:
+        note += (
+            " Because median F0 is above 175 Hz, treat that value cautiously as a "
+            "descriptive measure rather than a strong classification cue."
+        )
+    return note
 
 
 def _variability_suggestion(std_dev_semitones: float) -> str:
@@ -295,19 +302,23 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
                 suggestion="",
             ))
 
-    # Spectral tilt is the classified voice-quality metric.
-    if result.spectral_tilt is not None:
-        spectral_tilt_class = SPECTRAL_TILT_RANGES.classify(result.spectral_tilt)
+    voice_quality_value = _voice_quality_value(result)
+    if voice_quality_value is not None:
+        explanation = (
+            f"Your {_voice_quality_metric_label(result)} value is {voice_quality_value:.1f} dB. "
+            "This voice-quality measure is shown descriptively rather than as a gender category."
+        )
+        if result.pitch.median > 175.0:
+            explanation += (
+                " Because your median F0 is above 175 Hz, published work suggests this "
+                "measure becomes less reliable for gender discrimination."
+            )
         insights.append(Insight(
-            metric_name=SPECTRAL_TILT_RANGES.metric_name,
-            value=result.spectral_tilt,
-            unit=SPECTRAL_TILT_RANGES.unit,
-            classification=spectral_tilt_class,
-            explanation=(
-                f"Your spectral tilt (H1-H2) is {result.spectral_tilt:.1f} dB. "
-                "Higher values usually reflect a lighter, breathier source spectrum."
-            ),
-            suggestion=_spectral_tilt_suggestion(spectral_tilt_class),
+            metric_name="Voice Quality",
+            value=voice_quality_value,
+            unit="dB",
+            explanation=explanation,
+            suggestion=_voice_quality_suggestion(result),
         ))
     # HNR remains descriptive only as a clarity/noise context metric.
     insights.append(Insight(
@@ -420,7 +431,7 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
                 "Pitch and resonance work together, so building both gradually is key."
             )
 
-    parts.append(f"\n\n{_spectral_tilt_summary_note(result.spectral_tilt)}")
+    parts.append(f"\n\n{_voice_quality_summary_note(result)}")
 
     # Voicing quality note
     if result.pitch.percentage_voiced < 0.5:
