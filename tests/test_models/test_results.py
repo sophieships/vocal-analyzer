@@ -328,7 +328,67 @@ def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_til
     )
 
     assert result.spectral_tilt == 4.8
-    assert result.voice_quality == VoiceQualityResult(raw_h1_h2_db=4.8)
+    assert result.voice_quality == VoiceQualityResult(
+        raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2"
+    )
+
+
+def test_analysis_result_backfill_sets_preferred_metric_when_missing() -> None:
+    result = AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=180.0,
+            median=178.5,
+            min=150.0,
+            max=220.0,
+            std_dev=25.0,
+            range=70.0,
+            percentage_voiced=0.85,
+        ),
+        formants=FormantResult(),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        voice_quality=VoiceQualityResult(corrected_h1_h2_db=3.6),
+        spectral_tilt=4.8,
+    )
+
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.preferred_metric == "raw_h1_h2"
+    assert result.voice_quality.corrected_h1_h2_db == 3.6
+
+
+def test_analysis_result_backfill_preserves_existing_preferred_metric() -> None:
+    result = AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=180.0,
+            median=178.5,
+            min=150.0,
+            max=220.0,
+            std_dev=25.0,
+            range=70.0,
+            percentage_voiced=0.85,
+        ),
+        formants=FormantResult(),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        voice_quality=VoiceQualityResult(
+            corrected_h1_h2_db=3.6,
+            preferred_metric="corrected_h1_h2",
+        ),
+        spectral_tilt=4.8,
+    )
+
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.preferred_metric == "corrected_h1_h2"
 
 
 def test_analysis_result_prefers_voice_quality_payload_over_legacy_alias() -> None:

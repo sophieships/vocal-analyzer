@@ -646,7 +646,7 @@ class AnalysisResult:
                     raw_h1_h2_db=self.spectral_tilt,
                     corrected_h1_h2_db=self.voice_quality.corrected_h1_h2_db,
                     h1_a3_db=self.voice_quality.h1_a3_db,
-                    preferred_metric=self.voice_quality.preferred_metric,
+                    preferred_metric=self.voice_quality.preferred_metric or "raw_h1_h2",
                 )
             elif self.spectral_tilt is None:
                 self.spectral_tilt = self.voice_quality.raw_h1_h2_db
@@ -679,7 +679,9 @@ class AnalysisResult:
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
-            voice_quality = VoiceQualityResult(raw_h1_h2_db=spectral_tilt)
+            voice_quality = VoiceQualityResult(
+                raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
+            )
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
