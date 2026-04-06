@@ -56,7 +56,11 @@ def analyze_sound(
         max_formant=config.max_formant,
         mode=config.formant_mode,
     )
-    effective_pitch_floor = pitch_result.effective_floor_hz or config.pitch_floor
+    effective_pitch_floor = (
+        pitch_result.effective_floor_hz
+        if pitch_result.effective_floor_hz is not None
+        else config.pitch_floor
+    )
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
     spectral_tilt = extract_spectral_tilt(
         sound,
