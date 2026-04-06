@@ -614,7 +614,17 @@ class VoiceQualityResult:
                 )
 
     def preferred_value(self) -> float | None:
-        """Return the best available voice-quality metric by fallback order."""
+        """Return the best available voice-quality metric.
+
+        When ``preferred_metric`` is set, return that specific field.
+        Otherwise fall back to the quality-ordered chain for legacy objects.
+        """
+        if self.preferred_metric is not None:
+            return {
+                "h1_a3": self.h1_a3_db,
+                "corrected_h1_h2": self.corrected_h1_h2_db,
+                "raw_h1_h2": self.raw_h1_h2_db,
+            }[self.preferred_metric]
         if self.h1_a3_db is not None:
             return self.h1_a3_db
         if self.corrected_h1_h2_db is not None:
