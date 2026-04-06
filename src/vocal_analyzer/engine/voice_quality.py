@@ -270,15 +270,22 @@ def extract_corrected_voice_quality(
             if raw_h1_amplitude_db is not None and raw_h2_amplitude_db is not None
             else None
         )
+    except parselmouth.PraatError:
+        logger.warning(
+            "Voice quality unavailable: spectrum computation failed.",
+            exc_info=True,
+        )
+        return None
 
-        if formant is None or len(voiced_times) == 0:
-            if raw_h1_h2_db is None:
-                return None
-            return VoiceQualityResult(
-                raw_h1_h2_db=raw_h1_h2_db,
-                preferred_metric="raw_h1_h2",
-            )
+    if formant is None or len(voiced_times) == 0:
+        if raw_h1_h2_db is None:
+            return None
+        return VoiceQualityResult(
+            raw_h1_h2_db=raw_h1_h2_db,
+            preferred_metric="raw_h1_h2",
+        )
 
+    try:
         f1_median, f2_median, f3_median = _extract_median_formants(formant, voiced_times)
         b1_median, b2_median, b3_median = _extract_median_bandwidths(formant, voiced_times)
 
@@ -342,7 +349,12 @@ def extract_corrected_voice_quality(
         )
     except parselmouth.PraatError:
         logger.warning(
-            "Voice quality unavailable: failed while computing corrected measures.",
+            "Voice quality: correction failed; returning raw H1-H2 only.",
             exc_info=True,
         )
+        if raw_h1_h2_db is not None:
+            return VoiceQualityResult(
+                raw_h1_h2_db=raw_h1_h2_db,
+                preferred_metric="raw_h1_h2",
+            )
         return None

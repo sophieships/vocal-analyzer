@@ -295,4 +295,4 @@ def test_extract_corrected_voice_quality_logs_warning_on_praat_error(
         )
 
     assert result is None
-    assert "failed while computing corrected measures" in caplog.text
+    assert "spectrum computation failed" in caplog.text
