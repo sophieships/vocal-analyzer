@@ -305,6 +305,51 @@ def test_prepare_formant_analysis_corridor_selects_ceiling(sine_200hz: parselmou
     assert analysis.formant_ceiling_hz in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 
 
+def test_corridor_ceiling_high_f0_synthetic():
+    """High-F0 (250 Hz) tone: corridor should still pick a valid ceiling."""
+    sr = 44100
+    duration = 3.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * 250 * t)
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+
+    _, voiced_info = extract_pitch(sound)
+    ceiling = select_formant_ceiling_corridor(sound, voiced_info.voiced_times)
+    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+
+
+def test_corridor_whole_recording_stays_primary_source(sine_200hz: parselmouth.Sound):
+    """When both modes are present, whole_recording remains the primary source."""
+    _, voiced_info = extract_pitch(sine_200hz)
+    result = extract_formants(
+        sine_200hz, voiced_info=voiced_info, mode="both", optimize_ceiling=True
+    )
+    assert result.primary_source() == "whole-recording"
+
+
+def test_corridor_score_prefers_smoother_tracks():
+    """A formant track with jumps should score worse than a smooth one."""
+
+    class _SmoothFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+            return base + _time * 10  # slow drift
+
+    class _JumpyFormant:
+        def __init__(self):
+            self._call = 0
+
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            self._call += 1
+            base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
+            return base + (500 if self._call % 2 == 0 else 0)
+
+    times = np.linspace(0.1, 1.0, 20)
+    smooth_score = _score_formant_track(_SmoothFormant(), times)
+    jumpy_score = _score_formant_track(_JumpyFormant(), times)
+    assert smooth_score < jumpy_score
+
+
 def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
