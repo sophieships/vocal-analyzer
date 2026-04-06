@@ -94,6 +94,13 @@ def test_correct_harmonic_amplitude_returns_none_for_missing_raw_value() -> None
     assert _correct_harmonic_amplitude(None, 500.0, [(500.0, 100.0)]) is None
 
 
+@pytest.mark.parametrize("raw_db", [float("nan"), float("inf"), float("-inf")])
+def test_correct_harmonic_amplitude_returns_none_for_non_finite_raw_db(
+    raw_db: float,
+) -> None:
+    assert _correct_harmonic_amplitude(raw_db, 500.0, [(500.0, 100.0)]) is None
+
+
 def test_extract_median_bandwidths_returns_voiced_frame_medians() -> None:
     class _FakeFormant:
         def __init__(self) -> None:
