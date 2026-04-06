@@ -1,6 +1,7 @@
 """Tests for gender perception range classification."""
 
 from vocal_analyzer.models.ranges import (
+    FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
     Range,
 )
@@ -48,6 +49,18 @@ def test_position_at_boundaries():
 def test_position_clamped():
     assert PITCH_RANGES.position(0.0) == 0.0
     assert PITCH_RANGES.position(1000.0) == 1.0
+
+
+def test_dispersion_classification_boundary_masculine_androgynous():
+    # 1050 Hz is the start of androgynous
+    assert FORMANT_DISPERSION_RANGES.classify(1050.0) == "androgynous"
+    assert FORMANT_DISPERSION_RANGES.classify(1049.9) == "masculine"
+
+
+def test_dispersion_classification_boundary_androgynous_feminine():
+    # 1150 Hz is the start of feminine
+    assert FORMANT_DISPERSION_RANGES.classify(1150.0) == "feminine"
+    assert FORMANT_DISPERSION_RANGES.classify(1149.9) == "androgynous"
 
 
 def test_range_contains():
