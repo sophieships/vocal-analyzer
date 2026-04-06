@@ -48,8 +48,7 @@ def analyze(
         typer.Option(
             help=(
                 "Optional maximum formant frequency in Hz. "
-                "Leave unset to use corridor optimization when voiced frames are available, "
-                "otherwise fall back to the legacy pitch-guided heuristic."
+                "Leave unset to automatically select an optimal ceiling via corridor search."
             )
         ),
     ] = None,
