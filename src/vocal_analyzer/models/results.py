@@ -656,12 +656,31 @@ class VoiceQualityResult:
                 raw_preferred,
             )
             raw_preferred = None
+
+        raw_h1_h2_db = _deserialize_optional_finite(data.get("raw_h1_h2_db"))
+        corrected_h1_h2_db = _deserialize_optional_finite(
+            data.get("corrected_h1_h2_db")
+        )
+        h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
+
+        if raw_preferred is not None:
+            backing = {
+                "h1_a3": h1_a3_db,
+                "corrected_h1_h2": corrected_h1_h2_db,
+                "raw_h1_h2": raw_h1_h2_db,
+            }[raw_preferred]
+            if backing is None:
+                logger.warning(
+                    "preferred_metric %r has no backing value after "
+                    "deserialization; treating as None.",
+                    raw_preferred,
+                )
+                raw_preferred = None
+
         return cls(
-            raw_h1_h2_db=_deserialize_optional_finite(data.get("raw_h1_h2_db")),
-            corrected_h1_h2_db=_deserialize_optional_finite(
-                data.get("corrected_h1_h2_db")
-            ),
-            h1_a3_db=_deserialize_optional_finite(data.get("h1_a3_db")),
+            raw_h1_h2_db=raw_h1_h2_db,
+            corrected_h1_h2_db=corrected_h1_h2_db,
+            h1_a3_db=h1_a3_db,
             preferred_metric=raw_preferred,
         )
 

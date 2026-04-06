@@ -268,15 +268,22 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
     assert "unrecognised preferred_metric" in caplog.text
 
 
-def test_voice_quality_from_dict_crashes_when_preferred_metric_backs_nan() -> None:
-    with pytest.raises(ValueError, match="but that field is None"):
-        VoiceQualityResult.from_dict(
+def test_voice_quality_from_dict_downgrades_preferred_metric_when_backing_nan(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        result = VoiceQualityResult.from_dict(
             {
                 "raw_h1_h2_db": 4.0,
                 "h1_a3_db": float("nan"),
                 "preferred_metric": "h1_a3",
             }
         )
+
+    assert result.preferred_metric is None
+    assert result.raw_h1_h2_db == 4.0
+    assert result.h1_a3_db is None
+    assert "no backing value" in caplog.text
 
 
 def test_analysis_result_derived_legacy_alias_from_voice_quality_when_missing() -> None:
