@@ -107,7 +107,7 @@ def _select_formant_analysis_corridor(
 
     if best_selection is None:
         logger.warning(
-            "Corridor ceiling search failed for all %d candidates; using heuristic ceiling.",
+            "Corridor ceiling search failed for all %d candidates.",
             len(CORRIDOR_CEILINGS_HZ),
         )
         return None
@@ -130,6 +130,8 @@ def select_formant_ceiling_corridor(
 
     Evaluates each candidate in CORRIDOR_CEILINGS_HZ and returns the ceiling
     with the lowest roughness cost (Escudero et al. corridor method).
+
+    Raises ``parselmouth.PraatError`` if every candidate ceiling fails.
     """
     selection = _select_formant_analysis_corridor(
         sound,

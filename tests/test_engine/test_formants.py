@@ -390,7 +390,7 @@ def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
 
     assert selection is None
     assert "Corridor candidate 4500 Hz failed during Burg analysis." in caplog.text
-    assert "Corridor ceiling search failed for all 9 candidates" in caplog.text
+    assert "Corridor ceiling search failed for all 9 candidates." in caplog.text
 
 
 def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
