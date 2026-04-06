@@ -51,6 +51,11 @@ def test_position_clamped():
     assert PITCH_RANGES.position(1000.0) == 1.0
 
 
+def test_dispersion_position_uses_updated_low_floor():
+    assert FORMANT_DISPERSION_RANGES.position(990.0) == 0.0
+    assert FORMANT_DISPERSION_RANGES.position(950.0) == 0.0
+
+
 def test_dispersion_classification_boundary_masculine_androgynous():
     # 1050 Hz is the start of androgynous
     assert FORMANT_DISPERSION_RANGES.classify(1050.0) == "androgynous"

@@ -98,11 +98,14 @@ PITCH_RANGES = MetricRanges(
 # Lower dispersion corresponds to a longer vocal tract; higher dispersion
 # corresponds to a shorter vocal tract.
 # Conservative defaults from the scientific audit's cited typical values:
-# male ~1000 Hz, female ~1200 Hz, with an overlap zone centered at 1050/1150 Hz.
+# typical masculine readings cluster around ~1000 Hz, while 950 Hz reflects a
+# deeper-end extreme more than an everyday baseline. The displayed floor is
+# therefore 990 Hz, while the class boundaries stay centered at 1050/1150 Hz
+# for continuity.
 FORMANT_DISPERSION_RANGES = MetricRanges(
     metric_name="Formant Dispersion",
     unit="Hz",
-    masculine=Range("Masculine", 950, 1050),
+    masculine=Range("Masculine", 990, 1050),
     androgynous=Range("Androgynous", 1050, 1150),
     feminine=Range("Feminine", 1150, 1300),
 )
