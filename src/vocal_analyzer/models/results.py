@@ -545,6 +545,62 @@ class HarmonicityResult:
 
 
 @dataclass
+class VoiceQualityResult:
+    """Structured voice-quality metrics with legacy raw H1-H2 compatibility."""
+
+    raw_h1_h2_db: float | None = None
+    corrected_h1_h2_db: float | None = None
+    h1_a3_db: float | None = None
+    preferred_metric: str | None = None
+
+    def __post_init__(self) -> None:
+        optional_metrics = {
+            "raw_h1_h2_db": self.raw_h1_h2_db,
+            "corrected_h1_h2_db": self.corrected_h1_h2_db,
+            "h1_a3_db": self.h1_a3_db,
+        }
+        for name, value in optional_metrics.items():
+            if value is not None and not isfinite(value):
+                raise ValueError(f"{name} must be finite when provided")
+        if self.preferred_metric not in (None, "h1_a3", "corrected_h1_h2", "raw_h1_h2"):
+            raise ValueError(
+                "preferred_metric must be one of None, 'h1_a3', "
+                "'corrected_h1_h2', or 'raw_h1_h2'"
+            )
+
+    def preferred_value(self) -> float | None:
+        """Return the best available voice-quality metric by fallback order."""
+        if self.h1_a3_db is not None:
+            return self.h1_a3_db
+        if self.corrected_h1_h2_db is not None:
+            return self.corrected_h1_h2_db
+        return self.raw_h1_h2_db
+
+    def to_dict(self) -> dict:
+        result = {}
+        if self.raw_h1_h2_db is not None:
+            result["raw_h1_h2_db"] = self.raw_h1_h2_db
+        if self.corrected_h1_h2_db is not None:
+            result["corrected_h1_h2_db"] = self.corrected_h1_h2_db
+        if self.h1_a3_db is not None:
+            result["h1_a3_db"] = self.h1_a3_db
+        if self.preferred_metric is not None:
+            result["preferred_metric"] = self.preferred_metric
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> VoiceQualityResult:
+        return cls(
+            raw_h1_h2_db=_deserialize_optional_finite(data.get("raw_h1_h2_db")),
+            corrected_h1_h2_db=_deserialize_optional_finite(
+                data.get("corrected_h1_h2_db")
+            ),
+            h1_a3_db=_deserialize_optional_finite(data.get("h1_a3_db")),
+            preferred_metric=data.get("preferred_metric"),
+        )
+
+
+@dataclass
 class AnalysisResult:
     """Complete analysis result for a single audio recording."""
 
@@ -552,6 +608,7 @@ class AnalysisResult:
     pitch: PitchResult
     formants: FormantResult
     harmonicity: HarmonicityResult
+    voice_quality: VoiceQualityResult | None = None
     spectral_tilt: float | None = None
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).isoformat()
@@ -560,6 +617,16 @@ class AnalysisResult:
     def __post_init__(self) -> None:
         if self.spectral_tilt is not None and not isfinite(self.spectral_tilt):
             raise ValueError("spectral_tilt must be finite when provided")
+        if self.voice_quality is not None:
+            if self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
+                self.voice_quality = VoiceQualityResult(
+                    raw_h1_h2_db=self.spectral_tilt,
+                    corrected_h1_h2_db=self.voice_quality.corrected_h1_h2_db,
+                    h1_a3_db=self.voice_quality.h1_a3_db,
+                    preferred_metric=self.voice_quality.preferred_metric,
+                )
+            elif self.spectral_tilt is None:
+                self.spectral_tilt = self.voice_quality.raw_h1_h2_db
 
     def to_dict(self) -> dict:
         result = {
@@ -569,17 +636,29 @@ class AnalysisResult:
             "harmonicity": self.harmonicity.to_dict(),
             "timestamp": self.timestamp,
         }
+        if self.voice_quality is not None:
+            result["voice_quality"] = self.voice_quality.to_dict()
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
         return result
 
     @classmethod
     def from_dict(cls, data: dict) -> AnalysisResult:
+        voice_quality_payload = data.get("voice_quality")
+        voice_quality = (
+            VoiceQualityResult.from_dict(voice_quality_payload)
+            if isinstance(voice_quality_payload, dict)
+            else None
+        )
+        spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
+        if voice_quality is None and spectral_tilt is not None:
+            voice_quality = VoiceQualityResult(raw_h1_h2_db=spectral_tilt)
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
             formants=FormantResult.from_dict(data["formants"]),
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
-            spectral_tilt=_deserialize_optional_finite(data.get("spectral_tilt")),
+            voice_quality=voice_quality,
+            spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )
