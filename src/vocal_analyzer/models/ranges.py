@@ -83,14 +83,14 @@ class MetricRanges:
 
 # --- Fundamental Frequency (F0) ---
 # Male typical: ~90-155 Hz (avg ~120 Hz)
-# Female typical: ~180-255 Hz (avg ~210 Hz)
-# Androgynous perception: ~155-180 Hz
+# Female typical: ~165-255 Hz (avg ~210 Hz)
+# Androgynous perception: ~155-165 Hz
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
     masculine=Range("Masculine", 90, 155),
-    androgynous=Range("Androgynous", 155, 180),
-    feminine=Range("Feminine", 180, 255),
+    androgynous=Range("Androgynous", 155, 165),
+    feminine=Range("Feminine", 165, 255),
 )
 
 # --- Formant Dispersion / VTL proxy ---

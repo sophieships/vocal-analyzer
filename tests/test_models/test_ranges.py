@@ -12,7 +12,7 @@ def test_pitch_classification_masculine():
 
 
 def test_pitch_classification_androgynous():
-    assert PITCH_RANGES.classify(170.0) == "androgynous"
+    assert PITCH_RANGES.classify(160.0) == "androgynous"
 
 
 def test_pitch_classification_feminine():
@@ -26,9 +26,9 @@ def test_pitch_classification_boundary_masculine_androgynous():
 
 
 def test_pitch_classification_boundary_androgynous_feminine():
-    # 180 Hz is the start of feminine
-    assert PITCH_RANGES.classify(180.0) == "feminine"
-    assert PITCH_RANGES.classify(179.9) == "androgynous"
+    # 165 Hz is the start of feminine
+    assert PITCH_RANGES.classify(165.0) == "feminine"
+    assert PITCH_RANGES.classify(164.9) == "androgynous"
 
 
 def test_pitch_classification_below_range():
@@ -42,7 +42,7 @@ def test_pitch_classification_above_range():
 def test_position_at_boundaries():
     assert PITCH_RANGES.position(90.0) == 0.0  # bottom of masculine
     assert PITCH_RANGES.position(255.0) == 1.0  # top of feminine
-    pos_mid = PITCH_RANGES.position(170.0)  # middle-ish
+    pos_mid = PITCH_RANGES.position(160.0)  # middle-ish
     assert 0.0 < pos_mid < 1.0
 
 
@@ -69,4 +69,3 @@ def test_range_contains():
     assert r.contains(100)  # inclusive low
     assert not r.contains(200)  # exclusive high
     assert not r.contains(99)
-
