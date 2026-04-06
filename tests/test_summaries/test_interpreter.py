@@ -281,6 +281,39 @@ def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
     assert "at least 3 distinct vowel classes" not in summary.lower()
 
 
+def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
+    """Boundary: duration_seconds == 3.0 with <3 vowel classes still triggers the hint."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=3.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" in summary.lower()
+
+
+def test_summary_multi_vowel_hint_suppressed_just_below_three_seconds() -> None:
+    """Boundary: duration_seconds == 2.999 must not trigger the hint."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=2.999
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" not in summary.lower()
+
+
+def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
+    """Boundary: vowel_summary_count == 3 must not trigger the hint regardless of duration."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=3, duration_seconds=5.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" not in summary.lower()
+
+
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
     result = _make_result(spectral_tilt=None, voice_quality=None)
 
