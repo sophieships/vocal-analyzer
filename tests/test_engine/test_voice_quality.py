@@ -225,7 +225,9 @@ def test_extract_corrected_voice_quality_falls_back_to_raw_when_formants_unavail
     assert result.raw_h1_h2_db == 7.0
     assert result.corrected_h1_h2_db is None
     assert result.h1_a3_db is None
-    assert result.preferred_metric == "raw_h1_h2"
+    assert result.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.preferred_metric is None
+    assert result.preferred_value() is None
 
 
 @pytest.mark.parametrize(
@@ -344,7 +346,8 @@ def test_extract_corrected_voice_quality_returns_raw_when_correction_fails(
     assert result.raw_h1_h2_db == 7.0
     assert result.corrected_h1_h2_db is None
     assert result.h1_a3_db is None
-    assert result.preferred_metric == "raw_h1_h2"
+    assert result.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.preferred_metric is None
     assert "returning raw H1-H2 only" in caplog.text
 
 
@@ -370,4 +373,29 @@ def test_extract_corrected_voice_quality_with_empty_voiced_times(
     assert result.raw_h1_h2_db == 7.0
     assert result.corrected_h1_h2_db is None
     assert result.h1_a3_db is None
+    assert result.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.preferred_metric is None
+
+
+def test_extract_corrected_voice_quality_keeps_low_f0_raw_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            120.0: 10.0, 240.0: 3.0
+        }.get(round(target_frequency_hz, 1)),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=120.0,
+        formant=None,
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
     assert result.preferred_metric == "raw_h1_h2"
+    assert result.raw_h1_h2_suppressed_at_high_f0 is False
+    assert result.preferred_value() == 7.0

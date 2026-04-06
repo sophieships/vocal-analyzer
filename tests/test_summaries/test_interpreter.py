@@ -252,6 +252,21 @@ def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
     assert "voice-quality detail is unavailable" in summary.lower()
 
 
+def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
+    result = _make_result(
+        pitch_median=190.0,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "median f0 is above 175 hz" in summary.lower()
+    assert "retained for compatibility" in summary.lower()
+
+
 def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
     result = AnalysisResult(
         audio_info=AudioInfo(

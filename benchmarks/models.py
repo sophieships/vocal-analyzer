@@ -211,6 +211,7 @@ class VoiceQualityPayload(TypedDict, total=False):
     corrected_h1_h2_db: float
     h1_a3_db: float
     preferred_metric: PreferredMetricName
+    raw_h1_h2_suppressed_at_high_f0: bool
 
 
 class AnalysisPayload(TypedDict):

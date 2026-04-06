@@ -185,6 +185,13 @@ def _voice_quality_value(result: AnalysisResult) -> float | None:
     return None
 
 
+def _voice_quality_is_suppressed(result: AnalysisResult) -> bool:
+    return bool(
+        result.voice_quality is not None
+        and result.voice_quality.raw_h1_h2_suppressed_at_high_f0
+    )
+
+
 def _voice_quality_suggestion(result: AnalysisResult) -> str:
     suggestion = (
         "Voice quality is shown descriptively here. A lighter source quality can read "
@@ -219,6 +226,18 @@ def _hnr_clarity_suggestion(value: float) -> str:
 def _voice_quality_summary_note(result: AnalysisResult) -> str:
     """Return one brief voice-quality note for the overall summary."""
     value = _voice_quality_value(result)
+    if _voice_quality_is_suppressed(result):
+        raw_value = result.voice_quality.raw_h1_h2_db if result.voice_quality is not None else None
+        raw_note = (
+            f" Raw H1-H2 ({raw_value:.1f} dB) was retained for compatibility."
+            if raw_value is not None
+            else ""
+        )
+        return (
+            "Voice-quality detail is limited for this result because median F0 is "
+            "above 175 Hz and no corrected measure was available to feature here."
+            + raw_note
+        )
     if value is None:
         return (
             "Voice-quality detail is unavailable for this result because no usable "

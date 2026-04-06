@@ -51,6 +51,39 @@ def _esc(text: str) -> str:
     return html.escape(str(text))
 
 
+def _voice_quality_render_parts(result: AnalysisResult) -> tuple[str, str, str | None]:
+    vq = result.voice_quality
+    if vq is None:
+        if result.spectral_tilt is not None:
+            return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
+        return ("Voice quality", "unavailable in this saved result", None)
+
+    if vq.raw_h1_h2_suppressed_at_high_f0:
+        raw_note = (
+            f"Raw H1-H2 retained at {vq.raw_h1_h2_db:.1f} dB for compatibility."
+            if vq.raw_h1_h2_db is not None
+            else "Raw H1-H2 retained for compatibility."
+        )
+        return ("Voice quality", "no preferred metric above 175 Hz", raw_note)
+
+    if vq.preferred_metric == "h1_a3" or (
+        vq.preferred_metric is None and vq.h1_a3_db is not None
+    ):
+        return ("H1*-A3*", f"{vq.preferred_value():.1f} dB", None)
+    if vq.preferred_metric == "corrected_h1_h2" or (
+        vq.preferred_metric is None
+        and vq.h1_a3_db is None
+        and vq.corrected_h1_h2_db is not None
+    ):
+        return ("corrected H1*-H2*", f"{vq.preferred_value():.1f} dB", None)
+    if vq.preferred_value() is not None:
+        return ("raw H1-H2", f"{vq.preferred_value():.1f} dB", None)
+
+    if result.spectral_tilt is not None:
+        return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
+    return ("Voice quality", "unavailable in this saved result", None)
+
+
 # ── CSS ─────────────────────────────────────────────────────────────────
 
 _CSS = f"""\
@@ -978,18 +1011,15 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(f"<dt>F2</dt><dd>{agg.f2_median:.1f} Hz</dd>\n")
         f3 = _format_optional_hz(agg.f3_median)
         parts.append(f"<dt>F3</dt><dd>{f3}</dd>\n")
-        parts.append("</dl>\n")
+    parts.append("</dl>\n")
 
     parts.append("<h3>Voice Quality</h3>\n<dl>\n")
-    spectral_tilt = (
-        f"{result.spectral_tilt:.1f} dB"
-        if result.spectral_tilt is not None
-        else "unavailable in this saved result"
-    )
+    voice_quality_label, voice_quality_value, voice_quality_note = _voice_quality_render_parts(result)
     parts.append(
-        "<dt>Spectral tilt (H1-H2)</dt><dd>"
-        f"{spectral_tilt}</dd>\n"
+        f"<dt>{_esc(voice_quality_label)}</dt><dd>{_esc(voice_quality_value)}</dd>\n"
     )
+    if voice_quality_note is not None:
+        parts.append(f"<dt>Voice-quality note</dt><dd>{_esc(voice_quality_note)}</dd>\n")
     parts.append(
         f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n"
     )

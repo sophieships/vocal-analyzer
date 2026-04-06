@@ -586,6 +586,7 @@ class VoiceQualityResult:
     corrected_h1_h2_db: float | None = None
     h1_a3_db: float | None = None
     preferred_metric: PreferredMetricName | None = None
+    raw_h1_h2_suppressed_at_high_f0: bool = False
 
     def __post_init__(self) -> None:
         optional_metrics = {
@@ -621,6 +622,8 @@ class VoiceQualityResult:
         When ``preferred_metric`` is set, return that specific field.
         Otherwise fall back to the quality-ordered chain for legacy objects.
         """
+        if self.raw_h1_h2_suppressed_at_high_f0:
+            return None
         if self.preferred_metric is not None:
             return {
                 "h1_a3": self.h1_a3_db,
@@ -643,6 +646,8 @@ class VoiceQualityResult:
             result["h1_a3_db"] = self.h1_a3_db
         if self.preferred_metric is not None:
             result["preferred_metric"] = self.preferred_metric
+        if self.raw_h1_h2_suppressed_at_high_f0:
+            result["raw_h1_h2_suppressed_at_high_f0"] = True
         return result
 
     @classmethod
@@ -662,6 +667,9 @@ class VoiceQualityResult:
             data.get("corrected_h1_h2_db")
         )
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
+        raw_h1_h2_suppressed_at_high_f0 = bool(
+            data.get("raw_h1_h2_suppressed_at_high_f0", False)
+        )
 
         if raw_preferred is not None:
             backing = {
@@ -682,6 +690,7 @@ class VoiceQualityResult:
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
             preferred_metric=raw_preferred,
+            raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
         )
 
 

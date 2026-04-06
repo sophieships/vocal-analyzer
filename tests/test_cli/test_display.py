@@ -12,6 +12,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
@@ -25,6 +26,8 @@ def _make_result(
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     spectral_tilt: float | None = 4.8,
+    voice_quality: VoiceQualityResult | None = None,
+    include_voice_quality: bool = True,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     label: str | None = None,
@@ -90,6 +93,20 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        voice_quality=(
+            voice_quality
+            if voice_quality is not None
+            else (
+                VoiceQualityResult(
+                    raw_h1_h2_db=spectral_tilt,
+                    corrected_h1_h2_db=3.9 if spectral_tilt is not None else None,
+                    h1_a3_db=2.7 if spectral_tilt is not None else None,
+                    preferred_metric="h1_a3" if spectral_tilt is not None else None,
+                )
+                if include_voice_quality and spectral_tilt is not None
+                else None
+            )
+        ),
         spectral_tilt=spectral_tilt,
         timestamp="2026-03-30T12:00:00+00:00",
     )
@@ -159,8 +176,28 @@ def test_render_markdown_detailed_results():
     assert "**Formant dispersion:** 1133.3 Hz" in md
     assert "**Estimated VTL:** 15.44 cm" in md
     assert "### Voice Quality" in md
-    assert "**Spectral tilt (H1-H2):** 4.8 dB" in md
+    assert "**H1*-A3*:** 2.7 dB" in md
     assert "**HNR:** 22.0 dB" in md
+
+
+def test_render_markdown_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
+    md = _render(spectral_tilt=4.8, include_voice_quality=False)
+
+    assert "**Spectral tilt (H1-H2):** 4.8 dB" in md
+
+
+def test_render_markdown_notes_suppressed_high_f0_raw_voice_quality():
+    md = _render(
+        pitch_median=190.0,
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    assert "**Voice quality:** no preferred metric above 175 Hz" in md
+    assert "retained at 4.8 dB for compatibility" in md
 
 
 def test_render_markdown_legacy_pitch_expressiveness_fallback():

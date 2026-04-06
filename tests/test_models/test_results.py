@@ -255,6 +255,20 @@ def test_voice_quality_round_trip_with_partial_fields() -> None:
     assert restored == original
 
 
+def test_voice_quality_round_trip_with_high_f0_suppression_flag() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        raw_h1_h2_suppressed_at_high_f0=True,
+    )
+
+    data = original.to_dict()
+
+    assert data["raw_h1_h2_suppressed_at_high_f0"] is True
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
 def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -334,6 +348,16 @@ def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
         h1_a3_db=None,
     ).preferred_value() == 4.8
     assert VoiceQualityResult().preferred_value() is None
+
+
+def test_voice_quality_preferred_value_returns_none_when_high_f0_suppressed() -> None:
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ).preferred_value()
+        is None
+    )
 
 
 def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric() -> None:

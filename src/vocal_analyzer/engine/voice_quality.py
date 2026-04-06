@@ -288,6 +288,11 @@ def extract_corrected_voice_quality(
     if formant is None or len(voiced_times) == 0:
         if raw_h1_h2_db is None:
             return None
+        if pitch_median_hz > 175.0:
+            return VoiceQualityResult(
+                raw_h1_h2_db=raw_h1_h2_db,
+                raw_h1_h2_suppressed_at_high_f0=True,
+            )
         return VoiceQualityResult(
             raw_h1_h2_db=raw_h1_h2_db,
             preferred_metric="raw_h1_h2",
@@ -344,16 +349,19 @@ def extract_corrected_voice_quality(
             preferred_metric = "h1_a3"
         elif corrected_h1_h2_db is not None:
             preferred_metric = "corrected_h1_h2"
-        elif raw_h1_h2_db is not None:
+        elif raw_h1_h2_db is not None and pitch_median_hz <= 175.0:
             preferred_metric = "raw_h1_h2"
 
-        if preferred_metric is None:
+        if preferred_metric is None and raw_h1_h2_db is None:
             return None
         return VoiceQualityResult(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
             preferred_metric=preferred_metric,
+            raw_h1_h2_suppressed_at_high_f0=(
+                raw_h1_h2_db is not None and preferred_metric is None and pitch_median_hz > 175.0
+            ),
         )
     except parselmouth.PraatError:
         logger.warning(
@@ -361,6 +369,11 @@ def extract_corrected_voice_quality(
             exc_info=True,
         )
         if raw_h1_h2_db is not None:
+            if pitch_median_hz > 175.0:
+                return VoiceQualityResult(
+                    raw_h1_h2_db=raw_h1_h2_db,
+                    raw_h1_h2_suppressed_at_high_f0=True,
+                )
             return VoiceQualityResult(
                 raw_h1_h2_db=raw_h1_h2_db,
                 preferred_metric="raw_h1_h2",
