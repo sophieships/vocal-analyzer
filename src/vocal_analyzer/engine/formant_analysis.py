@@ -91,7 +91,7 @@ def _select_formant_analysis_corridor(
             )
             continue
         except Exception:
-            logger.debug(
+            logger.warning(
                 "Corridor candidate %.0f Hz failed during scoring.",
                 float(ceiling),
                 exc_info=True,
