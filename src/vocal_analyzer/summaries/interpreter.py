@@ -27,6 +27,17 @@ class Insight:
     classification: str = ""
 
 
+def _feminine_pitch_floor_text() -> str:
+    return f"{PITCH_RANGES.feminine.low:.0f} Hz"
+
+
+def _androgynous_pitch_band_text() -> str:
+    return (
+        f"{PITCH_RANGES.androgynous.low:.0f}-"
+        f"{PITCH_RANGES.feminine.low:.0f} Hz"
+    )
+
+
 def _pitch_suggestion(classification: str, median: float) -> str:
     if classification == "feminine":
         return (
@@ -38,7 +49,8 @@ def _pitch_suggestion(classification: str, median: float) -> str:
         return (
             f"Your pitch is in the androgynous range at {median:.0f} Hz. "
             "To move toward feminine perception, aim for a habitual speaking pitch "
-            "above 180 Hz. Pitch accounts for roughly 42% of gender perception "
+            f"above {_feminine_pitch_floor_text()}. Pitch accounts for roughly 42% "
+            "of gender perception "
             "variance, making it the strongest single cue — but resonance matters "
             "nearly as much. Studies of combined training suggest pitch and resonance "
             "work together especially well, so keep building both together. Try "
@@ -50,7 +62,8 @@ def _pitch_suggestion(classification: str, median: float) -> str:
             f"Your pitch is in the masculine range at {median:.0f} Hz. "
             "Raising pitch is often the first step, but don't force it — "
             "gradual increases with vocal exercises are safer. "
-            "Aim to first reach the 155-180 Hz androgynous zone, while also working "
+            f"Aim to first reach the {_androgynous_pitch_band_text()} androgynous "
+            "zone, while also working "
             "on brighter resonance because the two cues are most effective together."
         )
 
