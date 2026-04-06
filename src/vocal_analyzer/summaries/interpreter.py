@@ -31,7 +31,8 @@ def _pitch_suggestion(classification: str, median: float) -> str:
     if classification == "feminine":
         return (
             "Your pitch is in the feminine range — nice work! "
-            "Focus on maintaining this comfortably without strain."
+            "Keep pairing that with resonance shaping, since pitch and resonance together "
+            "are far more effective than either cue alone."
         )
     elif classification == "androgynous":
         return (
@@ -39,16 +40,24 @@ def _pitch_suggestion(classification: str, median: float) -> str:
             "To move toward feminine perception, aim for a habitual speaking pitch "
             "above 180 Hz. Pitch accounts for roughly 42% of gender perception "
             "variance, making it the strongest single cue — but resonance matters "
-            "nearly as much. Keep building both together. Try reading aloud while "
-            "targeting 190-210 Hz, but prioritize comfort over hitting a number."
+            "nearly as much. Studies of combined training suggest pitch and resonance "
+            "work together especially well, so keep building both together. Try "
+            "reading aloud while targeting 190-210 Hz, but prioritize comfort over "
+            "hitting a number."
         )
     else:
         return (
             f"Your pitch is in the masculine range at {median:.0f} Hz. "
             "Raising pitch is often the first step, but don't force it — "
             "gradual increases with vocal exercises are safer. "
-            "Aim to first reach the 150-180 Hz androgynous zone."
+            "Aim to first reach the 155-180 Hz androgynous zone, while also working "
+            "on brighter resonance because the two cues are most effective together."
         )
+
+
+def _percentile_text(position: float) -> str:
+    percentile = round(position * 100)
+    return f"sits at about the {percentile}th percentile of this tool's displayed range"
 
 
 def _resonance_suggestion(
@@ -233,7 +242,9 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
         classification=pitch_class,
         explanation=(
             f"Your median speaking pitch is {result.pitch.median:.0f} Hz "
-            f"(range: {result.pitch.min:.0f}-{result.pitch.max:.0f} Hz)."
+            f"(range: {result.pitch.min:.0f}-{result.pitch.max:.0f} Hz) and "
+            f"{_percentile_text(PITCH_RANGES.position(result.pitch.median))}. "
+            "Pitch is only one dimension of a multi-dimensional perception space."
         ),
         suggestion=_pitch_suggestion(pitch_class, result.pitch.median),
     ))
@@ -259,7 +270,8 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
         explanation = (
             f"Your whole-recording formant dispersion is {whole.formant_dispersion_hz:.1f} Hz. "
             "This is a vowel-independent estimate of resonance spacing, so it is a better "
-            "gender-perception proxy than raw F2."
+            "gender-perception proxy than raw F2. It "
+            f"{_percentile_text(FORMANT_DISPERSION_RANGES.position(whole.formant_dispersion_hz))}."
         )
         if whole.vtl_cm is not None:
             explanation += (

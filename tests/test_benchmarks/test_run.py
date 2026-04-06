@@ -44,6 +44,7 @@ class _FakeResult:
                 },
             },
             "harmonicity": {"mean_hnr_db": 15.0},
+            "intensity": {"mean_db": 70.0},
             "pitch": {
                 "mean": 120.0,
                 "median": 118.0,

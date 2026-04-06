@@ -36,6 +36,7 @@ def _row(
     formant_dispersion_hz: float | None = 1125.0,
     vtl_cm: float | None = 15.56,
     hnr: float = 15.0,
+    intensity_mean_db: float | None = 70.0,
     spectral_tilt: float | None = 2.5,
     pitch_label: str = "androgynous",
     formant_dispersion_label: str = "androgynous",
@@ -121,6 +122,11 @@ def _row(
             "harmonicity": {
                 "mean_hnr_db": hnr,
             },
+            **(
+                {"intensity": {"mean_db": intensity_mean_db}}
+                if intensity_mean_db is not None
+                else {}
+            ),
             "pitch": pitch_payload,
             **(
                 {

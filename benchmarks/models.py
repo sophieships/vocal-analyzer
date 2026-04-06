@@ -198,6 +198,12 @@ class HarmonicityPayload(TypedDict):
     mean_hnr_db: float
 
 
+class IntensityPayload(TypedDict, total=False):
+    """Serialized intensity payload embedded in a benchmark result row."""
+
+    mean_db: float
+
+
 class VoiceQualityPayload(TypedDict, total=False):
     """Serialized voice-quality payload embedded in a benchmark result row."""
 
@@ -214,6 +220,7 @@ class AnalysisPayload(TypedDict):
     pitch: PitchPayload
     formants: FormantPayload
     harmonicity: HarmonicityPayload
+    intensity: NotRequired[IntensityPayload]
     voice_quality: NotRequired[VoiceQualityPayload]
     spectral_tilt: NotRequired[float]
     timestamp: str

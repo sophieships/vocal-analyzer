@@ -7,10 +7,19 @@ all influence perception.
 
 Key sources:
 - Leung et al. (2018): F0 accounts for ~42% of gender perception variance
-- Gelfer & Bennett (2013), Davies et al. (2015): F0 boundary calibration
+- Gelfer & Bennett (2013), Davies et al. (2015), Holmberg et al. (2010):
+  F0 boundary calibration
 - Pisanski & Rendall (2011): Formant dispersion and perceived masculinity
-- Reby & McComb (2003): Formant dispersion regression method
+- Reby & McComb (2003): formant-dispersion regression method
 - Klatt & Klatt (1990): Spectral tilt (H1-H2) gender differences
+
+Notes:
+- Pitch boundaries are practical perceptual cutoffs, not physiological limits.
+- Dispersion boundaries are continuity-oriented heuristics and do not have the
+  same perceptual validation depth as the pitch ranges.
+- Spectral-tilt ranges remain defined for backward compatibility with legacy
+  displays, but the current app treats voice quality descriptively instead of
+  classifying it with these cutoffs.
 """
 
 from __future__ import annotations
@@ -79,8 +88,8 @@ class MetricRanges:
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
-    masculine=Range("Masculine", 85, 150),
-    androgynous=Range("Androgynous", 150, 180),
+    masculine=Range("Masculine", 90, 155),
+    androgynous=Range("Androgynous", 155, 180),
     feminine=Range("Feminine", 180, 255),
 )
 
@@ -93,7 +102,7 @@ PITCH_RANGES = MetricRanges(
 FORMANT_DISPERSION_RANGES = MetricRanges(
     metric_name="Formant Dispersion",
     unit="Hz",
-    masculine=Range("Masculine", 900, 1050),
+    masculine=Range("Masculine", 950, 1050),
     androgynous=Range("Androgynous", 1050, 1150),
     feminine=Range("Feminine", 1150, 1300),
 )

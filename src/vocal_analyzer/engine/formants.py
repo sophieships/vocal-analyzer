@@ -4,6 +4,15 @@ Provides whole-recording median formants and per-vowel-segment formant
 analysis. Whole-recording formant dispersion follows the Reby & McComb
 (2003) regression method, and vocal tract length is derived from that
 dispersion using the Fitch (1997) formula.
+
+Notes:
+- Reby & McComb's original regression framing came from deer vocal-tract work,
+  so the dispersion estimate is best treated as a practical resonance proxy
+  rather than a direct anatomical measurement in humans.
+- The app keeps whole-recording medians for continuity and benchmark history,
+  while the per-vowel path is additive descriptive detail.
+- F3 and especially F4 are less stable than F1/F2 in higher-F0 or sparse-voicing
+  material, so downstream consumers should treat them cautiously.
 """
 
 from __future__ import annotations
