@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -206,7 +207,7 @@ def _voice_quality_suggestion(result: AnalysisResult) -> str:
         "Voice quality is shown descriptively here. A lighter source quality can read "
         "as breathier, but breathiness is not recommended as a training target on its own."
     )
-    if result.pitch.median > 175.0:
+    if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
         return (
             suggestion
             + " At higher F0 values, these measures lose some gender-discrimination power, "
@@ -250,7 +251,8 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
         )
         return (
             "Voice-quality detail is limited for this result because median F0 is "
-            "above 175 Hz and no corrected measure was available to feature here."
+            f"above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz and no corrected measure was "
+            "available to feature here."
             + raw_note
             + correction_failed_note
         )
@@ -263,10 +265,11 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
         f"Voice quality is described with {_voice_quality_metric_label(result)} at "
         f"{value:.1f} dB."
     )
-    if result.pitch.median > 175.0:
+    if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
         note += (
-            " Because median F0 is above 175 Hz, treat that value cautiously as a "
-            "descriptive measure rather than a strong classification cue."
+            f" Because median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
+            "that value cautiously as a descriptive measure rather than a strong "
+            "classification cue."
         )
     note += correction_failed_note
     return note
@@ -398,10 +401,11 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             f"Your {_voice_quality_metric_label(result)} value is {voice_quality_value:.1f} dB. "
             "This voice-quality measure is shown descriptively rather than as a gender category."
         )
-        if result.pitch.median > 175.0:
+        if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
             explanation += (
-                " Because your median F0 is above 175 Hz, published work suggests this "
-                "measure becomes less reliable for gender discrimination."
+                f" Because your median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, "
+                "published work suggests this measure becomes less reliable for "
+                "gender discrimination."
             )
         insights.append(Insight(
             metric_name="Voice Quality",

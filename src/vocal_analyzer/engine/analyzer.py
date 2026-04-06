@@ -13,7 +13,10 @@ from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
-from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
+from vocal_analyzer.engine.voice_quality import (
+    HIGH_F0_SUPPRESSION_HZ,
+    extract_corrected_voice_quality,
+)
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
 
 
@@ -48,10 +51,10 @@ def _build_measurement_warnings(
         warnings.append(
             "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
         )
-    if pitch_median_hz > 175.0 and has_voice_quality:
+    if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ and has_voice_quality:
         warnings.append(
-            "Voice-quality measures above 175 Hz are less reliable for gender discrimination "
-            "and should be treated descriptively."
+            f"Voice-quality measures above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz are less "
+            "reliable for gender discrimination and should be treated descriptively."
         )
     if f1_median_hz is not None and f1_median_hz > 0 and pitch_median_hz > (0.8 * f1_median_hz):
         warnings.append(

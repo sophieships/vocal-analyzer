@@ -11,6 +11,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
@@ -81,7 +82,7 @@ def _voice_quality_render_parts(result: AnalysisResult) -> tuple[str, str, str |
         )
         return (
             "Voice quality",
-            "no preferred metric above 175 Hz",
+            f"no preferred metric above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz",
             raw_note,
         )
 

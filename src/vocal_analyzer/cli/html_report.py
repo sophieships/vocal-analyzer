@@ -11,6 +11,7 @@ import html
 import math
 from datetime import datetime
 
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
@@ -64,7 +65,11 @@ def _voice_quality_render_parts(result: AnalysisResult) -> tuple[str, str, str |
             if vq.raw_h1_h2_db is not None
             else "Raw H1-H2 retained for compatibility."
         )
-        return ("Voice quality", "no preferred metric above 175 Hz", raw_note)
+        return (
+            "Voice quality",
+            f"no preferred metric above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz",
+            raw_note,
+        )
 
     if vq.preferred_metric == "h1_a3" or (
         vq.preferred_metric is None and vq.h1_a3_db is not None
