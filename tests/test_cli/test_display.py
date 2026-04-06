@@ -200,6 +200,38 @@ def test_render_markdown_notes_suppressed_high_f0_raw_voice_quality():
     assert "retained at 4.8 dB for compatibility" in md
 
 
+def test_render_markdown_notes_correction_failed_voice_quality():
+    md = _render(
+        pitch_median=150.0,
+        spectral_tilt=4.2,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+
+    assert "**raw H1-H2:** 4.2 dB" in md
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in md
+    assert "raw H1-H2 fallback" in md
+
+
+def test_render_markdown_combines_suppressed_and_correction_failed_notes():
+    md = _render(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+
+    assert "**Voice quality:** no preferred metric above 175 Hz" in md
+    assert "retained at 4.8 dB for compatibility" in md
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in md
+
+
 def test_render_markdown_legacy_pitch_expressiveness_fallback():
     md = _render(std_dev_semitones=None)
 

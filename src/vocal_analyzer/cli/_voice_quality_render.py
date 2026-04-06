@@ -10,6 +10,10 @@ from __future__ import annotations
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import AnalysisResult
 
+_CORRECTION_FAILED_NOTE = (
+    "Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback."
+)
+
 
 def _label_for_preferred_metric(result: AnalysisResult) -> str:
     """Return the display label for whichever metric will be shown.
@@ -33,15 +37,30 @@ def _label_for_preferred_metric(result: AnalysisResult) -> str:
     return "raw H1-H2"
 
 
+def _append_note(base: str | None, addition: str) -> str:
+    """Concatenate two note fragments with a single space separator."""
+    if base is None or base == "":
+        return addition
+    return f"{base} {addition}"
+
+
 def voice_quality_render_parts(
     result: AnalysisResult,
 ) -> tuple[str, str, str | None]:
     """Return ``(label, value_text, optional_note)`` for one voice-quality row.
 
-    The note slot is reserved for the high-F0 suppression caveat — renderers
-    can display it as dimmed secondary text alongside the main value.
+    The note slot carries renderer-friendly caveats: the high-F0 suppression
+    message and/or a ``correction_failed`` fallback note when the corrected
+    H1-H2 / H1-A3 pipeline crashed. Renderers display it as dimmed secondary
+    text alongside the main value.
     """
     vq = result.voice_quality
+    correction_note = (
+        _CORRECTION_FAILED_NOTE
+        if vq is not None and vq.correction_failed
+        else None
+    )
+
     if vq is None:
         if result.spectral_tilt is not None:
             return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
@@ -56,13 +75,21 @@ def voice_quality_render_parts(
         return (
             "Voice quality",
             f"no preferred metric above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz",
-            raw_note,
+            _append_note(raw_note, correction_note) if correction_note else raw_note,
         )
 
     value = vq.preferred_value()
     if value is not None:
-        return (_label_for_preferred_metric(result), f"{value:.1f} dB", None)
+        return (
+            _label_for_preferred_metric(result),
+            f"{value:.1f} dB",
+            correction_note,
+        )
 
     if result.spectral_tilt is not None:
-        return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
-    return ("Voice quality", "unavailable in this saved result", None)
+        return (
+            "Spectral tilt (H1-H2)",
+            f"{result.spectral_tilt:.1f} dB",
+            correction_note,
+        )
+    return ("Voice quality", "unavailable in this saved result", correction_note)
