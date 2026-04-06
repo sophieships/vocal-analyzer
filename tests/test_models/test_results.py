@@ -408,6 +408,15 @@ def test_voice_quality_result_rejects_preferred_metric_naming_none_field() -> No
         VoiceQualityResult(raw_h1_h2_db=4.0, preferred_metric="h1_a3")
 
 
+def test_voice_quality_result_rejects_preferred_metric_when_suppressed() -> None:
+    with pytest.raises(ValueError, match="suppressed at high F0"):
+        VoiceQualityResult(
+            raw_h1_h2_db=4.0,
+            preferred_metric="raw_h1_h2",
+            raw_h1_h2_suppressed_at_high_f0=True,
+        )
+
+
 def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
     result = AnalysisResult.from_dict(
         {

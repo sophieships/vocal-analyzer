@@ -615,12 +615,26 @@ class VoiceQualityResult:
                 f"preferred_metric is {self.preferred_metric!r} "
                 f"but that field is None"
             )
+        if (
+            self.raw_h1_h2_suppressed_at_high_f0
+            and self.preferred_metric is not None
+        ):
+            raise ValueError(
+                "preferred_metric must be None when raw H1-H2 is suppressed "
+                "at high F0"
+            )
 
     def preferred_value(self) -> float | None:
         """Return the best available voice-quality metric.
 
-        When ``preferred_metric`` is set, return that specific field.
-        Otherwise fall back to the quality-ordered chain for legacy objects.
+        When ``raw_h1_h2_suppressed_at_high_f0`` is set, returns ``None`` even
+        if backing fields are populated — the suppression takes precedence so
+        callers don't surface a number the pipeline already flagged as
+        unreliable above 175 Hz.
+
+        Otherwise dispatches on ``preferred_metric``, then falls back to the
+        quality-ordered chain (``h1_a3_db`` → ``corrected_h1_h2_db`` →
+        ``raw_h1_h2_db``) for legacy objects.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
