@@ -70,6 +70,7 @@ def _make_result() -> AnalysisResult:
             h1_a3_db=2.7,
             preferred_metric="h1_a3",
         ),
+        measurement_warnings=["High F0 can reduce Burg formant accuracy."],
         spectral_tilt=4.8,
         timestamp="2025-01-01T00:00:00+00:00",
     )
@@ -88,6 +89,7 @@ def test_round_trip_serialization():
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
     assert restored.intensity == original.intensity
     assert restored.voice_quality == original.voice_quality
+    assert restored.measurement_warnings == original.measurement_warnings
     assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
 
@@ -116,6 +118,7 @@ def test_to_dict_structure():
     assert data["voice_quality"]["corrected_h1_h2_db"] == 3.9
     assert data["voice_quality"]["h1_a3_db"] == 2.7
     assert data["voice_quality"]["preferred_metric"] == "h1_a3"
+    assert data["measurement_warnings"] == ["High F0 can reduce Burg formant accuracy."]
     assert data["spectral_tilt"] == 4.8
     assert "timestamp" in data
     assert data["pitch"]["median"] == 178.5

@@ -97,6 +97,7 @@ def _make_result(
             if spectral_tilt is not None
             else None
         ),
+        measurement_warnings=[],
         spectral_tilt=spectral_tilt,
     )
 
@@ -267,6 +268,30 @@ def test_voice_quality_falls_back_to_raw_h1_h2_for_legacy_results() -> None:
     voice_quality = next(i for i in insights if i.metric_name == "Voice Quality")
     assert "raw h1-h2" in voice_quality.explanation.lower()
     assert voice_quality.value == 4.8
+
+
+def test_interpret_includes_measurement_warning_insights() -> None:
+    result = _make_result()
+    result.measurement_warnings = [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+    ]
+
+    insights = interpret_result(result)
+
+    warning = next(i for i in insights if i.metric_name == "Measurement Warning")
+    assert "High F0" in warning.explanation
+
+
+def test_summary_includes_measurement_warning_text() -> None:
+    result = _make_result()
+    result.measurement_warnings = [
+        "F0 is close to F1, which increases source-filter coupling and can bias measurements.",
+    ]
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "measurement cautions" in summary.lower()
+    assert "source-filter coupling" in summary.lower()
 
 
 def test_hnr_clarity_suggestion_high_branch():

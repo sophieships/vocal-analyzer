@@ -215,6 +215,15 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
     """Generate plain-English insights from analysis results."""
     insights = []
 
+    for warning in result.measurement_warnings:
+        insights.append(Insight(
+            metric_name="Measurement Warning",
+            value=0.0,
+            unit="",
+            explanation=warning,
+            suggestion="",
+        ))
+
     # Pitch (F0)
     pitch_class = PITCH_RANGES.classify(result.pitch.median)
     insights.append(Insight(
@@ -432,6 +441,12 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             )
 
     parts.append(f"\n\n{_voice_quality_summary_note(result)}")
+
+    if result.measurement_warnings:
+        parts.append(
+            "\n\nMeasurement cautions: "
+            + " ".join(result.measurement_warnings)
+        )
 
     # Voicing quality note
     if result.pitch.percentage_voiced < 0.5:

@@ -631,6 +631,7 @@ class AnalysisResult:
     harmonicity: HarmonicityResult
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
+    measurement_warnings: list[str] = field(default_factory=list)
     spectral_tilt: float | None = None
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).isoformat()
@@ -662,6 +663,8 @@ class AnalysisResult:
             result["intensity"] = self.intensity.to_dict()
         if self.voice_quality is not None:
             result["voice_quality"] = self.voice_quality.to_dict()
+        if self.measurement_warnings:
+            result["measurement_warnings"] = list(self.measurement_warnings)
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
         return result
@@ -688,6 +691,7 @@ class AnalysisResult:
                 else None
             ),
             voice_quality=voice_quality,
+            measurement_warnings=list(data.get("measurement_warnings", [])),
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )

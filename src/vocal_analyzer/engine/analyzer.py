@@ -29,6 +29,31 @@ class AnalysisConfig:
     optimize_formant_ceiling: bool = True
 
 
+def _build_measurement_warnings(
+    *,
+    pitch_median_hz: float,
+    f1_median_hz: float | None,
+    has_voice_quality: bool,
+) -> list[str]:
+    """Return scientific caution messages for unstable measurement conditions."""
+    warnings: list[str] = []
+    if pitch_median_hz > 200.0:
+        warnings.append(
+            "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
+        )
+    if pitch_median_hz > 175.0 and has_voice_quality:
+        warnings.append(
+            "Voice-quality measures above 175 Hz are less reliable for gender discrimination "
+            "and should be treated descriptively."
+        )
+    if f1_median_hz is not None and f1_median_hz > 0 and pitch_median_hz > (0.8 * f1_median_hz):
+        warnings.append(
+            "F0 is close to F1, which increases source-filter coupling and can bias formant "
+            "and voice-quality measurements."
+        )
+    return warnings
+
+
 def analyze_sound(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
@@ -81,6 +106,12 @@ def analyze_sound(
         formant=formant_analysis.formant,
         voiced_times=voiced_info.voiced_times,
     )
+    primary_formants = formant_result.primary_aggregate()
+    measurement_warnings = _build_measurement_warnings(
+        pitch_median_hz=pitch_result.median,
+        f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
+        has_voice_quality=voice_quality is not None,
+    )
 
     return AnalysisResult(
         audio_info=audio_info,
@@ -89,6 +120,7 @@ def analyze_sound(
         harmonicity=hnr_result,
         intensity=intensity_result,
         voice_quality=voice_quality,
+        measurement_warnings=measurement_warnings,
         spectral_tilt=voice_quality.raw_h1_h2_db if voice_quality is not None else None,
     )
 

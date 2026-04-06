@@ -27,6 +27,28 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.timestamp  # should be set
 
 
+def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=210.0,
+        f1_median_hz=240.0,
+        has_voice_quality=True,
+    )
+
+    assert any("High F0" in warning for warning in warnings)
+    assert any("above 175 Hz" in warning for warning in warnings)
+    assert any("source-filter coupling" in warning for warning in warnings)
+
+
+def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+    )
+
+    assert warnings == []
+
+
 def test_custom_config(sine_200hz: parselmouth.Sound):
     config = AnalysisConfig(pitch_floor=100.0, pitch_ceiling=400.0)
     result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
