@@ -601,6 +601,17 @@ class VoiceQualityResult:
                 "preferred_metric must be one of None, 'h1_a3', "
                 "'corrected_h1_h2', or 'raw_h1_h2'"
             )
+        _metric_field_map = {
+            "h1_a3": self.h1_a3_db,
+            "corrected_h1_h2": self.corrected_h1_h2_db,
+            "raw_h1_h2": self.raw_h1_h2_db,
+        }
+        if self.preferred_metric is not None:
+            if _metric_field_map[self.preferred_metric] is None:
+                raise ValueError(
+                    f"preferred_metric is {self.preferred_metric!r} "
+                    f"but that field is None"
+                )
 
     def preferred_value(self) -> float | None:
         """Return the best available voice-quality metric by fallback order."""
