@@ -569,8 +569,11 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
                 f" This recording included {n_classes} vowel "
-                f"class{'es' if n_classes != 1 else ''}; speech with at least 3 "
-                "distinct vowel classes usually gives more reliable resonance estimates."
+                f"class{'es' if n_classes != 1 else ''}; for broader resonance "
+                "comparisons, multi-vowel speech samples typically give more "
+                "representative dispersion estimates than narrow vowel samples. "
+                "If this was a deliberate sustained vowel, the per-vowel readings "
+                "still reflect what was spoken."
             )
     elif result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
@@ -584,8 +587,10 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
-                " Speech with at least 3 distinct vowel classes usually gives more "
-                "reliable resonance estimates than a narrow vowel sample."
+                " For broader resonance comparisons, multi-vowel speech samples "
+                "typically give more representative dispersion estimates than "
+                "narrow vowel samples. If this was a deliberate sustained vowel, "
+                "the per-vowel readings still reflect what was spoken."
             )
     elif result.formants.whole_recording is not None:
         parts.append(

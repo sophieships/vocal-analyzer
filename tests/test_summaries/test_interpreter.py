@@ -279,12 +279,15 @@ def test_summary_avoids_old_progress_language() -> None:
     assert "next focus area" not in summary.lower()
 
 
+_MULTI_VOWEL_HINT_MARKER = "multi-vowel speech samples typically give"
+
+
 def test_summary_adds_multi_vowel_hint_for_speech_like_recordings() -> None:
     result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=5.0)
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
 
 
 def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
@@ -292,7 +295,7 @@ def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" not in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
 def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
@@ -303,7 +306,7 @@ def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
 
 
 def test_summary_multi_vowel_hint_suppressed_just_below_three_seconds() -> None:
@@ -314,7 +317,7 @@ def test_summary_multi_vowel_hint_suppressed_just_below_three_seconds() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" not in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
 def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
@@ -325,7 +328,7 @@ def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" not in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
 def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
@@ -340,7 +343,19 @@ def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
+
+
+def test_summary_multi_vowel_hint_neutral_for_sustained_vowels() -> None:
+    """The hint must acknowledge a deliberate sustained vowel, not read as a correction."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "deliberate sustained vowel" in summary.lower()
+    assert "still reflect what was spoken" in summary.lower()
 
 
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
