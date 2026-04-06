@@ -155,10 +155,16 @@ _METRIC_LABELS = {
 
 
 def _voice_quality_metric_label(result: AnalysisResult) -> str:
-    voice_quality = result.voice_quality
-    if voice_quality is not None and voice_quality.preferred_metric is not None:
-        return _METRIC_LABELS[voice_quality.preferred_metric]
-    return "raw H1-H2"
+    vq = result.voice_quality
+    if vq is None:
+        return "raw H1-H2"
+    if vq.preferred_metric is not None:
+        return _METRIC_LABELS[vq.preferred_metric]
+    if vq.h1_a3_db is not None:
+        return _METRIC_LABELS["h1_a3"]
+    if vq.corrected_h1_h2_db is not None:
+        return _METRIC_LABELS["corrected_h1_h2"]
+    return _METRIC_LABELS["raw_h1_h2"]
 
 
 def _voice_quality_value(result: AnalysisResult) -> float | None:
