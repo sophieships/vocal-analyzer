@@ -1,6 +1,7 @@
 """Tests for the analysis orchestrator."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import parselmouth
@@ -9,7 +10,16 @@ import pytest
 import vocal_analyzer.engine.analyzer as analyzer_module
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
-from vocal_analyzer.models.results import VoiceQualityResult
+from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.models.results import (
+    AudioInfo,
+    FormantResult,
+    HarmonicityResult,
+    IntensityResult,
+    PitchResult,
+    VoiceQualityResult,
+    WholeRecordingFormantAnalysis,
+)
 
 
 def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
@@ -20,9 +30,184 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.pitch.percentage_voiced > 0
     # HNR may be 0 for pure sine, just check it exists
     assert isinstance(result.harmonicity.mean_hnr_db, float)
+    assert result.intensity is not None
+    assert result.intensity.mean_db is not None
     assert result.voice_quality is not None
     assert result.spectral_tilt == result.voice_quality.raw_h1_h2_db
     assert result.timestamp  # should be set
+
+
+def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=210.0,
+        f1_median_hz=240.0,
+        has_voice_quality=True,
+    )
+
+    assert any("High F0" in warning for warning in warnings)
+    assert any("above 175 Hz" in warning for warning in warnings)
+    assert any("source-filter coupling" in warning for warning in warnings)
+
+
+def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+    )
+
+    assert warnings == []
+
+
+def test_analyze_sound_adds_expected_measurement_warnings(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        analyzer_module,
+        "validate_audio",
+        lambda sound, path: AudioInfo(
+            duration_seconds=sound.duration,
+            sample_rate=44_100,
+            num_channels=1,
+            file_path=str(path),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_pitch",
+        lambda *_args, **_kwargs: (
+            PitchResult(
+                mean=210.0,
+                median=210.0,
+                min=200.0,
+                max=220.0,
+                std_dev=5.0,
+                range=20.0,
+                percentage_voiced=0.9,
+            ),
+            VoicedFrameInfo(
+                voiced_times=np.array([0.1, 0.2, 0.3]),
+                voiced_mask=np.array([True, True, True]),
+                total_frames=3,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "prepare_formant_analysis",
+        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_formants",
+        lambda *_args, **_kwargs: FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=240.0,
+                f2_median=1800.0,
+                f3_median=3000.0,
+                num_voiced_frames=3,
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_hnr",
+        lambda *_args, **_kwargs: HarmonicityResult(mean_hnr_db=20.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_intensity",
+        lambda *_args, **_kwargs: IntensityResult(mean_db=70.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=4.0,
+            corrected_h1_h2_db=3.5,
+            preferred_metric="corrected_h1_h2",
+        ),
+    )
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert len(result.measurement_warnings) == 3
+
+
+def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        analyzer_module,
+        "validate_audio",
+        lambda sound, path: AudioInfo(
+            duration_seconds=sound.duration,
+            sample_rate=44_100,
+            num_channels=1,
+            file_path=str(path),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_pitch",
+        lambda *_args, **_kwargs: (
+            PitchResult(
+                mean=150.0,
+                median=150.0,
+                min=145.0,
+                max=155.0,
+                std_dev=3.0,
+                range=10.0,
+                percentage_voiced=0.9,
+            ),
+            VoicedFrameInfo(
+                voiced_times=np.array([0.1, 0.2, 0.3]),
+                voiced_mask=np.array([True, True, True]),
+                total_frames=3,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "prepare_formant_analysis",
+        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_formants",
+        lambda *_args, **_kwargs: FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=400.0,
+                f2_median=1600.0,
+                f3_median=2600.0,
+                num_voiced_frames=3,
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_hnr",
+        lambda *_args, **_kwargs: HarmonicityResult(mean_hnr_db=20.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_intensity",
+        lambda *_args, **_kwargs: IntensityResult(mean_db=70.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=4.0,
+            preferred_metric="raw_h1_h2",
+        ),
+    )
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.measurement_warnings == []
 
 
 def test_custom_config(sine_200hz: parselmouth.Sound):

@@ -11,6 +11,7 @@ from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
+from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.models.results import AnalysisResult
@@ -26,6 +27,31 @@ class AnalysisConfig:
     formant_mode: FormantAnalysisMode = "both"
     adaptive_pitch: bool = True
     optimize_formant_ceiling: bool = True
+
+
+def _build_measurement_warnings(
+    *,
+    pitch_median_hz: float,
+    f1_median_hz: float | None,
+    has_voice_quality: bool,
+) -> list[str]:
+    """Return scientific caution messages for unstable measurement conditions."""
+    warnings: list[str] = []
+    if pitch_median_hz > 200.0:
+        warnings.append(
+            "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
+        )
+    if pitch_median_hz > 175.0 and has_voice_quality:
+        warnings.append(
+            "Voice-quality measures above 175 Hz are less reliable for gender discrimination "
+            "and should be treated descriptively."
+        )
+    if f1_median_hz is not None and f1_median_hz > 0 and pitch_median_hz > (0.8 * f1_median_hz):
+        warnings.append(
+            "F0 is close to F1, which increases source-filter coupling and can bias formant "
+            "and voice-quality measurements."
+        )
+    return warnings
 
 
 def analyze_sound(
@@ -73,11 +99,18 @@ def analyze_sound(
         else config.pitch_floor
     )
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
+    intensity_result = extract_intensity(sound, min_pitch=effective_pitch_floor)
     voice_quality = extract_corrected_voice_quality(
         sound,
         pitch_median_hz=pitch_result.median,
         formant=formant_analysis.formant,
         voiced_times=voiced_info.voiced_times,
+    )
+    primary_formants = formant_result.primary_aggregate()
+    measurement_warnings = _build_measurement_warnings(
+        pitch_median_hz=pitch_result.median,
+        f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
+        has_voice_quality=voice_quality is not None,
     )
 
     return AnalysisResult(
@@ -85,7 +118,9 @@ def analyze_sound(
         pitch=pitch_result,
         formants=formant_result,
         harmonicity=hnr_result,
+        intensity=intensity_result,
         voice_quality=voice_quality,
+        measurement_warnings=measurement_warnings,
         spectral_tilt=voice_quality.raw_h1_h2_db if voice_quality is not None else None,
     )
 

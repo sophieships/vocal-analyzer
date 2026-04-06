@@ -11,6 +11,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    IntensityResult,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -62,12 +63,14 @@ def _make_result() -> AnalysisResult:
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        intensity=IntensityResult(mean_db=70.2),
         voice_quality=VoiceQualityResult(
             raw_h1_h2_db=4.8,
             corrected_h1_h2_db=3.9,
             h1_a3_db=2.7,
             preferred_metric="h1_a3",
         ),
+        measurement_warnings=["High F0 can reduce Burg formant accuracy."],
         spectral_tilt=4.8,
         timestamp="2025-01-01T00:00:00+00:00",
     )
@@ -84,7 +87,9 @@ def test_round_trip_serialization():
     assert restored.pitch.std_dev_semitones == original.pitch.std_dev_semitones
     assert restored.formants.f2_median == original.formants.f2_median
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
+    assert restored.intensity == original.intensity
     assert restored.voice_quality == original.voice_quality
+    assert restored.measurement_warnings == original.measurement_warnings
     assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
 
@@ -108,10 +113,12 @@ def test_to_dict_structure():
     assert "pitch" in data
     assert "formants" in data
     assert "harmonicity" in data
+    assert data["intensity"]["mean_db"] == 70.2
     assert data["voice_quality"]["raw_h1_h2_db"] == 4.8
     assert data["voice_quality"]["corrected_h1_h2_db"] == 3.9
     assert data["voice_quality"]["h1_a3_db"] == 2.7
     assert data["voice_quality"]["preferred_metric"] == "h1_a3"
+    assert data["measurement_warnings"] == ["High F0 can reduce Burg formant accuracy."]
     assert data["spectral_tilt"] == 4.8
     assert "timestamp" in data
     assert data["pitch"]["median"] == 178.5
@@ -225,6 +232,7 @@ def test_analysis_result_from_dict_defaults_missing_spectral_tilt_to_none():
     )
 
     assert result.spectral_tilt is None
+    assert result.intensity is None
     assert result.voice_quality is None
 
 
@@ -376,6 +384,12 @@ def test_deserialize_optional_finite_normalizes_non_finite_values() -> None:
     assert _deserialize_optional_finite(float("inf")) is None
     assert _deserialize_optional_finite(float("-inf")) is None
     assert _deserialize_optional_finite(-2.5) == -2.5
+
+
+@pytest.mark.parametrize("mean_db", [float("nan"), float("inf"), float("-inf")])
+def test_intensity_result_rejects_non_finite_mean_db(mean_db: float) -> None:
+    with pytest.raises(ValueError, match="mean_db must be finite"):
+        IntensityResult(mean_db=mean_db)
 
 
 @pytest.mark.parametrize("spectral_tilt", [float("nan"), float("inf"), float("-inf")])
