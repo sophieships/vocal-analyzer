@@ -179,10 +179,20 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
 
         if not _update_job(job_id, progress="Building timeline data..."):
             return
+        effective_floor = (
+            result.pitch.effective_floor_hz
+            if result.pitch.effective_floor_hz is not None
+            else config.pitch_floor
+        )
+        effective_ceiling = (
+            result.pitch.effective_ceiling_hz
+            if result.pitch.effective_ceiling_hz is not None
+            else config.pitch_ceiling
+        )
         timeline = extract_timeline(
             sound,
-            pitch_floor=config.pitch_floor,
-            pitch_ceiling=config.pitch_ceiling,
+            pitch_floor=effective_floor,
+            pitch_ceiling=effective_ceiling,
             max_formant=selected_formant_ceiling,
             pitch_median_hz=pitch_median,
         )
