@@ -121,7 +121,7 @@ def test_interpret_returns_insights():
 
 
 def test_androgynous_pitch_classification():
-    result = _make_result(pitch_median=170.0)
+    result = _make_result(pitch_median=160.0)
     insights = interpret_result(result)
     pitch_insight = next(i for i in insights if "F0" in i.metric_name)
     assert pitch_insight.classification == "androgynous"
@@ -223,6 +223,25 @@ def test_summary_mentions_voice_quality_when_available():
     summary = generate_summary(result, interpret_result(result))
 
     assert "voice quality is described with h1*-a3* at 2.7 db" in summary.lower()
+
+
+def test_pitch_suggestion_uses_new_boundary_and_neutral_framing() -> None:
+    result = _make_result(pitch_median=160.0)
+
+    pitch_insight = next(i for i in interpret_result(result) if "F0" in i.metric_name)
+
+    assert "above 165 hz" in pitch_insight.suggestion.lower()
+    assert "42%" not in pitch_insight.suggestion
+    assert "more feminine read" in pitch_insight.suggestion.lower()
+
+
+def test_pitch_suggestion_for_feminine_pitch_avoids_praise_language() -> None:
+    result = _make_result(pitch_median=210.0)
+
+    pitch_insight = next(i for i in interpret_result(result) if "F0" in i.metric_name)
+
+    assert "nice work" not in pitch_insight.suggestion.lower()
+    assert "perceptual range" in pitch_insight.suggestion.lower()
 
 
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
@@ -396,7 +415,7 @@ def test_resonance_suggestion_pitch_ahead_branch():
 
 
 def test_pitch_suggestion_mentions_combined_pitch_and_resonance_effectiveness():
-    result = _make_result(pitch_median=170.0)
+    result = _make_result(pitch_median=160.0)
 
     insights = interpret_result(result)
 

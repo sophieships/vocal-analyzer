@@ -41,30 +41,27 @@ def _androgynous_pitch_band_text() -> str:
 def _pitch_suggestion(classification: str, median: float) -> str:
     if classification == "feminine":
         return (
-            "Your pitch is in the feminine range — nice work! "
-            "Keep pairing that with resonance shaping, since pitch and resonance together "
-            "are far more effective than either cue alone."
+            "Your pitch is in the feminine perceptual range. Keep pairing that "
+            "with resonance shaping, since listeners respond more reliably to "
+            "the combination than to either cue alone."
         )
     elif classification == "androgynous":
         return (
             f"Your pitch is in the androgynous range at {median:.0f} Hz. "
-            "To move toward feminine perception, aim for a habitual speaking pitch "
-            f"above {_feminine_pitch_floor_text()}. Pitch accounts for roughly 42% "
-            "of gender perception "
-            "variance, making it the strongest single cue — but resonance matters "
-            "nearly as much. Studies of combined training suggest pitch and resonance "
-            "work together especially well, so keep building both together. Try "
-            "reading aloud while targeting 190-210 Hz, but prioritize comfort over "
-            "hitting a number."
+            f"If your goal is a more feminine read, aim for a habitual speaking pitch "
+            f"above {_feminine_pitch_floor_text()}. If your goal is more neutral or "
+            "lower, this band can still be a useful reference point. Pitch is one "
+            "major cue, but pitch and resonance both matter, so it helps to build both "
+            "together. Try reading aloud while targeting 175-200 Hz, but prioritize "
+            "comfort over hitting a number."
         )
     else:
         return (
             f"Your pitch is in the masculine range at {median:.0f} Hz. "
-            "Raising pitch is often the first step, but don't force it — "
-            "gradual increases with vocal exercises are safer. "
-            f"Aim to first reach the {_androgynous_pitch_band_text()} androgynous "
-            "zone, while also working "
-            "on brighter resonance because the two cues are most effective together."
+            "If your goal is a higher perceived pitch, move gradually toward the "
+            f"{_androgynous_pitch_band_text()} androgynous zone while also working "
+            "on brighter resonance. If your goal is different, use this as a "
+            "reference point rather than a target."
         )
 
 
@@ -417,8 +414,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "You're making progress — keep working on consistent pitch elevation while "
-                "using a longer voiced sample so resonance can be measured reliably."
+                "Use a longer voiced sample if you want resonance to be measured reliably "
+                "on the same run."
             )
         else:
             parts.append(
@@ -436,8 +433,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "You're making progress — keep working on consistent pitch elevation while "
-                "treating this legacy result's resonance values as descriptive only."
+                "This legacy result's resonance values are descriptive only because it "
+                "predates whole-recording dispersion/VTL."
             )
         else:
             parts.append(
@@ -455,9 +452,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "You're making progress — keep working on consistent pitch elevation while "
-                "treating this run's resonance values as descriptive only because there "
-                "were not enough usable formants to classify resonance spacing reliably."
+                "This run's resonance values are descriptive only because there were not "
+                "enough usable formants to classify resonance spacing reliably."
             )
         else:
             parts.append(
@@ -480,7 +476,8 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "You're making progress — keep working on consistent pitch elevation."
+                "Pitch and resonance work together, so read this together with the "
+                "resonance result."
             )
         else:
             parts.append(
