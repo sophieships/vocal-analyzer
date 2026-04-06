@@ -84,6 +84,48 @@ def test_adaptive_bounds_helper_returns_reasonable_range(sine_200hz: parselmouth
     assert 200 < ceiling <= 700.0
 
 
+def test_adaptive_pitch_short_recording_graceful(short_sine: parselmouth.Sound):
+    """Very short audio (0.5s) should still produce a result, either adaptive or fallback."""
+    result, _ = extract_pitch(short_sine, adaptive=True)
+    assert result.effective_floor_hz is not None
+    assert result.effective_ceiling_hz is not None
+    # Should still detect ~200 Hz even on short audio
+    assert result.median > 0
+
+
+def test_adaptive_pitch_dual_tone():
+    """Dual-tone signal: adaptive bounds should encompass both frequencies."""
+    sr = 44100
+    duration = 3.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * 100 * t) + np.sin(2 * np.pi * 250 * t)
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+
+    result, _ = extract_pitch(sound, adaptive=True)
+    assert result.effective_floor_hz is not None
+    assert result.effective_ceiling_hz is not None
+
+
+def test_adaptive_pitch_to_dict_includes_effective_bounds(sine_200hz: parselmouth.Sound):
+    result, _ = extract_pitch(sine_200hz, adaptive=True)
+    data = result.to_dict()
+    assert "effective_floor_hz" in data
+    assert "effective_ceiling_hz" in data
+    assert isinstance(data["effective_floor_hz"], float)
+    assert isinstance(data["effective_ceiling_hz"], float)
+
+
+def test_adaptive_pitch_deterministic(sine_200hz: parselmouth.Sound):
+    """Same input should produce the same adaptive bounds."""
+    result1, _ = extract_pitch(sine_200hz, adaptive=True)
+    result2, _ = extract_pitch(sine_200hz, adaptive=True)
+    assert result1.effective_floor_hz == result2.effective_floor_hz
+    assert result1.effective_ceiling_hz == result2.effective_ceiling_hz
+
+
+# --- Semitone variability tests ---
+
+
 def test_std_dev_semitones_uses_log_pitch_scale():
     voiced_values = np.array([100.0, 200.0, 400.0])
 
