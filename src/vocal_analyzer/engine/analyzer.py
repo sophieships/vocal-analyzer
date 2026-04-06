@@ -11,6 +11,7 @@ from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
+from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.models.results import AnalysisResult
@@ -73,6 +74,7 @@ def analyze_sound(
         else config.pitch_floor
     )
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
+    intensity_result = extract_intensity(sound, min_pitch=effective_pitch_floor)
     voice_quality = extract_corrected_voice_quality(
         sound,
         pitch_median_hz=pitch_result.median,
@@ -85,6 +87,7 @@ def analyze_sound(
         pitch=pitch_result,
         formants=formant_result,
         harmonicity=hnr_result,
+        intensity=intensity_result,
         voice_quality=voice_quality,
         spectral_tilt=voice_quality.raw_h1_h2_db if voice_quality is not None else None,
     )

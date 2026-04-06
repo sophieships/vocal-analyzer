@@ -20,6 +20,8 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.pitch.percentage_voiced > 0
     # HNR may be 0 for pure sine, just check it exists
     assert isinstance(result.harmonicity.mean_hnr_db, float)
+    assert result.intensity is not None
+    assert result.intensity.mean_db is not None
     assert result.voice_quality is not None
     assert result.spectral_tilt == result.voice_quality.raw_h1_h2_db
     assert result.timestamp  # should be set

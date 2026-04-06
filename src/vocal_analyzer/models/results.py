@@ -545,6 +545,27 @@ class HarmonicityResult:
 
 
 @dataclass
+class IntensityResult:
+    """Whole-recording mean intensity from Praat's uncalibrated contour."""
+
+    mean_db: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.mean_db is not None and not isfinite(self.mean_db):
+            raise ValueError("mean_db must be finite when provided")
+
+    def to_dict(self) -> dict:
+        result = {}
+        if self.mean_db is not None:
+            result["mean_db"] = self.mean_db
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> IntensityResult:
+        return cls(mean_db=_deserialize_optional_finite(data.get("mean_db")))
+
+
+@dataclass
 class VoiceQualityResult:
     """Structured voice-quality metrics with legacy raw H1-H2 compatibility."""
 
@@ -608,6 +629,7 @@ class AnalysisResult:
     pitch: PitchResult
     formants: FormantResult
     harmonicity: HarmonicityResult
+    intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
     spectral_tilt: float | None = None
     timestamp: str = field(
@@ -636,6 +658,8 @@ class AnalysisResult:
             "harmonicity": self.harmonicity.to_dict(),
             "timestamp": self.timestamp,
         }
+        if self.intensity is not None:
+            result["intensity"] = self.intensity.to_dict()
         if self.voice_quality is not None:
             result["voice_quality"] = self.voice_quality.to_dict()
         if self.spectral_tilt is not None:
@@ -658,6 +682,11 @@ class AnalysisResult:
             pitch=PitchResult.from_dict(data["pitch"]),
             formants=FormantResult.from_dict(data["formants"]),
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
+            intensity=(
+                IntensityResult.from_dict(data["intensity"])
+                if isinstance(data.get("intensity"), dict)
+                else None
+            ),
             voice_quality=voice_quality,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
