@@ -685,6 +685,10 @@ class AnalysisResult:
             raise ValueError("spectral_tilt must be finite when provided")
         if self.voice_quality is not None:
             if self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
+                logger.debug(
+                    "Backfilling voice_quality.raw_h1_h2_db from spectral_tilt=%.2f.",
+                    self.spectral_tilt,
+                )
                 self.voice_quality = VoiceQualityResult(
                     raw_h1_h2_db=self.spectral_tilt,
                     corrected_h1_h2_db=self.voice_quality.corrected_h1_h2_db,
@@ -692,6 +696,9 @@ class AnalysisResult:
                     preferred_metric=self.voice_quality.preferred_metric or "raw_h1_h2",
                 )
             elif self.spectral_tilt is None:
+                logger.debug(
+                    "Backfilling spectral_tilt from voice_quality.raw_h1_h2_db.",
+                )
                 self.spectral_tilt = self.voice_quality.raw_h1_h2_db
 
     def to_dict(self) -> dict:
