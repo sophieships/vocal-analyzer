@@ -12,6 +12,7 @@ from vocal_analyzer.engine.voice_quality import (
     _correct_harmonic_amplitude,
     _extract_median_bandwidths,
     _formant_correction_db,
+    extract_corrected_voice_quality,
     extract_spectral_tilt,
 )
 
@@ -98,6 +99,104 @@ def test_extract_median_bandwidths_returns_none_when_all_values_invalid() -> Non
         None,
         None,
     )
+
+
+def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0,
+            400.0: 3.0,
+            3000.0: 1.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.corrected_h1_h2_db is not None
+    assert result.h1_a3_db is not None
+    assert result.corrected_h1_h2_db != result.raw_h1_h2_db
+    assert result.preferred_metric == "h1_a3"
+    assert result.preferred_value() == result.h1_a3_db
+
+
+def test_extract_corrected_voice_quality_returns_none_for_h1_a3_without_f3(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0,
+            400.0: 3.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, None),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, None),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.h1_a3_db is None
+    assert result.preferred_metric == "corrected_h1_h2"
+
+
+def test_extract_corrected_voice_quality_falls_back_to_raw_when_formants_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0,
+            400.0: 3.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=None,
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.corrected_h1_h2_db is None
+    assert result.h1_a3_db is None
+    assert result.preferred_metric == "raw_h1_h2"
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,7 @@ from statistics import median
 import numpy as np
 
 import parselmouth
+from vocal_analyzer.models.results import VoiceQualityResult
 
 _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
@@ -76,6 +77,32 @@ def _extract_median_bandwidths(
         _median_bandwidth(1),
         _median_bandwidth(2),
         _median_bandwidth(3),
+    )
+
+
+def _extract_median_formants(
+    formant_obj: parselmouth.Formant,
+    voiced_times: np.ndarray,
+) -> tuple[float | None, float | None, float | None]:
+    """Return median F1/F2/F3 frequencies over voiced frames."""
+
+    def _median_formant(formant_index: int) -> float | None:
+        values = [
+            frequency
+            for time in voiced_times
+            if isfinite(
+                frequency := formant_obj.get_value_at_time(formant_index, float(time))
+            )
+            and frequency > 0
+        ]
+        if not values:
+            return None
+        return round(float(median(values)), 1)
+
+    return (
+        _median_formant(1),
+        _median_formant(2),
+        _median_formant(3),
     )
 
 
@@ -181,6 +208,129 @@ def extract_spectral_tilt(
     except Exception:
         logger.warning(
             "Spectral tilt unavailable: failed while computing whole-recording H1-H2.",
+            exc_info=True,
+        )
+        return None
+
+
+def extract_corrected_voice_quality(
+    sound: parselmouth.Sound,
+    *,
+    pitch_median_hz: float,
+    formant: parselmouth.Formant | None,
+    voiced_times: np.ndarray,
+) -> VoiceQualityResult | None:
+    """Extract raw and corrected voice-quality measures from one spectrum."""
+    if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
+        logger.debug(
+            "Voice quality unavailable: invalid median pitch %.3f Hz.",
+            pitch_median_hz,
+        )
+        return None
+
+    second_harmonic_hz = pitch_median_hz * 2.0
+    nyquist_hz = sound.sampling_frequency / 2.0
+    if second_harmonic_hz >= nyquist_hz:
+        logger.debug(
+            "Voice quality unavailable: second harmonic %.1f Hz exceeds Nyquist %.1f Hz.",
+            second_harmonic_hz,
+            nyquist_hz,
+        )
+        return None
+
+    try:
+        spectrum = sound.to_spectrum()
+        search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
+        raw_h1_amplitude_db = _peak_amplitude_db(
+            spectrum,
+            pitch_median_hz,
+            search_radius_hz=search_radius_hz,
+            harmonic_label="H1",
+        )
+        raw_h2_amplitude_db = _peak_amplitude_db(
+            spectrum,
+            second_harmonic_hz,
+            search_radius_hz=search_radius_hz,
+            harmonic_label="H2",
+        )
+        raw_h1_h2_db = (
+            round(raw_h1_amplitude_db - raw_h2_amplitude_db, 2)
+            if raw_h1_amplitude_db is not None and raw_h2_amplitude_db is not None
+            else None
+        )
+
+        if formant is None or len(voiced_times) == 0:
+            if raw_h1_h2_db is None:
+                return None
+            return VoiceQualityResult(
+                raw_h1_h2_db=raw_h1_h2_db,
+                preferred_metric="raw_h1_h2",
+            )
+
+        f1_median, f2_median, f3_median = _extract_median_formants(formant, voiced_times)
+        b1_median, b2_median, b3_median = _extract_median_bandwidths(formant, voiced_times)
+
+        corrected_h1_amplitude_db = _correct_harmonic_amplitude(
+            raw_h1_amplitude_db,
+            pitch_median_hz,
+            [(f1_median, b1_median), (f2_median, b2_median)],
+        )
+        corrected_h2_amplitude_db = _correct_harmonic_amplitude(
+            raw_h2_amplitude_db,
+            second_harmonic_hz,
+            [(f1_median, b1_median), (f2_median, b2_median)],
+        )
+        corrected_h1_h2_db = (
+            round(corrected_h1_amplitude_db - corrected_h2_amplitude_db, 2)
+            if corrected_h1_amplitude_db is not None and corrected_h2_amplitude_db is not None
+            else None
+        )
+
+        h1_a3_db = None
+        if corrected_h1_amplitude_db is not None and f3_median is not None:
+            a3_harmonic_number = max(1, round(f3_median / pitch_median_hz))
+            a3_harmonic_hz = a3_harmonic_number * pitch_median_hz
+            if a3_harmonic_hz < nyquist_hz:
+                a3_raw_amplitude_db = _peak_amplitude_db(
+                    spectrum,
+                    a3_harmonic_hz,
+                    search_radius_hz=search_radius_hz,
+                    harmonic_label=f"H{a3_harmonic_number}/A3",
+                )
+                corrected_a3_amplitude_db = _correct_harmonic_amplitude(
+                    a3_raw_amplitude_db,
+                    a3_harmonic_hz,
+                    [
+                        (f1_median, b1_median),
+                        (f2_median, b2_median),
+                        (f3_median, b3_median),
+                    ],
+                )
+                if corrected_a3_amplitude_db is not None:
+                    h1_a3_db = round(
+                        corrected_h1_amplitude_db - corrected_a3_amplitude_db,
+                        2,
+                    )
+
+        preferred_metric = None
+        if h1_a3_db is not None:
+            preferred_metric = "h1_a3"
+        elif corrected_h1_h2_db is not None:
+            preferred_metric = "corrected_h1_h2"
+        elif raw_h1_h2_db is not None:
+            preferred_metric = "raw_h1_h2"
+
+        if preferred_metric is None:
+            return None
+        return VoiceQualityResult(
+            raw_h1_h2_db=raw_h1_h2_db,
+            corrected_h1_h2_db=corrected_h1_h2_db,
+            h1_a3_db=h1_a3_db,
+            preferred_metric=preferred_metric,
+        )
+    except Exception:
+        logger.warning(
+            "Voice quality unavailable: failed while computing corrected measures.",
             exc_info=True,
         )
         return None
