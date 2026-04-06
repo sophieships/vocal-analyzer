@@ -86,6 +86,36 @@ def _write_wav(path: Path, samples: np.ndarray, *, sample_rate: int = 44_100) ->
     sound.save(str(path), parselmouth.SoundFileFormat.WAV)
 
 
+def test_adaptive_pitch_floor_propagates_to_hnr(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Adaptive floor should be passed to HNR extraction, not config defaults."""
+    captured: dict[str, float] = {}
+    original_extract_hnr = analyzer_module.extract_hnr
+
+    def spy_extract_hnr(sound, min_pitch=75.0):
+        captured["min_pitch"] = min_pitch
+        return original_extract_hnr(sound, min_pitch=min_pitch)
+
+    monkeypatch.setattr(analyzer_module, "extract_hnr", spy_extract_hnr)
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert "min_pitch" in captured
+    assert result.pitch.effective_floor_hz is not None
+    assert captured["min_pitch"] == result.pitch.effective_floor_hz
+
+
+def test_adaptive_pitch_disabled_via_config(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    config = AnalysisConfig(adaptive_pitch=False)
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    assert result.pitch.effective_floor_hz == 75.0
+    assert result.pitch.effective_ceiling_hz == 600.0
+
+
 def test_analyze_file_downmixes_stereo_without_changing_results(tmp_path: Path) -> None:
     sample_rate = 44_100
     duration = 3.0

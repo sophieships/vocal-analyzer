@@ -322,9 +322,11 @@ class PitchResult:
     range: float
     percentage_voiced: float  # 0.0 to 1.0
     std_dev_semitones: float | None = None
+    effective_floor_hz: float | None = None
+    effective_ceiling_hz: float | None = None
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "mean": self.mean,
             "median": self.median,
             "min": self.min,
@@ -334,6 +336,11 @@ class PitchResult:
             "percentage_voiced": self.percentage_voiced,
             "std_dev_semitones": self.std_dev_semitones,
         }
+        if self.effective_floor_hz is not None:
+            result["effective_floor_hz"] = self.effective_floor_hz
+        if self.effective_ceiling_hz is not None:
+            result["effective_ceiling_hz"] = self.effective_ceiling_hz
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> PitchResult:
@@ -346,6 +353,8 @@ class PitchResult:
             range=data["range"],
             percentage_voiced=data["percentage_voiced"],
             std_dev_semitones=data.get("std_dev_semitones"),
+            effective_floor_hz=data.get("effective_floor_hz"),
+            effective_ceiling_hz=data.get("effective_ceiling_hz"),
         )
 
 
