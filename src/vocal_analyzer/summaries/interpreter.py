@@ -57,7 +57,20 @@ def _pitch_suggestion(classification: str, median: float) -> str:
 
 def _percentile_text(position: float) -> str:
     percentile = round(position * 100)
-    return f"sits at about the {percentile}th percentile of this tool's displayed range"
+    if 11 <= percentile % 100 <= 13:
+        suffix = "th"
+    elif percentile % 10 == 1:
+        suffix = "st"
+    elif percentile % 10 == 2:
+        suffix = "nd"
+    elif percentile % 10 == 3:
+        suffix = "rd"
+    else:
+        suffix = "th"
+    return (
+        f"sits at about the {percentile}{suffix} percentile "
+        f"of this tool's displayed range"
+    )
 
 
 def _resonance_suggestion(

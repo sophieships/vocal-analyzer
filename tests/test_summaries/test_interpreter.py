@@ -1,5 +1,7 @@
 """Tests for the plain-English interpreter."""
 
+import pytest
+
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -14,6 +16,7 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.summaries.interpreter import (
     _hnr_clarity_suggestion,
+    _percentile_text,
     _resonance_suggestion,
     _variability_suggestion,
     _voice_quality_suggestion,
@@ -362,6 +365,27 @@ def test_resonance_explanation_reports_continuous_position() -> None:
 
     resonance = next(i for i in insights if i.metric_name == "Formant Dispersion")
     assert "percentile" in resonance.explanation
+
+
+@pytest.mark.parametrize(
+    ("position", "expected_suffix"),
+    [
+        (0.01, "1st"),
+        (0.02, "2nd"),
+        (0.03, "3rd"),
+        (0.04, "4th"),
+        (0.11, "11th"),
+        (0.12, "12th"),
+        (0.13, "13th"),
+        (0.21, "21st"),
+        (0.50, "50th"),
+    ],
+)
+def test_percentile_text_uses_correct_ordinal_suffix(
+    position: float, expected_suffix: str
+) -> None:
+    text = _percentile_text(position)
+    assert expected_suffix in text
 
 
 def test_resonance_suggestion_androgynous_branch():
