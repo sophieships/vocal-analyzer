@@ -30,7 +30,6 @@ from vocal_analyzer.engine.timeline import extract_timeline
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
@@ -50,7 +49,6 @@ TERMINAL_JOB_STATUSES = {"done", "error"}
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
-    "spectral_tilt": SPECTRAL_TILT_RANGES,
 }
 
 

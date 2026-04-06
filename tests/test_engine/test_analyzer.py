@@ -9,6 +9,7 @@ import pytest
 import vocal_analyzer.engine.analyzer as analyzer_module
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
+from vocal_analyzer.models.results import VoiceQualityResult
 
 
 def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
@@ -19,6 +20,8 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.pitch.percentage_voiced > 0
     # HNR may be 0 for pure sine, just check it exists
     assert isinstance(result.harmonicity.mean_hnr_db, float)
+    assert result.voice_quality is not None
+    assert result.spectral_tilt == result.voice_quality.raw_h1_h2_db
     assert result.timestamp  # should be set
 
 
@@ -32,22 +35,37 @@ def test_analyze_sound_propagates_spectral_tilt(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(analyzer_module, "extract_spectral_tilt", lambda *_args, **_kwargs: 4.2)
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            corrected_h1_h2_db=3.1,
+            preferred_metric="corrected_h1_h2",
+        ),
+    )
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
     assert result.spectral_tilt == 4.2
+    assert result.voice_quality is not None
+    assert result.voice_quality.corrected_h1_h2_db == 3.1
 
 
 def test_analyze_sound_tolerates_missing_spectral_tilt(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(analyzer_module, "extract_spectral_tilt", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: None,
+    )
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
     assert result.spectral_tilt is None
+    assert result.voice_quality is None
 
 
 def test_analyze_sound_rejects_short_audio(short_sine: parselmouth.Sound):

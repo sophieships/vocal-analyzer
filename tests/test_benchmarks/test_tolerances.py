@@ -49,5 +49,7 @@ def test_metric_tolerances_include_new_science_metrics() -> None:
         "formants.formant_ceiling_hz",
         "formants.formant_dispersion_hz",
         "formants.vtl_cm",
-        "spectral_tilt",
+        "voice_quality.raw_h1_h2_db",
+        "voice_quality.corrected_h1_h2_db",
+        "voice_quality.h1_a3_db",
     }.issubset(METRIC_TOLERANCES)

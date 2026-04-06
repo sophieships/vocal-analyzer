@@ -13,6 +13,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VoiceQualityResult,
     VowelClassName,
     VowelClassSummary,
     VowelSegment,
@@ -61,6 +62,12 @@ def _make_result() -> AnalysisResult:
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+            preferred_metric="h1_a3",
+        ),
         spectral_tilt=4.8,
         timestamp="2025-01-01T00:00:00+00:00",
     )
@@ -77,6 +84,7 @@ def test_round_trip_serialization():
     assert restored.pitch.std_dev_semitones == original.pitch.std_dev_semitones
     assert restored.formants.f2_median == original.formants.f2_median
     assert restored.harmonicity.mean_hnr_db == original.harmonicity.mean_hnr_db
+    assert restored.voice_quality == original.voice_quality
     assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
 
@@ -100,6 +108,10 @@ def test_to_dict_structure():
     assert "pitch" in data
     assert "formants" in data
     assert "harmonicity" in data
+    assert data["voice_quality"]["raw_h1_h2_db"] == 4.8
+    assert data["voice_quality"]["corrected_h1_h2_db"] == 3.9
+    assert data["voice_quality"]["h1_a3_db"] == 2.7
+    assert data["voice_quality"]["preferred_metric"] == "h1_a3"
     assert data["spectral_tilt"] == 4.8
     assert "timestamp" in data
     assert data["pitch"]["median"] == 178.5
@@ -213,6 +225,142 @@ def test_analysis_result_from_dict_defaults_missing_spectral_tilt_to_none():
     )
 
     assert result.spectral_tilt is None
+    assert result.voice_quality is None
+
+
+def test_voice_quality_round_trip_with_partial_fields() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=None,
+        h1_a3_db=2.7,
+        preferred_metric="h1_a3",
+    )
+
+    data = original.to_dict()
+
+    assert "corrected_h1_h2_db" not in data
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_analysis_result_derived_legacy_alias_from_voice_quality_when_missing() -> None:
+    result = AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=5.0,
+            sample_rate=44100,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=180.0,
+            median=178.5,
+            min=150.0,
+            max=220.0,
+            std_dev=25.0,
+            range=70.0,
+            percentage_voiced=0.85,
+        ),
+        formants=FormantResult(),
+        harmonicity=HarmonicityResult(mean_hnr_db=22.5),
+        voice_quality=VoiceQualityResult(raw_h1_h2_db=4.8),
+    )
+
+    data = result.to_dict()
+
+    assert result.spectral_tilt == 4.8
+    assert data["spectral_tilt"] == 4.8
+    assert data["voice_quality"] == {"raw_h1_h2_db": 4.8}
+
+
+def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
+    assert VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=3.9,
+        h1_a3_db=2.7,
+    ).preferred_value() == 2.7
+    assert VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=3.9,
+        h1_a3_db=None,
+    ).preferred_value() == 3.9
+    assert VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=None,
+        h1_a3_db=None,
+    ).preferred_value() == 4.8
+    assert VoiceQualityResult().preferred_value() is None
+
+
+def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
+    result = AnalysisResult.from_dict(
+        {
+            "audio_info": {
+                "duration_seconds": 5.0,
+                "sample_rate": 44100,
+                "num_channels": 1,
+                "file_path": "/tmp/test.wav",
+            },
+            "pitch": {
+                "mean": 180.0,
+                "median": 178.5,
+                "min": 150.0,
+                "max": 220.0,
+                "std_dev": 25.0,
+                "range": 70.0,
+                "percentage_voiced": 0.85,
+            },
+            "formants": {
+                "available_modes": [],
+            },
+            "harmonicity": {"mean_hnr_db": 22.5},
+            "spectral_tilt": 4.8,
+            "timestamp": "2025-01-01T00:00:00+00:00",
+        }
+    )
+
+    assert result.spectral_tilt == 4.8
+    assert result.voice_quality == VoiceQualityResult(raw_h1_h2_db=4.8)
+
+
+def test_analysis_result_prefers_voice_quality_payload_over_legacy_alias() -> None:
+    result = AnalysisResult.from_dict(
+        {
+            "audio_info": {
+                "duration_seconds": 5.0,
+                "sample_rate": 44100,
+                "num_channels": 1,
+                "file_path": "/tmp/test.wav",
+            },
+            "pitch": {
+                "mean": 180.0,
+                "median": 178.5,
+                "min": 150.0,
+                "max": 220.0,
+                "std_dev": 25.0,
+                "range": 70.0,
+                "percentage_voiced": 0.85,
+            },
+            "formants": {
+                "available_modes": [],
+            },
+            "harmonicity": {"mean_hnr_db": 22.5},
+            "voice_quality": {
+                "raw_h1_h2_db": 4.1,
+                "corrected_h1_h2_db": 3.6,
+                "preferred_metric": "corrected_h1_h2",
+            },
+            "spectral_tilt": 4.8,
+            "timestamp": "2025-01-01T00:00:00+00:00",
+        }
+    )
+
+    assert result.voice_quality == VoiceQualityResult(
+        raw_h1_h2_db=4.1,
+        corrected_h1_h2_db=3.6,
+        preferred_metric="corrected_h1_h2",
+    )
+    assert result.spectral_tilt == 4.8
 
 
 def test_deserialize_optional_positive_normalizes_sentinels() -> None:

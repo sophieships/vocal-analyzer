@@ -8,14 +8,15 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    VoiceQualityResult,
     VowelClassSummary,
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import (
     _hnr_clarity_suggestion,
     _resonance_suggestion,
-    _spectral_tilt_suggestion,
     _variability_suggestion,
+    _voice_quality_suggestion,
     generate_summary,
     interpret_result,
 )
@@ -27,6 +28,7 @@ def _make_result(
     per_vowel_f3: float | None = 2825.0,
     hnr: float = 22.0,
     spectral_tilt: float | None = 4.8,
+    voice_quality: VoiceQualityResult | None = None,
     std_dev: float = 30.0,
     std_dev_semitones: float | None = 3.2,
     include_whole: bool = True,
@@ -83,6 +85,18 @@ def _make_result(
             per_vowel=per_vowel,
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        voice_quality=voice_quality
+        if voice_quality is not None
+        else (
+            VoiceQualityResult(
+                raw_h1_h2_db=spectral_tilt,
+                corrected_h1_h2_db=3.9 if spectral_tilt is not None else None,
+                h1_a3_db=2.7 if spectral_tilt is not None else None,
+                preferred_metric="h1_a3" if spectral_tilt is not None else None,
+            )
+            if spectral_tilt is not None
+            else None
+        ),
         spectral_tilt=spectral_tilt,
     )
 
@@ -91,14 +105,14 @@ def test_interpret_returns_insights():
     result = _make_result()
     insights = interpret_result(result)
     assert len(insights) > 0
-    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, tilt, HNR
+    # Should have pitch, expressiveness, dispersion/VTL, raw formant note, voice quality, HNR
     metric_names = [i.metric_name for i in insights]
     assert any("F0" in n for n in metric_names)
     assert any("Expressiveness" in n for n in metric_names)
     assert "Formant Dispersion" in metric_names
     assert "Estimated Vocal Tract Length" in metric_names
     assert "Raw Formant Display" in metric_names
-    assert "Spectral Tilt (H1-H2)" in metric_names
+    assert "Voice Quality" in metric_names
     assert "Voice Clarity (HNR)" in metric_names
 
 
@@ -186,46 +200,73 @@ def test_interpret_omits_expressiveness_insight_for_legacy_results_without_semit
 
 
 def test_interpret_reports_legacy_voice_quality_without_classifying_hnr():
-    result = _make_result(spectral_tilt=None)
+    result = _make_result(spectral_tilt=None, voice_quality=None)
 
     insights = interpret_result(result)
 
     hnr_insight = next(i for i in insights if i.metric_name == "Voice Clarity (HNR)")
 
-    assert all(i.metric_name != "Spectral Tilt (H1-H2)" for i in insights)
+    assert all(i.metric_name != "Voice Quality" for i in insights)
     assert hnr_insight.classification == ""
     assert "not as a gender category" in hnr_insight.explanation
 
 
-def test_summary_mentions_spectral_tilt_when_available():
+def test_summary_mentions_voice_quality_when_available():
     result = _make_result()
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "spectral tilt (h1-h2) is 4.8 db" in summary.lower()
+    assert "voice quality is described with h1*-a3* at 2.7 db" in summary.lower()
 
 
-def test_summary_mentions_unavailable_spectral_tilt_for_legacy_results():
-    result = _make_result(spectral_tilt=None)
+def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
+    result = _make_result(spectral_tilt=None, voice_quality=None)
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "voice-quality classification is unavailable" in summary.lower()
+    assert "voice-quality detail is unavailable" in summary.lower()
 
 
-def test_spectral_tilt_suggestion_feminine_branch():
-    suggestion = _spectral_tilt_suggestion("feminine")
-    assert "feminine range" in suggestion
+def test_voice_quality_suggestion_includes_breathiness_caution():
+    suggestion = _voice_quality_suggestion(_make_result())
+    assert "not recommended as a training target" in suggestion
 
 
-def test_spectral_tilt_suggestion_androgynous_branch():
-    suggestion = _spectral_tilt_suggestion("androgynous")
-    assert "androgynous range" in suggestion
+def test_voice_quality_suggestion_adds_high_f0_caveat():
+    suggestion = _voice_quality_suggestion(_make_result(pitch_median=190.0))
+    assert "higher f0 values" in suggestion.lower()
 
 
-def test_spectral_tilt_suggestion_masculine_branch():
-    suggestion = _spectral_tilt_suggestion("masculine")
-    assert "lower side" in suggestion
+def test_voice_quality_insight_is_descriptive_without_classification() -> None:
+    result = _make_result()
+
+    insights = interpret_result(result)
+
+    voice_quality = next(i for i in insights if i.metric_name == "Voice Quality")
+    assert voice_quality.classification == ""
+    assert "descriptively rather than as a gender category" in voice_quality.explanation
+
+
+def test_voice_quality_insight_adds_high_f0_caveat() -> None:
+    result = _make_result(pitch_median=190.0)
+
+    insights = interpret_result(result)
+
+    voice_quality = next(i for i in insights if i.metric_name == "Voice Quality")
+    assert "above 175 hz" in voice_quality.explanation.lower()
+
+
+def test_voice_quality_falls_back_to_raw_h1_h2_for_legacy_results() -> None:
+    result = _make_result(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2"),
+    )
+
+    insights = interpret_result(result)
+
+    voice_quality = next(i for i in insights if i.metric_name == "Voice Quality")
+    assert "raw h1-h2" in voice_quality.explanation.lower()
+    assert voice_quality.value == 4.8
 
 
 def test_hnr_clarity_suggestion_high_branch():

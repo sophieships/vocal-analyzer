@@ -97,6 +97,7 @@ def extract_formants(
     max_number_of_formants: int = 5,
     mode: FormantAnalysisMode = "both",
     optimize_ceiling: bool = True,
+    analysis: PreparedFormantAnalysis | None = None,
 ) -> FormantResult:
     """Extract formants using whole-recording, per-vowel, or both modes.
 
@@ -107,7 +108,7 @@ def extract_formants(
     if mode not in ("whole", "per_vowel", "both"):
         raise ValueError(f"Unsupported formant mode: {mode}")
 
-    analysis = prepare_formant_analysis(
+    analysis = analysis or prepare_formant_analysis(
         sound,
         pitch_median_hz=pitch_median_hz,
         max_formant=max_formant,

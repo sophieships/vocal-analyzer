@@ -358,9 +358,8 @@ def test_upload_happy_path_returns_completed_result(client):
     result_resp = client.get(f"/api/result/{job_id}")
     assert result_resp.status_code == 200
     payload = result_resp.json()
-    assert set(payload["ranges"]) == {"pitch", "formant_dispersion", "spectral_tilt"}
+    assert set(payload["ranges"]) == {"pitch", "formant_dispersion"}
     assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
-    assert payload["ranges"]["spectral_tilt"]["metric_name"] == "Spectral Tilt (H1-H2)"
     assert payload["summary"] == "Looks good."
     assert payload["transcript"]["full_text"] == "hello world"
     assert payload["transcript_status"] is None

@@ -8,10 +8,11 @@ from pathlib import Path
 import parselmouth
 
 from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate_audio
+from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.pitch import extract_pitch
-from vocal_analyzer.engine.voice_quality import extract_spectral_tilt
+from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.models.results import AnalysisResult
 
 
@@ -50,6 +51,13 @@ def analyze_sound(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
+    formant_analysis = prepare_formant_analysis(
+        sound,
+        pitch_median_hz=pitch_result.median,
+        max_formant=config.max_formant,
+        optimize_ceiling=config.optimize_formant_ceiling,
+        voiced_times=voiced_info.voiced_times,
+    )
     formant_result = extract_formants(
         sound,
         voiced_info=voiced_info,
@@ -57,6 +65,7 @@ def analyze_sound(
         max_formant=config.max_formant,
         mode=config.formant_mode,
         optimize_ceiling=config.optimize_formant_ceiling,
+        analysis=formant_analysis,
     )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
@@ -64,9 +73,11 @@ def analyze_sound(
         else config.pitch_floor
     )
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
-    spectral_tilt = extract_spectral_tilt(
+    voice_quality = extract_corrected_voice_quality(
         sound,
         pitch_median_hz=pitch_result.median,
+        formant=formant_analysis.formant,
+        voiced_times=voiced_info.voiced_times,
     )
 
     return AnalysisResult(
@@ -74,7 +85,8 @@ def analyze_sound(
         pitch=pitch_result,
         formants=formant_result,
         harmonicity=hnr_result,
-        spectral_tilt=spectral_tilt,
+        voice_quality=voice_quality,
+        spectral_tilt=voice_quality.raw_h1_h2_db if voice_quality is not None else None,
     )
 
 

@@ -39,7 +39,6 @@ def _row(
     spectral_tilt: float | None = 2.5,
     pitch_label: str = "androgynous",
     formant_dispersion_label: str = "androgynous",
-    spectral_tilt_label: str = "androgynous",
     include_per_vowel: bool = False,
     per_vowel_f1: float | None = None,
     per_vowel_f2: float | None = None,
@@ -77,8 +76,6 @@ def _row(
     if vtl_cm is not None:
         formants["vtl_cm"] = vtl_cm
         formants["whole_recording"]["vtl_cm"] = vtl_cm
-    if spectral_tilt is not None:
-        classifications["spectral_tilt"] = spectral_tilt_label
     if include_per_vowel:
         formants["available_modes"] = ["whole_recording", "per_vowel"]
         formants["per_vowel"] = {
@@ -125,6 +122,18 @@ def _row(
                 "mean_hnr_db": hnr,
             },
             "pitch": pitch_payload,
+            **(
+                {
+                    "voice_quality": {
+                        "raw_h1_h2_db": spectral_tilt,
+                        "corrected_h1_h2_db": round(spectral_tilt - 0.5, 2),
+                        "h1_a3_db": round(spectral_tilt - 1.0, 2),
+                        "preferred_metric": "h1_a3",
+                    }
+                }
+                if spectral_tilt is not None
+                else {}
+            ),
             **({"spectral_tilt": spectral_tilt} if spectral_tilt is not None else {}),
             "timestamp": timestamp,
         },
@@ -244,8 +253,8 @@ def test_compare_to_baseline_skips_optional_null_metrics(
     current_row = _row("entry-1")
     baseline_row["result"]["spectral_tilt"] = None
     current_row["result"]["spectral_tilt"] = None
-    baseline_row["classifications"].pop("spectral_tilt")
-    current_row["classifications"].pop("spectral_tilt")
+    baseline_row["result"]["voice_quality"] = None
+    current_row["result"]["voice_quality"] = None
 
     _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     _write_json(tmp_path / "run" / "results.json", [current_row])
@@ -616,7 +625,7 @@ def test_compare_to_baseline_handles_new_classification_metric(
 
     baseline_row = _row("entry-1", tags=("baseline",))
     baseline_normalized = compare._normalized_result_payload(baseline_row)
-    del baseline_normalized["classifications"]["spectral_tilt"]
+    del baseline_normalized["classifications"]["formant_dispersion"]
 
     current_row = _row("entry-1", tags=("baseline",))
 
@@ -626,7 +635,7 @@ def test_compare_to_baseline_handles_new_classification_metric(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     new_class = [w for w in result["warnings"] if w["kind"] == "new_classification"]
     assert len(new_class) == 1
-    assert new_class[0]["metric"] == "spectral_tilt"
+    assert new_class[0]["metric"] == "formant_dispersion"
     assert new_class[0]["actual"] == "androgynous"
 
 
@@ -673,7 +682,7 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     baseline.mkdir(parents=True)
 
     baseline_row = _row("entry-1", tags=("baseline",))
-    for metric_name in ("formant_dispersion", "spectral_tilt"):
+    for metric_name in ("formant_dispersion",):
         baseline_row["classifications"].pop(metric_name)
     baseline_row["result"]["pitch"].pop("std_dev_semitones")
     baseline_row["result"]["formants"].pop("formant_dispersion_hz")
@@ -681,6 +690,7 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     baseline_row["result"]["formants"].pop("vtl_cm")
     baseline_row["result"]["formants"]["whole_recording"].pop("vtl_cm")
     baseline_row["result"].pop("spectral_tilt")
+    baseline_row["result"].pop("voice_quality")
     current_row = _row("entry-1", tags=("baseline",))
 
     _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
@@ -690,7 +700,6 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     assert result["passed"] is True
     assert {warning["metric"] for warning in result["warnings"]} == {
         "formant_dispersion",
-        "spectral_tilt",
     }
 
 
@@ -704,7 +713,7 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
 
     baseline_row = _row("entry-1", tags=("baseline",))
     current_row = _row("entry-1", tags=("baseline",))
-    del current_row["result"]["spectral_tilt"]
+    del current_row["result"]["voice_quality"]
 
     _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
     _write_json(tmp_path / "run" / "results.json", [current_row])
@@ -713,8 +722,12 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
 
     assert result["passed"] is False
     missing = [failure for failure in result["failures"] if failure["kind"] == "missing_metric"]
-    assert len(missing) == 1
-    assert missing[0]["metric"] == "spectral_tilt"
+    assert len(missing) == 3
+    assert {item["metric"] for item in missing} == {
+        "voice_quality.raw_h1_h2_db",
+        "voice_quality.corrected_h1_h2_db",
+        "voice_quality.h1_a3_db",
+    }
 
 
 def test_get_metric_includes_entry_id_and_path_context() -> None:

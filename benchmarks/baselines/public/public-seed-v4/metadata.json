@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "environment": {
+    "machine": "mac.lan",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "feat/corrected-voice-quality",
+    "dirty": true,
+    "sha": "a1a7907fd46860b602a305acf079107cd8a207ab",
+    "short_sha": "a1a7907"
+  },
+  "subset": "all",
+  "suite": "public-seed",
+  "timestamp": "2026-04-06T06:52:27.848599+00:00"
+}

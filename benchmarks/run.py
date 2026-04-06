@@ -48,7 +48,6 @@ from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
-    SPECTRAL_TILT_RANGES,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
 
@@ -75,11 +74,6 @@ def _classifications(result: AnalysisPayload) -> dict[str, str]:
     if dispersion is not None:
         classifications["formant_dispersion"] = FORMANT_DISPERSION_RANGES.classify(
             dispersion
-        )
-    spectral_tilt = result.get("spectral_tilt")
-    if isinstance(spectral_tilt, (int, float)):
-        classifications["spectral_tilt"] = SPECTRAL_TILT_RANGES.classify(
-            float(spectral_tilt)
         )
     return classifications
 
