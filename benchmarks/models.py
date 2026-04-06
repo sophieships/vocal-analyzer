@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
-from vocal_analyzer.models.results import VowelClassName
+from vocal_analyzer.models.results import PreferredMetricName, VowelClassName
 
 ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
 ControlFormat = Literal["wav", "mp3"]
@@ -210,7 +210,7 @@ class VoiceQualityPayload(TypedDict, total=False):
     raw_h1_h2_db: float
     corrected_h1_h2_db: float
     h1_a3_db: float
-    preferred_metric: str
+    preferred_metric: PreferredMetricName
 
 
 class AnalysisPayload(TypedDict):

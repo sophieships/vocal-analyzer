@@ -31,6 +31,16 @@ VALID_VOWEL_CLASS_NAMES: tuple[VowelClassName, ...] = (
     "close-back",
     "mid-central",
 )
+PreferredMetricName: TypeAlias = Literal[
+    "h1_a3",
+    "corrected_h1_h2",
+    "raw_h1_h2",
+]
+VALID_PREFERRED_METRICS: tuple[PreferredMetricName, ...] = (
+    "h1_a3",
+    "corrected_h1_h2",
+    "raw_h1_h2",
+)
 VTL_CONSISTENCY_TOLERANCE_CM = 0.05
 
 
@@ -575,7 +585,7 @@ class VoiceQualityResult:
     raw_h1_h2_db: float | None = None
     corrected_h1_h2_db: float | None = None
     h1_a3_db: float | None = None
-    preferred_metric: str | None = None
+    preferred_metric: PreferredMetricName | None = None
 
     def __post_init__(self) -> None:
         optional_metrics = {
@@ -586,7 +596,7 @@ class VoiceQualityResult:
         for name, value in optional_metrics.items():
             if value is not None and not isfinite(value):
                 raise ValueError(f"{name} must be finite when provided")
-        if self.preferred_metric not in (None, "h1_a3", "corrected_h1_h2", "raw_h1_h2"):
+        if self.preferred_metric not in (None, *VALID_PREFERRED_METRICS):
             raise ValueError(
                 "preferred_metric must be one of None, 'h1_a3', "
                 "'corrected_h1_h2', or 'raw_h1_h2'"
@@ -614,7 +624,7 @@ class VoiceQualityResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> VoiceQualityResult:
-        valid_metrics = (None, "h1_a3", "corrected_h1_h2", "raw_h1_h2")
+        valid_metrics = (None, *VALID_PREFERRED_METRICS)
         raw_preferred = data.get("preferred_metric")
         if raw_preferred not in valid_metrics:
             logger.warning(
