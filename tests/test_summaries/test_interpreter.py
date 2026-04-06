@@ -314,6 +314,21 @@ def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
     assert "at least 3 distinct vowel classes" not in summary.lower()
 
 
+def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
+    """The per-vowel-only branch (legacy results) has its own copy of the hint."""
+    result = _make_result(
+        include_whole=False,
+        include_per_vowel=True,
+        include_vowel_summary=True,
+        vowel_summary_count=1,
+        duration_seconds=5.0,
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" in summary.lower()
+
+
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
     result = _make_result(spectral_tilt=None, voice_quality=None)
 
