@@ -112,6 +112,14 @@ def analyze_sound(
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
         has_voice_quality=voice_quality is not None,
     )
+    if voice_quality is None:
+        measurement_warnings.append(
+            "Voice-quality extraction was unsuccessful for this recording."
+        )
+    if intensity_result.mean_db is None:
+        measurement_warnings.append(
+            "Intensity measurement was unsuccessful for this recording."
+        )
 
     return AnalysisResult(
         audio_info=audio_info,
