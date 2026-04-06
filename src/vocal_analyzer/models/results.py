@@ -745,9 +745,27 @@ class AnalysisResult:
     @classmethod
     def from_dict(cls, data: dict) -> AnalysisResult:
         voice_quality_payload = data.get("voice_quality")
+        if voice_quality_payload is not None and not isinstance(
+            voice_quality_payload, dict
+        ):
+            logger.warning(
+                "voice_quality payload is %s, not dict; ignoring.",
+                type(voice_quality_payload).__name__,
+            )
         voice_quality = (
             VoiceQualityResult.from_dict(voice_quality_payload)
             if isinstance(voice_quality_payload, dict)
+            else None
+        )
+        intensity_payload = data.get("intensity")
+        if intensity_payload is not None and not isinstance(intensity_payload, dict):
+            logger.warning(
+                "intensity payload is %s, not dict; ignoring.",
+                type(intensity_payload).__name__,
+            )
+        intensity = (
+            IntensityResult.from_dict(intensity_payload)
+            if isinstance(intensity_payload, dict)
             else None
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
@@ -760,11 +778,7 @@ class AnalysisResult:
             pitch=PitchResult.from_dict(data["pitch"]),
             formants=FormantResult.from_dict(data["formants"]),
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
-            intensity=(
-                IntensityResult.from_dict(data["intensity"])
-                if isinstance(data.get("intensity"), dict)
-                else None
-            ),
+            intensity=intensity,
             voice_quality=voice_quality,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             spectral_tilt=spectral_tilt,
