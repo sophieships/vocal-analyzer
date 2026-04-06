@@ -578,7 +578,7 @@ class IntensityResult:
         return cls(mean_db=_deserialize_optional_finite(data.get("mean_db")))
 
 
-@dataclass
+@dataclass(frozen=True)
 class VoiceQualityResult:
     """Structured voice-quality metrics with preferred-metric dispatch and validation."""
 
