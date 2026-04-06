@@ -377,6 +377,28 @@ def test_analyze_sound_tolerates_missing_spectral_tilt(
     assert result.voice_quality is None
 
 
+def test_analyze_sound_nulls_spectral_tilt_when_raw_h1_h2_suppressed(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Legacy spectral_tilt must not leak the suppressed raw H1-H2 value."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=5.2,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 5.2
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.spectral_tilt is None
+
+
 def test_analyze_sound_rejects_short_audio(short_sine: parselmouth.Sound):
     with pytest.raises(AudioTooShortError, match="too short to analyze"):
         analyze_sound(short_sine, file_path="short.wav")

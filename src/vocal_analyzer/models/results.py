@@ -714,7 +714,10 @@ class AnalysisResult:
         if self.spectral_tilt is not None and not isfinite(self.spectral_tilt):
             raise ValueError("spectral_tilt must be finite when provided")
         if self.voice_quality is not None:
-            if self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
+            if self.voice_quality.raw_h1_h2_suppressed_at_high_f0:
+                # Suppressed raw H1-H2 must not leak into the legacy field.
+                self.spectral_tilt = None
+            elif self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
                 logger.debug(
                     "Backfilling voice_quality.raw_h1_h2_db from spectral_tilt=%.2f.",
                     self.spectral_tilt,

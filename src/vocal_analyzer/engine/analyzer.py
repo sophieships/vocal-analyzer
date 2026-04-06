@@ -136,7 +136,12 @@ def analyze_sound(
         intensity=intensity_result,
         voice_quality=voice_quality,
         measurement_warnings=measurement_warnings,
-        spectral_tilt=voice_quality.raw_h1_h2_db if voice_quality is not None else None,
+        spectral_tilt=(
+            voice_quality.raw_h1_h2_db
+            if voice_quality is not None
+            and not voice_quality.raw_h1_h2_suppressed_at_high_f0
+            else None
+        ),
     )
 
 

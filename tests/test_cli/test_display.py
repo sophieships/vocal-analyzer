@@ -355,6 +355,36 @@ def test_render_comparison_shows_spectral_tilt_delta() -> None:
     assert "▲ +3.0 dB" in output
 
 
+def test_render_comparison_marks_suppressed_spectral_tilt_unavailable() -> None:
+    """Compare view must not render a numeric delta when raw H1-H2 was suppressed."""
+    left = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+    right = _make_result(
+        pitch_median=195.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=5.2,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Spectral Tilt" in output
+    tilt_line = next(line for line in output.splitlines() if "Spectral Tilt" in line)
+    assert "N/A" in tilt_line
+    assert "▲" not in tilt_line and "▼" not in tilt_line
+
+
 def test_derive_md_path():
     assert _derive_md_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.md")
 
