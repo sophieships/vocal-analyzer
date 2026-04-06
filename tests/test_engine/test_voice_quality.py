@@ -296,3 +296,19 @@ def test_extract_corrected_voice_quality_logs_warning_on_praat_error(
 
     assert result is None
     assert "spectrum computation failed" in caplog.text
+
+
+def test_extract_corrected_voice_quality_propagates_non_praat_errors() -> None:
+    class _BadSound:
+        sampling_frequency = 44_100
+
+        def to_spectrum(self):
+            raise ValueError("unexpected")
+
+    with pytest.raises(ValueError, match="unexpected"):
+        extract_corrected_voice_quality(
+            _BadSound(),
+            pitch_median_hz=200.0,
+            formant=None,
+            voiced_times=np.array([0.1, 0.2]),
+        )
