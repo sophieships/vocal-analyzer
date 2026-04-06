@@ -6,6 +6,7 @@ from typing import get_args
 import pytest
 
 from vocal_analyzer.models.results import (
+    VALID_PREFERRED_METRICS,
     VALID_VOWEL_CLASS_NAMES,
     AnalysisResult,
     AudioInfo,
@@ -15,6 +16,7 @@ from vocal_analyzer.models.results import (
     IntensityResult,
     PerVowelFormantAnalysis,
     PitchResult,
+    PreferredMetricName,
     VoiceQualityResult,
     VowelClassName,
     VowelClassSummary,
@@ -997,3 +999,7 @@ def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
 
 def test_vowel_class_literal_matches_allowed_names() -> None:
     assert set(get_args(VowelClassName)) == set(VALID_VOWEL_CLASS_NAMES)
+
+
+def test_preferred_metric_literal_matches_valid_tuple() -> None:
+    assert set(get_args(PreferredMetricName)) == set(VALID_PREFERRED_METRICS)
