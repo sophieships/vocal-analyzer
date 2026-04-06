@@ -714,7 +714,9 @@ class AnalysisResult:
                     raw_h1_h2_db=self.spectral_tilt,
                     corrected_h1_h2_db=self.voice_quality.corrected_h1_h2_db,
                     h1_a3_db=self.voice_quality.h1_a3_db,
-                    preferred_metric=self.voice_quality.preferred_metric or "raw_h1_h2",
+                    preferred_metric=self.voice_quality.preferred_metric
+                    if self.voice_quality.preferred_metric is not None
+                    else "raw_h1_h2",
                 )
             elif self.spectral_tilt is None:
                 logger.debug(
