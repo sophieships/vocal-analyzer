@@ -42,6 +42,7 @@ def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
         pitch_median_hz=210.0,
         f1_median_hz=240.0,
         has_voice_quality=True,
+        sample_rate_hz=44_100,
     )
 
     assert any("High F0" in warning for warning in warnings)
@@ -54,6 +55,7 @@ def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
         pitch_median_hz=150.0,
         f1_median_hz=400.0,
         has_voice_quality=False,
+        sample_rate_hz=44_100,
     )
 
     assert warnings == []
@@ -61,10 +63,10 @@ def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
 
 def test_build_measurement_warnings_high_f0_boundary() -> None:
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.0, f1_median_hz=400.0, has_voice_quality=False,
+        pitch_median_hz=200.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.1, f1_median_hz=400.0, has_voice_quality=False,
+        pitch_median_hz=200.1, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=44_100,
     )
 
     assert not any("High F0" in w for w in at_boundary)
@@ -73,10 +75,10 @@ def test_build_measurement_warnings_high_f0_boundary() -> None:
 
 def test_build_measurement_warnings_voice_quality_boundary() -> None:
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=175.0, f1_median_hz=400.0, has_voice_quality=True,
+        pitch_median_hz=175.0, f1_median_hz=400.0, has_voice_quality=True, sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=175.1, f1_median_hz=400.0, has_voice_quality=True,
+        pitch_median_hz=175.1, f1_median_hz=400.0, has_voice_quality=True, sample_rate_hz=44_100,
     )
 
     assert not any("above 175 Hz" in w for w in at_boundary)
@@ -86,14 +88,26 @@ def test_build_measurement_warnings_voice_quality_boundary() -> None:
 def test_build_measurement_warnings_source_filter_coupling_boundary() -> None:
     # threshold is F0 > 0.8 * F1; with F1=250, boundary is 200.0
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.0, f1_median_hz=250.0, has_voice_quality=False,
+        pitch_median_hz=200.0, f1_median_hz=250.0, has_voice_quality=False, sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.1, f1_median_hz=250.0, has_voice_quality=False,
+        pitch_median_hz=200.1, f1_median_hz=250.0, has_voice_quality=False, sample_rate_hz=44_100,
     )
 
     assert not any("source-filter coupling" in w for w in at_boundary)
     assert any("source-filter coupling" in w for w in above_boundary)
+
+
+def test_build_measurement_warnings_low_sample_rate_boundary() -> None:
+    at_boundary = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=16_000,
+    )
+    below_boundary = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=15_999,
+    )
+
+    assert not any("16 kHz" in w for w in at_boundary)
+    assert any("16 kHz" in w for w in below_boundary)
 
 
 def test_analyze_sound_adds_expected_measurement_warnings(

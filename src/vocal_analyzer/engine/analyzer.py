@@ -34,9 +34,15 @@ def _build_measurement_warnings(
     pitch_median_hz: float,
     f1_median_hz: float | None,
     has_voice_quality: bool,
+    sample_rate_hz: int,
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
     warnings: list[str] = []
+    if sample_rate_hz < 16_000:
+        warnings.append(
+            "Sample rates below 16 kHz reduce confidence in resonance and voice-quality "
+            "measures, even when pitch remains usable."
+        )
     if pitch_median_hz > 200.0:
         warnings.append(
             "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
@@ -111,6 +117,7 @@ def analyze_sound(
         pitch_median_hz=pitch_result.median,
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
         has_voice_quality=voice_quality is not None,
+        sample_rate_hz=audio_info.sample_rate,
     )
     if voice_quality is None:
         measurement_warnings.append(
