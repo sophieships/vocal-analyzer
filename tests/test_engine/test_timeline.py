@@ -1,8 +1,12 @@
 """Tests for timeline data extraction."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import parselmouth
+import pytest
 
+import vocal_analyzer.engine.timeline as timeline_module
 from vocal_analyzer.engine.timeline import extract_timeline
 from vocal_analyzer.models.timeline import TimelineData, WordSegment
 
@@ -94,3 +98,33 @@ def test_word_segment_round_trip():
     assert restored.text == "world"
     assert restored.start == 1.0
     assert restored.end == 1.5
+
+
+def test_extract_timeline_disables_corridor_without_voiced_times(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    calls: list[dict[str, object]] = []
+
+    class _FakeFormant:
+        n_frames = 1
+
+        def get_time_from_frame_number(self, _frame_number: int) -> float:
+            return 0.1
+
+        def get_value_at_time(self, _formant_index: int, _time: float) -> float:
+            return 500.0
+
+    def fake_prepare_formant_analysis(*_args, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(formant=_FakeFormant())
+
+    monkeypatch.setattr(
+        timeline_module,
+        "prepare_formant_analysis",
+        fake_prepare_formant_analysis,
+    )
+
+    result = extract_timeline(_make_sound())
+
+    assert result.formant_tracks
+    assert calls[0]["optimize_ceiling"] is False

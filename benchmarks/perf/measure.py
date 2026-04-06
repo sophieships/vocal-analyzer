@@ -10,11 +10,17 @@ import resource
 import statistics
 import time
 import tracemalloc
+from dataclasses import replace
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+
+
+def _config_for_mode(config: AnalysisConfig, *, mode: str) -> AnalysisConfig:
+    """Preserve caller config while overriding only the formant mode."""
+    return replace(config, formant_mode=mode)
 
 
 def measure_imports() -> dict[str, float]:
@@ -75,12 +81,7 @@ def measure_analysis(
     mode_results: dict[str, dict[str, object]] = {}
 
     for mode in modes:
-        cfg = AnalysisConfig(
-            pitch_floor=config.pitch_floor,
-            pitch_ceiling=config.pitch_ceiling,
-            max_formant=config.max_formant,
-            formant_mode=mode,
-        )
+        cfg = _config_for_mode(config, mode=mode)
         # Warmup
         analyze_sound(sound, config=cfg)
 
@@ -171,18 +172,8 @@ def measure_scaling(
 
         slice_sound = parselmouth.Sound(slice_values.astype(np.float64), sampling_frequency=sr)
 
-        cfg_both = AnalysisConfig(
-            pitch_floor=config.pitch_floor,
-            pitch_ceiling=config.pitch_ceiling,
-            max_formant=config.max_formant,
-            formant_mode="both",
-        )
-        cfg_whole = AnalysisConfig(
-            pitch_floor=config.pitch_floor,
-            pitch_ceiling=config.pitch_ceiling,
-            max_formant=config.max_formant,
-            formant_mode="whole",
-        )
+        cfg_both = _config_for_mode(config, mode="both")
+        cfg_whole = _config_for_mode(config, mode="whole")
 
         # Warmup
         analyze_sound(slice_sound, config=cfg_both)

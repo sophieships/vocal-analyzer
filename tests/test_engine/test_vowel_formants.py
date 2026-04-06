@@ -1,10 +1,13 @@
 """Tests for per-segment vowel formant extraction."""
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import parselmouth
+import pytest
 
+import vocal_analyzer.engine.vowel_formants as vowel_formants_module
 from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 from vocal_analyzer.models.transcription import TranscriptSegment
 
@@ -123,3 +126,30 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
     assert results[0].f1_median == 500.0
     assert results[0].f2_median is None
     assert results[0].f3_median is None
+
+
+def test_extract_segment_formants_disables_corridor_without_voiced_times(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    calls: list[dict[str, object]] = []
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+    def fake_prepare_formant_analysis(*_args, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(formant=_FakeFormant())
+
+    monkeypatch.setattr(
+        vowel_formants_module,
+        "prepare_formant_analysis",
+        fake_prepare_formant_analysis,
+    )
+
+    sound = _make_sound()
+    segments = [TranscriptSegment(text="word", start=0.5, end=1.5)]
+    results = extract_segment_formants(sound, segments)
+
+    assert len(results) == 1
+    assert calls[0]["optimize_ceiling"] is False
