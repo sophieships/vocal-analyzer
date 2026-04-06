@@ -216,6 +216,18 @@ def test_render_markdown_notes_correction_failed_voice_quality():
     assert "raw H1-H2 fallback" in md
 
 
+def test_render_markdown_low_sr_voice_quality_labeled_skipped():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    md = render_markdown(result, insights, summary)
+
+    assert "skipped — sample rate below 16 kHz" in md
+    assert "unavailable in this saved result" not in md.split("### Voice Quality")[1].split("##")[0]
+
+
 def test_render_markdown_combines_suppressed_and_correction_failed_notes():
     md = _render(
         pitch_median=190.0,

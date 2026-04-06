@@ -13,6 +13,7 @@ from vocal_analyzer.models.results import AnalysisResult
 _CORRECTION_FAILED_NOTE = (
     "Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback."
 )
+_LOW_SAMPLE_RATE_SKIP_HZ = 16_000
 
 
 def _label_for_preferred_metric(result: AnalysisResult) -> str:
@@ -64,6 +65,12 @@ def voice_quality_render_parts(
     if vq is None:
         if result.spectral_tilt is not None:
             return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
+        if result.audio_info.sample_rate < _LOW_SAMPLE_RATE_SKIP_HZ:
+            return (
+                "Voice quality",
+                "skipped — sample rate below 16 kHz",
+                None,
+            )
         return ("Voice quality", "unavailable in this saved result", None)
 
     if vq.raw_h1_h2_suppressed_at_high_f0:

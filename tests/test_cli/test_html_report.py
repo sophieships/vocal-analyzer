@@ -253,6 +253,19 @@ def test_html_notes_correction_failed_voice_quality():
     assert "raw H1-H2 fallback" in html
 
 
+def test_html_low_sr_voice_quality_labeled_skipped():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    html = render_html(result, insights, summary)
+
+    assert "skipped \u2014 sample rate below 16 kHz" in html
+    voice_quality_block = html.split("Voice Quality")[1]
+    assert "unavailable in this saved result" not in voice_quality_block.split("Insights")[0]
+
+
 def test_html_combines_suppressed_and_correction_failed_notes():
     html = _render(
         spectral_tilt=None,
