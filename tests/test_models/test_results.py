@@ -314,6 +314,27 @@ def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
     assert VoiceQualityResult().preferred_value() is None
 
 
+@pytest.mark.parametrize(
+    "field_name", ["raw_h1_h2_db", "corrected_h1_h2_db", "h1_a3_db"]
+)
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_voice_quality_result_rejects_non_finite_metric(
+    field_name: str, bad_value: float
+) -> None:
+    with pytest.raises(ValueError, match="must be finite"):
+        VoiceQualityResult(**{field_name: bad_value})
+
+
+def test_voice_quality_result_rejects_bogus_preferred_metric() -> None:
+    with pytest.raises(ValueError, match="preferred_metric must be one of"):
+        VoiceQualityResult(raw_h1_h2_db=4.0, preferred_metric="garbage")
+
+
+def test_voice_quality_result_rejects_preferred_metric_naming_none_field() -> None:
+    with pytest.raises(ValueError, match="that field is None"):
+        VoiceQualityResult(raw_h1_h2_db=4.0, preferred_metric="h1_a3")
+
+
 def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
     result = AnalysisResult.from_dict(
         {
