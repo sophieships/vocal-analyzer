@@ -314,6 +314,33 @@ def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
     assert VoiceQualityResult().preferred_value() is None
 
 
+def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric() -> None:
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+            preferred_metric="h1_a3",
+        ).preferred_value()
+        == 2.7
+    )
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            preferred_metric="corrected_h1_h2",
+        ).preferred_value()
+        == 3.9
+    )
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+        ).preferred_value()
+        == 4.8
+    )
+
+
 @pytest.mark.parametrize(
     "field_name", ["raw_h1_h2_db", "corrected_h1_h2_db", "h1_a3_db"]
 )
