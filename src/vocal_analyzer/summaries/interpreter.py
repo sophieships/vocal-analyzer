@@ -91,22 +91,24 @@ def _resonance_suggestion(
 ) -> str:
     if dispersion_class == "feminine":
         return (
-            "Your resonance spacing is reading feminine. Keep building the same "
-            "forward, bright shaping that shortens the apparent vocal tract without strain."
+            "Your resonance spacing is reading feminine. If that matches your goal, "
+            "keep building the same forward, bright shaping without strain. If it "
+            "doesn't, use this as a reference point rather than a target."
         )
     if pitch_class in ("androgynous", "feminine") and dispersion_class == "masculine":
         return (
-            "Your pitch is ahead of your resonance spacing. That is common: it usually "
-            "means you are raising F0 without yet shifting vocal tract shaping enough. "
-            "Focus on brighter, more forward resonance and lighter vowel shaping so the "
-            "whole tract sounds shorter, not just higher."
+            "Your pitch is ahead of your resonance spacing. That is common: pitch and "
+            "resonance do not automatically move together. If you want a brighter "
+            "overall read, focus on more forward resonance and lighter vowel shaping so "
+            "the whole tract sounds shorter, not just higher."
         )
     if dispersion_class == "androgynous":
         return (
-            "Your resonance spacing is in the androgynous range. To move further, keep "
-            "practicing forward placement, lighter back-vowel shaping, and gentle larynx "
-            "height work only within a comfortable range. If anything feels strained, "
-            "back off and consider working with a speech-language pathologist."
+            "Your resonance spacing is in the androgynous range. If you want a brighter "
+            "or shorter-tract read, keep practicing forward placement, lighter back-vowel "
+            "shaping, and gentle larynx-height work only within a comfortable range. If "
+            "anything feels strained, back off and consider working with a "
+            "speech-language pathologist."
         )
     vtl_note = (
         f" Your estimated vocal tract length is about {vtl_cm:.1f} cm, which gives you "
@@ -117,9 +119,10 @@ def _resonance_suggestion(
     return (
         "Your resonance spacing is in the masculine range. Resonance is shaped by "
         "the apparent length of the vocal tract and by how forward and bright your "
-        "vowels are. Work on those resonance targets gradually rather than forcing "
-        "them. If anything feels strained, back off and consider working with a "
-        "speech-language pathologist."
+        "vowels are. Pitch and resonance do not automatically move together, so work "
+        "on those resonance targets gradually rather than forcing them. If anything "
+        "feels strained, back off and consider working with a speech-language "
+        "pathologist."
         + vtl_note
     )
 
@@ -483,20 +486,20 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
     else:
         if pitch_class == "feminine" and dispersion_class == "feminine":
             parts.append(
-                "Both your pitch and resonance spacing are reading in the feminine range — "
-                "great progress!"
+                "Your pitch and resonance spacing are both reading in the feminine range."
             )
         elif pitch_class == "feminine" and dispersion_class != "feminine":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range, "
                 f"but your resonance spacing is still reading {dispersion_class}. "
-                "Resonance shaping is your next focus area."
+                "Pitch and resonance do not automatically move together, so those two "
+                "cues may still be moving at different rates."
             )
         elif pitch_class == "androgynous":
             parts.append(
                 f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "Pitch and resonance work together, so read this together with the "
-                "resonance result."
+                "Read that alongside the resonance result, because pitch and resonance "
+                "do not automatically move together."
             )
         else:
             parts.append(
@@ -534,6 +537,12 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             f"class{'es' if n_classes != 1 else ''}. Raw F1/F2/F3 values are shown "
             "descriptively only because individual vowels strongly affect them."
         )
+        if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
+            parts.append(
+                f" This recording included {n_classes} vowel "
+                f"class{'es' if n_classes != 1 else ''}; speech with at least 3 "
+                "distinct vowel classes usually gives more reliable resonance estimates."
+            )
     elif result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
         n_classes = len(result.formants.vowel_summaries)
@@ -544,6 +553,11 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
             "This saved result predates whole-recording dispersion/VTL, so the "
             "per-vowel values are descriptive only."
         )
+        if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
+            parts.append(
+                f" Speech with at least 3 distinct vowel classes usually gives more "
+                "reliable resonance estimates than a narrow vowel sample."
+            )
     elif result.formants.whole_recording is not None:
         parts.append(
             "\n\nNote: Formant (resonance) values are averaged across the whole recording "

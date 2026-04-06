@@ -37,7 +37,17 @@ def _make_result(
     include_whole: bool = True,
     include_per_vowel: bool = True,
     include_vowel_summary: bool = False,
+    vowel_summary_count: int | None = None,
+    duration_seconds: float = 5.0,
 ) -> AnalysisResult:
+    vowel_summary_count = (
+        1 if include_vowel_summary and vowel_summary_count is None else vowel_summary_count or 0
+    )
+    vowel_summary_templates = [
+        ("open", 520.0, f2_median + 50.0, per_vowel_f3),
+        ("close-front", 330.0, f2_median + 420.0, 2800.0),
+        ("close-back", 360.0, f2_median - 250.0, 2750.0),
+    ]
     whole_recording = None
     if include_whole:
         whole_recording = WholeRecordingFormantAnalysis(
@@ -60,20 +70,22 @@ def _make_result(
             ),
             vowel_summaries=[
                 VowelClassSummary(
-                    vowel_class="open",
+                    vowel_class=vowel_class,
                     count=1,
-                    f1_median=520.0,
-                    f2_median=f2_median + 50.0,
-                    f3_median=per_vowel_f3,
+                    f1_median=f1_value,
+                    f2_median=f2_value,
+                    f3_median=f3_value,
                     f1_std=0.0,
                     f2_std=0.0,
-                ),
-            ] if include_vowel_summary else [],
+                )
+                for vowel_class, f1_value, f2_value, f3_value
+                in vowel_summary_templates[:vowel_summary_count]
+            ],
         )
 
     return AnalysisResult(
         audio_info=AudioInfo(
-            duration_seconds=5.0,
+            duration_seconds=duration_seconds,
             sample_rate=44100,
             num_channels=1,
             file_path="/tmp/test.wav",
@@ -144,7 +156,7 @@ def test_summary_includes_formant_caveat():
 
 
 def test_summary_mentions_dual_mode_when_per_vowel_available():
-    result = _make_result()
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=3)
     insights = interpret_result(result)
     summary = generate_summary(result, insights)
     assert "whole-recording" in summary.lower()
@@ -242,6 +254,31 @@ def test_pitch_suggestion_for_feminine_pitch_avoids_praise_language() -> None:
 
     assert "nice work" not in pitch_insight.suggestion.lower()
     assert "perceptual range" in pitch_insight.suggestion.lower()
+
+
+def test_summary_avoids_old_progress_language() -> None:
+    result = _make_result(pitch_median=210.0)
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "great progress" not in summary.lower()
+    assert "next focus area" not in summary.lower()
+
+
+def test_summary_adds_multi_vowel_hint_for_speech_like_recordings() -> None:
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=5.0)
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" in summary.lower()
+
+
+def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=1, duration_seconds=2.5)
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "at least 3 distinct vowel classes" not in summary.lower()
 
 
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
@@ -555,7 +592,7 @@ def test_summary_per_vowel_only_mixed_classes_uses_readable_labels():
     assert "weighted by stability and duration" in summary
 
 
-def test_summary_celebrates_both_feminine_pitch_and_resonance():
+def test_summary_reports_both_feminine_pitch_and_resonance():
     result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
     assert result.formants.whole_recording is not None
     result.formants.whole_recording.formant_dispersion_hz = 1200.0
@@ -563,10 +600,7 @@ def test_summary_celebrates_both_feminine_pitch_and_resonance():
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert (
-        "both your pitch and resonance spacing are reading in the feminine range"
-        in summary.lower()
-    )
+    assert "your pitch and resonance spacing are both reading in the feminine range" in summary.lower()
 
 
 def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
