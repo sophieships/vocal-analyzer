@@ -50,25 +50,6 @@ def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
 
 
-def _voice_quality_metric_label(result: AnalysisResult) -> str:
-    vq = result.voice_quality
-    if vq is None:
-        return "Spectral tilt (H1-H2)"
-    if vq.preferred_metric == "h1_a3":
-        return "H1*-A3*"
-    if vq.preferred_metric == "corrected_h1_h2":
-        return "corrected H1*-H2*"
-    if vq.preferred_metric == "raw_h1_h2":
-        return "raw H1-H2"
-    if vq.h1_a3_db is not None:
-        return "H1*-A3*"
-    if vq.corrected_h1_h2_db is not None:
-        return "corrected H1*-H2*"
-    return "raw H1-H2"
-
-
-
-
 def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     """Render a colored bar showing where a value falls on the spectrum."""
     full_low = ranges.masculine.low
