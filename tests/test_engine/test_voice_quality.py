@@ -348,6 +348,42 @@ def test_extract_corrected_voice_quality_returns_raw_when_correction_fails(
     assert result.h1_a3_db is None
     assert result.raw_h1_h2_suppressed_at_high_f0 is True
     assert result.preferred_metric is None
+    assert result.correction_failed is True
+    assert "returning raw H1-H2 only" in caplog.text
+
+
+def test_extract_corrected_voice_quality_marks_correction_failed_at_low_f0(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """At low F0 the raw fallback must record correction_failed=True."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            120.0: 10.0, 240.0: 3.0
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            parselmouth.PraatError("formant extraction failed")
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING):
+        result = extract_corrected_voice_quality(
+            sound,
+            pitch_median_hz=120.0,
+            formant=object(),
+            voiced_times=np.array([0.1, 0.2]),
+        )
+
+    assert result is not None
+    assert result.raw_h1_h2_db == 7.0
+    assert result.preferred_metric == "raw_h1_h2"
+    assert result.raw_h1_h2_suppressed_at_high_f0 is False
+    assert result.correction_failed is True
     assert "returning raw H1-H2 only" in caplog.text
 
 

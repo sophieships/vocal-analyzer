@@ -304,6 +304,21 @@ def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
     assert "retained for compatibility" in summary.lower()
 
 
+def test_summary_notes_correction_failed_voice_quality() -> None:
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "corrected h1-h2" in summary.lower()
+    assert "best-effort raw fallback" in summary.lower()
+
+
 def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
     result = AnalysisResult(
         audio_info=AudioInfo(

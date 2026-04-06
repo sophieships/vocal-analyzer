@@ -373,9 +373,11 @@ def extract_corrected_voice_quality(
                 return VoiceQualityResult(
                     raw_h1_h2_db=raw_h1_h2_db,
                     raw_h1_h2_suppressed_at_high_f0=True,
+                    correction_failed=True,
                 )
             return VoiceQualityResult(
                 raw_h1_h2_db=raw_h1_h2_db,
                 preferred_metric="raw_h1_h2",
+                correction_failed=True,
             )
         return None

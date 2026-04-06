@@ -269,6 +269,29 @@ def test_voice_quality_round_trip_with_high_f0_suppression_flag() -> None:
     assert restored == original
 
 
+def test_voice_quality_round_trip_with_correction_failed_flag() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        preferred_metric="raw_h1_h2",
+        correction_failed=True,
+    )
+
+    data = original.to_dict()
+
+    assert data["correction_failed"] is True
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_voice_quality_correction_failed_defaults_false_when_omitted() -> None:
+    restored = VoiceQualityResult.from_dict(
+        {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
+    )
+
+    assert restored.correction_failed is False
+
+
 def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

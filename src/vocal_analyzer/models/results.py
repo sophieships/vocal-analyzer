@@ -587,6 +587,7 @@ class VoiceQualityResult:
     h1_a3_db: float | None = None
     preferred_metric: PreferredMetricName | None = None
     raw_h1_h2_suppressed_at_high_f0: bool = False
+    correction_failed: bool = False
 
     def __post_init__(self) -> None:
         optional_metrics = {
@@ -662,6 +663,8 @@ class VoiceQualityResult:
             result["preferred_metric"] = self.preferred_metric
         if self.raw_h1_h2_suppressed_at_high_f0:
             result["raw_h1_h2_suppressed_at_high_f0"] = True
+        if self.correction_failed:
+            result["correction_failed"] = True
         return result
 
     @classmethod
@@ -684,6 +687,7 @@ class VoiceQualityResult:
         raw_h1_h2_suppressed_at_high_f0 = bool(
             data.get("raw_h1_h2_suppressed_at_high_f0", False)
         )
+        correction_failed = bool(data.get("correction_failed", False))
 
         if raw_preferred is not None:
             backing = {
@@ -705,6 +709,7 @@ class VoiceQualityResult:
             h1_a3_db=h1_a3_db,
             preferred_metric=raw_preferred,
             raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
+            correction_failed=correction_failed,
         )
 
 
