@@ -147,22 +147,24 @@ def _dispersion_unavailable_explanation() -> str:
     )
 
 
+_METRIC_LABELS = {
+    "h1_a3": "H1*-A3*",
+    "corrected_h1_h2": "corrected H1*-H2*",
+    "raw_h1_h2": "raw H1-H2",
+}
+
+
 def _voice_quality_metric_label(result: AnalysisResult) -> str:
     voice_quality = result.voice_quality
-    if voice_quality is not None:
-        if voice_quality.preferred_metric == "h1_a3":
-            return "H1*-A3*"
-        if voice_quality.preferred_metric == "corrected_h1_h2":
-            return "corrected H1*-H2*"
-        if voice_quality.preferred_metric == "raw_h1_h2":
-            return "raw H1-H2"
+    if voice_quality is not None and voice_quality.preferred_metric is not None:
+        return _METRIC_LABELS[voice_quality.preferred_metric]
     return "raw H1-H2"
 
 
 def _voice_quality_value(result: AnalysisResult) -> float | None:
     if result.voice_quality is not None:
         return result.voice_quality.preferred_value()
-    return result.spectral_tilt
+    return None
 
 
 def _voice_quality_suggestion(result: AnalysisResult) -> str:
