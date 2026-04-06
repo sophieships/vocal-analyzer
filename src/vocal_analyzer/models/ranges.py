@@ -79,8 +79,8 @@ class MetricRanges:
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
-    masculine=Range("Masculine", 85, 150),
-    androgynous=Range("Androgynous", 150, 180),
+    masculine=Range("Masculine", 90, 155),
+    androgynous=Range("Androgynous", 155, 180),
     feminine=Range("Feminine", 180, 255),
 )
 
@@ -93,7 +93,7 @@ PITCH_RANGES = MetricRanges(
 FORMANT_DISPERSION_RANGES = MetricRanges(
     metric_name="Formant Dispersion",
     unit="Hz",
-    masculine=Range("Masculine", 900, 1050),
+    masculine=Range("Masculine", 950, 1050),
     androgynous=Range("Androgynous", 1050, 1150),
     feminine=Range("Feminine", 1150, 1300),
 )
