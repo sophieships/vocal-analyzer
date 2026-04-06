@@ -1,5 +1,6 @@
 """Tests for result data model serialization."""
 
+import logging
 from typing import get_args
 
 import pytest
@@ -250,6 +251,19 @@ def test_voice_quality_round_trip_with_partial_fields() -> None:
 
     restored = VoiceQualityResult.from_dict(data)
     assert restored == original
+
+
+def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        result = VoiceQualityResult.from_dict(
+            {"raw_h1_h2_db": 4.8, "preferred_metric": "bogus"}
+        )
+
+    assert result.preferred_metric is None
+    assert result.raw_h1_h2_db == 4.8
+    assert "unrecognised preferred_metric" in caplog.text
 
 
 def test_analysis_result_derived_legacy_alias_from_voice_quality_when_missing() -> None:

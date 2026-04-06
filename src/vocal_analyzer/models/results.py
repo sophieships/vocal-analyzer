@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from math import isfinite
@@ -11,6 +12,8 @@ from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
     VTL_SPEED_OF_SOUND_CM_S,
 )
+
+logger = logging.getLogger(__name__)
 
 VowelClassName: TypeAlias = Literal[
     "close-front",
@@ -611,13 +614,22 @@ class VoiceQualityResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> VoiceQualityResult:
+        valid_metrics = (None, "h1_a3", "corrected_h1_h2", "raw_h1_h2")
+        raw_preferred = data.get("preferred_metric")
+        if raw_preferred not in valid_metrics:
+            logger.warning(
+                "Ignoring unrecognised preferred_metric %r during "
+                "deserialization; treating as None.",
+                raw_preferred,
+            )
+            raw_preferred = None
         return cls(
             raw_h1_h2_db=_deserialize_optional_finite(data.get("raw_h1_h2_db")),
             corrected_h1_h2_db=_deserialize_optional_finite(
                 data.get("corrected_h1_h2_db")
             ),
             h1_a3_db=_deserialize_optional_finite(data.get("h1_a3_db")),
-            preferred_metric=data.get("preferred_metric"),
+            preferred_metric=raw_preferred,
         )
 
 
