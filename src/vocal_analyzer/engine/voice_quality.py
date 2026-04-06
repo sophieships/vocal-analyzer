@@ -205,7 +205,7 @@ def extract_spectral_tilt(
         if h1_amplitude_db is None or h2_amplitude_db is None:
             return None
         return round(h1_amplitude_db - h2_amplitude_db, 2)
-    except Exception:
+    except parselmouth.PraatError:
         logger.warning(
             "Spectral tilt unavailable: failed while computing whole-recording H1-H2.",
             exc_info=True,
@@ -328,7 +328,7 @@ def extract_corrected_voice_quality(
             h1_a3_db=h1_a3_db,
             preferred_metric=preferred_metric,
         )
-    except Exception:
+    except parselmouth.PraatError:
         logger.warning(
             "Voice quality unavailable: failed while computing corrected measures.",
             exc_info=True,

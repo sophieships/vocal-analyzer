@@ -228,10 +228,42 @@ def test_extract_spectral_tilt_logs_warning_when_spectrum_computation_fails(
         sampling_frequency = 44_100
 
         def to_spectrum(self):
-            raise RuntimeError("boom")
+            raise parselmouth.PraatError("boom")
 
     with caplog.at_level(logging.WARNING):
         result = extract_spectral_tilt(_BoomSound(), pitch_median_hz=200.0)
 
     assert result is None
     assert "failed while computing whole-recording H1-H2" in caplog.text
+
+
+def test_extract_spectral_tilt_propagates_non_praat_errors() -> None:
+    class _BadSound:
+        sampling_frequency = 44_100
+
+        def to_spectrum(self):
+            raise ValueError("unexpected")
+
+    with pytest.raises(ValueError, match="unexpected"):
+        extract_spectral_tilt(_BadSound(), pitch_median_hz=200.0)
+
+
+def test_extract_corrected_voice_quality_logs_warning_on_praat_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    class _BoomSound:
+        sampling_frequency = 44_100
+
+        def to_spectrum(self):
+            raise parselmouth.PraatError("boom")
+
+    with caplog.at_level(logging.WARNING):
+        result = extract_corrected_voice_quality(
+            _BoomSound(),
+            pitch_median_hz=200.0,
+            formant=None,
+            voiced_times=np.array([0.1, 0.2]),
+        )
+
+    assert result is None
+    assert "failed while computing corrected measures" in caplog.text
