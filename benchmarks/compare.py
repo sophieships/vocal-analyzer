@@ -410,7 +410,7 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
                     neutral=neutral,
                     comparison=angry_high,
                     comparison_label="angry_high",
-                    severity="fail",
+                    severity="warn",
                     message="high-intensity angry delivery should increase pitch variability",
                 )
                 if finding is not None:

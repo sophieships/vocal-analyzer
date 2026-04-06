@@ -11,6 +11,10 @@ The public benchmark suite now supports two formant analysis tracks:
 
 - `public-seed-v1` remains the whole-recording continuity baseline.
 - `sustained-vowel-v1` is the public sustained-vowel anchor baseline.
+- `public-seed-v3` / `sustained-vowel-v3` use two-pass adaptive pitch
+  extraction (De Looze & Hirst 2008). Pitch range, variability, and
+  min/max values shift for some speakers because octave errors and
+  tracking artifacts are reduced by the narrower search range.
 - Benchmark classifications track `pitch`, `formant_dispersion`, and
   `spectral_tilt`.
 - Per-vowel metrics are carried in benchmark artifacts under
