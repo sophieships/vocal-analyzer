@@ -265,6 +265,20 @@ def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
     assert "voice-quality detail is unavailable" in summary.lower()
 
 
+def test_summary_label_matches_fallback_value_when_preferred_metric_unset():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "h1*-a3* at 2.7 db" in summary.lower()
+
+
 def test_voice_quality_suggestion_includes_breathiness_caution():
     suggestion = _voice_quality_suggestion(_make_result())
     assert "not recommended as a training target" in suggestion
