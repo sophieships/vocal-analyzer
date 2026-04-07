@@ -489,6 +489,33 @@ body {
   100% { left: 100%; }
 }
 
+/* ── Vowel chart cards (server-rendered SVG) ────────── */
+
+.vowel-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1rem;
+}
+
+.vowel-chart-card[hidden] { display: none; }
+
+.vowel-chart-host {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+.vowel-chart-host svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.vowel-chart-fallback {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
 /* ── Detail measurements (definition list) ──────────── */
 
 .detail-list {

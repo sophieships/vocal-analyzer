@@ -37,6 +37,10 @@ from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
     metric_display_to_dict,
 )
+from vocal_analyzer.visualizations.vowel_charts import (
+    render_vowel_bars_svg,
+    render_vowel_space_svg,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -248,6 +252,11 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
         metric_displays = build_metric_displays(result)
         summary = generate_summary(result)
 
+        # Render vowel charts server-side via the shared visualizations
+        # module so the dashboard mirrors the standalone HTML report.
+        vowel_space_svg = render_vowel_space_svg(result) or None
+        vowel_bars_svg = render_vowel_bars_svg(result) or None
+
         # Build ranges info for the frontend
         ranges_data = {
             name: _serialize_range(rng)
@@ -264,6 +273,8 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "metrics": [metric_display_to_dict(m) for m in metric_displays],
                 "summary": summary,
                 "ranges": ranges_data,
+                "vowel_space_svg": vowel_space_svg,
+                "vowel_bars_svg": vowel_bars_svg,
             },
             progress="Complete",
         ):

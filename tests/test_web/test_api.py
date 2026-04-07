@@ -16,9 +16,13 @@ from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    PerVowelFormantAnalysis,
     PitchResult,
+    VowelClassSummary,
+    VowelSegment,
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.web import api
@@ -66,6 +70,39 @@ class _FakeAnalysisResult:
         # AnalysisResult so build_metric_displays can read everything it
         # needs without us re-listing every field here.
         return getattr(self._result, name)
+
+    def with_per_vowel_data(self) -> _FakeAnalysisResult:
+        """Return self after attaching synthetic per-vowel segments + summaries."""
+        self._result.formants.per_vowel = PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=515.0, f2_median=1675.0, f3_median=2825.0,
+            ),
+            vowel_segments=[
+                VowelSegment(
+                    start_time=0.1, end_time=0.2, duration=0.1,
+                    f1=515.0, f2=1675.0, f3=2825.0,
+                    stability_score=0.9, vowel_class="open",
+                ),
+                VowelSegment(
+                    start_time=0.3, end_time=0.4, duration=0.1,
+                    f1=330.0, f2=2100.0, f3=2800.0,
+                    stability_score=0.8, vowel_class="close-front",
+                ),
+            ],
+            vowel_summaries=[
+                VowelClassSummary(
+                    vowel_class="open", count=1,
+                    f1_median=515.0, f2_median=1675.0, f3_median=2825.0,
+                    f1_std=0.0, f2_std=0.0,
+                ),
+                VowelClassSummary(
+                    vowel_class="close-front", count=1,
+                    f1_median=330.0, f2_median=2100.0, f3_median=2800.0,
+                    f1_std=0.0, f2_std=0.0,
+                ),
+            ],
+        )
+        return self
 
     @property
     def pitch(self) -> PitchResult:
@@ -374,12 +411,60 @@ def test_upload_happy_path_returns_completed_result(client):
     assert f0_metric["classification"] == "feminine"
     assert f0_metric["formatted_value"] == "205.0 Hz"
     assert f0_metric["tooltip"]
+    # Vowel chart SVGs are populated only when per-vowel data exists; this
+    # synthetic fixture has whole-recording formants only, so both should
+    # come back as null rather than empty strings.
+    assert "vowel_space_svg" in payload
+    assert "vowel_bars_svg" in payload
+    assert payload["vowel_space_svg"] is None
+    assert payload["vowel_bars_svg"] is None
     timeline_mock.assert_called_once()
     assert timeline_mock.call_args.kwargs["max_formant"] == 5250.0
     assert timeline_mock.call_args.kwargs["pitch_median_hz"] == 205.0
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+
+
+def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
+    """When per-vowel data exists, the API ships server-rendered SVG strings."""
+    fake_result = _FakeAnalysisResult().with_per_vowel_data()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    # Both vowel chart SVGs should be non-empty server-rendered strings
+    # mirroring the standalone HTML report.
+    assert isinstance(payload["vowel_space_svg"], str)
+    assert payload["vowel_space_svg"].startswith("<svg")
+    assert "open" in payload["vowel_space_svg"]
+    assert "close-front" in payload["vowel_space_svg"]
+
+    assert isinstance(payload["vowel_bars_svg"], str)
+    assert payload["vowel_bars_svg"].startswith("<svg")
+    assert payload["vowel_bars_svg"].count("<rect") == 2
 
 
 def test_upload_marks_whisper_unavailable_without_failing_job(client):

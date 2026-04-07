@@ -119,6 +119,64 @@ function renderTileGrid(container, metrics) {
   }
 }
 
+/** Inject server-rendered SVG into a container as a parsed DOM subtree.
+ *
+ * The SVG strings come from the shared
+ * ``vocal_analyzer.visualizations.vowel_charts`` module on the Python side,
+ * so they are pixel-identical to the standalone HTML report. Using
+ * ``DOMParser`` instead of innerHTML keeps any future server-side change
+ * scoped to actual SVG nodes — script tags wouldn't execute either way for
+ * an SVG mime type, but the parser path is the safer pattern.
+ */
+function injectSvg(host, svgString) {
+  if (!host) return;
+  host.replaceChildren();
+  if (!svgString) return;
+  try {
+    const parsed = new DOMParser().parseFromString(svgString, 'image/svg+xml');
+    const root = parsed.documentElement;
+    if (root && root.nodeName.toLowerCase() === 'svg') {
+      host.appendChild(document.importNode(root, true));
+      return;
+    }
+  } catch (_err) {
+    // Fall through to text fallback so a malformed SVG never blanks the host.
+  }
+  const fallback = document.createElement('p');
+  fallback.className = 'vowel-chart-fallback';
+  fallback.textContent = 'Chart unavailable for this recording.';
+  host.appendChild(fallback);
+}
+
+/** Show or hide the vowel chart cards depending on whether the SVG exists. */
+function renderVowelCharts(result) {
+  const spaceCard = document.getElementById('vowel-space-card');
+  const spaceHost = document.getElementById('vowel-space-host');
+  const barsCard = document.getElementById('vowel-bars-card');
+  const barsHost = document.getElementById('vowel-bars-host');
+
+  const spaceSvg = result.vowel_space_svg || '';
+  const barsSvg = result.vowel_bars_svg || '';
+
+  if (spaceCard) {
+    spaceCard.hidden = !spaceSvg;
+  }
+  if (spaceSvg) {
+    injectSvg(spaceHost, spaceSvg);
+  } else if (spaceHost) {
+    spaceHost.replaceChildren();
+  }
+
+  if (barsCard) {
+    barsCard.hidden = !barsSvg;
+  }
+  if (barsSvg) {
+    injectSvg(barsHost, barsSvg);
+  } else if (barsHost) {
+    barsHost.replaceChildren();
+  }
+}
+
 /** Render the DETAIL category metrics into a definition list.
  *
  * The detail card replaces the old two-axis Voice Profile radar (which was
@@ -211,6 +269,7 @@ function buildSummary(result) {
 
   document.getElementById('spectrum-bars').innerHTML = bars.join('');
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
+  renderVowelCharts(result);
   renderDetailList(document.getElementById('detail-measurements'), metrics);
 }
 

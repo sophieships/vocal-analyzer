@@ -82,6 +82,11 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
           container.lastDetailMetrics = metrics;
         }}
 
+        let vowelChartCalls = 0;
+        function renderVowelCharts(result) {{
+          vowelChartCalls += 1;
+        }}
+
         function rangePosition() {{
           return 0.5;
         }}
@@ -359,6 +364,26 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
     assert output["childCount"] == 1
     assert output["firstChildClass"] == "tile-grid-empty"
     assert "No secondary metrics" in output["firstChildText"]
+
+
+def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> None:
+    """The injectSvg helper must avoid innerHTML assignment.
+
+    DOMParser keeps the injection scoped to actual SVG nodes — it's the
+    safer pattern even though SVG content from the server is trusted.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
+
+    # The helper must use DOMParser, not innerHTML, for safety.
+    assert "DOMParser" in inject_source
+    assert "innerHTML" not in inject_source
+
+    # And the wrapper must hide the card when there's no SVG.
+    render_source = _extract_function_source(source, "function renderVowelCharts(result)")
+    assert "vowel-space-card" in render_source
+    assert "vowel-bars-card" in render_source
+    assert "hidden" in render_source
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
