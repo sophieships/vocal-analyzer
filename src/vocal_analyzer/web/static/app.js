@@ -20,6 +20,49 @@
   const timelineContainer = document.getElementById('timeline-container');
   const mainContent = document.getElementById('main-content');
   const emptyState = document.getElementById('empty-state');
+  const dashboard = document.getElementById('dashboard');
+  const sidebarToggle = document.getElementById('sidebar-toggle');
+
+  // ── Sidebar collapse + persistence ─────────────────
+  // Persist the collapsed/expanded state across reloads so the user's last
+  // choice survives both upload cycles and full refreshes.
+
+  const SIDEBAR_STORAGE_KEY = 'vocal-analyzer.sidebar.collapsed';
+
+  function safeStorageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (_err) {
+      // localStorage may be unavailable (private mode, quota); collapse
+      // state is best-effort, never fatal.
+    }
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    if (!dashboard || !sidebarToggle) return;
+    dashboard.classList.toggle('sidebar-collapsed', collapsed);
+    sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    safeStorageSet(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+  }
+
+  if (sidebarToggle && dashboard) {
+    const stored = safeStorageGet(SIDEBAR_STORAGE_KEY);
+    if (stored === '1') {
+      setSidebarCollapsed(true);
+    }
+    sidebarToggle.addEventListener('click', () => {
+      setSidebarCollapsed(!dashboard.classList.contains('sidebar-collapsed'));
+    });
+  }
 
   // Controllers
   const audio = new AudioController();

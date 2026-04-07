@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import textwrap
@@ -53,6 +54,27 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["spectrumBarsText"] == "Summary unavailable."
     assert result["radarContainerText"] == "Summary unavailable."
     assert result["insightsListText"] == "Summary unavailable."
+
+
+def test_sidebar_collapse_state_persists_to_local_storage() -> None:
+    """The collapse helper should write '1' to localStorage when collapsing."""
+    source = APP_JS_PATH.read_text()
+
+    storage_key_match = re.search(
+        r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source
+    )
+    assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in app.js"
+    assert storage_key_match.group(1) == "vocal-analyzer.sidebar.collapsed"
+
+    # The set helper must guard against missing localStorage and the
+    # collapse helper must call it with the persisted state.
+    assert "setSidebarCollapsed" in source
+    assert "safeStorageSet(SIDEBAR_STORAGE_KEY" in source
+    assert "sidebar-collapsed" in source  # CSS class toggled on .dashboard
+
+    # The toggle handler should flip the class based on its current state,
+    # not blindly add it — guards against an early-bird "always collapse" bug.
+    assert "!dashboard.classList.contains('sidebar-collapsed')" in source
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")

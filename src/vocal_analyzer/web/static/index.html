@@ -25,52 +25,90 @@
     Drop audio file here
   </div>
 
-  <!-- Player bar -->
-  <div class="player-bar hidden" id="player-bar">
-    <button class="play-btn" id="play-btn" title="Play/Pause">&#9654;</button>
-    <span class="time-display" id="time-display">00:00 / 00:00</span>
-    <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
-  </div>
+  <!-- Dashboard: collapsible sidebar + main content column -->
+  <div class="dashboard" id="dashboard">
 
-  <!-- Timeline -->
-  <div class="timeline-container hidden" id="timeline-container">
-    <canvas id="timeline-canvas" height="340"></canvas>
-  </div>
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Dashboard sidebar">
+      <button
+        class="sidebar-toggle"
+        id="sidebar-toggle"
+        type="button"
+        aria-controls="sidebar"
+        aria-expanded="true"
+        title="Collapse sidebar">
+        <span class="sidebar-toggle-icon" aria-hidden="true">&#x276E;</span>
+      </button>
 
-  <!-- Synced transcript (between timeline and summary grid) -->
-  <div id="transcript-card" style="display:none"></div>
+      <div class="sidebar-content">
+        <section class="sidebar-section" id="sidebar-settings">
+          <h2 class="sidebar-section-title">Settings</h2>
+          <p class="sidebar-placeholder">
+            Analysis settings will appear here.
+          </p>
+        </section>
 
-  <!-- Main content (summary + insights) -->
-  <div class="main-content hidden" id="main-content">
-    <div class="summary-panel" id="summary-panel">
-      <!-- Gauges -->
-      <div class="gauge-row" id="gauge-row"></div>
-      <!-- Spectrum bars -->
-      <div class="card" id="spectrum-card">
-        <h2>Gender Perception Spectrum</h2>
-        <div id="spectrum-bars"></div>
+        <section class="sidebar-section" id="sidebar-history">
+          <h2 class="sidebar-section-title">History</h2>
+          <p class="sidebar-placeholder">
+            Previously analyzed recordings will appear here.
+          </p>
+        </section>
       </div>
-      <!-- Radar chart -->
-      <div class="card">
-        <h2>Voice Profile</h2>
-        <div class="radar-container" id="radar-container"></div>
-      </div>
-    </div>
+    </aside>
 
-    <div class="insights-panel" id="insights-panel">
-      <div class="card">
-        <h2>Coaching Insights</h2>
-        <div id="insights-list"></div>
-      </div>
-    </div>
-  </div>
+    <!-- Main column -->
+    <main class="dashboard-main" id="dashboard-main">
 
-  <!-- Empty state -->
-  <div class="empty-state" id="empty-state">
-    <h2>Voice Analysis Studio</h2>
-    <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline with coaching insights.</p>
-    <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>
-    <p style="font-size:0.75rem; color:var(--text-dim);">Supports WAV, MP3, AIFF</p>
+      <!-- Player bar -->
+      <div class="player-bar hidden" id="player-bar">
+        <button class="play-btn" id="play-btn" title="Play/Pause">&#9654;</button>
+        <span class="time-display" id="time-display">00:00 / 00:00</span>
+        <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
+      </div>
+
+      <!-- Timeline -->
+      <div class="timeline-container hidden" id="timeline-container">
+        <canvas id="timeline-canvas" height="340"></canvas>
+      </div>
+
+      <!-- Synced transcript (between timeline and summary grid) -->
+      <div id="transcript-card" style="display:none"></div>
+
+      <!-- Main content (summary + insights) -->
+      <div class="main-content hidden" id="main-content">
+        <div class="summary-panel" id="summary-panel">
+          <!-- Gauges -->
+          <div class="gauge-row" id="gauge-row"></div>
+          <!-- Spectrum bars -->
+          <div class="card" id="spectrum-card">
+            <h2>Gender Perception Spectrum</h2>
+            <div id="spectrum-bars"></div>
+          </div>
+          <!-- Radar chart -->
+          <div class="card">
+            <h2>Voice Profile</h2>
+            <div class="radar-container" id="radar-container"></div>
+          </div>
+        </div>
+
+        <div class="insights-panel" id="insights-panel">
+          <div class="card">
+            <h2>Coaching Insights</h2>
+            <div id="insights-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div class="empty-state" id="empty-state">
+        <h2>Voice Analysis Studio</h2>
+        <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline.</p>
+        <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>
+        <p style="font-size:0.75rem; color:var(--text-dim);">Supports WAV, MP3, AIFF</p>
+      </div>
+
+    </main>
   </div>
 
   <script src="audio.js"></script>
