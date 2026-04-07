@@ -71,7 +71,7 @@ def voice_quality_render_parts(
                 "skipped — sample rate below 16 kHz",
                 None,
             )
-        return ("Voice quality", "unavailable in this saved result", None)
+        return ("Voice quality", "unavailable", None)
 
     if vq.raw_h1_h2_suppressed_at_high_f0:
         raw_note = (
@@ -99,4 +99,4 @@ def voice_quality_render_parts(
             f"{result.spectral_tilt:.1f} dB",
             correction_note,
         )
-    return ("Voice quality", "unavailable in this saved result", correction_note)
+    return ("Voice quality", "unavailable", correction_note)

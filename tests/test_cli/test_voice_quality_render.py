@@ -225,7 +225,7 @@ def test_none_voice_quality_at_normal_sample_rate_labels_unavailable() -> None:
     label, value, note = voice_quality_render_parts(result)
 
     assert label == "Voice quality"
-    assert value == "unavailable in this saved result"
+    assert value == "unavailable"
     assert note is None
 
 
@@ -237,4 +237,4 @@ def test_low_sample_rate_boundary_exactly_16khz_uses_normal_fallthrough() -> Non
 
     _, value, _ = voice_quality_render_parts(result)
 
-    assert value == "unavailable in this saved result"
+    assert value == "unavailable"
