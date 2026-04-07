@@ -201,10 +201,16 @@ def test_html_contains_metric_values():
     assert "22.0" in html   # HNR
 
 
-def test_html_contains_insights_section():
+def test_html_contains_summary_panel_without_coaching_section():
     html = _render()
-    assert "Insights" in html
-    assert "Summary" in html
+    # Data-only summary panel still renders.
+    assert "<h3>Summary</h3>" in html
+    # Coaching "Insights & Suggestions" header is gone in the dashboard
+    # redesign — the data is still in the gauges/spectrum/detail sections.
+    assert "Insights &amp; Suggestions" not in html
+    # No per-metric blockquote insight cards either.
+    assert '<div class="insight">' not in html
+    assert "<blockquote>" not in html
 
 
 def test_html_contains_detailed_results():
@@ -262,8 +268,12 @@ def test_html_low_sr_voice_quality_labeled_skipped():
     html = render_html(result, insights, summary)
 
     assert "skipped \u2014 sample rate below 16 kHz" in html
+    # Slice the Voice Quality block from the detailed measurements section
+    # only — splitting on the data-only Summary panel keeps us out of the
+    # narrative summary that lives below it.
     voice_quality_block = html.split("Voice Quality")[1]
-    assert "unavailable in this saved result" not in voice_quality_block.split("Insights")[0]
+    detail_section = voice_quality_block.split("<h3>Summary</h3>")[0]
+    assert "unavailable in this saved result" not in detail_section
 
 
 def test_html_combines_suppressed_and_correction_failed_notes():

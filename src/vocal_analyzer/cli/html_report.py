@@ -1003,25 +1003,20 @@ def _html_detailed(result: AnalysisResult) -> str:
     return "".join(parts)
 
 
-def _html_insights(insights: list[Insight], summary: str) -> str:
-    parts = ['<h2>Insights &amp; Suggestions</h2>\n']
-    for insight in insights:
-        if not insight.suggestion:
-            continue
-        parts.append(
-            f'<div class="insight">\n'
-            f"<h3>{_esc(insight.metric_name)}</h3>\n"
-            f'<p class="explanation">{_esc(insight.explanation)}</p>\n'
-            f"<blockquote>{_esc(insight.suggestion)}</blockquote>\n"
-            f"</div>\n"
-        )
-    parts.append(
-        f'<div class="summary-panel">\n'
-        f"<h3>Summary</h3>\n"
+def _html_summary_panel(summary: str) -> str:
+    """Render the data-only summary paragraph as a standalone panel.
+
+    Coaching prose used to live here as per-metric blockquotes; that surface
+    has been removed in favor of the dashboard's tooltip-driven data view.
+    The summary paragraph is still data-oriented (it describes pitch /
+    resonance / voice-quality findings) and stays visible.
+    """
+    return (
+        '<div class="summary-panel">\n'
+        "<h3>Summary</h3>\n"
         f"<p>{_esc(summary)}</p>\n"
-        f"</div>\n"
+        "</div>\n"
     )
-    return "".join(parts)
 
 
 def _html_footer() -> str:
@@ -1076,7 +1071,7 @@ def render_html(
 
     sections += [
         _html_detailed(result),
-        _html_insights(insights, summary),
+        _html_summary_panel(summary),
         _html_footer(),
     ]
 
