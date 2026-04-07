@@ -57,7 +57,6 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         {build_summary_source}
 
         const elements = {{
-          'gauge-row': {{ innerHTML: '' }},
           'spectrum-bars': {{ innerHTML: '' }},
           'radar-container': {{ innerHTML: '' }},
           'insights-list': {{ textContent: '' }},
@@ -68,10 +67,6 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
             return elements[id];
           }},
         }};
-
-        function renderGauge(label, value) {{
-          return `<div>${{label}}:${{value}}</div>`;
-        }}
 
         function renderSpectrumBar(label, value) {{
           return `<div>${{label}}:${{value}}</div>`;
@@ -94,7 +89,6 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         buildSummary({payload_literal});
 
         console.log(JSON.stringify({{
-          gaugeRow: elements['gauge-row'].innerHTML,
           spectrumBars: elements['spectrum-bars'].innerHTML,
           radar: elements['radar-container'].innerHTML,
         }}));
@@ -105,8 +99,10 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 def _run_build_summary(payload_literal: str) -> dict:
     source = SUMMARY_JS_PATH.read_text()
     build_summary_source = _extract_function_source(source, "function buildSummary(result)")
-    # SUMMARY_METRICS lives at module scope; pull it in alongside buildSummary.
-    metrics_decl = _extract_statement_source(source, "const SUMMARY_METRICS")
+    # PRIMARY_METRIC_TARGETS lives at module scope; pull it in alongside
+    # buildSummary so the harness has the same lookup table the production
+    # script uses.
+    metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
     script = _build_summary_test_harness(
         f"{metrics_decl}\n{build_summary_source}",
         payload_literal,
@@ -122,14 +118,14 @@ def _run_build_summary(payload_literal: str) -> dict:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
-def test_build_summary_renders_insights_driven_metrics() -> None:
-    """Gauges, spectrum bars, and radar all render from the insights array.
+def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
+    """Spectrum bars and radar both render from the canonical metrics array.
 
-    This locks in the single-source-of-truth contract: the gauge value must
-    equal the value the coaching insight is built from. Driving the gauge
-    from a sibling field like ``analysis.pitch.mean`` would let the gauge
-    silently disagree with the coaching text — see the median-vs-mean bug
-    fixed in this commit.
+    This locks in the single-source-of-truth contract: dashboard values
+    come from `result.metrics` (the metric registry payload). Reading
+    sibling fields like `analysis.pitch.mean` would let the dashboard
+    silently disagree with the HTML/MD reports — the registry contract
+    is what prevents that drift.
     """
     payload = """{
       analysis: { pitch: { mean: 999, median: 126 }, formants: {} },
@@ -137,65 +133,73 @@ def test_build_summary_renders_insights_driven_metrics() -> None:
         pitch: {},
         formant_dispersion: {},
       },
-      insights: [
+      metrics: [
         {
-          metric_name: 'Fundamental Frequency (F0)',
+          key: 'f0',
+          label: 'Fundamental Frequency (F0)',
+          category: 'primary',
           value: 126,
+          unit: 'Hz',
+          formatted_value: '126.0 Hz',
           classification: 'masculine',
-          explanation: '',
-          suggestion: '',
+          tooltip: '',
+          extras: {},
         },
         {
-          metric_name: 'Formant Dispersion',
+          key: 'formant_dispersion',
+          label: 'Formant Dispersion',
+          category: 'primary',
           value: 1029,
+          unit: 'Hz',
+          formatted_value: '1029.0 Hz',
           classification: 'masculine',
-          explanation: '',
-          suggestion: '',
+          tooltip: '',
+          extras: {},
         },
       ],
     }"""
 
     result = _run_build_summary(payload)
 
-    # Pitch gauge / spectrum / radar all use the insight value (126), not the
+    # Pitch spectrum / radar use the registry value (126), not the
     # raw analysis.pitch.mean sibling field (999).
-    assert "Pitch (F0):126" in result["gaugeRow"]
     assert "Pitch (F0):126" in result["spectrumBars"]
-    assert "999" not in result["gaugeRow"]
     assert "999" not in result["spectrumBars"]
     assert "999" not in result["radar"]
     assert '"label":"Pitch"' in result["radar"]
     assert '"cls":"masculine"' in result["radar"]
 
-    # Dispersion is also driven by its insight.
-    assert "Formant Dispersion:1029" in result["gaugeRow"]
+    # Dispersion is also driven by the registry.
     assert "Formant Dispersion:1029" in result["spectrumBars"]
     assert '"label":"Dispersion"' in result["radar"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
-def test_build_summary_omits_metrics_without_an_insight() -> None:
-    """Metrics whose insight is missing or unclassified are skipped entirely."""
+def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
+    """Metrics absent from the registry payload are skipped entirely."""
     payload = """{
       analysis: { pitch: { mean: 170 }, formants: {} },
       ranges: {
         pitch: {},
         formant_dispersion: {},
       },
-      insights: [
+      metrics: [
         {
-          metric_name: 'Fundamental Frequency (F0)',
+          key: 'f0',
+          label: 'Fundamental Frequency (F0)',
+          category: 'primary',
           value: 170,
+          unit: 'Hz',
+          formatted_value: '170.0 Hz',
           classification: 'feminine',
-          explanation: '',
-          suggestion: '',
+          tooltip: '',
+          extras: {},
         },
       ],
     }"""
 
     result = _run_build_summary(payload)
 
-    assert "Pitch (F0):170" in result["gaugeRow"]
-    assert "Formant Dispersion" not in result["gaugeRow"]
+    assert "Pitch (F0):170" in result["spectrumBars"]
     assert "Formant Dispersion" not in result["spectrumBars"]
     assert "Dispersion" not in result["radar"]

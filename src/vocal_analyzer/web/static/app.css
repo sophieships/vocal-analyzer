@@ -294,45 +294,6 @@ body {
 
 .summary-panel { display: flex; flex-direction: column; gap: 1rem; }
 
-.gauge-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.8rem;
-}
-
-@media (max-width: 600px) {
-  .gauge-row { grid-template-columns: 1fr 1fr; }
-}
-
-.gauge-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1rem 0.8rem 0.6rem;
-  text-align: center;
-}
-
-.gauge-card h3 {
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  margin-bottom: 0.4rem;
-}
-
-.gauge-value {
-  font-size: 1.4rem;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-}
-
-.gauge-class {
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  margin-top: 0.1rem;
-}
-
 .class-masculine { color: var(--masc); }
 .class-androgynous { color: var(--andro); }
 .class-feminine { color: var(--fem); }

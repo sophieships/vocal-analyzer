@@ -50,7 +50,6 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["statusMessages"] == [
         "Results loaded with warnings. Summary unavailable: summary boom"
     ]
-    assert result["gaugeRowText"] == "Summary unavailable."
     assert result["spectrumBarsText"] == "Summary unavailable."
     assert result["radarContainerText"] == "Summary unavailable."
     assert result["insightsListText"] == "Summary unavailable."
@@ -139,7 +138,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
           'empty-state': createElement('empty-state'),
-          'gauge-row': createElement('gauge-row'),
           'spectrum-bars': createElement('spectrum-bars'),
           'radar-container': createElement('radar-container'),
           'insights-list': createElement('insights-list'),
@@ -229,7 +227,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
-            gaugeRowText: elements['gauge-row'].textContent,
             spectrumBarsText: elements['spectrum-bars'].textContent,
             radarContainerText: elements['radar-container'].textContent,
             insightsListText: elements['insights-list'].textContent,

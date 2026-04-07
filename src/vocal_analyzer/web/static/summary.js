@@ -34,49 +34,6 @@ function rangePosition(value, range) {
   return Math.max(0, Math.min(1, (value - low) / (high - low)));
 }
 
-/** Render a gauge card. */
-function renderGauge(label, value, unit, range) {
-  const cls = classify(value, range);
-  const color = COLORS[cls];
-  return `
-    <div class="gauge-card">
-      <h3>${label}</h3>
-      <svg viewBox="0 0 120 75" width="120" style="display:block;margin:0 auto">
-        ${_gaugeArc(60, 60, 45)}
-        ${_gaugeNeedle(60, 60, 45, rangePosition(value, range))}
-      </svg>
-      <div class="gauge-value" style="color:${color}">${typeof value === 'number' ? value.toFixed(1) : value} ${unit}</div>
-      <div class="gauge-class class-${cls}">${cls}</div>
-    </div>`;
-}
-
-function _gaugeArc(cx, cy, r) {
-  const zones = [
-    { frac: [0, 0.333], color: COLORS.masculine },
-    { frac: [0.333, 0.667], color: COLORS.androgynous },
-    { frac: [0.667, 1], color: COLORS.feminine },
-  ];
-  let arcs = '';
-  for (const z of zones) {
-    const a1 = Math.PI + z.frac[0] * Math.PI;
-    const a2 = Math.PI + z.frac[1] * Math.PI;
-    const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
-    const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
-    arcs += `<path d="M${x1},${y1} A${r},${r} 0 0,1 ${x2},${y2}"
-      stroke="${z.color}" stroke-width="6" fill="none" opacity="0.7"/>`;
-  }
-  return arcs;
-}
-
-function _gaugeNeedle(cx, cy, r, pos) {
-  const angle = Math.PI + pos * Math.PI;
-  const nx = cx + (r - 10) * Math.cos(angle);
-  const ny = cy + (r - 10) * Math.sin(angle);
-  return `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}"
-    stroke="white" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="${cx}" cy="${cy}" r="3" fill="white"/>`;
-}
-
 /** Render a spectrum bar SVG. */
 function renderSpectrumBar(label, value, unit, range) {
   const w = 320, h = 24;
@@ -212,23 +169,23 @@ function renderInsights(container, insights) {
 }
 
 /**
- * Visual targets driven from the insights pipeline.
+ * Visual targets driven from the metric registry.
  *
- * `metricName` matches the `Insight.metric_name` set in
- * `summaries/interpreter.py`. Keeping this list in sync with the Python side
- * is the contract that lets the gauge / spectrum / radar / coaching cards all
- * agree on a single value per metric — see `_html_gauges` in
- * `cli/html_report.py` for the equivalent server-side rendering pattern.
+ * Each entry maps a metric `key` (canonical id from the Python registry in
+ * `summaries/metric_registry.py`) to its dashboard label and the
+ * `result.ranges` lookup key. The metric registry is the single source of
+ * truth — `cardLabel`/`radarLabel` are dashboard-side display affordances
+ * and the registry's classification + numeric value flow through unchanged.
  */
-const SUMMARY_METRICS = [
+const PRIMARY_METRIC_TARGETS = [
   {
-    metricName: 'Fundamental Frequency (F0)',
+    metricKey: 'f0',
     cardLabel: 'Pitch (F0)',
     radarLabel: 'Pitch',
     rangeKey: 'pitch',
   },
   {
-    metricName: 'Formant Dispersion',
+    metricKey: 'formant_dispersion',
     cardLabel: 'Formant Dispersion',
     radarLabel: 'Dispersion',
     rangeKey: 'formant_dispersion',
@@ -237,47 +194,44 @@ const SUMMARY_METRICS = [
 
 /** Build the full summary panel from API result.
  *
- * Gauge / spectrum / radar values are sourced from `result.insights` (the
- * same array the coaching cards render) so a single insight is the only
- * source of truth for any given metric. Reading sibling fields like
+ * Spectrum bar / radar values are sourced from `result.metrics` (the
+ * canonical metric registry array). Each PRIMARY metric is matched against
+ * `PRIMARY_METRIC_TARGETS` by key. Reading sibling fields like
  * `analysis.pitch.mean` directly here would silently desynchronise the
- * gauge value from the coaching text — that bug is what this structure
- * exists to prevent.
+ * dashboard value from every other surface — the registry contract is
+ * what prevents that drift.
  */
 function buildSummary(result) {
   const ranges = result.ranges || {};
-  const insights = result.insights || [];
+  const metrics = result.metrics || [];
 
-  const insightsByMetric = {};
-  for (const insight of insights) {
-    if (insight && insight.classification && insight.metric_name) {
-      insightsByMetric[insight.metric_name] = insight;
+  const metricsByKey = {};
+  for (const metric of metrics) {
+    if (metric && metric.key) {
+      metricsByKey[metric.key] = metric;
     }
   }
 
-  const gauges = [];
   const bars = [];
   const radarMetrics = [];
 
-  for (const target of SUMMARY_METRICS) {
-    const insight = insightsByMetric[target.metricName];
+  for (const target of PRIMARY_METRIC_TARGETS) {
+    const metric = metricsByKey[target.metricKey];
     const range = ranges[target.rangeKey];
-    if (!insight || !range) continue;
-    const value = insight.value;
+    if (!metric || !range) continue;
+    const value = metric.value;
     if (value === null || value === undefined) continue;
-    gauges.push(renderGauge(target.cardLabel, value, 'Hz', range));
-    bars.push(renderSpectrumBar(target.cardLabel, value, 'Hz', range));
+    bars.push(renderSpectrumBar(target.cardLabel, value, metric.unit || 'Hz', range));
     radarMetrics.push({
       label: target.radarLabel,
       pos: rangePosition(value, range),
-      cls: insight.classification,
+      cls: metric.classification,
     });
   }
 
-  document.getElementById('gauge-row').innerHTML = gauges.join('');
   document.getElementById('spectrum-bars').innerHTML = bars.join('');
   document.getElementById('radar-container').innerHTML = renderRadar(radarMetrics);
-  renderInsights(document.getElementById('insights-list'), insights);
+  renderInsights(document.getElementById('insights-list'), result.insights || []);
 }
 
 window.buildSummary = buildSummary;
