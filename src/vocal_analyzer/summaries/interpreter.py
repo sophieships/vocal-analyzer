@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -278,6 +279,12 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
         else ""
     )
     if value is None:
+        if result.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
+            return (
+                "Voice-quality detail was skipped for this result because the "
+                f"recording's sample rate is below {LOW_SAMPLE_RATE_SKIP_HZ // 1000} kHz; "
+                "record at 16 kHz or higher to see H1-H2 / H1-A3 measures."
+            )
         return (
             "Voice-quality detail is unavailable for this result because no usable "
             "H1/H2-based measure could be extracted."
