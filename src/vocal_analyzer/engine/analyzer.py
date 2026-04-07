@@ -108,8 +108,9 @@ def analyze_sound(
     if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
         # corrections are not physically meaningful. Skip them entirely so the
-        # renderers fall through to "unavailable" rather than reporting numbers
-        # the pipeline already knows are unreliable.
+        # renderers show the dedicated "skipped — sample rate below 16 kHz"
+        # placeholder (see cli/_voice_quality_render.py) instead of reporting
+        # numbers the pipeline already knows are unreliable.
         formant_result = FormantResult()
         voice_quality = None
     else:
