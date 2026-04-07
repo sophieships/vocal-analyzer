@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from math import isfinite, log10, pi
 from statistics import median
+from typing import Final
 
 import numpy as np
 import parselmouth
@@ -22,7 +23,7 @@ _SEARCH_RADIUS_RATIO = 0.25
 # Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
 # information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
 # preferred. When no corrected metric is available, raw H1-H2 is suppressed.
-HIGH_F0_SUPPRESSION_HZ: float = 175.0
+HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 logger = logging.getLogger(__name__)
 
 
