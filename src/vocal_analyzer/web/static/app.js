@@ -198,6 +198,7 @@
   function setSummaryFallbackState(message) {
     const targets = [
       document.getElementById('spectrum-bars'),
+      document.getElementById('secondary-metrics'),
       document.getElementById('radar-container'),
     ];
 

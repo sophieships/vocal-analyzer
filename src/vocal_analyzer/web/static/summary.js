@@ -122,6 +122,65 @@ function renderRadar(metrics, size) {
     ${grid}${polygon}${dots}${labels}</svg>`;
 }
 
+let _tileTooltipCounter = 0;
+
+/** Render the secondary-metrics tile grid into a container.
+ *
+ * Each `MetricDisplay` from the metric registry becomes one tile with the
+ * label, formatted value, and an info icon that reveals a tooltip on hover
+ * or focus. The tooltip uses ``aria-describedby`` so screen readers can
+ * announce the description text the same way sighted users see it.
+ */
+function renderTileGrid(container, metrics) {
+  if (!container) return;
+  container.replaceChildren();
+
+  const secondary = (metrics || []).filter((m) => m && m.category === 'secondary');
+  if (!secondary.length) {
+    const empty = document.createElement('p');
+    empty.className = 'tile-grid-empty';
+    empty.textContent = 'No secondary metrics available for this recording.';
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const metric of secondary) {
+    const tile = document.createElement('div');
+    tile.className = 'metric-tile';
+
+    const label = document.createElement('div');
+    label.className = 'metric-tile-label';
+    label.textContent = metric.label;
+    tile.appendChild(label);
+
+    const value = document.createElement('div');
+    value.className = 'metric-tile-value';
+    value.textContent = metric.formatted_value || '';
+    tile.appendChild(value);
+
+    if (metric.tooltip) {
+      const tooltipId = `tile-tip-${++_tileTooltipCounter}`;
+
+      const info = document.createElement('button');
+      info.type = 'button';
+      info.className = 'metric-tile-info';
+      info.setAttribute('aria-describedby', tooltipId);
+      info.setAttribute('aria-label', `${metric.label} info`);
+      info.textContent = '\u24D8'; // ⓘ
+      tile.appendChild(info);
+
+      const tooltip = document.createElement('span');
+      tooltip.id = tooltipId;
+      tooltip.role = 'tooltip';
+      tooltip.className = 'metric-tile-tooltip';
+      tooltip.textContent = metric.tooltip;
+      tile.appendChild(tooltip);
+    }
+
+    container.appendChild(tile);
+  }
+}
+
 /**
  * Visual targets driven from the metric registry.
  *
@@ -185,6 +244,7 @@ function buildSummary(result) {
 
   document.getElementById('spectrum-bars').innerHTML = bars.join('');
   document.getElementById('radar-container').innerHTML = renderRadar(radarMetrics);
+  renderTileGrid(document.getElementById('secondary-metrics'), metrics);
 }
 
 window.buildSummary = buildSummary;

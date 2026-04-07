@@ -335,6 +335,105 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+/* ── Secondary metric tile grid + tooltips ──────────── */
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.tile-grid-empty {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.metric-tile {
+  position: relative;
+  background: var(--card-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85rem 0.95rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition: border-color 0.2s ease;
+}
+
+.metric-tile:hover { border-color: var(--accent); }
+
+.metric-tile-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.metric-tile-value {
+  font-size: 1.25rem;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  font-family: 'Menlo', 'Consolas', monospace;
+}
+
+.metric-tile-info {
+  position: absolute;
+  bottom: 0.35rem;
+  right: 0.45rem;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  cursor: help;
+  padding: 0;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.metric-tile-info:hover,
+.metric-tile-info:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+
+.metric-tile-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0.25rem;
+  max-width: 260px;
+  width: max-content;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 150ms ease, transform 150ms ease;
+  z-index: 5;
+  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+}
+
+.metric-tile-info:hover + .metric-tile-tooltip,
+.metric-tile-info:focus-visible + .metric-tile-tooltip,
+.metric-tile:hover .metric-tile-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* ── Empty state ────────────────────────────────────── */
 
 .empty-state {

@@ -58,6 +58,7 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
         const elements = {{
           'spectrum-bars': {{ innerHTML: '' }},
+          'secondary-metrics': {{ innerHTML: '', tileCalls: 0 }},
           'radar-container': {{ innerHTML: '' }},
         }};
 
@@ -73,6 +74,11 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
         function renderRadar(metrics) {{
           return JSON.stringify(metrics);
+        }}
+
+        function renderTileGrid(container, metrics) {{
+          container.tileCalls = (container.tileCalls || 0) + 1;
+          container.lastTileMetrics = metrics;
         }}
 
         function rangePosition() {{
@@ -167,6 +173,191 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
     # Dispersion is also driven by the registry.
     assert "Formant Dispersion:1029" in result["spectrumBars"]
     assert '"label":"Dispersion"' in result["radar"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
+    counter_decl = "let _tileTooltipCounter = 0;\n"
+
+    script = textwrap.dedent(
+        f"""
+        {counter_decl}
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            role: '',
+            children: [],
+            textContent: '',
+            attributes: {{}},
+            type: '',
+            setAttribute(name, value) {{ this.attributes[name] = value; }},
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{
+            return makeNode(tag);
+          }},
+          createTextNode(text) {{
+            return {{ textContent: text }};
+          }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        const metrics = [
+          {{
+            key: 'hnr_db',
+            label: 'HNR (Voice Clarity)',
+            category: 'secondary',
+            value: 22.0,
+            unit: 'dB',
+            formatted_value: '22.0 dB',
+            classification: '',
+            tooltip: 'Higher is cleaner',
+            extras: {{}},
+          }},
+          {{
+            key: 'f0',
+            label: 'Pitch',
+            category: 'primary',
+            value: 200,
+            unit: 'Hz',
+            formatted_value: '200 Hz',
+            classification: 'feminine',
+            tooltip: 'Pitch tooltip',
+            extras: {{}},
+          }},
+        ];
+
+        renderTileGrid(container, metrics);
+
+        function summarize(node) {{
+          return {{
+            tag: node.tag,
+            className: node.className,
+            id: node.id || undefined,
+            role: node.role || undefined,
+            type: node.type || undefined,
+            attributes: node.attributes,
+            text: node.textContent,
+            children: node.children.map(summarize),
+          }};
+        }}
+
+        console.log(JSON.stringify({{
+          tileCount: container.children.length,
+          tiles: container.children.map(summarize),
+        }}));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    output = json.loads(completed.stdout.strip())
+
+    # Only the SECONDARY metric (HNR) renders — the primary F0 entry is filtered out.
+    assert output["tileCount"] == 1
+    tile = output["tiles"][0]
+    assert tile["className"] == "metric-tile"
+
+    label = next(c for c in tile["children"] if c["className"] == "metric-tile-label")
+    assert label["text"] == "HNR (Voice Clarity)"
+
+    value = next(c for c in tile["children"] if c["className"] == "metric-tile-value")
+    assert value["text"] == "22.0 dB"
+
+    info = next(c for c in tile["children"] if c["className"] == "metric-tile-info")
+    assert info["type"] == "button"
+    assert info["attributes"]["aria-describedby"]
+
+    tooltip = next(c for c in tile["children"] if c["className"] == "metric-tile-tooltip")
+    assert tooltip["id"] == info["attributes"]["aria-describedby"]
+    assert tooltip["role"] == "tooltip"
+    assert tooltip["text"] == "Higher is cleaner"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> None:
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
+
+    script = textwrap.dedent(
+        f"""
+        let _tileTooltipCounter = 0;
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            role: '',
+            children: [],
+            textContent: '',
+            attributes: {{}},
+            type: '',
+            setAttribute(name, value) {{ this.attributes[name] = value; }},
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{
+            return makeNode(tag);
+          }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        renderTileGrid(container, []);
+
+        console.log(JSON.stringify({{
+          childCount: container.children.length,
+          firstChildText: container.children[0] ? container.children[0].textContent : '',
+          firstChildClass: container.children[0] ? container.children[0].className : '',
+        }}));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    output = json.loads(completed.stdout.strip())
+    assert output["childCount"] == 1
+    assert output["firstChildClass"] == "tile-grid-empty"
+    assert "No secondary metrics" in output["firstChildText"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")

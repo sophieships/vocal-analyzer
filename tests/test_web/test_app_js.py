@@ -51,6 +51,7 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
         "Results loaded with warnings. Summary unavailable: summary boom"
     ]
     assert result["spectrumBarsText"] == "Summary unavailable."
+    assert result["secondaryMetricsText"] == "Summary unavailable."
     assert result["radarContainerText"] == "Summary unavailable."
 
 
@@ -138,6 +139,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           'main-content': createElement('main-content'),
           'empty-state': createElement('empty-state'),
           'spectrum-bars': createElement('spectrum-bars'),
+          'secondary-metrics': createElement('secondary-metrics'),
           'radar-container': createElement('radar-container'),
         }};
         elements['player-bar'].classList.add('hidden');
@@ -226,6 +228,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
             spectrumBarsText: elements['spectrum-bars'].textContent,
+            secondaryMetricsText: elements['secondary-metrics'].textContent,
             radarContainerText: elements['radar-container'].textContent,
           }}));
         }})().catch((error) => {{
