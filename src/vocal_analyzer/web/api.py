@@ -16,7 +16,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
@@ -58,6 +58,75 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
+
+ALLOWED_FORMANT_MODES = {"whole", "per_vowel", "both"}
+PITCH_FLOOR_RANGE = (40.0, 600.0)
+PITCH_CEILING_RANGE = (100.0, 1200.0)
+
+
+def _parse_optional_bool(raw: str | None) -> bool | None:
+    """Parse a multipart bool form field. ``None`` means "use default"."""
+    if raw is None:
+        return None
+    normalized = raw.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"Invalid boolean value: {raw!r}")
+
+
+def _build_analysis_config_from_form(
+    *,
+    pitch_floor: float | None,
+    pitch_ceiling: float | None,
+    formant_mode: str | None,
+    adaptive_pitch: str | None,
+    optimize_formant_ceiling: str | None,
+) -> AnalysisConfig:
+    """Construct an AnalysisConfig from optional sidebar form overrides.
+
+    Each field falls back to the dataclass default when omitted, so the
+    upload endpoint stays compatible with clients that don't send any
+    settings (the legacy upload form). Invalid values raise ValueError so
+    the route can return a 422.
+    """
+    config = AnalysisConfig()
+
+    if pitch_floor is not None:
+        if not (PITCH_FLOOR_RANGE[0] <= pitch_floor <= PITCH_FLOOR_RANGE[1]):
+            raise ValueError(
+                f"pitch_floor must be between {PITCH_FLOOR_RANGE[0]:.0f} "
+                f"and {PITCH_FLOOR_RANGE[1]:.0f} Hz"
+            )
+        config.pitch_floor = pitch_floor
+    if pitch_ceiling is not None:
+        if not (PITCH_CEILING_RANGE[0] <= pitch_ceiling <= PITCH_CEILING_RANGE[1]):
+            raise ValueError(
+                f"pitch_ceiling must be between {PITCH_CEILING_RANGE[0]:.0f} "
+                f"and {PITCH_CEILING_RANGE[1]:.0f} Hz"
+            )
+        config.pitch_ceiling = pitch_ceiling
+    if config.pitch_ceiling <= config.pitch_floor:
+        raise ValueError("pitch_ceiling must be greater than pitch_floor")
+
+    if formant_mode is not None:
+        if formant_mode not in ALLOWED_FORMANT_MODES:
+            raise ValueError(
+                "formant_mode must be one of: "
+                + ", ".join(sorted(ALLOWED_FORMANT_MODES))
+            )
+        config.formant_mode = formant_mode  # type: ignore[assignment]
+
+    adaptive_pitch_value = _parse_optional_bool(adaptive_pitch)
+    if adaptive_pitch_value is not None:
+        config.adaptive_pitch = adaptive_pitch_value
+
+    optimize_value = _parse_optional_bool(optimize_formant_ceiling)
+    if optimize_value is not None:
+        config.optimize_formant_ceiling = optimize_value
+
+    return config
 
 
 def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
@@ -167,8 +236,17 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
 atexit.register(shutdown_resources)
 
 
-def _run_analysis(job_id: str, audio_path: Path) -> None:
-    """Run full analysis + timeline extraction in a background thread."""
+def _run_analysis(
+    job_id: str,
+    audio_path: Path,
+    config: AnalysisConfig | None = None,
+) -> None:
+    """Run full analysis + timeline extraction in a background thread.
+
+    ``config`` defaults to a fresh ``AnalysisConfig()`` so background
+    workers triggered without sidebar overrides keep the historical
+    behaviour.
+    """
     try:
         if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
             return
@@ -177,7 +255,8 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
 
         if not _update_job(job_id, progress="Extracting pitch, formants, HNR..."):
             return
-        config = AnalysisConfig()
+        if config is None:
+            config = AnalysisConfig()
         result = analyze_sound(sound, config=config, file_path=str(audio_path))
         analysis_payload = result.to_dict()
         selected_formant_ceiling = result.formants.formant_ceiling_hz
@@ -289,11 +368,35 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
 
 
 @router.post("/upload")
-async def upload_audio(file: UploadFile) -> JSONResponse:
-    """Accept an audio file upload, start background analysis."""
+async def upload_audio(
+    file: UploadFile,
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+) -> JSONResponse:
+    """Accept an audio file upload + optional analysis settings.
+
+    Settings come from the dashboard sidebar form as multipart fields and
+    flow into ``AnalysisConfig`` overrides. Omitted fields keep their
+    dataclass defaults so legacy clients (and the existing test fixtures)
+    continue to work without sending any settings.
+    """
     _expire_jobs()
     if not file.filename:
         return JSONResponse({"error": "No file provided"}, status_code=400)
+
+    try:
+        config = _build_analysis_config_from_form(
+            pitch_floor=pitch_floor,
+            pitch_ceiling=pitch_ceiling,
+            formant_mode=formant_mode,
+            adaptive_pitch=adaptive_pitch,
+            optimize_formant_ceiling=optimize_formant_ceiling,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=422)
 
     job_id = str(uuid.uuid4())[:8]
     filename = Path(file.filename).name
@@ -337,7 +440,7 @@ async def upload_audio(file: UploadFile) -> JSONResponse:
             "completed_at": None,
         }
 
-    _executor.submit(_run_analysis, job_id, audio_path)
+    _executor.submit(_run_analysis, job_id, audio_path, config)
 
     return JSONResponse({"job_id": job_id})
 

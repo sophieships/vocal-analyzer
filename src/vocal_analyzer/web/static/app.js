@@ -64,6 +64,62 @@
     });
   }
 
+  // ── Settings form persistence ───────────────────────
+  // Each settings field is mirrored to localStorage so the user's
+  // analysis preferences survive reloads. The form is read inside
+  // handleFile() to populate the upload FormData.
+
+  const settingsForm = document.getElementById('settings-form');
+  const SETTINGS_STORAGE_PREFIX = 'vocal-analyzer.settings.';
+
+  function settingsKey(field) {
+    return SETTINGS_STORAGE_PREFIX + field;
+  }
+
+  function restoreSettingsFormFromStorage() {
+    if (!settingsForm) return;
+    for (const element of settingsForm.elements) {
+      if (!element.name) continue;
+      const stored = safeStorageGet(settingsKey(element.name));
+      if (stored === null) continue;
+      if (element.type === 'checkbox') {
+        element.checked = stored === '1';
+      } else {
+        element.value = stored;
+      }
+    }
+  }
+
+  function persistSettingsField(element) {
+    if (!element.name) return;
+    if (element.type === 'checkbox') {
+      safeStorageSet(settingsKey(element.name), element.checked ? '1' : '0');
+    } else {
+      safeStorageSet(settingsKey(element.name), element.value);
+    }
+  }
+
+  if (settingsForm) {
+    restoreSettingsFormFromStorage();
+    settingsForm.addEventListener('change', (event) => {
+      if (event.target && event.target.name) {
+        persistSettingsField(event.target);
+      }
+    });
+  }
+
+  function appendSettingsToFormData(formData) {
+    if (!settingsForm) return;
+    for (const element of settingsForm.elements) {
+      if (!element.name) continue;
+      if (element.type === 'checkbox') {
+        formData.append(element.name, element.checked ? '1' : '0');
+      } else if (element.value !== '') {
+        formData.append(element.name, element.value);
+      }
+    }
+  }
+
   // Controllers
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
@@ -115,6 +171,7 @@
 
     const formData = new FormData();
     formData.append('file', file);
+    appendSettingsToFormData(formData);
 
     try {
       const resp = await fetch('/api/upload', { method: 'POST', body: formData });

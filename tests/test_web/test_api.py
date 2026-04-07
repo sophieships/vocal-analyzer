@@ -266,6 +266,97 @@ def _seed_job(
         }
 
 
+def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client):
+    """Settings overrides reach AnalysisConfig via the upload route."""
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["pitch_floor"] = config.pitch_floor
+        captured["pitch_ceiling"] = config.pitch_ceiling
+        captured["formant_mode"] = config.formant_mode
+        captured["adaptive_pitch"] = config.adaptive_pitch
+        captured["optimize_formant_ceiling"] = config.optimize_formant_ceiling
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={
+                "pitch_floor": "60",
+                "pitch_ceiling": "550",
+                "formant_mode": "per_vowel",
+                "adaptive_pitch": "0",
+                "optimize_formant_ceiling": "1",
+            },
+        )
+
+    assert resp.status_code == 200
+    assert captured["pitch_floor"] == 60.0
+    assert captured["pitch_ceiling"] == 550.0
+    assert captured["formant_mode"] == "per_vowel"
+    assert captured["adaptive_pitch"] is False
+    assert captured["optimize_formant_ceiling"] is True
+
+
+def test_upload_rejects_pitch_floor_outside_valid_range(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"pitch_floor": "10"},
+    )
+    assert resp.status_code == 422
+    assert "pitch_floor" in resp.json()["error"]
+
+
+def test_upload_rejects_pitch_ceiling_below_floor(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"pitch_floor": "200", "pitch_ceiling": "150"},
+    )
+    assert resp.status_code == 422
+    assert "greater than" in resp.json()["error"]
+
+
+def test_upload_rejects_unknown_formant_mode(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"formant_mode": "diagonal"},
+    )
+    assert resp.status_code == 422
+    assert "formant_mode" in resp.json()["error"]
+
+
+def test_upload_rejects_unparseable_boolean_setting(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"adaptive_pitch": "maybe"},
+    )
+    assert resp.status_code == 422
+    assert "boolean" in resp.json()["error"].lower()
+
+
 def test_upload_no_file(client):
     """Upload with no file should return 422 (validation error)."""
     resp = client.post("/api/upload")

@@ -55,6 +55,23 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["detailMeasurementsText"] == "Summary unavailable."
 
 
+def test_settings_form_persists_per_field_to_local_storage() -> None:
+    """Each settings field maps to its own localStorage key."""
+    source = APP_JS_PATH.read_text()
+
+    prefix_match = re.search(
+        r"SETTINGS_STORAGE_PREFIX\s*=\s*'([^']+)'", source
+    )
+    assert prefix_match, "SETTINGS_STORAGE_PREFIX constant not found in app.js"
+    assert prefix_match.group(1) == "vocal-analyzer.settings."
+
+    # Restore-on-load and per-field write helpers must be present.
+    assert "restoreSettingsFormFromStorage" in source
+    assert "persistSettingsField" in source
+    # The upload path must thread settings into the FormData.
+    assert "appendSettingsToFormData(formData)" in source
+
+
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     """The collapse helper should write '1' to localStorage when collapsing."""
     source = APP_JS_PATH.read_text()
