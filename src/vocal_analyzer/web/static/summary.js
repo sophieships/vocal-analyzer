@@ -1,7 +1,9 @@
 /**
- * Summary cards: gauges, spectrum bars, radar chart, and insights.
+ * Summary cards: spectrum bars, secondary metric tile grid, and detail list.
  *
- * Generates inline SVG matching the HTML report's visual style.
+ * Drives every dashboard surface from the canonical metric registry payload
+ * (`result.metrics`) so the dashboard cannot drift from the HTML / Markdown
+ * report values.
  */
 
 const COLORS = {
@@ -11,20 +13,6 @@ const COLORS = {
 };
 
 const BG_DARK = '#0F1117';
-const BORDER_SUBTLE = '#2A2E3D';
-const TEXT_DIM = '#555B6E';
-const TEXT_SECONDARY = '#8B8FA3';
-
-/** Classify a value against a range. */
-function classify(value, range) {
-  if (value >= range.feminine.low && value <= range.feminine.high) return 'feminine';
-  if (value >= range.androgynous.low && value <= range.androgynous.high) return 'androgynous';
-  if (value >= range.masculine.low && value <= range.masculine.high) return 'masculine';
-  // Closest
-  if (value < range.masculine.low) return 'masculine';
-  if (value > range.feminine.high) return 'feminine';
-  return 'androgynous';
-}
 
 /** Compute position 0-1 across the full range. */
 function rangePosition(value, range) {
@@ -70,56 +58,6 @@ function renderSpectrumBar(label, value, unit, range) {
         </svg>
       </div>
     </div>`;
-}
-
-/** Render a radar chart SVG. */
-function renderRadar(metrics, size) {
-  size = size || 280;
-  const cx = size / 2, cy = size / 2;
-  const rMax = size / 2 - 35;
-  const n = metrics.length;
-  if (n === 0) return '';
-
-  const angleStep = 2 * Math.PI / n;
-  const pt = (i, r) => {
-    const a = -Math.PI / 2 + i * angleStep;
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  };
-
-  // Grid
-  let grid = '';
-  for (const frac of [0.25, 0.5, 0.75, 1.0]) {
-    const pts = Array.from({length: n}, (_, i) => pt(i, frac * rMax).join(',')).join(' ');
-    grid += `<polygon points="${pts}" fill="none" stroke="${BORDER_SUBTLE}" stroke-width="0.5"/>`;
-  }
-  for (let i = 0; i < n; i++) {
-    const [x, y] = pt(i, rMax);
-    grid += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${BORDER_SUBTLE}" stroke-width="0.5"/>`;
-  }
-
-  // Data polygon
-  const dataPts = metrics.map((m, i) => pt(i, m.pos * rMax).join(',')).join(' ');
-  const polygon = `<polygon points="${dataPts}" fill="${COLORS.androgynous}" fill-opacity="0.12"
-    stroke="${COLORS.androgynous}" stroke-width="1.5"/>`;
-
-  // Dots and labels
-  let dots = '', labels = '';
-  for (let i = 0; i < n; i++) {
-    const m = metrics[i];
-    const [px, py] = pt(i, m.pos * rMax);
-    const color = COLORS[m.cls];
-    dots += `<circle cx="${px}" cy="${py}" r="4" fill="${color}" stroke="${BG_DARK}" stroke-width="1.5"/>`;
-
-    const [lx, ly] = pt(i, rMax + 16);
-    let anchor = 'middle';
-    if (lx < cx - 10) anchor = 'end';
-    else if (lx > cx + 10) anchor = 'start';
-    labels += `<text x="${lx}" y="${ly}" text-anchor="${anchor}" font-size="9"
-      fill="${TEXT_SECONDARY}" font-family="Menlo,Consolas,monospace">${m.label}</text>`;
-  }
-
-  return `<svg viewBox="0 0 ${size} ${size}" width="100%" style="max-width:${size}px">
-    ${grid}${polygon}${dots}${labels}</svg>`;
 }
 
 let _tileTooltipCounter = 0;
@@ -181,6 +119,41 @@ function renderTileGrid(container, metrics) {
   }
 }
 
+/** Render the DETAIL category metrics into a definition list.
+ *
+ * The detail card replaces the old two-axis Voice Profile radar (which was
+ * degenerate with only F0 and dispersion as axes) with a dense list of raw
+ * frequency rows the analyzer already produces — F1/F2/F3 medians, formant
+ * ceiling, voiced frame count, recording duration, sample rate.
+ */
+function renderDetailList(container, metrics) {
+  if (!container) return;
+  container.replaceChildren();
+
+  const detail = (metrics || []).filter((m) => m && m.category === 'detail');
+  if (!detail.length) {
+    const empty = document.createElement('p');
+    empty.className = 'detail-list-empty';
+    empty.textContent = 'No detailed measurements available for this recording.';
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const metric of detail) {
+    const term = document.createElement('dt');
+    term.textContent = metric.label;
+    if (metric.tooltip) {
+      term.title = metric.tooltip;
+    }
+
+    const def = document.createElement('dd');
+    def.textContent = metric.formatted_value || '';
+
+    container.appendChild(term);
+    container.appendChild(def);
+  }
+}
+
 /**
  * Visual targets driven from the metric registry.
  *
@@ -226,7 +199,6 @@ function buildSummary(result) {
   }
 
   const bars = [];
-  const radarMetrics = [];
 
   for (const target of PRIMARY_METRIC_TARGETS) {
     const metric = metricsByKey[target.metricKey];
@@ -235,16 +207,11 @@ function buildSummary(result) {
     const value = metric.value;
     if (value === null || value === undefined) continue;
     bars.push(renderSpectrumBar(target.cardLabel, value, metric.unit || 'Hz', range));
-    radarMetrics.push({
-      label: target.radarLabel,
-      pos: rangePosition(value, range),
-      cls: metric.classification,
-    });
   }
 
   document.getElementById('spectrum-bars').innerHTML = bars.join('');
-  document.getElementById('radar-container').innerHTML = renderRadar(radarMetrics);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
+  renderDetailList(document.getElementById('detail-measurements'), metrics);
 }
 
 window.buildSummary = buildSummary;

@@ -199,7 +199,7 @@
     const targets = [
       document.getElementById('spectrum-bars'),
       document.getElementById('secondary-metrics'),
-      document.getElementById('radar-container'),
+      document.getElementById('detail-measurements'),
     ];
 
     for (const container of targets) {

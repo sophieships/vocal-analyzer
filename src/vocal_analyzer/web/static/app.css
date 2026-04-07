@@ -489,12 +489,33 @@ body {
   100% { left: 100%; }
 }
 
-/* ── Radar container ────────────────────────────────── */
+/* ── Detail measurements (definition list) ──────────── */
 
-.radar-container {
-  display: flex;
-  justify-content: center;
-  padding: 0.5rem 0;
+.detail-list {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) 1fr;
+  gap: 0.4rem 1.5rem;
+  font-size: 0.85rem;
+}
+
+.detail-list dt {
+  color: var(--text-2);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: help;
+}
+
+.detail-list dd {
+  font-family: 'Menlo', 'Consolas', monospace;
+  font-size: 0.8rem;
+  color: var(--text);
+  text-align: left;
+}
+
+.detail-list-empty {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-style: italic;
 }
 
 /* ── Vowel space ────────────────────────────────────── */

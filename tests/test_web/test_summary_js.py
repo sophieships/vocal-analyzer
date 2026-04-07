@@ -58,8 +58,8 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
         const elements = {{
           'spectrum-bars': {{ innerHTML: '' }},
-          'secondary-metrics': {{ innerHTML: '', tileCalls: 0 }},
-          'radar-container': {{ innerHTML: '' }},
+          'secondary-metrics': {{ innerHTML: '', tileCalls: 0, lastTileMetrics: null }},
+          'detail-measurements': {{ innerHTML: '', detailCalls: 0, lastDetailMetrics: null }},
         }};
 
         const document = {{
@@ -72,13 +72,14 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
           return `<div>${{label}}:${{value}}</div>`;
         }}
 
-        function renderRadar(metrics) {{
-          return JSON.stringify(metrics);
-        }}
-
         function renderTileGrid(container, metrics) {{
           container.tileCalls = (container.tileCalls || 0) + 1;
           container.lastTileMetrics = metrics;
+        }}
+
+        function renderDetailList(container, metrics) {{
+          container.detailCalls = (container.detailCalls || 0) + 1;
+          container.lastDetailMetrics = metrics;
         }}
 
         function rangePosition() {{
@@ -91,7 +92,8 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
         console.log(JSON.stringify({{
           spectrumBars: elements['spectrum-bars'].innerHTML,
-          radar: elements['radar-container'].innerHTML,
+          tileCalls: elements['secondary-metrics'].tileCalls,
+          detailCalls: elements['detail-measurements'].detailCalls,
         }}));
         """
     )
@@ -120,13 +122,12 @@ def _run_build_summary(payload_literal: str) -> dict:
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
-    """Spectrum bars and radar both render from the canonical metrics array.
+    """Spectrum bars + tile grid + detail list all render from result.metrics.
 
-    This locks in the single-source-of-truth contract: dashboard values
-    come from `result.metrics` (the metric registry payload). Reading
-    sibling fields like `analysis.pitch.mean` would let the dashboard
-    silently disagree with the HTML/MD reports — the registry contract
-    is what prevents that drift.
+    Locks in the single-source-of-truth contract: dashboard values come
+    from the metric registry payload, not from sibling analysis fields.
+    The registry contract is what keeps the dashboard, HTML report, and
+    Markdown report from drifting against one another.
     """
     payload = """{
       analysis: { pitch: { mean: 999, median: 126 }, formants: {} },
@@ -162,17 +163,17 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
 
     result = _run_build_summary(payload)
 
-    # Pitch spectrum / radar use the registry value (126), not the
-    # raw analysis.pitch.mean sibling field (999).
+    # Pitch spectrum uses the registry value (126), not the raw
+    # analysis.pitch.mean sibling field (999).
     assert "Pitch (F0):126" in result["spectrumBars"]
     assert "999" not in result["spectrumBars"]
-    assert "999" not in result["radar"]
-    assert '"label":"Pitch"' in result["radar"]
-    assert '"cls":"masculine"' in result["radar"]
 
     # Dispersion is also driven by the registry.
     assert "Formant Dispersion:1029" in result["spectrumBars"]
-    assert '"label":"Dispersion"' in result["radar"]
+
+    # Tile grid + detail list rendering both invoked exactly once.
+    assert result["tileCalls"] == 1
+    assert result["detailCalls"] == 1
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -361,6 +362,95 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderDetailList(container, metrics)")
+
+    script = textwrap.dedent(
+        f"""
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            title: '',
+            children: [],
+            textContent: '',
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{
+            return makeNode(tag);
+          }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('dl');
+        const metrics = [
+          {{
+            key: 'f1_median',
+            label: 'F1 median',
+            category: 'detail',
+            value: 500,
+            unit: 'Hz',
+            formatted_value: '500.0 Hz',
+            tooltip: 'Median first formant',
+            extras: {{}},
+          }},
+          {{
+            key: 'f0',
+            label: 'F0',
+            category: 'primary',
+            value: 200,
+            unit: 'Hz',
+            formatted_value: '200 Hz',
+            tooltip: '',
+            extras: {{}},
+          }},
+        ];
+
+        renderDetailList(container, metrics);
+
+        function summarize(node) {{
+          return {{ tag: node.tag, text: node.textContent, title: node.title }};
+        }}
+
+        console.log(JSON.stringify({{
+          children: container.children.map(summarize),
+        }}));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    output = json.loads(completed.stdout.strip())
+
+    # Only the DETAIL entry renders; primary F0 is filtered out.
+    assert len(output["children"]) == 2
+    assert output["children"][0]["tag"] == "dt"
+    assert output["children"][0]["text"] == "F1 median"
+    assert output["children"][0]["title"] == "Median first formant"
+    assert output["children"][1]["tag"] == "dd"
+    assert output["children"][1]["text"] == "500.0 Hz"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
     """Metrics absent from the registry payload are skipped entirely."""
     payload = """{
@@ -388,4 +478,3 @@ def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
 
     assert "Pitch (F0):170" in result["spectrumBars"]
     assert "Formant Dispersion" not in result["spectrumBars"]
-    assert "Dispersion" not in result["radar"]
