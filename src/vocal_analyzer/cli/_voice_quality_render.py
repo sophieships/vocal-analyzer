@@ -1,8 +1,28 @@
 """Shared voice-quality render helper used by both Rich and HTML renderers.
 
-Both ``cli/display.py`` and ``cli/html_report.py`` need to format the same
-``VoiceQualityResult`` payload — keeping a single source of truth here means a
-new suppression rule (or correction-failure note) only has to be added once.
+``cli/display.py`` (live terminal and markdown) and ``cli/html_report.py``
+both need to format the same ``VoiceQualityResult`` payload. Keeping a single
+source of truth here means any new suppression rule, correction-failure note,
+or low-sample-rate placeholder only has to be added once and both surfaces
+pick it up.
+
+The helper emits four distinct row states:
+
+1. **Preferred metric row** — a numeric value plus its metric label
+   (``H1*-A3*``, ``corrected H1*-H2*``, or ``raw H1-H2``), with an optional
+   ``correction_failed`` note when the corrected pipeline crashed but the
+   raw fallback is still usable.
+2. **High-F0 suppression row** — the "no preferred metric above N Hz"
+   placeholder whenever ``raw_h1_h2_suppressed_at_high_f0=True``, always
+   paired with a compatibility-retention note and optionally extended with
+   a suppression-aware correction-failed phrase.
+3. **Low-sample-rate skip row** — ``"skipped — sample rate below 16 kHz"``
+   whenever the analyzer bypassed the voice-quality pipeline entirely
+   because the sample rate is below ``LOW_SAMPLE_RATE_SKIP_HZ``.
+4. **Unavailable fallback** — a plain ``"unavailable"`` row used when
+   ``voice_quality`` is ``None`` on a normal-sample-rate recording and no
+   legacy ``spectral_tilt`` is present, or when a structured result exists
+   but produced no numeric value and has no legacy fallback.
 """
 
 from __future__ import annotations
@@ -45,7 +65,11 @@ def _label_for_preferred_metric(result: AnalysisResult) -> str:
 
 
 def _append_note(base: str | None, addition: str) -> str:
-    """Concatenate two note fragments with a single space separator."""
+    """Concatenate two note fragments with a single space separator.
+
+    ``addition`` must be a non-empty string; callers that may not have a
+    second fragment to append should short-circuit before calling this.
+    """
     if base is None or base == "":
         return addition
     return f"{base} {addition}"
@@ -56,10 +80,13 @@ def voice_quality_render_parts(
 ) -> tuple[str, str, str | None]:
     """Return ``(label, value_text, optional_note)`` for one voice-quality row.
 
-    The note slot carries renderer-friendly caveats: the high-F0 suppression
-    message and/or a ``correction_failed`` fallback note when the corrected
-    H1-H2 / H1-A3 pipeline crashed. Renderers display it as dimmed secondary
-    text alongside the main value.
+    The returned tuple represents any of the four row states documented in
+    this module's docstring: preferred metric, high-F0 suppression, low-SR
+    skip, or unavailable fallback. Renderers display ``label`` and
+    ``value_text`` inline and the optional ``note`` as dimmed secondary
+    text; the helper is responsible for all phrasing decisions (including
+    picking the suppression-aware correction-failed copy) so the two
+    renderers stay in lock-step.
     """
     vq = result.voice_quality
 
