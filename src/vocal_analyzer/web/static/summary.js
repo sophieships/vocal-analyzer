@@ -122,52 +122,6 @@ function renderRadar(metrics, size) {
     ${grid}${polygon}${dots}${labels}</svg>`;
 }
 
-/** Render insight cards without trusting API strings as HTML. */
-function renderInsights(container, insights) {
-  container.replaceChildren();
-
-  if (!insights || !insights.length) {
-    const empty = document.createElement('p');
-    empty.style.color = 'var(--text-dim)';
-    empty.textContent = 'No insights available.';
-    container.appendChild(empty);
-    return;
-  }
-
-  for (const insight of insights) {
-    const card = document.createElement('div');
-    card.className = 'insight-card';
-
-    const metric = document.createElement('div');
-    metric.className = 'insight-metric';
-    metric.textContent = insight.metric_name;
-
-    if (insight.classification) {
-      metric.appendChild(document.createTextNode(' '));
-      const classification = document.createElement('span');
-      classification.className = `class-${insight.classification}`;
-      classification.textContent = insight.classification;
-      metric.appendChild(classification);
-    }
-
-    const explanation = document.createElement('div');
-    explanation.className = 'insight-explanation';
-    explanation.textContent = insight.explanation;
-
-    card.appendChild(metric);
-    card.appendChild(explanation);
-
-    if (insight.suggestion) {
-      const suggestion = document.createElement('div');
-      suggestion.className = 'insight-suggestion';
-      suggestion.textContent = insight.suggestion;
-      card.appendChild(suggestion);
-    }
-
-    container.appendChild(card);
-  }
-}
-
 /**
  * Visual targets driven from the metric registry.
  *
@@ -231,7 +185,6 @@ function buildSummary(result) {
 
   document.getElementById('spectrum-bars').innerHTML = bars.join('');
   document.getElementById('radar-container').innerHTML = renderRadar(radarMetrics);
-  renderInsights(document.getElementById('insights-list'), result.insights || []);
 }
 
 window.buildSummary = buildSummary;

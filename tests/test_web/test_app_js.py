@@ -52,7 +52,6 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     ]
     assert result["spectrumBarsText"] == "Summary unavailable."
     assert result["radarContainerText"] == "Summary unavailable."
-    assert result["insightsListText"] == "Summary unavailable."
 
 
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
@@ -140,7 +139,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           'empty-state': createElement('empty-state'),
           'spectrum-bars': createElement('spectrum-bars'),
           'radar-container': createElement('radar-container'),
-          'insights-list': createElement('insights-list'),
         }};
         elements['player-bar'].classList.add('hidden');
         elements['timeline-container'].classList.add('hidden');
@@ -229,7 +227,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             statusMessages,
             spectrumBarsText: elements['spectrum-bars'].textContent,
             radarContainerText: elements['radar-container'].textContent,
-            insightsListText: elements['insights-list'].textContent,
           }}));
         }})().catch((error) => {{
           console.error(error);

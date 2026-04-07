@@ -272,23 +272,19 @@ body {
   }
 }
 
-/* ── Main content (summary + insights) ──────────────── */
+/* ── Main content (single-column dashboard body) ────── */
 
 .main-content {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: 1fr;
   gap: 1.5rem;
   padding: 1.5rem;
-  max-width: 1400px;
+  max-width: 1280px;
   margin: 0 auto;
   width: 100%;
 }
 
 .main-content.hidden { display: none; }
-
-@media (max-width: 1100px) {
-  .main-content { grid-template-columns: 1fr; }
-}
 
 /* ── Summary panel ──────────────────────────────────── */
 
@@ -337,37 +333,6 @@ body {
   margin-bottom: 0.8rem;
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border);
-}
-
-/* ── Insights panel ─────────────────────────────────── */
-
-.insights-panel { display: flex; flex-direction: column; gap: 1rem; }
-
-.insight-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.8rem 1rem;
-}
-
-.insight-metric {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-2);
-  margin-bottom: 0.3rem;
-}
-
-.insight-explanation {
-  font-size: 0.9rem;
-  color: var(--text);
-  margin-bottom: 0.3rem;
-}
-
-.insight-suggestion {
-  font-size: 0.85rem;
-  color: var(--text-dim);
-  font-style: italic;
 }
 
 /* ── Empty state ────────────────────────────────────── */

@@ -59,7 +59,6 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         const elements = {{
           'spectrum-bars': {{ innerHTML: '' }},
           'radar-container': {{ innerHTML: '' }},
-          'insights-list': {{ textContent: '' }},
         }};
 
         const document = {{
@@ -74,10 +73,6 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
         function renderRadar(metrics) {{
           return JSON.stringify(metrics);
-        }}
-
-        function renderInsights(container, insights) {{
-          container.textContent = String(insights.length);
         }}
 
         function rangePosition() {{
