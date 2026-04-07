@@ -565,19 +565,9 @@ def render_markdown(
         ),
         f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
         "",
-        "## Insights & Suggestions",
-        "",
-    ]
-
-    suggestion_insights = [i for i in insights if i.suggestion]
-    for insight in suggestion_insights:
-        lines.append(f"### {insight.metric_name}")
-        lines.append(insight.explanation)
-        lines.append("")
-        lines.append(f"> {insight.suggestion}")
-        lines.append("")
-
-    lines += [
+        # Coaching "Insights & Suggestions" section was removed in the
+        # dashboard redesign in favor of tooltip-driven data. The data-only
+        # Summary paragraph below is preserved.
         "## Summary",
         "",
         summary,
