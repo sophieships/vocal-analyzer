@@ -211,69 +211,73 @@ function renderInsights(container, insights) {
   }
 }
 
-/** Build the full summary panel from API result. */
+/**
+ * Visual targets driven from the insights pipeline.
+ *
+ * `metricName` matches the `Insight.metric_name` set in
+ * `summaries/interpreter.py`. Keeping this list in sync with the Python side
+ * is the contract that lets the gauge / spectrum / radar / coaching cards all
+ * agree on a single value per metric — see `_html_gauges` in
+ * `cli/html_report.py` for the equivalent server-side rendering pattern.
+ */
+const SUMMARY_METRICS = [
+  {
+    metricName: 'Fundamental Frequency (F0)',
+    cardLabel: 'Pitch (F0)',
+    radarLabel: 'Pitch',
+    rangeKey: 'pitch',
+  },
+  {
+    metricName: 'Formant Dispersion',
+    cardLabel: 'Formant Dispersion',
+    radarLabel: 'Dispersion',
+    rangeKey: 'formant_dispersion',
+  },
+];
+
+/** Build the full summary panel from API result.
+ *
+ * Gauge / spectrum / radar values are sourced from `result.insights` (the
+ * same array the coaching cards render) so a single insight is the only
+ * source of truth for any given metric. Reading sibling fields like
+ * `analysis.pitch.mean` directly here would silently desynchronise the
+ * gauge value from the coaching text — that bug is what this structure
+ * exists to prevent.
+ */
 function buildSummary(result) {
-  const analysis = result.analysis;
-  const ranges = result.ranges;
-  const insights = result.insights;
+  const ranges = result.ranges || {};
+  const insights = result.insights || [];
 
-  // Gauges
-  const gaugeRow = document.getElementById('gauge-row');
+  const insightsByMetric = {};
+  for (const insight of insights) {
+    if (insight && insight.classification && insight.metric_name) {
+      insightsByMetric[insight.metric_name] = insight;
+    }
+  }
+
   const gauges = [];
-
-  if (analysis.pitch) {
-    gauges.push(renderGauge('Pitch (F0)', analysis.pitch.mean, 'Hz', ranges.pitch));
-  }
-  if (analysis.formants) {
-    const dispersion = analysis.formants.formant_dispersion_hz
-      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
-      gauges.push(renderGauge('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion));
-    }
-  }
-  gaugeRow.innerHTML = gauges.join('');
-
-  // Spectrum bars
-  const spectrumBars = document.getElementById('spectrum-bars');
-  let bars = '';
-  if (analysis.pitch) {
-    bars += renderSpectrumBar('Pitch (F0)', analysis.pitch.mean, 'Hz', ranges.pitch);
-  }
-  if (analysis.formants) {
-    const dispersion = analysis.formants.formant_dispersion_hz
-      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
-      bars += renderSpectrumBar('Formant Dispersion', dispersion, 'Hz', ranges.formant_dispersion);
-    }
-  }
-  spectrumBars.innerHTML = bars;
-
-  // Radar chart
-  const radarContainer = document.getElementById('radar-container');
+  const bars = [];
   const radarMetrics = [];
-  if (analysis.pitch && ranges.pitch) {
+
+  for (const target of SUMMARY_METRICS) {
+    const insight = insightsByMetric[target.metricName];
+    const range = ranges[target.rangeKey];
+    if (!insight || !range) continue;
+    const value = insight.value;
+    if (value === null || value === undefined) continue;
+    gauges.push(renderGauge(target.cardLabel, value, 'Hz', range));
+    bars.push(renderSpectrumBar(target.cardLabel, value, 'Hz', range));
     radarMetrics.push({
-      label: 'Pitch',
-      pos: rangePosition(analysis.pitch.mean, ranges.pitch),
-      cls: classify(analysis.pitch.mean, ranges.pitch),
+      label: target.radarLabel,
+      pos: rangePosition(value, range),
+      cls: insight.classification,
     });
   }
-  if (analysis.formants) {
-    const dispersion = analysis.formants.formant_dispersion_hz
-      ?? (analysis.formants.whole_recording && analysis.formants.whole_recording.formant_dispersion_hz);
-    if (dispersion !== null && dispersion !== undefined && ranges.formant_dispersion) {
-      radarMetrics.push({
-        label: 'Dispersion',
-        pos: rangePosition(dispersion, ranges.formant_dispersion),
-        cls: classify(dispersion, ranges.formant_dispersion),
-      });
-    }
-  }
-  radarContainer.innerHTML = renderRadar(radarMetrics);
 
-  // Insights
-  const insightsList = document.getElementById('insights-list');
-  renderInsights(insightsList, insights);
+  document.getElementById('gauge-row').innerHTML = gauges.join('');
+  document.getElementById('spectrum-bars').innerHTML = bars.join('');
+  document.getElementById('radar-container').innerHTML = renderRadar(radarMetrics);
+  renderInsights(document.getElementById('insights-list'), insights);
 }
 
 window.buildSummary = buildSummary;
