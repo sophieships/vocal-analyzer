@@ -311,6 +311,25 @@ def test_render_analysis_voice_quality_row_with_correction_failed():
     assert "showing raw H1-H2 fallback" in output
 
 
+def test_render_analysis_voice_quality_row_at_low_sample_rate():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+    normalized = " ".join(output.split())
+
+    assert "Voice Quality" in normalized
+    assert "skipped — sample rate below 16 kHz" in normalized
+    # The render_analysis path should not fall back to the generic "unavailable"
+    # placeholder when the low-SR skip row applies.
+    assert "Voice quality unavailable" not in normalized
+
+
 def test_render_analysis_voice_quality_row_with_correction_failed_and_suppression():
     result = _make_result(
         pitch_median=190.0,
