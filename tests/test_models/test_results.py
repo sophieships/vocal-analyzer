@@ -521,6 +521,119 @@ def test_analysis_result_from_dict_suppresses_legacy_spectral_tilt_above_high_f0
     )
 
 
+def _legacy_spectral_tilt_payload(median: object) -> dict:
+    """Legacy on-disk payload shape with a configurable pitch median field."""
+    return {
+        "audio_info": {
+            "duration_seconds": 5.0,
+            "sample_rate": 44100,
+            "num_channels": 1,
+            "file_path": "/tmp/test.wav",
+        },
+        "pitch": {
+            "mean": 180.0,
+            "median": median,
+            "min": 150.0,
+            "max": 220.0,
+            "std_dev": 25.0,
+            "range": 70.0,
+            "percentage_voiced": 0.85,
+        },
+        "formants": {"available_modes": []},
+        "harmonicity": {"mean_hnr_db": 22.5},
+        "spectral_tilt": 4.8,
+        "timestamp": "2025-01-01T00:00:00+00:00",
+    }
+
+
+def test_analysis_result_from_dict_legacy_spectral_tilt_at_exactly_175_hz() -> None:
+    """175.0 Hz is NOT above the threshold; legacy payload promotes normally."""
+    result = AnalysisResult.from_dict(_legacy_spectral_tilt_payload(175.0))
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.preferred_metric == "raw_h1_h2"
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is False
+    assert result.spectral_tilt == 4.8
+
+
+def test_analysis_result_from_dict_legacy_spectral_tilt_just_above_175_hz() -> None:
+    """175.1 Hz is above the threshold; legacy payload must be suppressed."""
+    result = AnalysisResult.from_dict(_legacy_spectral_tilt_payload(175.1))
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.voice_quality.preferred_metric is None
+    assert result.spectral_tilt is None
+
+
+@pytest.mark.parametrize(
+    "median",
+    [None, "abc", float("inf"), float("nan")],
+    ids=["none", "string", "infinity", "nan"],
+)
+def test_analysis_result_from_dict_legacy_spectral_tilt_tolerates_bad_median(
+    median: object,
+) -> None:
+    """Unparseable median must not crash rehydration; treat as not-suppressed."""
+    result = AnalysisResult.from_dict(_legacy_spectral_tilt_payload(median))
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 4.8
+    assert result.voice_quality.preferred_metric == "raw_h1_h2"
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is False
+
+
+def test_voice_quality_from_dict_degrades_when_suppressed_with_preferred_metric(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Corrupt payload with both flags must degrade gracefully, not crash.
+
+    __post_init__ raises ValueError when raw_h1_h2_suppressed_at_high_f0=True
+    and preferred_metric is also set. `from_dict` mirrors the check as a
+    degradation so a single corrupt history entry cannot take down
+    `history` or `compare`.
+    """
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        vq = VoiceQualityResult.from_dict(
+            {
+                "raw_h1_h2_db": 4.8,
+                "preferred_metric": "raw_h1_h2",
+                "raw_h1_h2_suppressed_at_high_f0": True,
+            }
+        )
+
+    assert vq.raw_h1_h2_db == 4.8
+    assert vq.raw_h1_h2_suppressed_at_high_f0 is True
+    assert vq.preferred_metric is None
+    assert any(
+        "suppression wins" in rec.message for rec in caplog.records
+    )
+
+
+def test_analysis_result_from_dict_tolerates_corrupt_voice_quality_payload(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A corrupt voice_quality payload must not raise through AnalysisResult.from_dict."""
+    payload = _legacy_spectral_tilt_payload(170.0)
+    # Replace the legacy spectral_tilt path with a structured voice_quality
+    # payload in the corrupt (suppressed + preferred_metric) shape.
+    del payload["spectral_tilt"]
+    payload["voice_quality"] = {
+        "raw_h1_h2_db": 4.8,
+        "preferred_metric": "raw_h1_h2",
+        "raw_h1_h2_suppressed_at_high_f0": True,
+    }
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(payload)
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.voice_quality.preferred_metric is None
+
+
 def test_analysis_result_backfill_sets_preferred_metric_when_missing() -> None:
     result = AnalysisResult(
         audio_info=AudioInfo(

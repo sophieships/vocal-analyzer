@@ -704,6 +704,18 @@ class VoiceQualityResult:
                 )
                 raw_preferred = None
 
+        if raw_h1_h2_suppressed_at_high_f0 and raw_preferred is not None:
+            # Mirror the __post_init__ cross-check as a degradation instead of
+            # a crash so a single corrupt legacy entry cannot take down
+            # `history` or `compare`. Matches the style of the
+            # `valid_metrics` and "no backing value" handlers above.
+            logger.warning(
+                "Ignoring preferred_metric %r because "
+                "raw_h1_h2_suppressed_at_high_f0 is True; suppression wins.",
+                raw_preferred,
+            )
+            raw_preferred = None
+
         return cls(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
