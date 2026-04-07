@@ -1,0 +1,299 @@
+"""Tests for the metric_registry single-source-of-truth builder."""
+
+from __future__ import annotations
+
+import pytest
+
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    AudioInfo,
+    FormantAggregate,
+    FormantResult,
+    HarmonicityResult,
+    PerVowelFormantAnalysis,
+    PitchResult,
+    VoiceQualityResult,
+    WholeRecordingFormantAnalysis,
+)
+from vocal_analyzer.summaries.metric_registry import (
+    MetricCategory,
+    MetricDisplay,
+    build_metric_displays,
+    metric_display_to_dict,
+    metrics_by_category,
+)
+
+
+def _make_result(
+    *,
+    pitch_median: float = 170.0,
+    pitch_std_semitones: float | None = 3.2,
+    pitch_min: float = 140.0,
+    pitch_max: float = 210.0,
+    pitch_voiced: float = 0.85,
+    hnr_db: float = 22.0,
+    voice_quality: VoiceQualityResult | None = None,
+    include_whole: bool = True,
+    include_dispersion: bool = True,
+    include_per_vowel: bool = False,
+    measurement_warnings: list[str] | None = None,
+    sample_rate: int = 44100,
+    duration_seconds: float = 5.0,
+) -> AnalysisResult:
+    # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
+    # and vtl_cm are always both set or both None.
+    whole = None
+    if include_whole:
+        whole = WholeRecordingFormantAnalysis(
+            f1_median=500.0,
+            f2_median=1600.0,
+            f3_median=2800.0,
+            num_voiced_frames=120,
+            f4_median=3900.0,
+            formant_dispersion_hz=1133.3 if include_dispersion else None,
+            vtl_cm=15.44 if include_dispersion else None,
+            formant_ceiling_hz=5000.0,
+        )
+
+    per_vowel = None
+    if include_per_vowel:
+        per_vowel = PerVowelFormantAnalysis(
+            aggregate=FormantAggregate(
+                f1_median=520.0, f2_median=1650.0, f3_median=2825.0
+            ),
+            vowel_summaries=[],
+        )
+
+    return AnalysisResult(
+        audio_info=AudioInfo(
+            duration_seconds=duration_seconds,
+            sample_rate=sample_rate,
+            num_channels=1,
+            file_path="/tmp/test.wav",
+        ),
+        pitch=PitchResult(
+            mean=pitch_median,
+            median=pitch_median,
+            min=pitch_min,
+            max=pitch_max,
+            std_dev=30.0,
+            range=pitch_max - pitch_min,
+            percentage_voiced=pitch_voiced,
+            std_dev_semitones=pitch_std_semitones,
+        ),
+        formants=FormantResult(whole_recording=whole, per_vowel=per_vowel),
+        harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
+        voice_quality=voice_quality,
+        measurement_warnings=measurement_warnings or [],
+    )
+
+
+def test_primary_metrics_include_f0_and_dispersion():
+    result = _make_result()
+    displays = build_metric_displays(result)
+
+    primary = metrics_by_category(displays, MetricCategory.PRIMARY)
+    keys = [m.key for m in primary]
+    assert keys == ["f0", "formant_dispersion"]
+
+
+def test_primary_metric_classifications_use_published_ranges():
+    result = _make_result(pitch_median=126.0)  # masculine
+    displays = build_metric_displays(result)
+    f0 = next(m for m in displays if m.key == "f0")
+    assert f0.classification == "masculine"
+
+    result_andro = _make_result(pitch_median=160.0)
+    f0_andro = next(m for m in build_metric_displays(result_andro) if m.key == "f0")
+    assert f0_andro.classification == "androgynous"
+
+    result_fem = _make_result(pitch_median=200.0)
+    f0_fem = next(m for m in build_metric_displays(result_fem) if m.key == "f0")
+    assert f0_fem.classification == "feminine"
+
+
+def test_dispersion_skipped_when_whole_recording_missing():
+    result = _make_result(include_whole=False, include_per_vowel=True)
+    displays = build_metric_displays(result)
+    keys = {m.key for m in displays}
+    assert "formant_dispersion" not in keys
+    assert "vtl_cm" not in keys
+    # F0 still present
+    assert "f0" in keys
+
+
+def test_dispersion_skipped_when_dispersion_value_missing():
+    result = _make_result(include_dispersion=False)
+    displays = build_metric_displays(result)
+    keys = {m.key for m in displays}
+    assert "formant_dispersion" not in keys
+
+
+def test_secondary_metrics_include_expected_keys():
+    result = _make_result()
+    secondary = metrics_by_category(
+        build_metric_displays(result), MetricCategory.SECONDARY
+    )
+    keys = {m.key for m in secondary}
+    assert keys == {
+        "pitch_expressiveness",
+        "pitch_range",
+        "percentage_voiced",
+        "vtl_cm",
+        "hnr_db",
+    }
+
+
+def test_secondary_metrics_drop_pitch_expressiveness_when_unavailable():
+    result = _make_result(pitch_std_semitones=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "pitch_expressiveness" not in keys
+    assert "pitch_range" in keys
+
+
+def test_secondary_metrics_drop_vtl_when_dispersion_unavailable():
+    # Dispersion and VTL travel together by model invariant.
+    result = _make_result(include_dispersion=False)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "vtl_cm" not in keys
+    assert "formant_dispersion" not in keys
+
+
+def test_secondary_metrics_include_voice_quality_when_present():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        corrected_h1_h2_db=5.0,
+        h1_a3_db=32.4,
+        preferred_metric="h1_a3",
+        raw_h1_h2_suppressed_at_high_f0=False,
+        correction_failed=False,
+    )
+    result = _make_result(voice_quality=vq)
+    displays = build_metric_displays(result)
+    vq_metric = next(m for m in displays if m.key == "voice_quality")
+    assert vq_metric.value == pytest.approx(32.4)
+    assert "H1*-A3*" in vq_metric.label
+    assert vq_metric.formatted_value == "32.4 dB"
+
+
+def test_voice_quality_tooltip_changes_at_high_f0():
+    # At high F0 with h1_a3 still available, the metric is shown but the
+    # tooltip warns the value is less reliable for gender discrimination.
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=None,
+        corrected_h1_h2_db=6.0,
+        h1_a3_db=32.4,
+        preferred_metric="h1_a3",
+        raw_h1_h2_suppressed_at_high_f0=False,
+        correction_failed=False,
+    )
+    result = _make_result(pitch_median=200.0, voice_quality=vq)  # > 175
+    displays = build_metric_displays(result)
+    vq_metric = next(m for m in displays if m.key == "voice_quality")
+    assert "loses some gender-discrimination power" in vq_metric.tooltip
+
+
+def test_voice_quality_omitted_when_suppressed_at_high_f0():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.0,
+        corrected_h1_h2_db=None,
+        h1_a3_db=None,
+        preferred_metric=None,
+        raw_h1_h2_suppressed_at_high_f0=True,
+        correction_failed=False,
+    )
+    result = _make_result(pitch_median=200.0, voice_quality=vq)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "voice_quality" not in keys
+
+
+def test_voice_quality_omitted_when_no_value():
+    result = _make_result(voice_quality=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "voice_quality" not in keys
+
+
+def test_detail_metrics_include_raw_formants():
+    result = _make_result()
+    detail = metrics_by_category(
+        build_metric_displays(result), MetricCategory.DETAIL
+    )
+    keys = {m.key for m in detail}
+    assert {"f1_median", "f2_median", "f3_median", "f4_median"} <= keys
+    assert "duration_seconds" in keys
+    assert "sample_rate" in keys
+
+
+def test_detail_metrics_skip_formants_when_whole_recording_missing():
+    result = _make_result(include_whole=False, include_per_vowel=True)
+    detail = metrics_by_category(
+        build_metric_displays(result), MetricCategory.DETAIL
+    )
+    keys = {m.key for m in detail}
+    assert "f1_median" not in keys
+    assert "duration_seconds" in keys  # still present
+
+
+def test_warnings_appear_as_warning_category_entries():
+    result = _make_result(
+        measurement_warnings=["Low sample rate detected.", "High F0 source coupling."]
+    )
+    warnings = metrics_by_category(
+        build_metric_displays(result), MetricCategory.WARNING
+    )
+    assert len(warnings) == 2
+    assert warnings[0].formatted_value == "Low sample rate detected."
+    assert warnings[1].formatted_value == "High F0 source coupling."
+
+
+def test_metric_display_to_dict_round_trip_keys():
+    result = _make_result()
+    displays = build_metric_displays(result)
+    serialized = [metric_display_to_dict(m) for m in displays]
+    assert all(set(d.keys()) == {
+        "key",
+        "label",
+        "category",
+        "value",
+        "unit",
+        "formatted_value",
+        "classification",
+        "tooltip",
+        "extras",
+    } for d in serialized)
+    # Category serialized as string for JSON transport
+    assert all(isinstance(d["category"], str) for d in serialized)
+
+
+def test_formatted_values_match_legacy_precision():
+    result = _make_result(pitch_median=126.2)
+    displays = build_metric_displays(result)
+    f0 = next(m for m in displays if m.key == "f0")
+    # The HTML/MD reports historically use 1 decimal place for F0
+    assert f0.formatted_value == "126.2 Hz"
+
+    pitch_range = next(m for m in displays if m.key == "pitch_range")
+    # Range is shown as "min-max Hz" with no decimal places.
+    assert pitch_range.formatted_value == "140-210 Hz"
+
+
+def test_tooltips_present_for_all_data_metrics():
+    result = _make_result()
+    displays = build_metric_displays(result)
+    for metric in displays:
+        if metric.category is MetricCategory.WARNING:
+            continue
+        assert metric.tooltip, f"Missing tooltip for {metric.key}"
+
+
+def test_metric_display_is_immutable():
+    from dataclasses import FrozenInstanceError
+
+    display = MetricDisplay(
+        key="x",
+        label="X",
+        category=MetricCategory.SECONDARY,
+        value=1.0,
+    )
+    with pytest.raises(FrozenInstanceError):
+        display.value = 2.0  # type: ignore[misc]

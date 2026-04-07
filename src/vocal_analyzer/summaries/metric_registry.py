@@ -1,0 +1,428 @@
+"""Single source of truth for displayable acoustic metrics.
+
+Every consumer that needs a list of "metrics to show the user" — the web
+dashboard, the HTML report, the Markdown report, the JSON exporter — pulls
+from :func:`build_metric_displays`. Adding a new metric here makes it appear
+everywhere; changing a label or tooltip propagates everywhere.
+
+The registry intentionally carries no coaching language. ``MetricDisplay`` is
+purely a labeled value with optional gender classification and an explanatory
+tooltip. Higher-level interpretation (the legacy ``Insight`` API and the
+prose summary in :func:`generate_summary`) is layered on top of these
+displays in :mod:`vocal_analyzer.summaries.interpreter`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.models.ranges import (
+    FORMANT_DISPERSION_RANGES,
+    PITCH_RANGES,
+)
+from vocal_analyzer.models.results import AnalysisResult
+
+
+class MetricCategory(StrEnum):
+    """Where a metric should appear in a typical dashboard layout.
+
+    - PRIMARY: classified gender-perception metrics (F0, formant dispersion).
+      Rendered as spectrum bars / gauges in the top-of-page summary.
+    - SECONDARY: descriptive scalar metrics (HNR, VTL, expressiveness, etc.).
+      Rendered as a tile grid with hover tooltips.
+    - DETAIL: low-level raw measurements (F1/F2/F3 medians, frame counts)
+      typically rendered as a definition list at the bottom of a report.
+    - WARNING: measurement caution strings surfaced from the analyzer.
+    """
+
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+    DETAIL = "detail"
+    WARNING = "warning"
+
+
+@dataclass(frozen=True)
+class MetricDisplay:
+    """A labeled, formatted metric ready to render in any output format.
+
+    ``value`` is the underlying numeric value (or ``None`` for warnings and
+    other text-only entries). ``formatted_value`` is what every renderer
+    should display verbatim — keeping it on the registry guarantees the web
+    dashboard, HTML report, and Markdown report all show the same number of
+    decimal places for the same metric.
+    """
+
+    key: str
+    label: str
+    category: MetricCategory
+    value: float | None = None
+    unit: str = ""
+    formatted_value: str = ""
+    classification: str = ""
+    tooltip: str = ""
+    extras: dict[str, str] = field(default_factory=dict)
+
+
+# --- Tooltips -----------------------------------------------------------------
+#
+# Plain-language descriptions, intentionally short. The dashboard renders
+# these as `[role=tooltip]` hovers; the HTML report can use them as `<title>`
+# attributes. Avoid coaching language here — describe what the metric is, not
+# what to do about it.
+
+_TOOLTIPS: dict[str, str] = {
+    "f0": (
+        "Median fundamental frequency. The pitch perceived by listeners. "
+        "Pitch is one of the strongest gender-perception cues."
+    ),
+    "formant_dispersion": (
+        "Average spacing between formants. Lower values reflect a longer "
+        "apparent vocal tract; higher values reflect a shorter tract. "
+        "More vowel-independent than raw F2."
+    ),
+    "pitch_expressiveness": (
+        "Standard deviation of F0 in semitones. A measure of how much pitch "
+        "varies during speech. Around 2-4 ST is typical for conversational "
+        "speech."
+    ),
+    "pitch_range": (
+        "Lowest and highest voiced F0 detected in the recording."
+    ),
+    "percentage_voiced": (
+        "Fraction of the recording that contained voiced speech. Long pauses "
+        "or unvoiced sections lower this number."
+    ),
+    "vtl_cm": (
+        "Estimated vocal tract length, derived from formant dispersion via "
+        "Reby & McComb's regression method. Shown as a concrete way to "
+        "track resonance changes."
+    ),
+    "hnr_db": (
+        "Harmonics-to-noise ratio. Higher values mean a cleaner, more "
+        "periodic signal; lower values mean more noise or roughness."
+    ),
+    "voice_quality": (
+        "Spectral-tilt-based voice quality measure. Higher values often "
+        "correspond to a breathier source. Shown descriptively rather than "
+        "as a gender category."
+    ),
+    "voice_quality_high_f0": (
+        "Voice quality is shown descriptively. At higher F0, this measure "
+        "loses some gender-discrimination power."
+    ),
+    "f1_median": "Median first-formant frequency across voiced frames.",
+    "f2_median": "Median second-formant frequency across voiced frames.",
+    "f3_median": "Median third-formant frequency across voiced frames.",
+    "f4_median": "Median fourth-formant frequency across voiced frames.",
+    "formant_ceiling_hz": (
+        "Upper frequency limit used for formant tracking. Adapted to the "
+        "speaker when possible."
+    ),
+    "num_voiced_frames": (
+        "Number of analysis frames with detected voicing used for the "
+        "whole-recording formant medians."
+    ),
+    "duration_seconds": "Total length of the audio file in seconds.",
+    "sample_rate": "Sample rate of the audio file in Hz.",
+}
+
+
+# --- Voice-quality helpers ---------------------------------------------------
+#
+# Voice quality is the most variable secondary metric: depending on the
+# recording, the active value can be H1*-A3*, corrected H1*-H2*, or raw
+# H1-H2. We hide that complexity from renderers by collapsing it into a
+# single MetricDisplay with the right label and value.
+
+_VOICE_QUALITY_LABELS = {
+    "h1_a3": "H1*-A3*",
+    "corrected_h1_h2": "Corrected H1*-H2*",
+    "raw_h1_h2": "Raw H1-H2",
+}
+
+
+def _voice_quality_label(result: AnalysisResult) -> str:
+    """Return the metric label for the active voice-quality measure."""
+    vq = result.voice_quality
+    if vq is None:
+        return _VOICE_QUALITY_LABELS["raw_h1_h2"]
+    if vq.preferred_metric is not None:
+        return _VOICE_QUALITY_LABELS[vq.preferred_metric]
+    if vq.h1_a3_db is not None:
+        return _VOICE_QUALITY_LABELS["h1_a3"]
+    if vq.corrected_h1_h2_db is not None:
+        return _VOICE_QUALITY_LABELS["corrected_h1_h2"]
+    return _VOICE_QUALITY_LABELS["raw_h1_h2"]
+
+
+def _voice_quality_value(result: AnalysisResult) -> float | None:
+    """Return the preferred voice-quality value, or ``None`` if unavailable."""
+    vq = result.voice_quality
+    if vq is None:
+        return None
+    return vq.preferred_value()
+
+
+# --- Builder -----------------------------------------------------------------
+
+
+def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
+    """Build the canonical list of displayable metrics for one analysis result.
+
+    The order returned here is the order every renderer should use unless it
+    explicitly filters by category. PRIMARY metrics come first, then
+    SECONDARY tiles, then DETAIL rows, then any measurement warnings.
+    """
+    displays: list[MetricDisplay] = []
+
+    # ── PRIMARY ────────────────────────────────────────────────────────────
+    pitch_class = PITCH_RANGES.classify(result.pitch.median)
+    displays.append(
+        MetricDisplay(
+            key="f0",
+            label="Fundamental Frequency (F0)",
+            category=MetricCategory.PRIMARY,
+            value=result.pitch.median,
+            unit="Hz",
+            formatted_value=f"{result.pitch.median:.1f} Hz",
+            classification=pitch_class,
+            tooltip=_TOOLTIPS["f0"],
+        )
+    )
+
+    whole = result.formants.whole_recording
+    if whole is not None and whole.formant_dispersion_hz is not None:
+        dispersion_class = FORMANT_DISPERSION_RANGES.classify(whole.formant_dispersion_hz)
+        displays.append(
+            MetricDisplay(
+                key="formant_dispersion",
+                label="Formant Dispersion",
+                category=MetricCategory.PRIMARY,
+                value=whole.formant_dispersion_hz,
+                unit="Hz",
+                formatted_value=f"{whole.formant_dispersion_hz:.1f} Hz",
+                classification=dispersion_class,
+                tooltip=_TOOLTIPS["formant_dispersion"],
+            )
+        )
+
+    # ── SECONDARY ──────────────────────────────────────────────────────────
+    if result.pitch.std_dev_semitones is not None:
+        displays.append(
+            MetricDisplay(
+                key="pitch_expressiveness",
+                label="Pitch Expressiveness",
+                category=MetricCategory.SECONDARY,
+                value=result.pitch.std_dev_semitones,
+                unit="ST",
+                formatted_value=f"{result.pitch.std_dev_semitones:.1f} ST",
+                tooltip=_TOOLTIPS["pitch_expressiveness"],
+            )
+        )
+
+    displays.append(
+        MetricDisplay(
+            key="pitch_range",
+            label="Pitch Range",
+            category=MetricCategory.SECONDARY,
+            value=result.pitch.range,
+            unit="Hz",
+            formatted_value=f"{result.pitch.min:.0f}-{result.pitch.max:.0f} Hz",
+            tooltip=_TOOLTIPS["pitch_range"],
+        )
+    )
+
+    displays.append(
+        MetricDisplay(
+            key="percentage_voiced",
+            label="% Voiced",
+            category=MetricCategory.SECONDARY,
+            value=result.pitch.percentage_voiced,
+            unit="%",
+            formatted_value=f"{result.pitch.percentage_voiced * 100:.0f}%",
+            tooltip=_TOOLTIPS["percentage_voiced"],
+        )
+    )
+
+    if whole is not None and whole.vtl_cm is not None:
+        displays.append(
+            MetricDisplay(
+                key="vtl_cm",
+                label="Vocal Tract Length",
+                category=MetricCategory.SECONDARY,
+                value=whole.vtl_cm,
+                unit="cm",
+                formatted_value=f"{whole.vtl_cm:.2f} cm",
+                tooltip=_TOOLTIPS["vtl_cm"],
+            )
+        )
+
+    displays.append(
+        MetricDisplay(
+            key="hnr_db",
+            label="HNR (Voice Clarity)",
+            category=MetricCategory.SECONDARY,
+            value=result.harmonicity.mean_hnr_db,
+            unit="dB",
+            formatted_value=f"{result.harmonicity.mean_hnr_db:.1f} dB",
+            tooltip=_TOOLTIPS["hnr_db"],
+        )
+    )
+
+    voice_quality_value = _voice_quality_value(result)
+    if voice_quality_value is not None:
+        vq_label = _voice_quality_label(result)
+        tooltip = (
+            _TOOLTIPS["voice_quality_high_f0"]
+            if result.pitch.median > HIGH_F0_SUPPRESSION_HZ
+            else _TOOLTIPS["voice_quality"]
+        )
+        displays.append(
+            MetricDisplay(
+                key="voice_quality",
+                label=f"Voice Quality ({vq_label})",
+                category=MetricCategory.SECONDARY,
+                value=voice_quality_value,
+                unit="dB",
+                formatted_value=f"{voice_quality_value:.1f} dB",
+                tooltip=tooltip,
+                extras={"variant": vq_label},
+            )
+        )
+
+    # ── DETAIL ─────────────────────────────────────────────────────────────
+    if whole is not None:
+        displays.append(
+            MetricDisplay(
+                key="f1_median",
+                label="F1 median",
+                category=MetricCategory.DETAIL,
+                value=whole.f1_median,
+                unit="Hz",
+                formatted_value=f"{whole.f1_median:.1f} Hz",
+                tooltip=_TOOLTIPS["f1_median"],
+            )
+        )
+        displays.append(
+            MetricDisplay(
+                key="f2_median",
+                label="F2 median",
+                category=MetricCategory.DETAIL,
+                value=whole.f2_median,
+                unit="Hz",
+                formatted_value=f"{whole.f2_median:.1f} Hz",
+                tooltip=_TOOLTIPS["f2_median"],
+            )
+        )
+        if whole.f3_median is not None:
+            displays.append(
+                MetricDisplay(
+                    key="f3_median",
+                    label="F3 median",
+                    category=MetricCategory.DETAIL,
+                    value=whole.f3_median,
+                    unit="Hz",
+                    formatted_value=f"{whole.f3_median:.1f} Hz",
+                    tooltip=_TOOLTIPS["f3_median"],
+                )
+            )
+        if whole.f4_median is not None:
+            displays.append(
+                MetricDisplay(
+                    key="f4_median",
+                    label="F4 median",
+                    category=MetricCategory.DETAIL,
+                    value=whole.f4_median,
+                    unit="Hz",
+                    formatted_value=f"{whole.f4_median:.1f} Hz",
+                    tooltip=_TOOLTIPS["f4_median"],
+                )
+            )
+        if whole.formant_ceiling_hz is not None:
+            displays.append(
+                MetricDisplay(
+                    key="formant_ceiling_hz",
+                    label="Formant ceiling",
+                    category=MetricCategory.DETAIL,
+                    value=whole.formant_ceiling_hz,
+                    unit="Hz",
+                    formatted_value=f"{whole.formant_ceiling_hz:.0f} Hz",
+                    tooltip=_TOOLTIPS["formant_ceiling_hz"],
+                )
+            )
+        displays.append(
+            MetricDisplay(
+                key="num_voiced_frames",
+                label="Voiced frames",
+                category=MetricCategory.DETAIL,
+                value=float(whole.num_voiced_frames),
+                unit="",
+                formatted_value=str(whole.num_voiced_frames),
+                tooltip=_TOOLTIPS["num_voiced_frames"],
+            )
+        )
+
+    displays.append(
+        MetricDisplay(
+            key="duration_seconds",
+            label="Duration",
+            category=MetricCategory.DETAIL,
+            value=result.audio_info.duration_seconds,
+            unit="s",
+            formatted_value=f"{result.audio_info.duration_seconds:.1f} s",
+            tooltip=_TOOLTIPS["duration_seconds"],
+        )
+    )
+
+    displays.append(
+        MetricDisplay(
+            key="sample_rate",
+            label="Sample rate",
+            category=MetricCategory.DETAIL,
+            value=float(result.audio_info.sample_rate),
+            unit="Hz",
+            formatted_value=f"{result.audio_info.sample_rate} Hz",
+            tooltip=_TOOLTIPS["sample_rate"],
+        )
+    )
+
+    # ── WARNINGS ───────────────────────────────────────────────────────────
+    for index, warning in enumerate(result.measurement_warnings):
+        displays.append(
+            MetricDisplay(
+                key=f"warning_{index}",
+                label="Measurement warning",
+                category=MetricCategory.WARNING,
+                value=None,
+                unit="",
+                formatted_value=warning,
+                tooltip="",
+            )
+        )
+
+    return displays
+
+
+def metrics_by_category(
+    displays: list[MetricDisplay],
+    category: MetricCategory,
+) -> list[MetricDisplay]:
+    """Filter a metric display list to a single category, preserving order."""
+    return [m for m in displays if m.category is category]
+
+
+def metric_display_to_dict(display: MetricDisplay) -> dict:
+    """Serialize one MetricDisplay for JSON transport."""
+    return {
+        "key": display.key,
+        "label": display.label,
+        "category": display.category.value,
+        "value": display.value,
+        "unit": display.unit,
+        "formatted_value": display.formatted_value,
+        "classification": display.classification,
+        "tooltip": display.tooltip,
+        "extras": dict(display.extras),
+    }
