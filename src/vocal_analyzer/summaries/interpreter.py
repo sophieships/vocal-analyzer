@@ -15,6 +15,10 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
 )
 from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.summaries.metric_registry import (
+    MetricDisplay,
+    build_metric_displays,
+)
 
 
 @dataclass
@@ -320,9 +324,21 @@ def _variability_suggestion(std_dev_semitones: float) -> str:
     )
 
 
+def _displays_by_key(displays: list[MetricDisplay]) -> dict[str, MetricDisplay]:
+    return {display.key: display for display in displays}
+
+
 def interpret_result(result: AnalysisResult) -> list[Insight]:
-    """Generate plain-English insights from analysis results."""
+    """Generate plain-English insights from analysis results.
+
+    Numeric values and gender classifications are sourced from the canonical
+    :func:`build_metric_displays` registry — coaching strings are layered on
+    top via the helpers above. Keeping the registry as the single source of
+    truth means the dashboard, HTML report, and Markdown report cannot drift
+    from the values shown in the legacy ``Insight`` objects.
+    """
     insights = []
+    displays = _displays_by_key(build_metric_displays(result))
 
     for warning in result.measurement_warnings:
         insights.append(Insight(
@@ -333,11 +349,12 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             suggestion="",
         ))
 
-    # Pitch (F0)
-    pitch_class = PITCH_RANGES.classify(result.pitch.median)
+    # Pitch (F0) — value and classification come from the registry.
+    f0_display = displays["f0"]
+    pitch_class = f0_display.classification
     insights.append(Insight(
         metric_name=PITCH_RANGES.metric_name,
-        value=result.pitch.median,
+        value=f0_display.value if f0_display.value is not None else result.pitch.median,
         unit=PITCH_RANGES.unit,
         classification=pitch_class,
         explanation=(
@@ -362,16 +379,19 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             suggestion=_variability_suggestion(result.pitch.std_dev_semitones),
         ))
 
-    # Classify resonance using whole-recording, vowel-independent formant dispersion,
-    # while leaving raw formants descriptive only.
+    # Classify resonance using whole-recording, vowel-independent formant
+    # dispersion, while leaving raw formants descriptive only. Both the
+    # value and classification come from the registry.
     whole = result.formants.whole_recording
-    if whole is not None and whole.formant_dispersion_hz is not None:
-        dispersion_class = FORMANT_DISPERSION_RANGES.classify(whole.formant_dispersion_hz)
+    dispersion_display = displays.get("formant_dispersion")
+    if dispersion_display is not None and whole is not None:
+        dispersion_value = dispersion_display.value or 0.0
+        dispersion_class = dispersion_display.classification
         explanation = (
-            f"Your whole-recording formant dispersion is {whole.formant_dispersion_hz:.1f} Hz. "
+            f"Your whole-recording formant dispersion is {dispersion_value:.1f} Hz. "
             "This is a vowel-independent estimate of resonance spacing, so it is a better "
             "gender-perception proxy than raw F2. It "
-            f"{_percentile_text(FORMANT_DISPERSION_RANGES.position(whole.formant_dispersion_hz))}."
+            f"{_percentile_text(FORMANT_DISPERSION_RANGES.position(dispersion_value))}."
         )
         if whole.vtl_cm is not None:
             explanation += (
@@ -381,7 +401,7 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
 
         insights.append(Insight(
             metric_name=FORMANT_DISPERSION_RANGES.metric_name,
-            value=whole.formant_dispersion_hz,
+            value=dispersion_value,
             unit=FORMANT_DISPERSION_RANGES.unit,
             classification=dispersion_class,
             explanation=explanation,
