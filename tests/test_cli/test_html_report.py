@@ -8,8 +8,6 @@ from vocal_analyzer.cli.html_report import (
     _svg_gauge,
     _svg_radar,
     _svg_spectrum_bar,
-    _svg_vowel_bars,
-    _svg_vowel_space,
     render_html,
 )
 from vocal_analyzer.models.ranges import (
@@ -31,6 +29,12 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
+from vocal_analyzer.visualizations.vowel_charts import (
+    render_vowel_bars_svg as _svg_vowel_bars,
+)
+from vocal_analyzer.visualizations.vowel_charts import (
+    render_vowel_space_svg as _svg_vowel_space,
+)
 
 
 def _make_result(
