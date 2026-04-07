@@ -33,6 +33,10 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.metric_registry import (
+    build_metric_displays,
+    metric_display_to_dict,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -240,9 +244,10 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "message": "Transcription failed, so these results do not include transcript data.",
             }
 
-        # Generate insights
+        # Generate insights (legacy) and the dashboard-facing metric registry.
         insights = interpret_result(result)
         summary = generate_summary(result, insights)
+        metric_displays = build_metric_displays(result)
 
         # Build ranges info for the frontend
         ranges_data = {
@@ -267,6 +272,7 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                     }
                     for i in insights
                 ],
+                "metrics": [metric_display_to_dict(m) for m in metric_displays],
                 "summary": summary,
                 "ranges": ranges_data,
             },

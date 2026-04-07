@@ -60,6 +60,13 @@ class _FakeAnalysisResult:
             spectral_tilt=4.8,
         )
 
+    def __getattr__(self, name: str):
+        # Delegate any unknown attribute (audio_info, harmonicity,
+        # measurement_warnings, voice_quality, ...) to the underlying real
+        # AnalysisResult so build_metric_displays can read everything it
+        # needs without us re-listing every field here.
+        return getattr(self._result, name)
+
     @property
     def pitch(self) -> PitchResult:
         return self._result.pitch
@@ -367,6 +374,17 @@ def test_upload_happy_path_returns_completed_result(client):
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
     ]
+    # New canonical metrics array — single source of truth for the dashboard.
+    assert "metrics" in payload
+    assert isinstance(payload["metrics"], list) and payload["metrics"]
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert {"f0", "formant_dispersion"} <= metric_keys  # PRIMARY
+    assert {"hnr_db", "vtl_cm", "pitch_range"} <= metric_keys  # SECONDARY
+    f0_metric = next(m for m in payload["metrics"] if m["key"] == "f0")
+    assert f0_metric["category"] == "primary"
+    assert f0_metric["classification"] == "feminine"
+    assert f0_metric["formatted_value"] == "205.0 Hz"
+    assert f0_metric["tooltip"]
     timeline_mock.assert_called_once()
     assert timeline_mock.call_args.kwargs["max_formant"] == 5250.0
     assert timeline_mock.call_args.kwargs["pitch_median_hz"] == 205.0
