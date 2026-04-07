@@ -247,6 +247,20 @@ def test_pitch_suggestion_uses_new_boundary_and_neutral_framing() -> None:
     assert "more feminine read" in pitch_insight.suggestion.lower()
 
 
+def test_pitch_suggestion_androgynous_target_band_derives_from_floor() -> None:
+    """The androgynous practice band should be sourced from PITCH_RANGES, not hardcoded."""
+    result = _make_result(pitch_median=160.0)
+
+    pitch_insight = next(i for i in interpret_result(result) if "F0" in i.metric_name)
+
+    # Derived band: feminine.low + 15 = 180, feminine.low + 35 = 200
+    assert "180-200 hz" in pitch_insight.suggestion.lower()
+    # The previous hardcoded "175-200 Hz" coincided with the high-F0 voice
+    # quality suppression threshold, so the explicit "175" string should not
+    # appear in this branch any more.
+    assert "175" not in pitch_insight.suggestion
+
+
 def test_pitch_suggestion_for_feminine_pitch_avoids_praise_language() -> None:
     result = _make_result(pitch_median=210.0)
 
@@ -265,12 +279,15 @@ def test_summary_avoids_old_progress_language() -> None:
     assert "next focus area" not in summary.lower()
 
 
+_MULTI_VOWEL_HINT_MARKER = "multi-vowel speech samples typically give"
+
+
 def test_summary_adds_multi_vowel_hint_for_speech_like_recordings() -> None:
     result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=5.0)
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
 
 
 def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
@@ -278,7 +295,67 @@ def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
 
     summary = generate_summary(result, interpret_result(result))
 
-    assert "at least 3 distinct vowel classes" not in summary.lower()
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
+
+
+def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
+    """Boundary: duration_seconds == 3.0 with <3 vowel classes still triggers the hint."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=3.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
+
+
+def test_summary_multi_vowel_hint_suppressed_just_below_three_seconds() -> None:
+    """Boundary: duration_seconds == 2.999 must not trigger the hint."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=2.999
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
+
+
+def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
+    """Boundary: vowel_summary_count == 3 must not trigger the hint regardless of duration."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=3, duration_seconds=5.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
+
+
+def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
+    """The per-vowel-only branch (legacy results) has its own copy of the hint."""
+    result = _make_result(
+        include_whole=False,
+        include_per_vowel=True,
+        include_vowel_summary=True,
+        vowel_summary_count=1,
+        duration_seconds=5.0,
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
+
+
+def test_summary_multi_vowel_hint_neutral_for_sustained_vowels() -> None:
+    """The hint must acknowledge a deliberate sustained vowel, not read as a correction."""
+    result = _make_result(
+        include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "deliberate sustained vowel" in summary.lower()
+    assert "still reflect what was spoken" in summary.lower()
 
 
 def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
@@ -302,6 +379,42 @@ def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
 
     assert "median f0 is above 175 hz" in summary.lower()
     assert "retained for compatibility" in summary.lower()
+
+
+def test_summary_notes_correction_failed_voice_quality() -> None:
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "corrected h1-h2" in summary.lower()
+    assert "best-effort raw fallback" in summary.lower()
+
+
+def test_summary_correction_failed_under_suppression_uses_also_failed_phrasing() -> None:
+    """When suppressed, the summary must not claim a raw value is "shown"."""
+    result = _make_result(
+        pitch_median=190.0,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "median f0 is above 175 hz" in summary.lower()
+    assert "retained for compatibility" in summary.lower()
+    assert "corrected h1-h2 / h1-a3 pipeline also failed" in summary.lower()
+    # The normal-branch "best-effort raw fallback" phrasing would contradict
+    # the suppressed-value narrative.
+    assert "best-effort raw fallback" not in summary.lower()
 
 
 def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():

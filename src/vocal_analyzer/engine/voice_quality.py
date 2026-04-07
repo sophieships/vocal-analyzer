@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from math import isfinite, log10, pi
 from statistics import median
+from typing import Final
 
 import numpy as np
 import parselmouth
@@ -19,6 +20,10 @@ from vocal_analyzer.models.results import VoiceQualityResult
 _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
 _SEARCH_RADIUS_RATIO = 0.25
+# Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
+# information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
+# preferred. When no corrected metric is available, raw H1-H2 is suppressed.
+HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 logger = logging.getLogger(__name__)
 
 
@@ -288,7 +293,7 @@ def extract_corrected_voice_quality(
     if formant is None or len(voiced_times) == 0:
         if raw_h1_h2_db is None:
             return None
-        if pitch_median_hz > 175.0:
+        if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
             return VoiceQualityResult(
                 raw_h1_h2_db=raw_h1_h2_db,
                 raw_h1_h2_suppressed_at_high_f0=True,
@@ -349,7 +354,7 @@ def extract_corrected_voice_quality(
             preferred_metric = "h1_a3"
         elif corrected_h1_h2_db is not None:
             preferred_metric = "corrected_h1_h2"
-        elif raw_h1_h2_db is not None and pitch_median_hz <= 175.0:
+        elif raw_h1_h2_db is not None and pitch_median_hz <= HIGH_F0_SUPPRESSION_HZ:
             preferred_metric = "raw_h1_h2"
 
         if preferred_metric is None and raw_h1_h2_db is None:
@@ -360,7 +365,9 @@ def extract_corrected_voice_quality(
             h1_a3_db=h1_a3_db,
             preferred_metric=preferred_metric,
             raw_h1_h2_suppressed_at_high_f0=(
-                raw_h1_h2_db is not None and preferred_metric is None and pitch_median_hz > 175.0
+                raw_h1_h2_db is not None
+                and preferred_metric is None
+                and pitch_median_hz > HIGH_F0_SUPPRESSION_HZ
             ),
         )
     except parselmouth.PraatError:
@@ -369,13 +376,15 @@ def extract_corrected_voice_quality(
             exc_info=True,
         )
         if raw_h1_h2_db is not None:
-            if pitch_median_hz > 175.0:
+            if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
                 return VoiceQualityResult(
                     raw_h1_h2_db=raw_h1_h2_db,
                     raw_h1_h2_suppressed_at_high_f0=True,
+                    correction_failed=True,
                 )
             return VoiceQualityResult(
                 raw_h1_h2_db=raw_h1_h2_db,
                 preferred_metric="raw_h1_h2",
+                correction_failed=True,
             )
         return None

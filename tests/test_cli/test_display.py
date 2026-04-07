@@ -3,7 +3,13 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
-from vocal_analyzer.cli.display import console, render_comparison, render_history, render_markdown
+from vocal_analyzer.cli.display import (
+    console,
+    render_analysis,
+    render_comparison,
+    render_history,
+    render_markdown,
+)
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -200,10 +206,156 @@ def test_render_markdown_notes_suppressed_high_f0_raw_voice_quality():
     assert "retained at 4.8 dB for compatibility" in md
 
 
+def test_render_markdown_notes_correction_failed_voice_quality():
+    md = _render(
+        pitch_median=150.0,
+        spectral_tilt=4.2,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+
+    assert "**raw H1-H2:** 4.2 dB" in md
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in md
+    assert "raw H1-H2 fallback" in md
+
+
+def test_render_markdown_low_sr_voice_quality_labeled_skipped():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    md = render_markdown(result, insights, summary)
+
+    assert "skipped — sample rate below 16 kHz" in md
+    assert "unavailable in this saved result" not in md.split("### Voice Quality")[1].split("##")[0]
+
+
+def test_render_markdown_combines_suppressed_and_correction_failed_notes():
+    md = _render(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+
+    assert "**Voice quality:** no preferred metric above 175 Hz" in md
+    assert "retained at 4.8 dB for compatibility" in md
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in md
+    assert "showing raw H1-H2 fallback" not in md
+
+
 def test_render_markdown_legacy_pitch_expressiveness_fallback():
     md = _render(std_dev_semitones=None)
 
     assert "**Pitch expressiveness:** unavailable in this saved result" in md
+
+
+# ── render_analysis (live terminal renderer) ────────────────────────────
+#
+# The helper-level tests in test_voice_quality_render.py and the markdown
+# tests above pin the tuple contract and markdown output. These tests cover
+# the third consumer — render_analysis — which has its own note-printing
+# logic at display.py:200-201 that a refactor could silently break without
+# failing any other test.
+
+
+def test_render_analysis_voice_quality_row_with_high_f0_suppression():
+    result = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+
+    assert "Voice Quality" in output
+    assert "no preferred metric above 175 Hz" in output
+    assert "Raw H1-H2 retained at 4.8 dB for compatibility." in output
+
+
+def test_render_analysis_voice_quality_row_with_correction_failed():
+    result = _make_result(
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+
+    assert "Voice Quality" in output
+    assert "4.2 dB" in output
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in output
+    assert "showing raw H1-H2 fallback" in output
+
+
+def test_render_analysis_voice_quality_row_at_low_sample_rate():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+    normalized = " ".join(output.split())
+
+    assert "Voice Quality" in normalized
+    assert "skipped — sample rate below 16 kHz" in normalized
+    # The render_analysis path should not fall back to the generic "unavailable"
+    # placeholder when the low-SR skip row applies.
+    assert "Voice quality unavailable" not in normalized
+
+
+def test_render_analysis_voice_quality_row_with_correction_failed_and_suppression():
+    result = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+    # The combined note may wrap at the terminal width, so collapse all
+    # whitespace before checking for the expected phrases.
+    normalized = " ".join(output.split())
+
+    assert "no preferred metric above 175 Hz" in normalized
+    assert "Raw H1-H2 retained at 4.8 dB for compatibility." in normalized
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in normalized
+    # Must not claim a raw fallback value is being shown — there isn't one.
+    assert "showing raw H1-H2 fallback" not in normalized
 
 
 def test_render_markdown_insights():
@@ -353,6 +505,36 @@ def test_render_comparison_shows_spectral_tilt_delta() -> None:
 
     assert "Spectral Tilt" in output
     assert "▲ +3.0 dB" in output
+
+
+def test_render_comparison_marks_suppressed_spectral_tilt_unavailable() -> None:
+    """Compare view must not render a numeric delta when raw H1-H2 was suppressed."""
+    left = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+    right = _make_result(
+        pitch_median=195.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=5.2,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+
+    output = capture.get()
+
+    assert "Spectral Tilt" in output
+    tilt_line = next(line for line in output.splitlines() if "Spectral Tilt" in line)
+    assert "N/A" in tilt_line
+    assert "▲" not in tilt_line and "▼" not in tilt_line
 
 
 def test_derive_md_path():

@@ -140,8 +140,9 @@ Every benchmark run writes:
 
 `results.json` keeps the full aggregate analysis payload, including descriptive
 raw formants, semitone variability, HNR, and the newer resonance / voice-quality
-fields. Benchmark classifications now track only `pitch`,
-`formant_dispersion`, and `spectral_tilt`.
+fields. Benchmark classifications now track only `pitch` and
+`formant_dispersion`. Structured `voice_quality` and the legacy
+`spectral_tilt` field stay in the payload as descriptive continuity data only.
 
 The local history log appends one JSON line per run with the timestamp, git
 revision, branch, dirty state, environment, pass/warn/fail counts, and artifact

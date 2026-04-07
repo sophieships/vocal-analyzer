@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -38,6 +40,19 @@ def _androgynous_pitch_band_text() -> str:
     )
 
 
+def _feminine_practice_band_text() -> str:
+    """Comfortable practice band sitting just inside the feminine range.
+
+    Sourced from ``PITCH_RANGES.feminine.low`` so the copy stays in sync if
+    the floor is ever revised, and offset so the lower bound stays strictly
+    above ``HIGH_F0_SUPPRESSION_HZ`` — a practice target below the suppression
+    threshold would steer users into the exact pitch range where the
+    voice-quality measures they see in the same report stop being reliable.
+    """
+    feminine_low = PITCH_RANGES.feminine.low
+    return f"{feminine_low + 15:.0f}-{feminine_low + 35:.0f} Hz"
+
+
 def _pitch_suggestion(classification: str, median: float) -> str:
     if classification == "feminine":
         return (
@@ -52,8 +67,8 @@ def _pitch_suggestion(classification: str, median: float) -> str:
             f"above {_feminine_pitch_floor_text()}. If your goal is more neutral or "
             "lower, this band can still be a useful reference point. Pitch is one "
             "major cue, but pitch and resonance both matter, so it helps to build both "
-            "together. Try reading aloud while targeting 175-200 Hz, but prioritize "
-            "comfort over hitting a number."
+            f"together. Try reading aloud while targeting {_feminine_practice_band_text()}, "
+            "but prioritize comfort over hitting a number."
         )
     else:
         return (
@@ -195,12 +210,18 @@ def _voice_quality_is_suppressed(result: AnalysisResult) -> bool:
     )
 
 
+def _voice_quality_correction_failed(result: AnalysisResult) -> bool:
+    return bool(
+        result.voice_quality is not None and result.voice_quality.correction_failed
+    )
+
+
 def _voice_quality_suggestion(result: AnalysisResult) -> str:
     suggestion = (
         "Voice quality is shown descriptively here. A lighter source quality can read "
         "as breathier, but breathiness is not recommended as a training target on its own."
     )
-    if result.pitch.median > 175.0:
+    if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
         return (
             suggestion
             + " At higher F0 values, these measures lose some gender-discrimination power, "
@@ -229,6 +250,7 @@ def _hnr_clarity_suggestion(value: float) -> str:
 def _voice_quality_summary_note(result: AnalysisResult) -> str:
     """Return one brief voice-quality note for the overall summary."""
     value = _voice_quality_value(result)
+    failed = _voice_quality_correction_failed(result)
     if _voice_quality_is_suppressed(result):
         raw_value = result.voice_quality.raw_h1_h2_db if result.voice_quality is not None else None
         raw_note = (
@@ -236,12 +258,33 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
             if raw_value is not None
             else ""
         )
+        # In the suppressed branch no value is shown, so a generic "value shown
+        # is a best-effort raw fallback" note would contradict the narrative.
+        correction_failed_note = (
+            " The corrected H1-H2 / H1-A3 pipeline also failed for this recording."
+            if failed
+            else ""
+        )
         return (
             "Voice-quality detail is limited for this result because median F0 is "
-            "above 175 Hz and no corrected measure was available to feature here."
+            f"above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz and no corrected measure was "
+            "available to feature here."
             + raw_note
+            + correction_failed_note
         )
+    correction_failed_note = (
+        " Note: the corrected H1-H2 / H1-A3 pipeline failed for this recording, "
+        "so the value shown is a best-effort raw fallback."
+        if failed
+        else ""
+    )
     if value is None:
+        if result.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
+            return (
+                "Voice-quality detail was skipped for this result because the "
+                f"recording's sample rate is below {LOW_SAMPLE_RATE_SKIP_HZ // 1000} kHz; "
+                "record at 16 kHz or higher to see H1-H2 / H1-A3 measures."
+            )
         return (
             "Voice-quality detail is unavailable for this result because no usable "
             "H1/H2-based measure could be extracted."
@@ -250,11 +293,13 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
         f"Voice quality is described with {_voice_quality_metric_label(result)} at "
         f"{value:.1f} dB."
     )
-    if result.pitch.median > 175.0:
+    if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
         note += (
-            " Because median F0 is above 175 Hz, treat that value cautiously as a "
-            "descriptive measure rather than a strong classification cue."
+            f" Because median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
+            "that value cautiously as a descriptive measure rather than a strong "
+            "classification cue."
         )
+    note += correction_failed_note
     return note
 
 
@@ -384,10 +429,11 @@ def interpret_result(result: AnalysisResult) -> list[Insight]:
             f"Your {_voice_quality_metric_label(result)} value is {voice_quality_value:.1f} dB. "
             "This voice-quality measure is shown descriptively rather than as a gender category."
         )
-        if result.pitch.median > 175.0:
+        if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
             explanation += (
-                " Because your median F0 is above 175 Hz, published work suggests this "
-                "measure becomes less reliable for gender discrimination."
+                f" Because your median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, "
+                "published work suggests this measure becomes less reliable for "
+                "gender discrimination."
             )
         insights.append(Insight(
             metric_name="Voice Quality",
@@ -540,8 +586,11 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
                 f" This recording included {n_classes} vowel "
-                f"class{'es' if n_classes != 1 else ''}; speech with at least 3 "
-                "distinct vowel classes usually gives more reliable resonance estimates."
+                f"class{'es' if n_classes != 1 else ''}; for broader resonance "
+                "comparisons, multi-vowel speech samples typically give more "
+                "representative dispersion estimates than narrow vowel samples. "
+                "If this was a deliberate sustained vowel, the per-vowel readings "
+                "still reflect what was spoken."
             )
     elif result.formants.per_vowel is not None:
         n_segs = len(result.formants.vowel_segments)
@@ -555,8 +604,10 @@ def generate_summary(result: AnalysisResult, insights: list[Insight]) -> str:
         )
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
-                " Speech with at least 3 distinct vowel classes usually gives more "
-                "reliable resonance estimates than a narrow vowel sample."
+                " For broader resonance comparisons, multi-vowel speech samples "
+                "typically give more representative dispersion estimates than "
+                "narrow vowel samples. If this was a deliberate sustained vowel, "
+                "the per-vowel readings still reflect what was spoken."
             )
     elif result.formants.whole_recording is not None:
         parts.append(

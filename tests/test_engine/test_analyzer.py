@@ -110,6 +110,39 @@ def test_build_measurement_warnings_low_sample_rate_boundary() -> None:
     assert any("16 kHz" in w for w in below_boundary)
 
 
+def test_build_measurement_warnings_low_sr_suppresses_burg_high_f0_warning() -> None:
+    """At <16 kHz, formants are skipped, so the Burg resonance caveat is noise."""
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=220.0,
+        f1_median_hz=None,
+        has_voice_quality=False,
+        sample_rate_hz=12_000,
+    )
+
+    assert any("below 16 kHz" in w for w in warnings)
+    assert not any("Burg formant accuracy" in w for w in warnings)
+    assert not any("source-filter coupling" in w for w in warnings)
+
+
+def test_build_measurement_warnings_low_sr_suppresses_source_filter_even_with_f1() -> None:
+    """Low-SR gate must not rely on f1_median_hz being None.
+
+    The analyzer currently nulls f1_median_hz when it skips the formant
+    pipeline at low SR, so the implicit ``f1_median_hz is None`` branch
+    happens to suppress this warning. Pin the explicit ``not low_sample_rate``
+    gate so a future change that back-fills f1_median_hz at low SR cannot
+    silently re-activate a warning about resonance that was never measured.
+    """
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=500.0,  # normally triggers F0 > 0.8 * F1 at F1=600
+        f1_median_hz=600.0,
+        has_voice_quality=False,
+        sample_rate_hz=12_000,
+    )
+
+    assert not any("source-filter coupling" in w for w in warnings)
+
+
 def test_analyze_sound_adds_expected_measurement_warnings(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -375,6 +408,77 @@ def test_analyze_sound_tolerates_missing_spectral_tilt(
 
     assert result.spectral_tilt is None
     assert result.voice_quality is None
+
+
+def test_analyze_sound_nulls_spectral_tilt_when_raw_h1_h2_suppressed(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Legacy spectral_tilt must not leak the suppressed raw H1-H2 value."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=5.2,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.raw_h1_h2_db == 5.2
+    assert result.voice_quality.raw_h1_h2_suppressed_at_high_f0 is True
+    assert result.spectral_tilt is None
+
+
+def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sample rates below 16 kHz must skip formant + voice-quality extraction."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "validate_audio",
+        lambda sound, path: AudioInfo(
+            duration_seconds=sound.duration,
+            sample_rate=12_000,
+            num_channels=1,
+            file_path=str(path),
+        ),
+    )
+    sentinel: dict[str, bool] = {"formant_called": False, "voice_quality_called": False}
+
+    def _fail_formant(*_args, **_kwargs):
+        sentinel["formant_called"] = True
+        raise AssertionError("extract_formants must not be called below 16 kHz")
+
+    def _fail_voice_quality(*_args, **_kwargs):
+        sentinel["voice_quality_called"] = True
+        raise AssertionError("extract_corrected_voice_quality must not be called below 16 kHz")
+
+    monkeypatch.setattr(analyzer_module, "extract_formants", _fail_formant)
+    monkeypatch.setattr(
+        analyzer_module, "extract_corrected_voice_quality", _fail_voice_quality
+    )
+
+    result = analyze_sound(sine_200hz, file_path="lowfs.wav")
+
+    assert sentinel == {"formant_called": False, "voice_quality_called": False}
+    assert result.formants.whole_recording is None
+    assert result.formants.per_vowel is None
+    assert result.voice_quality is None
+    assert result.spectral_tilt is None
+    assert result.pitch.median > 0  # pitch still computed
+    assert any(
+        "below 16 kHz" in w for w in result.measurement_warnings
+    )
+    # The generic "Voice-quality extraction was unsuccessful" message must
+    # not double-fire when the actual reason is the sample-rate gate.
+    assert not any(
+        "Voice-quality extraction was unsuccessful" in w
+        for w in result.measurement_warnings
+    )
 
 
 def test_analyze_sound_rejects_short_audio(short_sine: parselmouth.Sound):

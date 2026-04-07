@@ -11,6 +11,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
@@ -47,51 +48,6 @@ class HistoryRow(TypedDict):
 def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     """Format a possibly-missing formant value for terminal or markdown output."""
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
-
-
-def _voice_quality_metric_label(result: AnalysisResult) -> str:
-    vq = result.voice_quality
-    if vq is None:
-        return "Spectral tilt (H1-H2)"
-    if vq.preferred_metric == "h1_a3":
-        return "H1*-A3*"
-    if vq.preferred_metric == "corrected_h1_h2":
-        return "corrected H1*-H2*"
-    if vq.preferred_metric == "raw_h1_h2":
-        return "raw H1-H2"
-    if vq.h1_a3_db is not None:
-        return "H1*-A3*"
-    if vq.corrected_h1_h2_db is not None:
-        return "corrected H1*-H2*"
-    return "raw H1-H2"
-
-
-def _voice_quality_render_parts(result: AnalysisResult) -> tuple[str, str, str | None]:
-    vq = result.voice_quality
-    if vq is None:
-        if result.spectral_tilt is not None:
-            return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
-        return ("Voice quality", "unavailable in this saved result", None)
-
-    if vq.raw_h1_h2_suppressed_at_high_f0:
-        raw_note = (
-            f"Raw H1-H2 retained at {vq.raw_h1_h2_db:.1f} dB for compatibility."
-            if vq.raw_h1_h2_db is not None
-            else "Raw H1-H2 retained for compatibility."
-        )
-        return (
-            "Voice quality",
-            "no preferred metric above 175 Hz",
-            raw_note,
-        )
-
-    value = vq.preferred_value()
-    if value is not None:
-        return (_voice_quality_metric_label(result), f"{value:.1f} dB", None)
-
-    if result.spectral_tilt is not None:
-        return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
-    return ("Voice quality", "unavailable in this saved result", None)
 
 
 def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
@@ -236,7 +192,7 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         voice_quality_label,
         voice_quality_value,
         voice_quality_note,
-    ) = _voice_quality_render_parts(result)
+    ) = voice_quality_render_parts(result)
     console.print(
         f"  {voice_quality_label} {voice_quality_value}"
         f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
@@ -599,7 +555,7 @@ def render_markdown(
         voice_quality_label,
         voice_quality_value,
         voice_quality_note,
-    ) = _voice_quality_render_parts(result)
+    ) = voice_quality_render_parts(result)
     lines += [
         f"- **{voice_quality_label}:** {voice_quality_value}",
         *(

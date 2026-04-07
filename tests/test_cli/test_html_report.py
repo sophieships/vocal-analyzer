@@ -39,6 +39,7 @@ def _make_result(
     spectral_tilt: float | None = 4.8,
     voice_quality: VoiceQualityResult | None = None,
     include_voice_quality: bool = True,
+    include_per_vowel: bool = True,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -91,12 +92,16 @@ def _make_result(
                 formant_dispersion_hz=1133.3,
                 vtl_cm=15.44,
             ),
-            per_vowel=PerVowelFormantAnalysis(
-                aggregate=FormantAggregate(
-                    f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
-                ),
-                vowel_segments=vowel_segments,
-                vowel_summaries=vowel_summaries,
+            per_vowel=(
+                PerVowelFormantAnalysis(
+                    aggregate=FormantAggregate(
+                        f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
+                    ),
+                    vowel_segments=vowel_segments,
+                    vowel_summaries=vowel_summaries,
+                )
+                if include_per_vowel
+                else None
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
@@ -232,6 +237,51 @@ def test_html_notes_suppressed_high_f0_raw_voice_quality():
     assert "retained at 4.8 dB for compatibility" in html
 
 
+def test_html_notes_correction_failed_voice_quality():
+    html = _render(
+        spectral_tilt=4.2,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+
+    assert "raw H1-H2" in html
+    assert "4.2 dB" in html
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in html
+    assert "raw H1-H2 fallback" in html
+
+
+def test_html_low_sr_voice_quality_labeled_skipped():
+    result = _make_result(spectral_tilt=None, include_voice_quality=False)
+    result.audio_info.sample_rate = 12_000
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    html = render_html(result, insights, summary)
+
+    assert "skipped \u2014 sample rate below 16 kHz" in html
+    voice_quality_block = html.split("Voice Quality")[1]
+    assert "unavailable in this saved result" not in voice_quality_block.split("Insights")[0]
+
+
+def test_html_combines_suppressed_and_correction_failed_notes():
+    html = _render(
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+
+    assert "no preferred metric above 175 Hz" in html
+    assert "retained at 4.8 dB for compatibility" in html
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in html
+    assert "showing raw H1-H2 fallback" not in html
+
+
 def test_html_legacy_pitch_expressiveness_fallback():
     html = _render(std_dev_semitones=None)
 
@@ -304,6 +354,22 @@ def test_html_contains_vowel_bars_when_data_present():
 def test_html_omits_vowel_bars_without_data():
     html = _render(include_vowel_data=False)
     assert "Per-Vowel Resonance" not in html
+
+
+def test_html_dl_tags_balance_when_per_vowel_missing():
+    """Whole-recording-only reports must not emit a stray </dl>."""
+    html = _render(include_per_vowel=False)
+
+    assert html.count("<dl>") == html.count("</dl>")
+    assert "Per-Vowel Formants" not in html
+
+
+def test_html_dl_tags_balance_with_per_vowel_present():
+    """Sanity check that the dual-mode shape also stays balanced."""
+    html = _render(include_per_vowel=True)
+
+    assert html.count("<dl>") == html.count("</dl>")
+    assert "Per-Vowel Formants" in html
 
 
 def test_html_contains_vowel_table_when_data_present():

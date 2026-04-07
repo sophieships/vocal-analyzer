@@ -587,6 +587,7 @@ class VoiceQualityResult:
     h1_a3_db: float | None = None
     preferred_metric: PreferredMetricName | None = None
     raw_h1_h2_suppressed_at_high_f0: bool = False
+    correction_failed: bool = False
 
     def __post_init__(self) -> None:
         optional_metrics = {
@@ -615,12 +616,27 @@ class VoiceQualityResult:
                 f"preferred_metric is {self.preferred_metric!r} "
                 f"but that field is None"
             )
+        if (
+            self.raw_h1_h2_suppressed_at_high_f0
+            and self.preferred_metric is not None
+        ):
+            raise ValueError(
+                "preferred_metric must be None when raw H1-H2 is suppressed "
+                "at high F0"
+            )
 
     def preferred_value(self) -> float | None:
         """Return the best available voice-quality metric.
 
-        When ``preferred_metric`` is set, return that specific field.
-        Otherwise fall back to the quality-ordered chain for legacy objects.
+        When ``raw_h1_h2_suppressed_at_high_f0`` is set, returns ``None`` even
+        if backing fields are populated — the suppression takes precedence so
+        callers don't surface a number the pipeline already flagged as
+        unreliable above ``HIGH_F0_SUPPRESSION_HZ`` (see
+        ``engine/voice_quality.py``).
+
+        Otherwise dispatches on ``preferred_metric``, then falls back to the
+        quality-ordered chain (``h1_a3_db`` → ``corrected_h1_h2_db`` →
+        ``raw_h1_h2_db``) when ``preferred_metric`` is ``None``.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
@@ -648,6 +664,8 @@ class VoiceQualityResult:
             result["preferred_metric"] = self.preferred_metric
         if self.raw_h1_h2_suppressed_at_high_f0:
             result["raw_h1_h2_suppressed_at_high_f0"] = True
+        if self.correction_failed:
+            result["correction_failed"] = True
         return result
 
     @classmethod
@@ -670,6 +688,7 @@ class VoiceQualityResult:
         raw_h1_h2_suppressed_at_high_f0 = bool(
             data.get("raw_h1_h2_suppressed_at_high_f0", False)
         )
+        correction_failed = bool(data.get("correction_failed", False))
 
         if raw_preferred is not None:
             backing = {
@@ -685,12 +704,25 @@ class VoiceQualityResult:
                 )
                 raw_preferred = None
 
+        if raw_h1_h2_suppressed_at_high_f0 and raw_preferred is not None:
+            # Mirror the __post_init__ cross-check as a degradation instead of
+            # a crash so a single corrupt legacy entry cannot take down
+            # `history` or `compare`. Matches the style of the
+            # `valid_metrics` and "no backing value" handlers above.
+            logger.warning(
+                "Ignoring preferred_metric %r because "
+                "raw_h1_h2_suppressed_at_high_f0 is True; suppression wins.",
+                raw_preferred,
+            )
+            raw_preferred = None
+
         return cls(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
             preferred_metric=raw_preferred,
             raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
+            correction_failed=correction_failed,
         )
 
 
@@ -714,7 +746,10 @@ class AnalysisResult:
         if self.spectral_tilt is not None and not isfinite(self.spectral_tilt):
             raise ValueError("spectral_tilt must be finite when provided")
         if self.voice_quality is not None:
-            if self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
+            if self.voice_quality.raw_h1_h2_suppressed_at_high_f0:
+                # Suppressed raw H1-H2 must not leak into the legacy field.
+                self.spectral_tilt = None
+            elif self.voice_quality.raw_h1_h2_db is None and self.spectral_tilt is not None:
                 logger.debug(
                     "Backfilling voice_quality.raw_h1_h2_db from spectral_tilt=%.2f.",
                     self.spectral_tilt,
@@ -778,9 +813,39 @@ class AnalysisResult:
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
-            voice_quality = VoiceQualityResult(
-                raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
-            )
+            # Import locally to avoid a circular dependency with the engine
+            # layer. This legacy rehydration path converts a bare
+            # `spectral_tilt` payload (produced before VoiceQualityResult
+            # existed) into a VoiceQualityResult, but must honour the high-F0
+            # suppression rule: at pitch > HIGH_F0_SUPPRESSION_HZ the raw H1-H2
+            # is no longer trustworthy, so promoting it to preferred_metric
+            # would silently re-introduce the suppression-bypass bug.
+            from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+
+            pitch_payload = data.get("pitch") or {}
+            legacy_median = pitch_payload.get("median") if isinstance(
+                pitch_payload, dict
+            ) else None
+            if (
+                isinstance(legacy_median, (int, float))
+                and isfinite(float(legacy_median))
+                and float(legacy_median) > HIGH_F0_SUPPRESSION_HZ
+            ):
+                logger.warning(
+                    "Legacy spectral_tilt=%s at median F0=%s Hz exceeds the "
+                    "high-F0 suppression threshold; not promoting to "
+                    "preferred_metric.",
+                    spectral_tilt,
+                    legacy_median,
+                )
+                voice_quality = VoiceQualityResult(
+                    raw_h1_h2_db=spectral_tilt,
+                    raw_h1_h2_suppressed_at_high_f0=True,
+                )
+            else:
+                voice_quality = VoiceQualityResult(
+                    raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
+                )
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
