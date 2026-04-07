@@ -67,13 +67,14 @@
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
       </div>
 
+      <!-- Synced transcript (above the timeline so karaoke highlighting
+           reads top-to-bottom alongside the waveform/pitch/formant graphs) -->
+      <div id="transcript-card" style="display:none"></div>
+
       <!-- Timeline -->
       <div class="timeline-container hidden" id="timeline-container">
         <canvas id="timeline-canvas" height="340"></canvas>
       </div>
-
-      <!-- Synced transcript (between timeline and summary grid) -->
-      <div id="transcript-card" style="display:none"></div>
 
       <!-- Main content (summary + insights) -->
       <div class="main-content hidden" id="main-content">
