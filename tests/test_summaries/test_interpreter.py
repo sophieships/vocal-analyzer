@@ -396,6 +396,27 @@ def test_summary_notes_correction_failed_voice_quality() -> None:
     assert "best-effort raw fallback" in summary.lower()
 
 
+def test_summary_correction_failed_under_suppression_uses_also_failed_phrasing() -> None:
+    """When suppressed, the summary must not claim a raw value is "shown"."""
+    result = _make_result(
+        pitch_median=190.0,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+
+    summary = generate_summary(result, interpret_result(result))
+
+    assert "median f0 is above 175 hz" in summary.lower()
+    assert "retained for compatibility" in summary.lower()
+    assert "corrected h1-h2 / h1-a3 pipeline also failed" in summary.lower()
+    # The normal-branch "best-effort raw fallback" phrasing would contradict
+    # the suppressed-value narrative.
+    assert "best-effort raw fallback" not in summary.lower()
+
+
 def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
     result = AnalysisResult(
         audio_info=AudioInfo(

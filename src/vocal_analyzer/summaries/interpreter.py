@@ -249,17 +249,19 @@ def _hnr_clarity_suggestion(value: float) -> str:
 def _voice_quality_summary_note(result: AnalysisResult) -> str:
     """Return one brief voice-quality note for the overall summary."""
     value = _voice_quality_value(result)
-    correction_failed_note = (
-        " Note: the corrected H1-H2 / H1-A3 pipeline failed for this recording, "
-        "so the value shown is a best-effort raw fallback."
-        if _voice_quality_correction_failed(result)
-        else ""
-    )
+    failed = _voice_quality_correction_failed(result)
     if _voice_quality_is_suppressed(result):
         raw_value = result.voice_quality.raw_h1_h2_db if result.voice_quality is not None else None
         raw_note = (
             f" Raw H1-H2 ({raw_value:.1f} dB) was retained for compatibility."
             if raw_value is not None
+            else ""
+        )
+        # In the suppressed branch no value is shown, so a generic "value shown
+        # is a best-effort raw fallback" note would contradict the narrative.
+        correction_failed_note = (
+            " The corrected H1-H2 / H1-A3 pipeline also failed for this recording."
+            if failed
             else ""
         )
         return (
@@ -269,6 +271,12 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
             + raw_note
             + correction_failed_note
         )
+    correction_failed_note = (
+        " Note: the corrected H1-H2 / H1-A3 pipeline failed for this recording, "
+        "so the value shown is a best-effort raw fallback."
+        if failed
+        else ""
+    )
     if value is None:
         return (
             "Voice-quality detail is unavailable for this result because no usable "

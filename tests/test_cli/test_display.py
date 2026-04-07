@@ -241,7 +241,8 @@ def test_render_markdown_combines_suppressed_and_correction_failed_notes():
 
     assert "**Voice quality:** no preferred metric above 175 Hz" in md
     assert "retained at 4.8 dB for compatibility" in md
-    assert "Corrected H1-H2 / H1-A3 pipeline failed" in md
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in md
+    assert "showing raw H1-H2 fallback" not in md
 
 
 def test_render_markdown_legacy_pitch_expressiveness_fallback():

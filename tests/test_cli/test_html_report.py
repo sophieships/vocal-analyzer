@@ -278,7 +278,8 @@ def test_html_combines_suppressed_and_correction_failed_notes():
 
     assert "no preferred metric above 175 Hz" in html
     assert "retained at 4.8 dB for compatibility" in html
-    assert "Corrected H1-H2 / H1-A3 pipeline failed" in html
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in html
+    assert "showing raw H1-H2 fallback" not in html
 
 
 def test_html_legacy_pitch_expressiveness_fallback():

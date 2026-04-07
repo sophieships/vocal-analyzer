@@ -190,7 +190,11 @@ def test_correction_failed_combined_with_suppression_concatenates_notes() -> Non
     assert value == "no preferred metric above 175 Hz"
     assert note is not None
     assert "Raw H1-H2 retained at 4.8 dB for compatibility." in note
-    assert "Corrected H1-H2 / H1-A3 pipeline failed" in note
+    # Under suppression no numeric value is shown, so the note must not claim a
+    # raw fallback is being "shown" — the "also failed" phrasing describes the
+    # pipeline outcome without contradicting the empty value column.
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in note
+    assert "showing raw H1-H2 fallback" not in note
 
 
 # ── voice_quality=None branches ────────────────────────────────────────

@@ -13,6 +13,12 @@ from vocal_analyzer.models.results import AnalysisResult
 _CORRECTION_FAILED_NOTE = (
     "Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback."
 )
+# Used when suppression already blocks any raw value from being shown, so the
+# generic "showing raw H1-H2 fallback" phrasing would contradict the value
+# column.
+_CORRECTION_FAILED_UNDER_SUPPRESSION_NOTE = (
+    "The corrected H1-H2 / H1-A3 pipeline also failed for this recording."
+)
 _LOW_SAMPLE_RATE_SKIP_HZ = 16_000
 
 
@@ -56,11 +62,6 @@ def voice_quality_render_parts(
     text alongside the main value.
     """
     vq = result.voice_quality
-    correction_note = (
-        _CORRECTION_FAILED_NOTE
-        if vq is not None and vq.correction_failed
-        else None
-    )
 
     if vq is None:
         if result.spectral_tilt is not None:
@@ -79,12 +80,18 @@ def voice_quality_render_parts(
             if vq.raw_h1_h2_db is not None
             else "Raw H1-H2 retained for compatibility."
         )
+        combined_note = (
+            _append_note(raw_note, _CORRECTION_FAILED_UNDER_SUPPRESSION_NOTE)
+            if vq.correction_failed
+            else raw_note
+        )
         return (
             "Voice quality",
             f"no preferred metric above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz",
-            _append_note(raw_note, correction_note) if correction_note else raw_note,
+            combined_note,
         )
 
+    correction_note = _CORRECTION_FAILED_NOTE if vq.correction_failed else None
     value = vq.preferred_value()
     if value is not None:
         return (
