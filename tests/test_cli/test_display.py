@@ -3,7 +3,13 @@
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
-from vocal_analyzer.cli.display import console, render_comparison, render_history, render_markdown
+from vocal_analyzer.cli.display import (
+    console,
+    render_analysis,
+    render_comparison,
+    render_history,
+    render_markdown,
+)
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -249,6 +255,88 @@ def test_render_markdown_legacy_pitch_expressiveness_fallback():
     md = _render(std_dev_semitones=None)
 
     assert "**Pitch expressiveness:** unavailable in this saved result" in md
+
+
+# ── render_analysis (live terminal renderer) ────────────────────────────
+#
+# The helper-level tests in test_voice_quality_render.py and the markdown
+# tests above pin the tuple contract and markdown output. These tests cover
+# the third consumer — render_analysis — which has its own note-printing
+# logic at display.py:200-201 that a refactor could silently break without
+# failing any other test.
+
+
+def test_render_analysis_voice_quality_row_with_high_f0_suppression():
+    result = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+
+    assert "Voice Quality" in output
+    assert "no preferred metric above 175 Hz" in output
+    assert "Raw H1-H2 retained at 4.8 dB for compatibility." in output
+
+
+def test_render_analysis_voice_quality_row_with_correction_failed():
+    result = _make_result(
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.2,
+            preferred_metric="raw_h1_h2",
+            correction_failed=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+
+    assert "Voice Quality" in output
+    assert "4.2 dB" in output
+    assert "Corrected H1-H2 / H1-A3 pipeline failed" in output
+    assert "showing raw H1-H2 fallback" in output
+
+
+def test_render_analysis_voice_quality_row_with_correction_failed_and_suppression():
+    result = _make_result(
+        pitch_median=190.0,
+        spectral_tilt=None,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=True,
+        ),
+    )
+    insights = interpret_result(result)
+    summary = generate_summary(result, insights)
+
+    with console.capture() as capture:
+        render_analysis(result, insights, summary)
+
+    output = capture.get()
+    # The combined note may wrap at the terminal width, so collapse all
+    # whitespace before checking for the expected phrases.
+    normalized = " ".join(output.split())
+
+    assert "no preferred metric above 175 Hz" in normalized
+    assert "Raw H1-H2 retained at 4.8 dB for compatibility." in normalized
+    assert "corrected H1-H2 / H1-A3 pipeline also failed" in normalized
+    # Must not claim a raw fallback value is being shown — there isn't one.
+    assert "showing raw H1-H2 fallback" not in normalized
 
 
 def test_render_markdown_insights():
