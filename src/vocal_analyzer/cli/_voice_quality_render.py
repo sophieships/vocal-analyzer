@@ -7,6 +7,7 @@ new suppression rule (or correction-failure note) only has to be added once.
 
 from __future__ import annotations
 
+from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -19,7 +20,6 @@ _CORRECTION_FAILED_NOTE = (
 _CORRECTION_FAILED_UNDER_SUPPRESSION_NOTE = (
     "The corrected H1-H2 / H1-A3 pipeline also failed for this recording."
 )
-_LOW_SAMPLE_RATE_SKIP_HZ = 16_000
 
 
 def _label_for_preferred_metric(result: AnalysisResult) -> str:
@@ -66,7 +66,7 @@ def voice_quality_render_parts(
     if vq is None:
         if result.spectral_tilt is not None:
             return ("Spectral tilt (H1-H2)", f"{result.spectral_tilt:.1f} dB", None)
-        if result.audio_info.sample_rate < _LOW_SAMPLE_RATE_SKIP_HZ:
+        if result.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
             return (
                 "Voice quality",
                 "skipped — sample rate below 16 kHz",

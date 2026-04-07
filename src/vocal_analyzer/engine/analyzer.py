@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 import parselmouth
 
@@ -18,6 +19,13 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
 )
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
+
+# Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
+# H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
+# skips the resonance and voice-quality pipelines entirely. The CLI render
+# helper imports this constant to keep its "skipped" placeholder copy in sync
+# with what the analyzer actually did.
+LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 
 
 @dataclass
@@ -41,7 +49,7 @@ def _build_measurement_warnings(
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
     warnings: list[str] = []
-    low_sample_rate = sample_rate_hz < 16_000
+    low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     if low_sample_rate:
         warnings.append(
             "Sample rate is below 16 kHz; resonance and voice-quality metrics were "
@@ -92,7 +100,7 @@ def analyze_sound(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
-    if audio_info.sample_rate < 16_000:
+    if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
         # corrections are not physically meaningful. Skip them entirely so the
         # renderers fall through to "unavailable" rather than reporting numbers
@@ -136,7 +144,7 @@ def analyze_sound(
         has_voice_quality=voice_quality is not None,
         sample_rate_hz=audio_info.sample_rate,
     )
-    if voice_quality is None and audio_info.sample_rate >= 16_000:
+    if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(
             "Voice-quality extraction was unsuccessful for this recording."
         )
