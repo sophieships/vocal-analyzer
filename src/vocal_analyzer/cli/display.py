@@ -20,7 +20,11 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.summaries.interpreter import Insight
+from vocal_analyzer.summaries.metric_registry import (
+    MetricCategory,
+    MetricDisplay,
+    build_metric_displays,
+)
 
 console = Console()
 
@@ -101,8 +105,20 @@ def _format_classification(classification: str) -> Text:
     return Text(classification.capitalize(), style=f"bold {color}")
 
 
-def render_analysis(result: AnalysisResult, insights: list[Insight], summary: str) -> None:
-    """Render the full analysis to the terminal."""
+def render_analysis(
+    result: AnalysisResult,
+    summary: str,
+    *,
+    metrics: list[MetricDisplay] | None = None,
+) -> None:
+    """Render the full analysis to the terminal.
+
+    ``metrics`` is the canonical metric registry payload — when omitted,
+    :func:`build_metric_displays` is invoked on ``result``.
+    """
+    if metrics is None:
+        metrics = build_metric_displays(result)
+
     console.print()
 
     # Header
@@ -124,29 +140,30 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         )
     )
 
-    # Metrics table with range bars
+    # Metrics table with range bars (PRIMARY classified metrics only)
     table = Table(show_header=True, header_style="bold", expand=True)
     table.add_column("Metric", width=28)
     table.add_column("Value", width=10, justify="right")
     table.add_column("Range", width=14, justify="center")
     table.add_column("Spectrum", width=BAR_WIDTH + 2)
 
-    # Map insights to their ranges
-    metric_range_map: list[tuple[Insight, MetricRanges]] = []
-    for insight in insights:
-        if not insight.classification:
+    metric_range_map: list[tuple[MetricDisplay, MetricRanges]] = []
+    for metric in metrics:
+        if metric.category is not MetricCategory.PRIMARY:
+            continue
+        if not metric.classification or metric.value is None:
             continue
         for r in ALL_RANGES:
-            if r.metric_name == insight.metric_name:
-                metric_range_map.append((insight, r))
+            if r.metric_name == metric.label:
+                metric_range_map.append((metric, r))
                 break
 
-    for insight, ranges in metric_range_map:
-        bar = _render_range_bar(insight.value, ranges)
-        classification = _format_classification(insight.classification)
+    for metric, ranges in metric_range_map:
+        bar = _render_range_bar(metric.value, ranges)
+        classification = _format_classification(metric.classification)
         table.add_row(
-            insight.metric_name,
-            f"{insight.value:.1f} {insight.unit}",
+            metric.label,
+            f"{metric.value:.1f} {metric.unit}",
             classification,
             bar,
         )
@@ -242,19 +259,9 @@ def render_analysis(result: AnalysisResult, insights: list[Insight], summary: st
         )
         console.print()
 
-    # Insights with suggestions
-    suggestion_insights = [i for i in insights if i.suggestion]
-    if suggestion_insights:
-        console.print("[bold]Insights & Suggestions[/bold]")
-        console.print()
-        for insight in suggestion_insights:
-            console.print(f"  [bold]{insight.metric_name}[/bold]")
-            console.print(f"  {insight.explanation}")
-            if insight.suggestion:
-                console.print(f"  → {insight.suggestion}")
-            console.print()
-
-    # Summary
+    # Coaching "Insights & Suggestions" section was removed in the dashboard
+    # redesign in favour of tooltip-driven data — only the data-only summary
+    # paragraph below remains.
     console.print(Panel(summary, title="Summary", border_style="green"))
 
 
@@ -431,14 +438,20 @@ def render_history(sessions: list[HistoryRow]) -> None:
 
 def render_markdown(
     result: AnalysisResult,
-    insights: list[Insight],
     summary: str,
+    *,
     label: str | None = None,
+    metrics: list[MetricDisplay] | None = None,
 ) -> str:
     """Render the full analysis as a markdown document.
 
-    Returns the markdown string; the caller is responsible for writing it to disk.
+    Returns the markdown string; the caller is responsible for writing it
+    to disk. ``metrics`` defaults to :func:`build_metric_displays` on
+    ``result`` — pass it explicitly when the caller already has it.
     """
+    if metrics is None:
+        metrics = build_metric_displays(result)
+
     analysis_dt = datetime.fromisoformat(result.timestamp)
 
     if result.audio_info.recording_date:
@@ -471,15 +484,19 @@ def render_markdown(
         "|--------|------:|:--------------:|",
     ]
 
-    for insight in insights:
-        # The summary table is intentionally limited to classified metrics.
-        # Descriptive-only insights like Pitch Expressiveness live below.
-        if insight.classification:
-            lines.append(
-                f"| {insight.metric_name} "
-                f"| {insight.value:.1f} {insight.unit} "
-                f"| {insight.classification.capitalize()} |"
-            )
+    for metric in metrics:
+        # The summary table is intentionally limited to classified PRIMARY
+        # metrics. Descriptive metrics like Pitch Expressiveness live in the
+        # Detailed Results blocks below.
+        if metric.category is not MetricCategory.PRIMARY:
+            continue
+        if not metric.classification or metric.value is None:
+            continue
+        lines.append(
+            f"| {metric.label} "
+            f"| {metric.value:.1f} {metric.unit} "
+            f"| {metric.classification.capitalize()} |"
+        )
 
     lines += [
         "",

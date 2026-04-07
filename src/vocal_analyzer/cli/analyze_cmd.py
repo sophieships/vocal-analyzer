@@ -13,7 +13,8 @@ from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.formants import FormantAnalysisMode
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import generate_summary
+from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 
 def _derive_md_path(audio_file: Path) -> Path:
@@ -98,23 +99,23 @@ def analyze(
     if output_format == "json":
         render_json(result)
     elif output_format == "md":
-        insights = interpret_result(result)
-        summary = generate_summary(result, insights)
-        md_content = render_markdown(result, insights, summary, label=label)
+        metrics = build_metric_displays(result)
+        summary = generate_summary(result)
+        md_content = render_markdown(result, summary, label=label, metrics=metrics)
         out_path = output or _derive_md_path(audio_file)
         out_path.write_text(md_content, encoding="utf-8")
         console.print(f"[green]Analysis saved to:[/green] {out_path}")
     elif output_format == "html":
-        insights = interpret_result(result)
-        summary = generate_summary(result, insights)
-        html_content = render_html(result, insights, summary, label=label)
+        metrics = build_metric_displays(result)
+        summary = generate_summary(result)
+        html_content = render_html(result, summary, label=label, metrics=metrics)
         out_path = output or _derive_html_path(audio_file)
         out_path.write_text(html_content, encoding="utf-8")
         console.print(f"[green]HTML report saved to:[/green] {out_path}")
     else:
-        insights = interpret_result(result)
-        summary = generate_summary(result, insights)
-        render_analysis(result, insights, summary)
+        metrics = build_metric_displays(result)
+        summary = generate_summary(result)
+        render_analysis(result, summary, metrics=metrics)
 
     # Save to history unless --no-save
     if not no_save:

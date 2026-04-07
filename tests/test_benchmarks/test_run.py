@@ -198,8 +198,8 @@ def test_run_public_suite_records_failures_without_aborting(
             "parselmouth_version": "0.4.7",
         },
     )
-    monkeypatch.setattr(run, "interpret_result", lambda _result: ["insight"])
-    monkeypatch.setattr(run, "generate_summary", lambda _result, _insights: "summary")
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
 
     def fake_analyze_file(path: Path, config=None) -> _FakeResult:
         assert config is not None
@@ -301,8 +301,8 @@ def test_run_suite_tags_private_local_entries_as_private_source(
             "parselmouth_version": "0.4.7",
         },
     )
-    monkeypatch.setattr(run, "interpret_result", lambda _result: ["insight"])
-    monkeypatch.setattr(run, "generate_summary", lambda _result, _insights: "summary")
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
     monkeypatch.setattr(
         run,
         "analyze_file",

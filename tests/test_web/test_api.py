@@ -163,16 +163,6 @@ def _analysis_patches(
         },
     )
 
-    insights = [
-        SimpleNamespace(
-            metric_name="Pitch",
-            value=205.0,
-            classification="feminine",
-            explanation="Pitch sits in the feminine range.",
-            suggestion="Keep this stability.",
-        )
-    ]
-
     load_audio_patch = patch(
         "vocal_analyzer.web.api.load_audio",
         side_effect=load_audio_side_effect,
@@ -185,7 +175,6 @@ def _analysis_patches(
         load_audio_patch,
         patch("vocal_analyzer.web.api.analyze_sound", return_value=_FakeAnalysisResult()),
         patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline),
-        patch("vocal_analyzer.web.api.interpret_result", return_value=insights),
         patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good."),
     ]
     if include_transcript:

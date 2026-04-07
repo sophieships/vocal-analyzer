@@ -32,7 +32,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
     metric_display_to_dict,
@@ -244,10 +244,9 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "message": "Transcription failed, so these results do not include transcript data.",
             }
 
-        # Generate insights (legacy) and the dashboard-facing metric registry.
-        insights = interpret_result(result)
-        summary = generate_summary(result, insights)
+        # Build the canonical metric displays + a data-only summary paragraph.
         metric_displays = build_metric_displays(result)
+        summary = generate_summary(result)
 
         # Build ranges info for the frontend
         ranges_data = {
@@ -262,16 +261,6 @@ def _run_analysis(job_id: str, audio_path: Path) -> None:
                 "timeline": timeline.to_dict(),
                 "transcript": transcript_data,
                 "transcript_status": transcript_status,
-                "insights": [
-                    {
-                        "metric_name": i.metric_name,
-                        "value": i.value,
-                        "classification": i.classification,
-                        "explanation": i.explanation,
-                        "suggestion": i.suggestion,
-                    }
-                    for i in insights
-                ],
                 "metrics": [metric_display_to_dict(m) for m in metric_displays],
                 "summary": summary,
                 "ranges": ranges_data,

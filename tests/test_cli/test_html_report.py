@@ -29,7 +29,8 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import generate_summary
+from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 
 def _make_result(
@@ -126,9 +127,9 @@ def _make_result(
 
 def _render(**kwargs) -> str:
     result = _make_result(**kwargs)
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
-    return render_html(result, insights, summary)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    return render_html(result, summary, metrics=metrics)
 
 
 # ── Structure tests ─────────────────────────────────────────────────────
@@ -262,10 +263,10 @@ def test_html_notes_correction_failed_voice_quality():
 def test_html_low_sr_voice_quality_labeled_skipped():
     result = _make_result(spectral_tilt=None, include_voice_quality=False)
     result.audio_info.sample_rate = 12_000
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
-    html = render_html(result, insights, summary)
+    html = render_html(result, summary, metrics=metrics)
 
     assert "skipped \u2014 sample rate below 16 kHz" in html
     # Slice the Voice Quality block from the detailed measurements section

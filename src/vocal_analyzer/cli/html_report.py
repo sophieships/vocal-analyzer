@@ -20,7 +20,11 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.summaries.interpreter import Insight
+from vocal_analyzer.summaries.metric_registry import (
+    MetricCategory,
+    MetricDisplay,
+    build_metric_displays,
+)
 
 # ── Colour palette ──────────────────────────────────────────────────────
 HTML_COLORS = {
@@ -789,22 +793,24 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
     )
 
 
-def _html_gauges(insights: list[Insight]) -> str:
+def _html_gauges(metrics: list[MetricDisplay]) -> str:
     targets = {
-        "Fundamental Frequency (F0)": PITCH_RANGES,
-        "Formant Dispersion": FORMANT_DISPERSION_RANGES,
+        "f0": PITCH_RANGES,
+        "formant_dispersion": FORMANT_DISPERSION_RANGES,
     }
     gauge_cards = []
-    for insight in insights:
-        if not insight.classification:
+    for metric in metrics:
+        if metric.category is not MetricCategory.PRIMARY:
             continue
-        if insight.metric_name in targets:
-            rng = targets[insight.metric_name]
-            short = insight.metric_name.split("(")[0].strip()
+        if not metric.classification or metric.value is None:
+            continue
+        if metric.key in targets:
+            rng = targets[metric.key]
+            short = metric.label.split("(")[0].strip()
             gauge_cards.append(
                 f'<div class="gauge-card">\n'
                 f"<h3>{_esc(short)}</h3>\n"
-                f"{_svg_gauge(insight.value, rng, short, insight.unit)}\n"
+                f"{_svg_gauge(metric.value, rng, short, metric.unit)}\n"
                 f"</div>"
             )
     if not gauge_cards:
@@ -812,21 +818,23 @@ def _html_gauges(insights: list[Insight]) -> str:
     return '<div class="gauge-row">\n' + "\n".join(gauge_cards) + "\n</div>\n"
 
 
-def _html_spectrum(insights: list[Insight]) -> str:
+def _html_spectrum(metrics: list[MetricDisplay]) -> str:
     rows = []
-    for insight in insights:
-        if not insight.classification:
+    for metric in metrics:
+        if metric.category is not MetricCategory.PRIMARY:
+            continue
+        if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
-            if rng.metric_name == insight.metric_name:
+            if rng.metric_name == metric.label:
                 rows.append(
                     f'<div class="spectrum-row">\n'
                     f'  <div class="spectrum-label">'
-                    f"{_esc(insight.metric_name)}</div>\n"
+                    f"{_esc(metric.label)}</div>\n"
                     f'  <div class="spectrum-bar-wrap">'
-                    f"{_svg_spectrum_bar(insight.value, rng)}</div>\n"
+                    f"{_svg_spectrum_bar(metric.value, rng)}</div>\n"
                     f'  <div class="spectrum-value">'
-                    f"{insight.value:.1f} {insight.unit}</div>\n"
+                    f"{metric.value:.1f} {metric.unit}</div>\n"
                     f"</div>"
                 )
                 break
@@ -851,20 +859,22 @@ def _html_spectrum(insights: list[Insight]) -> str:
     )
 
 
-def _html_radar(insights: list[Insight]) -> str:
-    metrics = []
-    for insight in insights:
-        if not insight.classification:
+def _html_radar(metrics: list[MetricDisplay]) -> str:
+    radar_metrics = []
+    for metric in metrics:
+        if metric.category is not MetricCategory.PRIMARY:
+            continue
+        if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
-            if rng.metric_name == insight.metric_name:
-                metrics.append((insight.metric_name, insight.value, rng))
+            if rng.metric_name == metric.label:
+                radar_metrics.append((metric.label, metric.value, rng))
                 break
-    if not metrics:
+    if not radar_metrics:
         return ""
     return (
         '<div class="card">\n<h3>Voice Profile</h3>\n'
-        + _svg_radar(metrics)
+        + _svg_radar(radar_metrics)
         + "\n</div>\n"
     )
 
@@ -1027,13 +1037,19 @@ def _html_footer() -> str:
 
 def render_html(
     result: AnalysisResult,
-    insights: list[Insight],
     summary: str,
+    *,
     label: str | None = None,
+    metrics: list[MetricDisplay] | None = None,
 ) -> str:
     """Render the full analysis as a self-contained HTML document.
 
     Returns the HTML string; the caller is responsible for writing it to disk.
+
+    ``metrics`` is the canonical metric registry payload — when omitted,
+    :func:`build_metric_displays` is invoked on ``result``. Passing it
+    explicitly lets the web layer reuse the metric_displays it already
+    serialised into the API response without rebuilding them.
     """
     analysis_dt = datetime.fromisoformat(result.timestamp)
     if result.audio_info.recording_date:
@@ -1046,17 +1062,20 @@ def render_html(
     if label:
         page_title += f" {label}"
 
+    if metrics is None:
+        metrics = build_metric_displays(result)
+
     has_vowel_data = bool(result.formants.vowel_segments)
 
     sections = [
         _html_head(page_title),
         _html_header(result, label),
-        _html_gauges(insights),
-        _html_spectrum(insights),
+        _html_gauges(metrics),
+        _html_spectrum(metrics),
     ]
 
     # Radar + vowel space side by side, or radar alone
-    radar = _html_radar(insights)
+    radar = _html_radar(metrics)
     vowel_space = _html_vowel_space(result) if has_vowel_data else ""
     if radar and vowel_space:
         sections.append(

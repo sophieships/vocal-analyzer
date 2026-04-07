@@ -23,7 +23,8 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import generate_summary
+from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 
 def _make_result(
@@ -119,12 +120,12 @@ def _make_result(
 
 
 def _render(**kwargs) -> str:
-    """Helper: build result, interpret, summarize, render markdown."""
+    """Helper: build result, build metrics, summarize, render markdown."""
     label = kwargs.pop("label", None)
     result = _make_result(**kwargs)
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
-    return render_markdown(result, insights, summary, label=label)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    return render_markdown(result, summary, label=label, metrics=metrics)
 
 
 def test_render_markdown_contains_header():
@@ -225,10 +226,10 @@ def test_render_markdown_notes_correction_failed_voice_quality():
 def test_render_markdown_low_sr_voice_quality_labeled_skipped():
     result = _make_result(spectral_tilt=None, include_voice_quality=False)
     result.audio_info.sample_rate = 12_000
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
-    md = render_markdown(result, insights, summary)
+    md = render_markdown(result, summary, metrics=metrics)
 
     assert "skipped — sample rate below 16 kHz" in md
     assert "unavailable in this saved result" not in md.split("### Voice Quality")[1].split("##")[0]
@@ -275,11 +276,11 @@ def test_render_analysis_voice_quality_row_with_high_f0_suppression():
             raw_h1_h2_suppressed_at_high_f0=True,
         ),
     )
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
     with console.capture() as capture:
-        render_analysis(result, insights, summary)
+        render_analysis(result, summary, metrics=metrics)
 
     output = capture.get()
 
@@ -297,11 +298,11 @@ def test_render_analysis_voice_quality_row_with_correction_failed():
             correction_failed=True,
         ),
     )
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
     with console.capture() as capture:
-        render_analysis(result, insights, summary)
+        render_analysis(result, summary, metrics=metrics)
 
     output = capture.get()
 
@@ -314,11 +315,11 @@ def test_render_analysis_voice_quality_row_with_correction_failed():
 def test_render_analysis_voice_quality_row_at_low_sample_rate():
     result = _make_result(spectral_tilt=None, include_voice_quality=False)
     result.audio_info.sample_rate = 12_000
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
     with console.capture() as capture:
-        render_analysis(result, insights, summary)
+        render_analysis(result, summary, metrics=metrics)
 
     output = capture.get()
     normalized = " ".join(output.split())
@@ -340,11 +341,11 @@ def test_render_analysis_voice_quality_row_with_correction_failed_and_suppressio
             correction_failed=True,
         ),
     )
-    insights = interpret_result(result)
-    summary = generate_summary(result, insights)
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
 
     with console.capture() as capture:
-        render_analysis(result, insights, summary)
+        render_analysis(result, summary, metrics=metrics)
 
     output = capture.get()
     # The combined note may wrap at the terminal width, so collapse all

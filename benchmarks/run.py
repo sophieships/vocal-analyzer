@@ -49,7 +49,8 @@ from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary, interpret_result
+from vocal_analyzer.summaries.interpreter import generate_summary
+from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ def _build_result_row(
     path: Path,
     metadata: BenchmarkEntryMetadata,
     result: AnalysisPayload,
-    insights: list[object],
+    metric_count: int,
     summary: str,
 ) -> BenchmarkResultRow:
     return {
@@ -103,7 +104,7 @@ def _build_result_row(
         "result": result,
         "classifications": _classifications(result),
         "summary": summary,
-        "insight_count": len(insights),
+        "insight_count": metric_count,
     }
 
 
@@ -146,8 +147,8 @@ def _analyze_target(
     try:
         result_obj = analyze_file(path, config=BENCHMARK_ANALYSIS_CONFIG)
         result = cast(AnalysisPayload, result_obj.to_dict())
-        insights = interpret_result(result_obj)
-        summary = generate_summary(result_obj, insights)
+        metric_displays = build_metric_displays(result_obj)
+        summary = generate_summary(result_obj)
     except Exception as exc:  # pragma: no cover - exercised through callers
         logger.warning(
             "Benchmark entry failed: %s (%s)",
@@ -173,7 +174,7 @@ def _analyze_target(
         path=path,
         metadata=metadata,
         result=result,
-        insights=insights,
+        metric_count=len(metric_displays),
         summary=summary,
     ), None
 
