@@ -60,7 +60,8 @@ Metric Model V2 should formalize two product classes of metrics.
   - `H1*-A3*` is preferred when available, with `corrected H1*-H2*` and then
     raw `H1-H2` as fallback
   - raw-only H1-H2 is intentionally suppressed as a preferred human-facing
-    value above 175 Hz, while the raw number is still retained for compatibility
+    value above `HIGH_F0_SUPPRESSION_HZ` (see `engine/voice_quality.py`),
+    while the raw number is still retained for compatibility
   - should not drive a masculine/androgynous/feminine label
 - `harmonicity.mean_hnr_db`
   - remains descriptive clarity context
@@ -140,8 +141,9 @@ The current audit-response pass locks in these product decisions:
   `950` to `990 Hz`
 - UIs and reports now read structured `voice_quality` first and use
   `spectral_tilt` only as a legacy fallback
-- raw H1-H2 above 175 Hz is retained for serialization compatibility but is not
-  promoted as the preferred human-facing voice-quality value
+- raw H1-H2 above `HIGH_F0_SUPPRESSION_HZ` (see `engine/voice_quality.py`)
+  is retained for serialization compatibility but is not promoted as the
+  preferred human-facing voice-quality value
 - benchmark normalization still strips raw `vowel_segments` /
   `vowel_summaries`, so only stable aggregate metrics are compared
 - whole-recording formants remain the continuity baseline whenever both
