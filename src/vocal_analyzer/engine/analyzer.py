@@ -69,7 +69,12 @@ def _build_measurement_warnings(
             f"Voice-quality measures above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz are less "
             "reliable for gender discrimination and should be treated descriptively."
         )
-    if f1_median_hz is not None and f1_median_hz > 0 and pitch_median_hz > (0.8 * f1_median_hz):
+    if (
+        not low_sample_rate
+        and f1_median_hz is not None
+        and f1_median_hz > 0
+        and pitch_median_hz > (0.8 * f1_median_hz)
+    ):
         warnings.append(
             "F0 is close to F1, which increases source-filter coupling and can bias formant "
             "and voice-quality measurements."

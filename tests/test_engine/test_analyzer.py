@@ -124,6 +124,25 @@ def test_build_measurement_warnings_low_sr_suppresses_burg_high_f0_warning() -> 
     assert not any("source-filter coupling" in w for w in warnings)
 
 
+def test_build_measurement_warnings_low_sr_suppresses_source_filter_even_with_f1() -> None:
+    """Low-SR gate must not rely on f1_median_hz being None.
+
+    The analyzer currently nulls f1_median_hz when it skips the formant
+    pipeline at low SR, so the implicit ``f1_median_hz is None`` branch
+    happens to suppress this warning. Pin the explicit ``not low_sample_rate``
+    gate so a future change that back-fills f1_median_hz at low SR cannot
+    silently re-activate a warning about resonance that was never measured.
+    """
+    warnings = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=500.0,  # normally triggers F0 > 0.8 * F1 at F1=600
+        f1_median_hz=600.0,
+        has_voice_quality=False,
+        sample_rate_hz=12_000,
+    )
+
+    assert not any("source-filter coupling" in w for w in warnings)
+
+
 def test_analyze_sound_adds_expected_measurement_warnings(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
