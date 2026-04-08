@@ -113,9 +113,17 @@ def extract_segment_formants(
             t += time_step
 
         num_frames = max(len(f1_values), len(f2_values), len(f3_values))
-        if num_frames == 0:
-            continue
 
+        # When num_frames == 0 we still emit a placeholder row instead
+        # of dropping the segment. The disagreement between Whisper
+        # ("there is a word here") and the pitch tracker ("there are no
+        # voiced frames in this window") is real and worth surfacing —
+        # otherwise users see a per-word table that silently elides
+        # transcribed words with no explanation, and debuggers can't
+        # tell whether the gating logic, the pitch floor, or Whisper
+        # itself is the cause. See issue #84 for the full reasoning.
+        # Do NOT change this back to a silent `continue` — the
+        # placeholder is the contract.
         results.append(
             VowelFormant(
                 segment=seg,

@@ -210,7 +210,19 @@ def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
     assert results[0].num_frames == 1
 
 
-def test_extract_segment_formants_skips_fully_unvoiced_segments() -> None:
+def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments() -> None:
+    """Per #84: when every sample in a transcript segment is gated out
+    by voicing, emit a placeholder VowelFormant with all-None medians
+    and num_frames=0, instead of silently dropping the segment.
+
+    The disagreement between Whisper ("there is a word here") and the
+    pitch tracker ("there are no voiced frames in this window") is real
+    and worth surfacing. Pre-#84 the segment vanished from the per-word
+    table with no explanation; debuggers couldn't tell whether the
+    gating logic, the pitch floor, or Whisper hallucination was the
+    cause. Do NOT "fix" this test by restoring the silent-drop behaviour.
+    """
+
     class _FakeFormant:
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
@@ -229,7 +241,15 @@ def test_extract_segment_formants_skips_fully_unvoiced_segments() -> None:
         time_step=0.05,
     )
 
-    assert results == []
+    assert len(results) == 1
+    placeholder = results[0]
+    assert placeholder.segment.text == "word"
+    assert placeholder.segment.start == 0.1
+    assert placeholder.segment.end == 0.3
+    assert placeholder.num_frames == 0
+    assert placeholder.f1_median is None
+    assert placeholder.f2_median is None
+    assert placeholder.f3_median is None
 
 
 def test_extract_segment_formants_raises_on_none_voiced_times() -> None:
