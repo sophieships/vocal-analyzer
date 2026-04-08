@@ -125,8 +125,16 @@ def _run_build_summary(payload_literal: str) -> dict:
     return json.loads(completed.stdout.strip())
 
 
-def _run_build_summary_capturing_error(payload_literal: str) -> str | None:
-    """Run buildSummary and return the thrown error message, if any."""
+def _run_build_summary_capturing_error(payload_literal: str) -> str:
+    """Run buildSummary and return the thrown error message.
+
+    Fails loudly via ``pytest.fail`` if buildSummary unexpectedly
+    succeeds. The whole purpose of this helper is to capture an error
+    that the caller is asserting on — a success-shaped payload almost
+    always means the helper extracted a stale function definition or
+    the production code stopped throwing, both of which deserve a
+    visible diagnostic instead of an opaque downstream assertion.
+    """
     source = SUMMARY_JS_PATH.read_text()
     build_summary_source = _extract_function_source(source, "function buildSummary(result)")
     metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
@@ -153,7 +161,11 @@ def _run_build_summary_capturing_error(payload_literal: str) -> str | None:
         cwd=Path.cwd(),
     )
     payload = json.loads(completed.stdout.strip())
-    return payload.get("error")
+    if "error" not in payload:
+        pytest.fail(
+            f"buildSummary did not throw; got success payload {payload}"
+        )
+    return payload["error"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -575,7 +587,6 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
 
     error_message = _run_build_summary_capturing_error(payload)
 
-    assert error_message is not None
     # The error must name the bad field and include actionable guidance
     # without baking in any one historical cause.
     assert "metrics" in error_message
@@ -583,15 +594,51 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
-def test_build_summary_throws_when_metrics_field_is_not_an_array() -> None:
-    """Non-array `metrics` (e.g. null) also fails fast with the same error."""
-    payload = """{
-      analysis: { pitch: { mean: 170 }, formants: {} },
-      ranges: { pitch: {}, formant_dispersion: {} },
-      metrics: null,
-    }"""
+@pytest.mark.parametrize(
+    "metrics_literal",
+    ["null", "{}", "'a-string'", "42", "true"],
+    ids=["null", "object", "string", "number", "boolean"],
+)
+def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal: str) -> None:
+    """Any non-array `metrics` value fails fast with the same error.
+
+    `Array.isArray` is the contract — empty array is valid, anything
+    else (null, object, string, number, boolean) is a payload bug.
+    The object case is the most plausible real-world regression: a
+    serializer that emits ``{}`` instead of ``[]`` for an empty list.
+    """
+    payload = f"""{{
+      analysis: {{ pitch: {{ mean: 170 }}, formants: {{}} }},
+      ranges: {{ pitch: {{}}, formant_dispersion: {{}} }},
+      metrics: {metrics_literal},
+    }}"""
 
     error_message = _run_build_summary_capturing_error(payload)
 
-    assert error_message is not None
     assert "metrics" in error_message
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_build_summary_accepts_empty_metrics_array() -> None:
+    """Empty `metrics` is a valid 'no data this recording' state.
+
+    Locks in the contract distinction the throw guard depends on:
+    empty array is fine (no bars, no tiles, no detail rows), only
+    missing or non-array fails fast. Without this test, every other
+    happy-path test uses non-empty `metrics` and a future change to
+    ``metrics.length > 0`` would silently regress the contract.
+    """
+    payload = """{
+      analysis: { pitch: { mean: 170 }, formants: {} },
+      ranges: { pitch: {}, formant_dispersion: {} },
+      metrics: [],
+    }"""
+
+    result = _run_build_summary(payload)
+
+    # No metrics means no spectrum bars, but the tile and detail
+    # renderers are still invoked exactly once each (they handle the
+    # empty case themselves with their own placeholder copy).
+    assert result["spectrumBars"] == ""
+    assert result["tileCalls"] == 1
+    assert result["detailCalls"] == 1
