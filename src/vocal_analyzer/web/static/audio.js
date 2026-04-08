@@ -54,6 +54,15 @@ class AudioController {
       };
 
       const onError = () => {
+        // Snapshot the media error message BEFORE teardown. Calling
+        // removeAttribute('src') + load() resets the element's error
+        // state to null (per HTML spec), so reading this._audio.error
+        // after teardown returns null and _formatMediaError() falls
+        // through to its "timed out" fallback string. That would
+        // mis-label every real media failure (network, decode, format)
+        // as a timeout in the user-facing error — which is exactly
+        // what tripped the PR #89 second review.
+        const message = this._formatMediaError();
         finish(() => {
           // Detach the in-flight network request from the media element
           // before rejecting. Without this, a stalled load keeps the
@@ -62,7 +71,7 @@ class AudioController {
           // src='' + load() pattern is the spec-blessed way to abort.
           this._audio.removeAttribute('src');
           this._audio.load();
-          reject(new Error(this._formatMediaError()));
+          reject(new Error(message));
         });
       };
 
