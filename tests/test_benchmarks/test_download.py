@@ -489,6 +489,29 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     assert provenance["downloaded_at"]
 
 
+def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "provenance.json"
+    original_error = OSError("permission denied")
+
+    def fake_replace(self: Path, target: Path) -> None:
+        assert self.parent == tmp_path
+        assert target == path
+        raise original_error
+
+    monkeypatch.setattr(type(path), "replace", fake_replace)
+
+    with pytest.raises(OSError) as exc_info:
+        download._write_json_atomic(path, {"source_type": "huggingface_rows"})
+
+    assert exc_info.value is original_error
+    assert exc_info.value.__cause__ is None
+    assert path.exists() is False
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
 def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         download,

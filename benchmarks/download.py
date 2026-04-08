@@ -328,7 +328,11 @@ def _write_json_atomic(path: Path, payload: dict[str, object]) -> None:
         except Exception:
             temporary_path.unlink(missing_ok=True)
             raise
-    temporary_path.replace(path)
+    try:
+        temporary_path.replace(path)
+    except OSError:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def _validated_hf_rows_payload(
