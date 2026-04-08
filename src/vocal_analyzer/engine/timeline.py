@@ -11,6 +11,7 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
+    validate_voiced_times,
 )
 from vocal_analyzer.models.timeline import TimelineData
 
@@ -80,15 +81,21 @@ def _extract_pitch_contour(
 
 def _extract_formant_tracks(
     formant: parselmouth.Formant,
-    voiced_times: np.ndarray | None = None,
+    voiced_times: np.ndarray,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
 ) -> list[tuple[float, float | None, float | None, float | None]]:
-    """Extract (time, f1, f2, f3) tuples from formant analysis."""
+    """Extract (time, f1, f2, f3) tuples from formant analysis.
+
+    ``voiced_times`` is required (see issue #83). Pass ``np.array([])`` to
+    indicate "no voiced frames in this recording" — every track row will
+    be gated to None.
+    """
+    validate_voiced_times(voiced_times)
     tracks: list[tuple[float, float | None, float | None, float | None]] = []
     for i in range(formant.n_frames):
         t = formant.get_time_from_frame_number(i + 1)
         rounded_time = round(t, 4)
-        if voiced_times is not None and not is_near_voiced_time(
+        if not is_near_voiced_time(
             t,
             voiced_times,
             tolerance_s=voicing_tolerance_s,

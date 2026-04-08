@@ -9,6 +9,44 @@ import numpy as np
 DEFAULT_VOICING_TOLERANCE_S = 0.02
 
 
+def validate_voiced_times(voiced_times: np.ndarray) -> None:
+    """Reject voiced_times shapes that would silently corrupt gating.
+
+    Validation lives at the engine boundary (callers of formant
+    extraction), not inside the per-frame ``is_near_voiced_time`` call,
+    so the cost is paid once per analysis instead of once per sample.
+
+    Raises:
+        TypeError: if ``voiced_times`` is ``None``. Passing ``None``
+            would silently disable voicing gating and reintroduce the
+            bug PR #82 fixed; see issue #83 for the rehydration
+            landmine context.
+        ValueError: if ``voiced_times`` is not a 1-D array, or is not
+            sorted ascending. ``np.searchsorted`` produces wrong
+            indices on unsorted input and nonsense on multi-D arrays,
+            so we reject both at the boundary instead of letting them
+            corrupt downstream gating decisions.
+    """
+    if voiced_times is None:
+        raise TypeError(
+            "voiced_times is required and must be a sorted 1-D ndarray. "
+            "Passing None would silently disable voicing gating and "
+            "reintroduce the bug PR #82 fixed. If you reached this from a "
+            "rehydrated AnalysisResult, the voiced_times sidecar was "
+            "intentionally dropped during serialization (see "
+            "models/results.py) — recompute it from the audio."
+        )
+    if voiced_times.ndim != 1:
+        raise ValueError(
+            f"voiced_times must be 1-D; got ndim={voiced_times.ndim}"
+        )
+    if len(voiced_times) > 1 and not np.all(np.diff(voiced_times) >= 0):
+        raise ValueError(
+            "voiced_times must be sorted ascending; np.searchsorted will "
+            "produce wrong indices on unsorted input."
+        )
+
+
 def is_near_voiced_time(
     time_s: float,
     voiced_times: np.ndarray,

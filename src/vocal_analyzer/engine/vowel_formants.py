@@ -16,35 +16,9 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
+    validate_voiced_times,
 )
 from vocal_analyzer.models.transcription import TranscriptSegment, VowelFormant
-
-
-def _validate_voiced_times(voiced_times: np.ndarray) -> None:
-    """Reject voiced_times shapes that would silently corrupt gating.
-
-    Validation lives at the engine boundary, not inside the per-frame
-    ``is_near_voiced_time`` call, so the cost is paid once per analysis
-    instead of once per sample.
-    """
-    if voiced_times is None:
-        raise TypeError(
-            "voiced_times is required and must be a sorted 1-D ndarray. "
-            "Passing None would silently disable voicing gating and "
-            "reintroduce the bug PR #82 fixed. If you reached this from a "
-            "rehydrated AnalysisResult, the voiced_times sidecar was "
-            "intentionally dropped during serialization (see "
-            "models/results.py) — recompute it from the audio."
-        )
-    if voiced_times.ndim != 1:
-        raise ValueError(
-            f"voiced_times must be 1-D; got ndim={voiced_times.ndim}"
-        )
-    if len(voiced_times) > 1 and not np.all(np.diff(voiced_times) >= 0):
-        raise ValueError(
-            "voiced_times must be sorted ascending; np.searchsorted will "
-            "produce wrong indices on unsorted input."
-        )
 
 
 def extract_segment_formants(
@@ -84,7 +58,7 @@ def extract_segment_formants(
         voicing_tolerance_s: Window in seconds around each voiced frame
             within which a sample counts as voiced.
     """
-    _validate_voiced_times(voiced_times)
+    validate_voiced_times(voiced_times)
 
     if not segments:
         return []
