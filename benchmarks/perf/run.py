@@ -4,7 +4,7 @@ Usage::
 
     uv run python -m benchmarks.perf.run
     uv run python -m benchmarks.perf.run --runs 10
-    uv run python -m benchmarks.perf.run --fixture /alt/path.wav
+    uv run python -m benchmarks.perf.run --fixture /alt/path.mp3
 """
 
 from __future__ import annotations
@@ -24,10 +24,10 @@ from benchmarks.perf.measure import (
     measure_scaling,
 )
 from benchmarks.perf.paths import (
-    DEFAULT_FIXTURE,
     PERF_HISTORY_FILE,
     PERF_RUNS_DIR,
     ensure_perf_layout,
+    resolve_default_fixture,
 )
 from benchmarks.reporting import (
     environment_metadata,
@@ -281,7 +281,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--fixture",
         type=Path,
-        default=DEFAULT_FIXTURE,
+        default=None,
         help="Path to the audio fixture file.",
     )
     parser.add_argument(
@@ -301,12 +301,12 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = _parse_args()
-    fixture_path: Path = args.fixture
+    fixture_path: Path = args.fixture or resolve_default_fixture()
 
     if not fixture_path.exists():
         raise SystemExit(
             f"Fixture not found: {fixture_path}\n"
-            "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.wav"
+            "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.<format>"
         )
 
     if args.runs < 1:

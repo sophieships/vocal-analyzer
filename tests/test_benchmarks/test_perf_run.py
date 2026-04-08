@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+import benchmarks.perf.paths as perf_paths
 import benchmarks.perf.run as perf_run
 
 
@@ -88,6 +89,15 @@ class TestPrintSummary:
 
 
 class TestMainValidation:
+    def test_resolves_default_fixture_via_extension_glob(self, tmp_path, monkeypatch):
+        fixtures_dir = tmp_path / "fixtures"
+        fixture = fixtures_dir / "sample-recording.mp3"
+        fixtures_dir.mkdir(parents=True)
+        fixture.write_text("fixture")
+        monkeypatch.setattr(perf_paths, "FIXTURES_DIR", fixtures_dir)
+
+        assert perf_paths.resolve_default_fixture() == fixture
+
     def test_rejects_missing_fixture(self, tmp_path, monkeypatch):
         fixture = tmp_path / "missing.wav"
         monkeypatch.setattr(

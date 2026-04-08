@@ -1,4 +1,4 @@
-"""Copy a WAV file into the performance benchmark fixture location."""
+"""Copy an audio file into the performance benchmark fixture location."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import parselmouth
 
 from benchmarks.perf.paths import DEFAULT_FIXTURE, ensure_perf_layout
 
-SUPPORTED_EXTENSIONS = {".wav"}
+SUPPORTED_EXTENSIONS = {".aif", ".aiff", ".flac", ".mp3", ".ogg", ".wav"}
 
 
 def setup_fixture(source: Path) -> Path:
@@ -18,15 +18,17 @@ def setup_fixture(source: Path) -> Path:
     if not source.exists():
         raise FileNotFoundError(f"Source file not found: {source}")
 
-    if source.suffix.lower() not in SUPPORTED_EXTENSIONS:
+    source_suffix = source.suffix.lower()
+    if source_suffix not in SUPPORTED_EXTENSIONS:
         raise ValueError(
             f"Unsupported format '{source.suffix}'. "
             f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
         )
 
     ensure_perf_layout()
-    shutil.copy2(source, DEFAULT_FIXTURE)
-    return DEFAULT_FIXTURE
+    destination = DEFAULT_FIXTURE.with_suffix(source_suffix)
+    shutil.copy2(source, destination)
+    return destination
 
 
 def print_fixture_info(path: Path) -> None:
@@ -34,7 +36,7 @@ def print_fixture_info(path: Path) -> None:
     try:
         sound = parselmouth.Sound(str(path))
     except Exception as exc:
-        raise ValueError(f"Failed to load fixture WAV: {path}") from exc
+        raise ValueError(f"Failed to load fixture audio: {path}") from exc
     duration = sound.get_total_duration()
     print(f"Fixture installed: {path}")
     print(f"  Duration:    {duration:.1f}s ({duration / 60:.1f} min)")
@@ -49,7 +51,7 @@ def _parse_args() -> argparse.Namespace:
         "--source",
         type=Path,
         required=True,
-        help="Path to the WAV file to use as the performance fixture.",
+        help="Path to the audio file to use as the performance fixture.",
     )
     return parser.parse_args()
 
