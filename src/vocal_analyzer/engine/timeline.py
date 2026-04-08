@@ -29,6 +29,28 @@ def extract_timeline(
 
     Returns pitch contour, formant tracks, intensity contour, and a
     downsampled waveform envelope — everything the Canvas timeline needs.
+
+    Pitch / formant gating asymmetry
+    --------------------------------
+    The pitch contour and formant tracks use *different* gating policies
+    on purpose:
+
+    * **Pitch contour**: emits one point per pitch frame. The value is
+      ``None`` only when Praat's pitch tracker reports NaN for that
+      frame (its native unvoiced/no-frequency decision). Voiced regions
+      report a numeric f0; unvoiced regions are sparse.
+    * **Formant tracks**: emit one point per *formant* frame, but the
+      value is gated to ``None`` whenever the timestamp is more than
+      ``DEFAULT_VOICING_TOLERANCE_S`` away from a voiced frame in
+      ``voiced_times``. Even if the LPC fit produced a finite F1/F2/F3
+      value at that timestamp, it is suppressed because LPC artifacts
+      in unvoiced regions are not real formants.
+
+    Consequence for downstream consumers: timeline JSON can show numeric
+    pitch values in regions where formant tracks are ``None``. This is
+    not a bug — it reflects the fact that the pitch tracker has its own
+    voiced/unvoiced decision built in, while the formant extractor does
+    not, so the formant gate is layered on top.
     """
     duration = sound.get_total_duration()
 

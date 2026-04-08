@@ -27,10 +27,22 @@ class TimelineData:
 
     duration: float
     pitch_contour: list[tuple[float, float | None]]
-    """(time, f0_hz_or_none) pairs from Praat pitch analysis."""
+    """(time, f0_hz_or_none) pairs from Praat pitch analysis.
+
+    ``f0`` is ``None`` only when Praat reports NaN for that frame (its
+    native unvoiced decision). Voiced regions are dense numeric points;
+    unvoiced regions are sparse. See ``extract_timeline`` for the gating
+    asymmetry between this and ``formant_tracks``.
+    """
 
     formant_tracks: list[tuple[float, float | None, float | None, float | None]]
-    """(time, f1, f2, f3) pairs from Praat formant analysis."""
+    """(time, f1, f2, f3) pairs from Praat formant analysis.
+
+    Each formant value is ``None`` whenever the timestamp is outside the
+    voicing tolerance of any voiced frame, **even if** the LPC fit
+    produced a finite value. The asymmetry vs ``pitch_contour`` is
+    intentional and documented in ``extract_timeline``.
+    """
 
     intensity_contour: list[tuple[float, float]]
     """(time, dB) pairs from Praat intensity analysis."""
