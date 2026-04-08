@@ -103,6 +103,16 @@ uv run ruff check src tests benchmarks
 uv run vocal-analyzer --help
 ```
 
+If you plan to edit `CLAUDE.md` or `AGENTS.md`, enable the repo's pre-commit
+hook once after cloning so the two files stay in lockstep:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`CLAUDE.md` is the source of truth; the hook copies it onto `AGENTS.md` and
+re-stages the result whenever either file is part of a commit.
+
 ## Benchmarks
 
 The repository includes a local-first regression harness under `benchmarks/`.
