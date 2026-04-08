@@ -132,15 +132,43 @@ function injectSvg(host, svgString) {
   if (!host) return;
   host.replaceChildren();
   if (!svgString) return;
+  // We deliberately log every reason injectSvg falls through to the text
+  // fallback. The earlier &emsp;/missing-xmlns bugs were silent for
+  // exactly this reason — DOMParser('image/svg+xml') doesn't throw on
+  // malformed input, it returns a <parsererror> document, and the catch
+  // arm here used to swallow real exceptions too. Keep the layout-safe
+  // fallback, but make any future SVG-contract regression visible in
+  // devtools instead of invisible in the rendered DOM.
   try {
     const parsed = new DOMParser().parseFromString(svgString, 'image/svg+xml');
-    const root = parsed.documentElement;
-    if (root && root.nodeName.toLowerCase() === 'svg') {
-      host.appendChild(document.importNode(root, true));
-      return;
+    const parserError = parsed.querySelector('parsererror');
+    if (parserError) {
+      console.error(
+        'vowel chart SVG failed to parse:',
+        parserError.textContent,
+        '\nSVG (first 200 chars):',
+        svgString.slice(0, 200),
+      );
+    } else {
+      const root = parsed.documentElement;
+      if (root && root.nodeName.toLowerCase() === 'svg') {
+        host.appendChild(document.importNode(root, true));
+        return;
+      }
+      console.error(
+        'vowel chart SVG parsed without error but root is not <svg>:',
+        root && root.nodeName,
+        '\nSVG (first 200 chars):',
+        svgString.slice(0, 200),
+      );
     }
-  } catch (_err) {
-    // Fall through to text fallback so a malformed SVG never blanks the host.
+  } catch (err) {
+    console.error(
+      'vowel chart SVG injection threw:',
+      err,
+      '\nSVG (first 200 chars):',
+      svgString.slice(0, 200),
+    );
   }
   const fallback = document.createElement('p');
   fallback.className = 'vowel-chart-fallback';

@@ -417,6 +417,30 @@ def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> Non
     assert "hidden" in render_source
 
 
+def test_inject_svg_logs_every_failure_path() -> None:
+    """injectSvg must surface SVG parse failures via console.error.
+
+    Locks in the rule that future SVG-contract regressions (HTML-only
+    entities, missing xmlns, invalid XML chars) cannot silently render
+    the "Chart unavailable" placeholder. The earlier &emsp; / missing-
+    xmlns bugs were invisible because:
+      1. DOMParser('image/svg+xml') doesn't throw on bad input — it
+         returns a <parsererror> document. The check must use
+         querySelector('parsererror'), not a try/catch.
+      2. The catch arm previously aliased the error to `_err` and
+         dropped it on the floor.
+    Both failure paths must now log to console.error so a regression is
+    one devtools-open away from being diagnosed.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
+
+    # Both the parser-error path and the thrown-exception path must log.
+    assert inject_source.count("console.error") >= 2
+    # The parser-error path specifically must check for <parsererror>.
+    assert "parsererror" in inject_source
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
     source = SUMMARY_JS_PATH.read_text()
