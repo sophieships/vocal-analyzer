@@ -56,41 +56,55 @@ def transcribe(
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
     try:
-        transcript = transcribe_audio(audio_file, model_name=model)
-    except WhisperNotAvailableError as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1) from None
+        try:
+            transcript = transcribe_audio(audio_file, model_name=model)
+        except WhisperNotAvailableError as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from None
 
-    try:
-        sound = load_audio(audio_file)
-    except (AudioLoadError, AudioTooShortError) as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1) from None
+        try:
+            sound = load_audio(audio_file)
+        except (AudioLoadError, AudioTooShortError) as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from None
 
-    try:
-        pitch_result, voiced_info = extract_pitch(sound)
+        try:
+            pitch_result, voiced_info = extract_pitch(sound)
+        except Exception as e:
+            console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+            raise typer.Exit(1) from None
+
+        vowel_formants = extract_segment_formants(
+            sound,
+            transcript.segments,
+            max_formant=max_formant,
+            pitch_median_hz=pitch_result.median,
+            voiced_times=voiced_info.voiced_times,
+        )
+        result = TranscriptResult(
+            full_text=transcript.full_text,
+            segments=transcript.segments,
+            model_name=transcript.model_name,
+            vowel_formants=vowel_formants,
+        )
+
+        if output_format == "json":
+            console.print_json(json.dumps(result.to_dict(), indent=2))
+        else:
+            _render_transcription(result)
+    except typer.Exit:
+        # Specific failures already printed a friendly message above; let
+        # them propagate so the exit code is preserved.
+        raise
     except Exception as e:
-        console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+        # Catch-all so an unexpected error in the engine produces a clean
+        # one-line error and exit code 1, not a multi-screen Python
+        # traceback. The exception type is included for debuggability.
+        console.print(
+            f"[red]Error:[/red] Transcription failed unexpectedly "
+            f"({type(e).__name__}): {e}"
+        )
         raise typer.Exit(1) from None
-
-    vowel_formants = extract_segment_formants(
-        sound,
-        transcript.segments,
-        max_formant=max_formant,
-        pitch_median_hz=pitch_result.median,
-        voiced_times=voiced_info.voiced_times,
-    )
-    result = TranscriptResult(
-        full_text=transcript.full_text,
-        segments=transcript.segments,
-        model_name=transcript.model_name,
-        vowel_formants=vowel_formants,
-    )
-
-    if output_format == "json":
-        console.print_json(json.dumps(result.to_dict(), indent=2))
-    else:
-        _render_transcription(result)
 
 
 def _render_transcription(transcript: TranscriptResult) -> None:
