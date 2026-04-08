@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -158,3 +160,22 @@ def test_render_vowel_bars_svg_dimensions_drive_viewbox():
     result = _make_result()
     svg = render_vowel_bars_svg(result, width=600, height=300)
     assert 'viewBox="0 0 600 300"' in svg
+
+
+def test_vowel_chart_svgs_parse_as_strict_xml():
+    """Both SVG builders must produce strict XML.
+
+    The dashboard injects these strings via ``DOMParser('image/svg+xml')``,
+    which is strict XML and only knows the five built-in entities. Using
+    HTML-only named entities like ``&emsp;`` (or any other unparseable
+    construct) makes the parser bail out and the chart silently degrades to
+    the textual error fallback. Parsing both outputs with ``xml.etree``
+    locks in the rule that nothing in the SVG depends on HTML semantics.
+    """
+    result = _make_result()
+    space_svg = render_vowel_space_svg(result)
+    bars_svg = render_vowel_bars_svg(result)
+    # ET.fromstring raises ParseError on any non-XML construct, including
+    # the &emsp; HTML-only entity that previously broke the dashboard.
+    ET.fromstring(space_svg)
+    ET.fromstring(bars_svg)
