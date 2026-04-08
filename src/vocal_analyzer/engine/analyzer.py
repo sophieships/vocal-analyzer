@@ -111,7 +111,6 @@ def analyze_sound(
     config = config or AnalysisConfig()
 
     audio_info = validate_audio(sound, Path(file_path))
-    audio_info.estimated_snr_db = estimate_snr_db(sound)
     pitch_result, voiced_info = extract_pitch(
         sound,
         pitch_floor=config.pitch_floor,
@@ -122,6 +121,11 @@ def analyze_sound(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
+    # SNR estimation depends on the pitch tracker's voiced/unvoiced
+    # decision (see quality.py docstring), so it must run after
+    # extract_pitch — and after the no-voiced-audio guard above, since
+    # the estimator needs at least some voiced frames to anchor against.
+    audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
     if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
         # corrections are not physically meaningful. Skip them entirely so the
