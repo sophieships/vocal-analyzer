@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "environment": {
+    "machine": "mac.lan",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "feat/science-additions",
+    "dirty": true,
+    "sha": "8d83a6a38f1d54a2dba56d70f89e745721ea897d",
+    "short_sha": "8d83a6a"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-04-08T19:52:16.214723+00:00"
+}
