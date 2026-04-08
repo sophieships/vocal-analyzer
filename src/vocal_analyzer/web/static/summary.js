@@ -132,15 +132,43 @@ function injectSvg(host, svgString) {
   if (!host) return;
   host.replaceChildren();
   if (!svgString) return;
+  // We deliberately log every reason injectSvg falls through to the text
+  // fallback. The earlier &emsp;/missing-xmlns bugs were silent for
+  // exactly this reason — DOMParser('image/svg+xml') doesn't throw on
+  // malformed input, it returns a <parsererror> document, and the catch
+  // arm here used to swallow real exceptions too. Keep the layout-safe
+  // fallback, but make any future SVG-contract regression visible in
+  // devtools instead of invisible in the rendered DOM.
   try {
     const parsed = new DOMParser().parseFromString(svgString, 'image/svg+xml');
-    const root = parsed.documentElement;
-    if (root && root.nodeName.toLowerCase() === 'svg') {
-      host.appendChild(document.importNode(root, true));
-      return;
+    const parserError = parsed.querySelector('parsererror');
+    if (parserError) {
+      console.error(
+        'vowel chart SVG failed to parse:',
+        parserError.textContent,
+        '\nSVG (first 200 chars):',
+        svgString.slice(0, 200),
+      );
+    } else {
+      const root = parsed.documentElement;
+      if (root && root.nodeName.toLowerCase() === 'svg') {
+        host.appendChild(document.importNode(root, true));
+        return;
+      }
+      console.error(
+        'vowel chart SVG parsed without error but root is not <svg>:',
+        root && root.nodeName,
+        '\nSVG (first 200 chars):',
+        svgString.slice(0, 200),
+      );
     }
-  } catch (_err) {
-    // Fall through to text fallback so a malformed SVG never blanks the host.
+  } catch (err) {
+    console.error(
+      'vowel chart SVG injection threw:',
+      err,
+      '\nSVG (first 200 chars):',
+      svgString.slice(0, 200),
+    );
   }
   const fallback = document.createElement('p');
   fallback.className = 'vowel-chart-fallback';
@@ -247,7 +275,26 @@ const PRIMARY_METRIC_TARGETS = [
  */
 function buildSummary(result) {
   const ranges = result.ranges || {};
-  const metrics = result.metrics || [];
+
+  // The dashboard is fully driven by `result.metrics`. Empty array is a
+  // valid "this recording produced no metrics" state, but a missing or
+  // non-array `metrics` field means the backend payload doesn't match the
+  // frontend contract. Throwing here lets app.js surface the message in
+  // the dashboard cards instead of silently showing the per-category "no
+  // data" placeholders that mask the real problem.
+  //
+  // Historically the most common cause was a stale dev server running
+  // code from before the metric registry array (built from
+  // `metric_displays` in api.py) was added to /api/result. The thrown
+  // message stays generic so it ages well past that specific incident
+  // — anything that drops or renames the field hits the same path.
+  if (!Array.isArray(result.metrics)) {
+    throw new Error(
+      "API response is missing the 'metrics' array — the analyzer " +
+      "server is out of date or misconfigured. Restart it and refresh."
+    );
+  }
+  const metrics = result.metrics;
 
   const metricsByKey = {};
   for (const metric of metrics) {

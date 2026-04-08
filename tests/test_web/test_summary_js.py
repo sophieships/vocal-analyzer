@@ -125,6 +125,49 @@ def _run_build_summary(payload_literal: str) -> dict:
     return json.loads(completed.stdout.strip())
 
 
+def _run_build_summary_capturing_error(payload_literal: str) -> str:
+    """Run buildSummary and return the thrown error message.
+
+    Fails loudly via ``pytest.fail`` if buildSummary unexpectedly
+    succeeds. The whole purpose of this helper is to capture an error
+    that the caller is asserting on — a success-shaped payload almost
+    always means the helper extracted a stale function definition or
+    the production code stopped throwing, both of which deserve a
+    visible diagnostic instead of an opaque downstream assertion.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
+    harness = _build_summary_test_harness(
+        f"{metrics_decl}\n{build_summary_source}",
+        payload_literal,
+    )
+    # Wrap the harness in try/catch so the node process exits 0 either way
+    # and we can compare the thrown message string.
+    wrapped = textwrap.dedent(
+        f"""
+        try {{
+          {harness}
+        }} catch (err) {{
+          console.log(JSON.stringify({{error: err.message}}));
+        }}
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", wrapped],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    payload = json.loads(completed.stdout.strip())
+    if "error" not in payload:
+        pytest.fail(
+            f"buildSummary did not throw; got success payload {payload}"
+        )
+    return payload["error"]
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
     """Spectrum bars + tile grid + detail list all render from result.metrics.
@@ -386,6 +429,30 @@ def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> Non
     assert "hidden" in render_source
 
 
+def test_inject_svg_logs_every_failure_path() -> None:
+    """injectSvg must surface SVG parse failures via console.error.
+
+    Locks in the rule that future SVG-contract regressions (HTML-only
+    entities, missing xmlns, invalid XML chars) cannot silently render
+    the "Chart unavailable" placeholder. The earlier &emsp; / missing-
+    xmlns bugs were invisible because:
+      1. DOMParser('image/svg+xml') doesn't throw on bad input — it
+         returns a <parsererror> document. The check must use
+         querySelector('parsererror'), not a try/catch.
+      2. The catch arm previously aliased the error to `_err` and
+         dropped it on the floor.
+    Both failure paths must now log to console.error so a regression is
+    one devtools-open away from being diagnosed.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
+
+    # Both the parser-error path and the thrown-exception path must log.
+    assert inject_source.count("console.error") >= 2
+    # The parser-error path specifically must check for <parsererror>.
+    assert "parsererror" in inject_source
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
     source = SUMMARY_JS_PATH.read_text()
@@ -503,3 +570,75 @@ def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
 
     assert "Pitch (F0):170" in result["spectrumBars"]
     assert "Formant Dispersion" not in result["spectrumBars"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_build_summary_throws_when_metrics_field_missing() -> None:
+    """A missing `metrics` field is a hard error, not a silent empty state.
+
+    The dashboard is fully driven by the metric registry payload, so a
+    response without `metrics` must surface a visible error rather than
+    silently rendering empty placeholder cards.
+    """
+    payload = """{
+      analysis: { pitch: { mean: 170 }, formants: {} },
+      ranges: { pitch: {}, formant_dispersion: {} },
+    }"""
+
+    error_message = _run_build_summary_capturing_error(payload)
+
+    # The error must name the bad field and include actionable guidance
+    # without baking in any one historical cause.
+    assert "metrics" in error_message
+    assert "restart" in error_message.lower()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.parametrize(
+    "metrics_literal",
+    ["null", "{}", "'a-string'", "42", "true"],
+    ids=["null", "object", "string", "number", "boolean"],
+)
+def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal: str) -> None:
+    """Any non-array `metrics` value fails fast with the same error.
+
+    `Array.isArray` is the contract — empty array is valid, anything
+    else (null, object, string, number, boolean) is a payload bug.
+    The object case is the most plausible real-world regression: a
+    serializer that emits ``{}`` instead of ``[]`` for an empty list.
+    """
+    payload = f"""{{
+      analysis: {{ pitch: {{ mean: 170 }}, formants: {{}} }},
+      ranges: {{ pitch: {{}}, formant_dispersion: {{}} }},
+      metrics: {metrics_literal},
+    }}"""
+
+    error_message = _run_build_summary_capturing_error(payload)
+
+    assert "metrics" in error_message
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_build_summary_accepts_empty_metrics_array() -> None:
+    """Empty `metrics` is a valid 'no data this recording' state.
+
+    Locks in the contract distinction the throw guard depends on:
+    empty array is fine (no bars, no tiles, no detail rows), only
+    missing or non-array fails fast. Without this test, every other
+    happy-path test uses non-empty `metrics` and a future change to
+    ``metrics.length > 0`` would silently regress the contract.
+    """
+    payload = """{
+      analysis: { pitch: { mean: 170 }, formants: {} },
+      ranges: { pitch: {}, formant_dispersion: {} },
+      metrics: [],
+    }"""
+
+    result = _run_build_summary(payload)
+
+    # No metrics means no spectrum bars, but the tile and detail
+    # renderers are still invoked exactly once each (they handle the
+    # empty case themselves with their own placeholder copy).
+    assert result["spectrumBars"] == ""
+    assert result["tileCalls"] == 1
+    assert result["detailCalls"] == 1

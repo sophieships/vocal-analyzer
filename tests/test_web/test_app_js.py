@@ -50,9 +50,9 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["statusMessages"] == [
         "Results loaded with warnings. Summary unavailable: summary boom"
     ]
-    assert result["spectrumBarsText"] == "Summary unavailable."
-    assert result["secondaryMetricsText"] == "Summary unavailable."
-    assert result["detailMeasurementsText"] == "Summary unavailable."
+    assert result["spectrumBarsText"] == "Summary unavailable: summary boom"
+    assert result["secondaryMetricsText"] == "Summary unavailable: summary boom"
+    assert result["detailMeasurementsText"] == "Summary unavailable: summary boom"
 
 
 def test_settings_form_persists_per_field_to_local_storage() -> None:

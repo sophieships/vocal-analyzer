@@ -310,7 +310,10 @@
     try {
       buildSummary(result);
     } catch (err) {
-      setSummaryFallbackState('Summary unavailable.');
+      // Surface the actual error inside the cards so a backend/frontend
+      // contract mismatch (e.g. a stale dev server) is visible to the
+      // user, not just hidden in the status bar.
+      setSummaryFallbackState('Summary unavailable: ' + err.message);
       renderWarnings.push('Summary unavailable: ' + err.message);
     }
 

@@ -84,20 +84,25 @@ def render_vowel_space_svg(
             f"{f1_tick}</text>"
         )
 
-    # Axis labels
+    # Axis labels. The em-space is written as a literal U+2003 instead of
+    # the HTML `&emsp;` named entity because the dashboard injects this SVG
+    # via DOMParser('image/svg+xml'), which is strict XML and only knows
+    # the five built-in entities (&amp; &lt; &gt; &apos; &quot;). The named
+    # `&emsp;` entity is HTML-only and made the parser bail out on the
+    # whole chart, falling back to the textual error rendering.
     grid.append(
         f'<text x="{size / 2}" y="{size - 4}" '
         f'text-anchor="middle" font-size="10" '
         f'fill="{_TEXT_SECONDARY}" '
         f'font-family="Menlo,Consolas,monospace">'
-        f"F2 (Hz) \u2190 front &emsp; back \u2192</text>"
+        f"F2 (Hz) \u2190 front \u2003 back \u2192</text>"
     )
     grid.append(
         f'<text x="10" y="{size / 2}" text-anchor="middle" '
         f'font-size="10" fill="{_TEXT_SECONDARY}" '
         f'font-family="Menlo,Consolas,monospace" '
         f'transform="rotate(-90 10 {size / 2})">'
-        f"F1 (Hz) \u2191 close &emsp; open \u2193</text>"
+        f"F1 (Hz) \u2191 close \u2003 open \u2193</text>"
     )
 
     # Reference centers
@@ -136,7 +141,8 @@ def render_vowel_space_svg(
         )
 
     return (
-        f'<svg viewBox="0 0 {size} {size}" width="100%" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {size} {size}" width="100%" '
         f'style="max-width:{size}px" '
         f'aria-label="Vowel space scatter chart">\n'
         + "\n".join(grid) + "\n"
@@ -223,7 +229,8 @@ def render_vowel_bars_svg(
         )
 
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {width} {height}" width="100%" '
         f'style="max-width:{width}px" '
         f'aria-label="Per-vowel F2 bar chart">\n'
         + "\n".join(y_ticks) + "\n"

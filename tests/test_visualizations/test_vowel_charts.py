@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -158,3 +160,36 @@ def test_render_vowel_bars_svg_dimensions_drive_viewbox():
     result = _make_result()
     svg = render_vowel_bars_svg(result, width=600, height=300)
     assert 'viewBox="0 0 600 300"' in svg
+
+
+def test_vowel_chart_svgs_parse_as_strict_xml_with_svg_namespace():
+    """Both SVG builders must produce strict XML in the SVG namespace.
+
+    The dashboard injects these strings via ``DOMParser('image/svg+xml')``,
+    which is strict XML and only knows the five built-in entities. Two
+    things had to be true for the dashboard to actually render the chart
+    instead of silently falling back to the textual error rendering:
+
+    1. No HTML-only constructs (e.g. the ``&emsp;`` named entity, which
+       isn't defined in the XML core entity set).
+    2. The root ``<svg>`` element carries an explicit
+       ``xmlns="http://www.w3.org/2000/svg"`` declaration. Without it the
+       parsed nodes have no namespace, and once they're imported into the
+       host HTML document the browser treats them as unknown HTML
+       elements rather than SVG — the chart "renders" as a 17000-pixel
+       wall of text content with no graphics.
+
+    Parsing both outputs with ``xml.etree`` locks in both rules: it
+    raises on bad entities and exposes the namespace via ``Element.tag``.
+    """
+    result = _make_result()
+    space_svg = render_vowel_space_svg(result)
+    bars_svg = render_vowel_bars_svg(result)
+
+    space_root = ET.fromstring(space_svg)
+    bars_root = ET.fromstring(bars_svg)
+
+    # ET represents namespaced tags as ``{namespace}localname``.
+    expected_tag = "{http://www.w3.org/2000/svg}svg"
+    assert space_root.tag == expected_tag
+    assert bars_root.tag == expected_tag
