@@ -21,10 +21,12 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
             would silently disable voicing gating and reintroduce the
             bug PR #82 fixed; see issue #83 for the rehydration
             landmine context.
-        ValueError: if ``voiced_times`` is not a 1-D array, or is not
-            sorted ascending. ``np.searchsorted`` produces wrong
-            indices on unsorted input and nonsense on multi-D arrays,
-            so we reject both at the boundary instead of letting them
+        ValueError: if ``voiced_times`` is not a 1-D array, contains
+            NaN/inf, or is not sorted ascending. ``np.searchsorted``
+            produces wrong indices on unsorted input, nonsense on
+            multi-D arrays, and undefined ordering on NaN (NaN
+            compares as not-less-not-greater to any value), so we
+            reject all three at the boundary instead of letting them
             corrupt downstream gating decisions.
     """
     if voiced_times is None:
@@ -39,6 +41,16 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
     if voiced_times.ndim != 1:
         raise ValueError(
             f"voiced_times must be 1-D; got ndim={voiced_times.ndim}"
+        )
+    # Finiteness must be checked before the sort check: np.diff on NaN
+    # yields NaN, and `NaN >= 0` is False, so an unfinite array would
+    # trip the sort guard with a confusing "unsorted" error instead of
+    # the real "not finite" cause.
+    if len(voiced_times) > 0 and not np.all(np.isfinite(voiced_times)):
+        raise ValueError(
+            "voiced_times must contain only finite values; got NaN or inf. "
+            "np.searchsorted has undefined behaviour on NaN because NaN "
+            "compares as not-less-not-greater to any value."
         )
     if len(voiced_times) > 1 and not np.all(np.diff(voiced_times) >= 0):
         raise ValueError(
