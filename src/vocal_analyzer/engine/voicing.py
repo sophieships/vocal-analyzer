@@ -7,7 +7,7 @@ import numpy as np
 DEFAULT_VOICING_TOLERANCE_S = 0.02
 
 
-def _is_near_voiced_time(
+def is_near_voiced_time(
     time_s: float,
     voiced_times: np.ndarray | None,
     tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,

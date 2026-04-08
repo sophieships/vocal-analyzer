@@ -15,7 +15,7 @@ import parselmouth
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
-    _is_near_voiced_time,
+    is_near_voiced_time,
 )
 from vocal_analyzer.models.transcription import TranscriptSegment, VowelFormant
 
@@ -78,7 +78,7 @@ def extract_segment_formants(
 
         t = start
         while t <= end:
-            if voiced_times is not None and not _is_near_voiced_time(
+            if voiced_times is not None and not is_near_voiced_time(
                 t,
                 voiced_times,
                 tolerance_s=voicing_tolerance_s,

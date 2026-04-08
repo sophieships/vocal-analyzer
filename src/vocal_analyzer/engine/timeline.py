@@ -10,7 +10,7 @@ import parselmouth
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
-    _is_near_voiced_time,
+    is_near_voiced_time,
 )
 from vocal_analyzer.models.timeline import TimelineData
 
@@ -90,7 +90,7 @@ def _extract_formant_tracks(
     for i in range(formant.n_frames):
         t = formant.get_time_from_frame_number(i + 1)
         rounded_time = round(t, 4)
-        if voiced_times is not None and not _is_near_voiced_time(
+        if voiced_times is not None and not is_near_voiced_time(
             t,
             voiced_times,
             tolerance_s=voicing_tolerance_s,
