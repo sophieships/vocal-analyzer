@@ -2,7 +2,7 @@
 
 Requires the optional ``openai-whisper`` package::
 
-    pip install vocal-analyzer[transcribe]
+    uv sync --extra transcribe
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def _require_whisper():
     except ImportError as e:
         raise WhisperNotAvailableError(
             "Whisper is not installed. Install it with:\n"
-            "  pip install vocal-analyzer[transcribe]"
+            "  uv sync --extra transcribe"
         ) from e
 
 

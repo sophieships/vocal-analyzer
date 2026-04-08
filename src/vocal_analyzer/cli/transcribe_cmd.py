@@ -49,7 +49,7 @@ def transcribe(
 ) -> None:
     """Transcribe a recording with Whisper and show per-word formant analysis.
 
-    Requires the optional whisper dependency:  pip install vocal-analyzer[transcribe]
+    Requires the optional whisper dependency:  uv sync --extra transcribe
     """
     from vocal_analyzer.engine.audio import load_audio
     from vocal_analyzer.engine.transcription import transcribe_audio

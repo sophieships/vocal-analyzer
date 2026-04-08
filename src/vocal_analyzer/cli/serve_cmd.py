@@ -25,18 +25,22 @@ def serve(
 ) -> None:
     """Start the web interface for interactive voice analysis.
 
-    Requires the optional web dependency:  pip install vocal-analyzer[web]
+    Requires the optional web dependency:  uv sync --extra web
     """
+    # Import uvicorn and the FastAPI app inside the same guard. Both come
+    # from the [web] extra, so a missing-extra install fails on either
+    # import — surface a single, friendly install hint instead of a raw
+    # ImportError on whichever module loads first.
     try:
         import uvicorn
+
+        from vocal_analyzer.web.app import create_app
     except ImportError:
         console.print(
             "[red]Error:[/red] Web dependencies not installed.\n"
-            "  Install with: pip install vocal-analyzer[web]"
+            "  Install with: uv sync --extra web"
         )
         raise typer.Exit(1) from None
-
-    from vocal_analyzer.web.app import create_app
 
     app = create_app()
 
