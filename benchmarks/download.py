@@ -492,30 +492,38 @@ def _download_hf_audio_with_provenance(
             ) from exc
 
         temporary_path.replace(destination)
-        _write_json_atomic(
-            _hf_provenance_path(destination),
-            {
-                "source_type": "huggingface_rows",
-                "archive_key": spec.key,
-                "rows_endpoint": spec.url,
-                "dataset": context["dataset"],
-                "config": context["config"],
-                "split": context["split"],
-                "offset": offset,
-                "row_idx": row_idx,
-                "row_id": row_id,
-                "source_name": source_name,
-                "local_filename": destination.name,
-                "downloaded_at": datetime.now(UTC).isoformat(),
-                "audio": {
-                    "requested_url": audio_src,
-                    "response_url": response_url,
-                    **headers,
-                    "sha256": _hash_file(destination, "sha256"),
-                    "size_bytes": destination.stat().st_size,
+        provenance_path = _hf_provenance_path(destination)
+        try:
+            _write_json_atomic(
+                provenance_path,
+                {
+                    "source_type": "huggingface_rows",
+                    "archive_key": spec.key,
+                    "rows_endpoint": spec.url,
+                    "dataset": context["dataset"],
+                    "config": context["config"],
+                    "split": context["split"],
+                    "offset": offset,
+                    "row_idx": row_idx,
+                    "row_id": row_id,
+                    "source_name": source_name,
+                    "local_filename": destination.name,
+                    "downloaded_at": datetime.now(UTC).isoformat(),
+                    "audio": {
+                        "requested_url": audio_src,
+                        "response_url": response_url,
+                        **headers,
+                        "sha256": _hash_file(destination, "sha256"),
+                        "size_bytes": destination.stat().st_size,
+                    },
                 },
-            },
-        )
+            )
+        except OSError as exc:
+            logger.warning(
+                "Failed to write Hugging Face provenance sidecar %s: %s",
+                provenance_path,
+                exc,
+            )
     except Exception:
         temporary_path.unlink(missing_ok=True)
         raise

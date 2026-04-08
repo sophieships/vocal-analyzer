@@ -542,6 +542,58 @@ def test_hf_rows_aborts_repeated_pages_without_progress(
     assert "thorsten" in caplog.text
 
 
+def test_hf_rows_download_succeeds_when_provenance_sidecar_write_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+    entry = manifest.entries[0]
+    audio_bytes = b"RIFF....WAVE"
+
+    def fake_fetch_json(_url: str) -> object:
+        return {
+            "rows": [
+                {
+                    "row_idx": 7,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": "https://audio.test/sample.wav"}],
+                    },
+                }
+            ]
+        }
+
+    def fake_urlopen(_request: object) -> _AudioResponse:
+        return _AudioResponse(audio_bytes, url="https://cdn.test/cached/sample.wav")
+
+    def fail_write_json_atomic(path: Path, payload: dict[str, object]) -> None:
+        assert path.name == "entry-1.wav.provenance.json"
+        assert payload["row_id"] == "sample-row"
+        raise OSError("disk full")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(download, "_write_json_atomic", fail_write_json_atomic)
+
+    with caplog.at_level(logging.WARNING):
+        resolved = download._copy_hf_rows_entries(spec, manifest, [entry])
+
+    raw_path = (
+        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    )
+    provenance_path = raw_path.with_suffix(".wav.provenance.json")
+
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert raw_path.read_bytes() == audio_bytes
+    assert provenance_path.exists() is False
+    assert "Failed to write Hugging Face provenance sidecar" in caplog.text
+    assert str(provenance_path) in caplog.text
+    assert "disk full" in caplog.text
+
+
 def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
