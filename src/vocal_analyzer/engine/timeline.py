@@ -67,17 +67,15 @@ def _extract_pitch_contour(
         very_accurate=True,
     )
     contour: list[tuple[float, float | None]] = []
+    voiced_time_list: list[float] = []
     pitch_values = pitch.selected_array["frequency"]
-    voiced_times = np.array([
-        pitch.get_time_from_frame_number(i + 1)
-        for i, frequency in enumerate(pitch_values)
-        if frequency > 0
-    ])
     for i in range(pitch.n_frames):
         t = pitch.get_time_from_frame_number(i + 1)
         f0 = pitch.get_value_in_frame(i + 1)
         contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
-    return contour, voiced_times
+        if pitch_values[i] > 0:
+            voiced_time_list.append(t)
+    return contour, np.asarray(voiced_time_list, dtype=float)
 
 
 def _extract_formant_tracks(
