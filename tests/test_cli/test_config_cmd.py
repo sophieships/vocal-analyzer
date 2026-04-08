@@ -1,0 +1,92 @@
+"""Tests for the `vocal-analyzer config show` / `config set` subcommands."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from vocal_analyzer.cli.app import app
+from vocal_analyzer.cli.config import UserConfig, load_config, save_config
+from vocal_analyzer.engine.transcription import DEFAULT_MODEL
+
+runner = CliRunner()
+
+
+def _patch_config_path(monkeypatch: pytest.MonkeyPatch, config_path: Path) -> None:
+    """Redirect config_cmd's get_config_path to a temp file for the duration of a test."""
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config_cmd.get_config_path",
+        lambda: config_path,
+    )
+
+
+def test_config_show_reads_persisted_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`vocal-analyzer config show` should print the current whisper model."""
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(whisper_model="small"), config_path)
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    assert "whisper_model" in result.output
+    assert "small" in result.output
+
+
+def test_config_show_on_missing_file_shows_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config show` on a clean machine should report the built-in default."""
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    assert DEFAULT_MODEL in result.output
+
+
+def test_config_set_persists_valid_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config set whisper-model <value>` should write the TOML file."""
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "whisper-model", "small"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).whisper_model == "small"
+
+
+def test_config_set_rejects_unsupported_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config set` should error clearly on an unsupported model."""
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "whisper-model", "huge"])
+
+    assert result.exit_code != 0
+    assert "huge" in result.output or "Unsupported" in result.output
+    assert not config_path.exists()
+
+
+def test_config_set_overwrites_existing_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Running `config set` twice should leave the latest value in place."""
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    first = runner.invoke(app, ["config", "set", "whisper-model", "tiny"])
+    second = runner.invoke(app, ["config", "set", "whisper-model", "base"])
+
+    assert first.exit_code == 0, first.output
+    assert second.exit_code == 0, second.output
+    assert load_config(config_path).whisper_model == "base"
