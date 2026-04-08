@@ -318,3 +318,28 @@ class TestTransactionalArtifacts:
         assert run_dir.exists() is False
         assert recorded_history == []
         assert (run_dir.parent / ".staging").exists() is False
+
+    def test_write_artifacts_clears_stale_staging_dir_before_reuse(
+        self, tmp_path, monkeypatch
+    ):
+        run_dir = tmp_path / "runs" / "20260402T000000Z-abc1234"
+        staging_dir = run_dir.parent / ".staging" / run_dir.name
+        recorded_history: list[dict[str, object]] = []
+
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        (staging_dir / "stale.txt").write_text("old perf artifacts")
+        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+
+        perf_run._write_artifacts(
+            run_dir=run_dir,
+            results_payload={"timestamp": "20260402T000000Z"},
+            summary_md="# Summary\n",
+            history_record={"artifact_dir": str(run_dir)},
+        )
+
+        assert recorded_history == [{"artifact_dir": str(run_dir)}]
+        assert (run_dir / "stale.txt").exists() is False
+        assert json.loads((run_dir / "results.json").read_text()) == {
+            "timestamp": "20260402T000000Z"
+        }
+        assert (run_dir.parent / ".staging").exists() is False

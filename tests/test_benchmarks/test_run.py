@@ -379,6 +379,64 @@ def test_run_suite_cleans_up_staging_and_skips_history_on_artifact_failure(
     assert (run_dir_root / ".staging").exists() is False
 
 
+def test_run_suite_clears_stale_staging_dir_before_reuse(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    entry = _entry("good-entry")
+    manifest = _manifest((entry,))
+    run_dir_root = tmp_path / "runs"
+    expected_run_dir = run_dir_root / "20260401T000000Z-abc123"
+    stale_staging_dir = run_dir_root / ".staging" / expected_run_dir.name
+
+    monkeypatch.setattr(run, "manifest_for_subset", lambda suite_name, subset: manifest)
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
+    monkeypatch.setattr(
+        run,
+        "normalize_manifest",
+        lambda _manifest: {"good-entry": str(tmp_path / "good.wav")},
+    )
+    monkeypatch.setattr(run, "RUNS_DIR", run_dir_root)
+    monkeypatch.setattr(
+        run,
+        "ensure_layout",
+        lambda: run_dir_root.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(run, "append_history", lambda _record: None)
+    monkeypatch.setattr(run, "now_utc", lambda: datetime(2026, 4, 1, tzinfo=UTC))
+    monkeypatch.setattr(
+        run,
+        "git_metadata",
+        lambda: {"sha": "abc", "short_sha": "abc123", "branch": "main", "dirty": False},
+    )
+    monkeypatch.setattr(
+        run,
+        "environment_metadata",
+        lambda: {
+            "machine": "local",
+            "python_version": "3.14.0",
+            "parselmouth_version": "0.4.7",
+        },
+    )
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
+    monkeypatch.setattr(
+        run,
+        "analyze_file",
+        lambda _path, config=None: _FakeResult("good"),
+    )
+
+    stale_staging_dir.mkdir(parents=True, exist_ok=True)
+    (stale_staging_dir / "stale.txt").write_text("old run data")
+
+    run_dir = run.run_suite("public-seed")
+
+    assert run_dir == expected_run_dir
+    assert (run_dir / "stale.txt").exists() is False
+    assert json.loads((run_dir / "results.json").read_text())[0]["entry_id"] == "good-entry"
+    assert (run_dir_root / ".staging").exists() is False
+
+
 def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> None:
     monkeypatch.setattr(
         run,

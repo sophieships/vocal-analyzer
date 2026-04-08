@@ -12,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TypeVar, cast
 
-from benchmarks._staging import cleanup_staging_dir, staging_run_dir
+from benchmarks._staging import cleanup_staging_dir, prepare_staging_dir, staging_run_dir
 from benchmarks.controls import (
     DERIVED_CONTROLS,
     control_path,
@@ -283,7 +283,7 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     summary = summarize_results(rows, failures)
 
     try:
-        staging_dir.mkdir(parents=True, exist_ok=True)
+        prepare_staging_dir(staging_dir)
         write_json(staging_dir / "metadata.json", metadata)
         write_json(staging_dir / "results.json", rows)
         write_json(staging_dir / "failures.json", failures)

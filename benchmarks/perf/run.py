@@ -16,7 +16,7 @@ from pathlib import Path
 
 import parselmouth
 
-from benchmarks._staging import cleanup_staging_dir, staging_run_dir
+from benchmarks._staging import cleanup_staging_dir, prepare_staging_dir, staging_run_dir
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
@@ -266,7 +266,7 @@ def _write_artifacts(
 ) -> None:
     staging_dir = staging_run_dir(run_dir)
     try:
-        staging_dir.mkdir(parents=True, exist_ok=True)
+        prepare_staging_dir(staging_dir)
         write_json(staging_dir / "results.json", results_payload)
         (staging_dir / "summary.md").write_text(summary_md)
         _append_history(history_record)
