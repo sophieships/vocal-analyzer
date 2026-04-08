@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -63,6 +64,7 @@ class _FakeAnalysisResult:
             harmonicity=HarmonicityResult(mean_hnr_db=27.0),
             spectral_tilt=4.8,
         )
+        self._result.voiced_times = np.array([0.1, 0.2, 0.3])
 
     def __getattr__(self, name: str):
         # Delegate any unknown attribute (audio_info, harmonicity,
@@ -515,6 +517,10 @@ def test_upload_happy_path_returns_completed_result(client):
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    assert np.array_equal(
+        segment_formants_mock.call_args.kwargs["voiced_times"],
+        np.array([0.1, 0.2, 0.3]),
+    )
 
 
 def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):

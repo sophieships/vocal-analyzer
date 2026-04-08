@@ -13,6 +13,10 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.voicing import (
+    DEFAULT_VOICING_TOLERANCE_S,
+    _is_near_voiced_time,
+)
 from vocal_analyzer.models.transcription import TranscriptSegment, VowelFormant
 
 
@@ -24,6 +28,8 @@ def extract_segment_formants(
     formant_obj: parselmouth.Formant | None = None,
     max_number_of_formants: int = 5,
     time_step: float = 0.01,
+    voiced_times: np.ndarray | None = None,
+    voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
 ) -> list[VowelFormant]:
     """Extract median F1/F2/F3 within each transcript segment's time window.
 
@@ -72,6 +78,14 @@ def extract_segment_formants(
 
         t = start
         while t <= end:
+            if voiced_times is not None and not _is_near_voiced_time(
+                t,
+                voiced_times,
+                tolerance_s=voicing_tolerance_s,
+            ):
+                t += time_step
+                continue
+
             f1 = formant_obj.get_value_at_time(1, t)
             f2 = formant_obj.get_value_at_time(2, t)
             f3 = formant_obj.get_value_at_time(3, t)

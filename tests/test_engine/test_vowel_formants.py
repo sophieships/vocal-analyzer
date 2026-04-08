@@ -153,3 +153,56 @@ def test_extract_segment_formants_disables_corridor_without_voiced_times(
 
     assert len(results) == 1
     assert calls[0]["optimize_ceiling"] is False
+
+
+def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, time_s: float) -> float:
+            if time_s < 0.2:
+                values = {1: 500.0, 2: 1500.0, 3: 2500.0}
+            else:
+                values = {1: 900.0, 2: 1900.0, 3: 2900.0}
+            return values[formant_index]
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    segments = [TranscriptSegment(text="word", start=0.1, end=0.3)]
+    voiced_times = np.array([0.1, 0.11, 0.12])
+
+    results = extract_segment_formants(
+        _FakeSound(),
+        segments,
+        formant_obj=_FakeFormant(),
+        time_step=0.05,
+        voiced_times=voiced_times,
+    )
+
+    assert len(results) == 1
+    assert results[0].f1_median == 500.0
+    assert results[0].f2_median == 1500.0
+    assert results[0].f3_median == 2500.0
+    assert results[0].num_frames == 1
+
+
+def test_extract_segment_formants_skips_fully_unvoiced_segments() -> None:
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    segments = [TranscriptSegment(text="word", start=0.1, end=0.3)]
+
+    results = extract_segment_formants(
+        _FakeSound(),
+        segments,
+        formant_obj=_FakeFormant(),
+        time_step=0.05,
+        voiced_times=np.array([0.6, 0.7]),
+    )
+
+    assert results == []

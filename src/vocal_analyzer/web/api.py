@@ -305,6 +305,7 @@ def _run_analysis(
                 transcript.segments,
                 max_formant=selected_formant_ceiling,
                 pitch_median_hz=pitch_median,
+                voiced_times=result.voiced_times,
             )
             transcript.vowel_formants = vowel_formants
             transcript_data = transcript.to_dict()

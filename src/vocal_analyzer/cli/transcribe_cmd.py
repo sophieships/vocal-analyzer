@@ -68,7 +68,7 @@ def transcribe(
         raise typer.Exit(1) from None
 
     try:
-        pitch_result, _ = extract_pitch(sound)
+        pitch_result, voiced_info = extract_pitch(sound)
     except Exception as e:
         console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
         raise typer.Exit(1) from None
@@ -78,6 +78,7 @@ def transcribe(
         transcript.segments,
         max_formant=max_formant,
         pitch_median_hz=pitch_result.median,
+        voiced_times=voiced_info.voiced_times,
     )
     result = TranscriptResult(
         full_text=transcript.full_text,

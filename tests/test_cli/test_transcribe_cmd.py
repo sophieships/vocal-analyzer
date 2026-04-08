@@ -43,6 +43,7 @@ def test_transcribe_json_output(tmp_path):
     )
 
     mock_sound = MagicMock()
+    voiced_info = MagicMock(voiced_times=[0.1, 0.2, 0.3])
 
     with (
         patch(
@@ -66,19 +67,20 @@ def test_transcribe_json_output(tmp_path):
                     percentage_voiced=1.0,
                     std_dev_semitones=1.2,
                 ),
-                MagicMock(),
+                voiced_info,
             ),
         ),
         patch(
             "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
             return_value=[],
-        ),
+        ) as segment_formants_mock,
     ):
         result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
 
     assert result.exit_code == 0
     assert "hello" in result.output
     assert "base" in result.output
+    assert segment_formants_mock.call_args.kwargs["voiced_times"] == [0.1, 0.2, 0.3]
 
 
 def test_transcribe_invalid_model(tmp_path):
