@@ -300,12 +300,23 @@ def _run_analysis(
             from vocal_analyzer.models.timeline import WordSegment
 
             transcript = transcribe_audio(audio_path)
+            # result.voiced_times is the live sidecar from the just-completed
+            # analysis. It is intentionally not serialized — see
+            # models/results.py — so any future caller that rehydrates an
+            # AnalysisResult and reaches this line will get None and
+            # extract_segment_formants will raise loudly. That is the
+            # rehydration landmine guard from issue #83.
+            if result.voiced_times is None:
+                raise RuntimeError(
+                    "AnalysisResult.voiced_times sidecar is missing; "
+                    "cannot extract per-word formants without voicing data."
+                )
             vowel_formants = extract_segment_formants(
                 sound,
                 transcript.segments,
+                result.voiced_times,
                 max_formant=selected_formant_ceiling,
                 pitch_median_hz=pitch_median,
-                voiced_times=result.voiced_times,
             )
             transcript.vowel_formants = vowel_formants
             transcript_data = transcript.to_dict()

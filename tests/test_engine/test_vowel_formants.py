@@ -24,13 +24,25 @@ def _make_sound(duration: float = 3.0, sr: int = 44100) -> parselmouth.Sound:
     return parselmouth.Sound(samples, sampling_frequency=sr)
 
 
+def _dense_voiced_times(duration: float = 3.0, step: float = 0.005) -> np.ndarray:
+    """Synthetic dense voicing array for tests that don't care about gating.
+
+    Tests that exercise formant extraction on synthetic continuous tones
+    need a voiced_times array dense enough that every sampled timestamp
+    falls within tolerance. A 5 ms step is half the default 10 ms pitch
+    frame and well under the 20 ms voicing tolerance, so every formant
+    sample is treated as voiced.
+    """
+    return np.arange(0.0, duration + step, step)
+
+
 def test_extract_segment_formants_returns_results():
     sound = _make_sound()
     segments = [
         TranscriptSegment(text="hello", start=0.5, end=1.5),
         TranscriptSegment(text="world", start=1.6, end=2.5),
     ]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
     assert len(results) > 0
     for vf in results:
         assert vf.num_frames > 0
@@ -38,14 +50,14 @@ def test_extract_segment_formants_returns_results():
 
 def test_extract_segment_formants_empty_segments():
     sound = _make_sound()
-    results = extract_segment_formants(sound, [])
+    results = extract_segment_formants(sound, [], _dense_voiced_times())
     assert results == []
 
 
 def test_extract_segment_formants_preserves_segment_text():
     sound = _make_sound()
     segments = [TranscriptSegment(text="test", start=0.5, end=1.5)]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
     assert len(results) == 1
     assert results[0].segment.text == "test"
     assert results[0].segment.start == 0.5
@@ -56,7 +68,9 @@ def test_extract_segment_formants_out_of_bounds():
     """Segments outside audio range should be skipped (no frames)."""
     sound = _make_sound(duration=2.0)
     segments = [TranscriptSegment(text="beyond", start=10.0, end=11.0)]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(
+        sound, segments, _dense_voiced_times(duration=2.0)
+    )
     # Formant extraction beyond audio bounds yields NaN -> no frames -> skipped
     assert len(results) == 0
 
@@ -68,7 +82,7 @@ def test_extract_segment_formants_multiple_words():
         TranscriptSegment(text="b", start=0.6, end=1.0),
         TranscriptSegment(text="c", start=1.1, end=1.5),
     ]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
     assert len(results) >= 1  # At least some words should have formant data
     texts = [vf.segment.text for vf in results]
     # The in-range segments should all produce results
@@ -79,7 +93,7 @@ def test_extract_segment_formants_multiple_words():
 def test_formant_values_are_positive():
     sound = _make_sound()
     segments = [TranscriptSegment(text="word", start=0.5, end=1.5)]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
     assert len(results) == 1
     vf = results[0]
     # At least F1 and F2 should be positive for a harmonic sound
@@ -94,8 +108,11 @@ def test_extract_segment_formants_skips_zero_or_negative_duration_segments():
         TranscriptSegment(text="backwards", start=1.0, end=0.8),
     ]
 
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
 
+    # Zero/negative duration segments fall through the seg.end <= seg.start
+    # guard before any sample loop runs, so they are dropped entirely (not
+    # placeholders — those are reserved for "we tried and found nothing").
     assert results == []
 
 
@@ -120,7 +137,12 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
 
     segments = [TranscriptSegment(text="word", start=0.1, end=0.2)]
 
-    results = extract_segment_formants(_FakeSound(), segments, time_step=0.2)
+    results = extract_segment_formants(
+        _FakeSound(),
+        segments,
+        np.array([0.1, 0.15, 0.2]),
+        time_step=0.2,
+    )
 
     assert len(results) == 1
     assert results[0].f1_median == 500.0
@@ -128,9 +150,11 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
     assert results[0].f3_median is None
 
 
-def test_extract_segment_formants_disables_corridor_without_voiced_times(
+def test_extract_segment_formants_disables_ceiling_optimization(
     monkeypatch: pytest.MonkeyPatch,
 ):
+    """Per-segment extraction reuses the corridor result rather than
+    re-optimizing per word, which would be both expensive and noisy."""
     calls: list[dict[str, object]] = []
 
     class _FakeFormant:
@@ -149,7 +173,7 @@ def test_extract_segment_formants_disables_corridor_without_voiced_times(
 
     sound = _make_sound()
     segments = [TranscriptSegment(text="word", start=0.5, end=1.5)]
-    results = extract_segment_formants(sound, segments)
+    results = extract_segment_formants(sound, segments, _dense_voiced_times())
 
     assert len(results) == 1
     assert calls[0]["optimize_ceiling"] is False
@@ -174,9 +198,9 @@ def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
     results = extract_segment_formants(
         _FakeSound(),
         segments,
+        voiced_times,
         formant_obj=_FakeFormant(),
         time_step=0.05,
-        voiced_times=voiced_times,
     )
 
     assert len(results) == 1
@@ -200,9 +224,44 @@ def test_extract_segment_formants_skips_fully_unvoiced_segments() -> None:
     results = extract_segment_formants(
         _FakeSound(),
         segments,
+        np.array([0.6, 0.7]),
         formant_obj=_FakeFormant(),
         time_step=0.05,
-        voiced_times=np.array([0.6, 0.7]),
     )
 
     assert results == []
+
+
+def test_extract_segment_formants_raises_on_none_voiced_times() -> None:
+    """Rehydration landmine guard from issue #83.
+
+    AnalysisResult.voiced_times is intentionally not serialized, so a
+    rehydrated result has voiced_times=None. Forwarding that None to
+    extract_segment_formants used to silently disable gating and
+    reintroduce the bug PR #82 fixed. The raise here is the loud
+    failure that catches any future caller making that mistake.
+    """
+    with pytest.raises(TypeError, match="voiced_times is required"):
+        extract_segment_formants(
+            _make_sound(),
+            [TranscriptSegment(text="word", start=0.1, end=0.2)],
+            None,  # type: ignore[arg-type]
+        )
+
+
+def test_extract_segment_formants_rejects_2d_voiced_times() -> None:
+    with pytest.raises(ValueError, match="must be 1-D"):
+        extract_segment_formants(
+            _make_sound(),
+            [TranscriptSegment(text="word", start=0.1, end=0.2)],
+            np.array([[0.1, 0.2], [0.3, 0.4]]),
+        )
+
+
+def test_extract_segment_formants_rejects_unsorted_voiced_times() -> None:
+    with pytest.raises(ValueError, match="sorted ascending"):
+        extract_segment_formants(
+            _make_sound(),
+            [TranscriptSegment(text="word", start=0.1, end=0.2)],
+            np.array([0.3, 0.1, 0.2]),
+        )

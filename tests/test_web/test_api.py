@@ -522,8 +522,9 @@ def test_upload_happy_path_returns_completed_result(client):
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    # voiced_times moved from kwarg to required third positional in #83.
     assert np.array_equal(
-        segment_formants_mock.call_args.kwargs["voiced_times"],
+        segment_formants_mock.call_args.args[2],
         np.array([0.1, 0.2, 0.3]),
     )
 

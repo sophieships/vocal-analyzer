@@ -76,9 +76,9 @@ def transcribe(
     vowel_formants = extract_segment_formants(
         sound,
         transcript.segments,
+        voiced_info.voiced_times,
         max_formant=max_formant,
         pitch_median_hz=pitch_result.median,
-        voiced_times=voiced_info.voiced_times,
     )
     result = TranscriptResult(
         full_text=transcript.full_text,
