@@ -17,10 +17,12 @@ def _is_near_voiced_time(
         return False
 
     insertion_index = int(np.searchsorted(voiced_times, time_s))
-    if insertion_index < len(voiced_times):
-        if abs(float(voiced_times[insertion_index]) - time_s) <= tolerance_s:
-            return True
-    if insertion_index > 0:
-        if abs(time_s - float(voiced_times[insertion_index - 1])) <= tolerance_s:
-            return True
-    return False
+    if (
+        insertion_index < len(voiced_times)
+        and abs(float(voiced_times[insertion_index]) - time_s) <= tolerance_s
+    ):
+        return True
+    return (
+        insertion_index > 0
+        and abs(time_s - float(voiced_times[insertion_index - 1])) <= tolerance_s
+    )

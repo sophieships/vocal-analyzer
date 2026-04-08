@@ -37,6 +37,45 @@ def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
     assert result.formant_ceiling_hz == 5500.0
 
 
+def test_formants_ignore_silent_gap_when_aggregating_voiced_frames() -> None:
+    sr = 16_000
+    freq = 180.0
+
+    def _voiced(duration: float) -> np.ndarray:
+        t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+        return 0.3 * np.sin(2 * np.pi * freq * t)
+
+    voiced_only = parselmouth.Sound(
+        np.concatenate((_voiced(1.0), _voiced(1.0))),
+        sampling_frequency=sr,
+    )
+    voiced_with_gap = parselmouth.Sound(
+        np.concatenate((_voiced(1.0), np.zeros(sr), _voiced(1.0))),
+        sampling_frequency=sr,
+    )
+
+    voiced_only_pitch, voiced_only_info = extract_pitch(voiced_only, adaptive=False)
+    gap_pitch, gap_info = extract_pitch(voiced_with_gap, adaptive=False)
+
+    voiced_only_formants = extract_formants(
+        voiced_only,
+        voiced_info=voiced_only_info,
+        optimize_ceiling=False,
+    ).whole_recording
+    gap_formants = extract_formants(
+        voiced_with_gap,
+        voiced_info=gap_info,
+        optimize_ceiling=False,
+    ).whole_recording
+
+    assert voiced_only_formants is not None
+    assert gap_formants is not None
+    assert gap_pitch.percentage_voiced < voiced_only_pitch.percentage_voiced
+    assert gap_formants.f1_median == pytest.approx(voiced_only_formants.f1_median, abs=0.1)
+    assert gap_formants.f2_median == pytest.approx(voiced_only_formants.f2_median, abs=0.1)
+    assert gap_formants.f3_median == pytest.approx(voiced_only_formants.f3_median, abs=2.0)
+
+
 def test_formants_whole_mode_only_returns_whole_recording(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="whole")

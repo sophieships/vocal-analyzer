@@ -119,15 +119,20 @@ class _FakeAnalysisResult:
 
 
 class _FakeTimeline:
-    def __init__(self, duration: float = 1.5) -> None:
+    def __init__(
+        self,
+        duration: float = 1.5,
+        formant_tracks: list[list[float | None]] | None = None,
+    ) -> None:
         self.duration = duration
         self.word_segments = []
+        self.formant_tracks = formant_tracks or [[0.1, 620.0, 1820.0, 3010.0]]
 
     def to_dict(self) -> dict:
         return {
             "duration": self.duration,
             "pitch_contour": [[0.1, 205.0]],
-            "formant_tracks": [[0.1, 620.0, 1820.0, 3010.0]],
+            "formant_tracks": self.formant_tracks,
             "intensity_contour": [[0.1, 70.0]],
             "waveform_samples": [0.1, 0.3, 0.2],
             "waveform_sample_rate": 100.0,
@@ -562,6 +567,29 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
     assert isinstance(payload["vowel_bars_svg"], str)
     assert payload["vowel_bars_svg"].startswith("<svg")
     assert payload["vowel_bars_svg"].count("<rect") == 2
+
+
+def test_upload_preserves_null_gated_timeline_formant_spans(client):
+    timeline = _FakeTimeline(
+        formant_tracks=[
+            [0.1, 620.0, 1820.0, 3010.0],
+            [0.2, None, None, None],
+            [0.3, 640.0, 1840.0, 3030.0],
+        ]
+    )
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline)
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert payload["timeline"]["formant_tracks"][1] == [0.2, None, None, None]
 
 
 def test_upload_marks_whisper_unavailable_without_failing_job(client):
