@@ -13,6 +13,7 @@ const COLORS = {
 };
 
 const BG_DARK = '#0F1117';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Compute position 0-1 across the full range. */
 function rangePosition(value, range) {
@@ -22,42 +23,75 @@ function rangePosition(value, range) {
   return Math.max(0, Math.min(1, (value - low) / (high - low)));
 }
 
-/** Render a spectrum bar SVG. */
-function renderSpectrumBar(label, value, unit, range) {
+/** Build a spectrum bar as a DOM node.
+ *
+ * Pre-#52 this returned an HTML string interpolated via template
+ * literals and was concatenated with `bars.join('')` then assigned via
+ * innerHTML. Today's labels come from constants in
+ * PRIMARY_METRIC_TARGETS and are safe, but a future caller passing a
+ * server-derived label or unit would have been an XSS vector. Building
+ * the DOM nodes directly removes that future risk and makes the SVG
+ * structure easier to read than escaped string templates.
+ */
+function buildSpectrumBar(label, value, unit, range) {
   const w = 320, h = 24;
   const fullLow = range.masculine.low;
   const fullHigh = range.feminine.high;
   const fullSpan = fullHigh - fullLow;
-  if (fullSpan === 0) return '';
+  if (fullSpan === 0) return null;
+
+  const row = document.createElement('div');
+  row.className = 'spectrum-row';
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'spectrum-label';
+  labelEl.textContent = label;
+  row.appendChild(labelEl);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'spectrum-bar-wrap';
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.style.maxWidth = `${w}px`;
 
   const zones = [
     { zone: range.masculine, color: COLORS.masculine },
     { zone: range.androgynous, color: COLORS.androgynous },
     { zone: range.feminine, color: COLORS.feminine },
   ];
-
-  let rects = '';
   for (const { zone, color } of zones) {
     const x1 = (zone.low - fullLow) / fullSpan * w;
     const x2 = (zone.high - fullLow) / fullSpan * w;
-    rects += `<rect x="${x1}" y="${h/2-4}" width="${x2-x1}" height="8" rx="4" fill="${color}" opacity="0.7"/>`;
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', String(x1));
+    rect.setAttribute('y', String(h / 2 - 4));
+    rect.setAttribute('width', String(x2 - x1));
+    rect.setAttribute('height', '8');
+    rect.setAttribute('rx', '4');
+    rect.setAttribute('fill', color);
+    rect.setAttribute('opacity', '0.7');
+    svg.appendChild(rect);
   }
 
   const pos = rangePosition(value, range);
   const mx = Math.max(6, Math.min(w - 6, pos * w));
   const ds = 6;
-  const diamond = `<polygon points="${mx},${h/2-ds} ${mx+ds},${h/2} ${mx},${h/2+ds} ${mx-ds},${h/2}"
-    fill="white" stroke="${BG_DARK}" stroke-width="1"/>`;
+  const diamond = document.createElementNS(SVG_NS, 'polygon');
+  diamond.setAttribute(
+    'points',
+    `${mx},${h / 2 - ds} ${mx + ds},${h / 2} ${mx},${h / 2 + ds} ${mx - ds},${h / 2}`,
+  );
+  diamond.setAttribute('fill', 'white');
+  diamond.setAttribute('stroke', BG_DARK);
+  diamond.setAttribute('stroke-width', '1');
+  svg.appendChild(diamond);
 
-  return `
-    <div class="spectrum-row">
-      <span class="spectrum-label">${label}</span>
-      <div class="spectrum-bar-wrap">
-        <svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px" preserveAspectRatio="xMidYMid meet">
-          ${rects}${diamond}
-        </svg>
-      </div>
-    </div>`;
+  wrap.appendChild(svg);
+  row.appendChild(wrap);
+  return row;
 }
 
 let _tileTooltipCounter = 0;
@@ -122,11 +156,13 @@ function renderTileGrid(container, metrics) {
 /** Inject server-rendered SVG into a container as a parsed DOM subtree.
  *
  * The SVG strings come from the shared
- * ``vocal_analyzer.visualizations.vowel_charts`` module on the Python side,
- * so they are pixel-identical to the standalone HTML report. Using
- * ``DOMParser`` instead of innerHTML keeps any future server-side change
- * scoped to actual SVG nodes — script tags wouldn't execute either way for
- * an SVG mime type, but the parser path is the safer pattern.
+ * ``vocal_analyzer.visualizations.vowel_charts`` module on the Python
+ * side. Parsing them through DOMParser instead of assigning to
+ * innerHTML keeps any future server-side change scoped to actual SVG
+ * nodes — script tags wouldn't execute for an SVG mime type even via
+ * innerHTML, but the parser path is the safer pattern and surfaces
+ * malformed payloads as a real <parsererror> we can detect, instead of
+ * silently rendering nothing.
  */
 function injectSvg(host, svgString) {
   if (!host) return;
@@ -303,7 +339,7 @@ function buildSummary(result) {
     }
   }
 
-  const bars = [];
+  const barNodes = [];
 
   for (const target of PRIMARY_METRIC_TARGETS) {
     const metric = metricsByKey[target.metricKey];
@@ -311,10 +347,15 @@ function buildSummary(result) {
     if (!metric || !range) continue;
     const value = metric.value;
     if (value === null || value === undefined) continue;
-    bars.push(renderSpectrumBar(target.cardLabel, value, metric.unit || 'Hz', range));
+    const bar = buildSpectrumBar(target.cardLabel, value, metric.unit || 'Hz', range);
+    if (bar) barNodes.push(bar);
   }
 
-  document.getElementById('spectrum-bars').innerHTML = bars.join('');
+  // replaceChildren accepts a varargs list of Nodes; this fully clears
+  // the previous render and reattaches the new bar elements without
+  // touching innerHTML. Pre-#52 this was `innerHTML = bars.join('')`
+  // with each bar built via template literal interpolation.
+  document.getElementById('spectrum-bars').replaceChildren(...barNodes);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
   renderVowelCharts(result);
   renderDetailList(document.getElementById('detail-measurements'), metrics);

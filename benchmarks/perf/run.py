@@ -4,17 +4,19 @@ Usage::
 
     uv run python -m benchmarks.perf.run
     uv run python -m benchmarks.perf.run --runs 10
-    uv run python -m benchmarks.perf.run --fixture /alt/path.wav
+    uv run python -m benchmarks.perf.run --fixture /alt/path.mp3
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import parselmouth
 
+from benchmarks._staging import cleanup_staging_dir, prepare_staging_dir, staging_run_dir
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
@@ -24,10 +26,10 @@ from benchmarks.perf.measure import (
     measure_scaling,
 )
 from benchmarks.perf.paths import (
-    DEFAULT_FIXTURE,
     PERF_HISTORY_FILE,
     PERF_RUNS_DIR,
     ensure_perf_layout,
+    resolve_default_fixture,
 )
 from benchmarks.reporting import (
     environment_metadata,
@@ -262,15 +264,26 @@ def _write_artifacts(
     summary_md: str,
     history_record: dict[str, object],
 ) -> None:
+    """Publish a fully staged run directory atomically.
+
+    Individual files are written into a hidden staging directory first. The
+    final rename makes the published `run_dir` appear atomically, but the files
+    inside staging are not individually transactional if the process is killed
+    before the rename completes.
+    """
+    staging_dir = staging_run_dir(run_dir)
     try:
-        run_dir.mkdir(parents=True, exist_ok=True)
-        write_json(run_dir / "results.json", results_payload)
-        (run_dir / "summary.md").write_text(summary_md)
+        prepare_staging_dir(staging_dir)
+        write_json(staging_dir / "results.json", results_payload)
+        (staging_dir / "summary.md").write_text(summary_md)
         _append_history(history_record)
+        os.rename(staging_dir, run_dir)
     except OSError as exc:
         raise ValueError(
             f"Failed to write benchmark artifacts under {run_dir}: {exc}"
         ) from exc
+    finally:
+        cleanup_staging_dir(staging_dir)
 
 
 # ---- main --------------------------------------------------------------------
@@ -281,7 +294,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--fixture",
         type=Path,
-        default=DEFAULT_FIXTURE,
+        default=None,
         help="Path to the audio fixture file.",
     )
     parser.add_argument(
@@ -301,12 +314,12 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = _parse_args()
-    fixture_path: Path = args.fixture
+    fixture_path: Path = args.fixture or resolve_default_fixture()
 
     if not fixture_path.exists():
         raise SystemExit(
             f"Fixture not found: {fixture_path}\n"
-            "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.wav"
+            "Run: uv run python -m benchmarks.perf.setup --source /path/to/recording.<format>"
         )
 
     if args.runs < 1:

@@ -489,6 +489,183 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     assert provenance["downloaded_at"]
 
 
+def test_hf_rows_aborts_repeated_pages_without_progress(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = SuiteManifest(
+        name="public_seed",
+        version="v1",
+        archives=_hf_manifest().archives,
+        entries=(
+            CorpusEntry(
+                entry_id="entry-2",
+                dataset="thorsten_voice",
+                archive_key="thorsten",
+                source_name="missing-row.wav",
+                speaker_id="thorsten",
+                language="de",
+                bucket="regression_baseline",
+                expected_stressor="none",
+            ),
+        ),
+    )
+    spec = manifest.archive("thorsten")
+    calls = {"count": 0}
+
+    def fake_fetch_json(_url: str) -> object:
+        calls["count"] += 1
+        return {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": "https://audio.test/sample.wav"}],
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"received repeated page marker .* twice in a row",
+    ):
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries), batch_size=1)
+
+    assert calls["count"] == 2
+
+
+def test_hf_rows_aborts_three_cycle_pages_without_meaningful_progress(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = SuiteManifest(
+        name="public_seed",
+        version="v1",
+        archives=_hf_manifest().archives,
+        entries=(
+            CorpusEntry(
+                entry_id="entry-2",
+                dataset="thorsten_voice",
+                archive_key="thorsten",
+                source_name="missing-row.wav",
+                speaker_id="thorsten",
+                language="de",
+                bucket="regression_baseline",
+                expected_stressor="none",
+            ),
+        ),
+    )
+    spec = manifest.archive("thorsten")
+    page_markers = ["sample-row-a", "sample-row-b", "sample-row-a", "sample-row-b", "sample-row-a"]
+    calls = {"count": 0}
+
+    def fake_fetch_json(_url: str) -> object:
+        row_id = page_markers[calls["count"]]
+        calls["count"] += 1
+        return {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": row_id,
+                        "audio": [{"src": f"https://audio.test/{row_id}.wav"}],
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"page markers repeated without meaningful progress 3 times",
+    ):
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries), batch_size=1)
+
+    assert calls["count"] == 5
+
+
+def test_hf_rows_download_succeeds_when_provenance_sidecar_write_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    manifest = _hf_manifest()
+    spec = manifest.archive("thorsten")
+    entry = manifest.entries[0]
+    audio_bytes = b"RIFF....WAVE"
+
+    def fake_fetch_json(_url: str) -> object:
+        return {
+            "rows": [
+                {
+                    "row_idx": 7,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": "https://audio.test/sample.wav"}],
+                    },
+                }
+            ]
+        }
+
+    def fake_urlopen(_request: object) -> _AudioResponse:
+        return _AudioResponse(audio_bytes, url="https://cdn.test/cached/sample.wav")
+
+    def fail_write_json_atomic(path: Path, payload: dict[str, object]) -> None:
+        assert path.name == "entry-1.wav.provenance.json"
+        assert payload["row_id"] == "sample-row"
+        raise OSError("disk full")
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(download, "_write_json_atomic", fail_write_json_atomic)
+
+    with caplog.at_level(logging.WARNING):
+        resolved = download._copy_hf_rows_entries(spec, manifest, [entry])
+
+    raw_path = (
+        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    )
+    provenance_path = raw_path.with_suffix(".wav.provenance.json")
+
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert raw_path.read_bytes() == audio_bytes
+    assert provenance_path.exists() is False
+    assert "Failed to write Hugging Face provenance sidecar" in caplog.text
+    assert str(provenance_path) in caplog.text
+    assert "disk full" in caplog.text
+
+
+def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "provenance.json"
+    original_error = OSError("permission denied")
+
+    def fake_replace(self: Path, target: Path) -> None:
+        assert self.parent == tmp_path
+        assert target == path
+        raise original_error
+
+    monkeypatch.setattr(type(path), "replace", fake_replace)
+
+    with pytest.raises(OSError) as exc_info:
+        download._write_json_atomic(path, {"source_type": "huggingface_rows"})
+
+    assert exc_info.value is original_error
+    assert exc_info.value.__cause__ is None
+    assert path.exists() is False
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
 def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         download,

@@ -7,7 +7,15 @@ from dataclasses import dataclass
 
 @dataclass
 class TranscriptSegment:
-    """A single word or segment from the transcript with timing info."""
+    """A single word or segment from the transcript with timing info.
+
+    This is the engine-level Whisper output. It is expected to grow
+    over time as more Whisper metadata becomes useful (no_speech_prob,
+    language detection, per-word confidence, etc.). The render-safe
+    counterpart used by the Canvas timeline lives in
+    ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
+    stays narrower so the frontend payload shape is stable.
+    """
 
     text: str
     start: float  # seconds

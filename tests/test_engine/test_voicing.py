@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine.voicing import is_near_voiced_time
+from vocal_analyzer.engine.voicing import is_near_voiced_time, validate_voiced_times
 
 
 def test_is_near_voiced_time_matches_exact_timestamp() -> None:
@@ -58,3 +58,52 @@ def test_is_near_voiced_time_raises_on_none_voiced_times() -> None:
     # skip the call entirely.
     with pytest.raises(TypeError, match="voiced_times"):
         is_near_voiced_time(0.2, None)
+
+
+def test_validate_voiced_times_accepts_empty_sorted_1d() -> None:
+    """Empty sorted 1-D arrays are valid — they mean "no voiced frames"."""
+    validate_voiced_times(np.array([], dtype=float))
+    validate_voiced_times(np.array([0.1, 0.2, 0.3]))
+
+
+def test_validate_voiced_times_rejects_none() -> None:
+    with pytest.raises(TypeError, match="voiced_times is required"):
+        validate_voiced_times(None)
+
+
+def test_validate_voiced_times_rejects_2d() -> None:
+    with pytest.raises(ValueError, match="must be 1-D"):
+        validate_voiced_times(np.array([[0.1, 0.2], [0.3, 0.4]]))
+
+
+def test_validate_voiced_times_rejects_unsorted() -> None:
+    with pytest.raises(ValueError, match="sorted ascending"):
+        validate_voiced_times(np.array([0.3, 0.1, 0.2]))
+
+
+def test_validate_voiced_times_accepts_repeated_timestamps() -> None:
+    """Equal-adjacent timestamps are valid (e.g. quantized output);
+    only strict descents are rejected."""
+    validate_voiced_times(np.array([0.1, 0.1, 0.2, 0.2, 0.3]))
+
+
+def test_validate_voiced_times_rejects_nan() -> None:
+    # NaN in voiced_times would corrupt np.searchsorted in is_near_voiced_time
+    # (NaN compares as not-less-not-greater to any value), silently producing
+    # wrong gating decisions. Reject at the boundary.
+    with pytest.raises(ValueError, match="finite"):
+        validate_voiced_times(np.array([0.1, float("nan"), 0.3]))
+
+
+def test_validate_voiced_times_rejects_inf() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        validate_voiced_times(np.array([0.1, 0.2, float("inf")]))
+
+
+def test_validate_voiced_times_accepts_empty_array_without_finiteness_check() -> None:
+    """Empty arrays must not trip the finiteness check (np.isfinite on empty is trivially true).
+
+    The finiteness guard is length-gated (`len(voiced_times) > 0`) so that an
+    empty sidecar representing "no voiced frames" stays valid.
+    """
+    validate_voiced_times(np.array([], dtype=float))
