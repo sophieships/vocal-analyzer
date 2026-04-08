@@ -740,6 +740,11 @@ class AnalysisResult:
     voice_quality: VoiceQualityResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     spectral_tilt: float | None = None
+    # In-process sidecar used to gate downstream per-word / timeline formant
+    # extraction to voiced frames. Intentionally NOT serialized by to_dict
+    # (would balloon stored JSON) and always None after from_dict. Only
+    # valid on the live analyzer output; do not depend on it surviving a
+    # round trip through storage.
     voiced_times: np.ndarray | None = field(default=None, repr=False, compare=False)
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).isoformat()

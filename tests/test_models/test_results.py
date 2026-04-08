@@ -97,6 +97,11 @@ def test_round_trip_serialization():
     assert restored.measurement_warnings == original.measurement_warnings
     assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
+    # voiced_times is a deliberate in-process sidecar: to_dict omits it
+    # and from_dict never rehydrates it. Locked in here so a future
+    # refactor that starts serializing it (or silently drops the round-
+    # trip assertion) trips this test.
+    assert "voiced_times" not in data
     assert restored.voiced_times is None
 
 
