@@ -33,6 +33,9 @@ htmlcov/
 # uv
 .python-version
 
+# Scratch
+tmp/
+
 # Audio test files (keep repo clean)
 *.wav
 *.mp3
