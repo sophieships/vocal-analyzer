@@ -285,59 +285,72 @@ def _run_analysis(
         # Try transcription if whisper is available
         transcript_data = None
         transcript_status = None
-        try:
-            if not _update_job(
+        # Rehydration landmine guard (issue #83): result.voiced_times is the
+        # live sidecar from the just-completed analysis. It is intentionally
+        # not serialized (see models/results.py), so any future caller that
+        # rehydrates an AnalysisResult and reaches this path would get None.
+        # During live analysis this should *never* be None — if it is, the
+        # analyzer has a bug, and we want to fail loudly with a distinct
+        # status rather than letting it look like a generic Whisper error.
+        if result.voiced_times is None:
+            logger.error(
+                "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
+                "sidecar is missing on a live analysis result. This indicates a bug "
+                "in the analyzer pipeline — voiced_times should always be populated "
+                "by extract_pitch during fresh analysis.",
                 job_id,
-                status="transcribing",
-                progress="Transcribing with Whisper...",
-            ):
-                return
-            from vocal_analyzer.engine.transcription import (
-                WhisperNotAvailableError,
-                transcribe_audio,
             )
-            from vocal_analyzer.engine.vowel_formants import extract_segment_formants
-            from vocal_analyzer.models.timeline import WordSegment
-
-            transcript = transcribe_audio(audio_path)
-            # result.voiced_times is the live sidecar from the just-completed
-            # analysis. It is intentionally not serialized — see
-            # models/results.py — so any future caller that rehydrates an
-            # AnalysisResult and reaches this line will get None and
-            # extract_segment_formants will raise loudly. That is the
-            # rehydration landmine guard from issue #83.
-            if result.voiced_times is None:
-                raise RuntimeError(
-                    "AnalysisResult.voiced_times sidecar is missing; "
-                    "cannot extract per-word formants without voicing data."
-                )
-            vowel_formants = extract_segment_formants(
-                sound,
-                transcript.segments,
-                result.voiced_times,
-                max_formant=selected_formant_ceiling,
-                pitch_median_hz=pitch_median,
-            )
-            transcript.vowel_formants = vowel_formants
-            transcript_data = transcript.to_dict()
-
-            # Populate timeline word segments from transcript
-            timeline.word_segments = [
-                WordSegment(text=seg.text, start=seg.start, end=seg.end)
-                for seg in transcript.segments
-            ]
-        except WhisperNotAvailableError:
-            logger.info("Skipping transcription because Whisper is unavailable.")
-            transcript_status = {
-                "state": "unavailable",
-                "message": "Transcription unavailable for this recording.",
-            }
-        except Exception:
-            logger.exception("Transcription failed during web analysis for job %s.", job_id)
             transcript_status = {
                 "state": "error",
-                "message": "Transcription failed, so these results do not include transcript data.",
+                "message": (
+                    "Internal error: analysis state is incomplete (voiced_times "
+                    "sidecar missing). Please retry the analysis; if the problem "
+                    "persists, re-record the audio."
+                ),
             }
+        else:
+            try:
+                if not _update_job(
+                    job_id,
+                    status="transcribing",
+                    progress="Transcribing with Whisper...",
+                ):
+                    return
+                from vocal_analyzer.engine.transcription import (
+                    WhisperNotAvailableError,
+                    transcribe_audio,
+                )
+                from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+                from vocal_analyzer.models.timeline import WordSegment
+
+                transcript = transcribe_audio(audio_path)
+                vowel_formants = extract_segment_formants(
+                    sound,
+                    transcript.segments,
+                    result.voiced_times,
+                    max_formant=selected_formant_ceiling,
+                    pitch_median_hz=pitch_median,
+                )
+                transcript.vowel_formants = vowel_formants
+                transcript_data = transcript.to_dict()
+
+                # Populate timeline word segments from transcript
+                timeline.word_segments = [
+                    WordSegment(text=seg.text, start=seg.start, end=seg.end)
+                    for seg in transcript.segments
+                ]
+            except WhisperNotAvailableError:
+                logger.info("Skipping transcription because Whisper is unavailable.")
+                transcript_status = {
+                    "state": "unavailable",
+                    "message": "Transcription unavailable for this recording.",
+                }
+            except Exception:
+                logger.exception("Transcription failed during web analysis for job %s.", job_id)
+                transcript_status = {
+                    "state": "error",
+                    "message": "Transcription failed, so these results do not include transcript data.",
+                }
 
         # Build the canonical metric displays + a data-only summary paragraph.
         metric_displays = build_metric_displays(result)

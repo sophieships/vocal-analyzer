@@ -645,6 +645,67 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
     assert payload["timeline"]["word_segments"] == []
 
 
+def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog):
+    """Missing voiced_times sidecar must surface a distinct error, not a generic Whisper failure.
+
+    The rehydration landmine (issue #83) should NEVER happen during live
+    analysis — it is a forward-looking guard against a future caller that
+    rehydrates an AnalysisResult from disk and reaches the transcription
+    path. If it does fire, it must be distinguishable from a Whisper crash
+    so the operator can diagnose the analyzer bug rather than chasing a
+    red herring in the transcription pipeline. See PR #85 review, Critical #1.
+    """
+    broken_result = _FakeAnalysisResult()
+    broken_result._result.voiced_times = None  # simulate rehydrated result
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=broken_result,
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        # Transcription path must NOT be entered at all — the guard fires first.
+        transcribe_mock = stack.enter_context(
+            patch("vocal_analyzer.engine.transcription.transcribe_audio")
+        )
+        with caplog.at_level("ERROR"):
+            resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"] == {
+        "state": "error",
+        "message": (
+            "Internal error: analysis state is incomplete (voiced_times "
+            "sidecar missing). Please retry the analysis; if the problem "
+            "persists, re-record the audio."
+        ),
+    }
+    # The guard must fire BEFORE transcribe_audio is called — otherwise the
+    # failure would look like a Whisper crash.
+    transcribe_mock.assert_not_called()
+    # The distinct log message must be present so operators can grep for it.
+    assert any(
+        "Rehydration landmine hit" in record.message for record in caplog.records
+    ), "expected distinct 'Rehydration landmine hit' error log"
+
+
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
