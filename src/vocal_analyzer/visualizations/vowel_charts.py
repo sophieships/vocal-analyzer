@@ -141,7 +141,8 @@ def render_vowel_space_svg(
         )
 
     return (
-        f'<svg viewBox="0 0 {size} {size}" width="100%" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {size} {size}" width="100%" '
         f'style="max-width:{size}px" '
         f'aria-label="Vowel space scatter chart">\n'
         + "\n".join(grid) + "\n"
@@ -228,7 +229,8 @@ def render_vowel_bars_svg(
         )
 
     return (
-        f'<svg viewBox="0 0 {width} {height}" width="100%" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'viewBox="0 0 {width} {height}" width="100%" '
         f'style="max-width:{width}px" '
         f'aria-label="Per-vowel F2 bar chart">\n'
         + "\n".join(y_ticks) + "\n"

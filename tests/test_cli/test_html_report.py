@@ -175,8 +175,14 @@ def test_html_has_inline_css_no_external_links():
 
 def test_html_contains_no_external_urls():
     html = _render()
-    assert "https://" not in html
-    assert "http://" not in html
+    # The SVG namespace URI is not a network reference — browsers never
+    # fetch it, it just identifies the SVG element namespace. Strip the
+    # known SVG namespace declarations before checking, so the report can
+    # still include the inline vowel-chart SVGs without tripping the
+    # offline-only assertion.
+    sanitized = html.replace('xmlns="http://www.w3.org/2000/svg"', "")
+    assert "https://" not in sanitized
+    assert "http://" not in sanitized
 
 
 # ── Content tests ───────────────────────────────────────────────────────
