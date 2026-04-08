@@ -7,7 +7,24 @@ from dataclasses import dataclass, field
 
 @dataclass
 class WordSegment:
-    """A transcribed word with timing info for timeline display."""
+    """A transcribed word with timing info for timeline display.
+
+    This class intentionally duplicates the field shape of
+    ``vocal_analyzer.models.transcription.TranscriptSegment``. They look
+    alike today but mean different things and are expected to drift:
+
+    * ``TranscriptSegment`` is the engine-level Whisper output. It will
+      grow language-model fields over time (no_speech_prob, language
+      hint, optional confidence) that timeline rendering does not need.
+    * ``WordSegment`` is the render-safe subset that the Canvas
+      timeline serializes into the dashboard payload. It will stay
+      narrow (text + timing) so the frontend can rely on a stable
+      shape regardless of what Whisper grows on the engine side.
+
+    Collapsing them now would either force unwanted Whisper metadata
+    into the timeline payload or force premature abstraction. The
+    duplication is the contract.
+    """
 
     text: str
     start: float

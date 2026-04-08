@@ -26,8 +26,13 @@ def extract_timeline(
 ) -> TimelineData:
     """Extract time-series contour data from a Sound for visualization.
 
-    Returns pitch contour, formant tracks, intensity contour, and a
-    downsampled waveform envelope — everything the Canvas timeline needs.
+    Returns a ``TimelineData`` containing pitch contour, formant tracks,
+    intensity contour, and a peak-envelope downsampled waveform.
+
+    This function does NOT populate ``TimelineData.word_segments`` —
+    that field is filled in by callers that also run transcription
+    (currently ``web/api.py``). When ``extract_timeline`` is called
+    standalone, ``word_segments`` defaults to an empty list.
     """
     duration = sound.get_total_duration()
 
@@ -134,12 +139,12 @@ def _extract_waveform(
     if n <= TARGET_WAVEFORM_POINTS:
         return [round(float(s), 6) for s in samples], sr
 
-    # Downsample by taking the max absolute value in each bin (envelope)
+    # Downsample to a peak envelope: split into TARGET_WAVEFORM_POINTS
+    # bins and take the max absolute value in each bin. This preserves
+    # transient energy that mean-downsampling would average away.
     bin_size = n // TARGET_WAVEFORM_POINTS
     n_bins = n // bin_size
     trimmed = samples[: n_bins * bin_size].reshape(n_bins, bin_size)
-
-    # Compute a peak envelope by taking the max absolute value in each bin.
     peaks = np.max(np.abs(trimmed), axis=1)
     effective_sr = sr / bin_size
 
