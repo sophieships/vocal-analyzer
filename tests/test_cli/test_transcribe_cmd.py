@@ -3,6 +3,7 @@
 import math
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
@@ -43,7 +44,11 @@ def test_transcribe_json_output(tmp_path):
     )
 
     mock_sound = MagicMock()
-    voiced_info = MagicMock(voiced_times=[0.1, 0.2, 0.3])
+    # Mirror production: extract_pitch returns a VoicedInfo whose
+    # voiced_times is an ndarray, not a list. Using a list here used
+    # to silently pass because np.searchsorted accepts list-likes,
+    # but it hid the real type contract.
+    voiced_info = MagicMock(voiced_times=np.array([0.1, 0.2, 0.3]))
 
     with (
         patch(
@@ -80,7 +85,10 @@ def test_transcribe_json_output(tmp_path):
     assert result.exit_code == 0
     assert "hello" in result.output
     assert "base" in result.output
-    assert segment_formants_mock.call_args.kwargs["voiced_times"] == [0.1, 0.2, 0.3]
+    assert np.array_equal(
+        segment_formants_mock.call_args.kwargs["voiced_times"],
+        np.array([0.1, 0.2, 0.3]),
+    )
 
 
 def test_transcribe_invalid_model(tmp_path):
