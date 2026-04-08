@@ -492,7 +492,6 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
 def test_hf_rows_aborts_repeated_pages_without_progress(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     manifest = SuiteManifest(
         name="public_seed",
@@ -531,15 +530,65 @@ def test_hf_rows_aborts_repeated_pages_without_progress(
     monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
 
-    with (
-        caplog.at_level(logging.WARNING),
-        pytest.raises(FileNotFoundError, match=r"Could not find missing-row\.wav"),
+    with pytest.raises(
+        RuntimeError,
+        match=r"received repeated page marker .* twice in a row",
     ):
         download._copy_hf_rows_entries(spec, manifest, list(manifest.entries), batch_size=1)
 
     assert calls["count"] == 2
-    assert "Aborting Hugging Face rows pagination" in caplog.text
-    assert "thorsten" in caplog.text
+
+
+def test_hf_rows_aborts_three_cycle_pages_without_meaningful_progress(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = SuiteManifest(
+        name="public_seed",
+        version="v1",
+        archives=_hf_manifest().archives,
+        entries=(
+            CorpusEntry(
+                entry_id="entry-2",
+                dataset="thorsten_voice",
+                archive_key="thorsten",
+                source_name="missing-row.wav",
+                speaker_id="thorsten",
+                language="de",
+                bucket="regression_baseline",
+                expected_stressor="none",
+            ),
+        ),
+    )
+    spec = manifest.archive("thorsten")
+    page_markers = ["sample-row-a", "sample-row-b", "sample-row-a", "sample-row-b", "sample-row-a"]
+    calls = {"count": 0}
+
+    def fake_fetch_json(_url: str) -> object:
+        row_id = page_markers[calls["count"]]
+        calls["count"] += 1
+        return {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": row_id,
+                        "audio": [{"src": f"https://audio.test/{row_id}.wav"}],
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"page markers repeated without meaningful progress 3 times",
+    ):
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries), batch_size=1)
+
+    assert calls["count"] == 5
 
 
 def test_hf_rows_download_succeeds_when_provenance_sidecar_write_fails(

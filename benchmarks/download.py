@@ -22,6 +22,7 @@ from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 
 logger = logging.getLogger(__name__)
+MAX_HF_ROWS_STALLED_PAGE_REPEATS = 3
 
 
 def _archive_suffix(spec: ArchiveSpec) -> str:
@@ -543,7 +544,10 @@ def _copy_hf_rows_entries(
     resolved: dict[str, str] = {}
     offset = 0
     previous_page_marker: tuple[tuple[int, str], ...] | None = None
+    seen_page_markers: set[tuple[tuple[int, str], ...]] = set()
+    stalled_page_repeats = 0
     while remaining:
+        remaining_before_page = len(remaining)
         payload = _fetch_json(f"{spec.url}&offset={offset}&length={batch_size}")
         rows = _validated_hf_rows_payload(payload, spec, offset=offset)
         if not rows:
@@ -579,13 +583,23 @@ def _copy_hf_rows_entries(
                 resolved[entry.entry_id] = str(destination)
         page_marker = tuple(current_page_marker)
         if page_marker == previous_page_marker:
-            logger.warning(
-                "Aborting Hugging Face rows pagination for %s at offset %s after repeated page %s",
-                spec.key,
-                offset,
-                page_marker,
+            raise RuntimeError(
+                "Aborting Hugging Face rows pagination for "
+                f"{spec.key} at offset {offset}: received repeated page marker "
+                f"{page_marker} twice in a row"
             )
-            break
+        if len(remaining) < remaining_before_page or page_marker not in seen_page_markers:
+            stalled_page_repeats = 0
+        else:
+            stalled_page_repeats += 1
+            if stalled_page_repeats >= MAX_HF_ROWS_STALLED_PAGE_REPEATS:
+                raise RuntimeError(
+                    "Aborting Hugging Face rows pagination for "
+                    f"{spec.key} at offset {offset}: page markers repeated without "
+                    f"meaningful progress {stalled_page_repeats} times; "
+                    f"last page marker was {page_marker}"
+                )
+        seen_page_markers.add(page_marker)
         previous_page_marker = page_marker
         offset += len(rows)
 
