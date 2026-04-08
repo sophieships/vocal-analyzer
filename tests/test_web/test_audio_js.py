@@ -52,18 +52,18 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
     class_source = _extract_class_source(source, "AudioController")
 
     script = textwrap.dedent(
-        """
+        f"""
         // Stub the globals AudioController expects.
         global.requestAnimationFrame = () => 0;
-        global.cancelAnimationFrame = () => {};
+        global.cancelAnimationFrame = () => {{}};
 
         // Fake HTMLAudioElement that lets us drive the error/cleanup path
         // deterministically. Tracks whether load() has been called (which
         // would reset error to null in a real browser) so the test can
         // assert the snapshot-before-teardown ordering.
-        class FakeAudio {
-          constructor() {
-            this._listeners = {};
+        class FakeAudio {{
+          constructor() {{
+            this._listeners = {{}};
             this.error = null;
             this._loadCalls = 0;
             this.duration = 0;
@@ -71,34 +71,34 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
             this.playbackRate = 1;
             this.src = '';
             this.crossOrigin = null;
-          }
-          addEventListener(name, fn) {
+          }}
+          addEventListener(name, fn) {{
             (this._listeners[name] ||= []).push(fn);
-          }
-          removeEventListener(name, fn) {
+          }}
+          removeEventListener(name, fn) {{
             const arr = this._listeners[name] || [];
             const idx = arr.indexOf(fn);
             if (idx >= 0) arr.splice(idx, 1);
-          }
-          removeAttribute(name) {
+          }}
+          removeAttribute(name) {{
             if (name === 'src') this.src = '';
-          }
-          load() {
+          }}
+          load() {{
             this._loadCalls += 1;
             // Per HTML spec, load() resets error state. A broken
             // implementation that reads error AFTER load() will see null.
             this.error = null;
-          }
-          async play() { return undefined; }
-          pause() {}
-          fire(event) {
+          }}
+          async play() {{ return undefined; }}
+          pause() {{}}
+          fire(event) {{
             for (const fn of this._listeners[event] || []) fn();
-          }
-        }
+          }}
+        }}
 
         global.Audio = FakeAudio;
 
-        %s
+        {class_source}
 
         const controller = new AudioController();
         const fake = controller._audio;
@@ -109,23 +109,22 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
 
         // Set the error BEFORE firing the event — this is what the browser
         // does for real media failures.
-        fake.error = { code: 4, message: 'unsupported codec' };
+        fake.error = {{ code: 4, message: 'unsupported codec' }};
         fake.fire('error');
 
         loadPromise.then(
-          () => {
-            console.log(JSON.stringify({ rejected: false }));
-          },
-          (err) => {
-            console.log(JSON.stringify({
+          () => {{
+            console.log(JSON.stringify({{ rejected: false }}));
+          }},
+          (err) => {{
+            console.log(JSON.stringify({{
               rejected: true,
               message: err.message,
               loadCallsAfterError: fake._loadCalls,
-            }));
-          },
+            }}));
+          }},
         );
         """
-        % class_source
     )
 
     completed = subprocess.run(
