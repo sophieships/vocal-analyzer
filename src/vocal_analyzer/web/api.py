@@ -321,6 +321,26 @@ def _run_analysis(
                 "state": "unavailable",
                 "message": "Transcription unavailable for this recording.",
             }
+        except ImportError:
+            # A non-Whisper ImportError reaching this block almost always
+            # means a transitive optional dependency is missing (e.g.
+            # torch). Pre-#53 this was caught by the broad Exception
+            # handler below and reported as a generic transcription
+            # failure, hiding the install-fix path. Surface it under the
+            # same "unavailable" status as WhisperNotAvailableError so
+            # the dashboard can show the same install hint.
+            logger.exception(
+                "Skipping transcription because an optional dependency import "
+                "failed during web analysis for job %s.",
+                job_id,
+            )
+            transcript_status = {
+                "state": "unavailable",
+                "message": (
+                    "Transcription unavailable: an optional dependency could "
+                    "not be imported. Install with: uv sync --extra transcribe"
+                ),
+            }
         except Exception:
             logger.exception("Transcription failed during web analysis for job %s.", job_id)
             transcript_status = {

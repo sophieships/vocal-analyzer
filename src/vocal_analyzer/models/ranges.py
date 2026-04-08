@@ -59,7 +59,23 @@ class MetricRanges:
 
         Returns the label of the range the value falls into.
         Values outside all ranges are assigned to the nearest category.
+
+        Raises:
+            TypeError: if ``value`` is ``None``. Callers must decide
+                upstream what to render for missing data — a "missing
+                measurement" placeholder is a different UX from a real
+                classification, and we can't make that policy decision
+                inside this function. This raise is the explicit
+                contract closing #53; pre-#53, ``None`` would surface
+                as a bare ``TypeError`` from the comparison operator
+                with no actionable message.
         """
+        if value is None:
+            raise TypeError(
+                f"{self.metric_name}.classify() requires a numeric value, "
+                "not None. Guard upstream — missing measurements should "
+                "be rendered as 'unavailable', not classified."
+            )
         if value < self.androgynous.low:
             return "masculine"
         elif value < self.feminine.low:
