@@ -1,0 +1,60 @@
+"""The 'config' CLI command group — show/set persistent user preferences."""
+
+from __future__ import annotations
+
+import typer
+
+from vocal_analyzer.cli.config import (
+    get_config_path,
+    load_config,
+    update_whisper_model,
+)
+from vocal_analyzer.cli.display import console
+from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+
+config_app = typer.Typer(
+    name="config",
+    help="Show or update persistent vocal-analyzer preferences.",
+    no_args_is_help=True,
+)
+
+set_app = typer.Typer(
+    name="set",
+    help="Update a single config field.",
+    no_args_is_help=True,
+)
+config_app.add_typer(set_app, name="set")
+
+
+@config_app.command("show")
+def show() -> None:
+    """Print the effective user config (resolved from file or defaults)."""
+    config_path = get_config_path()
+    config = load_config(config_path)
+
+    console.print(f"[dim]Config file:[/dim] {config_path}")
+    if not config_path.exists():
+        console.print("[dim](file does not exist yet — showing built-in defaults)[/dim]")
+    console.print(f"whisper_model = [bold]{config.whisper_model}[/bold]")
+
+
+@set_app.command("whisper-model")
+def set_whisper_model(
+    value: str = typer.Argument(
+        ...,
+        help=f"Whisper model size. One of: {', '.join(SUPPORTED_MODELS)}.",
+    ),
+) -> None:
+    """Persist a new default Whisper model to the user config file."""
+    if value not in SUPPORTED_MODELS:
+        console.print(
+            f"[red]Error:[/red] Unsupported model {value!r}. "
+            f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+        )
+        raise typer.Exit(1)
+
+    config_path = get_config_path()
+    update_whisper_model(value, config_path)
+    console.print(
+        f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}"
+    )

@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+import benchmarks.perf.paths as perf_paths
 import benchmarks.perf.run as perf_run
 
 
@@ -88,6 +89,15 @@ class TestPrintSummary:
 
 
 class TestMainValidation:
+    def test_resolves_default_fixture_via_extension_glob(self, tmp_path, monkeypatch):
+        fixtures_dir = tmp_path / "fixtures"
+        fixture = fixtures_dir / "sample-recording.mp3"
+        fixtures_dir.mkdir(parents=True)
+        fixture.write_text("fixture")
+        monkeypatch.setattr(perf_paths, "FIXTURES_DIR", fixtures_dir)
+
+        assert perf_paths.resolve_default_fixture() == fixture
+
     def test_rejects_missing_fixture(self, tmp_path, monkeypatch):
         fixture = tmp_path / "missing.wav"
         monkeypatch.setattr(
@@ -276,3 +286,60 @@ class TestMainValidation:
 
         output = capsys.readouterr().out
         assert "SUMMARY PRINTED" in output
+
+
+class TestTransactionalArtifacts:
+    def test_write_artifacts_cleans_up_staging_and_skips_history_on_failure(
+        self, tmp_path, monkeypatch
+    ):
+        run_dir = tmp_path / "runs" / "20260402T000000Z-abc1234"
+        recorded_history: list[dict[str, object]] = []
+        real_write_json = perf_run.write_json
+
+        def flaky_write_json(path, payload):
+            real_write_json(path, payload)
+            if path.name == "results.json":
+                raise OSError("disk full")
+
+        monkeypatch.setattr(perf_run, "write_json", flaky_write_json)
+        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+
+        with pytest.raises(
+            ValueError,
+            match=r"Failed to write benchmark artifacts under .*disk full",
+        ):
+            perf_run._write_artifacts(
+                run_dir=run_dir,
+                results_payload={"timestamp": "20260402T000000Z"},
+                summary_md="# Summary\n",
+                history_record={"artifact_dir": str(run_dir)},
+            )
+
+        assert run_dir.exists() is False
+        assert recorded_history == []
+        assert (run_dir.parent / ".staging").exists() is False
+
+    def test_write_artifacts_clears_stale_staging_dir_before_reuse(
+        self, tmp_path, monkeypatch
+    ):
+        run_dir = tmp_path / "runs" / "20260402T000000Z-abc1234"
+        staging_dir = run_dir.parent / ".staging" / run_dir.name
+        recorded_history: list[dict[str, object]] = []
+
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        (staging_dir / "stale.txt").write_text("old perf artifacts")
+        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+
+        perf_run._write_artifacts(
+            run_dir=run_dir,
+            results_payload={"timestamp": "20260402T000000Z"},
+            summary_md="# Summary\n",
+            history_record={"artifact_dir": str(run_dir)},
+        )
+
+        assert recorded_history == [{"artifact_dir": str(run_dir)}]
+        assert (run_dir / "stale.txt").exists() is False
+        assert json.loads((run_dir / "results.json").read_text()) == {
+            "timestamp": "20260402T000000Z"
+        }
+        assert (run_dir.parent / ".staging").exists() is False

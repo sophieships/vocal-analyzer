@@ -8,12 +8,13 @@ from typing import Annotated
 
 import typer
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
-    DEFAULT_MODEL,
     SUPPORTED_MODELS,
+    TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
 from vocal_analyzer.models.transcription import TranscriptResult
@@ -25,14 +26,18 @@ def transcribe(
         typer.Argument(help="Path to a WAV or MP3 audio file to transcribe."),
     ],
     model: Annotated[
-        str,
+        str | None,
         typer.Option(
             "--model",
             "-m",
-            help=f"Whisper model size ({', '.join(SUPPORTED_MODELS)}). "
-            "Larger models are more accurate but slower to download and run.",
+            help=(
+                f"Whisper model size ({', '.join(SUPPORTED_MODELS)}). "
+                "Larger models are more accurate but slower to download and run. "
+                "Defaults to the persisted user config "
+                "(see `vocal-analyzer config show`)."
+            ),
         ),
-    ] = DEFAULT_MODEL,
+    ] = None,
     max_formant: Annotated[
         float | None,
         typer.Option(
@@ -49,48 +54,73 @@ def transcribe(
 ) -> None:
     """Transcribe a recording with Whisper and show per-word formant analysis.
 
-    Requires the optional whisper dependency:  pip install vocal-analyzer[transcribe]
+    Requires the optional whisper dependency:  uv sync --extra transcribe
     """
     from vocal_analyzer.engine.audio import load_audio
     from vocal_analyzer.engine.transcription import transcribe_audio
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
-    try:
-        transcript = transcribe_audio(audio_file, model_name=model)
-    except WhisperNotAvailableError as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1) from None
+    if model is None:
+        model = load_config().whisper_model
 
     try:
-        sound = load_audio(audio_file)
-    except (AudioLoadError, AudioTooShortError) as e:
-        console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1) from None
+        try:
+            transcript = transcribe_audio(audio_file, model_name=model)
+        except WhisperNotAvailableError as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from None
 
-    try:
-        pitch_result, voiced_info = extract_pitch(sound)
+        try:
+            sound = load_audio(audio_file)
+        except (AudioLoadError, AudioTooShortError) as e:
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from None
+
+        try:
+            pitch_result, voiced_info = extract_pitch(sound)
+        except Exception as e:
+            console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+            raise typer.Exit(1) from None
+
+        vowel_formants = extract_segment_formants(
+            sound,
+            transcript.segments,
+            voiced_info.voiced_times,
+            max_formant=max_formant,
+            pitch_median_hz=pitch_result.median,
+        )
+        result = TranscriptResult(
+            full_text=transcript.full_text,
+            segments=transcript.segments,
+            model_name=transcript.model_name,
+            vowel_formants=vowel_formants,
+        )
+
+        if output_format == "json":
+            console.print_json(json.dumps(result.to_dict(), indent=2))
+        else:
+            _render_transcription(result)
+    except typer.Exit:
+        # Specific failures already printed a friendly message above; let
+        # them propagate so the exit code is preserved.
+        raise
+    except TranscriptionPayloadError as e:
+        console.print(
+            "[red]Error:[/red] Whisper returned an unexpected payload format. "
+            "This usually means faster-whisper is out of sync with the analyzer; "
+            "try `uv sync --extra transcribe`.\n"
+            f"  Details: {e}"
+        )
+        raise typer.Exit(1) from None
     except Exception as e:
-        console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
+        # Catch-all so an unexpected error in the engine produces a clean
+        # one-line error and exit code 1, not a multi-screen Python
+        # traceback. The exception type is included for debuggability.
+        console.print(
+            f"[red]Error:[/red] Transcription failed unexpectedly "
+            f"({type(e).__name__}): {e}"
+        )
         raise typer.Exit(1) from None
-
-    vowel_formants = extract_segment_formants(
-        sound,
-        transcript.segments,
-        max_formant=max_formant,
-        pitch_median_hz=pitch_result.median,
-        voiced_times=voiced_info.voiced_times,
-    )
-    result = TranscriptResult(
-        full_text=transcript.full_text,
-        segments=transcript.segments,
-        model_name=transcript.model_name,
-        vowel_formants=vowel_formants,
-    )
-
-    if output_format == "json":
-        console.print_json(json.dumps(result.to_dict(), indent=2))
-    else:
-        _render_transcription(result)
 
 
 def _render_transcription(transcript: TranscriptResult) -> None:

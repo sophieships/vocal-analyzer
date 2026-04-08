@@ -203,7 +203,19 @@ class SyncTranscript {
     return lastSpoken;
   }
 
-  /** Ensure only words up to lastSpokenIndex retain the spoken state. */
+  /**
+   * Ensure only words up to lastSpokenIndex retain the spoken state.
+   *
+   * This is intentionally O(n) on word count rather than incrementally
+   * diffed. The early-exit guard at the top of update()
+   * (`if (idx === this._activeIndex && lastSpokenIndex === this._lastSpokenIndex) return;`)
+   * means _syncSpokenState only runs on a real cursor transition — not
+   * on every timeupdate event — so the linear cost is amortized to once
+   * per spoken word, which stays fine even on long transcripts. A
+   * smarter incremental diff would be measurably faster but harder to
+   * keep correct under seek-backward, so we trade per-update cost for
+   * implementation clarity.
+   */
   _syncSpokenState(lastSpokenIndex) {
     for (let i = 0; i < this._words.length; i++) {
       const word = this._words[i].el;

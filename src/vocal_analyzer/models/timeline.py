@@ -7,7 +7,24 @@ from dataclasses import dataclass, field
 
 @dataclass
 class WordSegment:
-    """A transcribed word with timing info for timeline display."""
+    """A transcribed word with timing info for timeline display.
+
+    This class intentionally duplicates the field shape of
+    ``vocal_analyzer.models.transcription.TranscriptSegment``. They look
+    alike today but mean different things and are expected to drift:
+
+    * ``TranscriptSegment`` is the engine-level Whisper output. It will
+      grow language-model fields over time (no_speech_prob, language
+      hint, optional confidence) that timeline rendering does not need.
+    * ``WordSegment`` is the render-safe subset that the Canvas
+      timeline serializes into the dashboard payload. It will stay
+      narrow (text + timing) so the frontend can rely on a stable
+      shape regardless of what Whisper grows on the engine side.
+
+    Collapsing them now would either force unwanted Whisper metadata
+    into the timeline payload or force premature abstraction. The
+    duplication is the contract.
+    """
 
     text: str
     start: float
@@ -27,10 +44,22 @@ class TimelineData:
 
     duration: float
     pitch_contour: list[tuple[float, float | None]]
-    """(time, f0_hz_or_none) pairs from Praat pitch analysis."""
+    """(time, f0_hz_or_none) pairs from Praat pitch analysis.
+
+    ``f0`` is ``None`` only when Praat reports NaN for that frame (its
+    native unvoiced decision). Voiced regions are dense numeric points;
+    unvoiced regions are sparse. See ``extract_timeline`` for the gating
+    asymmetry between this and ``formant_tracks``.
+    """
 
     formant_tracks: list[tuple[float, float | None, float | None, float | None]]
-    """(time, f1, f2, f3) pairs from Praat formant analysis."""
+    """(time, f1, f2, f3) pairs from Praat formant analysis.
+
+    Each formant value is ``None`` whenever the timestamp is outside the
+    voicing tolerance of any voiced frame, **even if** the LPC fit
+    produced a finite value. The asymmetry vs ``pitch_contour`` is
+    intentional and documented in ``extract_timeline``.
+    """
 
     intensity_contour: list[tuple[float, float]]
     """(time, dB) pairs from Praat intensity analysis."""

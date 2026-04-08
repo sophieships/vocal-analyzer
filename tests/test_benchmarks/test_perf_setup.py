@@ -16,12 +16,12 @@ class TestSetupFixture:
         with pytest.raises(FileNotFoundError, match="Source file not found"):
             perf_setup.setup_fixture(source)
 
-    def test_copies_wav_to_default_fixture(self, tmp_path, monkeypatch):
-        source = tmp_path / "input.wav"
-        source.write_bytes(b"wav-bytes")
-        destination = tmp_path / "fixtures" / "sample-recording.wav"
+    def test_copies_mp3_to_extension_preserving_fixture(self, tmp_path, monkeypatch):
+        source = tmp_path / "input.mp3"
+        source.write_bytes(b"mp3-bytes")
+        destination = tmp_path / "fixtures" / "sample-recording.mp3"
 
-        monkeypatch.setattr(perf_setup, "DEFAULT_FIXTURE", destination)
+        monkeypatch.setattr(perf_setup, "DEFAULT_FIXTURE", destination.with_suffix(".wav"))
         monkeypatch.setattr(
             perf_setup,
             "ensure_perf_layout",
@@ -31,11 +31,11 @@ class TestSetupFixture:
         copied = perf_setup.setup_fixture(source)
 
         assert copied == destination
-        assert destination.read_bytes() == b"wav-bytes"
+        assert destination.read_bytes() == b"mp3-bytes"
 
-    def test_rejects_non_wav_source(self, tmp_path, monkeypatch):
-        source = tmp_path / "input.mp3"
-        source.write_bytes(b"mp3-bytes")
+    def test_rejects_unsupported_source_extension(self, tmp_path, monkeypatch):
+        source = tmp_path / "input.txt"
+        source.write_bytes(b"text")
         monkeypatch.setattr(perf_setup, "DEFAULT_FIXTURE", tmp_path / "sample-recording.wav")
         monkeypatch.setattr(perf_setup, "ensure_perf_layout", lambda: None)
 
@@ -43,8 +43,9 @@ class TestSetupFixture:
             perf_setup.setup_fixture(source)
 
         message = str(excinfo.value)
-        assert "Unsupported format '.mp3'" in message
+        assert "Unsupported format '.txt'" in message
         assert ".wav" in message
+        assert ".mp3" in message
 
 
 class TestPrintFixtureInfo:
@@ -57,7 +58,7 @@ class TestPrintFixtureInfo:
 
         monkeypatch.setattr(perf_setup.parselmouth, "Sound", boom)
 
-        with pytest.raises(ValueError, match="Failed to load fixture WAV"):
+        with pytest.raises(ValueError, match="Failed to load fixture audio"):
             perf_setup.print_fixture_info(fixture)
 
 
@@ -81,10 +82,10 @@ class TestMain:
         monkeypatch.setattr(
             perf_setup,
             "print_fixture_info",
-            lambda _path: (_ for _ in ()).throw(ValueError("Failed to load fixture WAV")),
+            lambda _path: (_ for _ in ()).throw(ValueError("Failed to load fixture audio")),
         )
 
-        with pytest.raises(SystemExit, match="Failed to load fixture WAV"):
+        with pytest.raises(SystemExit, match="Failed to load fixture audio"):
             perf_setup.main()
 
         assert destination.exists() is False

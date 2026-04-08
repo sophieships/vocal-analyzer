@@ -324,6 +324,159 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["optimize_formant_ceiling"] is True
 
 
+def test_upload_forwards_explicit_model_to_transcription(client):
+    """A `model` form field should reach `transcribe_audio` as `model_name`."""
+    captured: dict[str, object] = {}
+
+    transcript = SimpleNamespace(
+        full_text="hello",
+        segments=[SimpleNamespace(text="hello", start=0.0, end=0.5)],
+        model_name="tiny",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "hello",
+            "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
+            "model_name": "tiny",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_transcribe_audio(path, model_name="base"):
+        captured["model_name"] = model_name
+        return transcript
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=_FakeAnalysisResult(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=fake_transcribe_audio,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"model": "tiny"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["model_name"] == "tiny"
+
+
+def test_upload_uses_configured_default_when_model_omitted(client):
+    """Without a model field, the upload route should fall back to user config."""
+    captured: dict[str, object] = {}
+
+    transcript = SimpleNamespace(
+        full_text="hi",
+        segments=[SimpleNamespace(text="hi", start=0.0, end=0.2)],
+        model_name="small",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "hi",
+            "segments": [{"text": "hi", "start": 0.0, "end": 0.2}],
+            "model_name": "small",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_transcribe_audio(path, model_name="base"):
+        captured["model_name"] = model_name
+        return transcript
+
+    from vocal_analyzer.cli.config import UserConfig
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.load_config",
+                return_value=UserConfig(whisper_model="small"),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=_FakeAnalysisResult(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=fake_transcribe_audio,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        )
+
+    assert resp.status_code == 200
+    assert captured["model_name"] == "small"
+
+
+def test_upload_rejects_unsupported_model(client):
+    """An unrecognized `model` value should return a 422 with a clear error."""
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"model": "huge"},
+    )
+    assert resp.status_code == 422
+    assert "huge" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
+
+
+def test_config_endpoint_returns_user_preferences(client):
+    """`GET /api/config` should expose the persisted whisper model and full list."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(whisper_model="small"),
+    ):
+        resp = client.get("/api/config")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["whisper_model"] == "small"
+    assert "supported_models" in payload
+    assert "small" in payload["supported_models"]
+
+
 def test_upload_rejects_pitch_floor_outside_valid_range(client):
     resp = client.post(
         "/api/upload",
@@ -522,8 +675,9 @@ def test_upload_happy_path_returns_completed_result(client):
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    # voiced_times moved from kwarg to required third positional in #83.
     assert np.array_equal(
-        segment_formants_mock.call_args.kwargs["voiced_times"],
+        segment_formants_mock.call_args.args[2],
         np.array([0.1, 0.2, 0.3]),
     )
 
@@ -642,6 +796,142 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
         "message": "Transcription failed, so these results do not include transcript data.",
     }
     assert payload["timeline"]["word_segments"] == []
+
+
+def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog):
+    """Missing voiced_times sidecar must surface a distinct error, not a generic Whisper failure.
+
+    The rehydration landmine (issue #83) should NEVER happen during live
+    analysis — it is a forward-looking guard against a future caller that
+    rehydrates an AnalysisResult from disk and reaches the transcription
+    path. If it does fire, it must be distinguishable from a Whisper crash
+    so the operator can diagnose the analyzer bug rather than chasing a
+    red herring in the transcription pipeline. See PR #85 review, Critical #1.
+    """
+    broken_result = _FakeAnalysisResult()
+    broken_result._result.voiced_times = None  # simulate rehydrated result
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=broken_result,
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        # Transcription path must NOT be entered at all — the guard fires first.
+        transcribe_mock = stack.enter_context(
+            patch("vocal_analyzer.engine.transcription.transcribe_audio")
+        )
+        with caplog.at_level("ERROR"):
+            resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"] == {
+        "state": "error",
+        "message": (
+            "Internal error: analysis state is incomplete (voiced_times "
+            "sidecar missing). Please retry the analysis; if the problem "
+            "persists, re-record the audio."
+        ),
+    }
+    # The guard must fire BEFORE transcribe_audio is called — otherwise the
+    # failure would look like a Whisper crash.
+    transcribe_mock.assert_not_called()
+    # The distinct log message must be present so operators can grep for it.
+    assert any(
+        "Rehydration landmine hit" in record.message for record in caplog.records
+    ), "expected distinct 'Rehydration landmine hit' error log"
+
+
+def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
+    """ImportError on a whitelisted optional dep surfaces as unavailable + install hint.
+
+    The ImportError catch in web/api.py whitelists known optional
+    transcription dependencies (torch, whisper, etc.). A failure from one
+    of these should surface the uv-sync install hint. See PR #89
+    second-review Important #2.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError("No module named 'torch'", name="torch"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"]["state"] == "unavailable"
+    assert "uv sync --extra transcribe" in payload["transcript_status"]["message"]
+
+
+def test_upload_classifies_first_party_importerror_as_error(client):
+    """ImportError on a non-whitelisted module must NOT be mis-labelled as 'install me'.
+
+    Regression for PR #89 second-review Important #2: the original catch
+    swallowed ANY ImportError as "optional dependency missing, run uv sync".
+    If a refactor broke a first-party import (e.g. WordSegment or
+    extract_segment_formants), the user would see an "install me"
+    message for a dependency they already have — actively misleading
+    for triage. The fix whitelists known optional deps and re-classifies
+    everything else as a generic error so the user learns the real
+    failure mode.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError(
+                    "cannot import name 'WordSegment' from "
+                    "'vocal_analyzer.models.timeline'",
+                    name="vocal_analyzer.models.timeline",
+                ),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    # Must be "error" — NOT "unavailable" — and must NOT contain a
+    # "uv sync" install hint, because the missing symbol is first-party
+    # and the user can't fix it with an install.
+    assert payload["transcript_status"]["state"] == "error"
+    assert "uv sync" not in payload["transcript_status"]["message"]
+    assert payload["transcript_status"]["message"] == (
+        "Transcription failed, so these results do not include "
+        "transcript data."
+    )
 
 
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):

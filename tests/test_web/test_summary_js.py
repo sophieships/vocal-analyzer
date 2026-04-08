@@ -56,10 +56,29 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         f"""
         {build_summary_source}
 
+        // The spectrum-bars host now consumes DOM nodes via
+        // replaceChildren(...). We capture the children's textContent
+        // into a `renderedBars` string so existing assertions on
+        // `spectrumBars` still work without rewriting every test.
+        function makeHost() {{
+          return {{
+            renderedBars: '',
+            tileCalls: 0,
+            lastTileMetrics: null,
+            detailCalls: 0,
+            lastDetailMetrics: null,
+            replaceChildren(...children) {{
+              this.renderedBars = children
+                .map((c) => (c && c.textContent) || '')
+                .join('');
+            }},
+          }};
+        }}
+
         const elements = {{
-          'spectrum-bars': {{ innerHTML: '' }},
-          'secondary-metrics': {{ innerHTML: '', tileCalls: 0, lastTileMetrics: null }},
-          'detail-measurements': {{ innerHTML: '', detailCalls: 0, lastDetailMetrics: null }},
+          'spectrum-bars': makeHost(),
+          'secondary-metrics': makeHost(),
+          'detail-measurements': makeHost(),
         }};
 
         const document = {{
@@ -68,8 +87,14 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
           }},
         }};
 
-        function renderSpectrumBar(label, value) {{
-          return `<div>${{label}}:${{value}}</div>`;
+        // buildSpectrumBar (formerly renderSpectrumBar) used to return an
+        // HTML string. Post-#52 it returns a DOM node built via
+        // createElement / createElementNS. The stub here returns a
+        // node-shaped object whose textContent encodes the same
+        // "Label:value" assertion surface so the existing tests stay
+        // semantically equivalent.
+        function buildSpectrumBar(label, value) {{
+          return {{ textContent: `${{label}}:${{value}}` }};
         }}
 
         function renderTileGrid(container, metrics) {{
@@ -96,7 +121,7 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         buildSummary({payload_literal});
 
         console.log(JSON.stringify({{
-          spectrumBars: elements['spectrum-bars'].innerHTML,
+          spectrumBars: elements['spectrum-bars'].renderedBars,
           tileCalls: elements['secondary-metrics'].tileCalls,
           detailCalls: elements['detail-measurements'].detailCalls,
         }}));

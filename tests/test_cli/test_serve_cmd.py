@@ -36,3 +36,19 @@ def test_serve_starts_uvicorn_without_opening_browser():
     assert result.exit_code == 0
     assert "http://0.0.0.0:9000" in result.output
     assert captured["kwargs"] == {"host": "0.0.0.0", "port": 9000, "log_level": "warning"}
+
+
+def test_serve_real_importerror_shows_uv_install_hint():
+    original_import = __import__
+
+    def _import(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "vocal_analyzer.web.app":
+            raise ImportError("No module named 'vocal_analyzer.web.app'")
+        return original_import(name, globals, locals, fromlist, level)
+
+    with patch("builtins.__import__", side_effect=_import):
+        result = runner.invoke(app, ["serve", "--no-open"])
+
+    assert result.exit_code == 1
+    assert "Web dependencies not installed" in result.output
+    assert "uv sync --extra web" in result.output

@@ -2,21 +2,43 @@
 
 Requires the optional ``openai-whisper`` package::
 
-    pip install vocal-analyzer[transcribe]
+    uv sync --extra transcribe
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Final, Literal, get_args
 
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 
-SUPPORTED_MODELS = ("tiny", "base", "small", "medium")
-DEFAULT_MODEL = "base"
+# `WhisperModelName` is the canonical closed set of supported Whisper model
+# sizes. Typing this as a Literal gives mypy/Pyright compile-time narrowing
+# wherever a model name is passed around — a value like `"enormous"` would
+# be a static type error at the call site instead of surfacing only at the
+# runtime validation boundary inside config.save_config.
+WhisperModelName = Literal["tiny", "base", "small", "medium"]
+
+# Derive the runtime tuple from the Literal so the two can never drift.
+# When a new Whisper size ships upstream, update `WhisperModelName` and
+# this tuple is updated automatically.
+SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelName)
+DEFAULT_MODEL: Final[WhisperModelName] = "base"
 
 
 class WhisperNotAvailableError(Exception):
     """Raised when the openai-whisper package is not installed."""
+
+
+class TranscriptionPayloadError(Exception):
+    """Raised when Whisper returns a segment payload missing required keys.
+
+    Whisper's word payload contract is ``{"word": str, "start": float,
+    "end": float}``. A model that omits any of those keys is either
+    misconfigured or a different version than we tested against.
+    Surface a clear error rather than letting a ``KeyError`` bubble out
+    of an enumeration loop.
+    """
 
 
 def _require_whisper():
@@ -28,7 +50,7 @@ def _require_whisper():
     except ImportError as e:
         raise WhisperNotAvailableError(
             "Whisper is not installed. Install it with:\n"
-            "  pip install vocal-analyzer[transcribe]"
+            "  uv sync --extra transcribe"
         ) from e
 
 
@@ -57,11 +79,22 @@ def transcribe_audio(
     segments: list[TranscriptSegment] = []
     for seg in raw.get("segments", []):
         for word_info in seg.get("words", []):
+            try:
+                text = word_info["word"]
+                start = word_info["start"]
+                end = word_info["end"]
+            except KeyError as missing:
+                raise TranscriptionPayloadError(
+                    f"Whisper word payload is missing required key {missing}; "
+                    f"got keys {sorted(word_info.keys())}. This usually means "
+                    "the openai-whisper version installed does not return "
+                    "word-level timestamps in the expected format."
+                ) from missing
             segments.append(
                 TranscriptSegment(
-                    text=word_info["word"].strip(),
-                    start=round(word_info["start"], 3),
-                    end=round(word_info["end"], 3),
+                    text=text.strip(),
+                    start=round(start, 3),
+                    end=round(end, 3),
                 )
             )
 

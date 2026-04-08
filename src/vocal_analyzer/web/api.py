@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
@@ -27,6 +28,7 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -54,6 +56,24 @@ UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
 TERMINAL_JOB_STATUSES = {"done", "error"}
+# Top-level module names considered "optional transcription dependencies".
+# An ImportError inside the transcription try-block is re-classified as
+# "unavailable" (with an install hint) only if the failing module is in
+# this set. Any other ImportError — notably first-party module failures
+# (vocal_analyzer.engine.vowel_formants, models.timeline) — falls through
+# to the generic error handler so a refactor breakage can't be disguised
+# as a missing install. See PR #89 second-review Important #2.
+_OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
+    {
+        "whisper",
+        "faster_whisper",
+        "torch",
+        "torchaudio",
+        "tiktoken",
+        "ctranslate2",
+        "onnxruntime",
+    }
+)
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
@@ -211,11 +231,18 @@ def shutdown_resources() -> None:
 
 
 def _safe_unlink(path: Path) -> None:
-    """Best-effort file deletion that never crashes request handling."""
+    """Best-effort file deletion that never crashes request handling.
+
+    A failure here means a temporary upload artifact is leaking on the
+    filesystem — that's a real resource leak (disk fill, eventual
+    write failures), not a cosmetic warning. Logged at error level so
+    it surfaces in monitoring; the call is still best-effort because
+    raising during cleanup would cascade into the request handler.
+    """
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        logger.warning("Failed to remove temporary file %s.", path, exc_info=True)
+        logger.error("Failed to remove temporary file %s.", path, exc_info=True)
 
 
 def _safe_unlink_paths(paths: Iterable[Path]) -> None:
@@ -236,16 +263,36 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
 atexit.register(shutdown_resources)
 
 
+def _resolve_whisper_model(raw: str | None) -> str:
+    """Validate a request-supplied model name, falling back to user config.
+
+    A blank/missing field defers to the persisted user preference. An
+    explicitly supplied value must be one of ``SUPPORTED_MODELS`` so we can
+    fail fast with a 422 instead of silently swapping in something else.
+    """
+    if raw is None or raw.strip() == "":
+        return load_config().whisper_model
+    value = raw.strip()
+    if value not in SUPPORTED_MODELS:
+        raise ValueError(
+            f"Unsupported whisper model {value!r}. "
+            f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+        )
+    return value
+
+
 def _run_analysis(
     job_id: str,
     audio_path: Path,
     config: AnalysisConfig | None = None,
+    whisper_model: str | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
     ``config`` defaults to a fresh ``AnalysisConfig()`` so background
     workers triggered without sidebar overrides keep the historical
-    behaviour.
+    behaviour. ``whisper_model`` defaults to the persisted user config so
+    the web flow mirrors the CLI default.
     """
     try:
         if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
@@ -285,48 +332,116 @@ def _run_analysis(
         # Try transcription if whisper is available
         transcript_data = None
         transcript_status = None
-        try:
-            if not _update_job(
+        # Rehydration landmine guard (issue #83): result.voiced_times is the
+        # live sidecar from the just-completed analysis. It is intentionally
+        # not serialized (see models/results.py), so any future caller that
+        # rehydrates an AnalysisResult and reaches this path would get None.
+        # During live analysis this should *never* be None — if it is, the
+        # analyzer has a bug, and we want to fail loudly with a distinct
+        # status rather than letting it look like a generic Whisper error.
+        if result.voiced_times is None:
+            logger.error(
+                "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
+                "sidecar is missing on a live analysis result. This indicates a bug "
+                "in the analyzer pipeline — voiced_times should always be populated "
+                "by extract_pitch during fresh analysis.",
                 job_id,
-                status="transcribing",
-                progress="Transcribing with Whisper...",
-            ):
-                return
-            from vocal_analyzer.engine.transcription import (
-                WhisperNotAvailableError,
-                transcribe_audio,
             )
-            from vocal_analyzer.engine.vowel_formants import extract_segment_formants
-            from vocal_analyzer.models.timeline import WordSegment
-
-            transcript = transcribe_audio(audio_path)
-            vowel_formants = extract_segment_formants(
-                sound,
-                transcript.segments,
-                max_formant=selected_formant_ceiling,
-                pitch_median_hz=pitch_median,
-                voiced_times=result.voiced_times,
-            )
-            transcript.vowel_formants = vowel_formants
-            transcript_data = transcript.to_dict()
-
-            # Populate timeline word segments from transcript
-            timeline.word_segments = [
-                WordSegment(text=seg.text, start=seg.start, end=seg.end)
-                for seg in transcript.segments
-            ]
-        except WhisperNotAvailableError:
-            logger.info("Skipping transcription because Whisper is unavailable.")
-            transcript_status = {
-                "state": "unavailable",
-                "message": "Transcription unavailable for this recording.",
-            }
-        except Exception:
-            logger.exception("Transcription failed during web analysis for job %s.", job_id)
             transcript_status = {
                 "state": "error",
-                "message": "Transcription failed, so these results do not include transcript data.",
+                "message": (
+                    "Internal error: analysis state is incomplete (voiced_times "
+                    "sidecar missing). Please retry the analysis; if the problem "
+                    "persists, re-record the audio."
+                ),
             }
+        else:
+            try:
+                if not _update_job(
+                    job_id,
+                    status="transcribing",
+                    progress="Transcribing with Whisper...",
+                ):
+                    return
+                from vocal_analyzer.engine.transcription import (
+                    WhisperNotAvailableError,
+                    transcribe_audio,
+                )
+                from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+                from vocal_analyzer.models.timeline import WordSegment
+
+                effective_model = whisper_model or load_config().whisper_model
+                transcript = transcribe_audio(audio_path, model_name=effective_model)
+                vowel_formants = extract_segment_formants(
+                    sound,
+                    transcript.segments,
+                    result.voiced_times,
+                    max_formant=selected_formant_ceiling,
+                    pitch_median_hz=pitch_median,
+                )
+                transcript.vowel_formants = vowel_formants
+                transcript_data = transcript.to_dict()
+
+                # Populate timeline word segments from transcript
+                timeline.word_segments = [
+                    WordSegment(text=seg.text, start=seg.start, end=seg.end)
+                    for seg in transcript.segments
+                ]
+            except WhisperNotAvailableError:
+                logger.info("Skipping transcription because Whisper is unavailable.")
+                transcript_status = {
+                    "state": "unavailable",
+                    "message": "Transcription unavailable for this recording.",
+                }
+            except ImportError as exc:
+                # A non-Whisper ImportError reaching this block almost always
+                # means a transitive optional dependency is missing (e.g.
+                # torch). Surface whitelisted optional deps under the same
+                # "unavailable" status as WhisperNotAvailableError so the
+                # dashboard can show the install hint. See PR #89 second-
+                # review Important #2: a first-party import breakage
+                # (vowel_formants or models.timeline) must NOT be mis-
+                # labelled as "install me" — re-classify those as a
+                # generic error so the user sees the real failure mode.
+                failed_module = (exc.name or "").split(".", 1)[0]
+                if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
+                    logger.exception(
+                        "Skipping transcription because optional dependency %r "
+                        "could not be imported (job %s).",
+                        failed_module,
+                        job_id,
+                    )
+                    transcript_status = {
+                        "state": "unavailable",
+                        "message": (
+                            "Transcription unavailable: an optional dependency "
+                            "could not be imported. Install with: "
+                            "uv sync --extra transcribe"
+                        ),
+                    }
+                else:
+                    logger.exception(
+                        "Transcription failed during web analysis for job %s "
+                        "due to non-optional ImportError (module=%r).",
+                        job_id,
+                        failed_module,
+                    )
+                    transcript_status = {
+                        "state": "error",
+                        "message": (
+                            "Transcription failed, so these results do not "
+                            "include transcript data."
+                        ),
+                    }
+            except Exception:
+                logger.exception("Transcription failed during web analysis for job %s.", job_id)
+                transcript_status = {
+                    "state": "error",
+                    "message": (
+                        "Transcription failed, so these results do not "
+                        "include transcript data."
+                    ),
+                }
 
         # Build the canonical metric displays + a data-only summary paragraph.
         metric_displays = build_metric_displays(result)
@@ -376,6 +491,7 @@ async def upload_audio(
     formant_mode: str | None = Form(default=None),
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -396,6 +512,7 @@ async def upload_audio(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
         )
+        whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=422)
 
@@ -441,9 +558,26 @@ async def upload_audio(
             "completed_at": None,
         }
 
-    _executor.submit(_run_analysis, job_id, audio_path, config)
+    _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
 
     return JSONResponse({"job_id": job_id})
+
+
+@router.get("/config")
+async def get_config() -> JSONResponse:
+    """Return the user's persisted preferences and the list of legal values.
+
+    The dashboard reads this on first paint to seed the model selector with
+    both the user's saved default and the full set of supported sizes, so
+    the dropdown stays in sync with whatever the CLI just wrote.
+    """
+    config = load_config()
+    return JSONResponse(
+        {
+            "whisper_model": config.whisper_model,
+            "supported_models": list(SUPPORTED_MODELS),
+        }
+    )
 
 
 @router.get("/status/{job_id}")

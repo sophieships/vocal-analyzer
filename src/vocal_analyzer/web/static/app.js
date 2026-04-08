@@ -108,6 +108,48 @@
     });
   }
 
+  // ── Whisper model selector ──────────────────────────
+  // Populate the dropdown with the supported model list and the user's
+  // saved default from /api/config. A previously persisted localStorage
+  // selection wins so the user's last choice is restored on reload even
+  // if /api/config returns a different default.
+
+  const modelSelect = document.getElementById('settings-whisper-model');
+
+  async function initWhisperModelOptions() {
+    if (!modelSelect) return;
+    let payload;
+    try {
+      const resp = await fetch('/api/config');
+      if (!resp.ok) return;
+      payload = await resp.json();
+    } catch (_err) {
+      // The dropdown stays empty if the endpoint is unavailable; the
+      // backend still falls back to the persisted CLI default for the
+      // analysis run.
+      return;
+    }
+
+    const models = Array.isArray(payload.supported_models)
+      ? payload.supported_models
+      : [];
+    const defaultModel = payload.whisper_model || models[0] || '';
+
+    modelSelect.replaceChildren();
+    for (const name of models) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      modelSelect.appendChild(option);
+    }
+
+    const stored = safeStorageGet(settingsKey('model'));
+    const initialValue = stored && models.includes(stored) ? stored : defaultModel;
+    if (initialValue) modelSelect.value = initialValue;
+  }
+
+  initWhisperModelOptions();
+
   function appendSettingsToFormData(formData) {
     if (!settingsForm) return;
     for (const element of settingsForm.elements) {
