@@ -1,0 +1,99 @@
+"""Tests for the CLI user config module."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import pytest
+
+from vocal_analyzer.cli.config import (
+    UserConfig,
+    get_config_path,
+    load_config,
+    save_config,
+    update_whisper_model,
+)
+from vocal_analyzer.engine.transcription import DEFAULT_MODEL
+
+
+def test_load_config_missing_returns_default(tmp_path: Path) -> None:
+    """A missing file should yield the dataclass default without raising."""
+    config_path = tmp_path / "config.toml"
+
+    result = load_config(config_path)
+
+    assert result == UserConfig()
+    assert result.whisper_model == DEFAULT_MODEL
+
+
+def test_save_and_load_roundtrip(tmp_path: Path) -> None:
+    """save_config followed by load_config should return the same values."""
+    config_path = tmp_path / "nested" / "config.toml"
+
+    save_config(UserConfig(whisper_model="small"), config_path)
+
+    assert config_path.exists()
+    assert load_config(config_path).whisper_model == "small"
+
+
+def test_load_config_malformed_file_falls_back(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Malformed TOML should log a warning and return defaults, not raise."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text("this is = not valid = toml\n", encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+        result = load_config(config_path)
+
+    assert result == UserConfig()
+    assert any("Failed to read config file" in rec.message for rec in caplog.records)
+
+
+def test_load_config_unknown_model_falls_back(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unrecognized model in the file should warn and fall back to default."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('whisper_model = "huge"\n', encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+        result = load_config(config_path)
+
+    assert result.whisper_model == DEFAULT_MODEL
+    assert any("Ignoring invalid whisper_model" in rec.message for rec in caplog.records)
+
+
+def test_save_config_rejects_unsupported_model(tmp_path: Path) -> None:
+    """save_config should refuse to write a value outside SUPPORTED_MODELS."""
+    config_path = tmp_path / "config.toml"
+
+    with pytest.raises(ValueError, match="Unsupported whisper_model"):
+        save_config(UserConfig(whisper_model="huge"), config_path)
+
+    assert not config_path.exists()
+
+
+def test_update_whisper_model_preserves_file(tmp_path: Path) -> None:
+    """update_whisper_model should merge with the existing file."""
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(whisper_model="tiny"), config_path)
+
+    updated = update_whisper_model("small", config_path)
+
+    assert updated.whisper_model == "small"
+    assert load_config(config_path).whisper_model == "small"
+
+
+def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """get_config_path should point inside the platform-appropriate dir."""
+    fake_dir = "/tmp/fake-config-dir"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.user_config_dir",
+        lambda _app: fake_dir,
+    )
+
+    assert get_config_path() == Path(fake_dir) / "config.toml"
