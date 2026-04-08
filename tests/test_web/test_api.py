@@ -324,6 +324,159 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["optimize_formant_ceiling"] is True
 
 
+def test_upload_forwards_explicit_model_to_transcription(client):
+    """A `model` form field should reach `transcribe_audio` as `model_name`."""
+    captured: dict[str, object] = {}
+
+    transcript = SimpleNamespace(
+        full_text="hello",
+        segments=[SimpleNamespace(text="hello", start=0.0, end=0.5)],
+        model_name="tiny",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "hello",
+            "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
+            "model_name": "tiny",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_transcribe_audio(path, model_name="base"):
+        captured["model_name"] = model_name
+        return transcript
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=_FakeAnalysisResult(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=fake_transcribe_audio,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"model": "tiny"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["model_name"] == "tiny"
+
+
+def test_upload_uses_configured_default_when_model_omitted(client):
+    """Without a model field, the upload route should fall back to user config."""
+    captured: dict[str, object] = {}
+
+    transcript = SimpleNamespace(
+        full_text="hi",
+        segments=[SimpleNamespace(text="hi", start=0.0, end=0.2)],
+        model_name="small",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "hi",
+            "segments": [{"text": "hi", "start": 0.0, "end": 0.2}],
+            "model_name": "small",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_transcribe_audio(path, model_name="base"):
+        captured["model_name"] = model_name
+        return transcript
+
+    from vocal_analyzer.cli.config import UserConfig
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.load_config",
+                return_value=UserConfig(whisper_model="small"),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=_FakeAnalysisResult(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=fake_transcribe_audio,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        )
+
+    assert resp.status_code == 200
+    assert captured["model_name"] == "small"
+
+
+def test_upload_rejects_unsupported_model(client):
+    """An unrecognized `model` value should return a 422 with a clear error."""
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"model": "huge"},
+    )
+    assert resp.status_code == 422
+    assert "huge" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
+
+
+def test_config_endpoint_returns_user_preferences(client):
+    """`GET /api/config` should expose the persisted whisper model and full list."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(whisper_model="small"),
+    ):
+        resp = client.get("/api/config")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["whisper_model"] == "small"
+    assert "supported_models" in payload
+    assert "small" in payload["supported_models"]
+
+
 def test_upload_rejects_pitch_floor_outside_valid_range(client):
     resp = client.post(
         "/api/upload",
