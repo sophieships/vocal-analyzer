@@ -22,6 +22,7 @@ from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 
 logger = logging.getLogger(__name__)
+MAX_HF_ROWS_STALLED_PAGE_REPEATS = 3
 
 
 def _archive_suffix(spec: ArchiveSpec) -> str:
@@ -328,7 +329,11 @@ def _write_json_atomic(path: Path, payload: dict[str, object]) -> None:
         except Exception:
             temporary_path.unlink(missing_ok=True)
             raise
-    temporary_path.replace(path)
+    try:
+        temporary_path.replace(path)
+    except OSError:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def _validated_hf_rows_payload(
@@ -488,30 +493,38 @@ def _download_hf_audio_with_provenance(
             ) from exc
 
         temporary_path.replace(destination)
-        _write_json_atomic(
-            _hf_provenance_path(destination),
-            {
-                "source_type": "huggingface_rows",
-                "archive_key": spec.key,
-                "rows_endpoint": spec.url,
-                "dataset": context["dataset"],
-                "config": context["config"],
-                "split": context["split"],
-                "offset": offset,
-                "row_idx": row_idx,
-                "row_id": row_id,
-                "source_name": source_name,
-                "local_filename": destination.name,
-                "downloaded_at": datetime.now(UTC).isoformat(),
-                "audio": {
-                    "requested_url": audio_src,
-                    "response_url": response_url,
-                    **headers,
-                    "sha256": _hash_file(destination, "sha256"),
-                    "size_bytes": destination.stat().st_size,
+        provenance_path = _hf_provenance_path(destination)
+        try:
+            _write_json_atomic(
+                provenance_path,
+                {
+                    "source_type": "huggingface_rows",
+                    "archive_key": spec.key,
+                    "rows_endpoint": spec.url,
+                    "dataset": context["dataset"],
+                    "config": context["config"],
+                    "split": context["split"],
+                    "offset": offset,
+                    "row_idx": row_idx,
+                    "row_id": row_id,
+                    "source_name": source_name,
+                    "local_filename": destination.name,
+                    "downloaded_at": datetime.now(UTC).isoformat(),
+                    "audio": {
+                        "requested_url": audio_src,
+                        "response_url": response_url,
+                        **headers,
+                        "sha256": _hash_file(destination, "sha256"),
+                        "size_bytes": destination.stat().st_size,
+                    },
                 },
-            },
-        )
+            )
+        except OSError as exc:
+            logger.warning(
+                "Failed to write Hugging Face provenance sidecar %s: %s",
+                provenance_path,
+                exc,
+            )
     except Exception:
         temporary_path.unlink(missing_ok=True)
         raise
@@ -530,11 +543,16 @@ def _copy_hf_rows_entries(
     }
     resolved: dict[str, str] = {}
     offset = 0
+    previous_page_marker: tuple[tuple[int, str], ...] | None = None
+    seen_page_markers: set[tuple[tuple[int, str], ...]] = set()
+    stalled_page_repeats = 0
     while remaining:
+        remaining_before_page = len(remaining)
         payload = _fetch_json(f"{spec.url}&offset={offset}&length={batch_size}")
         rows = _validated_hf_rows_payload(payload, spec, offset=offset)
         if not rows:
             break
+        current_page_marker: list[tuple[int, str]] = []
         for row_fallback_idx, item in enumerate(rows):
             row_idx, _row, row_id, audio_src = _validated_hf_row(
                 spec,
@@ -542,6 +560,7 @@ def _copy_hf_rows_entries(
                 item=item,
                 row_fallback_idx=row_fallback_idx,
             )
+            current_page_marker.append((row_idx, row_id))
             matches = [
                 entry_id
                 for entry_id, (entry, _) in remaining.items()
@@ -562,6 +581,26 @@ def _copy_hf_rows_entries(
                     source_name=entry.source_name,
                 )
                 resolved[entry.entry_id] = str(destination)
+        page_marker = tuple(current_page_marker)
+        if page_marker == previous_page_marker:
+            raise RuntimeError(
+                "Aborting Hugging Face rows pagination for "
+                f"{spec.key} at offset {offset}: received repeated page marker "
+                f"{page_marker} twice in a row"
+            )
+        if len(remaining) < remaining_before_page or page_marker not in seen_page_markers:
+            stalled_page_repeats = 0
+        else:
+            stalled_page_repeats += 1
+            if stalled_page_repeats >= MAX_HF_ROWS_STALLED_PAGE_REPEATS:
+                raise RuntimeError(
+                    "Aborting Hugging Face rows pagination for "
+                    f"{spec.key} at offset {offset}: page markers repeated without "
+                    f"meaningful progress {stalled_page_repeats} times; "
+                    f"last page marker was {page_marker}"
+                )
+        seen_page_markers.add(page_marker)
+        previous_page_marker = page_marker
         offset += len(rows)
 
     if remaining:
