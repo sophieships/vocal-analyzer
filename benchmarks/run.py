@@ -283,6 +283,8 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     summary = summarize_results(rows, failures)
 
     try:
+        # The final rename publishes `run_dir` atomically, but the files written
+        # inside staging are only scratch state until that publish step succeeds.
         prepare_staging_dir(staging_dir)
         write_json(staging_dir / "metadata.json", metadata)
         write_json(staging_dir / "results.json", rows)

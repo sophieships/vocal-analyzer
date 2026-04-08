@@ -264,6 +264,13 @@ def _write_artifacts(
     summary_md: str,
     history_record: dict[str, object],
 ) -> None:
+    """Publish a fully staged run directory atomically.
+
+    Individual files are written into a hidden staging directory first. The
+    final rename makes the published `run_dir` appear atomically, but the files
+    inside staging are not individually transactional if the process is killed
+    before the rename completes.
+    """
     staging_dir = staging_run_dir(run_dir)
     try:
         prepare_staging_dir(staging_dir)
