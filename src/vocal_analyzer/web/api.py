@@ -54,6 +54,24 @@ UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
 TERMINAL_JOB_STATUSES = {"done", "error"}
+# Top-level module names considered "optional transcription dependencies".
+# An ImportError inside the transcription try-block is re-classified as
+# "unavailable" (with an install hint) only if the failing module is in
+# this set. Any other ImportError — notably first-party module failures
+# (vocal_analyzer.engine.vowel_formants, models.timeline) — falls through
+# to the generic error handler so a refactor breakage can't be disguised
+# as a missing install. See PR #89 second-review Important #2.
+_OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
+    {
+        "whisper",
+        "faster_whisper",
+        "torch",
+        "torchaudio",
+        "tiktoken",
+        "ctranslate2",
+        "onnxruntime",
+    }
+)
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
@@ -211,11 +229,18 @@ def shutdown_resources() -> None:
 
 
 def _safe_unlink(path: Path) -> None:
-    """Best-effort file deletion that never crashes request handling."""
+    """Best-effort file deletion that never crashes request handling.
+
+    A failure here means a temporary upload artifact is leaking on the
+    filesystem — that's a real resource leak (disk fill, eventual
+    write failures), not a cosmetic warning. Logged at error level so
+    it surfaces in monitoring; the call is still best-effort because
+    raising during cleanup would cascade into the request handler.
+    """
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        logger.warning("Failed to remove temporary file %s.", path, exc_info=True)
+        logger.error("Failed to remove temporary file %s.", path, exc_info=True)
 
 
 def _safe_unlink_paths(paths: Iterable[Path]) -> None:
@@ -321,6 +346,58 @@ def _run_analysis(
                 "state": "unavailable",
                 "message": "Transcription unavailable for this recording.",
             }
+        except ImportError as exc:
+            # A non-Whisper ImportError reaching this block almost always
+            # means a transitive optional dependency is missing (e.g.
+            # torch). Pre-#53 this was caught by the broad Exception
+            # handler below and reported as a generic transcription
+            # failure, hiding the install-fix path. Surface it under the
+            # same "unavailable" status as WhisperNotAvailableError so
+            # the dashboard can show the same install hint.
+            #
+            # HOWEVER: the try: block also imports first-party modules
+            # (vocal_analyzer.engine.vowel_formants, models.timeline).
+            # If a refactor breaks one of THOSE at import time, catching
+            # the ImportError here would mis-label a real first-party
+            # breakage as "install an optional dep" — actively misleading
+            # for triage. Whitelist the known optional-transcription
+            # module names and re-classify anything else as a generic
+            # error so the user sees a truthful failure mode.
+            failed_module = (exc.name or "").split(".", 1)[0]
+            if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
+                logger.exception(
+                    "Skipping transcription because optional dependency %r "
+                    "could not be imported (job %s).",
+                    failed_module,
+                    job_id,
+                )
+                transcript_status = {
+                    "state": "unavailable",
+                    "message": (
+                        "Transcription unavailable: an optional dependency "
+                        "could not be imported. Install with: "
+                        "uv sync --extra transcribe"
+                    ),
+                }
+            else:
+                # First-party import failure (or an unknown transitive
+                # dep not in our whitelist) — fall through to the same
+                # truthful "transcription crashed" path as any other
+                # unexpected exception, rather than telling the user to
+                # run `uv sync`.
+                logger.exception(
+                    "Transcription failed during web analysis for job %s "
+                    "due to non-optional ImportError (module=%r).",
+                    job_id,
+                    failed_module,
+                )
+                transcript_status = {
+                    "state": "error",
+                    "message": (
+                        "Transcription failed, so these results do not "
+                        "include transcript data."
+                    ),
+                }
         except Exception:
             logger.exception("Transcription failed during web analysis for job %s.", job_id)
             transcript_status = {

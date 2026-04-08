@@ -644,6 +644,81 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
     assert payload["timeline"]["word_segments"] == []
 
 
+def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
+    """ImportError on a whitelisted optional dep surfaces as unavailable + install hint.
+
+    The ImportError catch in web/api.py whitelists known optional
+    transcription dependencies (torch, whisper, etc.). A failure from one
+    of these should surface the uv-sync install hint. See PR #89
+    second-review Important #2.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError("No module named 'torch'", name="torch"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    assert payload["transcript_status"]["state"] == "unavailable"
+    assert "uv sync --extra transcribe" in payload["transcript_status"]["message"]
+
+
+def test_upload_classifies_first_party_importerror_as_error(client):
+    """ImportError on a non-whitelisted module must NOT be mis-labelled as 'install me'.
+
+    Regression for PR #89 second-review Important #2: the original catch
+    swallowed ANY ImportError as "optional dependency missing, run uv sync".
+    If a refactor broke a first-party import (e.g. WordSegment or
+    extract_segment_formants), the user would see an "install me"
+    message for a dependency they already have — actively misleading
+    for triage. The fix whitelists known optional deps and re-classifies
+    everything else as a generic error so the user learns the real
+    failure mode.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError(
+                    "cannot import name 'WordSegment' from "
+                    "'vocal_analyzer.models.timeline'",
+                    name="vocal_analyzer.models.timeline",
+                ),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    payload = result_resp.json()
+
+    assert result_resp.status_code == 200
+    assert payload["transcript"] is None
+    # Must be "error" — NOT "unavailable" — and must NOT contain a
+    # "uv sync" install hint, because the missing symbol is first-party
+    # and the user can't fix it with an install.
+    assert payload["transcript_status"]["state"] == "error"
+    assert "uv sync" not in payload["transcript_status"]["message"]
+    assert payload["transcript_status"]["message"] == (
+        "Transcription failed, so these results do not include "
+        "transcript data."
+    )
+
+
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
