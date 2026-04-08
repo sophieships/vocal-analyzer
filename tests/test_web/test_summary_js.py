@@ -125,6 +125,37 @@ def _run_build_summary(payload_literal: str) -> dict:
     return json.loads(completed.stdout.strip())
 
 
+def _run_build_summary_capturing_error(payload_literal: str) -> str | None:
+    """Run buildSummary and return the thrown error message, if any."""
+    source = SUMMARY_JS_PATH.read_text()
+    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
+    harness = _build_summary_test_harness(
+        f"{metrics_decl}\n{build_summary_source}",
+        payload_literal,
+    )
+    # Wrap the harness in try/catch so the node process exits 0 either way
+    # and we can compare the thrown message string.
+    wrapped = textwrap.dedent(
+        f"""
+        try {{
+          {harness}
+        }} catch (err) {{
+          console.log(JSON.stringify({{error: err.message}}));
+        }}
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", wrapped],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    payload = json.loads(completed.stdout.strip())
+    return payload.get("error")
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
     """Spectrum bars + tile grid + detail list all render from result.metrics.
@@ -503,3 +534,39 @@ def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
 
     assert "Pitch (F0):170" in result["spectrumBars"]
     assert "Formant Dispersion" not in result["spectrumBars"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_build_summary_throws_when_metrics_field_missing() -> None:
+    """A missing `metrics` field is a hard error, not a silent empty state.
+
+    The dashboard is fully driven by the metric registry payload, so a
+    response without `metrics` (typically a stale dev server running code
+    from before metric_displays was added to /api/result) must surface a
+    visible error rather than silently rendering empty placeholder cards.
+    """
+    payload = """{
+      analysis: { pitch: { mean: 170 }, formants: {} },
+      ranges: { pitch: {}, formant_dispersion: {} },
+    }"""
+
+    error_message = _run_build_summary_capturing_error(payload)
+
+    assert error_message is not None
+    assert "metrics" in error_message
+    assert "stale" in error_message.lower()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_build_summary_throws_when_metrics_field_is_not_an_array() -> None:
+    """Non-array `metrics` (e.g. null) also fails fast with the same error."""
+    payload = """{
+      analysis: { pitch: { mean: 170 }, formants: {} },
+      ranges: { pitch: {}, formant_dispersion: {} },
+      metrics: null,
+    }"""
+
+    error_message = _run_build_summary_capturing_error(payload)
+
+    assert error_message is not None
+    assert "metrics" in error_message

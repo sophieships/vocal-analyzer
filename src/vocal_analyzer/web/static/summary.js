@@ -247,7 +247,23 @@ const PRIMARY_METRIC_TARGETS = [
  */
 function buildSummary(result) {
   const ranges = result.ranges || {};
-  const metrics = result.metrics || [];
+
+  // The dashboard is fully driven by `result.metrics`. Empty array is a
+  // valid "this recording produced no metrics" state, but a missing or
+  // non-array `metrics` field means the backend payload doesn't match the
+  // frontend contract — almost always a stale dev server running code from
+  // before metric_displays was added to /api/result. Throwing here lets
+  // app.js surface the message in the dashboard cards instead of silently
+  // showing the per-category "no data" placeholders that mask the real
+  // problem.
+  if (!Array.isArray(result.metrics)) {
+    throw new Error(
+      'API response is missing the `metrics` array. The web server may be ' +
+      'running stale code from before metric_displays was added to ' +
+      '/api/result — restart it and refresh.'
+    );
+  }
+  const metrics = result.metrics;
 
   const metricsByKey = {};
   for (const metric of metrics) {
