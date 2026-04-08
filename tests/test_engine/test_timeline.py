@@ -18,6 +18,21 @@ def _make_sound(duration: float = 3.0, freq: float = 200.0, sr: int = 44100) -> 
     return parselmouth.Sound(samples, sampling_frequency=sr)
 
 
+def _make_voiced_silence_voiced_sound(
+    sr: int = 16_000,
+    voiced_duration: float = 1.0,
+    silence_duration: float = 1.0,
+    freq: float = 180.0,
+) -> parselmouth.Sound:
+    """Create a voiced-silence-voiced signal for voicing-gap regression tests."""
+    voiced_t = np.linspace(0, voiced_duration, int(sr * voiced_duration), endpoint=False)
+    silence_t = np.linspace(0, silence_duration, int(sr * silence_duration), endpoint=False)
+    voiced = 0.3 * np.sin(2 * np.pi * freq * voiced_t)
+    silence = np.zeros_like(silence_t)
+    samples = np.concatenate((voiced, silence, voiced))
+    return parselmouth.Sound(samples, sampling_frequency=sr)
+
+
 def test_extract_timeline_returns_timeline_data():
     sound = _make_sound()
     result = extract_timeline(sound)
@@ -128,3 +143,26 @@ def test_extract_timeline_disables_corridor_without_voiced_times(
 
     assert result.formant_tracks
     assert calls[0]["optimize_ceiling"] is False
+
+
+def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
+    result = extract_timeline(_make_voiced_silence_voiced_sound())
+
+    middle_formants = [
+        (time_s, f1, f2, f3)
+        for time_s, f1, f2, f3 in result.formant_tracks
+        if 1.05 <= time_s <= 1.95
+    ]
+    assert middle_formants
+    assert all(f1 is None and f2 is None and f3 is None for _, f1, f2, f3 in middle_formants)
+
+    leading_pitch = [
+        f0 for time_s, f0 in result.pitch_contour
+        if 0.2 <= time_s <= 0.8 and f0 is not None
+    ]
+    trailing_pitch = [
+        f0 for time_s, f0 in result.pitch_contour
+        if 2.2 <= time_s <= 2.8 and f0 is not None
+    ]
+    assert leading_pitch
+    assert trailing_pitch

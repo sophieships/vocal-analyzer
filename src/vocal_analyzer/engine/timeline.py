@@ -8,6 +8,10 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.voicing import (
+    DEFAULT_VOICING_TOLERANCE_S,
+    _is_near_voiced_time,
+)
 from vocal_analyzer.models.timeline import TimelineData
 
 TARGET_WAVEFORM_POINTS = 4000
@@ -27,14 +31,17 @@ def extract_timeline(
     """
     duration = sound.get_total_duration()
 
-    pitch_contour = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
+    pitch_contour, voiced_times = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
     formant_analysis = prepare_formant_analysis(
         sound,
         pitch_median_hz=pitch_median_hz,
         max_formant=max_formant,
         optimize_ceiling=False,
     )
-    formant_tracks = _extract_formant_tracks(formant_analysis.formant)
+    formant_tracks = _extract_formant_tracks(
+        formant_analysis.formant,
+        voiced_times=voiced_times,
+    )
     intensity_contour = _extract_intensity_contour(sound, pitch_floor)
     waveform_samples, waveform_sr = _extract_waveform(sound)
 
@@ -52,33 +59,49 @@ def _extract_pitch_contour(
     sound: parselmouth.Sound,
     pitch_floor: float,
     pitch_ceiling: float,
-) -> list[tuple[float, float | None]]:
-    """Extract (time, f0_or_none) pairs from the pitch analysis."""
+) -> tuple[list[tuple[float, float | None]], np.ndarray]:
+    """Extract contour points plus voiced timestamps from the pitch analysis."""
     pitch = sound.to_pitch_ac(
         pitch_floor=pitch_floor,
         pitch_ceiling=pitch_ceiling,
         very_accurate=True,
     )
     contour: list[tuple[float, float | None]] = []
+    pitch_values = pitch.selected_array["frequency"]
+    voiced_times = np.array([
+        pitch.get_time_from_frame_number(i + 1)
+        for i, frequency in enumerate(pitch_values)
+        if frequency > 0
+    ])
     for i in range(pitch.n_frames):
         t = pitch.get_time_from_frame_number(i + 1)
         f0 = pitch.get_value_in_frame(i + 1)
         contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
-    return contour
+    return contour, voiced_times
 
 
 def _extract_formant_tracks(
     formant: parselmouth.Formant,
+    voiced_times: np.ndarray | None = None,
+    voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
 ) -> list[tuple[float, float | None, float | None, float | None]]:
     """Extract (time, f1, f2, f3) tuples from formant analysis."""
     tracks: list[tuple[float, float | None, float | None, float | None]] = []
     for i in range(formant.n_frames):
         t = formant.get_time_from_frame_number(i + 1)
+        rounded_time = round(t, 4)
+        if voiced_times is not None and not _is_near_voiced_time(
+            t,
+            voiced_times,
+            tolerance_s=voicing_tolerance_s,
+        ):
+            tracks.append((rounded_time, None, None, None))
+            continue
         vals: list[float | None] = []
         for fn in (1, 2, 3):
             v = formant.get_value_at_time(fn, t)
             vals.append(round(v, 1) if not math.isnan(v) else None)
-        tracks.append((round(t, 4), vals[0], vals[1], vals[2]))
+        tracks.append((rounded_time, vals[0], vals[1], vals[2]))
     return tracks
 
 
