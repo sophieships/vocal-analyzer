@@ -72,6 +72,22 @@ def test_settings_form_persists_per_field_to_local_storage() -> None:
     assert "appendSettingsToFormData(formData)" in source
 
 
+def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
+    """The dashboard ships a model dropdown seeded from /api/config."""
+    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
+    app_js = APP_JS_PATH.read_text()
+
+    # The select element must exist with name="model" so the existing
+    # appendSettingsToFormData helper threads it into the upload payload.
+    assert 'id="settings-whisper-model"' in index_html
+    assert 'name="model"' in index_html
+
+    # The init helper must fetch /api/config and populate options.
+    assert "initWhisperModelOptions" in app_js
+    assert "/api/config" in app_js
+    assert "supported_models" in app_js
+
+
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     """The collapse helper should write '1' to localStorage when collapsing."""
     source = APP_JS_PATH.read_text()

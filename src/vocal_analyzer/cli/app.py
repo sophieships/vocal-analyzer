@@ -41,3 +41,12 @@ def _register_serve_command() -> None:
 
 
 _register_serve_command()
+
+
+def _register_config_command() -> None:
+    from vocal_analyzer.cli.config_cmd import config_app
+
+    app.add_typer(config_app, name="config")
+
+
+_register_config_command()

@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
@@ -27,6 +28,7 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -261,16 +263,36 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
 atexit.register(shutdown_resources)
 
 
+def _resolve_whisper_model(raw: str | None) -> str:
+    """Validate a request-supplied model name, falling back to user config.
+
+    A blank/missing field defers to the persisted user preference. An
+    explicitly supplied value must be one of ``SUPPORTED_MODELS`` so we can
+    fail fast with a 422 instead of silently swapping in something else.
+    """
+    if raw is None or raw.strip() == "":
+        return load_config().whisper_model
+    value = raw.strip()
+    if value not in SUPPORTED_MODELS:
+        raise ValueError(
+            f"Unsupported whisper model {value!r}. "
+            f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+        )
+    return value
+
+
 def _run_analysis(
     job_id: str,
     audio_path: Path,
     config: AnalysisConfig | None = None,
+    whisper_model: str | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
     ``config`` defaults to a fresh ``AnalysisConfig()`` so background
     workers triggered without sidebar overrides keep the historical
-    behaviour.
+    behaviour. ``whisper_model`` defaults to the persisted user config so
+    the web flow mirrors the CLI default.
     """
     try:
         if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
@@ -348,7 +370,8 @@ def _run_analysis(
                 from vocal_analyzer.engine.vowel_formants import extract_segment_formants
                 from vocal_analyzer.models.timeline import WordSegment
 
-                transcript = transcribe_audio(audio_path)
+                effective_model = whisper_model or load_config().whisper_model
+                transcript = transcribe_audio(audio_path, model_name=effective_model)
                 vowel_formants = extract_segment_formants(
                     sound,
                     transcript.segments,
@@ -468,6 +491,7 @@ async def upload_audio(
     formant_mode: str | None = Form(default=None),
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -488,6 +512,7 @@ async def upload_audio(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
         )
+        whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=422)
 
@@ -533,9 +558,26 @@ async def upload_audio(
             "completed_at": None,
         }
 
-    _executor.submit(_run_analysis, job_id, audio_path, config)
+    _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
 
     return JSONResponse({"job_id": job_id})
+
+
+@router.get("/config")
+async def get_config() -> JSONResponse:
+    """Return the user's persisted preferences and the list of legal values.
+
+    The dashboard reads this on first paint to seed the model selector with
+    both the user's saved default and the full set of supported sizes, so
+    the dropdown stays in sync with whatever the CLI just wrote.
+    """
+    config = load_config()
+    return JSONResponse(
+        {
+            "whisper_model": config.whisper_model,
+            "supported_models": list(SUPPORTED_MODELS),
+        }
+    )
 
 
 @router.get("/status/{job_id}")

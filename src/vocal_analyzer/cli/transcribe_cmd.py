@@ -8,11 +8,11 @@ from typing import Annotated
 
 import typer
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
-    DEFAULT_MODEL,
     SUPPORTED_MODELS,
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -26,14 +26,18 @@ def transcribe(
         typer.Argument(help="Path to a WAV or MP3 audio file to transcribe."),
     ],
     model: Annotated[
-        str,
+        str | None,
         typer.Option(
             "--model",
             "-m",
-            help=f"Whisper model size ({', '.join(SUPPORTED_MODELS)}). "
-            "Larger models are more accurate but slower to download and run.",
+            help=(
+                f"Whisper model size ({', '.join(SUPPORTED_MODELS)}). "
+                "Larger models are more accurate but slower to download and run. "
+                "Defaults to the persisted user config "
+                "(see `vocal-analyzer config show`)."
+            ),
         ),
-    ] = DEFAULT_MODEL,
+    ] = None,
     max_formant: Annotated[
         float | None,
         typer.Option(
@@ -55,6 +59,9 @@ def transcribe(
     from vocal_analyzer.engine.audio import load_audio
     from vocal_analyzer.engine.transcription import transcribe_audio
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+
+    if model is None:
+        model = load_config().whisper_model
 
     try:
         try:
