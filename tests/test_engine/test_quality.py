@@ -101,6 +101,71 @@ def test_estimate_snr_returns_none_when_voiced_times_empty():
     assert estimate_snr_db(_make_sound(samples, sr), np.array([])) is None
 
 
+def test_estimate_snr_ignores_voiceless_consonant_energy_in_unvoiced_pool():
+    """Clean studio speech with high-energy voiceless consonants (/s/,
+    /f/, /t/) in the unvoiced pool must still score well above the
+    warning threshold. The min-statistics noise floor (p10 of unvoiced
+    frames) must select the truly silent inter-word frames — not the
+    fricatives — so clean studio audio doesn't incorrectly trip the
+    noisy-recording warning. This is the regression guard for the
+    bug where every CMU Arctic sample was flagged as low-SNR.
+    """
+    sr = 16_000
+    rng = np.random.default_rng(seed=11)
+    # Voiced segment: loud sine (speech energy).
+    voiced_t = np.linspace(0, 1.0, sr, endpoint=False)
+    voiced = 0.4 * np.sin(2 * np.pi * 200 * voiced_t)
+    # Unvoiced "fricative" segment: broadband noise at a level typical
+    # of sustained /s/ (only ~12 dB below the vowel, well above the
+    # studio noise floor).
+    fricative = 0.1 * rng.standard_normal(int(sr * 0.4))
+    # Silent inter-word frames: a digital-silence gap of ~300 ms.
+    silence = 1e-5 * rng.standard_normal(int(sr * 0.3))
+    # A second voiced segment to keep the voiced pool well above the
+    # 10-frame floor.
+    voiced2_t = np.linspace(0, 0.8, int(sr * 0.8), endpoint=False)
+    voiced2 = 0.4 * np.sin(2 * np.pi * 200 * voiced2_t)
+    samples = np.concatenate((voiced, fricative, silence, voiced2))
+
+    # Voicing covers the sine regions but NOT the fricative or silence.
+    voiced_times = np.concatenate(
+        (
+            _voiced_times_for_range(0.0, 1.0),
+            _voiced_times_for_range(1.7, 2.5),
+        )
+    )
+
+    snr = estimate_snr_db(_make_sound(samples, sr), voiced_times)
+
+    assert snr is not None
+    # The bottom decile of the unvoiced pool should latch onto the
+    # silence gap (far below the fricative), yielding a clean-studio
+    # SNR well above the 30 dB warning threshold.
+    assert snr >= SNR_WARNING_THRESHOLD_DB
+
+
+def test_estimate_snr_returns_clean_clamp_when_unvoiced_pool_is_mostly_digital_silence():
+    """Recordings with zero-padded silence (RAVDESS, trimmed corpora)
+    must not crash the noise-floor estimate. When most of the unvoiced
+    pool is exact digital zero, the true noise floor is below the
+    quantization limit, so the estimator must report the upper clamp
+    rather than falling through to ``None`` and dropping the warning
+    entirely.
+    """
+    sr = 16_000
+    t = np.linspace(0, 1.0, sr, endpoint=False)
+    voiced = 0.4 * np.sin(2 * np.pi * 200 * t)
+    # Long digital-silence tail (exact zeros — as RAVDESS normalizes).
+    silence = np.zeros(int(sr * 1.0), dtype=np.float64)
+    samples = np.concatenate((voiced, silence))
+    voiced_times = _voiced_times_for_range(0.0, 1.0)
+
+    snr = estimate_snr_db(_make_sound(samples, sr), voiced_times)
+
+    assert snr is not None
+    assert snr == 80.0
+
+
 def test_estimate_snr_clamps_extreme_studio_ratios_to_upper_bound():
     """When the unvoiced pool is near digital silence the raw ratio can
     exceed 100 dB; the displayed value must be capped at 80 dB."""
