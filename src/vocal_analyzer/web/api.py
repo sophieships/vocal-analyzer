@@ -349,7 +349,10 @@ def _run_analysis(
                 logger.exception("Transcription failed during web analysis for job %s.", job_id)
                 transcript_status = {
                     "state": "error",
-                    "message": "Transcription failed, so these results do not include transcript data.",
+                    "message": (
+                        "Transcription failed, so these results do not "
+                        "include transcript data."
+                    ),
                 }
 
         # Build the canonical metric displays + a data-only summary paragraph.
