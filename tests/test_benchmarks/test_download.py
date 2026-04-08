@@ -489,6 +489,59 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     assert provenance["downloaded_at"]
 
 
+def test_hf_rows_aborts_repeated_pages_without_progress(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    manifest = SuiteManifest(
+        name="public_seed",
+        version="v1",
+        archives=_hf_manifest().archives,
+        entries=(
+            CorpusEntry(
+                entry_id="entry-2",
+                dataset="thorsten_voice",
+                archive_key="thorsten",
+                source_name="missing-row.wav",
+                speaker_id="thorsten",
+                language="de",
+                bucket="regression_baseline",
+                expected_stressor="none",
+            ),
+        ),
+    )
+    spec = manifest.archive("thorsten")
+    calls = {"count": 0}
+
+    def fake_fetch_json(_url: str) -> object:
+        calls["count"] += 1
+        return {
+            "rows": [
+                {
+                    "row_idx": 0,
+                    "row": {
+                        "id": "sample-row",
+                        "audio": [{"src": "https://audio.test/sample.wav"}],
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+
+    with (
+        caplog.at_level(logging.WARNING),
+        pytest.raises(FileNotFoundError, match=r"Could not find missing-row\.wav"),
+    ):
+        download._copy_hf_rows_entries(spec, manifest, list(manifest.entries), batch_size=1)
+
+    assert calls["count"] == 2
+    assert "Aborting Hugging Face rows pagination" in caplog.text
+    assert "thorsten" in caplog.text
+
+
 def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

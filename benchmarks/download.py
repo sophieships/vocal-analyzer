@@ -534,11 +534,13 @@ def _copy_hf_rows_entries(
     }
     resolved: dict[str, str] = {}
     offset = 0
+    previous_page_marker: tuple[tuple[int, str], ...] | None = None
     while remaining:
         payload = _fetch_json(f"{spec.url}&offset={offset}&length={batch_size}")
         rows = _validated_hf_rows_payload(payload, spec, offset=offset)
         if not rows:
             break
+        current_page_marker: list[tuple[int, str]] = []
         for row_fallback_idx, item in enumerate(rows):
             row_idx, _row, row_id, audio_src = _validated_hf_row(
                 spec,
@@ -546,6 +548,7 @@ def _copy_hf_rows_entries(
                 item=item,
                 row_fallback_idx=row_fallback_idx,
             )
+            current_page_marker.append((row_idx, row_id))
             matches = [
                 entry_id
                 for entry_id, (entry, _) in remaining.items()
@@ -566,6 +569,16 @@ def _copy_hf_rows_entries(
                     source_name=entry.source_name,
                 )
                 resolved[entry.entry_id] = str(destination)
+        page_marker = tuple(current_page_marker)
+        if page_marker == previous_page_marker:
+            logger.warning(
+                "Aborting Hugging Face rows pagination for %s at offset %s after repeated page %s",
+                spec.key,
+                offset,
+                page_marker,
+            )
+            break
+        previous_page_marker = page_marker
         offset += len(rows)
 
     if remaining:
