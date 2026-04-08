@@ -8,8 +8,16 @@ from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis, select_formant_ceiling
-from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.engine.transcription import (
+    TranscriptionPayloadError,
+    WhisperNotAvailableError,
+)
 from vocal_analyzer.models.results import PitchResult
+from vocal_analyzer.models.transcription import (
+    TranscriptResult,
+    TranscriptSegment,
+    VowelFormant,
+)
 
 runner = CliRunner()
 
@@ -178,3 +186,150 @@ def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
 
     assert result.exit_code == 0
     prepare_mock.assert_called_once()
+
+
+def test_transcribe_rich_renders_per_word_formant_table(tmp_path):
+    """The default (rich) output path should render a per-word formant
+    table without crashing when vowel_formants are present. Pre-#50 this
+    code path had no test, so a regression in the Rich Table construction
+    would only be caught manually."""
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    transcript = TranscriptResult(
+        full_text="hello world",
+        segments=[
+            TranscriptSegment(text="hello", start=0.0, end=0.4),
+            TranscriptSegment(text="world", start=0.5, end=0.9),
+        ],
+        model_name="base",
+        vowel_formants=[],
+    )
+    vowel_formants = [
+        VowelFormant(
+            segment=transcript.segments[0],
+            f1_median=520.0,
+            f2_median=1850.0,
+            f3_median=2700.0,
+            num_frames=12,
+        ),
+        VowelFormant(
+            segment=transcript.segments[1],
+            f1_median=480.0,
+            f2_median=1790.0,
+            f3_median=2650.0,
+            num_frames=10,
+        ),
+    ]
+    voiced_info = MagicMock(voiced_times=np.array([0.05, 0.15, 0.25, 0.6, 0.7, 0.8]))
+
+    with (
+        patch(
+            "vocal_analyzer.engine.transcription.transcribe_audio",
+            return_value=transcript,
+        ),
+        patch(
+            "vocal_analyzer.engine.audio.load_audio",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            return_value=(
+                PitchResult(
+                    mean=190.0,
+                    median=188.0,
+                    min=170.0,
+                    max=210.0,
+                    std_dev=8.0,
+                    range=40.0,
+                    percentage_voiced=1.0,
+                    std_dev_semitones=1.1,
+                ),
+                voiced_info,
+            ),
+        ),
+        patch(
+            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+            return_value=vowel_formants,
+        ),
+    ):
+        result = runner.invoke(app, ["transcribe", str(audio)])
+
+    assert result.exit_code == 0
+    # The Rich table renders both word texts and a header row.
+    assert "hello" in result.output
+    assert "world" in result.output
+    # F1 values are formatted as integers in the table.
+    assert "520" in result.output
+    assert "480" in result.output
+    # The resonance summary block should appear.
+    assert "Resonance Summary" in result.output
+
+
+def test_transcribe_unexpected_engine_error_exits_cleanly(tmp_path):
+    """An unexpected exception inside the engine should produce a one-line
+    error message and exit code 1, not a Python traceback."""
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    transcript = TranscriptResult(
+        full_text="hi",
+        segments=[TranscriptSegment(text="hi", start=0.0, end=0.2)],
+        model_name="base",
+        vowel_formants=[],
+    )
+
+    with (
+        patch(
+            "vocal_analyzer.engine.transcription.transcribe_audio",
+            return_value=transcript,
+        ),
+        patch(
+            "vocal_analyzer.engine.audio.load_audio",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            return_value=(
+                PitchResult(
+                    mean=200.0,
+                    median=200.0,
+                    min=180.0,
+                    max=220.0,
+                    std_dev=5.0,
+                    range=40.0,
+                    percentage_voiced=1.0,
+                    std_dev_semitones=1.0,
+                ),
+                MagicMock(voiced_times=np.array([0.0, 0.1, 0.2])),
+            ),
+        ),
+        patch(
+            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+            side_effect=RuntimeError("synthetic engine fault"),
+        ),
+    ):
+        result = runner.invoke(app, ["transcribe", str(audio)])
+
+    assert result.exit_code == 1
+    assert "Transcription failed unexpectedly" in result.output
+    assert "RuntimeError" in result.output
+    assert "synthetic engine fault" in result.output
+
+
+def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
+    """Typed payload contract failures should keep the CLI-specific guidance."""
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    with patch(
+        "vocal_analyzer.engine.transcription.transcribe_audio",
+        side_effect=TranscriptionPayloadError("missing required key 'start'"),
+    ):
+        result = runner.invoke(app, ["transcribe", str(audio)])
+
+    assert result.exit_code == 1
+    assert "Whisper returned an unexpected payload format" in result.output
+    assert "uv sync --extra" in result.output
+    assert "transcribe" in result.output
+    assert "Transcription failed unexpectedly" not in result.output

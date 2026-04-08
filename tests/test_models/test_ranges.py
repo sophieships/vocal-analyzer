@@ -1,5 +1,7 @@
 """Tests for gender perception range classification."""
 
+import pytest
+
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -83,3 +85,14 @@ def test_range_contains():
     assert r.contains(100)  # inclusive low
     assert not r.contains(200)  # exclusive high
     assert not r.contains(99)
+
+
+def test_classify_rejects_none_with_explicit_typeerror():
+    """Per #53: classify() now raises a TypeError with a clear message
+    when called with None, instead of letting the comparison operator
+    surface a bare 'unsupported operand type' error. Callers must
+    decide upstream what to render for missing data."""
+    with pytest.raises(TypeError, match="requires a numeric value, not None"):
+        PITCH_RANGES.classify(None)
+    with pytest.raises(TypeError, match="requires a numeric value, not None"):
+        FORMANT_DISPERSION_RANGES.classify(None)

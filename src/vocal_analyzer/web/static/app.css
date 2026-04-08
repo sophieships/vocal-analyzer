@@ -1,4 +1,11 @@
-/* Vocal Analyzer — Dark theme matching the HTML report palette */
+/* Vocal Analyzer dashboard — dark theme.
+ *
+ * Color tokens were originally derived from the standalone HTML report
+ * so the two surfaces would feel like one product. They have since
+ * become the canonical dashboard palette in their own right; treat any
+ * future changes here as dashboard-first decisions, not "match the
+ * report" updates.
+ */
 
 :root {
   --bg: #0F1117;
