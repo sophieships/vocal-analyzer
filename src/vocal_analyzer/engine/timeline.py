@@ -11,6 +11,7 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
+    validate_voiced_times,
 )
 from vocal_analyzer.models.timeline import TimelineData
 
@@ -27,12 +28,35 @@ def extract_timeline(
     """Extract time-series contour data from a Sound for visualization.
 
     Returns a ``TimelineData`` containing pitch contour, formant tracks,
-    intensity contour, and a peak-envelope downsampled waveform.
+    intensity contour, and a peak-envelope downsampled waveform —
+    everything the Canvas timeline needs.
 
     This function does NOT populate ``TimelineData.word_segments`` —
     that field is filled in by callers that also run transcription
     (currently ``web/api.py``). When ``extract_timeline`` is called
     standalone, ``word_segments`` defaults to an empty list.
+
+    Pitch / formant gating asymmetry
+    --------------------------------
+    The pitch contour and formant tracks use *different* gating policies
+    on purpose:
+
+    * **Pitch contour**: emits one point per pitch frame. The value is
+      ``None`` only when Praat's pitch tracker reports NaN for that
+      frame (its native unvoiced/no-frequency decision). Voiced regions
+      report a numeric f0; unvoiced regions are sparse.
+    * **Formant tracks**: emit one point per *formant* frame, but the
+      value is gated to ``None`` whenever the timestamp is more than
+      ``DEFAULT_VOICING_TOLERANCE_S`` away from a voiced frame in
+      ``voiced_times``. Even if the LPC fit produced a finite F1/F2/F3
+      value at that timestamp, it is suppressed because LPC artifacts
+      in unvoiced regions are not real formants.
+
+    Consequence for downstream consumers: timeline JSON can show numeric
+    pitch values in regions where formant tracks are ``None``. This is
+    not a bug — it reflects the fact that the pitch tracker has its own
+    voiced/unvoiced decision built in, while the formant extractor does
+    not, so the formant gate is layered on top.
     """
     duration = sound.get_total_duration()
 
@@ -85,15 +109,21 @@ def _extract_pitch_contour(
 
 def _extract_formant_tracks(
     formant: parselmouth.Formant,
-    voiced_times: np.ndarray | None = None,
+    voiced_times: np.ndarray,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
 ) -> list[tuple[float, float | None, float | None, float | None]]:
-    """Extract (time, f1, f2, f3) tuples from formant analysis."""
+    """Extract (time, f1, f2, f3) tuples from formant analysis.
+
+    ``voiced_times`` is required (see issue #83). Pass ``np.array([])`` to
+    indicate "no voiced frames in this recording" — every track row will
+    be gated to None.
+    """
+    validate_voiced_times(voiced_times)
     tracks: list[tuple[float, float | None, float | None, float | None]] = []
     for i in range(formant.n_frames):
         t = formant.get_time_from_frame_number(i + 1)
         rounded_time = round(t, 4)
-        if voiced_times is not None and not is_near_voiced_time(
+        if not is_near_voiced_time(
             t,
             voiced_times,
             tolerance_s=voicing_tolerance_s,

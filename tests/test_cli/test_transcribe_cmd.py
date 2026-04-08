@@ -93,8 +93,11 @@ def test_transcribe_json_output(tmp_path):
     assert result.exit_code == 0
     assert "hello" in result.output
     assert "base" in result.output
+    # voiced_times is now a required positional (third argument), not a
+    # kwarg — see issue #83. Asserting on the positional position guards
+    # against a future refactor that re-introduces a None default.
     assert np.array_equal(
-        segment_formants_mock.call_args.kwargs["voiced_times"],
+        segment_formants_mock.call_args.args[2],
         np.array([0.1, 0.2, 0.3]),
     )
 
@@ -167,7 +170,11 @@ def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
                     percentage_voiced=0.0,
                     std_dev_semitones=None,
                 ),
-                MagicMock(),
+                # voiced_times must be a real ndarray; the empty array
+                # represents "silent recording, no voiced frames" and
+                # passes the #83 boundary validation in
+                # extract_segment_formants.
+                MagicMock(voiced_times=np.array([], dtype=float)),
             ),
         ),
         patch(

@@ -7,7 +7,10 @@ import parselmouth
 import pytest
 
 import vocal_analyzer.engine.timeline as timeline_module
-from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.timeline import (
+    _extract_formant_tracks,
+    extract_timeline,
+)
 from vocal_analyzer.models.timeline import TimelineData, WordSegment
 
 
@@ -197,6 +200,61 @@ def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
         if 1.05 <= time_s <= 1.95 and f0 is not None
     ]
     assert not middle_pitch
+
+
+class _FakeFormant:
+    """Minimal stand-in for parselmouth.Formant for contract-violation tests.
+
+    Gives us a deterministic, fast fixture for asserting that
+    ``_extract_formant_tracks`` rejects invalid ``voiced_times`` at the
+    boundary. Using a real Sound would hide the contract behind the
+    validation that happens earlier inside ``extract_timeline``.
+    """
+
+    n_frames = 3
+
+    def get_time_from_frame_number(self, frame_number: int) -> float:
+        return 0.1 * frame_number
+
+    def get_value_at_time(self, _formant_index: int, _time: float) -> float:
+        return 500.0
+
+
+def test_extract_formant_tracks_raises_type_error_on_none_voiced_times() -> None:
+    """_extract_formant_tracks must reject None voiced_times at the boundary.
+
+    The timeline path calls validate_voiced_times inside
+    _extract_formant_tracks; this test locks the boundary check so a future
+    refactor that drops the validate call (or removes voiced_times from the
+    signature) gets caught here. Parallel to the extract_segment_formants
+    tests in test_vowel_formants.py.
+    """
+    with pytest.raises(TypeError, match="voiced_times is required"):
+        _extract_formant_tracks(_FakeFormant(), voiced_times=None)  # type: ignore[arg-type]
+
+
+def test_extract_formant_tracks_raises_on_2d_voiced_times() -> None:
+    with pytest.raises(ValueError, match="must be 1-D"):
+        _extract_formant_tracks(
+            _FakeFormant(),
+            voiced_times=np.array([[0.1, 0.2], [0.3, 0.4]]),
+        )
+
+
+def test_extract_formant_tracks_raises_on_unsorted_voiced_times() -> None:
+    with pytest.raises(ValueError, match="sorted ascending"):
+        _extract_formant_tracks(
+            _FakeFormant(),
+            voiced_times=np.array([0.3, 0.1, 0.2]),
+        )
+
+
+def test_extract_formant_tracks_raises_on_nan_voiced_times() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        _extract_formant_tracks(
+            _FakeFormant(),
+            voiced_times=np.array([0.1, float("nan"), 0.3]),
+        )
 
 
 def test_extract_timeline_handles_fully_silent_audio() -> None:
