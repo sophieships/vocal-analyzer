@@ -12,12 +12,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
-from contextlib import suppress
 from pathlib import Path
 
 import parselmouth
 
+from benchmarks._staging import cleanup_staging_dir, staging_run_dir
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
@@ -48,16 +47,6 @@ DEFAULT_SCALING_DURATIONS: list[int | str] = [30, 60, 120, "full"]
 def _build_run_dir(ts: str, git: dict[str, object]) -> Path:
     short_sha = str(git.get("short_sha", "nogit"))
     return PERF_RUNS_DIR / f"{ts}-{short_sha}"
-
-
-def _staging_run_dir(run_dir: Path) -> Path:
-    return run_dir.parent / ".staging" / run_dir.name
-
-
-def _cleanup_staging_dir(staging_dir: Path) -> None:
-    shutil.rmtree(staging_dir, ignore_errors=True)
-    with suppress(OSError):
-        staging_dir.parent.rmdir()
 
 
 def _append_history(record: dict[str, object]) -> None:
@@ -275,7 +264,7 @@ def _write_artifacts(
     summary_md: str,
     history_record: dict[str, object],
 ) -> None:
-    staging_dir = _staging_run_dir(run_dir)
+    staging_dir = staging_run_dir(run_dir)
     try:
         staging_dir.mkdir(parents=True, exist_ok=True)
         write_json(staging_dir / "results.json", results_payload)
@@ -287,7 +276,7 @@ def _write_artifacts(
             f"Failed to write benchmark artifacts under {run_dir}: {exc}"
         ) from exc
     finally:
-        _cleanup_staging_dir(staging_dir)
+        cleanup_staging_dir(staging_dir)
 
 
 # ---- main --------------------------------------------------------------------
