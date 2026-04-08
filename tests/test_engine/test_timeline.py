@@ -115,6 +115,28 @@ def test_word_segment_round_trip():
     assert restored.end == 1.5
 
 
+def test_timeline_data_from_dict_backcompat_missing_word_segments():
+    """A timeline payload from before word_segments was added must
+    rehydrate cleanly with an empty word_segments list, not raise.
+    Locks in the backward-compat default in TimelineData.from_dict so
+    a future refactor can't drop the .get() fallback."""
+    legacy_payload = {
+        "duration": 2.0,
+        "pitch_contour": [[0.1, 200.0], [0.2, None]],
+        "formant_tracks": [[0.1, 500.0, 1500.0, 2800.0]],
+        "intensity_contour": [[0.1, 70.0]],
+        "waveform_samples": [0.1, -0.2],
+        "waveform_sample_rate": 100.0,
+        # Note: no "word_segments" key — represents a stored timeline
+        # payload from before that field existed.
+    }
+
+    restored = TimelineData.from_dict(legacy_payload)
+
+    assert restored.duration == 2.0
+    assert restored.word_segments == []
+
+
 def test_extract_timeline_disables_corridor_without_voiced_times(
     monkeypatch: pytest.MonkeyPatch,
 ):
