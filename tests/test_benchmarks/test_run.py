@@ -316,6 +316,69 @@ def test_run_suite_tags_private_local_entries_as_private_source(
     assert results[0]["source_kind"] == "private"
 
 
+def test_run_suite_cleans_up_staging_and_skips_history_on_artifact_failure(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    entry = _entry("good-entry")
+    manifest = _manifest((entry,))
+    run_dir_root = tmp_path / "runs"
+    recorded_history: list[dict[str, object]] = []
+    real_write_json = run.write_json
+
+    monkeypatch.setattr(run, "manifest_for_subset", lambda suite_name, subset: manifest)
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
+    monkeypatch.setattr(
+        run,
+        "normalize_manifest",
+        lambda _manifest: {"good-entry": str(tmp_path / "good.wav")},
+    )
+    monkeypatch.setattr(run, "RUNS_DIR", run_dir_root)
+    monkeypatch.setattr(
+        run,
+        "ensure_layout",
+        lambda: run_dir_root.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(run, "append_history", recorded_history.append)
+    monkeypatch.setattr(run, "now_utc", lambda: datetime(2026, 4, 1, tzinfo=UTC))
+    monkeypatch.setattr(
+        run,
+        "git_metadata",
+        lambda: {"sha": "abc", "short_sha": "abc123", "branch": "main", "dirty": False},
+    )
+    monkeypatch.setattr(
+        run,
+        "environment_metadata",
+        lambda: {
+            "machine": "local",
+            "python_version": "3.14.0",
+            "parselmouth_version": "0.4.7",
+        },
+    )
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
+    monkeypatch.setattr(
+        run,
+        "analyze_file",
+        lambda _path, config=None: _FakeResult("good"),
+    )
+
+    def flaky_write_json(path: Path, payload: object) -> None:
+        real_write_json(path, payload)
+        if path.name == "comparison.json":
+            raise OSError("disk full")
+
+    monkeypatch.setattr(run, "write_json", flaky_write_json)
+
+    with pytest.raises(OSError, match="disk full"):
+        run.run_suite("public-seed")
+
+    final_run_dir = run_dir_root / "20260401T000000Z-abc123"
+    assert final_run_dir.exists() is False
+    assert recorded_history == []
+    assert (run_dir_root / ".staging").exists() is False
+
+
 def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> None:
     monkeypatch.setattr(
         run,

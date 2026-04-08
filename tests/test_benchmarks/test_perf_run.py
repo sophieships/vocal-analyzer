@@ -286,3 +286,35 @@ class TestMainValidation:
 
         output = capsys.readouterr().out
         assert "SUMMARY PRINTED" in output
+
+
+class TestTransactionalArtifacts:
+    def test_write_artifacts_cleans_up_staging_and_skips_history_on_failure(
+        self, tmp_path, monkeypatch
+    ):
+        run_dir = tmp_path / "runs" / "20260402T000000Z-abc1234"
+        recorded_history: list[dict[str, object]] = []
+        real_write_json = perf_run.write_json
+
+        def flaky_write_json(path, payload):
+            real_write_json(path, payload)
+            if path.name == "results.json":
+                raise OSError("disk full")
+
+        monkeypatch.setattr(perf_run, "write_json", flaky_write_json)
+        monkeypatch.setattr(perf_run, "_append_history", recorded_history.append)
+
+        with pytest.raises(
+            ValueError,
+            match=r"Failed to write benchmark artifacts under .*disk full",
+        ):
+            perf_run._write_artifacts(
+                run_dir=run_dir,
+                results_payload={"timestamp": "20260402T000000Z"},
+                summary_md="# Summary\n",
+                history_record={"artifact_dir": str(run_dir)},
+            )
+
+        assert run_dir.exists() is False
+        assert recorded_history == []
+        assert (run_dir.parent / ".staging").exists() is False

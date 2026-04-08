@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import shutil
 import traceback
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import asdict
 from pathlib import Path
 from typing import TypeVar, cast
@@ -250,6 +253,16 @@ def _source_kind_for_suite(suite_name: str) -> BenchmarkSourceKind:
     return "private" if suite_name == "private-local" else "public"
 
 
+def _staging_run_dir(run_dir: Path) -> Path:
+    return run_dir.parent / ".staging" / run_dir.name
+
+
+def _cleanup_staging_dir(staging_dir: Path) -> None:
+    shutil.rmtree(staging_dir, ignore_errors=True)
+    with suppress(OSError):
+        staging_dir.parent.rmdir()
+
+
 def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     """Run one named benchmark suite and write structured artifacts."""
     ensure_layout()
@@ -257,7 +270,7 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     timestamp = now_utc()
     git = git_metadata()
     run_dir = RUNS_DIR / f"{timestamp_slug(timestamp)}-{git['short_sha']}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    staging_dir = _staging_run_dir(run_dir)
 
     manifest_rows, manifest_failures = _run_manifest_entries(
         manifest,
@@ -280,28 +293,35 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     }
     summary = summarize_results(rows, failures)
 
-    write_json(run_dir / "metadata.json", metadata)
-    write_json(run_dir / "results.json", rows)
-    write_json(run_dir / "failures.json", failures)
-    write_json(
-        run_dir / "comparison.json",
-        cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
-    )
-    (run_dir / "summary.md").write_text(render_summary_markdown(metadata, summary, failures))
-    append_history(
-        build_history_record(
-            mode="run",
-            timestamp=metadata["timestamp"],
-            suite=history_suite_name(suite_name, subset),
-            baseline_version=metadata["baseline_version"],
-            git=git,
-            environment=metadata["environment"],
-            pass_count=summary["passed_files"],
-            warn_count=0,
-            fail_count=summary["failed_files"],
-            artifact_dir=str(run_dir),
+    try:
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        write_json(staging_dir / "metadata.json", metadata)
+        write_json(staging_dir / "results.json", rows)
+        write_json(staging_dir / "failures.json", failures)
+        write_json(
+            staging_dir / "comparison.json",
+            cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
         )
-    )
+        (staging_dir / "summary.md").write_text(
+            render_summary_markdown(metadata, summary, failures)
+        )
+        append_history(
+            build_history_record(
+                mode="run",
+                timestamp=metadata["timestamp"],
+                suite=history_suite_name(suite_name, subset),
+                baseline_version=metadata["baseline_version"],
+                git=git,
+                environment=metadata["environment"],
+                pass_count=summary["passed_files"],
+                warn_count=0,
+                fail_count=summary["failed_files"],
+                artifact_dir=str(run_dir),
+            )
+        )
+        os.rename(staging_dir, run_dir)
+    finally:
+        _cleanup_staging_dir(staging_dir)
     return run_dir
 
 
