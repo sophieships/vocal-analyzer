@@ -166,3 +166,29 @@ def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
     ]
     assert leading_pitch
     assert trailing_pitch
+
+    # Pitch contour should also reflect the silent middle; otherwise a
+    # regression where the voicing detector leaks into silence would be
+    # invisible to the formant-only assertions above.
+    middle_pitch = [
+        f0 for time_s, f0 in result.pitch_contour
+        if 1.05 <= time_s <= 1.95 and f0 is not None
+    ]
+    assert not middle_pitch
+
+
+def test_extract_timeline_handles_fully_silent_audio() -> None:
+    sr = 16_000
+    silent = parselmouth.Sound(np.zeros(sr * 2), sampling_frequency=sr)
+
+    result = extract_timeline(silent)
+
+    # Fully silent input means voiced_times is empty. The timeline
+    # should still populate without raising, and every formant row
+    # should be gated to None.
+    assert result.formant_tracks
+    assert all(
+        f1 is None and f2 is None and f3 is None
+        for _, f1, f2, f3 in result.formant_tracks
+    )
+    assert all(f0 is None for _, f0 in result.pitch_contour)
