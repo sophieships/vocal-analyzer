@@ -279,16 +279,19 @@ function buildSummary(result) {
   // The dashboard is fully driven by `result.metrics`. Empty array is a
   // valid "this recording produced no metrics" state, but a missing or
   // non-array `metrics` field means the backend payload doesn't match the
-  // frontend contract — almost always a stale dev server running code from
-  // before metric_displays was added to /api/result. Throwing here lets
-  // app.js surface the message in the dashboard cards instead of silently
-  // showing the per-category "no data" placeholders that mask the real
-  // problem.
+  // frontend contract. Throwing here lets app.js surface the message in
+  // the dashboard cards instead of silently showing the per-category "no
+  // data" placeholders that mask the real problem.
+  //
+  // Historically the most common cause was a stale dev server running
+  // code from before the metric registry array (built from
+  // `metric_displays` in api.py) was added to /api/result. The thrown
+  // message stays generic so it ages well past that specific incident
+  // — anything that drops or renames the field hits the same path.
   if (!Array.isArray(result.metrics)) {
     throw new Error(
-      'API response is missing the `metrics` array. The web server may be ' +
-      'running stale code from before metric_displays was added to ' +
-      '/api/result — restart it and refresh.'
+      "API response is missing the 'metrics' array — the analyzer " +
+      "server is out of date or misconfigured. Restart it and refresh."
     );
   }
   const metrics = result.metrics;

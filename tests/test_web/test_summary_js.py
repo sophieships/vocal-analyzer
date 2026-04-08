@@ -565,9 +565,8 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
     """A missing `metrics` field is a hard error, not a silent empty state.
 
     The dashboard is fully driven by the metric registry payload, so a
-    response without `metrics` (typically a stale dev server running code
-    from before metric_displays was added to /api/result) must surface a
-    visible error rather than silently rendering empty placeholder cards.
+    response without `metrics` must surface a visible error rather than
+    silently rendering empty placeholder cards.
     """
     payload = """{
       analysis: { pitch: { mean: 170 }, formants: {} },
@@ -577,8 +576,10 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
     error_message = _run_build_summary_capturing_error(payload)
 
     assert error_message is not None
+    # The error must name the bad field and include actionable guidance
+    # without baking in any one historical cause.
     assert "metrics" in error_message
-    assert "stale" in error_message.lower()
+    assert "restart" in error_message.lower()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
