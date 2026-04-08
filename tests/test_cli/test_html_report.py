@@ -1,5 +1,6 @@
 """Tests for the HTML report renderer."""
 
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -175,12 +176,16 @@ def test_html_has_inline_css_no_external_links():
 
 def test_html_contains_no_external_urls():
     html = _render()
-    # The SVG namespace URI is not a network reference — browsers never
-    # fetch it, it just identifies the SVG element namespace. Strip the
-    # known SVG namespace declarations before checking, so the report can
-    # still include the inline vowel-chart SVGs without tripping the
-    # offline-only assertion.
-    sanitized = html.replace('xmlns="http://www.w3.org/2000/svg"', "")
+    # An xmlns attribute is a namespace identifier, not a fetched URL —
+    # browsers don't issue a network request for it. Strip any
+    # `xmlns(:prefix)?="http..."` declaration before checking so the
+    # report can still ship inline SVGs (and any future XML namespace
+    # like `xmlns:xlink`) without tripping the offline-only assertion.
+    # Sanity-check that the sanitiser actually matched the SVG namespace
+    # we know is present, so a regex regression can't silently let real
+    # http:// URLs through.
+    assert 'xmlns="http://www.w3.org/2000/svg"' in html
+    sanitized = re.sub(r'\sxmlns(:\w+)?="https?://[^"]*"', "", html)
     assert "https://" not in sanitized
     assert "http://" not in sanitized
 
