@@ -304,15 +304,25 @@ class AudioInfo:
     num_channels: int
     file_path: str
     recording_date: str | None = None
+    # Approximate signal-to-noise ratio in dB, computed by
+    # ``vocal_analyzer.engine.quality.estimate_snr_db``. Optional
+    # because (a) older stored payloads don't have it, and (b) the
+    # estimator returns None for degenerate inputs (silent / very
+    # short / single-frame). Used to drive the ≥30 dB warning in
+    # ``_build_measurement_warnings``; never gates any metric.
+    estimated_snr_db: float | None = None
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "duration_seconds": self.duration_seconds,
             "sample_rate": self.sample_rate,
             "num_channels": self.num_channels,
             "file_path": self.file_path,
             "recording_date": self.recording_date,
         }
+        if self.estimated_snr_db is not None:
+            result["estimated_snr_db"] = self.estimated_snr_db
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> AudioInfo:
@@ -322,6 +332,7 @@ class AudioInfo:
             num_channels=data["num_channels"],
             file_path=data["file_path"],
             recording_date=data.get("recording_date"),
+            estimated_snr_db=data.get("estimated_snr_db"),
         )
 
 

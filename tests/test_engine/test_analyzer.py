@@ -159,6 +159,16 @@ def test_analyze_sound_adds_expected_measurement_warnings(
             file_path=str(path),
         ),
     )
+    # Stub the SNR estimator: a synthetic sustained sine produces a
+    # low percentile-difference SNR estimate that would fire the
+    # noisy-recording warning, drowning out the warnings this test is
+    # actually checking. Returning None means "SNR not measured" and
+    # bypasses the warning entirely.
+    monkeypatch.setattr(
+        analyzer_module,
+        "estimate_snr_db",
+        lambda _sound: None,
+    )
     monkeypatch.setattr(
         analyzer_module,
         "extract_pitch",
@@ -234,6 +244,15 @@ def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
             num_channels=1,
             file_path=str(path),
         ),
+    )
+    # See sibling test for the rationale: synthetic sustained tones
+    # produce low percentile-difference SNR that would fire the noisy-
+    # recording warning. Stub it to None so this test stays focused on
+    # the threshold-based warning logic it actually exercises.
+    monkeypatch.setattr(
+        analyzer_module,
+        "estimate_snr_db",
+        lambda _sound: None,
     )
     monkeypatch.setattr(
         analyzer_module,
@@ -312,6 +331,11 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
     )
     monkeypatch.setattr(
         analyzer_module,
+        "estimate_snr_db",
+        lambda _sound: None,
+    )
+    monkeypatch.setattr(
+        analyzer_module,
         "extract_pitch",
         lambda *_args, **_kwargs: (
             PitchResult(
@@ -367,6 +391,101 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
 
     assert any("Voice-quality extraction" in w for w in result.measurement_warnings)
     assert any("Intensity measurement" in w for w in result.measurement_warnings)
+
+
+def test_analyze_sound_emits_snr_warning_below_threshold(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Per #74: when the SNR estimator returns a value below the
+    Bridge2AI 30 dB threshold, the analyzer surfaces a noisy-recording
+    warning that explicitly says pitch and formants stay usable while
+    voice-quality and HNR may be biased."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "validate_audio",
+        lambda sound, path: AudioInfo(
+            duration_seconds=sound.duration,
+            sample_rate=44_100,
+            num_channels=1,
+            file_path=str(path),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "estimate_snr_db",
+        lambda _sound: 18.5,  # well under SNR_WARNING_THRESHOLD_DB
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_pitch",
+        lambda *_args, **_kwargs: (
+            PitchResult(
+                mean=150.0,
+                median=150.0,
+                min=145.0,
+                max=155.0,
+                std_dev=3.0,
+                range=10.0,
+                percentage_voiced=0.9,
+            ),
+            VoicedFrameInfo(
+                voiced_times=np.array([0.1, 0.2, 0.3]),
+                voiced_mask=np.array([True, True, True]),
+                total_frames=3,
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "prepare_formant_analysis",
+        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_formants",
+        lambda *_args, **_kwargs: FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=400.0,
+                f2_median=1600.0,
+                f3_median=2600.0,
+                num_voiced_frames=3,
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_hnr",
+        lambda *_args, **_kwargs: HarmonicityResult(mean_hnr_db=20.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_intensity",
+        lambda *_args, **_kwargs: IntensityResult(mean_db=70.0),
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=4.0,
+            preferred_metric="raw_h1_h2",
+        ),
+    )
+
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    snr_warnings = [
+        w for w in result.measurement_warnings if "noisy" in w.lower()
+    ]
+    assert len(snr_warnings) == 1
+    snr_warning = snr_warnings[0]
+    assert "18 dB" in snr_warning or "19 dB" in snr_warning
+    # The warning must explicitly say which measurements are affected
+    # vs which stay usable, per the audit guidance.
+    assert "pitch" in snr_warning.lower()
+    assert "formant" in snr_warning.lower()
+    assert "voice-quality" in snr_warning.lower()
+    assert result.audio_info.estimated_snr_db == 18.5
 
 
 def test_custom_config(sine_200hz: parselmouth.Sound):
