@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from vocal_analyzer.engine.transcription import (
+    TranscriptionPayloadError,
     WhisperNotAvailableError,
     _require_whisper,
     transcribe_audio,
@@ -93,6 +94,27 @@ def test_transcribe_handles_empty_segments():
     assert result.full_text == ""
     assert result.segments == []
     assert result.model_name == "tiny"
+
+
+def test_transcribe_raises_payload_error_when_word_keys_missing():
+    """A misconfigured Whisper version that omits start/end on a word
+    payload now produces a clear TranscriptionPayloadError instead of
+    a bare KeyError from inside the segment loop."""
+    mock_whisper = MagicMock()
+    mock_model = MagicMock()
+    mock_whisper.load_model.return_value = mock_model
+    mock_model.transcribe.return_value = {
+        "text": "hello",
+        "segments": [
+            {"words": [{"word": "hello"}]},  # missing start/end
+        ],
+    }
+
+    with (
+        patch("vocal_analyzer.engine.transcription._require_whisper", return_value=mock_whisper),
+        pytest.raises(TranscriptionPayloadError, match="missing required key"),
+    ):
+        transcribe_audio(Path("test.wav"), model_name="base")
 
 
 def test_transcribe_handles_multiple_segments():
