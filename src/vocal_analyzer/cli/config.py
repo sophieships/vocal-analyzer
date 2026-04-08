@@ -19,7 +19,11 @@ from pathlib import Path
 
 from platformdirs import user_config_dir
 
-from vocal_analyzer.engine.transcription import DEFAULT_MODEL, SUPPORTED_MODELS
+from vocal_analyzer.engine.transcription import (
+    DEFAULT_MODEL,
+    SUPPORTED_MODELS,
+    WhisperModelName,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,27 +33,29 @@ CONFIG_FILENAME = "config.toml"
 
 @dataclass(frozen=True)
 class UserConfig:
-    """User-facing preferences that persist across invocations."""
+    """User-facing preferences that persist across invocations.
 
-    whisper_model: str = DEFAULT_MODEL
+    Validation lives in ``__post_init__`` so **every** construction path —
+    direct instantiation, ``replace()``, ``load_config``, ``save_config`` —
+    is guarded by the same check. Without this, a future field author who
+    forgets to update ``save_config``'s validation (or a caller that
+    bypasses save entirely) could land an invalid value in memory and
+    surface it to faster-whisper as a raw string.
+    """
+
+    whisper_model: WhisperModelName = DEFAULT_MODEL
+
+    def __post_init__(self) -> None:
+        if self.whisper_model not in SUPPORTED_MODELS:
+            raise ValueError(
+                f"Unsupported whisper_model {self.whisper_model!r}. "
+                f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+            )
 
 
 def get_config_path() -> Path:
     """Return the absolute path to the user config TOML file."""
     return Path(user_config_dir(CONFIG_APP_NAME)) / CONFIG_FILENAME
-
-
-def _validate_whisper_model(value: object, *, source: str) -> str:
-    """Return a valid whisper model name, falling back to the default on error."""
-    if not isinstance(value, str) or value not in SUPPORTED_MODELS:
-        logger.warning(
-            "Ignoring invalid whisper_model %r in %s; falling back to %r.",
-            value,
-            source,
-            DEFAULT_MODEL,
-        )
-        return DEFAULT_MODEL
-    return value
 
 
 def load_config(path: Path | None = None) -> UserConfig:
@@ -70,36 +76,48 @@ def load_config(path: Path | None = None) -> UserConfig:
         return UserConfig()
 
     raw_model = data.get("whisper_model", DEFAULT_MODEL)
-    whisper_model = _validate_whisper_model(raw_model, source=str(config_path))
-    return UserConfig(whisper_model=whisper_model)
+    # Construction raises ValueError via __post_init__ on an invalid value.
+    # Catch it here so a hand-edited config file can't brick the CLI —
+    # log the bad value and fall back to defaults.
+    try:
+        return UserConfig(whisper_model=raw_model)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid whisper_model %r in %s; falling back to %r.",
+            raw_model,
+            config_path,
+            DEFAULT_MODEL,
+        )
+        return UserConfig()
 
 
 def save_config(config: UserConfig, path: Path | None = None) -> Path:
     """Persist the config to disk, creating parent directories as needed.
 
-    Raises ``ValueError`` if the config holds an unsupported whisper model so
-    callers (e.g. ``config set``) can surface a clear error instead of writing
-    an invalid file.
+    ``UserConfig.__post_init__`` guarantees ``config.whisper_model`` is
+    valid — this function trusts its argument.
     """
-    if config.whisper_model not in SUPPORTED_MODELS:
-        raise ValueError(
-            f"Unsupported whisper_model {config.whisper_model!r}. "
-            f"Choose from: {', '.join(SUPPORTED_MODELS)}"
-        )
-
     config_path = path or get_config_path()
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Hand-write the TOML: this file holds a single scalar string, so pulling
-    # in a writer dependency (tomli_w) would be disproportionate.
+    # in a writer dependency (tomli_w) would be disproportionate. Safe
+    # because ``whisper_model`` is a ``Literal`` with identifier-safe ASCII
+    # values — if a future field accepts a free-form user string, switch
+    # to tomli_w instead of expanding the hand-written escaping here.
     body = f'whisper_model = "{config.whisper_model}"\n'
     config_path.write_text(body, encoding="utf-8")
     return config_path
 
 
 def update_whisper_model(model: str, path: Path | None = None) -> UserConfig:
-    """Update just the whisper model field and persist the result."""
+    """Update just the whisper model field and persist the result.
+
+    Raises ``ValueError`` via ``UserConfig.__post_init__`` if the model
+    name is unsupported — callers (e.g. ``config set``) should catch and
+    surface a clear error rather than writing an invalid file.
+    """
     current = load_config(path)
-    new_config = replace(current, whisper_model=model)
+    new_config = replace(current, whisper_model=model)  # type: ignore[arg-type]
     save_config(new_config, path)
     return new_config

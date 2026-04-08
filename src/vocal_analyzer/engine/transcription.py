@@ -8,11 +8,22 @@ Requires the optional ``openai-whisper`` package::
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Final, Literal, get_args
 
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 
-SUPPORTED_MODELS = ("tiny", "base", "small", "medium")
-DEFAULT_MODEL = "base"
+# `WhisperModelName` is the canonical closed set of supported Whisper model
+# sizes. Typing this as a Literal gives mypy/Pyright compile-time narrowing
+# wherever a model name is passed around — a value like `"enormous"` would
+# be a static type error at the call site instead of surfacing only at the
+# runtime validation boundary inside config.save_config.
+WhisperModelName = Literal["tiny", "base", "small", "medium"]
+
+# Derive the runtime tuple from the Literal so the two can never drift.
+# When a new Whisper size ships upstream, update `WhisperModelName` and
+# this tuple is updated automatically.
+SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelName)
+DEFAULT_MODEL: Final[WhisperModelName] = "base"
 
 
 class WhisperNotAvailableError(Exception):
