@@ -30,7 +30,38 @@ def test_pitch_silence(silence: parselmouth.Sound):
     assert result.median == 0.0
     assert result.percentage_voiced == 0.0
     assert result.std_dev_semitones is None
+    assert result.min_p5_hz is None
     assert len(voiced_info.voiced_times) == 0
+
+
+def test_min_p5_excludes_creak_outliers():
+    """5th percentile (Leyns 2024 habitual lower limit) should ignore
+    occasional creak frames that dominate the raw min."""
+    sr = 16_000
+    # 3 s of stable 200 Hz tone followed by a 200 ms 90 Hz "creak"
+    # tail. The raw min should drop to ~90 Hz, but the 5th percentile
+    # should stay closer to 200 Hz because the creak is well under 5%
+    # of total voiced frames (~6% of duration → with smoothing the
+    # tail is captured but the percentile excludes most of it).
+    # Adaptive pitch is disabled because its first-pass narrowing
+    # would clip the creak band entirely and defeat the test premise.
+    duration_main = 3.0
+    duration_creak = 0.2
+    t_main = np.linspace(0, duration_main, int(sr * duration_main), endpoint=False)
+    t_creak = np.linspace(0, duration_creak, int(sr * duration_creak), endpoint=False)
+    main = 0.4 * np.sin(2 * np.pi * 200 * t_main)
+    creak = 0.4 * np.sin(2 * np.pi * 90 * t_creak)
+    samples = np.concatenate((main, creak))
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+
+    result, _voiced_info = extract_pitch(sound, adaptive=False)
+
+    assert result.min_p5_hz is not None
+    # Raw min reflects the 90 Hz creak tail.
+    assert result.min < 110
+    # 5th percentile excludes the tail and stays well above the creak.
+    assert result.min_p5_hz > result.min
+    assert result.min_p5_hz > 150
 
 
 def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):

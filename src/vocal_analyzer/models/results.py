@@ -339,6 +339,14 @@ class PitchResult:
     std_dev_semitones: float | None = None
     effective_floor_hz: float | None = None
     effective_ceiling_hz: float | None = None
+    # 5th-percentile voiced F0 — the "habitual lower limit" stat from
+    # Leyns et al. 2024. The raw `min` field is dominated by single
+    # creak / glottal-fry frames; the 5th percentile excludes those
+    # outliers and gives a more actionable progress target for users
+    # tracking lower-bound voice changes. Optional for backward
+    # compatibility with stored payloads from before this field
+    # existed.
+    min_p5_hz: float | None = None
 
     def to_dict(self) -> dict:
         result = {
@@ -355,6 +363,8 @@ class PitchResult:
             result["effective_floor_hz"] = self.effective_floor_hz
         if self.effective_ceiling_hz is not None:
             result["effective_ceiling_hz"] = self.effective_ceiling_hz
+        if self.min_p5_hz is not None:
+            result["min_p5_hz"] = self.min_p5_hz
         return result
 
     @classmethod
@@ -370,6 +380,7 @@ class PitchResult:
             std_dev_semitones=data.get("std_dev_semitones"),
             effective_floor_hz=data.get("effective_floor_hz"),
             effective_ceiling_hz=data.get("effective_ceiling_hz"),
+            min_p5_hz=data.get("min_p5_hz"),
         )
 
 
