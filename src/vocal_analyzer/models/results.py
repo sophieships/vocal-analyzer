@@ -8,6 +8,8 @@ from datetime import UTC, datetime
 from math import isfinite
 from typing import Literal, TypeAlias
 
+import numpy as np
+
 from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
     VTL_SPEED_OF_SOUND_CM_S,
@@ -738,6 +740,7 @@ class AnalysisResult:
     voice_quality: VoiceQualityResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     spectral_tilt: float | None = None
+    voiced_times: np.ndarray | None = field(default=None, repr=False, compare=False)
     timestamp: str = field(
         default_factory=lambda: datetime.now(UTC).isoformat()
     )

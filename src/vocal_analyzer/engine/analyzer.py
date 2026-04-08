@@ -173,6 +173,7 @@ def analyze_sound(
             and not voice_quality.raw_h1_h2_suppressed_at_high_f0
             else None
         ),
+        voiced_times=voiced_info.voiced_times,
     )
 
 

@@ -3,6 +3,7 @@
 import logging
 from typing import get_args
 
+import numpy as np
 import pytest
 
 from vocal_analyzer.models.results import (
@@ -81,6 +82,7 @@ def _make_result() -> AnalysisResult:
 
 def test_round_trip_serialization():
     original = _make_result()
+    original.voiced_times = np.array([0.1, 0.2, 0.3])
     data = original.to_dict()
     restored = AnalysisResult.from_dict(data)
 
@@ -95,6 +97,7 @@ def test_round_trip_serialization():
     assert restored.measurement_warnings == original.measurement_warnings
     assert restored.spectral_tilt == original.spectral_tilt
     assert restored.timestamp == original.timestamp
+    assert restored.voiced_times is None
 
 
 def test_audio_info_from_dict_without_recording_date():

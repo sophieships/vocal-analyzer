@@ -34,6 +34,8 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.intensity.mean_db is not None
     assert result.voice_quality is not None
     assert result.spectral_tilt == result.voice_quality.raw_h1_h2_db
+    assert result.voiced_times is not None
+    assert len(result.voiced_times) > 0
     assert result.timestamp  # should be set
 
 
