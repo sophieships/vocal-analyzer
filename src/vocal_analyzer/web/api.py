@@ -211,11 +211,18 @@ def shutdown_resources() -> None:
 
 
 def _safe_unlink(path: Path) -> None:
-    """Best-effort file deletion that never crashes request handling."""
+    """Best-effort file deletion that never crashes request handling.
+
+    A failure here means a temporary upload artifact is leaking on the
+    filesystem — that's a real resource leak (disk fill, eventual
+    write failures), not a cosmetic warning. Logged at error level so
+    it surfaces in monitoring; the call is still best-effort because
+    raising during cleanup would cascade into the request handler.
+    """
     try:
         path.unlink(missing_ok=True)
     except OSError:
-        logger.warning("Failed to remove temporary file %s.", path, exc_info=True)
+        logger.error("Failed to remove temporary file %s.", path, exc_info=True)
 
 
 def _safe_unlink_paths(paths: Iterable[Path]) -> None:

@@ -55,7 +55,25 @@ class AudioController {
 
       const onError = () => {
         finish(() => {
+          // Detach the in-flight network request from the media element
+          // before rejecting. Without this, a stalled load keeps the
+          // browser holding the upstream connection (and the partial
+          // buffer in memory) until the AudioController is GC'd. The
+          // src='' + load() pattern is the spec-blessed way to abort.
+          this._audio.removeAttribute('src');
+          this._audio.load();
           reject(new Error(this._formatMediaError()));
+        });
+      };
+
+      const onTimeout = () => {
+        finish(() => {
+          // Same teardown as onError but with a timeout-specific
+          // message so the user/log can distinguish "load failed
+          // immediately" from "load stalled past 10s".
+          this._audio.removeAttribute('src');
+          this._audio.load();
+          reject(new Error('Audio loading timed out.'));
         });
       };
 
@@ -64,9 +82,7 @@ class AudioController {
       this._audio.load();
       this._audio.addEventListener('canplay', onReady, { once: true });
       this._audio.addEventListener('error', onError, { once: true });
-      timeoutId = setTimeout(() => {
-        onError();
-      }, timeoutMs);
+      timeoutId = setTimeout(onTimeout, timeoutMs);
     });
   }
 
