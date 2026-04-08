@@ -12,6 +12,8 @@ from __future__ import annotations
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.voicing import is_near_voiced_time
+
 # 30 dB is the Bridge2AI threshold below which voice-quality measures
 # start to lose discriminative power. Pitch and formants stay reliable
 # below this floor; the warning surfaces only the metrics that don't.
@@ -23,30 +25,50 @@ SNR_WARNING_THRESHOLD_DB = 30.0
 _FRAME_LENGTH_S = 0.025
 _HOP_LENGTH_S = 0.0125
 
+# Below this many frames in either pool, the mean is too noisy to
+# anchor an SNR estimate. The voiced-pool floor catches pure-silence
+# inputs; the unvoiced-pool floor catches sustained vowels with no
+# noise floor to compare against — both cases must return ``None``
+# rather than a misleading number.
+_MIN_FRAMES_PER_POOL = 10
 
-def estimate_snr_db(sound: parselmouth.Sound) -> float | None:
-    """Approximate signal-to-noise ratio from long-term frame energies.
+# Upper clamp for the displayed SNR. Studio recordings can compute
+# arbitrarily large ratios when the unvoiced pool is near digital
+# silence; capping at 80 dB keeps the user-facing number sensible.
+_MAX_SNR_DB = 80.0
 
-    Computes RMS energy over short (~25 ms) frames, log-transforms, and
-    returns p90 - p10 of the resulting distribution. The intuition: in
-    a recording with speech and silence, the highest-energy frames are
-    speech and the lowest-energy frames are noise; their separation in
-    dB is a coarse SNR estimate.
 
-    This is a **long-term energy approximation**, not a true
-    speech-vs-noise SNR. It will overestimate for sustained vowels
-    (no silence to anchor the noise floor) and underestimate for
-    utterances with long unvoiced gaps. That's acceptable for a coarse
-    warning threshold but must not be confused with a clinical-grade
-    measurement.
+def estimate_snr_db(
+    sound: parselmouth.Sound,
+    voiced_times: np.ndarray,
+) -> float | None:
+    """Estimate SNR from the ratio of voiced-frame to unvoiced-frame energy.
 
-    Returns ``None`` for degenerate inputs:
-    - empty / single-sample audio
-    - audio shorter than two frame lengths
-    - all-zero audio (no signal)
+    Splits the recording into ~25 ms frames, classifies each frame as
+    voiced or unvoiced by checking whether its center timestamp lies
+    within the pitch tracker's voicing tolerance of any voiced frame,
+    then returns ``10 * log10(mean_voiced_energy / mean_unvoiced_energy)``.
+    The voiced pool approximates the speech level; the unvoiced pool
+    approximates the noise floor.
+
+    Returns ``None`` for inputs where the estimate is undefined:
+
+    - empty / single-sample audio, or audio shorter than two frame lengths
+    - fewer than ten voiced frames (treated as pure silence — no signal
+      to anchor against)
+    - **fewer than ten unvoiced frames** (sustained vowels with no
+      silence — no noise floor to anchor against). This is the key
+      reason a clean sustained-vowel recording yields ``None`` rather
+      than a low SNR estimate that would misleadingly fire the noisy-
+      recording warning.
+    - all-zero audio in either pool (means would be ``-inf`` in log space)
+
+    The result is clamped to ``[0, 80]`` dB. Values above 80 dB happen
+    when the unvoiced pool is near digital silence; reporting raw
+    triple-digit dB to a user is more confusing than informative.
 
     Reference: 2026 scientific audit §8; Awan et al. 2024 (Bridge2AI
-    Voice Consortium); Deliyski et al. 2005.
+    Voice Consortium).
     """
     samples = np.asarray(sound.values[0])
     sr = float(sound.sampling_frequency)
@@ -60,32 +82,40 @@ def estimate_snr_db(sound: parselmouth.Sound) -> float | None:
         return None
 
     n_frames = 1 + (samples.size - frame_size) // hop_size
-    if n_frames < 10:
-        # Too few frames for the percentile difference to be meaningful;
-        # would produce a noisy estimate that gives users the wrong idea.
+    if n_frames < _MIN_FRAMES_PER_POOL:
         return None
 
     frame_energies = np.empty(n_frames, dtype=np.float64)
+    voiced_flags = np.empty(n_frames, dtype=bool)
     for i in range(n_frames):
         start = i * hop_size
         frame = samples[start : start + frame_size]
-        # Use mean-square instead of RMS to keep the log-domain math
-        # additive; the absolute scale washes out in the percentile
-        # difference anyway.
+        # Mean-square energy: cancels with the log-domain ratio anyway,
+        # and avoids an unnecessary sqrt per frame.
         frame_energies[i] = np.mean(frame * frame)
+        # Use the frame center for voicing classification so frames
+        # straddling a voiced/unvoiced boundary are tagged consistently
+        # with how the pitch tracker would label that midpoint.
+        frame_center_s = (start + frame_size / 2.0) / sr
+        voiced_flags[i] = is_near_voiced_time(frame_center_s, voiced_times)
 
-    # Drop zero-energy frames to avoid -inf in the log transform.
-    nonzero = frame_energies[frame_energies > 0]
-    if nonzero.size < 10:
+    voiced_energies = frame_energies[voiced_flags]
+    unvoiced_energies = frame_energies[~voiced_flags]
+
+    if (
+        voiced_energies.size < _MIN_FRAMES_PER_POOL
+        or unvoiced_energies.size < _MIN_FRAMES_PER_POOL
+    ):
         return None
 
-    log_energies = 10.0 * np.log10(nonzero)
-    p10, p90 = np.percentile(log_energies, [10, 90])
-    snr_estimate = float(p90 - p10)
+    mean_voiced = float(np.mean(voiced_energies))
+    mean_unvoiced = float(np.mean(unvoiced_energies))
+    if mean_voiced <= 0.0 or mean_unvoiced <= 0.0:
+        return None
 
-    # The percentile difference is in dB by construction (log10 * 10).
-    # Clamp to a sensible display range so a single noisy frame can't
-    # produce nonsense values.
+    snr_estimate = 10.0 * np.log10(mean_voiced / mean_unvoiced)
     if not np.isfinite(snr_estimate):
         return None
-    return round(max(0.0, snr_estimate), 1)
+
+    clamped = max(0.0, min(float(snr_estimate), _MAX_SNR_DB))
+    return round(clamped, 1)
