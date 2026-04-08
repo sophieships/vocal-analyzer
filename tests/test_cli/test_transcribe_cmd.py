@@ -8,7 +8,10 @@ from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis, select_formant_ceiling
-from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.engine.transcription import (
+    TranscriptionPayloadError,
+    WhisperNotAvailableError,
+)
 from vocal_analyzer.models.results import PitchResult
 from vocal_analyzer.models.transcription import (
     TranscriptResult,
@@ -305,3 +308,21 @@ def test_transcribe_unexpected_engine_error_exits_cleanly(tmp_path):
     assert "Transcription failed unexpectedly" in result.output
     assert "RuntimeError" in result.output
     assert "synthetic engine fault" in result.output
+
+
+def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
+    """Typed payload contract failures should keep the CLI-specific guidance."""
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    with patch(
+        "vocal_analyzer.engine.transcription.transcribe_audio",
+        side_effect=TranscriptionPayloadError("missing required key 'start'"),
+    ):
+        result = runner.invoke(app, ["transcribe", str(audio)])
+
+    assert result.exit_code == 1
+    assert "Whisper returned an unexpected payload format" in result.output
+    assert "uv sync --extra" in result.output
+    assert "transcribe" in result.output
+    assert "Transcription failed unexpectedly" not in result.output

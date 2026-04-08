@@ -14,6 +14,7 @@ from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
     DEFAULT_MODEL,
     SUPPORTED_MODELS,
+    TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
 from vocal_analyzer.models.transcription import TranscriptResult
@@ -96,6 +97,14 @@ def transcribe(
         # Specific failures already printed a friendly message above; let
         # them propagate so the exit code is preserved.
         raise
+    except TranscriptionPayloadError as e:
+        console.print(
+            "[red]Error:[/red] Whisper returned an unexpected payload format. "
+            "This usually means faster-whisper is out of sync with the analyzer; "
+            "try `uv sync --extra transcribe`.\n"
+            f"  Details: {e}"
+        )
+        raise typer.Exit(1) from None
     except Exception as e:
         # Catch-all so an unexpected error in the engine produces a clean
         # one-line error and exit code 1, not a multi-screen Python
