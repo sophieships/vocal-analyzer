@@ -159,16 +159,6 @@ def test_analyze_sound_adds_expected_measurement_warnings(
             file_path=str(path),
         ),
     )
-    # Stub the SNR estimator: a synthetic sustained sine produces a
-    # low percentile-difference SNR estimate that would fire the
-    # noisy-recording warning, drowning out the warnings this test is
-    # actually checking. Returning None means "SNR not measured" and
-    # bypasses the warning entirely.
-    monkeypatch.setattr(
-        analyzer_module,
-        "estimate_snr_db",
-        lambda _sound: None,
-    )
     monkeypatch.setattr(
         analyzer_module,
         "extract_pitch",
@@ -245,15 +235,6 @@ def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
             file_path=str(path),
         ),
     )
-    # See sibling test for the rationale: synthetic sustained tones
-    # produce low percentile-difference SNR that would fire the noisy-
-    # recording warning. Stub it to None so this test stays focused on
-    # the threshold-based warning logic it actually exercises.
-    monkeypatch.setattr(
-        analyzer_module,
-        "estimate_snr_db",
-        lambda _sound: None,
-    )
     monkeypatch.setattr(
         analyzer_module,
         "extract_pitch",
@@ -328,11 +309,6 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
             num_channels=1,
             file_path=str(path),
         ),
-    )
-    monkeypatch.setattr(
-        analyzer_module,
-        "estimate_snr_db",
-        lambda _sound: None,
     )
     monkeypatch.setattr(
         analyzer_module,
@@ -414,7 +390,7 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     monkeypatch.setattr(
         analyzer_module,
         "estimate_snr_db",
-        lambda _sound: 18.5,  # well under SNR_WARNING_THRESHOLD_DB
+        lambda _sound, _voiced_times: 18.5,  # well under SNR_WARNING_THRESHOLD_DB
     )
     monkeypatch.setattr(
         analyzer_module,
