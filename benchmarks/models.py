@@ -107,6 +107,10 @@ class AudioInfoPayload(TypedDict):
     num_channels: int
     file_path: str
     recording_date: str | None
+    # SNR is an optional informational field added in #74. Stripped
+    # from exact-stability comparisons because the percentile-based
+    # estimator is sensitive to per-frame quantization noise.
+    estimated_snr_db: NotRequired[float]
 
 
 class PitchPayload(TypedDict):
@@ -120,6 +124,9 @@ class PitchPayload(TypedDict):
     range: float
     percentage_voiced: float
     std_dev_semitones: NotRequired[float]
+    # 5th-percentile habitual lower limit (Leyns 2024) — added in #73.
+    # Optional because stored payloads from before #73 don't have it.
+    min_p5_hz: NotRequired[float]
 
 
 class FormantAggregatePayload(TypedDict):

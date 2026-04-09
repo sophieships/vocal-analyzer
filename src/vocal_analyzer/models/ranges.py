@@ -113,17 +113,27 @@ PITCH_RANGES = MetricRanges(
 # Whole-recording dispersion provides a vowel-independent resonance estimate.
 # Lower dispersion corresponds to a longer vocal tract; higher dispersion
 # corresponds to a shorter vocal tract.
-# Conservative defaults from the scientific audit's cited typical values:
-# typical masculine readings cluster around ~1000 Hz, while 950 Hz reflects a
-# deeper-end extreme more than an everyday baseline. The displayed floor is
-# therefore 990 Hz, while the class boundaries stay centered at 1050/1150 Hz
-# for continuity.
+#
+# Boundaries follow the 2026 scientific audit (§10) — "Option B" from issue
+# #75: round numbers centered on the audit's stated overlap region
+# (~1050-1170 Hz), with the feminine onset at 1175 Hz aligning with the
+# audit's stated female central tendency of 1120-1210 Hz. Per the audit:
+#
+# - Adult males: VTL ~15.5-18.8 cm → dispersion ~930-1130 Hz, central
+#   tendency ~990-1050 Hz
+# - Adult females: VTL ~14.0-17.5 cm → dispersion ~1000-1250 Hz, central
+#   tendency ~1120-1210 Hz
+# - ~15% formant-frequency sex difference (Pisanski & Rendall 2011)
+#
+# The displayed floor stays at 990 Hz from V2 Phase 2; this issue
+# (#75) widens the androgynous overlap zone from 1050-1150 to
+# 1100-1175 to match the audit's overlap range.
 FORMANT_DISPERSION_RANGES = MetricRanges(
     metric_name="Formant Dispersion",
     unit="Hz",
-    masculine=Range("Masculine", 990, 1050),
-    androgynous=Range("Androgynous", 1050, 1150),
-    feminine=Range("Feminine", 1150, 1300),
+    masculine=Range("Masculine", 990, 1100),
+    androgynous=Range("Androgynous", 1100, 1175),
+    feminine=Range("Feminine", 1175, 1300),
 )
 
 # --- Spectral Tilt (H1-H2) ---

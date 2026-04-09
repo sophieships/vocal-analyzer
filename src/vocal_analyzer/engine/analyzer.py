@@ -14,6 +14,7 @@ from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
 from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
@@ -46,6 +47,7 @@ def _build_measurement_warnings(
     f1_median_hz: float | None,
     has_voice_quality: bool,
     sample_rate_hz: int,
+    estimated_snr_db: float | None = None,
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
     warnings: list[str] = []
@@ -79,6 +81,20 @@ def _build_measurement_warnings(
             "F0 is close to F1, which increases source-filter coupling and can bias formant "
             "and voice-quality measurements."
         )
+    # SNR warning per Bridge2AI Voice Consortium (Awan et al. 2024). The
+    # message must explicitly call out which measurements are affected
+    # vs not — F0 and formants stay usable across recording conditions,
+    # only voice-quality and HNR are biased. Per #74 this is
+    # informational only, never gates any metric.
+    if (
+        estimated_snr_db is not None
+        and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
+    ):
+        warnings.append(
+            f"Recording appears noisy (SNR ≈ {estimated_snr_db:.0f} dB). "
+            "Pitch and formant measures remain usable, but voice-quality "
+            "and HNR values may be biased."
+        )
     return warnings
 
 
@@ -105,6 +121,11 @@ def analyze_sound(
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
+    # SNR estimation depends on the pitch tracker's voiced/unvoiced
+    # decision (see quality.py docstring), so it must run after
+    # extract_pitch — and after the no-voiced-audio guard above, since
+    # the estimator needs at least some voiced frames to anchor against.
+    audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
     if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
         # corrections are not physically meaningful. Skip them entirely so the
@@ -149,6 +170,7 @@ def analyze_sound(
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
         has_voice_quality=voice_quality is not None,
         sample_rate_hz=audio_info.sample_rate,
+        estimated_snr_db=audio_info.estimated_snr_db,
     )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(

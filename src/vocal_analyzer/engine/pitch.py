@@ -117,6 +117,7 @@ def extract_pitch(
                 std_dev_semitones=None,
                 effective_floor_hz=effective_floor,
                 effective_ceiling_hz=effective_ceiling,
+                min_p5_hz=None,
             ),
             VoicedFrameInfo(
                 voiced_times=np.array([]),
@@ -134,6 +135,12 @@ def extract_pitch(
 
     percentage_voiced = len(voiced_values) / len(pitch_values)
     std_dev_semitones = _std_dev_semitones(voiced_values)
+    # Leyns et al. 2024 found that median F0 progress in voice
+    # feminization participants is not always matched by lower-bound
+    # progress. The 5th percentile is the "habitual lower limit" — the
+    # floor users sit on during ordinary speech, excluding the
+    # occasional creak frame that dominates the raw min.
+    min_p5_hz = round(float(np.percentile(voiced_values, 5)), 1)
 
     result = PitchResult(
         mean=round(float(np.mean(voiced_values)), 1),
@@ -146,6 +153,7 @@ def extract_pitch(
         std_dev_semitones=round(std_dev_semitones, 2),
         effective_floor_hz=effective_floor,
         effective_ceiling_hz=effective_ceiling,
+        min_p5_hz=min_p5_hz,
     )
 
     voiced_info = VoicedFrameInfo(

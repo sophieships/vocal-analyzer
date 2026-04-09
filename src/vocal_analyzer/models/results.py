@@ -304,15 +304,25 @@ class AudioInfo:
     num_channels: int
     file_path: str
     recording_date: str | None = None
+    # Approximate signal-to-noise ratio in dB, computed by
+    # ``vocal_analyzer.engine.quality.estimate_snr_db``. Optional
+    # because (a) older stored payloads don't have it, and (b) the
+    # estimator returns None for degenerate inputs (silent / very
+    # short / single-frame). Used to drive the ≥30 dB warning in
+    # ``_build_measurement_warnings``; never gates any metric.
+    estimated_snr_db: float | None = None
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "duration_seconds": self.duration_seconds,
             "sample_rate": self.sample_rate,
             "num_channels": self.num_channels,
             "file_path": self.file_path,
             "recording_date": self.recording_date,
         }
+        if self.estimated_snr_db is not None:
+            result["estimated_snr_db"] = self.estimated_snr_db
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> AudioInfo:
@@ -322,6 +332,7 @@ class AudioInfo:
             num_channels=data["num_channels"],
             file_path=data["file_path"],
             recording_date=data.get("recording_date"),
+            estimated_snr_db=data.get("estimated_snr_db"),
         )
 
 
@@ -339,6 +350,14 @@ class PitchResult:
     std_dev_semitones: float | None = None
     effective_floor_hz: float | None = None
     effective_ceiling_hz: float | None = None
+    # 5th-percentile voiced F0 — the "habitual lower limit" stat from
+    # Leyns et al. 2024. The raw `min` field is dominated by single
+    # creak / glottal-fry frames; the 5th percentile excludes those
+    # outliers and gives a more actionable progress target for users
+    # tracking lower-bound voice changes. Optional for backward
+    # compatibility with stored payloads from before this field
+    # existed.
+    min_p5_hz: float | None = None
 
     def to_dict(self) -> dict:
         result = {
@@ -355,6 +374,8 @@ class PitchResult:
             result["effective_floor_hz"] = self.effective_floor_hz
         if self.effective_ceiling_hz is not None:
             result["effective_ceiling_hz"] = self.effective_ceiling_hz
+        if self.min_p5_hz is not None:
+            result["min_p5_hz"] = self.min_p5_hz
         return result
 
     @classmethod
@@ -370,6 +391,7 @@ class PitchResult:
             std_dev_semitones=data.get("std_dev_semitones"),
             effective_floor_hz=data.get("effective_floor_hz"),
             effective_ceiling_hz=data.get("effective_ceiling_hz"),
+            min_p5_hz=data.get("min_p5_hz"),
         )
 
 

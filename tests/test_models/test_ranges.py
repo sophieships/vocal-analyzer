@@ -58,25 +58,23 @@ def test_dispersion_position_uses_updated_low_floor():
     assert FORMANT_DISPERSION_RANGES.position(950.0) == 0.0
 
 
-def test_dispersion_classification_unchanged_by_display_floor_raise():
-    """The 950 → 990 Hz display floor change must not move the class boundary."""
-    # Anything below 1050 Hz still classifies masculine, including the new
-    # display floor at 990 Hz and the legacy 950 Hz.
+def test_dispersion_classification_below_floor_is_masculine():
+    """Anything below 1100 Hz classifies masculine after the #75 recenter."""
     assert FORMANT_DISPERSION_RANGES.classify(990.0) == "masculine"
-    assert FORMANT_DISPERSION_RANGES.classify(989.9) == "masculine"
     assert FORMANT_DISPERSION_RANGES.classify(950.0) == "masculine"
+    assert FORMANT_DISPERSION_RANGES.classify(1050.0) == "masculine"
 
 
 def test_dispersion_classification_boundary_masculine_androgynous():
-    # 1050 Hz is the start of androgynous
-    assert FORMANT_DISPERSION_RANGES.classify(1050.0) == "androgynous"
-    assert FORMANT_DISPERSION_RANGES.classify(1049.9) == "masculine"
+    """Per #75 the masculine→androgynous boundary moved from 1050 to 1100 Hz."""
+    assert FORMANT_DISPERSION_RANGES.classify(1100.0) == "androgynous"
+    assert FORMANT_DISPERSION_RANGES.classify(1099.9) == "masculine"
 
 
 def test_dispersion_classification_boundary_androgynous_feminine():
-    # 1150 Hz is the start of feminine
-    assert FORMANT_DISPERSION_RANGES.classify(1150.0) == "feminine"
-    assert FORMANT_DISPERSION_RANGES.classify(1149.9) == "androgynous"
+    """Per #75 the androgynous→feminine boundary moved from 1150 to 1175 Hz."""
+    assert FORMANT_DISPERSION_RANGES.classify(1175.0) == "feminine"
+    assert FORMANT_DISPERSION_RANGES.classify(1174.9) == "androgynous"
 
 
 def test_range_contains():
