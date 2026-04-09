@@ -139,11 +139,15 @@ def estimate_snr_db(
         # The unvoiced pool is dominated by digital silence. The true
         # noise floor is below the quantization floor — report the
         # upper clamp (clean studio) rather than a misleading None.
+        # Caveat: a recording that was hard-gated by upstream noise
+        # suppression also lands here, even if its residual content is
+        # noisy. We treat that as "clean enough" since the user can no
+        # longer measure the suppressed noise floor anyway.
         return _MAX_SNR_DB
     noise_floor = float(np.percentile(positive_unvoiced, 10))
-    if noise_floor <= 0.0:
-        return None
-
+    # noise_floor > 0 is guaranteed: positive_unvoiced is filtered to
+    # strictly positive energies, and np.percentile of a strictly
+    # positive array is strictly positive.
     snr_estimate = 10.0 * np.log10(mean_voiced / noise_floor)
     if not np.isfinite(snr_estimate):
         return None

@@ -144,26 +144,39 @@ def test_estimate_snr_ignores_voiceless_consonant_energy_in_unvoiced_pool():
     assert snr >= SNR_WARNING_THRESHOLD_DB
 
 
-def test_estimate_snr_returns_clean_clamp_when_unvoiced_pool_is_mostly_digital_silence():
+def test_estimate_snr_short_circuits_to_clean_clamp_when_positive_unvoiced_pool_is_tiny():
     """Recordings with zero-padded silence (RAVDESS, trimmed corpora)
-    must not crash the noise-floor estimate. When most of the unvoiced
-    pool is exact digital zero, the true noise floor is below the
-    quantization limit, so the estimator must report the upper clamp
-    rather than falling through to ``None`` and dropping the warning
-    entirely.
+    must not crash the noise-floor estimate. When the unvoiced pool
+    has fewer than ``_MIN_FRAMES_PER_POOL`` non-zero frames the true
+    noise floor is below the quantization limit, so the estimator
+    must short-circuit to the upper clamp rather than fall through to
+    ``None`` (which would drop the warning entirely).
+
+    This test is specifically constructed so the short-circuit branch
+    is the *only* code path that yields ``80.0``: the few non-zero
+    unvoiced frames are loud noise burst frames whose ``p10`` would
+    yield an SNR near 0 dB if the short-circuit were removed.
     """
     sr = 16_000
-    t = np.linspace(0, 1.0, sr, endpoint=False)
-    voiced = 0.4 * np.sin(2 * np.pi * 200 * t)
-    # Long digital-silence tail (exact zeros — as RAVDESS normalizes).
-    silence = np.zeros(int(sr * 1.0), dtype=np.float64)
-    samples = np.concatenate((voiced, silence))
-    voiced_times = _voiced_times_for_range(0.0, 1.0)
+    rng = np.random.default_rng(seed=13)
+    # 0.5 s of voiced sine — 40 voiced frames at 25 ms / 12.5 ms hop.
+    voiced = 0.4 * np.sin(2 * np.pi * 200 * np.linspace(0, 0.5, int(sr * 0.5), endpoint=False))
+    # 50 ms noise burst at sigma comparable to the voiced amplitude —
+    # this lands ~4 unvoiced frames into ``positive_unvoiced``, well
+    # below the 10-frame floor that triggers the short-circuit.
+    noise_burst = 0.3 * rng.standard_normal(int(sr * 0.05))
+    # 1.5 s of exact-zero digital silence (≈120 zero-energy unvoiced
+    # frames — the bulk of the pool, none of them positive).
+    silence = np.zeros(int(sr * 1.5), dtype=np.float64)
+    samples = np.concatenate((voiced, noise_burst, silence))
+    voiced_times = _voiced_times_for_range(0.0, 0.5)
 
     snr = estimate_snr_db(_make_sound(samples, sr), voiced_times)
 
-    assert snr is not None
     assert snr == 80.0
+    # If the short-circuit were removed, p10 of the four loud noise
+    # frames would land near 0 dB — not the 80 dB upper clamp — so
+    # this assertion specifically pins the short-circuit branch.
 
 
 def test_estimate_snr_clamps_extreme_studio_ratios_to_upper_bound():
