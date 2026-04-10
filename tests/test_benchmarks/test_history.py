@@ -45,6 +45,22 @@ def test_render_history_tolerates_partial_rows(monkeypatch) -> None:
     assert "<unknown-timestamp>" in rendered
 
 
+def test_history_main_exits_cleanly_on_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        history,
+        "_parse_args",
+        lambda: type("Args", (), {"limit": 10})(),
+    )
+    monkeypatch.setattr(
+        history,
+        "render_history",
+        lambda **_kwargs: (_ for _ in ()).throw(ValueError("corrupted history")),
+    )
+
+    with pytest.raises(SystemExit, match="corrupted history"):
+        history.main()
+
+
 def test_build_history_record_uses_defaults_for_missing_metadata() -> None:
     record = history.build_history_record(
         mode="run",

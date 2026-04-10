@@ -469,6 +469,25 @@ def test_run_main_exits_cleanly_for_value_error(monkeypatch) -> None:
         run.main()
 
 
+def test_classifications_returns_empty_for_missing_pitch() -> None:
+    result = _FakeResult("entry").to_dict()
+    del result["pitch"]
+    del result["formants"]
+
+    classifications = run._classifications(result)
+
+    assert classifications == {}
+
+
+def test_classifications_returns_pitch_only_when_formants_missing() -> None:
+    result = _FakeResult("entry").to_dict()
+    del result["formants"]
+
+    classifications = run._classifications(result)
+
+    assert classifications == {"pitch": "masculine"}
+
+
 def test_run_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
     monkeypatch.setattr(
         run,

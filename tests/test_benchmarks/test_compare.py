@@ -994,3 +994,79 @@ def test_compare_main_exits_cleanly_for_runtime_error(monkeypatch, tmp_path: Pat
 
     with pytest.raises(SystemExit, match="network failure"):
         compare.main()
+
+
+def test_get_metric_rejects_none_terminal_value() -> None:
+    row = _row("entry-1")
+    row["result"]["pitch"]["median"] = None
+
+    with pytest.raises(ValueError, match=r"entry-1.*pitch\.median"):
+        compare._get_metric(row, "pitch.median")
+
+
+def test_normalized_result_payload_tolerates_missing_nested_dicts() -> None:
+    row = _row("entry-1")
+    del row["result"]["audio_info"]
+    del row["result"]["formants"]
+
+    normalized = compare._normalized_result_payload(row)
+
+    assert normalized["analysis_path"] == "<normalized>"
+    assert normalized["result"]["timestamp"] == "<timestamp>"
+    assert "audio_info" not in normalized["result"]
+    assert "formants" not in normalized["result"]
+
+
+def test_suite_from_run_dir_warns_on_missing_metadata(
+    tmp_path: Path,
+    caplog,
+) -> None:
+    caplog.set_level("WARNING")
+    result = compare._suite_from_run_dir(tmp_path, None)
+
+    assert result == "public-seed"
+    assert "falling back to suite 'public-seed'" in caplog.text
+
+
+def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings() -> None:
+    findings = compare.relation_checks(
+        [
+            _row(
+                "spaa-a",
+                f1=800.0,
+                f2=1300.0,
+                relation_group="sustained-vowel-female",
+                relation_role="a",
+            ),
+            _row(
+                "spaa-e",
+                f1=450.0,
+                f2=2100.0,
+                relation_group="sustained-vowel-female",
+                relation_role="e",
+            ),
+            _row(
+                "spaa-i",
+                f1=300.0,
+                f2=2300.0,
+                relation_group="sustained-vowel-female",
+                relation_role="i",
+            ),
+            _row(
+                "spaa-o",
+                f1=400.0,
+                f2=800.0,
+                relation_group="sustained-vowel-female",
+                relation_role="o",
+            ),
+            _row(
+                "spaa-u",
+                f1=350.0,
+                f2=700.0,
+                relation_group="sustained-vowel-female",
+                relation_role="u",
+            ),
+        ]
+    )
+
+    assert findings == []
