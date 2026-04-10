@@ -158,6 +158,8 @@ def _analyze_target(
         result = cast(AnalysisPayload, result_obj.to_dict())
         metric_displays = build_metric_displays(result_obj)
         summary = generate_summary(result_obj)
+    except MemoryError:
+        raise
     except Exception as exc:  # pragma: no cover - exercised through callers
         logger.warning(
             "Benchmark entry failed: %s (%s)",
