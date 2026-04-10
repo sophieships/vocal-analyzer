@@ -124,6 +124,10 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
         return suite_name
     metadata_path = run_dir / "metadata.json"
     if not metadata_path.exists():
+        logger.warning(
+            "No metadata.json found at %s; falling back to suite 'public-seed'.",
+            metadata_path,
+        )
         return "public-seed"
 
     metadata = cast(object, _read_json(metadata_path))

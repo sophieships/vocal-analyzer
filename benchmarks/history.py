@@ -103,8 +103,11 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    args = _parse_args()
-    print(render_history(limit=args.limit))
+    try:
+        args = _parse_args()
+        print(render_history(limit=args.limit))
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":
