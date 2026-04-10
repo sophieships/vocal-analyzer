@@ -437,6 +437,55 @@ def test_run_suite_clears_stale_staging_dir_before_reuse(
     assert (run_dir_root / ".staging").exists() is False
 
 
+def test_analyze_target_propagates_memory_error(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    entry = _entry("oom-entry")
+    manifest = _manifest((entry,))
+    run_dir_root = tmp_path / "runs"
+
+    monkeypatch.setattr(run, "manifest_for_subset", lambda suite_name, subset: manifest)
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
+    monkeypatch.setattr(
+        run,
+        "normalize_manifest",
+        lambda _manifest: {"oom-entry": str(tmp_path / "oom.wav")},
+    )
+    monkeypatch.setattr(run, "RUNS_DIR", run_dir_root)
+    monkeypatch.setattr(
+        run,
+        "ensure_layout",
+        lambda: run_dir_root.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(run, "append_history", lambda _record: None)
+    monkeypatch.setattr(run, "now_utc", lambda: datetime(2026, 4, 1, tzinfo=UTC))
+    monkeypatch.setattr(
+        run,
+        "git_metadata",
+        lambda: {"sha": "abc", "short_sha": "abc123", "branch": "main", "dirty": False},
+    )
+    monkeypatch.setattr(
+        run,
+        "environment_metadata",
+        lambda: {
+            "machine": "local",
+            "python_version": "3.14.0",
+            "parselmouth_version": "0.4.7",
+        },
+    )
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
+
+    def oom_analyze_file(path, config=None):
+        raise MemoryError("out of memory")
+
+    monkeypatch.setattr(run, "analyze_file", oom_analyze_file)
+
+    with pytest.raises(MemoryError, match="out of memory"):
+        run.run_suite("public-seed")
+
+
 def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> None:
     monkeypatch.setattr(
         run,
