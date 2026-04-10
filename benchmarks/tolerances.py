@@ -53,4 +53,5 @@ METRIC_TOLERANCES: dict[str, MetricTolerance] = {
     "voice_quality.raw_h1_h2_db": MetricTolerance(absolute=1.0, relative=0.1),
     "voice_quality.corrected_h1_h2_db": MetricTolerance(absolute=1.0, relative=0.1),
     "voice_quality.h1_a3_db": MetricTolerance(absolute=1.0, relative=0.1),
+    "voice_quality.residual_h1_db": MetricTolerance(absolute=1.0, relative=0.1),
 }
