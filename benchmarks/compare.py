@@ -38,23 +38,30 @@ def _read_json(path: Path) -> object:
 def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     payload = cast(BenchmarkResultRow, json.loads(json.dumps(row)))
     payload["analysis_path"] = "<normalized>"
-    payload["result"]["timestamp"] = "<timestamp>"
-    payload["result"]["audio_info"]["file_path"] = "<audio-path>"
-    # Strip the SNR estimate from exact-stability comparisons. The
-    # min-statistics noise-floor estimator is sensitive to per-frame
-    # quantization noise in the bottom-decile unvoiced pool and would
-    # produce spurious row diffs across runs that are otherwise
-    # byte-identical. The warning it drives is checked by the analyzer
-    # unit tests, not the benchmark suite.
-    payload["result"]["audio_info"].pop("estimated_snr_db", None)
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        return payload
+    result["timestamp"] = "<timestamp>"
+    audio_info = result.get("audio_info")
+    if isinstance(audio_info, dict):
+        audio_info["file_path"] = "<audio-path>"
+        # Strip the SNR estimate from exact-stability comparisons. The
+        # min-statistics noise-floor estimator is sensitive to per-frame
+        # quantization noise in the bottom-decile unvoiced pool and would
+        # produce spurious row diffs across runs that are otherwise
+        # byte-identical. The warning it drives is checked by the analyzer
+        # unit tests, not the benchmark suite.
+        audio_info.pop("estimated_snr_db", None)
     # Strip raw segment detail from stability comparisons while keeping the
     # aggregate per-vowel metrics that we explicitly benchmark.
-    payload["result"]["formants"].pop("vowel_segments", None)
-    payload["result"]["formants"].pop("vowel_summaries", None)
-    per_vowel = payload["result"]["formants"].get("per_vowel")
-    if isinstance(per_vowel, dict):
-        per_vowel.pop("vowel_segments", None)
-        per_vowel.pop("vowel_summaries", None)
+    formants = result.get("formants")
+    if isinstance(formants, dict):
+        formants.pop("vowel_segments", None)
+        formants.pop("vowel_summaries", None)
+        per_vowel = formants.get("per_vowel")
+        if isinstance(per_vowel, dict):
+            per_vowel.pop("vowel_segments", None)
+            per_vowel.pop("vowel_summaries", None)
     return payload
 
 
