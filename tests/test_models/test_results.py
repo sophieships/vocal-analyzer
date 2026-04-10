@@ -489,6 +489,73 @@ def test_voice_quality_result_rejects_preferred_metric_when_suppressed() -> None
         )
 
 
+# ── Residual H1* model tests ────────────────────────────────────────────
+
+
+def test_voice_quality_round_trip_with_residual_h1_db() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=3.9,
+        h1_a3_db=2.7,
+        residual_h1_db=1.3,
+        preferred_metric="residual_h1",
+    )
+
+    data = original.to_dict()
+    assert data["residual_h1_db"] == 1.3
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
+    # Residual H1* at the top of the fallback chain
+    assert VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=3.9,
+        h1_a3_db=2.7,
+        residual_h1_db=1.3,
+    ).preferred_value() == 1.3
+    # When residual is None, falls through to h1_a3
+    assert VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        corrected_h1_h2_db=3.9,
+        h1_a3_db=2.7,
+        residual_h1_db=None,
+    ).preferred_value() == 2.7
+
+
+def test_voice_quality_preferred_value_dispatches_on_residual_h1() -> None:
+    assert (
+        VoiceQualityResult(
+            residual_h1_db=1.3,
+            h1_a3_db=2.7,
+            preferred_metric="residual_h1",
+        ).preferred_value()
+        == 1.3
+    )
+
+
+def test_voice_quality_from_dict_backward_compat_without_residual() -> None:
+    """Old payloads without residual_h1_db deserialize cleanly."""
+    data = {"raw_h1_h2_db": 4.8, "h1_a3_db": 2.7, "preferred_metric": "h1_a3"}
+    result = VoiceQualityResult.from_dict(data)
+
+    assert result.residual_h1_db is None
+    assert result.preferred_metric == "h1_a3"
+    assert result.preferred_value() == 2.7
+
+
+def test_voice_quality_result_rejects_non_finite_residual_h1_db() -> None:
+    with pytest.raises(ValueError, match="must be finite"):
+        VoiceQualityResult(residual_h1_db=float("nan"))
+
+
+def test_voice_quality_result_rejects_preferred_residual_h1_when_field_none() -> None:
+    with pytest.raises(ValueError, match="that field is None"):
+        VoiceQualityResult(h1_a3_db=2.7, preferred_metric="residual_h1")
+
+
 def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
     result = AnalysisResult.from_dict(
         {
