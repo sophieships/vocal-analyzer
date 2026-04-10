@@ -10,9 +10,12 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine.audio import (
+    MEMORY_BUDGET_BYTES,
+    PREPROCESS_TARGET_HZ,
     AudioLoadError,
     UnusableAudioError,
     load_audio,
+    preprocess_audio,
     validate_audio,
 )
 
@@ -89,6 +92,68 @@ def test_load_audio_does_not_wrap_unexpected_errors(monkeypatch, tmp_path: Path)
 
     with pytest.raises(MemoryError, match="out of memory"):
         load_audio(audio_file)
+
+
+def test_preprocess_audio_downsamples_high_sample_rate() -> None:
+    sound = parselmouth.Sound(
+        np.sin(np.linspace(0, 2 * np.pi * 200, 44_100)),
+        sampling_frequency=44_100,
+    )
+
+    result = preprocess_audio(sound)
+
+    assert int(result.sampling_frequency) == PREPROCESS_TARGET_HZ
+
+
+def test_preprocess_audio_skips_when_at_target() -> None:
+    sound = parselmouth.Sound(
+        np.sin(np.linspace(0, 2 * np.pi * 200, 16_000)),
+        sampling_frequency=16_000,
+    )
+
+    result = preprocess_audio(sound)
+
+    assert result is sound
+
+
+def test_preprocess_audio_skips_below_target() -> None:
+    sound = parselmouth.Sound(
+        np.sin(np.linspace(0, 2 * np.pi * 200, 8_000)),
+        sampling_frequency=8_000,
+    )
+
+    result = preprocess_audio(sound)
+
+    assert result is sound
+
+
+def test_check_file_size_rejects_oversized_file(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from vocal_analyzer.engine.audio import _check_file_size
+
+    huge_file = tmp_path / "huge.wav"
+    huge_file.write_bytes(b"fake")
+
+    fake_size = (MEMORY_BUDGET_BYTES // 4) + 1
+    original_stat = Path.stat
+
+    def patched_stat(self, *args, **kwargs):
+        result = original_stat(self, *args, **kwargs)
+        if self == huge_file:
+            # Return an os.stat_result-like with inflated st_size
+            return type(result)(
+                (result.st_mode, result.st_ino, result.st_dev,
+                 result.st_nlink, result.st_uid, result.st_gid,
+                 fake_size, int(result.st_atime),
+                 int(result.st_mtime), int(result.st_ctime))
+            )
+        return result
+
+    monkeypatch.setattr(Path, "stat", patched_stat)
+
+    with pytest.raises(AudioLoadError, match="too large"):
+        _check_file_size(huge_file)
 
 
 def test_validate_audio_rejects_empty_sound() -> None:

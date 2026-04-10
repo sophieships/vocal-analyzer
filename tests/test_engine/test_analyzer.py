@@ -694,3 +694,23 @@ def test_analyze_file_downmixes_stereo_without_changing_results(tmp_path: Path) 
         mono_result.harmonicity.mean_hnr_db,
         abs=0.01,
     )
+
+
+def test_analyze_sound_preprocesses_by_default(sine_200hz: parselmouth.Sound) -> None:
+    assert sine_200hz.sampling_frequency == 44_100
+    config = AnalysisConfig()
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    # Preprocessing downsamples to 16 kHz. The audio_info records the
+    # original sample rate (from validate_audio before preprocessing).
+    assert result.audio_info.sample_rate == 44_100
+    # The result should still produce valid pitch data
+    assert result.pitch.median > 0
+
+
+def test_analyze_sound_skips_preprocessing_when_disabled(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    config = AnalysisConfig(preprocess=False)
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    assert result.audio_info.sample_rate == 44_100
+    assert result.pitch.median > 0
