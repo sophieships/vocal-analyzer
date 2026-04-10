@@ -1017,6 +1017,16 @@ def test_normalized_result_payload_tolerates_missing_nested_dicts() -> None:
     assert "formants" not in normalized["result"]
 
 
+def test_normalized_result_payload_tolerates_non_dict_result() -> None:
+    row = _row("entry-1")
+    row["result"] = "corrupted"
+
+    normalized = compare._normalized_result_payload(row)
+
+    assert normalized["analysis_path"] == "<normalized>"
+    assert normalized["result"] == "corrupted"
+
+
 def test_suite_from_run_dir_warns_on_missing_metadata(
     tmp_path: Path,
     caplog,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,13 +12,16 @@ import parselmouth
 
 from vocal_analyzer.models.results import AudioInfo
 
+logger = logging.getLogger(__name__)
+
 SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
 MIN_DURATION_SECONDS = 1.0
 RECOMMENDED_MIN_DURATION = 5.0
 PREPROCESS_TARGET_HZ = 16_000
 # Conservative memory budget: files whose estimated in-memory size exceeds
-# this are rejected before loading. After mono conversion + 16 kHz
-# downsampling, ~5.5x reduction means most practical recordings fit easily.
+# this are rejected before loading. After loading, mono conversion + 16 kHz
+# downsampling typically reduce the working set substantially, so most
+# practical recordings that pass this check fit comfortably during analysis.
 MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
 
 
@@ -63,17 +67,21 @@ def load_audio(path: Path) -> parselmouth.Sound:
 def _check_file_size(path: Path) -> None:
     """Reject files whose estimated in-memory size exceeds the budget.
 
-    WAV files expand roughly 2x from 16-bit PCM to float64. Praat then
-    creates analysis objects proportional to duration. The multiplier is
-    conservative — some formats compress significantly, but we err on the
-    side of letting those through rather than false-rejecting.
+    WAV files expand roughly 4x from 16-bit PCM (2 bytes/sample) to float64
+    (8 bytes/sample). Compressed formats (MP3) can expand far more, but we
+    use 4x to avoid false-rejecting compressed files that are small on disk.
     """
     try:
         file_bytes = path.stat().st_size
-    except OSError:
-        return  # let parselmouth handle missing/unreadable files
-    # WAV int16 → float64 is 4x per sample, but compressed formats (MP3)
-    # are much smaller on disk. Use 4x as a conservative upper bound.
+    except OSError as exc:
+        logger.warning(
+            "Could not stat '%s' for size check (%s); skipping memory budget guard.",
+            path,
+            exc,
+        )
+        return
+    # WAV int16 → float64 is 4x per sample. Compressed formats (MP3) can
+    # expand far more, but 4x avoids false-rejecting small-on-disk files.
     estimated = file_bytes * 4
     if estimated > MEMORY_BUDGET_BYTES:
         size_mb = file_bytes / (1024**2)
@@ -87,9 +95,11 @@ def _check_file_size(path: Path) -> None:
 def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
     """Downsample to 16 kHz when the source sample rate is higher.
 
-    16 kHz is the minimum for full analysis (formants, voice quality) and
-    sufficient because all measured frequencies fall below the 8 kHz Nyquist.
-    Praat internally resamples to 2 x max_formant (~11 kHz) anyway.
+    16 kHz is this tool's preprocessing target: high enough for formant and
+    voice-quality analysis (8 kHz Nyquist covers all measured frequencies),
+    and low enough to reduce memory and computation. Praat's Burg formant
+    tracker internally resamples to 2x the formant ceiling (~9-13 kHz
+    depending on configuration) anyway.
 
     Audio already at or below 16 kHz passes through unchanged — no upsampling.
     """

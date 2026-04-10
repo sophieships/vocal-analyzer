@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from math import isfinite
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from benchmarks.history import append_history, build_history_record
 from benchmarks.models import (
@@ -20,6 +20,8 @@ from benchmarks.models import (
     ComparisonResult,
     ComparisonSummary,
     ExactRowMismatch,
+    RelationFinding,
+    RelationSkippedFinding,
     RunMetadata,
     StabilityResult,
 )
@@ -222,9 +224,9 @@ def _pitch_variability_relation_finding(
     neutral: BenchmarkResultRow,
     comparison: BenchmarkResultRow,
     comparison_label: str,
-    severity: str,
+    severity: Literal["fail", "warn"],
     message: str,
-) -> ComparisonFinding | None:
+) -> RelationFinding | RelationSkippedFinding | None:
     comparison_unit, comparison_value = _pitch_variability_metric(comparison)
     neutral_unit, neutral_value = _pitch_variability_metric(neutral)
     if comparison_unit != neutral_unit:
@@ -391,7 +393,9 @@ def compare_to_baseline(
     }
 
 
-def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
+def relation_checks(
+    rows: list[BenchmarkResultRow],
+) -> list[RelationFinding | RelationSkippedFinding]:
     """Evaluate grouped directional checks on one benchmark run."""
     grouped: dict[str, dict[str, list[BenchmarkResultRow]]] = defaultdict(
         lambda: defaultdict(list)
@@ -402,7 +406,7 @@ def relation_checks(rows: list[BenchmarkResultRow]) -> list[ComparisonFinding]:
         if relation_group and relation_role:
             grouped[relation_group][relation_role].append(row)
 
-    findings: list[ComparisonFinding] = []
+    findings: list[RelationFinding | RelationSkippedFinding] = []
     for group, items in grouped.items():
         if group.startswith("ravdess-"):
             neutral_list = items.get("neutral", [])
@@ -627,7 +631,8 @@ def main() -> None:
                     git=metadata["git"],
                     environment=metadata["environment"],
                     pass_count=result["total_files"] - len(
-                        {f["entry_id"] for f in result["failures"] if "entry_id" in f}
+                        {f["entry_id"] for f in result["failures"]
+                     if f["kind"] not in ("relation", "relation_skipped")}
                     ),
                     warn_count=result["summary"]["warning_count"],
                     fail_count=result["summary"]["failure_count"],

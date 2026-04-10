@@ -204,6 +204,7 @@ def test_run_public_suite_records_failures_without_aborting(
     def fake_analyze_file(path: Path, config=None) -> _FakeResult:
         assert config is not None
         assert config.optimize_formant_ceiling is False
+        assert config.preprocess is False
         if path.name == "bad.wav":
             raise ValueError("bad audio")
         return _FakeResult(path.stem)
@@ -526,6 +527,15 @@ def test_classifications_returns_empty_for_missing_pitch() -> None:
     classifications = run._classifications(result)
 
     assert classifications == {}
+
+
+def test_classifications_skips_pitch_when_median_is_none() -> None:
+    result = _FakeResult("entry").to_dict()
+    result["pitch"]["median"] = None
+
+    classifications = run._classifications(result)
+
+    assert "pitch" not in classifications
 
 
 def test_classifications_returns_pitch_only_when_formants_missing() -> None:

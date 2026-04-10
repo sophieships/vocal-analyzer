@@ -127,6 +127,48 @@ def test_preprocess_audio_skips_below_target() -> None:
     assert result is sound
 
 
+def test_check_file_size_skips_on_oserror(monkeypatch, tmp_path: Path) -> None:
+    from vocal_analyzer.engine.audio import _check_file_size
+
+    unreadable = tmp_path / "unreadable.wav"
+    unreadable.write_bytes(b"fake")
+
+    monkeypatch.setattr(
+        Path, "stat", lambda *_args, **_kwargs: (_ for _ in ()).throw(PermissionError("denied"))
+    )
+
+    # Should return without raising — falls through to parselmouth.
+    _check_file_size(unreadable)
+
+
+def test_check_file_size_accepts_file_at_exact_boundary(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from vocal_analyzer.engine.audio import _check_file_size
+
+    boundary_file = tmp_path / "boundary.wav"
+    boundary_file.write_bytes(b"fake")
+
+    exact_boundary = MEMORY_BUDGET_BYTES // 4
+    original_stat = Path.stat
+
+    def patched_stat(self, *args, **kwargs):
+        result = original_stat(self, *args, **kwargs)
+        if self == boundary_file:
+            return type(result)(
+                (result.st_mode, result.st_ino, result.st_dev,
+                 result.st_nlink, result.st_uid, result.st_gid,
+                 exact_boundary, int(result.st_atime),
+                 int(result.st_mtime), int(result.st_ctime))
+            )
+        return result
+
+    monkeypatch.setattr(Path, "stat", patched_stat)
+
+    # estimated == MEMORY_BUDGET_BYTES exactly — should pass (strict >).
+    _check_file_size(boundary_file)
+
+
 def test_check_file_size_rejects_oversized_file(
     monkeypatch, tmp_path: Path
 ) -> None:
