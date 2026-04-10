@@ -8,7 +8,12 @@ from typing import Final
 
 import parselmouth
 
-from vocal_analyzer.engine.audio import UnusableAudioError, load_audio, validate_audio
+from vocal_analyzer.engine.audio import (
+    UnusableAudioError,
+    load_audio,
+    preprocess_audio,
+    validate_audio,
+)
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
@@ -39,6 +44,7 @@ class AnalysisConfig:
     formant_mode: FormantAnalysisMode = "both"
     adaptive_pitch: bool = True
     optimize_formant_ceiling: bool = True
+    preprocess: bool = True
 
 
 def _build_measurement_warnings(
@@ -111,6 +117,8 @@ def analyze_sound(
     config = config or AnalysisConfig()
 
     audio_info = validate_audio(sound, Path(file_path))
+    if config.preprocess:
+        sound = preprocess_audio(sound)
     pitch_result, voiced_info = extract_pitch(
         sound,
         pitch_floor=config.pitch_floor,

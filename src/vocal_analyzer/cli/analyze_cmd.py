@@ -72,6 +72,13 @@ def analyze(
         Path | None,
         typer.Option("--output", "-o", help="Output file path for md or html format."),
     ] = None,
+    no_preprocess: Annotated[
+        bool,
+        typer.Option(
+            "--no-preprocess",
+            help="Skip downsampling to 16 kHz; analyze at native sample rate.",
+        ),
+    ] = False,
 ) -> None:
     """Analyze a voice recording and show where you fall on the gender perception spectrum."""
     if output is not None and output_format not in ("md", "html"):
@@ -84,6 +91,7 @@ def analyze(
             pitch_ceiling=pitch_ceiling,
             max_formant=max_formant,
             formant_mode=formant_mode,
+            preprocess=not no_preprocess,
         )
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
