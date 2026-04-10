@@ -177,3 +177,111 @@ def test_archive_format_literal_matches_allowed_formats() -> None:
 
 def test_control_format_literal_matches_allowed_formats() -> None:
     assert set(get_args(ControlFormat)) == set(VALID_CONTROL_FORMATS)
+
+
+class TestComparisonFindingVariants:
+    """Verify each ComparisonFinding variant constructs with correct shape."""
+
+    def test_metric_delta_finding(self) -> None:
+        from benchmarks.models import MetricDeltaFinding
+
+        finding: MetricDeltaFinding = {
+            "entry_id": "e1",
+            "kind": "metric_delta",
+            "metric": "pitch.median",
+            "expected": 120.0,
+            "actual": 125.0,
+            "delta": 5.0,
+            "allowed": 3.0,
+        }
+        assert finding["kind"] == "metric_delta"
+
+    def test_classification_flip_finding(self) -> None:
+        from benchmarks.models import ClassificationFlipFinding
+
+        finding: ClassificationFlipFinding = {
+            "entry_id": "e1",
+            "kind": "classification_flip",
+            "metric": "pitch",
+            "expected": "masculine",
+            "actual": "androgynous",
+        }
+        assert finding["kind"] == "classification_flip"
+
+    def test_run_failure_finding(self) -> None:
+        from benchmarks.models import RunFailureFinding
+
+        finding: RunFailureFinding = {
+            "entry_id": "e1",
+            "kind": "run_failure",
+            "error_type": "ValueError",
+            "error": "bad audio",
+        }
+        assert finding["kind"] == "run_failure"
+
+    def test_relation_finding(self) -> None:
+        from benchmarks.models import RelationFinding
+
+        finding: RelationFinding = {
+            "severity": "fail",
+            "kind": "relation",
+            "group": "sustained-vowel-female",
+            "message": "F1 ordering violated",
+        }
+        assert finding["kind"] == "relation"
+
+    def test_relation_skipped_finding(self) -> None:
+        from benchmarks.models import RelationSkippedFinding
+
+        finding: RelationSkippedFinding = {
+            "severity": "warn",
+            "kind": "relation_skipped",
+            "group": "ravdess-01",
+            "message": "mixed units",
+        }
+        assert finding["kind"] == "relation_skipped"
+
+    def test_missing_baseline_finding(self) -> None:
+        from benchmarks.models import MissingBaselineFinding
+
+        finding: MissingBaselineFinding = {
+            "entry_id": "e1",
+            "kind": "missing_baseline",
+        }
+        assert finding["kind"] == "missing_baseline"
+
+    def test_missing_in_run_finding(self) -> None:
+        from benchmarks.models import MissingInRunFinding
+
+        finding: MissingInRunFinding = {
+            "entry_id": "e1",
+            "kind": "missing_in_current_run",
+        }
+        assert finding["kind"] == "missing_in_current_run"
+
+    def test_missing_metric_finding(self) -> None:
+        from benchmarks.models import MissingMetricFinding
+
+        finding: MissingMetricFinding = {
+            "entry_id": "e1",
+            "kind": "missing_metric",
+            "metric": "pitch.median",
+        }
+        assert finding["kind"] == "missing_metric"
+
+    def test_new_classification_finding(self) -> None:
+        from benchmarks.models import NewClassificationFinding
+
+        finding: NewClassificationFinding = {
+            "entry_id": "e1",
+            "kind": "new_classification",
+            "metric": "formant_dispersion",
+            "actual": "feminine",
+        }
+        assert finding["kind"] == "new_classification"
+
+    def test_union_covers_all_variants(self) -> None:
+        from benchmarks.models import ComparisonFinding
+
+        variant_types = get_args(ComparisonFinding)
+        assert len(variant_types) == 9
