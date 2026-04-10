@@ -292,24 +292,51 @@ def _compute_residual_h1_star(
     Removing the energy-dependent component yields a voice-quality indicator
     that is more robust than H1*-H2* for high-pitched voices.
 
-    Returns ``None`` when there are too few frames (< ``_MIN_FRAMES_FOR_RESIDUAL``)
-    or when the regression is degenerate (rank-deficient design matrix or
-    near-zero variance in RMS).
+    Returns ``None`` when there are too few frames (< ``_MIN_FRAMES_FOR_RESIDUAL``),
+    when the regression is degenerate (rank-deficient design matrix or
+    near-zero variance in RMS), or when the SVD solver fails to converge.
     """
     if len(h1_star_values) < _MIN_FRAMES_FOR_RESIDUAL:
+        logger.debug(
+            "Residual H1* unavailable: only %d frames (need %d).",
+            len(h1_star_values),
+            _MIN_FRAMES_FOR_RESIDUAL,
+        )
         return None
     if np.std(rms_db_values) < 1e-6:
+        logger.debug(
+            "Residual H1* unavailable: near-zero RMS variance (%.2e).",
+            float(np.std(rms_db_values)),
+        )
         return None
 
     design = np.column_stack([np.ones(len(rms_db_values)), rms_db_values])
-    result = np.linalg.lstsq(design, h1_star_values, rcond=None)
+    try:
+        result = np.linalg.lstsq(design, h1_star_values, rcond=None)
+    except np.linalg.LinAlgError:
+        logger.warning(
+            "Residual H1* regression did not converge (LinAlgError).",
+            exc_info=True,
+        )
+        return None
     coefficients = result[0]
     rank = result[2]
     if rank < 2:
+        logger.debug(
+            "Residual H1* unavailable: rank-deficient design matrix (rank=%d).",
+            rank,
+        )
         return None
 
     residuals = h1_star_values - design @ coefficients
-    return round(float(np.median(residuals)), 2)
+    med = float(np.median(residuals))
+    if not isfinite(med):
+        logger.warning(
+            "Residual H1* regression produced non-finite median (%.3f).",
+            med,
+        )
+        return None
+    return round(med, 2)
 
 
 def extract_spectral_tilt(
