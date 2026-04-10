@@ -15,6 +15,10 @@ SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
 MIN_DURATION_SECONDS = 1.0
 RECOMMENDED_MIN_DURATION = 5.0
 PREPROCESS_TARGET_HZ = 16_000
+# Conservative memory budget: files whose estimated in-memory size exceeds
+# this are rejected before loading. After mono conversion + 16 kHz
+# downsampling, ~5.5x reduction means most practical recordings fit easily.
+MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
 
 
 class AudioLoadError(Exception):
@@ -45,6 +49,8 @@ def load_audio(path: Path) -> parselmouth.Sound:
             f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
         )
 
+    _check_file_size(path)
+
     try:
         sound = parselmouth.Sound(str(path))
         if sound.n_channels > 1:
@@ -52,6 +58,30 @@ def load_audio(path: Path) -> parselmouth.Sound:
         return sound
     except (OSError, parselmouth.PraatError) as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+
+def _check_file_size(path: Path) -> None:
+    """Reject files whose estimated in-memory size exceeds the budget.
+
+    WAV files expand roughly 2x from 16-bit PCM to float64. Praat then
+    creates analysis objects proportional to duration. The multiplier is
+    conservative — some formats compress significantly, but we err on the
+    side of letting those through rather than false-rejecting.
+    """
+    try:
+        file_bytes = path.stat().st_size
+    except OSError:
+        return  # let parselmouth handle missing/unreadable files
+    # WAV int16 → float64 is 4x per sample, but compressed formats (MP3)
+    # are much smaller on disk. Use 4x as a conservative upper bound.
+    estimated = file_bytes * 4
+    if estimated > MEMORY_BUDGET_BYTES:
+        size_mb = file_bytes / (1024**2)
+        raise AudioLoadError(
+            f"File is too large ({size_mb:.0f} MB). Estimated in-memory size "
+            f"exceeds the {MEMORY_BUDGET_BYTES // (1024**3)} GB budget. "
+            "Consider trimming or splitting the recording before analysis."
+        )
 
 
 def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
