@@ -759,3 +759,25 @@ def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unava
     assert result.residual_h1_db is None
     assert result.h1_a3_db is not None
     assert result.preferred_metric == "h1_a3"
+
+
+def test_compute_residual_h1_star_boundary_at_exactly_min_frames() -> None:
+    """Exactly _MIN_FRAMES_FOR_RESIDUAL (10) frames should produce a result."""
+    rng = np.random.default_rng(42)
+    n = 10
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 2.0 * rms + 5.0
+
+    result = _compute_residual_h1_star(h1_star, rms)
+
+    assert result is not None
+
+
+def test_compute_residual_h1_star_boundary_one_below_min_frames() -> None:
+    """One frame below _MIN_FRAMES_FOR_RESIDUAL (9) must return None."""
+    rng = np.random.default_rng(42)
+    n = 9
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 2.0 * rms + 5.0
+
+    assert _compute_residual_h1_star(h1_star, rms) is None

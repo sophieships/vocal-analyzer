@@ -357,6 +357,7 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
 @pytest.mark.parametrize(
     ("metric", "field_name"),
     [
+        ("residual_h1", "residual_h1_db"),
         ("h1_a3", "h1_a3_db"),
         ("corrected_h1_h2", "corrected_h1_h2_db"),
         ("raw_h1_h2", "raw_h1_h2_db"),
