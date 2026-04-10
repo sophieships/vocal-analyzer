@@ -14,6 +14,7 @@ from vocal_analyzer.models.results import AudioInfo
 SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
 MIN_DURATION_SECONDS = 1.0
 RECOMMENDED_MIN_DURATION = 5.0
+PREPROCESS_TARGET_HZ = 16_000
 
 
 class AudioLoadError(Exception):
@@ -51,6 +52,20 @@ def load_audio(path: Path) -> parselmouth.Sound:
         return sound
     except (OSError, parselmouth.PraatError) as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+
+def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
+    """Downsample to 16 kHz when the source sample rate is higher.
+
+    16 kHz is the minimum for full analysis (formants, voice quality) and
+    sufficient because all measured frequencies fall below the 8 kHz Nyquist.
+    Praat internally resamples to 2 x max_formant (~11 kHz) anyway.
+
+    Audio already at or below 16 kHz passes through unchanged — no upsampling.
+    """
+    if sound.sampling_frequency > PREPROCESS_TARGET_HZ:
+        return sound.resample(PREPROCESS_TARGET_HZ, 50)
+    return sound
 
 
 def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
