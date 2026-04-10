@@ -283,21 +283,97 @@ class StabilityResult(TypedDict):
     subset: str
 
 
-class ComparisonFinding(TypedDict, total=False):
-    """One warning/failure finding emitted by baseline comparison."""
+class MetricDeltaFinding(TypedDict):
+    """A metric exceeded its allowed tolerance."""
 
     entry_id: str
-    kind: str
+    kind: Literal["metric_delta"]
     metric: str
-    expected: float | str
-    actual: float | str
+    expected: float
+    actual: float
     delta: float
     allowed: float
+
+
+class ClassificationFlipFinding(TypedDict):
+    """A classified metric changed category versus baseline."""
+
+    entry_id: str
+    kind: Literal["classification_flip"]
+    metric: str
+    expected: str
+    actual: str
+
+
+class RunFailureFinding(TypedDict):
+    """An entry that was in the baseline failed during the current run."""
+
+    entry_id: str
+    kind: Literal["run_failure"]
     error_type: str
     error: str
+
+
+class RelationFinding(TypedDict):
+    """A directional relation check failed or warned."""
+
     severity: Literal["fail", "warn"]
+    kind: Literal["relation"]
     group: str
     message: str
+
+
+class RelationSkippedFinding(TypedDict):
+    """A relation check was skipped due to incompatible data."""
+
+    severity: Literal["fail", "warn"]
+    kind: Literal["relation_skipped"]
+    group: str
+    message: str
+
+
+class MissingBaselineFinding(TypedDict):
+    """An entry in the current run has no corresponding baseline row."""
+
+    entry_id: str
+    kind: Literal["missing_baseline"]
+
+
+class MissingInRunFinding(TypedDict):
+    """A baseline entry is absent from both results and failures."""
+
+    entry_id: str
+    kind: Literal["missing_in_current_run"]
+
+
+class MissingMetricFinding(TypedDict):
+    """A metric present in baseline is absent from the current run."""
+
+    entry_id: str
+    kind: Literal["missing_metric"]
+    metric: str
+
+
+class NewClassificationFinding(TypedDict):
+    """A classification metric appeared that was absent in baseline."""
+
+    entry_id: str
+    kind: Literal["new_classification"]
+    metric: str
+    actual: str
+
+
+ComparisonFinding: TypeAlias = (
+    MetricDeltaFinding
+    | ClassificationFlipFinding
+    | RunFailureFinding
+    | RelationFinding
+    | RelationSkippedFinding
+    | MissingBaselineFinding
+    | MissingInRunFinding
+    | MissingMetricFinding
+    | NewClassificationFinding
+)
 
 
 class ComparisonSummary(TypedDict):
