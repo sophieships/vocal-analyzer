@@ -67,8 +67,15 @@ def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
 
 
 def _classifications(result: AnalysisPayload) -> dict[str, str]:
-    classifications = {"pitch": PITCH_RANGES.classify(result["pitch"]["median"])}
-    formants = result["formants"]
+    classifications: dict[str, str] = {}
+    pitch = result.get("pitch")
+    if isinstance(pitch, Mapping):
+        median = _metric_value(pitch, "median")
+        if median is not None:
+            classifications["pitch"] = PITCH_RANGES.classify(median)
+    formants = result.get("formants")
+    if not isinstance(formants, Mapping):
+        return classifications
     dispersion = _metric_value(formants, "formant_dispersion_hz")
     if dispersion is None:
         whole = formants.get("whole_recording")
