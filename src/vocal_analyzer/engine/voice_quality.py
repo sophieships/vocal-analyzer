@@ -476,8 +476,18 @@ def extract_corrected_voice_quality(
                         2,
                     )
 
+        h1_star_frames, rms_frames = _extract_per_frame_h1_star_and_rms(
+            sound,
+            pitch_median_hz,
+            voiced_times,
+            [(f1_median, b1_median), (f2_median, b2_median)],
+        )
+        residual_h1_db = _compute_residual_h1_star(h1_star_frames, rms_frames)
+
         preferred_metric = None
-        if h1_a3_db is not None:
+        if residual_h1_db is not None:
+            preferred_metric = "residual_h1"
+        elif h1_a3_db is not None:
             preferred_metric = "h1_a3"
         elif corrected_h1_h2_db is not None:
             preferred_metric = "corrected_h1_h2"
@@ -490,6 +500,7 @@ def extract_corrected_voice_quality(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
+            residual_h1_db=residual_h1_db,
             preferred_metric=preferred_metric,
             raw_h1_h2_suppressed_at_high_f0=(
                 raw_h1_h2_db is not None
