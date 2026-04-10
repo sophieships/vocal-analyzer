@@ -9,7 +9,8 @@ pick it up.
 The helper emits four distinct row states:
 
 1. **Preferred metric row** — a numeric value plus its metric label
-   (``H1*-A3*``, ``corrected H1*-H2*``, or ``raw H1-H2``), with an optional
+   (``residual H1*``, ``H1*-A3*``, ``corrected H1*-H2*``, or ``raw H1-H2``),
+   with an optional
    ``correction_failed`` note when the corrected pipeline crashed but the
    raw fallback is still usable.
 2. **High-F0 suppression row** — the "no preferred metric above N Hz"
@@ -51,12 +52,16 @@ def _label_for_preferred_metric(result: AnalysisResult) -> str:
     vq = result.voice_quality
     if vq is None:
         return "raw H1-H2"
+    if vq.preferred_metric == "residual_h1":
+        return "residual H1*"
     if vq.preferred_metric == "h1_a3":
         return "H1*-A3*"
     if vq.preferred_metric == "corrected_h1_h2":
         return "corrected H1*-H2*"
     if vq.preferred_metric == "raw_h1_h2":
         return "raw H1-H2"
+    if vq.residual_h1_db is not None:
+        return "residual H1*"
     if vq.h1_a3_db is not None:
         return "H1*-A3*"
     if vq.corrected_h1_h2_db is not None:

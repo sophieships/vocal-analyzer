@@ -9,9 +9,12 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine.voice_quality import (
+    _compute_residual_h1_star,
     _correct_harmonic_amplitude,
     _extract_median_bandwidths,
+    _extract_per_frame_h1_star_and_rms,
     _formant_correction_db,
+    _peak_amplitude_db_from_fft,
     extract_corrected_voice_quality,
     extract_spectral_tilt,
 )
@@ -567,3 +570,214 @@ def test_extract_corrected_voice_quality_corrected_pipeline_just_above_175_hz(
     assert result.h1_a3_db is None
     assert result.preferred_metric is None
     assert result.raw_h1_h2_suppressed_at_high_f0 is True
+
+
+# ── _peak_amplitude_db_from_fft ─────────────────────────────────────────
+
+
+def test_peak_amplitude_db_from_fft_finds_peak_in_search_window() -> None:
+    freqs = np.array([0.0, 100.0, 200.0, 300.0, 400.0])
+    magnitudes = np.array([0.0, 0.5, 1.0, 0.3, 0.1])
+
+    result = _peak_amplitude_db_from_fft(magnitudes, freqs, 200.0, 50.0)
+
+    assert result == pytest.approx(0.0, abs=0.01)  # 20*log10(1.0) = 0
+
+
+def test_peak_amplitude_db_from_fft_returns_none_when_no_bins_in_window() -> None:
+    freqs = np.array([0.0, 100.0, 200.0])
+    magnitudes = np.array([0.0, 0.5, 1.0])
+
+    assert _peak_amplitude_db_from_fft(magnitudes, freqs, 500.0, 10.0) is None
+
+
+def test_peak_amplitude_db_from_fft_returns_none_for_silent_region() -> None:
+    freqs = np.array([0.0, 100.0, 200.0])
+    magnitudes = np.array([0.0, 0.0, 0.0])
+
+    assert _peak_amplitude_db_from_fft(magnitudes, freqs, 100.0, 50.0) is None
+
+
+# ── _extract_per_frame_h1_star_and_rms ──────────────────────────────────
+
+
+def test_extract_per_frame_h1_star_and_rms_on_tonal_signal() -> None:
+    """A pure tone at f0 should produce finite per-frame H1* and RMS values."""
+    sr = 44_100
+    duration = 0.5
+    f0 = 200.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * f0 * t)
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+    voiced_times = np.arange(0.05, 0.45, 0.01)
+
+    h1_star, rms_db = _extract_per_frame_h1_star_and_rms(
+        sound, f0, voiced_times, [(500.0, 100.0), (1500.0, 120.0)],
+    )
+
+    assert len(h1_star) > 0
+    assert len(h1_star) == len(rms_db)
+    assert np.all(np.isfinite(h1_star))
+    assert np.all(np.isfinite(rms_db))
+
+
+def test_extract_per_frame_h1_star_and_rms_on_silence() -> None:
+    """Silent audio should yield empty arrays."""
+    sr = 44_100
+    sound = parselmouth.Sound(np.zeros(sr), sampling_frequency=sr)
+
+    h1_star, rms_db = _extract_per_frame_h1_star_and_rms(
+        sound, 200.0, np.array([0.1, 0.2, 0.3]), [(500.0, 100.0)],
+    )
+
+    assert len(h1_star) == 0
+    assert len(rms_db) == 0
+
+
+# ── _compute_residual_h1_star ───────────────────────────────────────────
+
+
+def test_compute_residual_h1_star_basic_regression() -> None:
+    """When H1* is perfectly predicted by RMS, median residual should be near zero."""
+    rng = np.random.default_rng(42)
+    n = 50
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 2.0 * rms + 5.0
+
+    result = _compute_residual_h1_star(h1_star, rms)
+
+    assert result is not None
+    assert result == pytest.approx(0.0, abs=0.01)
+
+
+def test_compute_residual_h1_star_nonzero_residual() -> None:
+    """When H1* has a component uncorrelated with RMS, the residual captures it."""
+    rng = np.random.default_rng(42)
+    n = 50
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 1.5 * rms + 10.0 + rng.normal(0, 0.5, n)
+
+    result = _compute_residual_h1_star(h1_star, rms)
+
+    assert result is not None
+    assert abs(result) < 1.0
+
+
+def test_compute_residual_h1_star_returns_none_too_few_frames() -> None:
+    h1_star = np.array([1.0, 2.0, 3.0])
+    rms = np.array([10.0, 20.0, 30.0])
+
+    assert _compute_residual_h1_star(h1_star, rms) is None
+
+
+def test_compute_residual_h1_star_returns_none_constant_rms() -> None:
+    """Constant RMS means zero variance; regression is degenerate."""
+    h1_star = np.arange(10, dtype=float)
+    rms = np.full(10, -30.0)
+
+    assert _compute_residual_h1_star(h1_star, rms) is None
+
+
+# ── Residual H1* in the extraction pipeline ─────────────────────────────
+
+
+def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When per-frame extraction yields enough data, residual_h1 should top the ladder."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0, 400.0: 3.0, 3000.0: 1.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
+    )
+    rng = np.random.default_rng(99)
+    n = 20
+    fake_h1 = rng.uniform(5, 15, n)
+    fake_rms = rng.uniform(-40, -20, n)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_per_frame_h1_star_and_rms",
+        lambda *_args, **_kwargs: (fake_h1, fake_rms),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.residual_h1_db is not None
+    assert result.preferred_metric == "residual_h1"
+    assert result.preferred_value() == result.residual_h1_db
+
+
+def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When per-frame extraction yields too few frames, ladder falls through to h1_a3."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0, 400.0: 3.0, 3000.0: 1.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_per_frame_h1_star_and_rms",
+        lambda *_args, **_kwargs: (np.array([1.0, 2.0]), np.array([10.0, 20.0])),
+    )
+
+    result = extract_corrected_voice_quality(
+        sound,
+        pitch_median_hz=200.0,
+        formant=object(),
+        voiced_times=np.array([0.1, 0.2]),
+    )
+
+    assert result is not None
+    assert result.residual_h1_db is None
+    assert result.h1_a3_db is not None
+    assert result.preferred_metric == "h1_a3"
+
+
+def test_compute_residual_h1_star_boundary_at_exactly_min_frames() -> None:
+    """Exactly _MIN_FRAMES_FOR_RESIDUAL (10) frames should produce a result."""
+    rng = np.random.default_rng(42)
+    n = 10
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 2.0 * rms + 5.0
+
+    result = _compute_residual_h1_star(h1_star, rms)
+
+    assert result is not None
+
+
+def test_compute_residual_h1_star_boundary_one_below_min_frames() -> None:
+    """One frame below _MIN_FRAMES_FOR_RESIDUAL (9) must return None."""
+    rng = np.random.default_rng(42)
+    n = 9
+    rms = rng.uniform(-40, -20, n)
+    h1_star = 2.0 * rms + 5.0
+
+    assert _compute_residual_h1_star(h1_star, rms) is None

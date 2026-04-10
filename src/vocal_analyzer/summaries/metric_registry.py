@@ -137,6 +137,7 @@ _TOOLTIPS: dict[str, str] = {
 # single MetricDisplay with the right label and value.
 
 _VOICE_QUALITY_LABELS = {
+    "residual_h1": "Residual H1*",
     "h1_a3": "H1*-A3*",
     "corrected_h1_h2": "Corrected H1*-H2*",
     "raw_h1_h2": "Raw H1-H2",
@@ -150,6 +151,8 @@ def _voice_quality_label(result: AnalysisResult) -> str:
         return _VOICE_QUALITY_LABELS["raw_h1_h2"]
     if vq.preferred_metric is not None:
         return _VOICE_QUALITY_LABELS[vq.preferred_metric]
+    if vq.residual_h1_db is not None:
+        return _VOICE_QUALITY_LABELS["residual_h1"]
     if vq.h1_a3_db is not None:
         return _VOICE_QUALITY_LABELS["h1_a3"]
     if vq.corrected_h1_h2_db is not None:

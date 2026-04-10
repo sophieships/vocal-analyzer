@@ -24,6 +24,7 @@ from vocal_analyzer.models.ranges import (
 from vocal_analyzer.models.results import AnalysisResult
 
 _VOICE_QUALITY_LABELS = {
+    "residual_h1": "residual H1*",
     "h1_a3": "H1*-A3*",
     "corrected_h1_h2": "corrected H1*-H2*",
     "raw_h1_h2": "raw H1-H2",
@@ -46,6 +47,8 @@ def _voice_quality_metric_label(result: AnalysisResult) -> str:
         return "raw H1-H2"
     if vq.preferred_metric is not None:
         return _VOICE_QUALITY_LABELS[vq.preferred_metric]
+    if vq.residual_h1_db is not None:
+        return _VOICE_QUALITY_LABELS["residual_h1"]
     if vq.h1_a3_db is not None:
         return _VOICE_QUALITY_LABELS["h1_a3"]
     if vq.corrected_h1_h2_db is not None:

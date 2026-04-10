@@ -34,11 +34,13 @@ VALID_VOWEL_CLASS_NAMES: tuple[VowelClassName, ...] = (
     "mid-central",
 )
 PreferredMetricName: TypeAlias = Literal[
+    "residual_h1",
     "h1_a3",
     "corrected_h1_h2",
     "raw_h1_h2",
 ]
 VALID_PREFERRED_METRICS: tuple[PreferredMetricName, ...] = (
+    "residual_h1",
     "h1_a3",
     "corrected_h1_h2",
     "raw_h1_h2",
@@ -609,6 +611,7 @@ class VoiceQualityResult:
     raw_h1_h2_db: float | None = None
     corrected_h1_h2_db: float | None = None
     h1_a3_db: float | None = None
+    residual_h1_db: float | None = None
     preferred_metric: PreferredMetricName | None = None
     raw_h1_h2_suppressed_at_high_f0: bool = False
     correction_failed: bool = False
@@ -618,16 +621,18 @@ class VoiceQualityResult:
             "raw_h1_h2_db": self.raw_h1_h2_db,
             "corrected_h1_h2_db": self.corrected_h1_h2_db,
             "h1_a3_db": self.h1_a3_db,
+            "residual_h1_db": self.residual_h1_db,
         }
         for name, value in optional_metrics.items():
             if value is not None and not isfinite(value):
                 raise ValueError(f"{name} must be finite when provided")
         if self.preferred_metric not in (None, *VALID_PREFERRED_METRICS):
             raise ValueError(
-                "preferred_metric must be one of None, 'h1_a3', "
-                "'corrected_h1_h2', or 'raw_h1_h2'"
+                "preferred_metric must be one of None, "
+                + ", ".join(repr(m) for m in VALID_PREFERRED_METRICS)
             )
         _metric_field_map = {
+            "residual_h1": self.residual_h1_db,
             "h1_a3": self.h1_a3_db,
             "corrected_h1_h2": self.corrected_h1_h2_db,
             "raw_h1_h2": self.raw_h1_h2_db,
@@ -659,17 +664,21 @@ class VoiceQualityResult:
         ``engine/voice_quality.py``).
 
         Otherwise dispatches on ``preferred_metric``, then falls back to the
-        quality-ordered chain (``h1_a3_db`` → ``corrected_h1_h2_db`` →
-        ``raw_h1_h2_db``) when ``preferred_metric`` is ``None``.
+        quality-ordered chain (``residual_h1_db`` → ``h1_a3_db`` →
+        ``corrected_h1_h2_db`` → ``raw_h1_h2_db``) when ``preferred_metric``
+        is ``None``.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
         if self.preferred_metric is not None:
             return {
+                "residual_h1": self.residual_h1_db,
                 "h1_a3": self.h1_a3_db,
                 "corrected_h1_h2": self.corrected_h1_h2_db,
                 "raw_h1_h2": self.raw_h1_h2_db,
             }[self.preferred_metric]
+        if self.residual_h1_db is not None:
+            return self.residual_h1_db
         if self.h1_a3_db is not None:
             return self.h1_a3_db
         if self.corrected_h1_h2_db is not None:
@@ -684,6 +693,8 @@ class VoiceQualityResult:
             result["corrected_h1_h2_db"] = self.corrected_h1_h2_db
         if self.h1_a3_db is not None:
             result["h1_a3_db"] = self.h1_a3_db
+        if self.residual_h1_db is not None:
+            result["residual_h1_db"] = self.residual_h1_db
         if self.preferred_metric is not None:
             result["preferred_metric"] = self.preferred_metric
         if self.raw_h1_h2_suppressed_at_high_f0:
@@ -709,6 +720,7 @@ class VoiceQualityResult:
             data.get("corrected_h1_h2_db")
         )
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
+        residual_h1_db = _deserialize_optional_finite(data.get("residual_h1_db"))
         raw_h1_h2_suppressed_at_high_f0 = bool(
             data.get("raw_h1_h2_suppressed_at_high_f0", False)
         )
@@ -716,6 +728,7 @@ class VoiceQualityResult:
 
         if raw_preferred is not None:
             backing = {
+                "residual_h1": residual_h1_db,
                 "h1_a3": h1_a3_db,
                 "corrected_h1_h2": corrected_h1_h2_db,
                 "raw_h1_h2": raw_h1_h2_db,
@@ -744,6 +757,7 @@ class VoiceQualityResult:
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
+            residual_h1_db=residual_h1_db,
             preferred_metric=raw_preferred,
             raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
             correction_failed=correction_failed,
