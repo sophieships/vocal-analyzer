@@ -56,7 +56,10 @@ from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
-BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(optimize_formant_ceiling=False)
+BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(
+    optimize_formant_ceiling=False,
+    preprocess=False,
+)
 
 
 def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
