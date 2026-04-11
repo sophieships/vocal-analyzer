@@ -213,6 +213,30 @@ def test_voice_quality_omitted_when_no_value():
     assert "voice_quality" not in keys
 
 
+def test_cpps_appears_as_secondary_when_present():
+    vq = VoiceQualityResult(raw_h1_h2_db=4.5, cpps_db=15.2, preferred_metric="raw_h1_h2")
+    result = _make_result(voice_quality=vq)
+    displays = build_metric_displays(result)
+    cpps = next(m for m in displays if m.key == "cpps_db")
+    assert cpps.category is MetricCategory.SECONDARY
+    assert cpps.value == pytest.approx(15.2)
+    assert cpps.formatted_value == "15.2 dB"
+    assert cpps.tooltip
+
+
+def test_cpps_omitted_when_absent():
+    vq = VoiceQualityResult(raw_h1_h2_db=4.5, preferred_metric="raw_h1_h2")
+    result = _make_result(voice_quality=vq)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "cpps_db" not in keys
+
+
+def test_cpps_omitted_when_voice_quality_none():
+    result = _make_result(voice_quality=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "cpps_db" not in keys
+
+
 def test_detail_metrics_include_raw_formants():
     result = _make_result()
     detail = metrics_by_category(

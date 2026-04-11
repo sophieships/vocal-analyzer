@@ -818,6 +818,10 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append(
         f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n"
     )
+    if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
+        parts.append(
+            f"<dt>CPPS</dt><dd>{result.voice_quality.cpps_db:.1f} dB</dd>\n"
+        )
     parts.append("</dl>\n")
 
     parts.append("</div>\n")

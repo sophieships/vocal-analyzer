@@ -103,6 +103,11 @@ _TOOLTIPS: dict[str, str] = {
         "Harmonics-to-noise ratio. Higher values mean a cleaner, more "
         "periodic signal; lower values mean more noise or roughness."
     ),
+    "cpps_db": (
+        "Cepstral peak prominence (smoothed). Measures vocal periodicity "
+        "and clarity. Higher values indicate clearer, more periodic "
+        "voicing. More robust to recording conditions than HNR."
+    ),
     "voice_quality": (
         "Spectral-tilt-based voice quality measure. Higher values often "
         "correspond to a breathier source. Shown descriptively rather than "
@@ -292,6 +297,19 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
                 formatted_value=f"{voice_quality_value:.1f} dB",
                 tooltip=tooltip,
                 extras={"variant": vq_label},
+            )
+        )
+
+    if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
+        displays.append(
+            MetricDisplay(
+                key="cpps_db",
+                label="CPPS (Vocal Clarity)",
+                category=MetricCategory.SECONDARY,
+                value=result.voice_quality.cpps_db,
+                unit="dB",
+                formatted_value=f"{result.voice_quality.cpps_db:.1f} dB",
+                tooltip=_TOOLTIPS["cpps_db"],
             )
         )
 
