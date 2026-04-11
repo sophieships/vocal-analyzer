@@ -50,7 +50,6 @@ FP_MIDDLE_CEILING = 5500.0
 FP_CEILING_STEP_SIZE = 0.05
 FP_N_STEPS_UP_DOWN = 4
 FP_PRE_EMPHASIS_FROM = 50.0
-FP_WINDOW_LENGTH = 0.025
 
 FORMANT_METRICS = (
     "f1_median",
@@ -157,6 +156,8 @@ def build_formant_metrics(
         runtime_ms=runtime_ms,
     )
 
+
+FP_WINDOW_LENGTH = 0.025
 
 def run_formantpath(
     sound: parselmouth.Sound,
@@ -281,10 +282,6 @@ def compute_summary(
             "total_entries": failed_count,
             "successful_entries": 0,
             "failed_entries": failed_count,
-            "drift_stats": {},
-            "tolerance_exceedances": {},
-            "roughness": {},
-            "runtime": {},
         }
 
     # Per-metric drift stats
@@ -443,10 +440,8 @@ def write_markdown_report(
         # Runtime
         rt = s.get("runtime", {})
         lines.append("\n### Runtime\n")
-        corr_ms = rt.get("mean_corridor_ms")
-        fp_ms = rt.get("mean_formantpath_ms")
-        lines.append(f"- Mean corridor: {f'{corr_ms:.1f}' if corr_ms is not None else 'N/A'} ms")
-        lines.append(f"- Mean FormantPath: {f'{fp_ms:.1f}' if fp_ms is not None else 'N/A'} ms")
+        lines.append(f"- Mean corridor: {rt.get('mean_corridor_ms', 'N/A'):.1f} ms")
+        lines.append(f"- Mean FormantPath: {rt.get('mean_formantpath_ms', 'N/A'):.1f} ms")
 
         # Per-entry table
         if sr.rows:

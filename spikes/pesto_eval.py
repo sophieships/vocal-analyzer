@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.metadata
 import logging
 import sys
@@ -120,7 +121,7 @@ def derive_pesto_stats(
     median = float(np.median(voiced))
     min_hz = float(np.min(voiced))
     max_hz = float(np.max(voiced))
-    std_dev = float(np.std(voiced, ddof=1)) if len(voiced) > 1 else 0.0
+    std_dev = float(np.std(voiced)) if len(voiced) > 1 else 0.0
     range_hz = max_hz - min_hz
     pct_voiced = len(voiced) / total_frames if total_frames > 0 else 0.0
 
@@ -412,8 +413,6 @@ def collect_dependency_analysis() -> dict:
             files = dist.files or []
             total_bytes = 0
             for f in files:
-                import contextlib
-
                 with contextlib.suppress(OSError, TypeError):
                     total_bytes += f.locate().stat().st_size
             result[pkg] = {
@@ -513,10 +512,8 @@ def write_markdown_report(
         ag = s.get("agreement", {})
         lines.append("\n### Per-Frame Agreement\n")
         ag_mean = ag.get("mean")
-        lines.append(
-            f"- Mean agreement (within 1 semitone): "
-            f"{ag_mean:.1f}%" if ag_mean is not None else "N/A"
-        )
+        ag_str = f"{ag_mean:.1f}%" if ag_mean is not None else "N/A"
+        lines.append(f"- Mean agreement (within 1 semitone): {ag_str}")
 
     # Dependency analysis
     lines.append("\n## Dependency Analysis\n")
@@ -617,7 +614,9 @@ def run_evaluation(suite: str, output_dir: Path) -> None:
     for entry in all_entries:
         try:
             sound = parselmouth.Sound(entry.audio_path)
-            audio = sound.values.flatten().astype(np.float32)
+            audio = torch.from_numpy(
+                sound.values.flatten().astype(np.float32),
+            )
             sr = int(sound.sampling_frequency)
             timestamps, pitch_hz, confidence, _ = pesto.predict(
                 audio, sr, step_size=PESTO_STEP_SIZE_MS,
@@ -629,8 +628,8 @@ def run_evaluation(suite: str, output_dir: Path) -> None:
                 np.asarray(confidence, dtype=np.float64),
                 threshold,
             )
-        except Exception:
-            pass  # agreement is optional
+        except Exception as exc:
+            logger.warning("Agreement failed for %s: %s", entry.entry_id, exc)
 
     # Compute summaries per suite
     summaries = []
