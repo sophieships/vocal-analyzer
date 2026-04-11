@@ -53,6 +53,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.15.8",
     "uvicorn>=0.34.0",
+    "pesto-pitch>=2.0.1",
 ]
 
 [tool.coverage.run]

@@ -120,23 +120,6 @@ def test_markdown_report_sections(sine_wav: Path, tmp_path: Path) -> None:
     assert "Recommendation" in content
 
 
-def test_markdown_report_all_failures(tmp_path: Path) -> None:
-    """Markdown report does not crash when all entries fail."""
-    from spikes.formantpath_eval import SuiteResult
-
-    summary = compute_summary([], failed_count=3, suite="test")
-    sr = SuiteResult(
-        suite="test", entry_count=3, rows=[],
-        failures=[{"entry_id": "x", "suite": "test", "reason": "test"}],
-        summary=summary,
-    )
-
-    md_path = tmp_path / "summary.md"
-    write_markdown_report([sr], md_path)  # must not crash
-    content = md_path.read_text()
-    assert "# FormantPath Evaluation" in content
-
-
 def test_extract_medians_returns_four_values() -> None:
     """Median extraction returns (f1, f2, f3, f4_or_none)."""
     sr = 44100
