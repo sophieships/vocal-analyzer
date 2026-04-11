@@ -612,6 +612,7 @@ class VoiceQualityResult:
     corrected_h1_h2_db: float | None = None
     h1_a3_db: float | None = None
     residual_h1_db: float | None = None
+    cpps_db: float | None = None
     preferred_metric: PreferredMetricName | None = None
     raw_h1_h2_suppressed_at_high_f0: bool = False
     correction_failed: bool = False
@@ -622,6 +623,7 @@ class VoiceQualityResult:
             "corrected_h1_h2_db": self.corrected_h1_h2_db,
             "h1_a3_db": self.h1_a3_db,
             "residual_h1_db": self.residual_h1_db,
+            "cpps_db": self.cpps_db,
         }
         for name, value in optional_metrics.items():
             if value is not None and not isfinite(value):
@@ -695,6 +697,8 @@ class VoiceQualityResult:
             result["h1_a3_db"] = self.h1_a3_db
         if self.residual_h1_db is not None:
             result["residual_h1_db"] = self.residual_h1_db
+        if self.cpps_db is not None:
+            result["cpps_db"] = self.cpps_db
         if self.preferred_metric is not None:
             result["preferred_metric"] = self.preferred_metric
         if self.raw_h1_h2_suppressed_at_high_f0:
@@ -721,6 +725,7 @@ class VoiceQualityResult:
         )
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
         residual_h1_db = _deserialize_optional_finite(data.get("residual_h1_db"))
+        cpps_db = _deserialize_optional_finite(data.get("cpps_db"))
         raw_h1_h2_suppressed_at_high_f0 = bool(
             data.get("raw_h1_h2_suppressed_at_high_f0", False)
         )
@@ -758,6 +763,7 @@ class VoiceQualityResult:
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
             residual_h1_db=residual_h1_db,
+            cpps_db=cpps_db,
             preferred_metric=raw_preferred,
             raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
             correction_failed=correction_failed,

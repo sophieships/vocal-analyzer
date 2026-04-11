@@ -210,9 +210,13 @@ def render_analysis(
         voice_quality_value,
         voice_quality_note,
     ) = voice_quality_render_parts(result)
+    cpps_part = ""
+    if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
+        cpps_part = f" | CPPS {result.voice_quality.cpps_db:.1f} dB"
     console.print(
         f"  {voice_quality_label} {voice_quality_value}"
         f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
+        f"{cpps_part}"
     )
     if voice_quality_note is not None:
         console.print(f"  [dim]{voice_quality_note}[/dim]")
@@ -341,6 +345,13 @@ def render_comparison(
         ("F2 median", a_f2, b_f2, "Hz", None),
         ("F3 median", a_f3, b_f3, "Hz", None),
         ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", None),
+        (
+            "CPPS",
+            a.voice_quality.cpps_db if a.voice_quality is not None else None,
+            b.voice_quality.cpps_db if b.voice_quality is not None else None,
+            "dB",
+            None,
+        ),
     ]
 
     for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
@@ -586,6 +597,11 @@ def render_markdown(
             else []
         ),
         f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
+        *(
+            [f"- **CPPS:** {result.voice_quality.cpps_db:.1f} dB"]
+            if result.voice_quality is not None and result.voice_quality.cpps_db is not None
+            else []
+        ),
         "",
         # Coaching "Insights & Suggestions" section was removed in the
         # dashboard redesign in favor of tooltip-driven data. The data-only

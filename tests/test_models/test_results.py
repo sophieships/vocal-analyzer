@@ -461,7 +461,7 @@ def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric()
 
 
 @pytest.mark.parametrize(
-    "field_name", ["raw_h1_h2_db", "corrected_h1_h2_db", "h1_a3_db"]
+    "field_name", ["raw_h1_h2_db", "corrected_h1_h2_db", "h1_a3_db", "cpps_db"]
 )
 @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
 def test_voice_quality_result_rejects_non_finite_metric(
@@ -555,6 +555,50 @@ def test_voice_quality_result_rejects_non_finite_residual_h1_db() -> None:
 def test_voice_quality_result_rejects_preferred_residual_h1_when_field_none() -> None:
     with pytest.raises(ValueError, match="that field is None"):
         VoiceQualityResult(h1_a3_db=2.7, preferred_metric="residual_h1")
+
+
+# ── CPPS model tests ──────────────────────────────────────────────────
+
+
+def test_voice_quality_round_trip_with_cpps_db() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        cpps_db=15.2,
+        preferred_metric="raw_h1_h2",
+    )
+
+    data = original.to_dict()
+    assert data["cpps_db"] == 15.2
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_voice_quality_from_dict_backward_compat_without_cpps() -> None:
+    """Old payloads without cpps_db deserialize cleanly."""
+    data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
+    result = VoiceQualityResult.from_dict(data)
+
+    assert result.cpps_db is None
+    assert result.preferred_metric == "raw_h1_h2"
+
+
+def test_voice_quality_result_rejects_non_finite_cpps_db() -> None:
+    with pytest.raises(ValueError, match="must be finite"):
+        VoiceQualityResult(cpps_db=float("nan"))
+
+
+def test_voice_quality_cpps_does_not_affect_preferred_metric_ladder() -> None:
+    """CPPS is a parallel clarity dimension and must not change preferred_value()."""
+    result = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        h1_a3_db=2.7,
+        cpps_db=15.2,
+        preferred_metric="h1_a3",
+    )
+
+    assert result.preferred_value() == 2.7
+    assert result.cpps_db == 15.2
 
 
 def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
