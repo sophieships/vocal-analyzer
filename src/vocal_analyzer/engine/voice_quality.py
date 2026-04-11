@@ -391,7 +391,7 @@ def extract_cpps(
             0.001,  # trend line quefrency range floor (s)
             0.0,  # trend line quefrency range ceiling (0 = Nyquist)
             "Exponential decay",
-            "Robust slow",
+            "Robust",
         )
     except (parselmouth.PraatError, TypeError):
         logger.warning(
