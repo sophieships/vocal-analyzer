@@ -19,6 +19,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 import numpy as np  # noqa: E402
 import parselmouth  # noqa: E402
+import torch  # noqa: E402
 
 try:
     import pesto
@@ -125,7 +126,7 @@ def derive_pesto_stats(
 
     st_dev = None
     if len(voiced) > 1 and median > 0:
-        st_dev = float(_std_dev_semitones(voiced, median))
+        st_dev = float(_std_dev_semitones(voiced))
 
     p5 = float(np.percentile(voiced, 5)) if len(voiced) >= 20 else None
 
@@ -306,7 +307,7 @@ def compare_entry(
     praat_dict = praat_result.to_dict()
 
     # PESTO
-    audio = sound.values.flatten().astype(np.float32)
+    audio = torch.from_numpy(sound.values.flatten().astype(np.float32))
     sr = int(sound.sampling_frequency)
 
     t0 = time.perf_counter()
@@ -585,7 +586,9 @@ def run_evaluation(suite: str, output_dir: Path) -> None:
     all_entries: list[EntryResult] = []
 
     # Warm-up call to avoid cold-start skew
-    _warmup = np.sin(np.linspace(0, 1, 44100)).astype(np.float32)
+    _warmup = torch.from_numpy(
+        np.sin(np.linspace(0, 1, 44100)).astype(np.float32),
+    )
     pesto.predict(_warmup, 44100, step_size=PESTO_STEP_SIZE_MS)
 
     for suite_name, manifest in _manifests_for_suite(suite):
