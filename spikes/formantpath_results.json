@@ -5,12 +5,12 @@
     "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
     "python_version": "3.14.2"
   },
-  "generated_at": "2026-04-11T03:33:01.029902+00:00",
+  "generated_at": "2026-04-11T03:48:51.828240+00:00",
   "git": {
-    "branch": "spike/formantpath-evaluation",
-    "dirty": true,
-    "sha": "588fc853851b8f078b90e5acb6938aa8f304528f",
-    "short_sha": "588fc85"
+    "branch": "fix/restore-formantpath-summary",
+    "dirty": false,
+    "sha": "d6043cdceb767b8e424df9e44ee55ee893e8fe51",
+    "short_sha": "d6043cd"
   },
   "parameters": {
     "corridor": {
@@ -41,7 +41,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 1000.2,
             "roughness": 8572161.480838824,
-            "runtime_ms": 256.799416965805,
+            "runtime_ms": 253.67016706150025,
             "vtl_cm": 17.5
           },
           "drift": {
@@ -91,7 +91,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1040.4,
             "roughness": 60048357.92733714,
-            "runtime_ms": 153.95212499424815,
+            "runtime_ms": 154.58279196172953,
             "vtl_cm": 16.82
           },
           "num_voiced_frames": 189,
@@ -106,7 +106,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 995.3,
             "roughness": 25411799.50139577,
-            "runtime_ms": 258.10962496325374,
+            "runtime_ms": 258.4824999794364,
             "vtl_cm": 17.58
           },
           "drift": {
@@ -156,7 +156,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1044.9,
             "roughness": 83089681.69006442,
-            "runtime_ms": 157.81516605056822,
+            "runtime_ms": 155.95658298116177,
             "vtl_cm": 16.75
           },
           "num_voiced_frames": 256,
@@ -171,7 +171,7 @@
             "formant_ceiling_hz": 5000.0,
             "formant_dispersion_hz": 996.8,
             "roughness": 938425.5461116307,
-            "runtime_ms": 92.20499999355525,
+            "runtime_ms": 93.70966698043048,
             "vtl_cm": 17.56
           },
           "drift": {
@@ -221,7 +221,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1028.9,
             "roughness": 4943864.00074705,
-            "runtime_ms": 56.067499914206564,
+            "runtime_ms": 56.05495907366276,
             "vtl_cm": 17.01
           },
           "num_voiced_frames": 77,
@@ -236,7 +236,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 986.4,
             "roughness": 10375751.511198476,
-            "runtime_ms": 284.7103748936206,
+            "runtime_ms": 285.058458102867,
             "vtl_cm": 17.74
           },
           "drift": {
@@ -286,7 +286,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1032.1,
             "roughness": 31005761.731359027,
-            "runtime_ms": 173.32520801573992,
+            "runtime_ms": 172.4467920139432,
             "vtl_cm": 16.96
           },
           "num_voiced_frames": 248,
@@ -301,7 +301,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1138.5,
             "roughness": 29139951.553670153,
-            "runtime_ms": 281.2358329538256,
+            "runtime_ms": 283.2537910435349,
             "vtl_cm": 15.37
           },
           "drift": {
@@ -351,7 +351,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1221.6,
             "roughness": 63846734.483612224,
-            "runtime_ms": 170.27387500274926,
+            "runtime_ms": 169.6587089681998,
             "vtl_cm": 14.33
           },
           "num_voiced_frames": 377,
@@ -366,7 +366,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 1222.0,
             "roughness": 53418912.00808009,
-            "runtime_ms": 283.8298329152167,
+            "runtime_ms": 285.82479106262326,
             "vtl_cm": 14.32
           },
           "drift": {
@@ -416,7 +416,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1217.5,
             "roughness": 64811285.17003208,
-            "runtime_ms": 172.867999994196,
+            "runtime_ms": 169.23566698096693,
             "vtl_cm": 14.37
           },
           "num_voiced_frames": 461,
@@ -431,7 +431,7 @@
             "formant_ceiling_hz": 5000.0,
             "formant_dispersion_hz": 1154.1,
             "roughness": 8821283.826328214,
-            "runtime_ms": 134.49095806572586,
+            "runtime_ms": 133.3826669724658,
             "vtl_cm": 15.16
           },
           "drift": {
@@ -481,7 +481,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1177.0,
             "roughness": 7893380.019303342,
-            "runtime_ms": 80.81045793369412,
+            "runtime_ms": 83.46400002483279,
             "vtl_cm": 14.87
           },
           "num_voiced_frames": 166,
@@ -496,7 +496,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1132.7,
             "roughness": 33580019.872033864,
-            "runtime_ms": 334.19191697612405,
+            "runtime_ms": 332.36062503419816,
             "vtl_cm": 15.45
           },
           "drift": {
@@ -546,7 +546,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1198.2,
             "roughness": 59235046.95910874,
-            "runtime_ms": 200.0475840177387,
+            "runtime_ms": 195.1164579950273,
             "vtl_cm": 14.61
           },
           "num_voiced_frames": 455,
@@ -561,7 +561,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 961.4,
             "roughness": 21371193.071633376,
-            "runtime_ms": 238.52599994279444,
+            "runtime_ms": 236.33095889817923,
             "vtl_cm": 18.2
           },
           "drift": {
@@ -611,7 +611,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1028.4,
             "roughness": 48787361.9757846,
-            "runtime_ms": 151.6438750550151,
+            "runtime_ms": 145.82550001796335,
             "vtl_cm": 17.02
           },
           "num_voiced_frames": 141,
@@ -626,7 +626,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 1038.0,
             "roughness": 27319824.58439953,
-            "runtime_ms": 252.0781250204891,
+            "runtime_ms": 249.52362501062453,
             "vtl_cm": 16.86
           },
           "drift": {
@@ -676,7 +676,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1149.6,
             "roughness": 66437699.49147959,
-            "runtime_ms": 165.56308302097023,
+            "runtime_ms": 152.1939589874819,
             "vtl_cm": 15.22
           },
           "num_voiced_frames": 208,
@@ -691,7 +691,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1053.2,
             "roughness": 3562722.8866129583,
-            "runtime_ms": 119.5797910913825,
+            "runtime_ms": 118.69558307807893,
             "vtl_cm": 16.62
           },
           "drift": {
@@ -741,7 +741,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1080.8,
             "roughness": 22790534.809305027,
-            "runtime_ms": 73.6054580193013,
+            "runtime_ms": 73.4217920107767,
             "vtl_cm": 16.19
           },
           "num_voiced_frames": 78,
@@ -756,7 +756,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 971.1,
             "roughness": 21415318.62586189,
-            "runtime_ms": 309.79158403351903,
+            "runtime_ms": 312.36049998551607,
             "vtl_cm": 18.02
           },
           "drift": {
@@ -806,7 +806,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1130.1,
             "roughness": 92814796.51791951,
-            "runtime_ms": 191.1249590339139,
+            "runtime_ms": 182.66895797569305,
             "vtl_cm": 15.49
           },
           "num_voiced_frames": 190,
@@ -821,7 +821,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 1186.5,
             "roughness": 43114530.28890423,
-            "runtime_ms": 258.6275410139933,
+            "runtime_ms": 259.42812499124557,
             "vtl_cm": 14.75
           },
           "drift": {
@@ -871,7 +871,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1202.5,
             "roughness": 43636547.17338806,
-            "runtime_ms": 155.85454099345952,
+            "runtime_ms": 157.09333296399564,
             "vtl_cm": 14.55
           },
           "num_voiced_frames": 373,
@@ -886,7 +886,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 1235.4,
             "roughness": 23887073.81417428,
-            "runtime_ms": 235.3420000290498,
+            "runtime_ms": 235.57379201520234,
             "vtl_cm": 14.17
           },
           "drift": {
@@ -936,7 +936,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1237.9,
             "roughness": 40623390.25173912,
-            "runtime_ms": 145.5549580277875,
+            "runtime_ms": 146.03633293882012,
             "vtl_cm": 14.14
           },
           "num_voiced_frames": 379,
@@ -951,7 +951,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 1221.5,
             "roughness": 1802533.709022494,
-            "runtime_ms": 115.37379201035947,
+            "runtime_ms": 115.55858294013888,
             "vtl_cm": 14.33
           },
           "drift": {
@@ -1001,7 +1001,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1221.9,
             "roughness": 2233302.9077879633,
-            "runtime_ms": 71.85237505473197,
+            "runtime_ms": 71.85549999121577,
             "vtl_cm": 14.32
           },
           "num_voiced_frames": 145,
@@ -1016,7 +1016,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 1186.2,
             "roughness": 17290684.750871047,
-            "runtime_ms": 285.6347080087289,
+            "runtime_ms": 284.9240420619026,
             "vtl_cm": 14.75
           },
           "drift": {
@@ -1066,7 +1066,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1193.5,
             "roughness": 26792643.625875644,
-            "runtime_ms": 169.2278750706464,
+            "runtime_ms": 168.71604195330292,
             "vtl_cm": 14.66
           },
           "num_voiced_frames": 399,
@@ -1081,7 +1081,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 946.1,
             "roughness": 2128289.707715058,
-            "runtime_ms": 255.96504099667072,
+            "runtime_ms": 257.3555000126362,
             "vtl_cm": 18.5
           },
           "drift": {
@@ -1131,7 +1131,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 995.0,
             "roughness": 20260774.735541902,
-            "runtime_ms": 158.35858299396932,
+            "runtime_ms": 154.88654107321054,
             "vtl_cm": 17.59
           },
           "num_voiced_frames": 99,
@@ -1146,7 +1146,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 985.5,
             "roughness": 5252465.028857887,
-            "runtime_ms": 270.8382090786472,
+            "runtime_ms": 272.05037500243634,
             "vtl_cm": 17.76
           },
           "drift": {
@@ -1196,7 +1196,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1053.2,
             "roughness": 10640789.294338714,
-            "runtime_ms": 165.00345803797245,
+            "runtime_ms": 163.05779200047255,
             "vtl_cm": 16.62
           },
           "num_voiced_frames": 122,
@@ -1211,7 +1211,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 960.9,
             "roughness": 5747074.882570437,
-            "runtime_ms": 288.7010419508442,
+            "runtime_ms": 283.0684590153396,
             "vtl_cm": 18.21
           },
           "drift": {
@@ -1261,7 +1261,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1039.9,
             "roughness": 26828438.29600272,
-            "runtime_ms": 170.55379098746926,
+            "runtime_ms": 169.2600839305669,
             "vtl_cm": 16.83
           },
           "num_voiced_frames": 135,
@@ -1276,7 +1276,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 986.3,
             "roughness": 3207860.0312430067,
-            "runtime_ms": 271.1156669538468,
+            "runtime_ms": 268.85212503839284,
             "vtl_cm": 17.74
           },
           "drift": {
@@ -1326,7 +1326,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1031.4,
             "roughness": 24851940.096029095,
-            "runtime_ms": 161.569333053194,
+            "runtime_ms": 161.48854105267674,
             "vtl_cm": 16.97
           },
           "num_voiced_frames": 152,
@@ -1341,7 +1341,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 990.9,
             "roughness": 3545811.8630765798,
-            "runtime_ms": 283.5442499490455,
+            "runtime_ms": 285.00949998851866,
             "vtl_cm": 17.66
           },
           "drift": {
@@ -1391,7 +1391,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1022.5,
             "roughness": 29524136.786430195,
-            "runtime_ms": 169.23804092220962,
+            "runtime_ms": 167.70004096906632,
             "vtl_cm": 17.11
           },
           "num_voiced_frames": 231,
@@ -1406,7 +1406,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 974.1,
             "roughness": 3386528.9661393915,
-            "runtime_ms": 293.6164590064436,
+            "runtime_ms": 293.32429193891585,
             "vtl_cm": 17.97
           },
           "drift": {
@@ -1456,7 +1456,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1013.6,
             "roughness": 32576086.368203763,
-            "runtime_ms": 174.87562505993992,
+            "runtime_ms": 173.13741601537913,
             "vtl_cm": 17.27
           },
           "num_voiced_frames": 143,
@@ -1471,7 +1471,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1009.4,
             "roughness": 4876775.7059591655,
-            "runtime_ms": 294.9191250372678,
+            "runtime_ms": 295.0240420177579,
             "vtl_cm": 17.34
           },
           "drift": {
@@ -1521,7 +1521,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1036.4,
             "roughness": 19393905.596637573,
-            "runtime_ms": 176.8279999960214,
+            "runtime_ms": 175.74054200667888,
             "vtl_cm": 16.89
           },
           "num_voiced_frames": 149,
@@ -1536,7 +1536,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 963.2,
             "roughness": 5528874.991526879,
-            "runtime_ms": 309.841874986887,
+            "runtime_ms": 310.2027919376269,
             "vtl_cm": 18.17
           },
           "drift": {
@@ -1586,7 +1586,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1067.4,
             "roughness": 48074741.613114685,
-            "runtime_ms": 184.04691596515477,
+            "runtime_ms": 182.74370790459216,
             "vtl_cm": 16.39
           },
           "num_voiced_frames": 422,
@@ -1601,7 +1601,7 @@
             "formant_ceiling_hz": 5000.0,
             "formant_dispersion_hz": 1014.5,
             "roughness": 5965283.734113267,
-            "runtime_ms": 282.4698749464005,
+            "runtime_ms": 282.18874998856336,
             "vtl_cm": 17.25
           },
           "drift": {
@@ -1651,7 +1651,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1020.7,
             "roughness": 16975380.204682045,
-            "runtime_ms": 167.66020900104195,
+            "runtime_ms": 169.03612506575882,
             "vtl_cm": 17.15
           },
           "num_voiced_frames": 158,
@@ -1666,7 +1666,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1011.2,
             "roughness": 3944267.484308333,
-            "runtime_ms": 294.89516699686646,
+            "runtime_ms": 294.10649999044836,
             "vtl_cm": 17.31
           },
           "drift": {
@@ -1716,7 +1716,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1053.6,
             "roughness": 35639890.42005788,
-            "runtime_ms": 175.90845795348287,
+            "runtime_ms": 177.70379094872624,
             "vtl_cm": 16.61
           },
           "num_voiced_frames": 134,
@@ -1731,7 +1731,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 999.5,
             "roughness": 3288236.373214936,
-            "runtime_ms": 261.5952920168638,
+            "runtime_ms": 263.2866670610383,
             "vtl_cm": 17.51
           },
           "drift": {
@@ -1781,7 +1781,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1049.3,
             "roughness": 17990435.1151743,
-            "runtime_ms": 158.76129199750721,
+            "runtime_ms": 158.62499992363155,
             "vtl_cm": 16.68
           },
           "num_voiced_frames": 127,
@@ -1796,7 +1796,7 @@
             "formant_ceiling_hz": 5750.0,
             "formant_dispersion_hz": 1113.1,
             "roughness": 8947668.861229789,
-            "runtime_ms": 281.37149999383837,
+            "runtime_ms": 282.42199996020645,
             "vtl_cm": 15.72
           },
           "drift": {
@@ -1846,7 +1846,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1121.5,
             "roughness": 14043950.03805801,
-            "runtime_ms": 167.69483301322907,
+            "runtime_ms": 166.96229099761695,
             "vtl_cm": 15.6
           },
           "num_voiced_frames": 195,
@@ -1861,7 +1861,7 @@
             "formant_ceiling_hz": 5750.0,
             "formant_dispersion_hz": 1212.0,
             "roughness": 11337921.562094837,
-            "runtime_ms": 294.53637497499585,
+            "runtime_ms": 295.4995409818366,
             "vtl_cm": 14.44
           },
           "drift": {
@@ -1911,7 +1911,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1188.2,
             "roughness": 14919590.474270387,
-            "runtime_ms": 174.85029192175716,
+            "runtime_ms": 174.49725000187755,
             "vtl_cm": 14.73
           },
           "num_voiced_frames": 270,
@@ -1926,7 +1926,7 @@
             "formant_ceiling_hz": 6250.0,
             "formant_dispersion_hz": 1197.5,
             "roughness": 4522405.237251656,
-            "runtime_ms": 279.600040987134,
+            "runtime_ms": 281.0775419929996,
             "vtl_cm": 14.61
           },
           "drift": {
@@ -1976,7 +1976,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1123.9,
             "roughness": 5401193.586682683,
-            "runtime_ms": 167.04241698607802,
+            "runtime_ms": 166.93695809226483,
             "vtl_cm": 15.57
           },
           "num_voiced_frames": 245,
@@ -1991,7 +1991,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 1135.7,
             "roughness": 9096409.05267439,
-            "runtime_ms": 297.6876669563353,
+            "runtime_ms": 297.62658302206546,
             "vtl_cm": 15.41
           },
           "drift": {
@@ -2041,7 +2041,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1136.8,
             "roughness": 14432713.583642289,
-            "runtime_ms": 174.63241599034518,
+            "runtime_ms": 175.0069159315899,
             "vtl_cm": 15.39
           },
           "num_voiced_frames": 294,
@@ -2056,7 +2056,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 1102.3,
             "roughness": 6101773.062007251,
-            "runtime_ms": 298.8282908918336,
+            "runtime_ms": 299.2719589965418,
             "vtl_cm": 15.88
           },
           "drift": {
@@ -2106,7 +2106,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1147.1,
             "roughness": 6677471.802093388,
-            "runtime_ms": 176.77095800172538,
+            "runtime_ms": 176.63300002459437,
             "vtl_cm": 15.26
           },
           "num_voiced_frames": 334,
@@ -2121,7 +2121,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 1090.0,
             "roughness": 20799922.33050873,
-            "runtime_ms": 311.1864159582183,
+            "runtime_ms": 313.04575002286583,
             "vtl_cm": 16.06
           },
           "drift": {
@@ -2171,7 +2171,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1129.8,
             "roughness": 22453535.876633584,
-            "runtime_ms": 186.00637500640005,
+            "runtime_ms": 184.71633293665946,
             "vtl_cm": 15.49
           },
           "num_voiced_frames": 262,
@@ -2186,7 +2186,7 @@
             "formant_ceiling_hz": 5750.0,
             "formant_dispersion_hz": 1153.2,
             "roughness": 21977730.25067451,
-            "runtime_ms": 331.6532080061734,
+            "runtime_ms": 331.03329106234014,
             "vtl_cm": 15.18
           },
           "drift": {
@@ -2236,7 +2236,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1140.9,
             "roughness": 28718298.777483337,
-            "runtime_ms": 193.30258294939995,
+            "runtime_ms": 193.04458401165903,
             "vtl_cm": 15.34
           },
           "num_voiced_frames": 624,
@@ -2251,7 +2251,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 828.4,
             "roughness": 13640636.74625941,
-            "runtime_ms": 341.10258403234184,
+            "runtime_ms": 340.8294169930741,
             "vtl_cm": 21.13
           },
           "drift": {
@@ -2301,7 +2301,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 957.1,
             "roughness": 42754323.58200781,
-            "runtime_ms": 198.85616702958941,
+            "runtime_ms": 197.45862495619804,
             "vtl_cm": 18.28
           },
           "num_voiced_frames": 552,
@@ -2316,7 +2316,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 1190.2,
             "roughness": 15403138.380276464,
-            "runtime_ms": 378.95083299372345,
+            "runtime_ms": 381.57512503676116,
             "vtl_cm": 14.7
           },
           "drift": {
@@ -2366,7 +2366,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1191.0,
             "roughness": 19828414.389859997,
-            "runtime_ms": 221.3770829839632,
+            "runtime_ms": 222.5894998991862,
             "vtl_cm": 14.69
           },
           "num_voiced_frames": 309,
@@ -2381,7 +2381,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 1138.0,
             "roughness": 10278213.555464279,
-            "runtime_ms": 322.8907909942791,
+            "runtime_ms": 320.3300000168383,
             "vtl_cm": 15.38
           },
           "drift": {
@@ -2431,7 +2431,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1134.6,
             "roughness": 10999699.45518069,
-            "runtime_ms": 188.02654196042567,
+            "runtime_ms": 187.09545896854252,
             "vtl_cm": 15.42
           },
           "num_voiced_frames": 637,
@@ -2446,7 +2446,7 @@
             "formant_ceiling_hz": 6000.0,
             "formant_dispersion_hz": 1061.3,
             "roughness": 12786506.134513643,
-            "runtime_ms": 414.42549997009337,
+            "runtime_ms": 412.60412498377264,
             "vtl_cm": 16.49
           },
           "drift": {
@@ -2496,7 +2496,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1020.8,
             "roughness": 16312187.273738585,
-            "runtime_ms": 237.06574994139373,
+            "runtime_ms": 234.25116704311222,
             "vtl_cm": 17.14
           },
           "num_voiced_frames": 931,
@@ -2511,7 +2511,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 919.8,
             "roughness": 5872366.406066897,
-            "runtime_ms": 399.71324999351054,
+            "runtime_ms": 390.6934589613229,
             "vtl_cm": 19.03
           },
           "drift": {
@@ -2561,7 +2561,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1046.6,
             "roughness": 18077033.81638933,
-            "runtime_ms": 235.61724997125566,
+            "runtime_ms": 227.6003749575466,
             "vtl_cm": 16.72
           },
           "num_voiced_frames": 179,
@@ -2576,7 +2576,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 933.3,
             "roughness": 6888976.760354608,
-            "runtime_ms": 487.6607080223039,
+            "runtime_ms": 491.13950005266815,
             "vtl_cm": 18.75
           },
           "drift": {
@@ -2626,7 +2626,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 991.3,
             "roughness": 35614666.84148141,
-            "runtime_ms": 295.261999941431,
+            "runtime_ms": 295.0260000070557,
             "vtl_cm": 17.65
           },
           "num_voiced_frames": 261,
@@ -2641,7 +2641,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 954.7,
             "roughness": 5636792.457434485,
-            "runtime_ms": 327.29754189495,
+            "runtime_ms": 324.31000005453825,
             "vtl_cm": 18.33
           },
           "drift": {
@@ -2691,7 +2691,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1042.5,
             "roughness": 32560256.8479408,
-            "runtime_ms": 191.1466249730438,
+            "runtime_ms": 190.54508407134563,
             "vtl_cm": 16.79
           },
           "num_voiced_frames": 399,
@@ -2706,7 +2706,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 934.1,
             "roughness": 9727760.65599873,
-            "runtime_ms": 278.78187503665686,
+            "runtime_ms": 279.66204192489386,
             "vtl_cm": 18.73
           },
           "drift": {
@@ -2756,7 +2756,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1061.7,
             "roughness": 41748771.444850765,
-            "runtime_ms": 169.44354202132672,
+            "runtime_ms": 169.59900001529604,
             "vtl_cm": 16.48
           },
           "num_voiced_frames": 140,
@@ -2771,7 +2771,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 877.8,
             "roughness": 7851592.47178499,
-            "runtime_ms": 353.93658303655684,
+            "runtime_ms": 350.05508305039257,
             "vtl_cm": 19.94
           },
           "drift": {
@@ -2821,7 +2821,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1069.5,
             "roughness": 71707673.20456195,
-            "runtime_ms": 208.17250001709908,
+            "runtime_ms": 205.38233395200223,
             "vtl_cm": 16.36
           },
           "num_voiced_frames": 148,
@@ -2836,7 +2836,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 965.1,
             "roughness": 12829650.748586625,
-            "runtime_ms": 239.01579098310322,
+            "runtime_ms": 238.70212503243238,
             "vtl_cm": 18.13
           },
           "drift": {
@@ -2886,7 +2886,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1058.9,
             "roughness": 75378816.43425879,
-            "runtime_ms": 146.55883295927197,
+            "runtime_ms": 146.68475009966642,
             "vtl_cm": 16.53
           },
           "num_voiced_frames": 166,
@@ -2901,7 +2901,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 980.0,
             "roughness": 16585614.086729892,
-            "runtime_ms": 336.26512496266514,
+            "runtime_ms": 331.7558339331299,
             "vtl_cm": 17.86
           },
           "drift": {
@@ -2951,7 +2951,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1090.1,
             "roughness": 94157310.63804615,
-            "runtime_ms": 196.9997079577297,
+            "runtime_ms": 195.11866592802107,
             "vtl_cm": 16.05
           },
           "num_voiced_frames": 278,
@@ -2966,7 +2966,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 975.7,
             "roughness": 7263955.9707715595,
-            "runtime_ms": 198.48687492776662,
+            "runtime_ms": 197.95829197391868,
             "vtl_cm": 17.94
           },
           "drift": {
@@ -3016,7 +3016,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1150.2,
             "roughness": 20531304.859811,
-            "runtime_ms": 117.42820800282061,
+            "runtime_ms": 115.69087498355657,
             "vtl_cm": 15.21
           },
           "num_voiced_frames": 118,
@@ -3031,7 +3031,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 966.1,
             "roughness": 35510757.6742293,
-            "runtime_ms": 196.4515830622986,
+            "runtime_ms": 196.41316693741828,
             "vtl_cm": 18.11
           },
           "drift": {
@@ -3081,7 +3081,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1034.6,
             "roughness": 53956903.33343041,
-            "runtime_ms": 114.96712500229478,
+            "runtime_ms": 114.30775001645088,
             "vtl_cm": 16.91
           },
           "num_voiced_frames": 192,
@@ -3096,7 +3096,7 @@
             "formant_ceiling_hz": 4500.0,
             "formant_dispersion_hz": 984.1,
             "roughness": 2372383.669131403,
-            "runtime_ms": 91.63016593083739,
+            "runtime_ms": 92.01508306432515,
             "vtl_cm": 17.78
           },
           "drift": {
@@ -3146,7 +3146,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1174.7,
             "roughness": 22031862.84126647,
-            "runtime_ms": 55.81808392889798,
+            "runtime_ms": 55.63812504988164,
             "vtl_cm": 14.9
           },
           "num_voiced_frames": 79,
@@ -3161,7 +3161,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1045.1,
             "roughness": 24553594.852964863,
-            "runtime_ms": 210.22008394356817,
+            "runtime_ms": 209.900000016205,
             "vtl_cm": 16.74
           },
           "drift": {
@@ -3211,7 +3211,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1166.8,
             "roughness": 94261302.13233897,
-            "runtime_ms": 122.31854198034853,
+            "runtime_ms": 122.16995807830244,
             "vtl_cm": 15.0
           },
           "num_voiced_frames": 163,
@@ -3226,7 +3226,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1006.4,
             "roughness": 33448521.931439675,
-            "runtime_ms": 289.13625003769994,
+            "runtime_ms": 289.7837500786409,
             "vtl_cm": 17.39
           },
           "drift": {
@@ -3276,7 +3276,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1118.0,
             "roughness": 84904463.04607484,
-            "runtime_ms": 174.36987499240786,
+            "runtime_ms": 173.32687496673316,
             "vtl_cm": 15.65
           },
           "num_voiced_frames": 206,
@@ -3332,8 +3332,8 @@
           "tied_count": 0
         },
         "runtime": {
-          "mean_corridor_ms": 276.2,
-          "mean_formantpath_ms": 165.3
+          "mean_corridor_ms": 275.8,
+          "mean_formantpath_ms": 164.0
         },
         "successful_entries": 50,
         "suite": "public-seed",
@@ -3361,7 +3361,7 @@
             "formant_ceiling_hz": 6500.0,
             "formant_dispersion_hz": 1079.9,
             "roughness": 672530.8995201609,
-            "runtime_ms": 425.13954208698124,
+            "runtime_ms": 421.36633303016424,
             "vtl_cm": 16.21
           },
           "drift": {
@@ -3411,7 +3411,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 924.9,
             "roughness": 52318782.222062334,
-            "runtime_ms": 241.79733300115913,
+            "runtime_ms": 238.05516690481454,
             "vtl_cm": 18.92
           },
           "num_voiced_frames": 1131,
@@ -3426,7 +3426,7 @@
             "formant_ceiling_hz": 6000.0,
             "formant_dispersion_hz": 1026.5,
             "roughness": 311063.17466009356,
-            "runtime_ms": 378.0927089974284,
+            "runtime_ms": 378.62904102075845,
             "vtl_cm": 17.05
           },
           "drift": {
@@ -3476,7 +3476,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 890.9,
             "roughness": 346976.92437738425,
-            "runtime_ms": 219.28270894568413,
+            "runtime_ms": 218.5063340002671,
             "vtl_cm": 19.64
           },
           "num_voiced_frames": 1027,
@@ -3491,7 +3491,7 @@
             "formant_ceiling_hz": 6500.0,
             "formant_dispersion_hz": 1162.8,
             "roughness": 3992379.6660720157,
-            "runtime_ms": 412.04750002361834,
+            "runtime_ms": 407.9527090070769,
             "vtl_cm": 15.05
           },
           "drift": {
@@ -3541,7 +3541,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1183.8,
             "roughness": 10911596.011691073,
-            "runtime_ms": 235.19820801448077,
+            "runtime_ms": 233.02770894952118,
             "vtl_cm": 14.78
           },
           "num_voiced_frames": 1023,
@@ -3556,7 +3556,7 @@
             "formant_ceiling_hz": 5750.0,
             "formant_dispersion_hz": 1080.1,
             "roughness": 429261.3279441752,
-            "runtime_ms": 485.19054194912314,
+            "runtime_ms": 507.8788329847157,
             "vtl_cm": 16.2
           },
           "drift": {
@@ -3606,7 +3606,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1099.5,
             "roughness": 3777413.7179175485,
-            "runtime_ms": 294.54895900562406,
+            "runtime_ms": 300.56250002235174,
             "vtl_cm": 15.92
           },
           "num_voiced_frames": 1135,
@@ -3621,7 +3621,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 1022.3,
             "roughness": 2141899.9873125623,
-            "runtime_ms": 385.91445807833225,
+            "runtime_ms": 384.5583340153098,
             "vtl_cm": 17.12
           },
           "drift": {
@@ -3671,7 +3671,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 1030.0,
             "roughness": 6685879.33474068,
-            "runtime_ms": 223.90454192645848,
+            "runtime_ms": 219.97704193927348,
             "vtl_cm": 16.99
           },
           "num_voiced_frames": 1031,
@@ -3686,7 +3686,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 858.5,
             "roughness": 1728933.639457894,
-            "runtime_ms": 520.1522499555722,
+            "runtime_ms": 516.5325830457732,
             "vtl_cm": 20.38
           },
           "drift": {
@@ -3736,7 +3736,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 860.3,
             "roughness": 1983048.4281189558,
-            "runtime_ms": 314.2785000381991,
+            "runtime_ms": 312.4884159769863,
             "vtl_cm": 20.34
           },
           "num_voiced_frames": 881,
@@ -3751,7 +3751,7 @@
             "formant_ceiling_hz": 5500.0,
             "formant_dispersion_hz": 877.8,
             "roughness": 1277785.5480250914,
-            "runtime_ms": 560.0458330009133,
+            "runtime_ms": 554.7687909565866,
             "vtl_cm": 19.94
           },
           "drift": {
@@ -3801,7 +3801,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 877.8,
             "roughness": 3200656.5038102777,
-            "runtime_ms": 329.4610829325393,
+            "runtime_ms": 326.41954091377556,
             "vtl_cm": 19.94
           },
           "num_voiced_frames": 898,
@@ -3816,7 +3816,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 915.0,
             "roughness": 240587.89076886422,
-            "runtime_ms": 491.44045799039304,
+            "runtime_ms": 491.22333293780684,
             "vtl_cm": 19.13
           },
           "drift": {
@@ -3866,7 +3866,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 915.1,
             "roughness": 445703.8769394632,
-            "runtime_ms": 298.292874940671,
+            "runtime_ms": 299.454249907285,
             "vtl_cm": 19.12
           },
           "num_voiced_frames": 843,
@@ -3881,7 +3881,7 @@
             "formant_ceiling_hz": 4750.0,
             "formant_dispersion_hz": 882.1,
             "roughness": 166062.53464115027,
-            "runtime_ms": 488.49504196550697,
+            "runtime_ms": 488.79466694779694,
             "vtl_cm": 19.84
           },
           "drift": {
@@ -3931,7 +3931,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 881.6,
             "roughness": 300669.5464829755,
-            "runtime_ms": 296.21629195753485,
+            "runtime_ms": 298.4793749637902,
             "vtl_cm": 19.85
           },
           "num_voiced_frames": 838,
@@ -3946,7 +3946,7 @@
             "formant_ceiling_hz": 5250.0,
             "formant_dispersion_hz": 948.0,
             "roughness": 5454900.434722342,
-            "runtime_ms": 576.419458957389,
+            "runtime_ms": 577.1579999709502,
             "vtl_cm": 18.46
           },
           "drift": {
@@ -3996,7 +3996,7 @@
             "formant_ceiling_hz": null,
             "formant_dispersion_hz": 953.5,
             "roughness": 25754207.79974903,
-            "runtime_ms": 339.6856249310076,
+            "runtime_ms": 338.62075000070035,
             "vtl_cm": 18.35
           },
           "num_voiced_frames": 936,
@@ -4052,8 +4052,8 @@
           "tied_count": 0
         },
         "runtime": {
-          "mean_corridor_ms": 472.3,
-          "mean_formantpath_ms": 279.3
+          "mean_corridor_ms": 472.9,
+          "mean_formantpath_ms": 278.6
         },
         "successful_entries": 10,
         "suite": "sustained-vowel",
