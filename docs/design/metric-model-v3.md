@@ -54,8 +54,9 @@ adaptive bounds.
 
 **Quantitative justification** (from `spikes/pesto_summary.md`):
 
-- **public-seed** (50 entries): 90 tolerance exceedances across 60 entries at
-  the best threshold (0.3). Mean pitch median drift = 11.6 Hz (tolerance =
+- **Overall**: 90 tolerance exceedances across 60 entries at the best
+  threshold (0.3).
+- **public-seed** (50 entries): Mean pitch median drift = 11.6 Hz (tolerance =
   5.0 Hz). Max drift = 97.5 Hz. Range drift mean = 273.3 Hz (tolerance =
   8.0 Hz). Std dev drift mean = 26.3 Hz (tolerance = 5.0 Hz).
 - **sustained-vowel** (10 entries): Excellent results — mean drift 0.49 Hz,

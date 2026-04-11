@@ -100,8 +100,8 @@ Any future attempt to reintroduce FormantPath or PESTO must:
 
 For reference, the bar the rejected extractors missed:
 
-- **FormantPath**: 62.3 Hz mean dispersion drift vs 40 Hz tolerance; all 60
-  entries exceeded tolerance on at least one metric.
+- **FormantPath**: 62.3 Hz mean dispersion drift vs 40 Hz tolerance;
+  31/50 public-seed entries exceeded dispersion tolerance alone.
 - **PESTO**: 11.6 Hz mean median drift vs 5 Hz tolerance; 90 tolerance
   exceedances across 60 entries.
 
