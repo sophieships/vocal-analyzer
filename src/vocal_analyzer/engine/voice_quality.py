@@ -3,6 +3,11 @@
 Current source-quality measures use harmonic-amplitude differences with optional
 formant correction. They do not model nasal pole-zero effects, so Simpson
 (2012) remains an important limitation when interpreting H1/H2-derived values.
+
+CPPS (smoothed cepstral peak prominence) measures vocal periodicity/clarity
+via the cepstral domain (Hillenbrand & Houde 1996; Heman-Ackah et al. 2003).
+It is more robust to recording conditions than H1-H2-based measures (Bridge2AI
+Voice Consortium, Awan et al. 2024).
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from typing import Final
 
 import numpy as np
 import parselmouth
+from parselmouth import praat
 
 from vocal_analyzer.models.results import VoiceQualityResult
 
@@ -337,6 +343,70 @@ def _compute_residual_h1_star(
         )
         return None
     return round(med, 2)
+
+
+# ── CPPS (smoothed cepstral peak prominence) ─────────────────────────
+#
+# Praat's "Get CPPS" parameters (Hillenbrand & Houde 1996, smoothed
+# variant by Heman-Ackah et al. 2003):
+#   pitch_floor/ceiling: quefrency search band for the cepstral peak
+#   time_averaging_window: 0.02 s (standard Praat default)
+#   quefrency_averaging_window: 0.0005 s (standard Praat default)
+#   tolerance: 0.05 (fraction around the peak)
+#   trend_line: "Exponential decay" with "Robust slow" fit
+_CPPS_PITCH_FLOOR_HZ: Final[float] = 60.0
+_CPPS_PITCH_CEILING_HZ: Final[float] = 330.0
+_CPPS_TIME_AVERAGING_WINDOW: Final[float] = 0.02
+_CPPS_QUEFRENCY_AVERAGING_WINDOW: Final[float] = 0.0005
+_CPPS_TOLERANCE: Final[float] = 0.05
+
+
+def extract_cpps(
+    sound: parselmouth.Sound,
+) -> float | None:
+    """Return smoothed cepstral peak prominence (CPPS) in dB.
+
+    CPPS measures vocal periodicity — higher values indicate clearer,
+    more periodic voicing.  Normative range for healthy voice is roughly
+    13-18 dB (Hillenbrand & Houde 1996); breathy or dysphonic voices
+    score lower.
+
+    Returns ``None`` when the Praat cepstral pipeline fails (e.g. silent
+    or very short audio).
+    """
+    try:
+        cepstrogram = praat.call(
+            sound, "To PowerCepstrogram", _CPPS_PITCH_FLOOR_HZ, 0.002, 5000.0, 50,
+        )
+        cpps_db: float = praat.call(
+            cepstrogram,
+            "Get CPPS",
+            True,  # subtract tilt before smoothing
+            _CPPS_TIME_AVERAGING_WINDOW,
+            _CPPS_QUEFRENCY_AVERAGING_WINDOW,
+            _CPPS_PITCH_FLOOR_HZ,
+            _CPPS_PITCH_CEILING_HZ,
+            _CPPS_TOLERANCE,
+            "Parabolic",
+            0.001,  # trend line quefrency range floor (s)
+            0.0,  # trend line quefrency range ceiling (0 = Nyquist)
+            "Exponential decay",
+            "Robust slow",
+        )
+    except (parselmouth.PraatError, TypeError):
+        logger.warning(
+            "CPPS extraction failed.",
+            exc_info=True,
+        )
+        return None
+
+    if not isfinite(cpps_db):
+        logger.debug("CPPS is non-finite (%.3f); returning None.", cpps_db)
+        return None
+    if cpps_db <= 0.0:
+        logger.debug("CPPS is non-positive (%.3f); returning None.", cpps_db)
+        return None
+    return round(cpps_db, 2)
 
 
 def extract_spectral_tilt(

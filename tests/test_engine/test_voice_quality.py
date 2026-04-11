@@ -16,6 +16,7 @@ from vocal_analyzer.engine.voice_quality import (
     _formant_correction_db,
     _peak_amplitude_db_from_fft,
     extract_corrected_voice_quality,
+    extract_cpps,
     extract_spectral_tilt,
 )
 
@@ -781,3 +782,67 @@ def test_compute_residual_h1_star_boundary_one_below_min_frames() -> None:
     h1_star = 2.0 * rms + 5.0
 
     assert _compute_residual_h1_star(h1_star, rms) is None
+
+
+# ── extract_cpps ──────────────────────────────────────────────────────
+
+
+def test_extract_cpps_returns_high_value_for_periodic_signal() -> None:
+    """A harmonic signal should produce a high CPPS (strong cepstral peak)."""
+    sr = 44_100
+    duration = 1.0
+    f0 = 200.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * f0 * t) + 0.5 * np.sin(2 * np.pi * 2 * f0 * t)
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+
+    cpps = extract_cpps(sound)
+
+    assert cpps is not None
+    assert cpps > 10.0  # periodic signals should score well above noise floor
+
+
+def test_extract_cpps_returns_low_value_for_noise() -> None:
+    """White noise should produce a low CPPS (weak cepstral peak)."""
+    sr = 44_100
+    rng = np.random.default_rng(42)
+    noise = rng.normal(0, 0.5, sr)
+    sound = parselmouth.Sound(noise, sampling_frequency=sr)
+
+    cpps = extract_cpps(sound)
+
+    assert cpps is not None
+    assert cpps < 10.0  # noise should score much lower than periodic signals
+
+
+def test_extract_cpps_returns_none_for_silence() -> None:
+    """Silent audio should return None (CPPS is non-positive)."""
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    assert extract_cpps(sound) is None
+
+
+def test_extract_cpps_returns_none_on_praat_error() -> None:
+    """When the Praat cepstral pipeline fails, return None and log a warning."""
+
+    class _BoomSound:
+        pass  # not a valid Sound — will cause PraatError
+
+    # praat.call will raise PraatError on an invalid object
+    assert extract_cpps(_BoomSound()) is None
+
+
+def test_extract_cpps_periodic_higher_than_noise() -> None:
+    """CPPS for a periodic signal must exceed CPPS for noise."""
+    sr = 44_100
+    t = np.linspace(0, 1.0, sr, endpoint=False)
+    periodic = parselmouth.Sound(np.sin(2 * np.pi * 200 * t), sampling_frequency=sr)
+    rng = np.random.default_rng(42)
+    noise = parselmouth.Sound(rng.normal(0, 0.5, sr), sampling_frequency=sr)
+
+    cpps_periodic = extract_cpps(periodic)
+    cpps_noise = extract_cpps(noise)
+
+    assert cpps_periodic is not None
+    assert cpps_noise is not None
+    assert cpps_periodic > cpps_noise
