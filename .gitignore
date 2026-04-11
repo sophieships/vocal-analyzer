@@ -65,3 +65,6 @@ benchmarks/perf/fixtures/*.aiff
 !benchmarks/baselines/
 !benchmarks/baselines/public/
 !benchmarks/baselines/public/**/*.json
+
+# Committed spike evaluation artifacts
+!spikes/**/*.json
