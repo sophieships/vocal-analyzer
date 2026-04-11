@@ -182,3 +182,13 @@ Metric Model V2 adopts these working decisions:
   progress surface
 - legacy compatibility is preserved explicitly rather than implicitly
 - future composite scoring requires separate validation before productization
+
+## Superseded By V3 (2026-04-10)
+
+This document remains the historical record for Metric Model V2, but new design
+and implementation work should follow [Metric Model V3](./metric-model-v3.md).
+V3 incorporates the empirical outcomes of the FormantPath and PESTO evaluation
+spikes, keeps whole-recording corridor formants and Praat adaptive AC as the
+validated continuity baselines, and formalizes CPPS as a descriptive parallel
+metric rather than a classified one. See [V3 Roadmap](./v3-roadmap.md) for the
+sequenced implementation plan.
