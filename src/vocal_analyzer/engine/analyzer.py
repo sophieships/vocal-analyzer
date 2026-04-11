@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
@@ -23,6 +23,7 @@ from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr
 from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
+    extract_cpps,
 )
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
 
@@ -165,6 +166,10 @@ def analyze_sound(
             formant=formant_analysis.formant,
             voiced_times=voiced_info.voiced_times,
         )
+    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
+        cpps_db = extract_cpps(sound)
+        if voice_quality is not None and cpps_db is not None:
+            voice_quality = replace(voice_quality, cpps_db=cpps_db)
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
