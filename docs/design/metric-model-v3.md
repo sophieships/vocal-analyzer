@@ -21,8 +21,8 @@ corridor search.
 
 **Quantitative justification** (from `spikes/formantpath_summary.md`):
 
-- **public-seed** (50 entries): 60 tolerance exceedances across 6 metrics.
-  Corridor was smoother on 49/50 entries; FormantPath smoother on only 1/50.
+- **public-seed** (50 entries): Corridor was smoother on 49/50 entries;
+  FormantPath smoother on only 1/50.
   Mean formant dispersion drift = 62.3 Hz (tolerance = 40 Hz abs / 3% rel).
   Mean F2 drift = 89.2 Hz (tolerance = 120 Hz). Mean F3 drift = 119.0 Hz
   (tolerance = 150 Hz). VTL drift exceeded tolerance on 35/50 entries.
@@ -54,7 +54,7 @@ adaptive bounds.
 
 **Quantitative justification** (from `spikes/pesto_summary.md`):
 
-- **public-seed** (50 entries): 90 tolerance exceedances across 8 metrics at
+- **public-seed** (50 entries): 90 tolerance exceedances across 60 entries at
   the best threshold (0.3). Mean pitch median drift = 11.6 Hz (tolerance =
   5.0 Hz). Max drift = 97.5 Hz. Range drift mean = 273.3 Hz (tolerance =
   8.0 Hz). Std dev drift mean = 26.3 Hz (tolerance = 5.0 Hz).
@@ -300,6 +300,11 @@ Items deferred from V3 that should be re-evaluated for V4:
   per-frame ceiling selection may be advantageous.
 - **CPPS classification**: If perceptual studies establish gender-associated
   CPPS ranges, add to `ranges.py`.
+- **Residual H1* validation**: Residual H1* is already integrated into the
+  `preferred_metric` ladder (as `residual_h1`). V2 listed "residual H1*
+  voice-quality work" as a next-round candidate. V3 considers this addressed
+  by the existing implementation — no further action is needed unless
+  perceptual validation studies challenge the current ladder ordering.
 - **`spectral_tilt` removal**: Remove the legacy alias after confirming no
   active consumers depend on it. Requires one full version window beyond V3.
 - **Per-frame F0 exposure**: If users request pitch contour visualization,
