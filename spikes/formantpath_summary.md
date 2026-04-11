@@ -1,6 +1,6 @@
 # FormantPath Evaluation Spike
 
-Generated: 2026-04-11T03:33:01.081995+00:00
+Generated: 2026-04-11T03:24:08.018626+00:00
 
 
 ## Suite: public-seed
@@ -30,8 +30,8 @@ Generated: 2026-04-11T03:33:01.081995+00:00
 
 ### Runtime
 
-- Mean corridor: 276.2 ms
-- Mean FormantPath: 165.3 ms
+- Mean corridor: 277.1 ms
+- Mean FormantPath: 170.2 ms
 
 ### Per-Entry Drift
 
@@ -115,8 +115,8 @@ Generated: 2026-04-11T03:33:01.081995+00:00
 
 ### Runtime
 
-- Mean corridor: 472.3 ms
-- Mean FormantPath: 279.3 ms
+- Mean corridor: 473.0 ms
+- Mean FormantPath: 279.2 ms
 
 ### Per-Entry Drift
 
