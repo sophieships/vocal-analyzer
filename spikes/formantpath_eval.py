@@ -157,6 +157,8 @@ def build_formant_metrics(
     )
 
 
+FP_WINDOW_LENGTH = 0.025
+
 def run_formantpath(
     sound: parselmouth.Sound,
 ) -> parselmouth.Formant:
@@ -164,12 +166,13 @@ def run_formantpath(
     formant_path = praat.call(
         sound,
         "To FormantPath (burg)",
-        FP_TIME_STEP,
-        FP_MAX_N_FORMANTS,
-        FP_MIDDLE_CEILING,
-        FP_CEILING_STEP_SIZE,
-        FP_N_STEPS_UP_DOWN,
-        FP_PRE_EMPHASIS_FROM,
+        FP_TIME_STEP,           # time_step (s)
+        FP_MAX_N_FORMANTS,      # max_n_formants
+        FP_MIDDLE_CEILING,      # middle_ceiling (Hz)
+        FP_WINDOW_LENGTH,       # window_length (s)
+        FP_PRE_EMPHASIS_FROM,   # pre_emphasis_from (Hz)
+        FP_CEILING_STEP_SIZE,   # ceiling_step_size (log scale)
+        FP_N_STEPS_UP_DOWN,     # n_steps_up_down
     )
     return praat.call(formant_path, "Extract Formant")
 
@@ -374,6 +377,7 @@ def write_json_report(
                 "time_step_s": FP_TIME_STEP,
                 "max_n_formants": FP_MAX_N_FORMANTS,
                 "middle_ceiling_hz": FP_MIDDLE_CEILING,
+                "window_length_s": FP_WINDOW_LENGTH,
                 "ceiling_step_size": FP_CEILING_STEP_SIZE,
                 "n_steps_up_down": FP_N_STEPS_UP_DOWN,
                 "pre_emphasis_from_hz": FP_PRE_EMPHASIS_FROM,
