@@ -26,6 +26,7 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
+from vocal_analyzer.storage import json_storage, web_sessions
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
@@ -153,6 +154,8 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_jobs", {})
+    monkeypatch.setattr(json_storage, "DEFAULT_FILE", tmp_path / "history.json")
+    monkeypatch.setattr(web_sessions, "DEFAULT_SESSIONS_ROOT", tmp_path / "sessions")
 
     def _run_inline_strict(fn, *args, **kwargs):
         fn(*args, **kwargs)
@@ -1147,3 +1150,82 @@ def test_expire_jobs_ignores_unlink_errors(client, monkeypatch):
 
     with api._jobs_lock:
         assert "locked1" not in api._jobs
+
+
+# ── Session persistence + load endpoints ──────────────────────
+
+
+def _upload_with_analysis(client):
+    """Upload a file through the full mocked analysis pipeline, return job_id."""
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = _upload(client)
+    assert resp.status_code == 200
+    return resp.json()["job_id"]
+
+
+def test_upload_persists_session(client, tmp_path):
+    """A completed upload should write a durable session to history.json."""
+    _upload_with_analysis(client)
+
+    sessions_resp = client.get("/api/sessions")
+    assert sessions_resp.status_code == 200
+    sessions = sessions_resp.json()
+    assert len(sessions) == 1
+    assert sessions[0]["filename"] == "voice.wav"
+
+    session_id = sessions[0]["id"]
+    session_dir = tmp_path / "sessions" / session_id
+    assert session_dir.exists()
+    assert (session_dir / "web_result.json").exists()
+    assert any(f.name.startswith("audio") for f in session_dir.iterdir())
+
+
+def test_get_session_returns_full_blob(client):
+    """GET /api/sessions/{id} should return the persisted web result blob."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    resp = client.get(f"/api/sessions/{session_id}")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == session_id
+    assert data["filename"] == "voice.wav"
+    result = data["result"]
+    assert "analysis" in result
+    assert "timeline" in result
+    assert "metrics" in result
+    assert "summary" in result
+
+
+def test_get_session_audio_returns_file(client, tmp_path):
+    """GET /api/sessions/{id}/audio should serve the stored audio bytes."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    resp = client.get(f"/api/sessions/{session_id}/audio")
+    assert resp.status_code == 200
+    assert len(resp.content) > 0
+
+
+def test_get_session_not_found(client):
+    resp = client.get("/api/sessions/nonexistent-id-12345")
+    assert resp.status_code == 404
+
+
+def test_get_session_audio_not_found(client):
+    resp = client.get("/api/sessions/nonexistent-id-12345/audio")
+    assert resp.status_code == 404

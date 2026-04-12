@@ -688,3 +688,45 @@ async def list_sessions() -> JSONResponse:
         }
         for s in sessions
     ])
+
+
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str) -> JSONResponse:
+    """Return the full stored web result blob for a past session."""
+    storage = JsonStorage()
+    session = storage.get_session(session_id)
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    blob = web_sessions.read_web_result(session.id)
+    if blob is None:
+        return JSONResponse(
+            {"error": "Session result data not found"}, status_code=404,
+        )
+
+    return JSONResponse({
+        "id": session.id,
+        "label": session.label,
+        "timestamp": session.timestamp,
+        "filename": Path(session.file_path).name if session.file_path else None,
+        "result": blob,
+    })
+
+
+@router.get("/sessions/{session_id}/audio")
+async def get_session_audio(session_id: str):
+    """Serve the persisted audio file for a saved session."""
+    from fastapi.responses import FileResponse
+
+    storage = JsonStorage()
+    session = storage.get_session(session_id)
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    audio = web_sessions.audio_path_for(session.id)
+    if audio is None or not audio.exists():
+        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+
+    filename = Path(session.file_path).name if session.file_path else audio.name
+    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return FileResponse(audio, media_type=media_type, filename=filename)
