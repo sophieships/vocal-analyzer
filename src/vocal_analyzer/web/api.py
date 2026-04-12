@@ -730,3 +730,60 @@ async def get_session_audio(session_id: str):
     filename = Path(session.file_path).name if session.file_path else audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     return FileResponse(audio, media_type=media_type, filename=filename)
+
+
+@router.post("/sessions/{session_id}/rerun")
+async def rerun_session(
+    session_id: str,
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
+) -> JSONResponse:
+    """Re-run analysis on a stored session's audio with new settings."""
+    _expire_jobs()
+
+    try:
+        config = _build_analysis_config_from_form(
+            pitch_floor=pitch_floor,
+            pitch_ceiling=pitch_ceiling,
+            formant_mode=formant_mode,
+            adaptive_pitch=adaptive_pitch,
+            optimize_formant_ceiling=optimize_formant_ceiling,
+        )
+        whisper_model = _resolve_whisper_model(model)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=422)
+
+    storage = JsonStorage()
+    session = storage.get_session(session_id)
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    source_audio = web_sessions.audio_path_for(session.id)
+    if source_audio is None or not source_audio.exists():
+        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+
+    job_id = str(uuid.uuid4())[:8]
+    original_filename = Path(session.file_path).name if session.file_path else source_audio.name
+    import shutil
+
+    rerun_audio = _upload_dir / f"{job_id}_{original_filename}"
+    shutil.copy2(source_audio, rerun_audio)
+
+    with _jobs_lock:
+        _jobs[job_id] = {
+            "status": "queued",
+            "progress": "Queued for re-analysis",
+            "filename": original_filename,
+            "audio_path": str(rerun_audio),
+            "result": None,
+            "error": None,
+            "completed_at": None,
+        }
+
+    _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
+
+    return JSONResponse({"job_id": job_id})

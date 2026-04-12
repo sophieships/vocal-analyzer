@@ -1229,3 +1229,62 @@ def test_get_session_not_found(client):
 def test_get_session_audio_not_found(client):
     resp = client.get("/api/sessions/nonexistent-id-12345/audio")
     assert resp.status_code == 404
+
+
+def test_rerun_session_creates_new_session(client):
+    """Re-running a session should create a second session from the same audio."""
+    _upload_with_analysis(client)
+
+    sessions_before = client.get("/api/sessions").json()
+    assert len(sessions_before) == 1
+    original_id = sessions_before[0]["id"]
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{original_id}/rerun",
+            data={"pitch_ceiling": "800"},
+        )
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+
+    status_resp = client.get(f"/api/status/{job_id}")
+    assert status_resp.json()["status"] == "done"
+
+    sessions_after = client.get("/api/sessions").json()
+    assert len(sessions_after) == 2
+    ids = {s["id"] for s in sessions_after}
+    assert original_id in ids
+    assert len(ids) == 2
+
+
+def test_rerun_session_not_found(client):
+    resp = client.post(
+        "/api/sessions/nonexistent-id-12345/rerun",
+        data={"pitch_ceiling": "800"},
+    )
+    assert resp.status_code == 404
+
+
+def test_rerun_session_invalid_settings(client):
+    """Invalid settings should return 422 before touching the session."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    resp = client.post(
+        f"/api/sessions/{session_id}/rerun",
+        data={"pitch_ceiling": "50000"},
+    )
+    assert resp.status_code == 422
