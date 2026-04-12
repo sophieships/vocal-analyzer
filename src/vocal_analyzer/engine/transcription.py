@@ -23,7 +23,7 @@ WhisperModelName = Literal["tiny", "base", "small", "medium"]
 # When a new Whisper size ships upstream, update `WhisperModelName` and
 # this tuple is updated automatically.
 SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelName)
-DEFAULT_MODEL: Final[WhisperModelName] = "base"
+DEFAULT_MODEL: Final[WhisperModelName] = "small"
 
 
 class WhisperNotAvailableError(Exception):
