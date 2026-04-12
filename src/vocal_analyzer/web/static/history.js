@@ -16,9 +16,13 @@ class HistorySidebar {
   async refresh() {
     try {
       const resp = await fetch('/api/sessions');
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        console.warn('History refresh failed:', resp.status, resp.statusText);
+        return;
+      }
       this._sessions = await resp.json();
-    } catch (_err) {
+    } catch (err) {
+      console.warn('History refresh error:', err);
       return;
     }
     this._render();

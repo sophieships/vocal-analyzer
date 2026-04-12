@@ -250,9 +250,14 @@
     if (!window.confirm('Delete this session?')) return;
 
     try {
-      await fetch('/api/sessions/' + sessionId, { method: 'DELETE' });
+      const resp = await fetch('/api/sessions/' + sessionId, { method: 'DELETE' });
+      if (!resp.ok && resp.status !== 404) {
+        setStatus('Failed to delete session.', true);
+        return;
+      }
     } catch (_err) {
-      // best-effort
+      setStatus('Failed to delete session: network error.', true);
+      return;
     }
 
     if (currentSessionId === sessionId) {
