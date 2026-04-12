@@ -101,9 +101,10 @@
 
         <section class="sidebar-section" id="sidebar-history">
           <h2 class="sidebar-section-title">History</h2>
-          <p class="sidebar-placeholder">
+          <p class="sidebar-placeholder" id="history-empty">
             Previously analyzed recordings will appear here.
           </p>
+          <ul class="history-list" id="history-list" hidden></ul>
         </section>
       </div>
     </aside>
@@ -175,6 +176,7 @@
   <script src="timeline.js"></script>
   <script src="summary.js"></script>
   <script src="transcript.js"></script>
+  <script src="history.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

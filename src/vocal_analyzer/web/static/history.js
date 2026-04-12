@@ -1,0 +1,103 @@
+/**
+ * Sidebar history panel — lists persisted sessions with load / rerun / delete.
+ */
+
+// eslint-disable-next-line no-unused-vars
+class HistorySidebar {
+  constructor(listEl, emptyEl, callbacks) {
+    this._listEl = listEl;
+    this._emptyEl = emptyEl;
+    this._onLoad = callbacks.onLoad;
+    this._onRerun = callbacks.onRerun;
+    this._onDelete = callbacks.onDelete;
+    this._sessions = [];
+  }
+
+  async refresh() {
+    try {
+      const resp = await fetch('/api/sessions');
+      if (!resp.ok) return;
+      this._sessions = await resp.json();
+    } catch (_err) {
+      return;
+    }
+    this._render();
+  }
+
+  _render() {
+    if (!this._sessions.length) {
+      this._listEl.hidden = true;
+      this._emptyEl.hidden = false;
+      return;
+    }
+
+    this._emptyEl.hidden = true;
+    this._listEl.hidden = false;
+    this._listEl.replaceChildren();
+
+    for (const session of this._sessions) {
+      const li = document.createElement('li');
+      li.className = 'history-item';
+      li.dataset.sessionId = session.id;
+
+      const info = document.createElement('div');
+      info.className = 'history-item-info';
+      info.addEventListener('click', () => this._onLoad(session.id));
+
+      const name = document.createElement('span');
+      name.className = 'history-item-name';
+      name.textContent = session.label || session.filename || 'Untitled';
+      name.title = session.filename || '';
+
+      const time = document.createElement('span');
+      time.className = 'history-item-time';
+      time.textContent = this._formatTime(session.timestamp);
+
+      info.appendChild(name);
+      info.appendChild(time);
+
+      const actions = document.createElement('div');
+      actions.className = 'history-item-actions';
+
+      const rerunBtn = document.createElement('button');
+      rerunBtn.className = 'history-action-btn';
+      rerunBtn.title = 'Re-run with current settings';
+      rerunBtn.textContent = '\u21BB';
+      rerunBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._onRerun(session.id);
+      });
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'history-action-btn history-action-delete';
+      deleteBtn.title = 'Delete';
+      deleteBtn.textContent = '\u2715';
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._onDelete(session.id);
+      });
+
+      actions.appendChild(rerunBtn);
+      actions.appendChild(deleteBtn);
+
+      li.appendChild(info);
+      li.appendChild(actions);
+      this._listEl.appendChild(li);
+    }
+  }
+
+  _formatTime(iso) {
+    try {
+      const d = new Date(iso);
+      const now = new Date();
+      const diff = now - d;
+      if (diff < 60000) return 'just now';
+      if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+      if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+      if (diff < 604800000) return Math.floor(diff / 86400000) + 'd ago';
+      return d.toLocaleDateString();
+    } catch (_err) {
+      return '';
+    }
+  }
+}
