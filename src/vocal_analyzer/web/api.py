@@ -674,13 +674,15 @@ async def list_sessions() -> JSONResponse:
 
     try:
         storage = JsonStorage()
-        sessions = storage.list_sessions(limit=50)
+        sessions = storage.list_sessions()
+        web_ids = web_sessions.list_web_session_ids()
     except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
         logger.exception("Failed to load saved sessions.")
         return JSONResponse(
             {"error": f"Failed to load saved sessions: {exc}"},
             status_code=500,
         )
+    web_only = [s for s in sessions if s.id in web_ids][:50]
     return JSONResponse([
         {
             "id": s.id,
@@ -688,7 +690,7 @@ async def list_sessions() -> JSONResponse:
             "timestamp": s.timestamp,
             "filename": Path(s.file_path).name if s.file_path else None,
         }
-        for s in sessions
+        for s in web_only
     ])
 
 

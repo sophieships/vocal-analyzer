@@ -584,9 +584,15 @@ def test_sessions_endpoint(client):
         )
     ]
 
-    with patch(
-        "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-        return_value=sessions,
+    with (
+        patch(
+            "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
+            return_value=sessions,
+        ),
+        patch(
+            "vocal_analyzer.storage.web_sessions.list_web_session_ids",
+            return_value={"session-1"},
+        ),
     ):
         resp = client.get("/api/sessions")
 
@@ -599,6 +605,43 @@ def test_sessions_endpoint(client):
             "filename": "voice.wav",
         }
     ]
+
+
+def test_sessions_endpoint_excludes_cli_only_sessions(client):
+    """CLI-only sessions (no web_result.json directory) should not appear in the list."""
+    sessions = [
+        SimpleNamespace(
+            id="web-session",
+            label="Web",
+            timestamp="2026-04-02T10:00:00Z",
+            file_path="web.wav",
+            result=SimpleNamespace(audio_info=SimpleNamespace(file_path="web.wav")),
+        ),
+        SimpleNamespace(
+            id="cli-session",
+            label="CLI",
+            timestamp="2026-04-02T09:00:00Z",
+            file_path="cli.wav",
+            result=SimpleNamespace(audio_info=SimpleNamespace(file_path="cli.wav")),
+        ),
+    ]
+
+    with (
+        patch(
+            "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
+            return_value=sessions,
+        ),
+        patch(
+            "vocal_analyzer.storage.web_sessions.list_web_session_ids",
+            return_value={"web-session"},
+        ),
+    ):
+        resp = client.get("/api/sessions")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data) == 1
+    assert data[0]["id"] == "web-session"
 
 
 def test_sessions_endpoint_handles_corrupt_history(client):
