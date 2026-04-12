@@ -1310,3 +1310,56 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
 def test_delete_session_not_found(client):
     resp = client.delete("/api/sessions/nonexistent-id-12345")
     assert resp.status_code == 404
+
+
+def test_persist_failure_does_not_break_analysis(client, tmp_path, monkeypatch):
+    """A disk-full or permission error during persist must not fail the analysis."""
+    import vocal_analyzer.storage.web_sessions as _ws
+
+    def failing_write(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(_ws, "write_web_session", failing_write)
+
+    job_id = _upload_with_analysis(client)
+
+    status_resp = client.get(f"/api/status/{job_id}")
+    assert status_resp.json()["status"] == "done"
+
+    result_resp = client.get(f"/api/result/{job_id}")
+    assert result_resp.status_code == 200
+
+    sessions = client.get("/api/sessions").json()
+    assert len(sessions) == 0
+
+
+def test_rerun_with_deleted_audio(client, tmp_path):
+    """Rerun should 404 when session exists but audio directory was removed."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    import shutil as _shutil
+    session_dir = tmp_path / "sessions" / session_id
+    _shutil.rmtree(session_dir)
+
+    resp = client.post(
+        f"/api/sessions/{session_id}/rerun",
+        data={"pitch_ceiling": "800"},
+    )
+    assert resp.status_code == 404
+    assert "audio" in resp.json()["error"].lower()
+
+
+def test_get_session_without_web_blob(client, tmp_path):
+    """A CLI-only session (no web_result.json) should return 404 on GET."""
+    from tests.test_storage.test_json_storage import _make_session
+
+    storage = json_storage.JsonStorage(path=tmp_path / "history.json")
+    s = _make_session("cli-only")
+    storage.save_session(s)
+
+    resp = client.get(f"/api/sessions/{s.id}")
+    assert resp.status_code == 404
+    assert "result data not found" in resp.json()["error"]

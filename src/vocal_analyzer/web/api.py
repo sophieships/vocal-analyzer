@@ -6,6 +6,7 @@ import atexit
 import json
 import logging
 import mimetypes
+import shutil
 import tempfile
 import time
 import uuid
@@ -18,6 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.responses import Response
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisResult, analyze_sound
@@ -303,7 +305,7 @@ def _persist_web_session(
         web_sessions.enforce_retention(storage, max_web_sessions=50)
         logger.info("Persisted web session %s for %s.", session.id[:8], original_filename)
         return session.id
-    except (OSError, json.JSONDecodeError):
+    except Exception:
         logger.exception("Failed to persist web session (non-fatal).")
         return None
 
@@ -693,8 +695,15 @@ async def list_sessions() -> JSONResponse:
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
     """Return the full stored web result blob for a past session."""
-    storage = JsonStorage()
-    session = storage.get_session(session_id)
+    try:
+        storage = JsonStorage()
+        session = storage.get_session(session_id)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to read session %s.", session_id)
+        return JSONResponse(
+            {"error": f"Failed to read session data: {exc}"},
+            status_code=500,
+        )
     if session is None:
         return JSONResponse({"error": "Session not found"}, status_code=404)
 
@@ -718,8 +727,15 @@ async def get_session_audio(session_id: str):
     """Serve the persisted audio file for a saved session."""
     from fastapi.responses import FileResponse
 
-    storage = JsonStorage()
-    session = storage.get_session(session_id)
+    try:
+        storage = JsonStorage()
+        session = storage.get_session(session_id)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to read session %s.", session_id)
+        return JSONResponse(
+            {"error": f"Failed to read session data: {exc}"},
+            status_code=500,
+        )
     if session is None:
         return JSONResponse({"error": "Session not found"}, status_code=404)
 
@@ -768,8 +784,6 @@ async def rerun_session(
 
     job_id = str(uuid.uuid4())[:8]
     original_filename = Path(session.file_path).name if session.file_path else source_audio.name
-    import shutil
-
     rerun_audio = _upload_dir / f"{job_id}_{original_filename}"
     shutil.copy2(source_audio, rerun_audio)
 
@@ -790,12 +804,20 @@ async def rerun_session(
 
 
 @router.delete("/sessions/{session_id}")
-async def delete_session(session_id: str) -> JSONResponse:
+async def delete_session(session_id: str):
     """Remove a saved session and its persisted audio/result files."""
     storage = JsonStorage()
-    found = storage.delete_session(session_id)
-    if not found:
+    session = storage.get_session(session_id)
+    if session is None:
         return JSONResponse({"error": "Session not found"}, status_code=404)
 
-    web_sessions.delete_web_session_dir(session_id)
-    return JSONResponse(None, status_code=204)
+    try:
+        web_sessions.delete_web_session_dir(session.id)
+    except OSError:
+        logger.exception("Failed to remove session directory for %s.", session.id)
+        return JSONResponse(
+            {"error": "Failed to delete session files."},
+            status_code=500,
+        )
+    storage.delete_session(session.id)
+    return Response(status_code=204)
