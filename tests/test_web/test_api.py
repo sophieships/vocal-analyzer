@@ -576,6 +576,7 @@ def test_sessions_endpoint(client):
             id="session-1",
             label="Morning",
             timestamp="2026-04-02T10:00:00Z",
+            file_path="voice.wav",
             result=SimpleNamespace(audio_info=SimpleNamespace(file_path="voice.wav")),
         )
     ]

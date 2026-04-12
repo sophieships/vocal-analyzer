@@ -20,7 +20,7 @@ from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
 
 from vocal_analyzer.cli.config import load_config
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisResult, analyze_sound
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -34,6 +34,9 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
+from vocal_analyzer.models.session import Session
+from vocal_analyzer.storage import web_sessions
+from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
@@ -281,6 +284,30 @@ def _resolve_whisper_model(raw: str | None) -> str:
     return value
 
 
+def _persist_web_session(
+    result: AnalysisResult,
+    web_result_blob: dict[str, Any],
+    audio_path: Path,
+    original_filename: str,
+) -> str | None:
+    """Best-effort persist of a completed web analysis as a durable session."""
+    try:
+        session = Session.from_result(result)
+        session.file_path = original_filename
+
+        web_sessions.write_web_session(
+            session.id, audio_path, original_filename, web_result_blob,
+        )
+        storage = JsonStorage()
+        storage.save_session(session)
+        web_sessions.enforce_retention(storage, max_web_sessions=50)
+        logger.info("Persisted web session %s for %s.", session.id[:8], original_filename)
+        return session.id
+    except (OSError, json.JSONDecodeError):
+        logger.exception("Failed to persist web session (non-fatal).")
+        return None
+
+
 def _run_analysis(
     job_id: str,
     audio_path: Path,
@@ -458,23 +485,30 @@ def _run_analysis(
             for name, rng in FRONTEND_RANGES.items()
         }
 
-        if not _update_job(
-            job_id,
-            result={
-                "analysis": analysis_payload,
-                "timeline": timeline.to_dict(),
-                "transcript": transcript_data,
-                "transcript_status": transcript_status,
-                "metrics": [metric_display_to_dict(m) for m in metric_displays],
-                "summary": summary,
-                "ranges": ranges_data,
-                "vowel_space_svg": vowel_space_svg,
-                "vowel_bars_svg": vowel_bars_svg,
-            },
-            progress="Complete",
-        ):
+        web_result_blob = {
+            "analysis": analysis_payload,
+            "timeline": timeline.to_dict(),
+            "transcript": transcript_data,
+            "transcript_status": transcript_status,
+            "metrics": [metric_display_to_dict(m) for m in metric_displays],
+            "summary": summary,
+            "ranges": ranges_data,
+            "vowel_space_svg": vowel_space_svg,
+            "vowel_bars_svg": vowel_bars_svg,
+        }
+
+        if not _update_job(job_id, result=web_result_blob, progress="Complete"):
             return
         _mark_job_terminal(job_id, status="done")
+
+        job_snapshot = _get_job_snapshot(job_id)
+        if job_snapshot:
+            _persist_web_session(
+                result,
+                web_result_blob,
+                audio_path,
+                job_snapshot.get("filename", audio_path.name),
+            )
 
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
         _mark_job_terminal(job_id, status="error", error=str(e))
@@ -635,7 +669,6 @@ async def get_audio(job_id: str):
 async def list_sessions() -> JSONResponse:
     """List saved analysis sessions."""
     _expire_jobs()
-    from vocal_analyzer.storage.json_storage import JsonStorage
 
     try:
         storage = JsonStorage()
@@ -651,7 +684,7 @@ async def list_sessions() -> JSONResponse:
             "id": s.id,
             "label": s.label,
             "timestamp": s.timestamp,
-            "filename": s.result.audio_info.file_path if s.result else None,
+            "filename": Path(s.file_path).name if s.file_path else None,
         }
         for s in sessions
     ])
