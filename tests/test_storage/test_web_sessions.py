@@ -148,3 +148,59 @@ def test_enforce_retention_under_cap_is_noop(tmp_path: Path):
 
     evicted = enforce_retention(storage, max_web_sessions=50, root=root)
     assert evicted == []
+
+
+def test_enforce_retention_exactly_at_cap(tmp_path: Path):
+    root = tmp_path / "sessions"
+    storage = JsonStorage(path=tmp_path / "history.json")
+    audio = _dummy_audio(tmp_path)
+
+    for i in range(3):
+        s = _make_session(f"s{i}")
+        storage.save_session(s)
+        write_web_session(s.id, audio, f"f{i}.wav", _dummy_blob(), root=root)
+
+    evicted = enforce_retention(storage, max_web_sessions=3, root=root)
+    assert evicted == []
+    assert len(storage.list_sessions()) == 3
+
+
+def test_session_id_path_traversal_rejected(tmp_path: Path):
+    import pytest
+
+    from vocal_analyzer.storage.web_sessions import _validate_session_id
+
+    with pytest.raises(ValueError):
+        _validate_session_id("../../etc")
+    with pytest.raises(ValueError):
+        _validate_session_id("foo/bar")
+    with pytest.raises(ValueError):
+        _validate_session_id("foo\\bar")
+
+    _validate_session_id("valid-uuid-1234")
+
+
+def test_write_web_session_cleans_up_on_failure(tmp_path: Path):
+    root = tmp_path / "sessions"
+    audio = _dummy_audio(tmp_path)
+
+    import pytest
+
+    with pytest.raises(TypeError):
+        write_web_session(
+            "fail-sess", audio, "test.wav",
+            {"unserializable": object()},
+            root=root,
+        )
+
+    assert not session_dir("fail-sess", root=root).exists()
+
+
+def test_read_web_result_handles_corrupt_json(tmp_path: Path):
+    root = tmp_path / "sessions"
+    d = root / "corrupt-sess"
+    d.mkdir(parents=True)
+    (d / "web_result.json").write_text("{broken json!!")
+
+    result = read_web_result("corrupt-sess", root=root)
+    assert result is None
