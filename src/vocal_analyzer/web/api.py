@@ -787,3 +787,15 @@ async def rerun_session(
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
 
     return JSONResponse({"job_id": job_id})
+
+
+@router.delete("/sessions/{session_id}")
+async def delete_session(session_id: str) -> JSONResponse:
+    """Remove a saved session and its persisted audio/result files."""
+    storage = JsonStorage()
+    found = storage.delete_session(session_id)
+    if not found:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    web_sessions.delete_web_session_dir(session_id)
+    return JSONResponse(None, status_code=204)

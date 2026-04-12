@@ -1288,3 +1288,25 @@ def test_rerun_session_invalid_settings(client):
         data={"pitch_ceiling": "50000"},
     )
     assert resp.status_code == 422
+
+
+def test_delete_session_removes_record_and_files(client, tmp_path):
+    """DELETE /api/sessions/{id} should remove the session record and files."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    assert len(sessions) == 1
+    session_id = sessions[0]["id"]
+    session_dir = tmp_path / "sessions" / session_id
+    assert session_dir.exists()
+
+    resp = client.delete(f"/api/sessions/{session_id}")
+    assert resp.status_code == 204
+
+    assert client.get("/api/sessions").json() == []
+    assert not session_dir.exists()
+
+
+def test_delete_session_not_found(client):
+    resp = client.delete("/api/sessions/nonexistent-id-12345")
+    assert resp.status_code == 404
