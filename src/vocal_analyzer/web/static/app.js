@@ -171,7 +171,104 @@
   const POLL_ERROR_RETRY_LIMIT = 3;
 
   let currentJobId = null;
+  let currentSessionId = null;
   let pollGeneration = 0;
+
+  // ── History sidebar ────────────────────────────────
+
+  const history = new HistorySidebar(
+    document.getElementById('history-list'),
+    document.getElementById('history-empty'),
+    {
+      onLoad: loadSession,
+      onRerun: rerunSession,
+      onDelete: deleteSession,
+    }
+  );
+
+  async function loadSession(sessionId) {
+    let data;
+    try {
+      setStatus('Loading session...');
+      const resp = await fetch('/api/sessions/' + sessionId);
+      data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Failed to load session.');
+    } catch (err) {
+      setStatus('Failed to load session: ' + err.message, true);
+      return;
+    }
+
+    try {
+      await audio.load('/api/sessions/' + sessionId + '/audio');
+    } catch (err) {
+      setStatus('Failed to load session audio: ' + err.message, true);
+      return;
+    }
+
+    currentJobId = null;
+    currentSessionId = sessionId;
+    pollGeneration += 1;
+    setStatus(data.filename + ' — loaded from history');
+    await renderResultPayload(data.result);
+  }
+
+  async function rerunSession(sessionId) {
+    setStatus('Re-running analysis...');
+    showLoading(true);
+    hideResults();
+    pollGeneration += 1;
+
+    const formData = new FormData();
+    appendSettingsToFormData(formData);
+
+    try {
+      const resp = await fetch('/api/sessions/' + sessionId + '/rerun', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) {
+        setStatus(data.error || 'Re-run failed.', true);
+        showLoading(false);
+        return;
+      }
+
+      currentJobId = data.job_id;
+      currentSessionId = null;
+      pollStatus(data.job_id, {
+        consecutiveErrors: 0,
+        startedAt: Date.now(),
+        generation: pollGeneration,
+      });
+    } catch (err) {
+      setStatus('Re-run failed: ' + err.message, true);
+      showLoading(false);
+    }
+  }
+
+  async function deleteSession(sessionId) {
+    if (!window.confirm('Delete this session?')) return;
+
+    try {
+      const resp = await fetch('/api/sessions/' + sessionId, { method: 'DELETE' });
+      if (!resp.ok && resp.status !== 404) {
+        setStatus('Failed to delete session.', true);
+        return;
+      }
+    } catch (_err) {
+      setStatus('Failed to delete session: network error.', true);
+      return;
+    }
+
+    if (currentSessionId === sessionId) {
+      currentSessionId = null;
+      hideResults();
+      emptyState.style.display = '';
+    }
+    history.refresh();
+  }
+
+  history.refresh();
 
   // ── Upload ──────────────────────────────────────────
 
@@ -312,27 +409,7 @@
     }
   }
 
-  async function loadResults(jobId) {
-    let result;
-    try {
-      const resp = await fetch(`/api/result/${jobId}`);
-      result = await resp.json();
-      if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
-    } catch (err) {
-      playBtn.innerHTML = '&#9654;';
-      setStatus('Failed to fetch analysis results: ' + err.message, true);
-      return;
-    }
-
-    try {
-      await audio.load(`/api/audio/${jobId}`);
-    } catch (err) {
-      playBtn.innerHTML = '&#9654;';
-      setStatus('Failed to load audio: ' + err.message, true);
-      return;
-    }
-
-    // Show UI
+  async function renderResultPayload(result) {
     playerBar.classList.remove('hidden');
     timelineContainer.classList.remove('hidden');
     mainContent.classList.remove('hidden');
@@ -342,7 +419,6 @@
     const renderWarnings = [];
 
     try {
-      // Set up timeline after layout is visible so canvas sizing is correct.
       timeline.setData(result.timeline, result.ranges);
     } catch (err) {
       timelineContainer.classList.add('hidden');
@@ -352,9 +428,6 @@
     try {
       buildSummary(result);
     } catch (err) {
-      // Surface the actual error inside the cards so a backend/frontend
-      // contract mismatch (e.g. a stale dev server) is visible to the
-      // user, not just hidden in the status bar.
       setSummaryFallbackState('Summary unavailable: ' + err.message);
       renderWarnings.push('Summary unavailable: ' + err.message);
     }
@@ -379,6 +452,30 @@
     if (renderWarnings.length) {
       setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
     }
+  }
+
+  async function loadResults(jobId) {
+    let result;
+    try {
+      const resp = await fetch(`/api/result/${jobId}`);
+      result = await resp.json();
+      if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to fetch analysis results: ' + err.message, true);
+      return;
+    }
+
+    try {
+      await audio.load(`/api/audio/${jobId}`);
+    } catch (err) {
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load audio: ' + err.message, true);
+      return;
+    }
+
+    await renderResultPayload(result);
+    history.refresh();
   }
 
   // ── Player controls ─────────────────────────────────

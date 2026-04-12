@@ -6,6 +6,7 @@ import atexit
 import json
 import logging
 import mimetypes
+import shutil
 import tempfile
 import time
 import uuid
@@ -18,9 +19,10 @@ from typing import Any
 
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.responses import Response
 
 from vocal_analyzer.cli.config import load_config
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisResult, analyze_sound
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -34,6 +36,9 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
+from vocal_analyzer.models.session import Session
+from vocal_analyzer.storage import web_sessions
+from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
@@ -281,6 +286,30 @@ def _resolve_whisper_model(raw: str | None) -> str:
     return value
 
 
+def _persist_web_session(
+    result: AnalysisResult,
+    web_result_blob: dict[str, Any],
+    audio_path: Path,
+    original_filename: str,
+) -> str | None:
+    """Best-effort persist of a completed web analysis as a durable session."""
+    try:
+        session = Session.from_result(result)
+        session.file_path = original_filename
+
+        web_sessions.write_web_session(
+            session.id, audio_path, original_filename, web_result_blob,
+        )
+        storage = JsonStorage()
+        storage.save_session(session)
+        web_sessions.enforce_retention(storage, max_web_sessions=50)
+        logger.info("Persisted web session %s for %s.", session.id[:8], original_filename)
+        return session.id
+    except Exception:
+        logger.exception("Failed to persist web session (non-fatal).")
+        return None
+
+
 def _run_analysis(
     job_id: str,
     audio_path: Path,
@@ -458,23 +487,30 @@ def _run_analysis(
             for name, rng in FRONTEND_RANGES.items()
         }
 
-        if not _update_job(
-            job_id,
-            result={
-                "analysis": analysis_payload,
-                "timeline": timeline.to_dict(),
-                "transcript": transcript_data,
-                "transcript_status": transcript_status,
-                "metrics": [metric_display_to_dict(m) for m in metric_displays],
-                "summary": summary,
-                "ranges": ranges_data,
-                "vowel_space_svg": vowel_space_svg,
-                "vowel_bars_svg": vowel_bars_svg,
-            },
-            progress="Complete",
-        ):
+        web_result_blob = {
+            "analysis": analysis_payload,
+            "timeline": timeline.to_dict(),
+            "transcript": transcript_data,
+            "transcript_status": transcript_status,
+            "metrics": [metric_display_to_dict(m) for m in metric_displays],
+            "summary": summary,
+            "ranges": ranges_data,
+            "vowel_space_svg": vowel_space_svg,
+            "vowel_bars_svg": vowel_bars_svg,
+        }
+
+        if not _update_job(job_id, result=web_result_blob, progress="Complete"):
             return
         _mark_job_terminal(job_id, status="done")
+
+        job_snapshot = _get_job_snapshot(job_id)
+        if job_snapshot:
+            _persist_web_session(
+                result,
+                web_result_blob,
+                audio_path,
+                job_snapshot.get("filename", audio_path.name),
+            )
 
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
         _mark_job_terminal(job_id, status="error", error=str(e))
@@ -635,7 +671,6 @@ async def get_audio(job_id: str):
 async def list_sessions() -> JSONResponse:
     """List saved analysis sessions."""
     _expire_jobs()
-    from vocal_analyzer.storage.json_storage import JsonStorage
 
     try:
         storage = JsonStorage()
@@ -651,7 +686,138 @@ async def list_sessions() -> JSONResponse:
             "id": s.id,
             "label": s.label,
             "timestamp": s.timestamp,
-            "filename": s.result.audio_info.file_path if s.result else None,
+            "filename": Path(s.file_path).name if s.file_path else None,
         }
         for s in sessions
     ])
+
+
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str) -> JSONResponse:
+    """Return the full stored web result blob for a past session."""
+    try:
+        storage = JsonStorage()
+        session = storage.get_session(session_id)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to read session %s.", session_id)
+        return JSONResponse(
+            {"error": f"Failed to read session data: {exc}"},
+            status_code=500,
+        )
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    blob = web_sessions.read_web_result(session.id)
+    if blob is None:
+        return JSONResponse(
+            {"error": "Session result data not found"}, status_code=404,
+        )
+
+    return JSONResponse({
+        "id": session.id,
+        "label": session.label,
+        "timestamp": session.timestamp,
+        "filename": Path(session.file_path).name if session.file_path else None,
+        "result": blob,
+    })
+
+
+@router.get("/sessions/{session_id}/audio")
+async def get_session_audio(session_id: str):
+    """Serve the persisted audio file for a saved session."""
+    from fastapi.responses import FileResponse
+
+    try:
+        storage = JsonStorage()
+        session = storage.get_session(session_id)
+    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+        logger.exception("Failed to read session %s.", session_id)
+        return JSONResponse(
+            {"error": f"Failed to read session data: {exc}"},
+            status_code=500,
+        )
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    audio = web_sessions.audio_path_for(session.id)
+    if audio is None or not audio.exists():
+        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+
+    filename = Path(session.file_path).name if session.file_path else audio.name
+    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return FileResponse(audio, media_type=media_type, filename=filename)
+
+
+@router.post("/sessions/{session_id}/rerun")
+async def rerun_session(
+    session_id: str,
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
+) -> JSONResponse:
+    """Re-run analysis on a stored session's audio with new settings."""
+    _expire_jobs()
+
+    try:
+        config = _build_analysis_config_from_form(
+            pitch_floor=pitch_floor,
+            pitch_ceiling=pitch_ceiling,
+            formant_mode=formant_mode,
+            adaptive_pitch=adaptive_pitch,
+            optimize_formant_ceiling=optimize_formant_ceiling,
+        )
+        whisper_model = _resolve_whisper_model(model)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=422)
+
+    storage = JsonStorage()
+    session = storage.get_session(session_id)
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    source_audio = web_sessions.audio_path_for(session.id)
+    if source_audio is None or not source_audio.exists():
+        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+
+    job_id = str(uuid.uuid4())[:8]
+    original_filename = Path(session.file_path).name if session.file_path else source_audio.name
+    rerun_audio = _upload_dir / f"{job_id}_{original_filename}"
+    shutil.copy2(source_audio, rerun_audio)
+
+    with _jobs_lock:
+        _jobs[job_id] = {
+            "status": "queued",
+            "progress": "Queued for re-analysis",
+            "filename": original_filename,
+            "audio_path": str(rerun_audio),
+            "result": None,
+            "error": None,
+            "completed_at": None,
+        }
+
+    _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
+
+    return JSONResponse({"job_id": job_id})
+
+
+@router.delete("/sessions/{session_id}")
+async def delete_session(session_id: str):
+    """Remove a saved session and its persisted audio/result files."""
+    storage = JsonStorage()
+    session = storage.get_session(session_id)
+    if session is None:
+        return JSONResponse({"error": "Session not found"}, status_code=404)
+
+    try:
+        web_sessions.delete_web_session_dir(session.id)
+    except OSError:
+        logger.exception("Failed to remove session directory for %s.", session.id)
+        return JSONResponse(
+            {"error": "Failed to delete session files."},
+            status_code=500,
+        )
+    storage.delete_session(session.id)
+    return Response(status_code=204)

@@ -129,6 +129,7 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = APP_JS_PATH.read_text()
     helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
+    render_source = _extract_function_source(source, "async function renderResultPayload(result)")
     load_results_source = _extract_function_source(source, "async function loadResults(jobId)")
     config_json = json.dumps(config)
 
@@ -136,6 +137,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         f"""
         const config = {config_json};
         {helper_source}
+        {render_source}
         {load_results_source}
 
         class ClassList {{
@@ -224,6 +226,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }}
         }}
 
+        const history = {{ refresh() {{}} }};
         function updateTimeDisplay() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
