@@ -317,6 +317,8 @@ def get_compare(
 
     for rid in ids:
         metadata = _read_run_json(rid, "metadata.json")
+        if metadata is _CORRUPT:
+            return JSONResponse({"error": f"Corrupt metadata for run: {rid}"}, status_code=500)
         if metadata is None:
             return JSONResponse({"error": f"Run not found: {rid}"}, status_code=404)
 
@@ -329,6 +331,8 @@ def get_compare(
         })
 
         results = _read_run_json(rid, "results.json")
+        if results is _CORRUPT:
+            return JSONResponse({"error": f"Corrupt results for run: {rid}"}, status_code=500)
         if not isinstance(results, list):
             continue
 
@@ -364,6 +368,8 @@ def get_perf_run_detail(run_id: str) -> JSONResponse:
         return JSONResponse({"error": "Invalid run_id format"}, status_code=422)
 
     data = _read_run_json(run_id, "results.json", base=PERF_RUNS_DIR)
+    if data is _CORRUPT:
+        return JSONResponse({"error": "Corrupt results for perf run"}, status_code=500)
     if data is None:
         return JSONResponse({"error": "Perf run not found"}, status_code=404)
 

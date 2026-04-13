@@ -449,6 +449,28 @@ class TestCompareEndpoint:
         )
         assert resp.status_code == 404
 
+    def test_compare_corrupt_metadata(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "metadata.json").write_text("{bad json")
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+        )
+        assert resp.status_code == 500
+        assert "Corrupt" in resp.json()["error"]
+
+    def test_compare_corrupt_results(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "results.json").write_text("{bad json")
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+        )
+        assert resp.status_code == 500
+        assert "Corrupt" in resp.json()["error"]
+
 
 class TestCorruptArtifacts:
     def test_corrupt_json_returns_500(
@@ -485,6 +507,15 @@ class TestPerfRunDetailEndpoint:
     def test_invalid_format(self, client: TestClient) -> None:
         resp = client.get("/api/benchmarks/perf/runs/invalid")
         assert resp.status_code == 422
+
+    def test_corrupt_results(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        perf_run_dir = benchmark_tree / "perf" / "runs" / "20260402T022159Z-64b1b25"
+        (perf_run_dir / "results.json").write_text("{bad json")
+        resp = client.get("/api/benchmarks/perf/runs/20260402T022159Z-64b1b25")
+        assert resp.status_code == 500
+        assert "Corrupt" in resp.json()["error"]
 
 
 class TestTolerancesEndpoint:
