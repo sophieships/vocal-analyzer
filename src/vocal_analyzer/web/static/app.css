@@ -896,8 +896,6 @@ body {
   font-size: 0.78rem;
 }
 
-.bench-panel { /* active sub-tab panel */ }
-
 .bench-description {
   font-size: 0.8rem;
   color: var(--text-dim);
