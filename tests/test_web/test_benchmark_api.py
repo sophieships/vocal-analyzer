@@ -1,0 +1,380 @@
+"""Tests for the benchmark dashboard API endpoints."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.benchmark_api import _extract_run_id, _normalize_suite
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+SAMPLE_HISTORY = [
+    {
+        "mode": "run",
+        "timestamp": "2026-04-07T00:42:56.135076+00:00",
+        "suite": "public_seed",
+        "baseline_version": "v1",
+        "branch": "main",
+        "short_sha": "cb5372d",
+        "dirty": False,
+        "machine": "mac.lan",
+        "python_version": "3.14.2",
+        "parselmouth_version": "0.4.7",
+        "pass_count": 58,
+        "warn_count": 0,
+        "fail_count": 0,
+        "artifact_dir": "/abs/path/runs/20260407T004256Z-cb5372d",
+    },
+    {
+        "mode": "run",
+        "timestamp": "2026-04-11T03:07:47.232146+00:00",
+        "suite": "sustained-vowel",
+        "baseline_version": "v1",
+        "branch": "feat/cpps",
+        "short_sha": "52be6b9",
+        "dirty": True,
+        "machine": "mac.lan",
+        "python_version": "3.14.2",
+        "parselmouth_version": "0.4.7",
+        "pass_count": 10,
+        "warn_count": 1,
+        "fail_count": 0,
+        "artifact_dir": "/abs/path/runs/20260411T030747Z-52be6b9",
+    },
+]
+
+SAMPLE_PERF_HISTORY = [
+    {
+        "timestamp": "20260402T022159Z",
+        "branch": "feat/perf",
+        "short_sha": "64b1b25",
+        "dirty": False,
+        "machine": "mac.lan",
+        "both_median_ms": 18432.0,
+        "whole_median_ms": 12922.7,
+        "peak_rss_mb": 1595.1,
+        "fixture_duration_s": 329.0,
+        "scaling_linear": True,
+        "artifact_dir": "/abs/path/perf/runs/20260402T022159Z-64b1b25",
+    },
+]
+
+SAMPLE_METADATA = {
+    "timestamp": "2026-04-07T00:42:56.135076+00:00",
+    "suite": "public-seed",
+    "subset": "all",
+    "baseline_version": "v1",
+    "git": {"sha": "abc", "short_sha": "cb5372d", "branch": "main", "dirty": False},
+    "environment": {
+        "machine": "mac.lan",
+        "platform": "darwin",
+        "python_version": "3.14.2",
+        "parselmouth_version": "0.4.7",
+    },
+    "artifact_dir": "/abs/path",
+}
+
+SAMPLE_RESULTS = [
+    {
+        "entry_id": "cmu-bdl-a0001",
+        "dataset": "cmu-arctic",
+        "bucket": "regression_baseline",
+        "speaker_id": "bdl",
+        "source_kind": "public",
+        "analysis_path": "<normalized>",
+        "analysis_modes": ["whole_recording"],
+        "metadata": {},
+        "result": {
+            "audio_info": {"duration_seconds": 3.5, "sample_rate": 44100},
+            "pitch": {"mean": 120.5, "median": 118.2, "min": 85.0, "max": 200.0,
+                      "std_dev": 15.3, "range": 115.0, "percentage_voiced": 0.72},
+            "formants": {"f1_median": 450.0, "f2_median": 1500.0, "f3_median": 2500.0,
+                         "f4_median": 3500.0, "formant_ceiling_hz": 5500.0,
+                         "formant_dispersion_hz": 1050.0, "vtl_cm": 16.2,
+                         "whole_recording": {}, "per_vowel": {"aggregate": {
+                             "f1_median": 440.0, "f2_median": 1480.0, "f3_median": 2490.0}}},
+            "harmonicity": {"mean_hnr_db": 12.5},
+            "intensity": {"mean_db": 65.0},
+            "timestamp": "2026-04-07T00:42:56Z",
+        },
+        "classifications": {"pitch": "masculine", "formant_dispersion": "masculine"},
+        "summary": "Pitch 120.5 Hz (masculine)",
+        "insight_count": 12,
+    },
+]
+
+SAMPLE_COMPARISON = {
+    "baseline_name": "public-seed-v13",
+    "run_dir": "/abs/path",
+    "total_files": 58,
+    "failures": [],
+    "warnings": [],
+    "passed": True,
+    "summary": {"failure_count": 0, "warning_count": 0},
+}
+
+RUN_ID = "20260407T004256Z-cb5372d"
+
+
+@pytest.fixture()
+def benchmark_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Create a temporary benchmark artifact tree and patch paths."""
+    history_dir = tmp_path / "history"
+    history_dir.mkdir()
+    history_file = history_dir / "history.jsonl"
+    history_file.write_text(
+        "\n".join(json.dumps(r) for r in SAMPLE_HISTORY) + "\n"
+    )
+
+    perf_dir = tmp_path / "perf"
+    perf_dir.mkdir()
+    perf_history_file = perf_dir / "history.jsonl"
+    perf_history_file.write_text(
+        "\n".join(json.dumps(r) for r in SAMPLE_PERF_HISTORY) + "\n"
+    )
+    perf_runs = perf_dir / "runs"
+    perf_runs.mkdir()
+    perf_run = perf_runs / "20260402T022159Z-64b1b25"
+    perf_run.mkdir()
+    (perf_run / "results.json").write_text(json.dumps({"analysis": {}, "memory": {}}))
+
+    runs_dir = tmp_path / "runs"
+    runs_dir.mkdir()
+    run = runs_dir / RUN_ID
+    run.mkdir()
+    (run / "metadata.json").write_text(json.dumps(SAMPLE_METADATA))
+    (run / "results.json").write_text(json.dumps(SAMPLE_RESULTS))
+    (run / "failures.json").write_text(json.dumps([]))
+    (run / "comparison.json").write_text(json.dumps(SAMPLE_COMPARISON))
+
+    monkeypatch.setattr("benchmarks.history.HISTORY_FILE", history_file)
+    monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", perf_history_file)
+    monkeypatch.setattr("vocal_analyzer.web.benchmark_api.RUNS_DIR", runs_dir)
+    monkeypatch.setattr("vocal_analyzer.web.benchmark_api.PERF_RUNS_DIR", perf_runs)
+
+    return tmp_path
+
+
+@pytest.fixture()
+def client(benchmark_tree: Path) -> TestClient:
+    return TestClient(create_app())
+
+
+# ---------------------------------------------------------------------------
+# Unit tests for helpers
+# ---------------------------------------------------------------------------
+
+
+class TestExtractRunId:
+    def test_valid_path(self) -> None:
+        assert _extract_run_id("/abs/path/runs/20260407T004256Z-cb5372d") == RUN_ID
+
+    def test_relative_path(self) -> None:
+        assert _extract_run_id("runs/20260407T004256Z-cb5372d") == RUN_ID
+
+    def test_invalid_path(self) -> None:
+        assert _extract_run_id("/var/folders/tmp/xyz") is None
+
+    def test_empty_string(self) -> None:
+        assert _extract_run_id("") is None
+
+
+class TestNormalizeSuite:
+    def test_underscore(self) -> None:
+        assert _normalize_suite("public_seed") == "public-seed"
+
+    def test_already_normalized(self) -> None:
+        assert _normalize_suite("public-seed") == "public-seed"
+
+
+# ---------------------------------------------------------------------------
+# API endpoint tests
+# ---------------------------------------------------------------------------
+
+
+class TestHistoryEndpoint:
+    def test_returns_all_records(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 2
+        assert len(data["records"]) == 2
+
+    def test_suite_filter(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history?suite=public-seed")
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["records"][0]["suite"] == "public-seed"
+
+    def test_suite_filter_underscore_normalization(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history?suite=public_seed")
+        data = resp.json()
+        assert data["total"] == 1
+
+    def test_limit(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history?limit=1")
+        data = resp.json()
+        assert data["total"] == 2
+        assert len(data["records"]) == 1
+
+    def test_run_id_extracted(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history")
+        data = resp.json()
+        assert data["records"][0]["run_id"] == RUN_ID
+
+    def test_artifact_dir_removed(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/history")
+        data = resp.json()
+        assert "artifact_dir" not in data["records"][0]
+
+    def test_empty_history(
+        self, benchmark_tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        empty_file = benchmark_tree / "empty.jsonl"
+        empty_file.write_text("")
+        monkeypatch.setattr("benchmarks.history.HISTORY_FILE", empty_file)
+        client = TestClient(create_app())
+        resp = client.get("/api/benchmarks/history")
+        data = resp.json()
+        assert data["total"] == 0
+        assert data["records"] == []
+
+
+class TestPerfHistoryEndpoint:
+    def test_returns_records(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/perf/history")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["records"][0]["run_id"] == "20260402T022159Z-64b1b25"
+
+    def test_artifact_dir_removed(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/perf/history")
+        data = resp.json()
+        assert "artifact_dir" not in data["records"][0]
+
+
+class TestRunDetailEndpoint:
+    def test_valid_run(self, client: TestClient) -> None:
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["run_id"] == RUN_ID
+        assert data["result_count"] == 1
+        assert data["failure_count"] == 0
+        assert data["comparison"] is not None
+
+    def test_not_found(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/runs/20260101T000000Z-0000000")
+        assert resp.status_code == 404
+
+    def test_invalid_format(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/runs/invalid-id")
+        assert resp.status_code == 422
+
+    def test_path_traversal(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/runs/..%2F..%2Fetc%2Fpasswd")
+        assert resp.status_code in (404, 422)
+
+    def test_path_traversal_regex(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/runs/20260407T004256Z-cb5372d/../../../etc/passwd")
+        assert resp.status_code in (404, 422)
+
+    def test_comparison_not_run(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "comparison.json").write_text(
+            json.dumps({"status": "not_run", "summary": ""})
+        )
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        data = resp.json()
+        assert data["comparison"] is None
+
+
+class TestRunResultsEndpoint:
+    def test_returns_results(self, client: TestClient) -> None:
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["results"]) == 1
+        row = data["results"][0]
+        assert row["entry_id"] == "cmu-bdl-a0001"
+        assert "metrics" in row
+        assert row["metrics"]["pitch.median"] == 118.2
+
+    def test_entry_filter(self, client: TestClient) -> None:
+        resp = client.get(
+            f"/api/benchmarks/runs/{RUN_ID}/results?entry_id=nonexistent"
+        )
+        data = resp.json()
+        assert len(data["results"]) == 0
+
+    def test_metric_flattening(self, client: TestClient) -> None:
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        metrics = resp.json()["results"][0]["metrics"]
+        assert metrics["formants.f1_median"] == 450.0
+        assert metrics["formants.formant_dispersion_hz"] == 1050.0
+        assert metrics["harmonicity.mean_hnr_db"] == 12.5
+
+
+class TestCompareEndpoint:
+    def test_compare_single_run(self, client: TestClient) -> None:
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["metric"] == "pitch.median"
+        assert len(data["runs"]) == 1
+        assert len(data["entries"]) == 1
+        assert data["entries"][0]["values"] == [118.2]
+
+    def test_invalid_metric(self, client: TestClient) -> None:
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}"
+        )
+        assert resp.status_code == 422
+
+    def test_too_many_runs(self, client: TestClient) -> None:
+        ids = ",".join(f"2026040{i}T000000Z-000000{i}" for i in range(11))
+        resp = client.get(f"/api/benchmarks/compare?metric=pitch.median&run_ids={ids}")
+        assert resp.status_code == 422
+
+    def test_invalid_run_id(self, client: TestClient) -> None:
+        resp = client.get(
+            "/api/benchmarks/compare?metric=pitch.median&run_ids=bad-id"
+        )
+        assert resp.status_code == 422
+
+
+class TestPerfRunDetailEndpoint:
+    def test_valid_run(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/perf/runs/20260402T022159Z-64b1b25")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["run_id"] == "20260402T022159Z-64b1b25"
+
+    def test_not_found(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/perf/runs/20260101T000000Z-0000000")
+        assert resp.status_code == 404
+
+    def test_invalid_format(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/perf/runs/invalid")
+        assert resp.status_code == 422
+
+
+class TestTolerancesEndpoint:
+    def test_returns_tolerances(self, client: TestClient) -> None:
+        resp = client.get("/api/benchmarks/tolerances")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "pitch.median" in data["tolerances"]
+        assert data["tolerances"]["pitch.median"]["absolute"] == 5.0
