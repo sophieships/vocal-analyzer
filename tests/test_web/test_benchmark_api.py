@@ -492,6 +492,31 @@ class TestCorruptArtifacts:
         data = resp.json()
         assert data["result_count"] == 0
 
+    def test_run_detail_reports_corrupt_artifacts(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "results.json").write_text("{bad")
+        (run_dir / "failures.json").write_text("{bad")
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "results.json" in data["corrupt_artifacts"]
+        assert "failures.json" in data["corrupt_artifacts"]
+        assert data["result_count"] == 0
+        assert data["failure_count"] == 0
+
+    def test_run_results_reports_corrupt_failures(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "failures.json").write_text("{bad")
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["failures_corrupt"] is True
+        assert data["failures"] == []
+
 
 class TestPerfRunDetailEndpoint:
     def test_valid_run(self, client: TestClient) -> None:

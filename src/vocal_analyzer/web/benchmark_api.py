@@ -145,24 +145,35 @@ def get_run_detail(run_id: str) -> JSONResponse:
     if metadata is None:
         return JSONResponse({"error": "Run not found"}, status_code=404)
 
+    corrupt_artifacts: list[str] = []
+
     results = _read_run_json(run_id, "results.json")
+    if results is _CORRUPT:
+        corrupt_artifacts.append("results.json")
     result_count = len(results) if isinstance(results, list) else 0
 
     failures = _read_run_json(run_id, "failures.json")
+    if failures is _CORRUPT:
+        corrupt_artifacts.append("failures.json")
     failure_count = len(failures) if isinstance(failures, list) else 0
 
     comparison_raw = _read_run_json(run_id, "comparison.json")
+    if comparison_raw is _CORRUPT:
+        corrupt_artifacts.append("comparison.json")
     comparison = None
     if isinstance(comparison_raw, dict) and comparison_raw.get("status") != "not_run":
         comparison = comparison_raw
 
-    return JSONResponse({
+    response: dict[str, Any] = {
         "run_id": run_id,
         "metadata": metadata,
         "result_count": result_count,
         "failure_count": failure_count,
         "comparison": comparison,
-    })
+    }
+    if corrupt_artifacts:
+        response["corrupt_artifacts"] = corrupt_artifacts
+    return JSONResponse(response)
 
 
 def _find_latest_baseline(suite: str) -> dict[str, dict[str, Any]] | None:
@@ -281,14 +292,18 @@ def get_run_results(
         })
 
     failures_raw = _read_run_json(run_id, "failures.json")
+    failures_corrupt = failures_raw is _CORRUPT
     failures = failures_raw if isinstance(failures_raw, list) else []
 
-    return JSONResponse({
+    response: dict[str, Any] = {
         "run_id": run_id,
         "results": rows,
         "failures": failures,
         "has_baseline": baseline_index is not None,
-    })
+    }
+    if failures_corrupt:
+        response["failures_corrupt"] = True
+    return JSONResponse(response)
 
 
 @benchmark_router.get("/compare")
