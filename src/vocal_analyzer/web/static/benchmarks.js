@@ -1,0 +1,323 @@
+/**
+ * Benchmark dashboard controller — fetches data from /api/benchmarks
+ * and renders charts/tables using BenchCharts helpers.
+ */
+
+/* global BenchCharts */
+
+var BenchmarkDashboard = (function () {
+  'use strict';
+
+  var _initialized = false;
+  var _historyRecords = [];
+  var _tolerances = {};
+  var _latestRunResults = [];
+
+  // DOM refs
+  var _suiteFilter = document.getElementById('bench-suite-filter');
+  var _benchTabs = document.querySelectorAll('.bench-tab');
+  var _panels = {
+    history: document.getElementById('bench-panel-history'),
+    performance: document.getElementById('bench-panel-performance'),
+    drilldown: document.getElementById('bench-panel-drilldown'),
+  };
+
+  // ── Sub-tab switching ───────────────────────────────
+
+  function switchBenchTab(tabName) {
+    _benchTabs.forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.benchTab === tabName);
+    });
+    Object.keys(_panels).forEach(function (key) {
+      if (_panels[key]) _panels[key].classList.toggle('hidden', key !== tabName);
+    });
+
+    if (tabName === 'performance') loadPerfHistory();
+    if (tabName === 'drilldown') initDrillDown();
+  }
+
+  _benchTabs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      switchBenchTab(btn.dataset.benchTab);
+    });
+  });
+
+  // ── Activation ──────────────────────────────────────
+
+  function activate() {
+    if (!_initialized) {
+      _initialized = true;
+      loadHistory();
+      loadTolerances();
+    }
+  }
+
+  // ── History ─────────────────────────────────────────
+
+  function loadHistory() {
+    var suite = _suiteFilter ? _suiteFilter.value : '';
+    var url = '/api/benchmarks/history?limit=200';
+    if (suite) url += '&suite=' + encodeURIComponent(suite);
+
+    fetch(url)
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        _historyRecords = data.records || [];
+        renderHistoryChart();
+      })
+      .catch(function () {
+        showEmpty('history');
+      });
+  }
+
+  if (_suiteFilter) {
+    _suiteFilter.addEventListener('change', function () {
+      loadHistory();
+    });
+  }
+
+  function renderHistoryChart() {
+    var emptyEl = document.getElementById('bench-history-empty');
+    var canvas = document.getElementById('bench-history-chart');
+
+    if (!_historyRecords.length) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+
+    BenchCharts.createHistoryChart(canvas, _historyRecords, function (record) {
+      if (record.run_id) loadRunDetail(record.run_id);
+    });
+  }
+
+  // ── Run detail ──────────────────────────────────────
+
+  function loadRunDetail(runId) {
+    var detailPanel = document.getElementById('bench-run-detail');
+    if (!detailPanel) return;
+
+    fetch('/api/benchmarks/runs/' + runId)
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (data.error) return;
+        detailPanel.hidden = false;
+
+        var title = document.getElementById('bench-run-title');
+        if (title) title.textContent = 'Run: ' + runId;
+
+        var metaEl = document.getElementById('bench-run-meta');
+        if (metaEl && data.metadata) {
+          var git = data.metadata.git || {};
+          var env = data.metadata.environment || {};
+          metaEl.innerHTML =
+            '<div class="bench-run-meta">' +
+            '<span>' + (git.branch || '') + '@' + (git.short_sha || '') +
+            (git.dirty ? ' <em>(dirty)</em>' : '') + '</span>' +
+            '<span>Suite: ' + (data.metadata.suite || '') + '</span>' +
+            '<span>' + (data.metadata.timestamp || '').substring(0, 19) + '</span>' +
+            '<span>' + (env.machine || '') + '</span>' +
+            '<span>Results: ' + (data.result_count || 0) + '</span>' +
+            '<span>Failures: ' + (data.failure_count || 0) + '</span>' +
+            '</div>';
+        }
+
+        var compEl = document.getElementById('bench-run-comparison');
+        if (compEl) {
+          if (data.comparison && data.comparison.passed !== undefined) {
+            var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
+            var label = data.comparison.passed ? 'PASSED' : 'FAILED';
+            var warns = (data.comparison.warnings || []).length;
+            compEl.innerHTML =
+              '<span class="bench-badge ' + badge + '">' + label + '</span>' +
+              (warns ? ' <span class="bench-badge bench-badge-warn">' + warns + ' warning' + (warns > 1 ? 's' : '') + '</span>' : '');
+          } else {
+            compEl.innerHTML = '<span style="color:var(--text-dim);font-size:0.8rem;">Baseline comparison not run</span>';
+          }
+        }
+
+        loadRunResults(runId);
+      });
+  }
+
+  function loadRunResults(runId) {
+    fetch('/api/benchmarks/runs/' + runId + '/results')
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        _latestRunResults = data.results || [];
+        var tbody = document.getElementById('bench-results-body');
+        if (!tbody) return;
+
+        tbody.innerHTML = '';
+        _latestRunResults.forEach(function (row) {
+          var tr = document.createElement('tr');
+          var pitchClass = (row.classifications || {}).pitch || '';
+          var fdClass = (row.classifications || {}).formant_dispersion || '';
+          var metrics = row.metrics || {};
+
+          tr.innerHTML =
+            '<td>' + (row.entry_id || '') + '</td>' +
+            '<td>' + (row.dataset || '') + '</td>' +
+            '<td class="bench-class-' + pitchClass + '">' + pitchClass + '</td>' +
+            '<td class="bench-class-' + fdClass + '">' + fdClass + '</td>' +
+            '<td>' + formatNum(metrics['pitch.median']) + '</td>' +
+            '<td>' + formatNum(metrics['formants.f1_median']) + '</td>' +
+            '<td>' + formatNum(metrics['formants.formant_dispersion_hz']) + '</td>';
+
+          tbody.appendChild(tr);
+        });
+      });
+  }
+
+  // ── Performance ─────────────────────────────────────
+
+  function loadPerfHistory() {
+    fetch('/api/benchmarks/perf/history?limit=50')
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        var records = data.records || [];
+        var emptyEl = document.getElementById('bench-perf-empty');
+
+        if (!records.length) {
+          if (emptyEl) emptyEl.hidden = false;
+          return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+
+        BenchCharts.createPerfTimingChart(
+          document.getElementById('bench-perf-timing-chart'),
+          records
+        );
+        BenchCharts.createPerfMemoryChart(
+          document.getElementById('bench-perf-memory-chart'),
+          records
+        );
+      })
+      .catch(function () {
+        showEmpty('perf');
+      });
+  }
+
+  // ── Drill-down ──────────────────────────────────────
+
+  function loadTolerances() {
+    fetch('/api/benchmarks/tolerances')
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        _tolerances = data.tolerances || {};
+        populateMetricSelect();
+      });
+  }
+
+  function populateMetricSelect() {
+    var select = document.getElementById('bench-metric-select');
+    if (!select) return;
+    select.innerHTML = '';
+    Object.keys(_tolerances).sort().forEach(function (key) {
+      var opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = key;
+      select.appendChild(opt);
+    });
+  }
+
+  function initDrillDown() {
+    populateEntrySelect();
+
+    var metricSelect = document.getElementById('bench-metric-select');
+    var entrySelect = document.getElementById('bench-entry-select');
+
+    if (metricSelect) metricSelect.onchange = loadDrillDownData;
+    if (entrySelect) entrySelect.onchange = loadDrillDownData;
+  }
+
+  function populateEntrySelect() {
+    var select = document.getElementById('bench-entry-select');
+    if (!select) return;
+
+    if (_latestRunResults.length) {
+      select.innerHTML = '';
+      _latestRunResults.forEach(function (row) {
+        var opt = document.createElement('option');
+        opt.value = row.entry_id;
+        opt.textContent = row.entry_id;
+        select.appendChild(opt);
+      });
+      return;
+    }
+
+    if (_historyRecords.length) {
+      var latest = _historyRecords[_historyRecords.length - 1];
+      if (latest.run_id) {
+        fetch('/api/benchmarks/runs/' + latest.run_id + '/results')
+          .then(function (resp) { return resp.json(); })
+          .then(function (data) {
+            _latestRunResults = data.results || [];
+            populateEntrySelect();
+          });
+      }
+    }
+  }
+
+  function loadDrillDownData() {
+    var metric = document.getElementById('bench-metric-select');
+    var entry = document.getElementById('bench-entry-select');
+    var emptyEl = document.getElementById('bench-drilldown-empty');
+
+    if (!metric || !metric.value || !entry || !entry.value) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    var recentRuns = _historyRecords.slice(-20);
+    var runIds = recentRuns
+      .filter(function (r) { return r.run_id; })
+      .map(function (r) { return r.run_id; });
+
+    if (!runIds.length) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    var url = '/api/benchmarks/compare?metric=' + encodeURIComponent(metric.value) +
+      '&run_ids=' + encodeURIComponent(runIds.join(',')) +
+      '&entry_id=' + encodeURIComponent(entry.value);
+
+    fetch(url)
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (data.error || !data.entries || !data.entries.length) {
+          if (emptyEl) emptyEl.hidden = false;
+          return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+
+        var title = document.getElementById('bench-drilldown-title');
+        if (title) title.textContent = metric.value + ' — ' + entry.value;
+
+        var tol = _tolerances[metric.value] || null;
+        BenchCharts.createDrillDownChart(
+          document.getElementById('bench-drilldown-chart'),
+          data,
+          tol
+        );
+      })
+      .catch(function () {
+        if (emptyEl) emptyEl.hidden = false;
+      });
+  }
+
+  // ── Helpers ─────────────────────────────────────────
+
+  function formatNum(val) {
+    if (val === null || val === undefined) return '—';
+    return typeof val === 'number' ? val.toFixed(1) : String(val);
+  }
+
+  function showEmpty(section) {
+    var el = document.getElementById('bench-' + section + '-empty');
+    if (el) el.hidden = false;
+  }
+
+  return { activate: activate };
+})();
