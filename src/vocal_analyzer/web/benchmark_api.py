@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 benchmark_router = APIRouter()
 
 _RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}$")
-_CORRUPT = object()
+_CORRUPT = object()  # sentinel distinct from None (missing) — compared with `is`
 
 
 def _extract_run_id(artifact_dir: str) -> str | None:
@@ -201,6 +201,7 @@ def _find_latest_baseline(suite: str) -> dict[str, dict[str, Any]] | None:
     try:
         data = json.loads(results_path.read_text())
     except (json.JSONDecodeError, OSError):
+        logger.exception("Failed to read baseline %s", results_path)
         return None
     if not isinstance(data, list):
         return None
