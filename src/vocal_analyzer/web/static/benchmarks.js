@@ -185,6 +185,11 @@ var BenchmarkDashboard = (function () {
       })
       .catch(function (err) {
         console.error('Failed to load run results:', err);
+        var tbody = document.getElementById('bench-results-body');
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="7" style="color:var(--error);text-align:center">' +
+            esc('Failed to load results: ' + err.message) + '</td></tr>';
+        }
       });
   }
 
@@ -336,7 +341,8 @@ var BenchmarkDashboard = (function () {
 
   function formatNum(val) {
     if (val === null || val === undefined) return '—';
-    return typeof val === 'number' ? val.toFixed(1) : String(val);
+    if (typeof val === 'number') return val.toFixed(1);
+    return esc(String(val));
   }
 
   function esc(str) {

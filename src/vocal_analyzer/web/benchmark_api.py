@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 benchmark_router = APIRouter()
 
 _RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}$")
+_CORRUPT = object()
 
 
 def _extract_run_id(artifact_dir: str) -> str | None:
@@ -54,7 +55,7 @@ def _read_run_json(run_id: str, filename: str, *, base: Path | None = None) -> A
         return json.loads(target.read_text())
     except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         logger.exception("Failed to read %s for run %s", filename, run_id)
-        return None
+        return _CORRUPT
 
 
 def _get_metric_value(result: dict[str, Any], path: str) -> float | None:
@@ -86,7 +87,7 @@ def get_history(
     """Return regression benchmark history from history.jsonl."""
     try:
         records = bench_history.read_history()
-    except Exception:
+    except (OSError, ValueError):
         logger.exception("Failed to read benchmark history")
         return JSONResponse({"error": "Failed to read benchmark history"}, status_code=500)
 
@@ -115,7 +116,7 @@ def get_perf_history(
     """Return performance benchmark history from perf/history.jsonl."""
     try:
         records = perf_history.read_history()
-    except Exception:
+    except (OSError, ValueError):
         logger.exception("Failed to read performance history")
         return JSONResponse({"error": "Failed to read performance history"}, status_code=500)
 
@@ -139,6 +140,8 @@ def get_run_detail(run_id: str) -> JSONResponse:
         return JSONResponse({"error": "Invalid run_id format"}, status_code=422)
 
     metadata = _read_run_json(run_id, "metadata.json")
+    if metadata is _CORRUPT:
+        return JSONResponse({"error": "Corrupt metadata for run"}, status_code=500)
     if metadata is None:
         return JSONResponse({"error": "Run not found"}, status_code=404)
 
@@ -172,6 +175,8 @@ def get_run_results(
         return JSONResponse({"error": "Invalid run_id format"}, status_code=422)
 
     results = _read_run_json(run_id, "results.json")
+    if results is _CORRUPT:
+        return JSONResponse({"error": "Corrupt results.json"}, status_code=500)
     if results is None:
         return JSONResponse({"error": "Run not found"}, status_code=404)
 

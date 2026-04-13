@@ -451,13 +451,14 @@ class TestCompareEndpoint:
 
 
 class TestCorruptArtifacts:
-    def test_corrupt_json_returns_gracefully(
+    def test_corrupt_json_returns_500(
         self, benchmark_tree: Path, client: TestClient
     ) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{invalid json")
         resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
-        assert resp.status_code == 404
+        assert resp.status_code == 500
+        assert "Corrupt" in resp.json()["error"]
 
     def test_run_detail_with_missing_results(
         self, benchmark_tree: Path, client: TestClient
