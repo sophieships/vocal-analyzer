@@ -1,0 +1,522 @@
+/**
+ * Benchmark dashboard controller — fetches data from /api/benchmarks
+ * and renders charts/tables using BenchCharts helpers.
+ */
+
+/* global BenchCharts */
+
+var BenchmarkDashboard = (function () {
+  'use strict';
+
+  var _initialized = false;
+  var _historyRecords = [];
+  var _tolerances = {};
+  var _latestRunResults = [];
+
+  var METRIC_LABELS = {
+    'pitch.mean': 'Pitch Mean (Hz)',
+    'pitch.median': 'Pitch Median (Hz)',
+    'pitch.min': 'Pitch Min (Hz)',
+    'pitch.max': 'Pitch Max (Hz)',
+    'pitch.std_dev': 'Pitch Std Dev (Hz)',
+    'pitch.std_dev_semitones': 'Pitch Std Dev (semitones)',
+    'pitch.range': 'Pitch Range (Hz)',
+    'pitch.percentage_voiced': 'Voiced %',
+    'formants.f1_median': 'F1 Median (Hz)',
+    'formants.f2_median': 'F2 Median (Hz)',
+    'formants.f3_median': 'F3 Median (Hz)',
+    'formants.f4_median': 'F4 Median (Hz)',
+    'formants.formant_ceiling_hz': 'Formant Ceiling (Hz)',
+    'formants.formant_dispersion_hz': 'Formant Dispersion (Hz)',
+    'formants.vtl_cm': 'Vocal Tract Length (cm)',
+    'formants.per_vowel.aggregate.f1_median': 'Per-Vowel F1 Median (Hz)',
+    'formants.per_vowel.aggregate.f2_median': 'Per-Vowel F2 Median (Hz)',
+    'formants.per_vowel.aggregate.f3_median': 'Per-Vowel F3 Median (Hz)',
+    'harmonicity.mean_hnr_db': 'HNR Mean (dB)',
+    'intensity.mean_db': 'Intensity Mean (dB)',
+    'voice_quality.raw_h1_h2_db': 'H1-H2 Raw (dB)',
+    'voice_quality.corrected_h1_h2_db': 'H1-H2 Corrected (dB)',
+    'voice_quality.h1_a3_db': 'H1-A3 (dB)',
+    'voice_quality.residual_h1_db': 'Residual H1 (dB)',
+    'voice_quality.cpps_db': 'CPPS (dB)',
+  };
+
+  // DOM refs
+  var _suiteFilter = document.getElementById('bench-suite-filter');
+  var _benchTabs = document.querySelectorAll('.bench-tab');
+  var _panels = {
+    history: document.getElementById('bench-panel-history'),
+    performance: document.getElementById('bench-panel-performance'),
+    drilldown: document.getElementById('bench-panel-drilldown'),
+  };
+
+  // ── Sub-tab switching ───────────────────────────────
+
+  function switchBenchTab(tabName) {
+    _benchTabs.forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.benchTab === tabName);
+    });
+    Object.keys(_panels).forEach(function (key) {
+      if (_panels[key]) _panels[key].classList.toggle('hidden', key !== tabName);
+    });
+
+    if (tabName === 'performance') loadPerfHistory();
+    if (tabName === 'drilldown') initDrillDown();
+  }
+
+  _benchTabs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      switchBenchTab(btn.dataset.benchTab);
+    });
+  });
+
+  // ── Activation ──────────────────────────────────────
+
+  function activate() {
+    if (!_initialized) {
+      _initialized = true;
+      loadHistory();
+      loadTolerances();
+    }
+  }
+
+  // ── Fetch helper ────────────────────────────────────
+
+  function fetchJSON(url) {
+    return fetch(url).then(function (resp) {
+      if (!resp.ok) {
+        return resp.json().catch(function () { return {}; }).then(function (body) {
+          throw new Error(body.error || 'Request failed (' + resp.status + ')');
+        });
+      }
+      return resp.json();
+    });
+  }
+
+  // ── Human-readable helpers ──────────────────────────
+
+  function metricLabel(key) {
+    return METRIC_LABELS[key] || key;
+  }
+
+  function entryLabel(entryId) {
+    if (!entryId) return '';
+    return entryId
+      .replace(/^control-/, 'Control: ')
+      .replace(/-/g, ' ');
+  }
+
+  function formatTimestamp(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    if (isNaN(d)) return ts.substring(0, 19);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function shortBranch(branch) {
+    if (!branch) return '';
+    return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
+  }
+
+  // ── History ─────────────────────────────────────────
+
+  function loadHistory() {
+    var suite = _suiteFilter ? _suiteFilter.value : '';
+    var url = '/api/benchmarks/history?limit=200';
+    if (suite) url += '&suite=' + encodeURIComponent(suite);
+
+    fetchJSON(url)
+      .then(function (data) {
+        _historyRecords = data.records || [];
+        renderHistoryChart();
+      })
+      .catch(function (err) {
+        console.error('Failed to load benchmark history:', err);
+        showError('history', 'Failed to load benchmark history.');
+      });
+  }
+
+  if (_suiteFilter) {
+    _suiteFilter.addEventListener('change', function () {
+      loadHistory();
+    });
+  }
+
+  function renderHistoryChart() {
+    var emptyEl = document.getElementById('bench-history-empty');
+    var canvas = document.getElementById('bench-history-chart');
+
+    if (!_historyRecords.length) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+
+    BenchCharts.createHistoryChart(canvas, _historyRecords, function (record) {
+      if (record.run_id) loadRunDetail(record.run_id);
+    });
+
+    renderRecentRunsTable();
+  }
+
+  function renderRecentRunsTable() {
+    var tbody = document.getElementById('bench-runs-body');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    var recent = _historyRecords.slice(-20).reverse();
+    recent.forEach(function (r) {
+      if (!r.run_id) return;
+      var tr = document.createElement('tr');
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', function () { loadRunDetail(r.run_id); });
+
+      var warnClass = r.warn_count > 0 ? ' class="bench-class-andro"' : '';
+      var failClass = r.fail_count > 0 ? ' class="bench-metric-fail"' : '';
+
+      tr.innerHTML =
+        '<td>' + esc(formatTimestamp(r.timestamp)) + '</td>' +
+        '<td>' + esc(shortBranch(r.branch) + ' @ ' + (r.short_sha || '')) + '</td>' +
+        '<td>' + esc(r.suite || '') + '</td>' +
+        '<td style="color:var(--success)">' + (r.pass_count || 0) + '</td>' +
+        '<td' + warnClass + '>' + (r.warn_count || 0) + '</td>' +
+        '<td' + failClass + '>' + (r.fail_count || 0) + '</td>';
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── Run detail ──────────────────────────────────────
+
+  function loadRunDetail(runId) {
+    var detailPanel = document.getElementById('bench-run-detail');
+    if (!detailPanel) return;
+
+    fetchJSON('/api/benchmarks/runs/' + runId)
+      .then(function (data) {
+        detailPanel.hidden = false;
+
+        var title = document.getElementById('bench-run-title');
+        if (title) {
+          var git = (data.metadata || {}).git || {};
+          var ts = formatTimestamp((data.metadata || {}).timestamp);
+          title.textContent = shortBranch(git.branch) + ' @ ' + (git.short_sha || '') +
+            (git.dirty ? ' (uncommitted changes)' : '') + ' — ' + ts;
+        }
+
+        var metaEl = document.getElementById('bench-run-meta');
+        if (metaEl && data.metadata) {
+          var env = data.metadata.environment || {};
+          metaEl.innerHTML =
+            '<div class="bench-run-meta">' +
+            '<span class="bench-meta-item"><strong>Suite:</strong> ' + esc(data.metadata.suite || '') + '</span>' +
+            '<span class="bench-meta-item"><strong>Machine:</strong> ' + esc(env.machine || '') + '</span>' +
+            '<span class="bench-meta-item"><strong>Files analyzed:</strong> ' + (data.result_count || 0) + '</span>' +
+            (data.failure_count ? '<span class="bench-meta-item" style="color:var(--error)"><strong>Failures:</strong> ' + data.failure_count + '</span>' : '') +
+            '</div>';
+        }
+
+        var compEl = document.getElementById('bench-run-comparison');
+        if (compEl) {
+          if (data.comparison && data.comparison.passed !== undefined) {
+            var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
+            var label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
+            var warns = (data.comparison.warnings || []).length;
+            compEl.innerHTML =
+              '<span class="bench-badge ' + badge + '">' + label + '</span>' +
+              (warns ? ' <span class="bench-badge bench-badge-warn">' + warns + ' warning' + (warns > 1 ? 's' : '') + '</span>' : '');
+          } else {
+            compEl.innerHTML = '<span style="color:var(--text-dim);font-size:0.8rem;">Baseline comparison not yet run for this benchmark</span>';
+          }
+        }
+
+        loadRunResults(runId);
+      })
+      .catch(function (err) {
+        console.error('Failed to load run detail:', err);
+        detailPanel.hidden = false;
+        var title = document.getElementById('bench-run-title');
+        if (title) title.textContent = 'Failed to load run: ' + err.message;
+      });
+  }
+
+  var DETAIL_COLUMNS = [
+    { key: 'pitch.median', label: 'Pitch Median (Hz)' },
+    { key: 'formants.f1_median', label: 'F1 (Hz)' },
+    { key: 'formants.formant_dispersion_hz', label: 'Formant Disp. (Hz)' },
+    { key: 'harmonicity.mean_hnr_db', label: 'HNR (dB)' },
+  ];
+
+  function metricCell(detail) {
+    if (!detail || detail.value === null || detail.value === undefined) return '<td>—</td>';
+    var val = detail.value.toFixed(1);
+    if (detail.status === 'pass') {
+      var exp = detail.expected !== null ? detail.expected.toFixed(1) : '?';
+      return '<td><span class="bench-metric-pass">' + val + '</span>' +
+        '<span class="bench-metric-expected">expected ' + exp + ' (&plusmn;' + detail.allowed.toFixed(1) + ')</span></td>';
+    }
+    if (detail.status === 'fail') {
+      var exp2 = detail.expected !== null ? detail.expected.toFixed(1) : '?';
+      return '<td><span class="bench-metric-fail">' + val + '</span>' +
+        '<span class="bench-metric-expected">expected ' + exp2 + ' (&plusmn;' + detail.allowed.toFixed(1) + '), off by ' + detail.delta.toFixed(1) + '</span></td>';
+    }
+    return '<td>' + val + '</td>';
+  }
+
+  function loadRunResults(runId) {
+    fetchJSON('/api/benchmarks/runs/' + runId + '/results')
+      .then(function (data) {
+        _latestRunResults = data.results || [];
+        var hasBaseline = data.has_baseline;
+        var thead = document.querySelector('#bench-results-table thead tr');
+        var tbody = document.getElementById('bench-results-body');
+        if (!tbody) return;
+
+        if (thead) {
+          var cols = '<th>Audio File</th><th>Corpus</th><th>Pitch Class</th><th>Formant Class</th>';
+          DETAIL_COLUMNS.forEach(function (col) { cols += '<th>' + esc(col.label) + '</th>'; });
+          thead.innerHTML = cols;
+        }
+
+        tbody.innerHTML = '';
+        _latestRunResults.forEach(function (row) {
+          var tr = document.createElement('tr');
+          var pitchClass = (row.classifications || {}).pitch || '';
+          var fdClass = (row.classifications || {}).formant_dispersion || '';
+          var details = row.metric_details || {};
+
+          var html =
+            '<td>' + esc(entryLabel(row.entry_id)) + '</td>' +
+            '<td>' + esc(row.dataset || '') + '</td>' +
+            '<td class="bench-class-' + esc(pitchClass) + '">' + esc(pitchClass) + '</td>' +
+            '<td class="bench-class-' + esc(fdClass) + '">' + esc(fdClass) + '</td>';
+
+          DETAIL_COLUMNS.forEach(function (col) {
+            html += metricCell(details[col.key]);
+          });
+
+          tr.innerHTML = html;
+          tbody.appendChild(tr);
+        });
+
+        var baselineNote = document.getElementById('bench-baseline-note');
+        if (baselineNote) {
+          baselineNote.textContent = hasBaseline
+            ? 'Comparing against latest blessed baseline. Green = within tolerance, red = outside tolerance.'
+            : 'No baseline available for this suite.';
+          baselineNote.style.color = hasBaseline ? 'var(--text-dim)' : 'var(--andro)';
+        }
+      })
+      .catch(function (err) {
+        console.error('Failed to load run results:', err);
+        var tbody = document.getElementById('bench-results-body');
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--error);text-align:center">' +
+            esc('Failed to load results: ' + err.message) + '</td></tr>';
+        }
+      });
+  }
+
+  // ── Performance ─────────────────────────────────────
+
+  function loadPerfHistory() {
+    fetchJSON('/api/benchmarks/perf/history?limit=50')
+      .then(function (data) {
+        var records = data.records || [];
+        var emptyEl = document.getElementById('bench-perf-empty');
+
+        if (!records.length) {
+          if (emptyEl) emptyEl.hidden = false;
+          return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+
+        BenchCharts.createPerfTimingChart(
+          document.getElementById('bench-perf-timing-chart'),
+          records
+        );
+        BenchCharts.createPerfMemoryChart(
+          document.getElementById('bench-perf-memory-chart'),
+          records
+        );
+      })
+      .catch(function (err) {
+        console.error('Failed to load perf history:', err);
+        showError('perf', 'Failed to load performance history.');
+      });
+  }
+
+  // ── Drill-down ──────────────────────────────────────
+
+  function loadTolerances() {
+    fetchJSON('/api/benchmarks/tolerances')
+      .then(function (data) {
+        _tolerances = data.tolerances || {};
+        populateMetricSelect();
+      })
+      .catch(function (err) {
+        console.error('Failed to load tolerances:', err);
+      });
+  }
+
+  function populateMetricSelect() {
+    var select = document.getElementById('bench-metric-select');
+    if (!select) return;
+    select.innerHTML = '';
+
+    var groups = {pitch: [], formants: [], voice_quality: [], other: []};
+    Object.keys(_tolerances).sort().forEach(function (key) {
+      if (key.startsWith('pitch.')) groups.pitch.push(key);
+      else if (key.startsWith('formants.')) groups.formants.push(key);
+      else if (key.startsWith('voice_quality.')) groups.voice_quality.push(key);
+      else groups.other.push(key);
+    });
+
+    var groupLabels = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
+    ['pitch', 'formants', 'voice_quality', 'other'].forEach(function (group) {
+      if (!groups[group].length) return;
+      var optgroup = document.createElement('optgroup');
+      optgroup.label = groupLabels[group];
+      groups[group].forEach(function (key) {
+        var opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = metricLabel(key);
+        optgroup.appendChild(opt);
+      });
+      select.appendChild(optgroup);
+    });
+  }
+
+  function initDrillDown() {
+    var metricSelect = document.getElementById('bench-metric-select');
+    var entrySelect = document.getElementById('bench-entry-select');
+
+    if (metricSelect) metricSelect.onchange = loadDrillDownData;
+    if (entrySelect) entrySelect.onchange = loadDrillDownData;
+
+    populateEntrySelect();
+  }
+
+  function populateEntrySelect() {
+    var select = document.getElementById('bench-entry-select');
+    if (!select) return;
+
+    if (_latestRunResults.length) {
+      select.innerHTML = '';
+
+      var byDataset = {};
+      _latestRunResults.forEach(function (row) {
+        var ds = row.dataset || 'other';
+        if (!byDataset[ds]) byDataset[ds] = [];
+        byDataset[ds].push(row);
+      });
+
+      Object.keys(byDataset).sort().forEach(function (ds) {
+        var optgroup = document.createElement('optgroup');
+        optgroup.label = ds.replace(/_/g, ' ');
+        byDataset[ds].forEach(function (row) {
+          var opt = document.createElement('option');
+          opt.value = row.entry_id;
+          opt.textContent = entryLabel(row.entry_id);
+          optgroup.appendChild(opt);
+        });
+        select.appendChild(optgroup);
+      });
+
+      loadDrillDownData();
+      return;
+    }
+
+    if (_historyRecords.length) {
+      var latest = _historyRecords[_historyRecords.length - 1];
+      if (latest.run_id) {
+        fetchJSON('/api/benchmarks/runs/' + latest.run_id + '/results')
+          .then(function (data) {
+            _latestRunResults = data.results || [];
+            populateEntrySelect();
+          })
+          .catch(function (err) {
+            console.error('Failed to load entries for drill-down:', err);
+          });
+      }
+    }
+  }
+
+  function loadDrillDownData() {
+    var metric = document.getElementById('bench-metric-select');
+    var entry = document.getElementById('bench-entry-select');
+    var emptyEl = document.getElementById('bench-drilldown-empty');
+
+    if (!metric || !metric.value || !entry || !entry.value) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    var recentRuns = _historyRecords.slice(-20);
+    var runIds = recentRuns
+      .filter(function (r) { return r.run_id; })
+      .map(function (r) { return r.run_id; })
+      .slice(-10);
+
+    if (!runIds.length) {
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    var url = '/api/benchmarks/compare?metric=' + encodeURIComponent(metric.value) +
+      '&run_ids=' + encodeURIComponent(runIds.join(',')) +
+      '&entry_id=' + encodeURIComponent(entry.value);
+
+    fetchJSON(url)
+      .then(function (data) {
+        if (!data.entries || !data.entries.length) {
+          if (emptyEl) emptyEl.hidden = false;
+          return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+
+        var title = document.getElementById('bench-drilldown-title');
+        if (title) title.textContent = metricLabel(metric.value) + ' — ' + entryLabel(entry.value);
+
+        var tol = _tolerances[metric.value] || null;
+        BenchCharts.createDrillDownChart(
+          document.getElementById('bench-drilldown-chart'),
+          data,
+          tol
+        );
+      })
+      .catch(function (err) {
+        console.error('Failed to load drill-down data:', err);
+        showError('drilldown', 'Failed to load metric data.');
+      });
+  }
+
+  // ── Helpers ─────────────────────────────────────────
+
+  function formatNum(val) {
+    if (val === null || val === undefined) return '—';
+    if (typeof val === 'number') return val.toFixed(1);
+    return esc(String(val));
+  }
+
+  function esc(str) {
+    var el = document.createElement('span');
+    el.textContent = str;
+    return el.innerHTML;
+  }
+
+  function showEmpty(section) {
+    var el = document.getElementById('bench-' + section + '-empty');
+    if (el) el.hidden = false;
+  }
+
+  function showError(section, message) {
+    var el = document.getElementById('bench-' + section + '-empty');
+    if (el) {
+      el.hidden = false;
+      el.innerHTML = '<p style="color:var(--error)">' + esc(message) + '</p>';
+    }
+  }
+
+  return { activate: activate };
+})();

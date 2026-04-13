@@ -531,10 +531,44 @@
     return m.toString().padStart(2, '0') + ':' + sec.toString().padStart(2, '0');
   }
 
+  // ── Top-level tab switching (Analyzer ↔ Benchmarks) ─
+
+  const TAB_STORAGE_KEY = 'vocal-analyzer.active-tab';
+  const analyzerView = document.getElementById('analyzer-view');
+  const benchmarkView = document.getElementById('benchmark-view');
+  const headerTabs = document.querySelectorAll('.header-tab');
+
+  function switchTab(tabName) {
+    const isAnalyzer = tabName !== 'benchmarks';
+    if (analyzerView) analyzerView.classList.toggle('hidden', !isAnalyzer);
+    if (benchmarkView) benchmarkView.classList.toggle('hidden', isAnalyzer);
+    headerTabs.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    safeStorageSet(TAB_STORAGE_KEY, tabName);
+    if (!isAnalyzer && typeof BenchmarkDashboard !== 'undefined') {
+      BenchmarkDashboard.activate();
+    }
+  }
+
+  headerTabs.forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  const storedTab = safeStorageGet(TAB_STORAGE_KEY);
+  if (storedTab === 'benchmarks') {
+    switchTab('benchmarks');
+  }
+
   // ── Keyboard shortcuts ──────────────────────────────
 
+  function isAnalyzerActive() {
+    return !analyzerView || !analyzerView.classList.contains('hidden');
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!isAnalyzerActive()) return;
 
     if (e.code === 'Space') {
       e.preventDefault();
