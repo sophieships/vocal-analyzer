@@ -493,21 +493,10 @@ var BenchmarkDashboard = (function () {
 
   // ── Helpers ─────────────────────────────────────────
 
-  function formatNum(val) {
-    if (val === null || val === undefined) return '—';
-    if (typeof val === 'number') return val.toFixed(1);
-    return esc(String(val));
-  }
-
   function esc(str) {
     var el = document.createElement('span');
     el.textContent = str;
     return el.innerHTML;
-  }
-
-  function showEmpty(section) {
-    var el = document.getElementById('bench-' + section + '-empty');
-    if (el) el.hidden = false;
   }
 
   function showError(section, message) {
