@@ -121,6 +121,62 @@ SAMPLE_COMPARISON = {
 }
 
 RUN_ID = "20260407T004256Z-cb5372d"
+RUN_ID_2 = "20260408T120000Z-aaa1111"
+
+SAMPLE_RESULTS_2 = [
+    {
+        "entry_id": "cmu-bdl-a0001",
+        "dataset": "cmu-arctic",
+        "bucket": "regression_baseline",
+        "speaker_id": "bdl",
+        "source_kind": "public",
+        "analysis_path": "<normalized>",
+        "analysis_modes": ["whole_recording"],
+        "metadata": {},
+        "result": {
+            "audio_info": {"duration_seconds": 3.5, "sample_rate": 44100},
+            "pitch": {"mean": 121.0, "median": 119.0, "min": 86.0, "max": 201.0,
+                      "std_dev": 15.5, "range": 115.0, "percentage_voiced": 0.73},
+            "formants": {"f1_median": 451.0, "f2_median": 1501.0, "f3_median": 2501.0,
+                         "f4_median": 3501.0, "formant_ceiling_hz": 5500.0,
+                         "formant_dispersion_hz": 1051.0, "vtl_cm": 16.3,
+                         "whole_recording": {}, "per_vowel": {"aggregate": {
+                             "f1_median": 441.0, "f2_median": 1481.0, "f3_median": 2491.0}}},
+            "harmonicity": {"mean_hnr_db": 12.6},
+            "intensity": {"mean_db": 65.1},
+            "timestamp": "2026-04-08T12:00:00Z",
+        },
+        "classifications": {"pitch": "masculine", "formant_dispersion": "masculine"},
+        "summary": "Pitch 121.0 Hz (masculine)",
+        "insight_count": 12,
+    },
+    {
+        "entry_id": "new-entry-only-in-run2",
+        "dataset": "cmu-arctic",
+        "bucket": "regression_baseline",
+        "speaker_id": "bdl",
+        "source_kind": "public",
+        "analysis_path": "<normalized>",
+        "analysis_modes": ["whole_recording"],
+        "metadata": {},
+        "result": {
+            "audio_info": {"duration_seconds": 2.0, "sample_rate": 44100},
+            "pitch": {"mean": 130.0, "median": 128.0, "min": 90.0, "max": 170.0,
+                      "std_dev": 10.0, "range": 80.0, "percentage_voiced": 0.8},
+            "formants": {"f1_median": 400.0, "f2_median": 1400.0, "f3_median": 2400.0,
+                         "f4_median": 3400.0, "formant_ceiling_hz": 5500.0,
+                         "formant_dispersion_hz": 1000.0, "vtl_cm": 17.0,
+                         "whole_recording": {}, "per_vowel": {"aggregate": {
+                             "f1_median": 400.0, "f2_median": 1400.0, "f3_median": 2400.0}}},
+            "harmonicity": {"mean_hnr_db": 11.0},
+            "intensity": {"mean_db": 60.0},
+            "timestamp": "2026-04-08T12:00:00Z",
+        },
+        "classifications": {"pitch": "masculine", "formant_dispersion": "masculine"},
+        "summary": "Pitch 130.0 Hz (masculine)",
+        "insight_count": 10,
+    },
+]
 
 
 @pytest.fixture()
@@ -153,6 +209,15 @@ def benchmark_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (run / "results.json").write_text(json.dumps(SAMPLE_RESULTS))
     (run / "failures.json").write_text(json.dumps([]))
     (run / "comparison.json").write_text(json.dumps(SAMPLE_COMPARISON))
+
+    run2 = runs_dir / RUN_ID_2
+    run2.mkdir()
+    (run2 / "metadata.json").write_text(json.dumps({
+        **SAMPLE_METADATA,
+        "timestamp": "2026-04-08T12:00:00+00:00",
+        "git": {"sha": "aaa", "short_sha": "aaa1111", "branch": "main", "dirty": False},
+    }))
+    (run2 / "results.json").write_text(json.dumps(SAMPLE_RESULTS_2))
 
     monkeypatch.setattr("benchmarks.history.HISTORY_FILE", history_file)
     monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", perf_history_file)
@@ -353,6 +418,56 @@ class TestCompareEndpoint:
             "/api/benchmarks/compare?metric=pitch.median&run_ids=bad-id"
         )
         assert resp.status_code == 422
+
+    def test_compare_two_runs(self, client: TestClient) -> None:
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID},{RUN_ID_2}"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["runs"]) == 2
+        entries_by_id = {e["entry_id"]: e for e in data["entries"]}
+        shared = entries_by_id["cmu-bdl-a0001"]
+        assert shared["values"] == [118.2, 119.0]
+        new_entry = entries_by_id["new-entry-only-in-run2"]
+        assert new_entry["values"] == [None, 128.0]
+
+    def test_compare_with_entry_filter(self, client: TestClient) -> None:
+        resp = client.get(
+            f"/api/benchmarks/compare?metric=pitch.median"
+            f"&run_ids={RUN_ID},{RUN_ID_2}&entry_id=cmu-bdl-a0001"
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["entries"]) == 1
+        assert data["entries"][0]["entry_id"] == "cmu-bdl-a0001"
+
+    def test_compare_run_not_found(self, client: TestClient) -> None:
+        resp = client.get(
+            "/api/benchmarks/compare?metric=pitch.median"
+            "&run_ids=20260101T000000Z-0000000"
+        )
+        assert resp.status_code == 404
+
+
+class TestCorruptArtifacts:
+    def test_corrupt_json_returns_gracefully(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "results.json").write_text("{invalid json")
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        assert resp.status_code == 404
+
+    def test_run_detail_with_missing_results(
+        self, benchmark_tree: Path, client: TestClient
+    ) -> None:
+        run_dir = benchmark_tree / "runs" / RUN_ID
+        (run_dir / "results.json").unlink()
+        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["result_count"] == 0
 
 
 class TestPerfRunDetailEndpoint:

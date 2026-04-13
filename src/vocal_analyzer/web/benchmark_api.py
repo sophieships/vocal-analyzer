@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Mapping
 from math import isfinite
@@ -17,6 +18,8 @@ import benchmarks.perf.history as perf_history
 from benchmarks.paths import RUNS_DIR
 from benchmarks.perf.paths import PERF_RUNS_DIR
 from benchmarks.tolerances import METRIC_TOLERANCES
+
+logger = logging.getLogger(__name__)
 
 benchmark_router = APIRouter()
 
@@ -36,8 +39,10 @@ def _normalize_suite(suite: str) -> str:
     return suite.replace("_", "-")
 
 
-def _read_run_json(run_id: str, filename: str, *, base: Path = RUNS_DIR) -> Any:
+def _read_run_json(run_id: str, filename: str, *, base: Path | None = None) -> Any:
     """Read a JSON file from a run directory with path-traversal guard."""
+    if base is None:
+        base = RUNS_DIR
     if not _RUN_ID_RE.match(run_id):
         return None
     target = (base / run_id / filename).resolve()
@@ -45,7 +50,11 @@ def _read_run_json(run_id: str, filename: str, *, base: Path = RUNS_DIR) -> Any:
         return None
     if not target.exists():
         return None
-    return json.loads(target.read_text())
+    try:
+        return json.loads(target.read_text())
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        logger.exception("Failed to read %s for run %s", filename, run_id)
+        return None
 
 
 def _get_metric_value(result: dict[str, Any], path: str) -> float | None:
@@ -75,7 +84,11 @@ def get_history(
     limit: int = Query(100, ge=1, le=500),
 ) -> JSONResponse:
     """Return regression benchmark history from history.jsonl."""
-    records = bench_history.read_history()
+    try:
+        records = bench_history.read_history()
+    except Exception:
+        logger.exception("Failed to read benchmark history")
+        return JSONResponse({"error": "Failed to read benchmark history"}, status_code=500)
 
     normalized: list[dict[str, Any]] = []
     for row in records:
@@ -100,7 +113,11 @@ def get_perf_history(
     limit: int = Query(50, ge=1, le=200),
 ) -> JSONResponse:
     """Return performance benchmark history from perf/history.jsonl."""
-    records = perf_history.read_history()
+    try:
+        records = perf_history.read_history()
+    except Exception:
+        logger.exception("Failed to read performance history")
+        return JSONResponse({"error": "Failed to read performance history"}, status_code=500)
 
     normalized: list[dict[str, Any]] = []
     for row in records:
