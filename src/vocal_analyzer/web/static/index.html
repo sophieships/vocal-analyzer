@@ -206,7 +206,8 @@
       <!-- History sub-tab -->
       <div class="bench-panel" id="bench-panel-history">
         <div class="card bench-chart-card">
-          <h3>Pass / Warn / Fail Over Time</h3>
+          <h3>Regression Test Results Over Time</h3>
+          <p class="bench-description">Each bar shows how many audio files passed, warned, or failed their metric tolerance checks for a benchmark run. Click a bar to see the full results.</p>
           <div class="bench-chart-wrap">
             <canvas id="bench-history-chart"></canvas>
           </div>
@@ -219,13 +220,13 @@
             <table class="bench-table" id="bench-results-table">
               <thead>
                 <tr>
-                  <th>Entry</th>
-                  <th>Dataset</th>
-                  <th>Pitch</th>
-                  <th>Formant Disp.</th>
-                  <th>Pitch (Hz)</th>
-                  <th>F1 (Hz)</th>
-                  <th>FD (Hz)</th>
+                  <th>Audio File</th>
+                  <th>Corpus</th>
+                  <th>Pitch Class</th>
+                  <th>Formant Class</th>
+                  <th>Pitch Median (Hz)</th>
+                  <th>F1 Median (Hz)</th>
+                  <th>Formant Disp. (Hz)</th>
                 </tr>
               </thead>
               <tbody id="bench-results-body"></tbody>
@@ -240,13 +241,15 @@
       <!-- Performance sub-tab -->
       <div class="bench-panel hidden" id="bench-panel-performance">
         <div class="card bench-chart-card">
-          <h3>Analysis Timing</h3>
+          <h3>Analysis Speed Over Time</h3>
+          <p class="bench-description">How long it takes to analyze the benchmark audio corpus. "Both modes" runs whole-recording and per-vowel analysis; "Whole only" runs whole-recording alone.</p>
           <div class="bench-chart-wrap">
             <canvas id="bench-perf-timing-chart"></canvas>
           </div>
         </div>
         <div class="card bench-chart-card">
-          <h3>Peak Memory (RSS)</h3>
+          <h3>Peak Memory Usage</h3>
+          <p class="bench-description">Maximum resident memory (RSS) during analysis.</p>
           <div class="bench-chart-wrap bench-chart-wrap-sm">
             <canvas id="bench-perf-memory-chart"></canvas>
           </div>
@@ -258,13 +261,14 @@
 
       <!-- Drill-down sub-tab -->
       <div class="bench-panel hidden" id="bench-panel-drilldown">
+        <p class="bench-description">Track how a specific metric changes across benchmark runs for a single audio file. Useful for detecting regressions or verifying fixes.</p>
         <div class="bench-drilldown-controls">
           <label class="bench-filter">
             <span>Metric</span>
             <select id="bench-metric-select"></select>
           </label>
           <label class="bench-filter">
-            <span>Entry</span>
+            <span>Audio file</span>
             <select id="bench-entry-select"></select>
           </label>
         </div>
@@ -275,7 +279,7 @@
           </div>
         </div>
         <div class="bench-empty" id="bench-drilldown-empty" hidden>
-          <p>Select a metric and entry to view trends across runs.</p>
+          <p>Select a metric and audio file above to view trends across runs.</p>
         </div>
       </div>
     </div>

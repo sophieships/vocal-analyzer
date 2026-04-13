@@ -898,6 +898,23 @@ body {
 
 .bench-panel { /* active sub-tab panel */ }
 
+.bench-description {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin: 0.25rem 0 0.75rem;
+  line-height: 1.5;
+}
+
+.bench-meta-item {
+  display: inline-block;
+  margin-right: 1.25rem;
+}
+
+.bench-meta-item strong {
+  color: var(--text-dim);
+  font-weight: 400;
+}
+
 .bench-chart-card { margin-bottom: 1rem; }
 
 .bench-chart-wrap {

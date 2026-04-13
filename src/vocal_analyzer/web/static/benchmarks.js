@@ -13,6 +13,34 @@ var BenchmarkDashboard = (function () {
   var _tolerances = {};
   var _latestRunResults = [];
 
+  var METRIC_LABELS = {
+    'pitch.mean': 'Pitch Mean (Hz)',
+    'pitch.median': 'Pitch Median (Hz)',
+    'pitch.min': 'Pitch Min (Hz)',
+    'pitch.max': 'Pitch Max (Hz)',
+    'pitch.std_dev': 'Pitch Std Dev (Hz)',
+    'pitch.std_dev_semitones': 'Pitch Std Dev (semitones)',
+    'pitch.range': 'Pitch Range (Hz)',
+    'pitch.percentage_voiced': 'Voiced %',
+    'formants.f1_median': 'F1 Median (Hz)',
+    'formants.f2_median': 'F2 Median (Hz)',
+    'formants.f3_median': 'F3 Median (Hz)',
+    'formants.f4_median': 'F4 Median (Hz)',
+    'formants.formant_ceiling_hz': 'Formant Ceiling (Hz)',
+    'formants.formant_dispersion_hz': 'Formant Dispersion (Hz)',
+    'formants.vtl_cm': 'Vocal Tract Length (cm)',
+    'formants.per_vowel.aggregate.f1_median': 'Per-Vowel F1 Median (Hz)',
+    'formants.per_vowel.aggregate.f2_median': 'Per-Vowel F2 Median (Hz)',
+    'formants.per_vowel.aggregate.f3_median': 'Per-Vowel F3 Median (Hz)',
+    'harmonicity.mean_hnr_db': 'HNR Mean (dB)',
+    'intensity.mean_db': 'Intensity Mean (dB)',
+    'voice_quality.raw_h1_h2_db': 'H1-H2 Raw (dB)',
+    'voice_quality.corrected_h1_h2_db': 'H1-H2 Corrected (dB)',
+    'voice_quality.h1_a3_db': 'H1-A3 (dB)',
+    'voice_quality.residual_h1_db': 'Residual H1 (dB)',
+    'voice_quality.cpps_db': 'CPPS (dB)',
+  };
+
   // DOM refs
   var _suiteFilter = document.getElementById('bench-suite-filter');
   var _benchTabs = document.querySelectorAll('.bench-tab');
@@ -65,6 +93,31 @@ var BenchmarkDashboard = (function () {
     });
   }
 
+  // ── Human-readable helpers ──────────────────────────
+
+  function metricLabel(key) {
+    return METRIC_LABELS[key] || key;
+  }
+
+  function entryLabel(entryId) {
+    if (!entryId) return '';
+    return entryId
+      .replace(/^control-/, 'Control: ')
+      .replace(/-/g, ' ');
+  }
+
+  function formatTimestamp(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    if (isNaN(d)) return ts.substring(0, 19);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function shortBranch(branch) {
+    if (!branch) return '';
+    return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
+  }
+
   // ── History ─────────────────────────────────────────
 
   function loadHistory() {
@@ -115,21 +168,22 @@ var BenchmarkDashboard = (function () {
         detailPanel.hidden = false;
 
         var title = document.getElementById('bench-run-title');
-        if (title) title.textContent = 'Run: ' + runId;
+        if (title) {
+          var git = (data.metadata || {}).git || {};
+          var ts = formatTimestamp((data.metadata || {}).timestamp);
+          title.textContent = shortBranch(git.branch) + ' @ ' + (git.short_sha || '') +
+            (git.dirty ? ' (uncommitted changes)' : '') + ' — ' + ts;
+        }
 
         var metaEl = document.getElementById('bench-run-meta');
         if (metaEl && data.metadata) {
-          var git = data.metadata.git || {};
           var env = data.metadata.environment || {};
           metaEl.innerHTML =
             '<div class="bench-run-meta">' +
-            '<span>' + esc(git.branch || '') + '@' + esc(git.short_sha || '') +
-            (git.dirty ? ' <em>(dirty)</em>' : '') + '</span>' +
-            '<span>Suite: ' + esc(data.metadata.suite || '') + '</span>' +
-            '<span>' + esc((data.metadata.timestamp || '').substring(0, 19)) + '</span>' +
-            '<span>' + esc(env.machine || '') + '</span>' +
-            '<span>Results: ' + (data.result_count || 0) + '</span>' +
-            '<span>Failures: ' + (data.failure_count || 0) + '</span>' +
+            '<span class="bench-meta-item"><strong>Suite:</strong> ' + esc(data.metadata.suite || '') + '</span>' +
+            '<span class="bench-meta-item"><strong>Machine:</strong> ' + esc(env.machine || '') + '</span>' +
+            '<span class="bench-meta-item"><strong>Files analyzed:</strong> ' + (data.result_count || 0) + '</span>' +
+            (data.failure_count ? '<span class="bench-meta-item" style="color:var(--error)"><strong>Failures:</strong> ' + data.failure_count + '</span>' : '') +
             '</div>';
         }
 
@@ -137,13 +191,13 @@ var BenchmarkDashboard = (function () {
         if (compEl) {
           if (data.comparison && data.comparison.passed !== undefined) {
             var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
-            var label = data.comparison.passed ? 'PASSED' : 'FAILED';
+            var label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
             var warns = (data.comparison.warnings || []).length;
             compEl.innerHTML =
               '<span class="bench-badge ' + badge + '">' + label + '</span>' +
               (warns ? ' <span class="bench-badge bench-badge-warn">' + warns + ' warning' + (warns > 1 ? 's' : '') + '</span>' : '');
           } else {
-            compEl.innerHTML = '<span style="color:var(--text-dim);font-size:0.8rem;">Baseline comparison not run</span>';
+            compEl.innerHTML = '<span style="color:var(--text-dim);font-size:0.8rem;">Baseline comparison not yet run for this benchmark</span>';
           }
         }
 
@@ -172,7 +226,7 @@ var BenchmarkDashboard = (function () {
           var metrics = row.metrics || {};
 
           tr.innerHTML =
-            '<td>' + esc(row.entry_id || '') + '</td>' +
+            '<td>' + esc(entryLabel(row.entry_id)) + '</td>' +
             '<td>' + esc(row.dataset || '') + '</td>' +
             '<td class="bench-class-' + esc(pitchClass) + '">' + esc(pitchClass) + '</td>' +
             '<td class="bench-class-' + esc(fdClass) + '">' + esc(fdClass) + '</td>' +
@@ -239,11 +293,27 @@ var BenchmarkDashboard = (function () {
     var select = document.getElementById('bench-metric-select');
     if (!select) return;
     select.innerHTML = '';
+
+    var groups = {pitch: [], formants: [], voice_quality: [], other: []};
     Object.keys(_tolerances).sort().forEach(function (key) {
-      var opt = document.createElement('option');
-      opt.value = key;
-      opt.textContent = key;
-      select.appendChild(opt);
+      if (key.startsWith('pitch.')) groups.pitch.push(key);
+      else if (key.startsWith('formants.')) groups.formants.push(key);
+      else if (key.startsWith('voice_quality.')) groups.voice_quality.push(key);
+      else groups.other.push(key);
+    });
+
+    var groupLabels = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
+    ['pitch', 'formants', 'voice_quality', 'other'].forEach(function (group) {
+      if (!groups[group].length) return;
+      var optgroup = document.createElement('optgroup');
+      optgroup.label = groupLabels[group];
+      groups[group].forEach(function (key) {
+        var opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = metricLabel(key);
+        optgroup.appendChild(opt);
+      });
+      select.appendChild(optgroup);
     });
   }
 
@@ -263,12 +333,26 @@ var BenchmarkDashboard = (function () {
 
     if (_latestRunResults.length) {
       select.innerHTML = '';
+
+      var byDataset = {};
       _latestRunResults.forEach(function (row) {
-        var opt = document.createElement('option');
-        opt.value = row.entry_id;
-        opt.textContent = row.entry_id;
-        select.appendChild(opt);
+        var ds = row.dataset || 'other';
+        if (!byDataset[ds]) byDataset[ds] = [];
+        byDataset[ds].push(row);
       });
+
+      Object.keys(byDataset).sort().forEach(function (ds) {
+        var optgroup = document.createElement('optgroup');
+        optgroup.label = ds.replace(/_/g, ' ');
+        byDataset[ds].forEach(function (row) {
+          var opt = document.createElement('option');
+          opt.value = row.entry_id;
+          opt.textContent = entryLabel(row.entry_id);
+          optgroup.appendChild(opt);
+        });
+        select.appendChild(optgroup);
+      });
+
       loadDrillDownData();
       return;
     }
@@ -322,7 +406,7 @@ var BenchmarkDashboard = (function () {
         if (emptyEl) emptyEl.hidden = true;
 
         var title = document.getElementById('bench-drilldown-title');
-        if (title) title.textContent = metric.value + ' — ' + entry.value;
+        if (title) title.textContent = metricLabel(metric.value) + ' — ' + entryLabel(entry.value);
 
         var tol = _tolerances[metric.value] || null;
         BenchCharts.createDrillDownChart(
