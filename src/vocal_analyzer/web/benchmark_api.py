@@ -84,7 +84,7 @@ def get_history(
     suite: str | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
 ) -> JSONResponse:
-    """Return regression benchmark history from history.jsonl."""
+    """Return regression benchmark history."""
     try:
         records = bench_history.read_history()
     except (OSError, ValueError):
@@ -113,7 +113,7 @@ def get_history(
 def get_perf_history(
     limit: int = Query(50, ge=1, le=200),
 ) -> JSONResponse:
-    """Return performance benchmark history from perf/history.jsonl."""
+    """Return performance benchmark history."""
     try:
         records = perf_history.read_history()
     except (OSError, ValueError):
