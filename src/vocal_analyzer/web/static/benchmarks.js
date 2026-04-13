@@ -356,6 +356,7 @@ var BenchmarkDashboard = (function () {
       })
       .catch(function (err) {
         console.error('Failed to load tolerances:', err);
+        showError('drilldown', 'Failed to load metric definitions.');
       });
   }
 
@@ -437,6 +438,7 @@ var BenchmarkDashboard = (function () {
           })
           .catch(function (err) {
             console.error('Failed to load entries for drill-down:', err);
+            showError('drilldown', 'Failed to load audio entries.');
           });
       }
     }
