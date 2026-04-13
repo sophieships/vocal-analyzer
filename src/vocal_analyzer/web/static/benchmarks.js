@@ -222,13 +222,13 @@ var BenchmarkDashboard = (function () {
   }
 
   function initDrillDown() {
-    populateEntrySelect();
-
     var metricSelect = document.getElementById('bench-metric-select');
     var entrySelect = document.getElementById('bench-entry-select');
 
     if (metricSelect) metricSelect.onchange = loadDrillDownData;
     if (entrySelect) entrySelect.onchange = loadDrillDownData;
+
+    populateEntrySelect();
   }
 
   function populateEntrySelect() {
@@ -243,6 +243,7 @@ var BenchmarkDashboard = (function () {
         opt.textContent = row.entry_id;
         select.appendChild(opt);
       });
+      loadDrillDownData();
       return;
     }
 
@@ -272,7 +273,8 @@ var BenchmarkDashboard = (function () {
     var recentRuns = _historyRecords.slice(-20);
     var runIds = recentRuns
       .filter(function (r) { return r.run_id; })
-      .map(function (r) { return r.run_id; });
+      .map(function (r) { return r.run_id; })
+      .slice(-10);
 
     if (!runIds.length) {
       if (emptyEl) emptyEl.hidden = false;
