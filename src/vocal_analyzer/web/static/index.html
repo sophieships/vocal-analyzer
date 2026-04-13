@@ -212,10 +212,30 @@
             <canvas id="bench-history-chart"></canvas>
           </div>
         </div>
+        <div class="card" id="bench-recent-runs">
+          <h3>Recent Runs</h3>
+          <p class="bench-description">Click a run to see its full results and baseline comparison.</p>
+          <div class="bench-table-wrap">
+            <table class="bench-table" id="bench-runs-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Branch</th>
+                  <th>Suite</th>
+                  <th>Pass</th>
+                  <th>Warn</th>
+                  <th>Fail</th>
+                </tr>
+              </thead>
+              <tbody id="bench-runs-body"></tbody>
+            </table>
+          </div>
+        </div>
         <div class="card" id="bench-run-detail" hidden>
           <h3 id="bench-run-title">Run Detail</h3>
           <div id="bench-run-meta"></div>
           <div id="bench-run-comparison"></div>
+          <p class="bench-description" id="bench-baseline-note"></p>
           <div class="bench-table-wrap">
             <table class="bench-table" id="bench-results-table">
               <thead>
@@ -225,8 +245,9 @@
                   <th>Pitch Class</th>
                   <th>Formant Class</th>
                   <th>Pitch Median (Hz)</th>
-                  <th>F1 Median (Hz)</th>
+                  <th>F1 (Hz)</th>
                   <th>Formant Disp. (Hz)</th>
+                  <th>HNR (dB)</th>
                 </tr>
               </thead>
               <tbody id="bench-results-body"></tbody>

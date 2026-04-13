@@ -155,6 +155,35 @@ var BenchmarkDashboard = (function () {
     BenchCharts.createHistoryChart(canvas, _historyRecords, function (record) {
       if (record.run_id) loadRunDetail(record.run_id);
     });
+
+    renderRecentRunsTable();
+  }
+
+  function renderRecentRunsTable() {
+    var tbody = document.getElementById('bench-runs-body');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    var recent = _historyRecords.slice(-20).reverse();
+    recent.forEach(function (r) {
+      if (!r.run_id) return;
+      var tr = document.createElement('tr');
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', function () { loadRunDetail(r.run_id); });
+
+      var warnClass = r.warn_count > 0 ? ' class="bench-class-andro"' : '';
+      var failClass = r.fail_count > 0 ? ' class="bench-metric-fail"' : '';
+
+      tr.innerHTML =
+        '<td>' + esc(formatTimestamp(r.timestamp)) + '</td>' +
+        '<td>' + esc(shortBranch(r.branch) + ' @ ' + (r.short_sha || '')) + '</td>' +
+        '<td>' + esc(r.suite || '') + '</td>' +
+        '<td style="color:var(--success)">' + (r.pass_count || 0) + '</td>' +
+        '<td' + warnClass + '>' + (r.warn_count || 0) + '</td>' +
+        '<td' + failClass + '>' + (r.fail_count || 0) + '</td>';
+
+      tbody.appendChild(tr);
+    });
   }
 
   // ── Run detail ──────────────────────────────────────
@@ -211,37 +240,78 @@ var BenchmarkDashboard = (function () {
       });
   }
 
+  var DETAIL_COLUMNS = [
+    { key: 'pitch.median', label: 'Pitch Median (Hz)' },
+    { key: 'formants.f1_median', label: 'F1 (Hz)' },
+    { key: 'formants.formant_dispersion_hz', label: 'Formant Disp. (Hz)' },
+    { key: 'harmonicity.mean_hnr_db', label: 'HNR (dB)' },
+  ];
+
+  function metricCell(detail) {
+    if (!detail || detail.value === null || detail.value === undefined) return '<td>—</td>';
+    var val = detail.value.toFixed(1);
+    if (detail.status === 'pass') {
+      var exp = detail.expected !== null ? detail.expected.toFixed(1) : '?';
+      return '<td><span class="bench-metric-pass">' + val + '</span>' +
+        '<span class="bench-metric-expected">expected ' + exp + ' (&plusmn;' + detail.allowed.toFixed(1) + ')</span></td>';
+    }
+    if (detail.status === 'fail') {
+      var exp2 = detail.expected !== null ? detail.expected.toFixed(1) : '?';
+      return '<td><span class="bench-metric-fail">' + val + '</span>' +
+        '<span class="bench-metric-expected">expected ' + exp2 + ' (&plusmn;' + detail.allowed.toFixed(1) + '), off by ' + detail.delta.toFixed(1) + '</span></td>';
+    }
+    return '<td>' + val + '</td>';
+  }
+
   function loadRunResults(runId) {
     fetchJSON('/api/benchmarks/runs/' + runId + '/results')
       .then(function (data) {
         _latestRunResults = data.results || [];
+        var hasBaseline = data.has_baseline;
+        var thead = document.querySelector('#bench-results-table thead tr');
         var tbody = document.getElementById('bench-results-body');
         if (!tbody) return;
+
+        if (thead) {
+          var cols = '<th>Audio File</th><th>Corpus</th><th>Pitch Class</th><th>Formant Class</th>';
+          DETAIL_COLUMNS.forEach(function (col) { cols += '<th>' + esc(col.label) + '</th>'; });
+          thead.innerHTML = cols;
+        }
 
         tbody.innerHTML = '';
         _latestRunResults.forEach(function (row) {
           var tr = document.createElement('tr');
           var pitchClass = (row.classifications || {}).pitch || '';
           var fdClass = (row.classifications || {}).formant_dispersion || '';
-          var metrics = row.metrics || {};
+          var details = row.metric_details || {};
 
-          tr.innerHTML =
+          var html =
             '<td>' + esc(entryLabel(row.entry_id)) + '</td>' +
             '<td>' + esc(row.dataset || '') + '</td>' +
             '<td class="bench-class-' + esc(pitchClass) + '">' + esc(pitchClass) + '</td>' +
-            '<td class="bench-class-' + esc(fdClass) + '">' + esc(fdClass) + '</td>' +
-            '<td>' + formatNum(metrics['pitch.median']) + '</td>' +
-            '<td>' + formatNum(metrics['formants.f1_median']) + '</td>' +
-            '<td>' + formatNum(metrics['formants.formant_dispersion_hz']) + '</td>';
+            '<td class="bench-class-' + esc(fdClass) + '">' + esc(fdClass) + '</td>';
 
+          DETAIL_COLUMNS.forEach(function (col) {
+            html += metricCell(details[col.key]);
+          });
+
+          tr.innerHTML = html;
           tbody.appendChild(tr);
         });
+
+        var baselineNote = document.getElementById('bench-baseline-note');
+        if (baselineNote) {
+          baselineNote.textContent = hasBaseline
+            ? 'Comparing against latest blessed baseline. Green = within tolerance, red = outside tolerance.'
+            : 'No baseline available for this suite.';
+          baselineNote.style.color = hasBaseline ? 'var(--text-dim)' : 'var(--andro)';
+        }
       })
       .catch(function (err) {
         console.error('Failed to load run results:', err);
         var tbody = document.getElementById('bench-results-body');
         if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="7" style="color:var(--error);text-align:center">' +
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--error);text-align:center">' +
             esc('Failed to load results: ' + err.message) + '</td></tr>';
         }
       });

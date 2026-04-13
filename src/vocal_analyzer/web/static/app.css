@@ -973,6 +973,8 @@ body {
 }
 
 .bench-table tbody tr:hover { background: var(--card-alt); }
+.bench-table tbody tr[style*="cursor"] { transition: background 0.15s; }
+.bench-table tbody tr[style*="cursor"]:hover { background: rgba(230, 192, 74, 0.08); }
 
 .bench-run-meta {
   display: flex;
@@ -998,6 +1000,22 @@ body {
 .bench-class-masc { color: var(--masc); }
 .bench-class-andro, .bench-class-androgynous, .bench-class-neutral { color: var(--andro); }
 .bench-class-fem, .bench-class-feminine { color: var(--fem); }
+
+.bench-metric-pass {
+  color: var(--success);
+}
+
+.bench-metric-fail {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.bench-metric-expected {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  margin-top: 0.1rem;
+}
 
 /* Drill-down controls */
 

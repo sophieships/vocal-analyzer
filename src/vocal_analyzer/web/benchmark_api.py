@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 import benchmarks.history as bench_history
 import benchmarks.perf.history as perf_history
-from benchmarks.paths import RUNS_DIR
+from benchmarks.paths import PUBLIC_BASELINES_DIR, RUNS_DIR
 from benchmarks.perf.paths import PERF_RUNS_DIR
 from benchmarks.tolerances import METRIC_TOLERANCES
 
@@ -165,6 +165,67 @@ def get_run_detail(run_id: str) -> JSONResponse:
     })
 
 
+def _find_latest_baseline(suite: str) -> dict[str, dict[str, Any]] | None:
+    """Load the latest baseline for a suite, keyed by entry_id."""
+    if not PUBLIC_BASELINES_DIR.exists():
+        return None
+    suite_norm = _normalize_suite(suite)
+    def _baseline_version(d: Path) -> int:
+        suffix = d.name[len(suite_norm) + 2:]  # strip "{suite}-v"
+        try:
+            return int(suffix)
+        except ValueError:
+            return -1
+
+    candidates = sorted(
+        (d for d in PUBLIC_BASELINES_DIR.iterdir()
+         if d.is_dir() and d.name.startswith(suite_norm + "-v")),
+        key=_baseline_version,
+    )
+    if not candidates:
+        return None
+    results_path = candidates[-1] / "results.json"
+    if not results_path.exists():
+        return None
+    try:
+        data = json.loads(results_path.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+    if not isinstance(data, list):
+        return None
+    return {row["entry_id"]: row for row in data if "entry_id" in row}
+
+
+def _compute_metric_status(
+    actual: float | None,
+    expected: float | None,
+    metric_key: str,
+) -> dict[str, Any]:
+    """Compare actual vs expected using tolerances. Returns status info."""
+    if actual is None or expected is None:
+        return {"status": "unknown", "expected": expected, "delta": None, "allowed": None}
+    tol = METRIC_TOLERANCES.get(metric_key)
+    if tol is None:
+        return {"status": "unknown", "expected": expected, "delta": None, "allowed": None}
+    delta = abs(actual - expected)
+    allowed = tol.allowed_delta(expected)
+    status = "pass" if delta <= allowed else "fail"
+    return {
+        "status": status,
+        "expected": expected,
+        "delta": round(delta, 2),
+        "allowed": round(allowed, 2),
+    }
+
+
+_KEY_METRICS = [
+    "pitch.median", "pitch.mean", "pitch.std_dev",
+    "formants.f1_median", "formants.f2_median",
+    "formants.formant_dispersion_hz", "formants.vtl_cm",
+    "harmonicity.mean_hnr_db", "voice_quality.cpps_db",
+]
+
+
 @benchmark_router.get("/runs/{run_id}/results")
 def get_run_results(
     run_id: str,
@@ -183,18 +244,40 @@ def get_run_results(
     if not isinstance(results, list):
         return JSONResponse({"error": "Malformed results"}, status_code=500)
 
+    metadata = _read_run_json(run_id, "metadata.json")
+    suite = ""
+    if isinstance(metadata, dict):
+        suite = str(metadata.get("suite", ""))
+    baseline_index = _find_latest_baseline(suite) if suite else None
+
     rows = []
     for row in results:
-        if entry_id and row.get("entry_id") != entry_id:
+        eid = row.get("entry_id", "")
+        if entry_id and eid != entry_id:
             continue
+        metrics = _flatten_metrics(row.get("result", {}))
+
+        metric_details: dict[str, Any] = {}
+        baseline_row = baseline_index.get(eid) if baseline_index else None
+        for key in _KEY_METRICS:
+            actual = metrics.get(key)
+            expected = None
+            if baseline_row:
+                expected = _get_metric_value(baseline_row.get("result", {}), key)
+            metric_details[key] = {
+                "value": actual,
+                **_compute_metric_status(actual, expected, key),
+            }
+
         rows.append({
-            "entry_id": row.get("entry_id"),
+            "entry_id": eid,
             "dataset": row.get("dataset"),
             "bucket": row.get("bucket"),
             "speaker_id": row.get("speaker_id"),
             "classifications": row.get("classifications", {}),
             "summary": row.get("summary", ""),
-            "metrics": _flatten_metrics(row.get("result", {})),
+            "metrics": metrics,
+            "metric_details": metric_details,
         })
 
     failures_raw = _read_run_json(run_id, "failures.json")
@@ -204,6 +287,7 @@ def get_run_results(
         "run_id": run_id,
         "results": rows,
         "failures": failures,
+        "has_baseline": baseline_index is not None,
     })
 
 
