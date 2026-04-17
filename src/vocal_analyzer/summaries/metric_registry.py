@@ -92,7 +92,17 @@ _TOOLTIPS: dict[str, str] = {
         "speech."
     ),
     "pitch_range": (
-        "Lowest and highest voiced F0 detected in the recording."
+        "Lowest and highest voiced F0 detected in the recording. Sensitive "
+        "to occasional creak or falsetto frames; the F0 distribution tile "
+        "gives a more stable view."
+    ),
+    "f0_distribution": (
+        "5th percentile, median, and 95th percentile voiced F0, plus the "
+        "interquartile range. More stable than raw min/max."
+    ),
+    "pitch_dynamism_quotient": (
+        "Pitch Dynamism Quotient (SD / mean). A scale-invariant measure "
+        "of pitch variability shown as a descriptive cue."
     ),
     "percentage_voiced": (
         "Fraction of the recording that contained voiced speech. Long pauses "
@@ -234,17 +244,65 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
             )
         )
 
+    # F0 distribution summary (p5 / median / p95 + IQR). Added ahead of
+    # pitch_range so the more stable distribution view is the primary
+    # spread cue when it's available; raw pitch_range is kept as a
+    # secondary detail and moved to DETAIL when the percentile fields
+    # are present.
+    has_percentile_stats = (
+        result.pitch.p5_hz is not None and result.pitch.p95_hz is not None
+    )
+    if has_percentile_stats:
+        iqr_part = (
+            f" (IQR {result.pitch.iqr_hz:.0f} Hz)"
+            if result.pitch.iqr_hz is not None
+            else ""
+        )
+        displays.append(
+            MetricDisplay(
+                key="f0_distribution",
+                label="F0 Distribution",
+                category=MetricCategory.SECONDARY,
+                value=result.pitch.median,
+                unit="Hz",
+                formatted_value=(
+                    f"{result.pitch.p5_hz:.0f} / "
+                    f"{result.pitch.median:.0f} / "
+                    f"{result.pitch.p95_hz:.0f} Hz"
+                    f"{iqr_part}"
+                ),
+                tooltip=_TOOLTIPS["f0_distribution"],
+            )
+        )
+
     displays.append(
         MetricDisplay(
             key="pitch_range",
             label="Pitch Range",
-            category=MetricCategory.SECONDARY,
+            category=(
+                MetricCategory.DETAIL
+                if has_percentile_stats
+                else MetricCategory.SECONDARY
+            ),
             value=result.pitch.range,
             unit="Hz",
             formatted_value=f"{result.pitch.min:.0f}-{result.pitch.max:.0f} Hz",
             tooltip=_TOOLTIPS["pitch_range"],
         )
     )
+
+    if result.pitch.pitch_dynamism_quotient is not None:
+        displays.append(
+            MetricDisplay(
+                key="pitch_dynamism_quotient",
+                label="Pitch Dynamism Quotient",
+                category=MetricCategory.SECONDARY,
+                value=result.pitch.pitch_dynamism_quotient,
+                unit="",
+                formatted_value=f"{result.pitch.pitch_dynamism_quotient:.3f}",
+                tooltip=_TOOLTIPS["pitch_dynamism_quotient"],
+            )
+        )
 
     displays.append(
         MetricDisplay(

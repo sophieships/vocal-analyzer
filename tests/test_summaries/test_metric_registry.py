@@ -36,6 +36,7 @@ def _make_result(
     include_whole: bool = True,
     include_dispersion: bool = True,
     include_per_vowel: bool = False,
+    include_percentile_stats: bool = False,
     measurement_warnings: list[str] | None = None,
     sample_rate: int = 44100,
     duration_seconds: float = 5.0,
@@ -80,6 +81,18 @@ def _make_result(
             range=pitch_max - pitch_min,
             percentage_voiced=pitch_voiced,
             std_dev_semitones=pitch_std_semitones,
+            p5_hz=pitch_min if include_percentile_stats else None,
+            p25_hz=(pitch_min + 10.0) if include_percentile_stats else None,
+            p75_hz=(pitch_max - 10.0) if include_percentile_stats else None,
+            p95_hz=pitch_max if include_percentile_stats else None,
+            iqr_hz=(
+                (pitch_max - 10.0) - (pitch_min + 10.0)
+                if include_percentile_stats
+                else None
+            ),
+            pitch_dynamism_quotient=(
+                30.0 / pitch_median if include_percentile_stats and pitch_median > 0 else None
+            ),
         ),
         formants=FormantResult(whole_recording=whole, per_vowel=per_vowel),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
@@ -316,6 +329,53 @@ def test_formatted_values_match_legacy_precision():
     pitch_range = next(m for m in displays if m.key == "pitch_range")
     # Range is shown as "min-max Hz" with no decimal places.
     assert pitch_range.formatted_value == "140-210 Hz"
+
+
+# ── F0 distribution display ────────────────────────────────────────────────
+
+
+def test_f0_distribution_absent_for_legacy_payload_without_percentiles():
+    result = _make_result()
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "f0_distribution" not in keys
+    # pitch_range stays in the secondary tile grid on legacy payloads
+    secondary = metrics_by_category(
+        build_metric_displays(result), MetricCategory.SECONDARY
+    )
+    secondary_keys = {m.key for m in secondary}
+    assert "pitch_range" in secondary_keys
+
+
+def test_f0_distribution_appears_when_percentile_stats_are_populated():
+    result = _make_result(
+        pitch_median=170.0, pitch_min=140.0, pitch_max=210.0,
+        include_percentile_stats=True,
+    )
+    displays = build_metric_displays(result)
+    f0_distribution = next(m for m in displays if m.key == "f0_distribution")
+    assert f0_distribution.category is MetricCategory.SECONDARY
+    assert f0_distribution.value == pytest.approx(170.0)
+    # Formatted as p5 / median / p95 Hz with an IQR hint.
+    assert "140" in f0_distribution.formatted_value
+    assert "170" in f0_distribution.formatted_value
+    assert "210" in f0_distribution.formatted_value
+    assert "IQR" in f0_distribution.formatted_value
+
+
+def test_pitch_range_demoted_to_detail_when_f0_distribution_present():
+    result = _make_result(include_percentile_stats=True)
+    displays = build_metric_displays(result)
+    pitch_range = next(m for m in displays if m.key == "pitch_range")
+    assert pitch_range.category is MetricCategory.DETAIL
+
+
+def test_pitch_dynamism_quotient_appears_when_populated():
+    result = _make_result(include_percentile_stats=True)
+    displays = build_metric_displays(result)
+    pdq = next(m for m in displays if m.key == "pitch_dynamism_quotient")
+    assert pdq.category is MetricCategory.SECONDARY
+    assert pdq.formatted_value.count(".") == 1
+    assert "scale-invariant" in pdq.tooltip.lower()
 
 
 def test_tooltips_present_for_all_data_metrics():
