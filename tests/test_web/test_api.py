@@ -20,6 +20,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VowelClassSummary,
@@ -64,6 +65,14 @@ class _FakeAnalysisResult:
             ),
             harmonicity=HarmonicityResult(mean_hnr_db=27.0),
             spectral_tilt=4.8,
+            metric_evidence={
+                "pitch": MetricEvidence(confidence="high"),
+                "resonance": MetricEvidence(
+                    confidence="low",
+                    reasons=["high_f0_burg_instability"],
+                ),
+                "voice_quality": MetricEvidence(confidence="high"),
+            },
         )
         self._result.voiced_times = np.array([0.1, 0.2, 0.3])
 
@@ -709,6 +718,18 @@ def test_upload_happy_path_returns_completed_result(client):
     assert f0_metric["classification"] == "feminine"
     assert f0_metric["formatted_value"] == "205.0 Hz"
     assert f0_metric["tooltip"]
+    # Structured per-metric confidence travels alongside the metrics
+    # array so the dashboard can surface degraded-metric badges without
+    # pattern-matching on warning text.
+    assert payload["metric_evidence"]["pitch"] == {
+        "confidence": "high",
+        "reasons": [],
+    }
+    assert payload["metric_evidence"]["resonance"]["confidence"] == "low"
+    assert (
+        "high_f0_burg_instability"
+        in payload["metric_evidence"]["resonance"]["reasons"]
+    )
     # Vowel chart SVGs are populated only when per-vowel data exists; this
     # synthetic fixture has whole-recording formants only, so both should
     # come back as null rather than empty strings.

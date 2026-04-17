@@ -493,6 +493,10 @@ def _run_analysis(
             "transcript": transcript_data,
             "transcript_status": transcript_status,
             "metrics": [metric_display_to_dict(m) for m in metric_displays],
+            "metric_evidence": {
+                name: evidence.to_dict()
+                for name, evidence in result.metric_evidence.items()
+            },
             "summary": summary,
             "ranges": ranges_data,
             "vowel_space_svg": vowel_space_svg,
