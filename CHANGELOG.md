@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased — Descriptive-framing and structured-uncertainty release
+## Unreleased
+
+### Removed
+- `PitchResult.min_p5_hz` retired after its one-cycle compatibility
+  window. Use `p5_hz` instead. Stored payloads carrying the legacy
+  key still load cleanly — the key is silently ignored.
+
+## Descriptive-framing and structured-uncertainty release
 
 ### Framing and summaries
 - README, ARCHITECTURE, and QUICKSTART rewritten around descriptive
@@ -20,8 +27,6 @@
   min/max `Pitch Range` is demoted to DETAIL when percentile stats are
   present; a new `F0 Distribution` secondary tile renders
   "p5 / median / p95 Hz (IQR X Hz)".
-- `min_p5_hz` is retained for one release cycle for compatibility;
-  retirement tracked as a follow-up.
 
 ### CPPS parameter alignment
 - CPPS averaging windows aligned with the 2026 audit / Buckley, Abur &

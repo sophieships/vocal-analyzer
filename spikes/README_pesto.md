@@ -14,7 +14,7 @@ adaptive bounds approach, and quantify the dependency cost.
   - Pass 1: wide range (60-700 Hz) with `to_pitch_ac(very_accurate=True)`
   - Compute Q1/Q3, narrow to 0.75*Q1 .. 1.5*Q3
 - Returns: mean, median, min, max, std_dev, range, percentage_voiced,
-  std_dev_semitones, min_p5_hz
+  std_dev_semitones, p5_hz
 
 ### PESTO v2 (Riou et al. 2023/2025)
 

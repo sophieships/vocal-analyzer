@@ -437,14 +437,6 @@ class PitchResult:
     effective_ceiling_hz: float | None = None
     # 5th-percentile voiced F0 — the "habitual lower limit" stat from
     # Leyns et al. 2024. The raw `min` field is dominated by single
-    # creak / glottal-fry frames; the 5th percentile excludes those
-    # outliers and gives a more actionable progress target for users
-    # tracking lower-bound voice changes. Optional for backward
-    # compatibility with stored payloads from before this field
-    # existed. Kept alongside the new percentile fields below so
-    # downstream renderers can migrate incrementally; a future release
-    # will retire `min_p5_hz` in favour of `p5_hz`.
-    min_p5_hz: float | None = None
     # Distribution-first F0 summary stats (2026 audit §1 / §9
     # medium-priority #5). The audit and the remediation plan both
     # prefer distributional summaries over raw min/max; adding these
@@ -476,8 +468,6 @@ class PitchResult:
             result["effective_floor_hz"] = self.effective_floor_hz
         if self.effective_ceiling_hz is not None:
             result["effective_ceiling_hz"] = self.effective_ceiling_hz
-        if self.min_p5_hz is not None:
-            result["min_p5_hz"] = self.min_p5_hz
         for key in (
             "p5_hz",
             "p25_hz",
@@ -504,7 +494,6 @@ class PitchResult:
             std_dev_semitones=data.get("std_dev_semitones"),
             effective_floor_hz=data.get("effective_floor_hz"),
             effective_ceiling_hz=data.get("effective_ceiling_hz"),
-            min_p5_hz=data.get("min_p5_hz"),
             p5_hz=data.get("p5_hz"),
             p25_hz=data.get("p25_hz"),
             p75_hz=data.get("p75_hz"),

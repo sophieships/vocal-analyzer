@@ -390,10 +390,10 @@ def generate_summary(result: AnalysisResult) -> str:
     # creak frames that dominate the raw `min` field, giving a more
     # actionable progress stat for users tracking lower-bound voice
     # changes (in either direction).
-    if result.pitch.min_p5_hz is not None:
+    if result.pitch.p5_hz is not None:
         parts.append(
             f"\n\nYour habitual lower pitch limit (excluding occasional creak) "
-            f"is around {result.pitch.min_p5_hz:.0f} Hz."
+            f"is around {result.pitch.p5_hz:.0f} Hz."
         )
 
     return "".join(parts)

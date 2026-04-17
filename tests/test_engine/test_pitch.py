@@ -30,7 +30,6 @@ def test_pitch_silence(silence: parselmouth.Sound):
     assert result.median == 0.0
     assert result.percentage_voiced == 0.0
     assert result.std_dev_semitones is None
-    assert result.min_p5_hz is None
     assert result.p5_hz is None
     assert result.p25_hz is None
     assert result.p75_hz is None
@@ -62,14 +61,7 @@ def test_pitch_distribution_stats_preserve_percentile_ordering(
     assert result.pitch_dynamism_quotient >= 0.0
 
 
-def test_pitch_p5_hz_matches_legacy_min_p5_hz(sine_200hz: parselmouth.Sound):
-    """During the compatibility window, p5_hz and min_p5_hz share a value."""
-    result, _ = extract_pitch(sine_200hz, adaptive=False)
-    assert result.min_p5_hz is not None
-    assert result.p5_hz == result.min_p5_hz
-
-
-def test_min_p5_excludes_creak_outliers():
+def test_p5_hz_excludes_creak_outliers():
     """5th percentile (Leyns 2024 habitual lower limit) should ignore
     occasional creak frames that dominate the raw min."""
     sr = 16_000
@@ -91,12 +83,12 @@ def test_min_p5_excludes_creak_outliers():
 
     result, _voiced_info = extract_pitch(sound, adaptive=False)
 
-    assert result.min_p5_hz is not None
+    assert result.p5_hz is not None
     # Raw min reflects the 90 Hz creak tail.
     assert result.min < 110
     # 5th percentile excludes the tail and stays well above the creak.
-    assert result.min_p5_hz > result.min
-    assert result.min_p5_hz > 150
+    assert result.p5_hz > result.min
+    assert result.p5_hz > 150
 
 
 def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):
