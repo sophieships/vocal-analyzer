@@ -1427,3 +1427,84 @@ def test_get_session_without_web_blob(client, tmp_path):
     resp = client.get(f"/api/sessions/{s.id}")
     assert resp.status_code == 404
     assert "result data not found" in resp.json()["error"]
+
+
+# --- Goal profile -------------------------------------------------------------
+
+
+def test_config_endpoint_includes_goal_profile(client):
+    """`GET /api/config` should expose the persisted goal_profile too."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        resp = client.get("/api/config")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["goal_profile"] == "masculine_reference"
+
+
+def test_profiles_endpoint_lists_all_four_built_ins(client):
+    resp = client.get("/api/profiles")
+    assert resp.status_code == 200
+    payload = resp.json()
+    keys = {p["key"] for p in payload["profiles"]}
+    assert keys == {
+        "feminine_reference",
+        "masculine_reference",
+        "androgynous_reference",
+        "custom_tracking_only",
+    }
+    assert payload["default_profile"] == "feminine_reference"
+
+
+def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):
+    resp = client.get("/api/profiles")
+    payload = resp.json()
+    by_key = {p["key"]: p for p in payload["profiles"]}
+
+    feminine = by_key["feminine_reference"]
+    assert feminine["target_labels"] == {"pitch": "feminine", "resonance": "feminine"}
+    assert set(feminine["classify_metrics"]) == {"pitch", "resonance"}
+
+    tracking = by_key["custom_tracking_only"]
+    assert tracking["target_labels"] == {}
+    assert tracking["classify_metrics"] == []
+
+
+def test_upload_rejects_unknown_goal_profile(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"goal_profile": "bogus"},
+    )
+    assert resp.status_code == 422
+    assert "goal_profile" in resp.json()["error"]
+    assert "bogus" in resp.json()["error"]
+
+
+def test_build_analysis_config_from_form_passes_goal_profile():
+    """Helper directly builds an AnalysisConfig honoring the form value."""
+    config = api._build_analysis_config_from_form(
+        pitch_floor=None,
+        pitch_ceiling=None,
+        formant_mode=None,
+        adaptive_pitch=None,
+        optimize_formant_ceiling=None,
+        goal_profile="androgynous_reference",
+    )
+    assert config.goal_profile == "androgynous_reference"
+
+
+def test_build_analysis_config_from_form_defaults_goal_profile_when_omitted():
+    config = api._build_analysis_config_from_form(
+        pitch_floor=None,
+        pitch_ceiling=None,
+        formant_mode=None,
+        adaptive_pitch=None,
+        optimize_formant_ceiling=None,
+    )
+    assert config.goal_profile == "feminine_reference"

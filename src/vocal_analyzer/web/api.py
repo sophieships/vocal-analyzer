@@ -31,6 +31,10 @@ from vocal_analyzer.engine.audio import (
 )
 from vocal_analyzer.engine.timeline import extract_timeline
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.models.profiles import (
+    BUILTIN_PROFILES,
+    DEFAULT_PROFILE_KEY,
+)
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -108,6 +112,7 @@ def _build_analysis_config_from_form(
     formant_mode: str | None,
     adaptive_pitch: str | None,
     optimize_formant_ceiling: str | None,
+    goal_profile: str | None = None,
 ) -> AnalysisConfig:
     """Construct an AnalysisConfig from optional sidebar form overrides.
 
@@ -116,7 +121,14 @@ def _build_analysis_config_from_form(
     settings (the legacy upload form). Invalid values raise ValueError so
     the route can return a 422.
     """
-    config = AnalysisConfig()
+    if goal_profile is not None and goal_profile not in BUILTIN_PROFILES:
+        valid = ", ".join(sorted(BUILTIN_PROFILES))
+        raise ValueError(
+            f"Unknown goal_profile {goal_profile!r}. Valid profiles: {valid}."
+        )
+
+    resolved_profile = goal_profile if goal_profile is not None else DEFAULT_PROFILE_KEY
+    config = AnalysisConfig(goal_profile=resolved_profile)
 
     if pitch_floor is not None:
         if not (PITCH_FLOOR_RANGE[0] <= pitch_floor <= PITCH_FLOOR_RANGE[1]):
@@ -532,6 +544,7 @@ async def upload_audio(
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
+    goal_profile: str | None = Form(default=None),
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -551,6 +564,7 @@ async def upload_audio(
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
+            goal_profile=goal_profile,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
@@ -616,8 +630,34 @@ async def get_config() -> JSONResponse:
         {
             "whisper_model": config.whisper_model,
             "supported_models": list(SUPPORTED_MODELS),
+            "goal_profile": config.goal_profile,
         }
     )
+
+
+@router.get("/profiles")
+async def get_profiles() -> JSONResponse:
+    """Return metadata for the four built-in voice goal profiles.
+
+    The dashboard uses this to populate a profile selector and to render
+    target-band highlighting per profile. Reference profiles share the
+    underlying band data (already exposed via the per-result ``ranges``
+    payload) — what differs is which band each profile targets.
+    """
+    profiles = [
+        {
+            "key": profile.key,
+            "display_name": profile.display_name,
+            "description": profile.description,
+            "target_labels": dict(profile.target_labels),
+            "classify_metrics": sorted(profile.classify_metrics),
+        }
+        for profile in BUILTIN_PROFILES.values()
+    ]
+    return JSONResponse({
+        "profiles": profiles,
+        "default_profile": DEFAULT_PROFILE_KEY,
+    })
 
 
 @router.get("/status/{job_id}")
@@ -763,6 +803,7 @@ async def rerun_session(
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
+    goal_profile: str | None = Form(default=None),
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
     _expire_jobs()
@@ -774,6 +815,7 @@ async def rerun_session(
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
+            goal_profile=goal_profile,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
