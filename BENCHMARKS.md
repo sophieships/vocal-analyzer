@@ -216,9 +216,20 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 
 ## Current Scope
 
-- `public-seed-v1` remains the whole-recording continuity baseline.
-- `sustained-vowel-v1` is the formant-anchor baseline for sustained vowels.
+- `public-seed-v15` is the active whole-recording continuity baseline (was
+  `public-seed-v14` before the descriptive-framing release).
+- `sustained-vowel-v14` is the active formant-anchor baseline for sustained
+  vowels (was `sustained-vowel-v13` before the descriptive-framing release).
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
+- Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
+  evidence (`formants.per_vowel.evidence`) are stored in run JSON for
+  inspection but stripped from stability comparisons by
+  `_normalized_result_payload` — both carry fields (mean stability, reasons)
+  that shift with segment selection and would otherwise turn every run into
+  a regression signal.
+- The low-SNR warning now ranks measurement robustness explicitly: pitch most
+  robust, whole-recording resonance cautionary, voice-quality and HNR most
+  biased. Baselines were re-blessed alongside this change.
 - Relation checks that reason about emotional expressiveness use semitone
   variability when available, with legacy Hz-SD fallback for older rows.
 - Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the
