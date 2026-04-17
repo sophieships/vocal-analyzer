@@ -955,6 +955,12 @@ class AnalysisResult:
     # engine via ``_build_metric_evidence``. Optional / default-empty
     # so legacy payloads without this field deserialize cleanly.
     metric_evidence: dict[str, MetricEvidence] = field(default_factory=dict)
+    # Goal profile (`vocal_analyzer.models.profiles`) the renderer
+    # should overlay on this result. Stored on the result so saved
+    # analyses re-render with the same overlay they were taken under.
+    # Defaults to the canonical default; legacy payloads without the
+    # field rehydrate with the default.
+    goal_profile: str = "feminine_reference"
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
     # extraction to voiced frames. Intentionally NOT serialized by to_dict
@@ -1010,6 +1016,8 @@ class AnalysisResult:
                 name: evidence.to_dict()
                 for name, evidence in self.metric_evidence.items()
             }
+        if self.goal_profile != "feminine_reference":
+            result["goal_profile"] = self.goal_profile
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
         return result
@@ -1101,6 +1109,7 @@ class AnalysisResult:
             voice_quality=voice_quality,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
+            goal_profile=data.get("goal_profile", "feminine_reference"),
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )
