@@ -1,8 +1,13 @@
-"""Gender perception range definitions based on published acoustic phonetics data.
+"""Reference-band definitions for acoustic cues, based on published data.
 
-Range boundaries are approximate and derived from multiple studies. They represent
-general tendencies in gender perception, not hard clinical cutoffs. Individual
-variation is significant, and factors like language, age, and speaking style
+These ranges are **reference overlays** used to contextualize acoustic cues,
+not clinically validated predictors of listener judgement. Acoustic measures
+are correlates of gender perception, not determinants of it; self-perception
+and listener perception are separate dimensions (Dacakis et al. 2017).
+
+Range boundaries are approximate and derived from multiple studies. They
+describe general central tendencies in published corpora, not hard cutoffs.
+Individual variation is significant, and language, age, and speaking style
 all influence perception.
 
 Key sources:
@@ -13,13 +18,23 @@ Key sources:
 - Reby & McComb (2003): formant-dispersion regression method
 - Klatt & Klatt (1990): Spectral tilt (H1-H2) gender differences
 
-Notes:
-- Pitch boundaries are practical perceptual cutoffs, not physiological limits.
-- Dispersion boundaries are continuity-oriented heuristics and do not have the
-  same perceptual validation depth as the pitch ranges.
-- Spectral-tilt ranges remain defined for backward compatibility with legacy
-  displays, but the current app treats voice quality descriptively instead of
-  classifying it with these cutoffs.
+Validation depth (in decreasing order):
+- Pitch has the strongest direct perceptual validation of the cues in this
+  module, and is used as a reference overlay on that basis.
+- Formant dispersion is treated as a whole-recording **resonance proxy**.
+  It tracks apparent vocal-tract size and is useful for trend tracking,
+  but has weaker direct perceptual validation than speaking F0. The
+  dispersion bands are continuity-oriented heuristics, not clinical
+  cutoffs.
+- Spectral-tilt ranges remain defined for backward compatibility with
+  legacy displays, but the current app treats voice quality descriptively
+  instead of overlaying these cutoffs.
+
+Future direction: today's bands act as one named reference overlay. A
+goal-profile layer (see docs/design/metric-model-v3.md and issue #100)
+will let users pick alternative overlays or turn classification off
+entirely; `MetricRanges` will be preserved and wrapped rather than
+replaced.
 """
 
 from __future__ import annotations
@@ -41,11 +56,13 @@ class Range:
 
 @dataclass(frozen=True)
 class MetricRanges:
-    """Gender perception ranges for a single acoustic metric.
+    """Reference bands for a single acoustic metric.
 
     Ranges are ordered: masculine < androgynous < feminine.
-    Values below masculine.low or above feminine.high are classified
-    as the nearest category.
+    Values below masculine.low or above feminine.high are assigned to
+    the nearest band. These bands are reference overlays used for
+    descriptive interpretation, not clinical classification of the
+    speaker.
     """
 
     metric_name: str
@@ -109,15 +126,21 @@ PITCH_RANGES = MetricRanges(
     feminine=Range("Feminine", 165, 255),
 )
 
-# --- Formant Dispersion / VTL proxy ---
-# Whole-recording dispersion provides a vowel-independent resonance estimate.
-# Lower dispersion corresponds to a longer vocal tract; higher dispersion
-# corresponds to a shorter vocal tract.
+# --- Formant Dispersion / resonance proxy ---
+# Whole-recording dispersion provides a vowel-independent size/resonance
+# proxy. Lower dispersion corresponds to a longer apparent vocal tract;
+# higher dispersion corresponds to a shorter apparent vocal tract.
 #
-# Boundaries follow the 2026 scientific audit (§10) — "Option B" from issue
-# #75: round numbers centered on the audit's stated overlap region
-# (~1050-1170 Hz), with the feminine onset at 1175 Hz aligning with the
-# audit's stated female central tendency of 1120-1210 Hz. Per the audit:
+# These bands are CONTINUITY-ORIENTED HEURISTICS, not clinically
+# validated perceptual cutoffs. Formant dispersion has weaker direct
+# perceptual validation than speaking F0, so treat this overlay as a
+# trend-tracking reference rather than a definitive perceptual result.
+#
+# Boundaries follow the 2026 scientific audit (§10) — "Option B" from
+# issue #75: round numbers centered on the audit's stated overlap
+# region (~1050-1170 Hz), with the feminine onset at 1175 Hz aligning
+# with the audit's stated female central tendency of 1120-1210 Hz.
+# Per the audit:
 #
 # - Adult males: VTL ~15.5-18.8 cm → dispersion ~930-1130 Hz, central
 #   tendency ~990-1050 Hz
@@ -125,9 +148,9 @@ PITCH_RANGES = MetricRanges(
 #   tendency ~1120-1210 Hz
 # - ~15% formant-frequency sex difference (Pisanski & Rendall 2011)
 #
-# The displayed floor stays at 990 Hz from V2 Phase 2; this issue
-# (#75) widens the androgynous overlap zone from 1050-1150 to
-# 1100-1175 to match the audit's overlap range.
+# The displayed floor stays at 990 Hz from V2 Phase 2; issue #75
+# widened the androgynous overlap zone from 1050-1150 to 1100-1175 to
+# match the audit's overlap range.
 FORMANT_DISPERSION_RANGES = MetricRanges(
     metric_name="Formant Dispersion",
     unit="Hz",
