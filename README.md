@@ -5,16 +5,16 @@
 
 A command-line voice analysis tool for tracking pitch, resonance, and voice-quality changes over time.
 
-Analyzes voice recordings and maps core acoustic metrics (pitch, resonance, voice quality) onto masculine/androgynous/feminine perception ranges, with descriptive context for the supporting metrics that should not be gender-classified.
+Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
 > **Status:** Under active development. Not yet ready for general use.
 
 ## Features
 
 - **Fundamental frequency (F0) analysis** - pitch mean, median, range, and semitone variability
-- **Resonance analysis** - whole-recording formants plus formant dispersion and estimated VTL
+- **Resonance proxy** - whole-recording formants plus formant dispersion and estimated VTL, shown as a size/resonance cue rather than a direct anatomical measurement
 - **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
-- **Gender perception mapping** - visual range bars showing where you fall on each spectrum
+- **Reference-band overlays** - visual bars showing where your acoustic cues fall relative to configurable reference bands
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
 - **Session comparison** - compare recordings side by side
@@ -68,13 +68,20 @@ uv run vocal-analyzer compare abc123 def456
 
 The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Python wrapper for [Praat](https://www.fon.hum.uva.nl/praat/)) to extract acoustic features from voice recordings:
 
-- **Pitch (F0)** - The fundamental frequency of your voice. It remains one of the strongest single acoustic cues, but it is not sufficient on its own; the current perceptual bands use `90-155 / 155-165 / 165-255 Hz`.
-- **Resonance** - Whole-recording formant dispersion and estimated vocal tract length provide the primary resonance classification, while raw F1/F2/F3 remain descriptive context.
+- **Pitch (F0)** - The fundamental frequency of your voice. It remains one of the strongest single acoustic cues, but it is not sufficient on its own; the current reference bands use `90-155 / 155-165 / 165-255 Hz`.
+- **Resonance proxy** - Whole-recording formant dispersion and estimated vocal tract length are shown as a size/resonance proxy for trend tracking. Raw F1/F2/F3 remain descriptive context. Formant dispersion has less direct perceptual validation than speaking F0 — treat it as a tracking cue, not a clinical cutoff.
 - **Voice quality** - Structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, or raw H1-H2 fallback) are shown as context only; HNR remains a descriptive measure of clarity/noise.
 
-The classified metrics are mapped onto masculine/androgynous/feminine perceptual ranges derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. Descriptive metrics remain visible in summaries, history, comparisons, and reports without gender labels.
+Pitch and formant-dispersion cues are overlaid on reference bands derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. The bands are reference overlays, not a judgement of the person. Descriptive metrics remain visible in summaries, history, comparisons, and reports without labels.
 
-> **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity for resonance classification, and sustained vowels remain the best anchor when you want more controlled raw formant review.
+> **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity as the resonance-proxy baseline, and sustained vowels remain the best anchor when you want more controlled raw formant review.
+
+### Methodology and framing
+
+- Pitch has stronger perceptual validation than whole-recording formant-dispersion categories.
+- The resonance output is a proxy, not a direct anatomical measurement.
+- Acoustic measures are correlates of gender perception, not determinants; self-perception and listener perception are separate dimensions (Dacakis et al. 2017).
+- Configurable goal profiles are the intended future default — today's bands act as one reference overlay rather than universal truth.
 
 ### Limitations & methodology notes
 
