@@ -31,7 +31,42 @@ def test_pitch_silence(silence: parselmouth.Sound):
     assert result.percentage_voiced == 0.0
     assert result.std_dev_semitones is None
     assert result.min_p5_hz is None
+    assert result.p5_hz is None
+    assert result.p25_hz is None
+    assert result.p75_hz is None
+    assert result.p95_hz is None
+    assert result.iqr_hz is None
+    assert result.pitch_dynamism_quotient is None
     assert len(voiced_info.voiced_times) == 0
+
+
+def test_pitch_distribution_stats_preserve_percentile_ordering(
+    sine_200hz: parselmouth.Sound,
+):
+    """The F0 distribution stats must satisfy p5 <= p25 <= median <= p75 <= p95
+    and produce a non-negative IQR and PDQ."""
+    result, _voiced_info = extract_pitch(sine_200hz, adaptive=False)
+
+    assert result.p5_hz is not None
+    assert result.p25_hz is not None
+    assert result.p75_hz is not None
+    assert result.p95_hz is not None
+    assert result.iqr_hz is not None
+    assert result.pitch_dynamism_quotient is not None
+
+    assert result.p5_hz <= result.p25_hz <= result.median
+    assert result.median <= result.p75_hz <= result.p95_hz
+    assert result.iqr_hz == pytest.approx(result.p75_hz - result.p25_hz, abs=0.05)
+    assert result.iqr_hz >= 0.0
+    # PDQ is std_dev / mean for positive-mean recordings.
+    assert result.pitch_dynamism_quotient >= 0.0
+
+
+def test_pitch_p5_hz_matches_legacy_min_p5_hz(sine_200hz: parselmouth.Sound):
+    """During the compatibility window, p5_hz and min_p5_hz share a value."""
+    result, _ = extract_pitch(sine_200hz, adaptive=False)
+    assert result.min_p5_hz is not None
+    assert result.p5_hz == result.min_p5_hz
 
 
 def test_min_p5_excludes_creak_outliers():

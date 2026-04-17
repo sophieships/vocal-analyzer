@@ -135,25 +135,45 @@ def extract_pitch(
 
     percentage_voiced = len(voiced_values) / len(pitch_values)
     std_dev_semitones = _std_dev_semitones(voiced_values)
-    # Leyns et al. 2024 found that median F0 progress in voice
-    # feminization participants is not always matched by lower-bound
-    # progress. The 5th percentile is the "habitual lower limit" — the
-    # floor users sit on during ordinary speech, excluding the
-    # occasional creak frame that dominates the raw min.
-    min_p5_hz = round(float(np.percentile(voiced_values, 5)), 1)
+    # Distribution-first F0 summary (2026 audit §1). Percentiles are
+    # more robust than absolute min/max for tracking — p5 is the
+    # "habitual lower limit" (Leyns et al. 2024), p95 the habitual
+    # upper, and IQR summarises the speaker's typical range without
+    # being dominated by the occasional creak or falsetto frame.
+    p5, p25, p75, p95 = (
+        float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95])
+    )
+    iqr_hz = p75 - p25
+    pitch_mean = float(np.mean(voiced_values))
+    pitch_std = float(np.std(voiced_values))
+    # Pitch Dynamism Quotient (PDQ = SD / mean). Treated as descriptive
+    # only; null when mean is not a positive value.
+    pitch_dynamism_quotient = (
+        pitch_std / pitch_mean if pitch_mean > 0 else None
+    )
 
     result = PitchResult(
-        mean=round(float(np.mean(voiced_values)), 1),
+        mean=round(pitch_mean, 1),
         median=round(float(np.median(voiced_values)), 1),
         min=round(float(np.min(voiced_values)), 1),
         max=round(float(np.max(voiced_values)), 1),
-        std_dev=round(float(np.std(voiced_values)), 1),
+        std_dev=round(pitch_std, 1),
         range=round(float(np.max(voiced_values) - np.min(voiced_values)), 1),
         percentage_voiced=round(percentage_voiced, 3),
         std_dev_semitones=round(std_dev_semitones, 2),
         effective_floor_hz=effective_floor,
         effective_ceiling_hz=effective_ceiling,
-        min_p5_hz=min_p5_hz,
+        min_p5_hz=round(p5, 1),
+        p5_hz=round(p5, 1),
+        p25_hz=round(p25, 1),
+        p75_hz=round(p75, 1),
+        p95_hz=round(p95, 1),
+        iqr_hz=round(iqr_hz, 1),
+        pitch_dynamism_quotient=(
+            round(pitch_dynamism_quotient, 3)
+            if pitch_dynamism_quotient is not None
+            else None
+        ),
     )
 
     voiced_info = VoicedFrameInfo(
