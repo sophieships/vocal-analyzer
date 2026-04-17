@@ -21,6 +21,9 @@ env/
 *.swo
 *~
 
+# Agent / CLI workspaces (Claude Code runtime state, local settings)
+.claude/
+
 # OS
 .DS_Store
 Thumbs.db
