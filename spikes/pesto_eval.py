@@ -78,7 +78,7 @@ class PestoCandidate:
     range_hz: float
     percentage_voiced: float
     std_dev_semitones: float | None
-    min_p5_hz: float | None
+    p5_hz: float | None
     voiced_count: int
     total_frames: int
 
@@ -113,7 +113,7 @@ def derive_pesto_stats(
             threshold=threshold,
             mean=0.0, median=0.0, min_hz=0.0, max_hz=0.0,
             std_dev=0.0, range_hz=0.0, percentage_voiced=0.0,
-            std_dev_semitones=None, min_p5_hz=None,
+            std_dev_semitones=None, p5_hz=None,
             voiced_count=0, total_frames=total_frames,
         )
 
@@ -141,7 +141,7 @@ def derive_pesto_stats(
         range_hz=round(range_hz, 2),
         percentage_voiced=round(pct_voiced, 4),
         std_dev_semitones=round(st_dev, 2) if st_dev is not None else None,
-        min_p5_hz=round(p5, 2) if p5 is not None else None,
+        p5_hz=round(p5, 2) if p5 is not None else None,
         voiced_count=len(voiced),
         total_frames=total_frames,
     )
@@ -158,7 +158,7 @@ def candidate_to_comparable(c: PestoCandidate) -> dict:
         "std_dev_semitones": c.std_dev_semitones,
         "range": c.range_hz,
         "percentage_voiced": c.percentage_voiced,
-        "min_p5_hz": c.min_p5_hz,
+        "p5_hz": c.p5_hz,
     }
 
 

@@ -546,8 +546,8 @@ def render_markdown(
         f"- **Median:** {result.pitch.median:.1f} Hz",
         f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
         (
-            f"- **Habitual lower limit (5th pct):** {result.pitch.min_p5_hz:.1f} Hz"
-            if result.pitch.min_p5_hz is not None
+            f"- **Habitual lower limit (5th pct):** {result.pitch.p5_hz:.1f} Hz"
+            if result.pitch.p5_hz is not None
             else "- **Habitual lower limit (5th pct):** unavailable in this saved result"
         ),
         (

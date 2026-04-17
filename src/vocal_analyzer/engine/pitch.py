@@ -117,7 +117,6 @@ def extract_pitch(
                 std_dev_semitones=None,
                 effective_floor_hz=effective_floor,
                 effective_ceiling_hz=effective_ceiling,
-                min_p5_hz=None,
             ),
             VoicedFrameInfo(
                 voiced_times=np.array([]),
@@ -163,7 +162,6 @@ def extract_pitch(
         std_dev_semitones=round(std_dev_semitones, 2),
         effective_floor_hz=effective_floor,
         effective_ceiling_hz=effective_ceiling,
-        min_p5_hz=round(p5, 1),
         p5_hz=round(p5, 1),
         p25_hz=round(p25, 1),
         p75_hz=round(p75, 1),

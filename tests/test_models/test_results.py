@@ -389,33 +389,11 @@ def test_pitch_result_to_dict_omits_none_adaptive_fields():
     data = pitch.to_dict()
     assert "effective_floor_hz" not in data
     assert "effective_ceiling_hz" not in data
-    assert "min_p5_hz" not in data
 
 
-def test_pitch_result_round_trip_with_min_p5_hz():
-    """Round-trip the new Leyns 2024 habitual lower limit field."""
-    pitch = PitchResult(
-        mean=200.0,
-        median=199.5,
-        min=130.0,
-        max=240.0,
-        std_dev=15.0,
-        range=110.0,
-        percentage_voiced=0.92,
-        std_dev_semitones=2.1,
-        min_p5_hz=180.0,
-    )
-
-    data = pitch.to_dict()
-    assert data["min_p5_hz"] == 180.0
-
-    restored = PitchResult.from_dict(data)
-    assert restored.min_p5_hz == 180.0
-
-
-def test_pitch_result_legacy_payload_without_min_p5_hz():
-    """Stored payloads from before #73 must rehydrate cleanly with
-    min_p5_hz defaulting to None, not raise."""
+def test_pitch_result_legacy_payload_with_min_p5_hz_loads_cleanly():
+    """Stored payloads from before min_p5_hz retirement must still
+    rehydrate cleanly — the retired key is silently ignored, not raised."""
     pitch = PitchResult.from_dict(
         {
             "mean": 180.0,
@@ -426,10 +404,11 @@ def test_pitch_result_legacy_payload_without_min_p5_hz():
             "range": 70.0,
             "percentage_voiced": 0.85,
             "std_dev_semitones": 3.2,
+            "min_p5_hz": 175.0,
         }
     )
 
-    assert pitch.min_p5_hz is None
+    assert pitch.median == 178.5
 
 
 def test_pitch_result_round_trip_with_percentile_and_pdq_fields():
@@ -443,7 +422,6 @@ def test_pitch_result_round_trip_with_percentile_and_pdq_fields():
         range=110.0,
         percentage_voiced=0.92,
         std_dev_semitones=2.1,
-        min_p5_hz=180.0,
         p5_hz=180.0,
         p25_hz=190.0,
         p75_hz=210.0,

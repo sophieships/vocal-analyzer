@@ -71,7 +71,7 @@ def test_derive_pesto_stats_empty_voicing() -> None:
     assert result.voiced_count == 0
     assert result.percentage_voiced == 0.0
     assert result.std_dev_semitones is None
-    assert result.min_p5_hz is None
+    assert result.p5_hz is None
 
 
 def test_compute_drift_shape() -> None:
@@ -100,7 +100,7 @@ def test_candidate_to_comparable_keys() -> None:
         threshold=0.5,
         mean=200.0, median=200.0, min_hz=180.0, max_hz=220.0,
         std_dev=5.0, range_hz=40.0, percentage_voiced=0.9,
-        std_dev_semitones=0.5, min_p5_hz=185.0,
+        std_dev_semitones=0.5, p5_hz=185.0,
         voiced_count=100, total_frames=110,
     )
     d = candidate_to_comparable(c)

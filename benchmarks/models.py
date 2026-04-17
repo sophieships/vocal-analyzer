@@ -124,9 +124,6 @@ class PitchPayload(TypedDict):
     range: float
     percentage_voiced: float
     std_dev_semitones: NotRequired[float]
-    # 5th-percentile habitual lower limit (Leyns 2024) — added in #73.
-    # Optional because stored payloads from before #73 don't have it.
-    min_p5_hz: NotRequired[float]
 
 
 class FormantAggregatePayload(TypedDict):
