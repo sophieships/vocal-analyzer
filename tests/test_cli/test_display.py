@@ -16,6 +16,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -265,6 +266,40 @@ def test_render_markdown_legacy_pitch_expressiveness_fallback():
 # the third consumer — render_analysis — which has its own note-printing
 # logic at display.py:200-201 that a refactor could silently break without
 # failing any other test.
+
+
+def test_render_analysis_annotates_primary_metric_with_low_confidence():
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(
+            confidence="low", reasons=["high_f0_burg_instability"]
+        ),
+    }
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary, metrics=metrics)
+
+    output = capture.get()
+    assert "(low confidence)" in output
+
+
+def test_render_analysis_omits_confidence_annotation_when_all_high():
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(confidence="high"),
+    }
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary, metrics=metrics)
+
+    output = capture.get()
+    assert "confidence)" not in output
 
 
 def test_render_analysis_voice_quality_row_with_high_f0_suppression():

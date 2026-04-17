@@ -21,6 +21,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -135,6 +136,32 @@ def _render(**kwargs) -> str:
     metrics = build_metric_displays(result)
     summary = generate_summary(result)
     return render_html(result, summary, metrics=metrics)
+
+
+def test_html_renders_confidence_badge_when_primary_metric_is_low() -> None:
+    result = _make_result()
+    result.metric_evidence = {
+        "resonance": MetricEvidence(
+            confidence="low", reasons=["high_f0_burg_instability"]
+        ),
+    }
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "[low confidence]" in html
+    assert "confidence-badge" in html
+
+
+def test_html_omits_confidence_badge_when_all_metrics_high() -> None:
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(confidence="high"),
+    }
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "confidence]" not in html
 
 
 # ── Structure tests ─────────────────────────────────────────────────────

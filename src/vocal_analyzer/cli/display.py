@@ -166,8 +166,14 @@ def render_analysis(
     for metric, ranges in metric_range_map:
         bar = _render_range_bar(metric.value, ranges)
         classification = _format_classification(metric.classification)
+        label = metric.label
+        confidence = metric.extras.get("confidence")
+        if isinstance(confidence, str) and confidence != "high":
+            # Use parentheses rather than square brackets so the
+            # label is not interpreted as Rich markup.
+            label = f"{label} ({confidence} confidence)"
         table.add_row(
-            metric.label,
+            label,
             f"{metric.value:.1f} {metric.unit}",
             classification,
             bar,

@@ -612,6 +612,18 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
     )
 
 
+def _confidence_badge_html(metric: MetricDisplay) -> str:
+    """Return a small muted badge when ``metric`` has non-high confidence."""
+    confidence = metric.extras.get("confidence")
+    if not isinstance(confidence, str) or confidence == "high":
+        return ""
+    return (
+        f'<span class="confidence-badge" '
+        f'style="color:#888;font-size:0.85em;margin-left:0.4em">'
+        f"[{_esc(confidence)} confidence]</span>"
+    )
+
+
 def _html_gauges(metrics: list[MetricDisplay]) -> str:
     targets = {
         "f0": PITCH_RANGES,
@@ -626,9 +638,10 @@ def _html_gauges(metrics: list[MetricDisplay]) -> str:
         if metric.key in targets:
             rng = targets[metric.key]
             short = metric.label.split("(")[0].strip()
+            badge = _confidence_badge_html(metric)
             gauge_cards.append(
                 f'<div class="gauge-card">\n'
-                f"<h3>{_esc(short)}</h3>\n"
+                f"<h3>{_esc(short)}{badge}</h3>\n"
                 f"{_svg_gauge(metric.value, rng, short, metric.unit)}\n"
                 f"</div>"
             )
@@ -646,10 +659,11 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
             continue
         for rng in ALL_RANGES:
             if rng.metric_name == _PRIMARY_METRIC_LABELS.get(metric.key):
+                badge = _confidence_badge_html(metric)
                 rows.append(
                     f'<div class="spectrum-row">\n'
                     f'  <div class="spectrum-label">'
-                    f"{_esc(metric.label)}</div>\n"
+                    f"{_esc(metric.label)}{badge}</div>\n"
                     f'  <div class="spectrum-bar-wrap">'
                     f"{_svg_spectrum_bar(metric.value, rng)}</div>\n"
                     f'  <div class="spectrum-value">'
