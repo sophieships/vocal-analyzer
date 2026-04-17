@@ -375,10 +375,10 @@ def test_summary_reports_both_feminine_pitch_and_resonance():
     result.formants.whole_recording.formant_dispersion_hz = 1200.0
     result.formants.whole_recording.vtl_cm = 14.58
     summary = generate_summary(result)
-    assert (
-        "your pitch and resonance spacing are both reading in the feminine range"
-        in summary.lower()
-    )
+    lowered = summary.lower()
+    assert "median f0 (210 hz)" in lowered
+    assert "resonance proxy" in lowered
+    assert "feminine-labeled reference band" in lowered
 
 
 def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
@@ -387,8 +387,75 @@ def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
     result.formants.whole_recording.formant_dispersion_hz = 1000.0
     result.formants.whole_recording.vtl_cm = 17.5
     summary = generate_summary(result)
-    assert "your pitch (210 hz) is in the feminine range" in summary.lower()
-    assert "resonance spacing is still reading masculine" in summary.lower()
+    lowered = summary.lower()
+    assert "median f0 (210 hz)" in lowered
+    assert "feminine-labeled reference band" in lowered
+    assert "resonance proxy" in lowered
+    assert "masculine-labeled reference band" in lowered
+
+
+# ── Regression: old overclaiming language must not return ──────────────────
+
+
+_FORBIDDEN_OVERCLAIMING_PHRASES = (
+    "is in the feminine range",
+    "is in the masculine range",
+    "is in the androgynous range",
+    "is currently in the masculine range",
+    "is currently in the feminine range",
+    "is currently in the androgynous range",
+    "reading in the feminine range",
+    "reading in the masculine range",
+    "reading in the androgynous range",
+    "resonance spacing is still reading",
+)
+
+
+def _assert_no_overclaiming_language(summary: str) -> None:
+    lowered = summary.lower()
+    for phrase in _FORBIDDEN_OVERCLAIMING_PHRASES:
+        assert phrase not in lowered, (
+            f"Summary contains disallowed classification phrasing: {phrase!r}"
+        )
+    assert "reference band" in lowered
+
+
+def test_summary_uses_reference_band_language_for_feminine_pitch():
+    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1200.0
+    result.formants.whole_recording.vtl_cm = 14.58
+    summary = generate_summary(result)
+    _assert_no_overclaiming_language(summary)
+
+
+def test_summary_uses_reference_band_language_for_masculine_pitch():
+    result = _make_result(pitch_median=130.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1050.0
+    result.formants.whole_recording.vtl_cm = 17.0
+    summary = generate_summary(result)
+    _assert_no_overclaiming_language(summary)
+
+
+def test_summary_uses_reference_band_language_for_androgynous_pitch():
+    result = _make_result(pitch_median=160.0, include_whole=True, include_per_vowel=False)
+    assert result.formants.whole_recording is not None
+    result.formants.whole_recording.formant_dispersion_hz = 1140.0
+    result.formants.whole_recording.vtl_cm = 15.7
+    summary = generate_summary(result)
+    _assert_no_overclaiming_language(summary)
+
+
+def test_summary_uses_reference_band_language_without_whole_recording():
+    result = _make_result(
+        pitch_median=210.0, include_whole=False, include_per_vowel=False
+    )
+    summary = generate_summary(result)
+    lowered = summary.lower()
+    for phrase in _FORBIDDEN_OVERCLAIMING_PHRASES:
+        assert phrase not in lowered
+    assert "reference band" in lowered
 
 
 def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():

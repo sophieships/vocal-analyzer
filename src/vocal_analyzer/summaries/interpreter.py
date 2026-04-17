@@ -32,11 +32,30 @@ _VOICE_QUALITY_LABELS = {
 
 
 def _dispersion_unavailable_explanation() -> str:
-    """Explain why whole-recording resonance could not be classified."""
+    """Explain why the whole-recording resonance proxy could not be overlaid."""
     return (
         "Whole-recording formants were extracted, but fewer than 3 usable formants were "
-        "available for reliable formant-dispersion and VTL estimation. Resonance is shown "
-        "descriptively only for this result."
+        "available for reliable formant-dispersion and VTL estimation. The resonance "
+        "proxy is shown descriptively only for this result."
+    )
+
+
+def _reference_band_phrase(label: str) -> str:
+    """Name a reference band without implying a judgement of the speaker.
+
+    The phrasing deliberately says "reference band" rather than "range" and
+    says a value "falls within" a band rather than "is in" one, because the
+    bands are overlays used to contextualize acoustic cues, not classifications
+    of the person being analyzed.
+    """
+    return f"the current {label}-labeled reference band"
+
+
+def _pitch_reference_sentence(median_hz: float, label: str) -> str:
+    """Describe where a median F0 falls within its reference band."""
+    return (
+        f"Your median F0 ({median_hz:.0f} Hz) falls within "
+        f"{_reference_band_phrase(label)}."
     )
 
 
@@ -144,85 +163,81 @@ def generate_summary(result: AnalysisResult) -> str:
 
     parts = []
 
-    # Lead with the most impactful finding
+    # Lead with the most impactful finding. Branches describe where measured
+    # cues fall within reference bands — they do not classify the speaker.
+    pitch_sentence = _pitch_reference_sentence(result.pitch.median, pitch_class)
     if whole is None and per_vowel is None:
-        if pitch_class == "feminine":
+        if pitch_class == "androgynous":
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
-                "We couldn't extract usable formant data from this recording, so resonance "
-                "guidance is unavailable for this run."
-            )
-        elif pitch_class == "androgynous":
-            parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "Use a longer voiced sample if you want resonance to be measured reliably "
-                "on the same run."
+                f"{pitch_sentence} "
+                "Use a longer voiced sample if you want the resonance proxy to be "
+                "measured reliably on the same run."
             )
         else:
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
-                "We couldn't extract usable formant data from this recording, so resonance "
-                "guidance is unavailable for this run."
+                f"{pitch_sentence} "
+                "We couldn't extract usable formant data from this recording, so "
+                "resonance-proxy guidance is unavailable for this run."
             )
     elif whole is None:
-        if pitch_class == "feminine":
+        if pitch_class == "androgynous":
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
-                "This saved result predates whole-recording dispersion/VTL, so resonance is "
-                "shown descriptively only here."
-            )
-        elif pitch_class == "androgynous":
-            parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "This legacy result's resonance values are descriptive only because it "
-                "predates whole-recording dispersion/VTL."
+                f"{pitch_sentence} "
+                "This legacy result's resonance-proxy values are descriptive only "
+                "because it predates whole-recording dispersion/VTL."
             )
         else:
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
-                "This saved result predates whole-recording dispersion/VTL, so resonance is "
-                "shown descriptively only here."
+                f"{pitch_sentence} "
+                "This saved result predates whole-recording dispersion/VTL, so the "
+                "resonance proxy is shown descriptively only here."
             )
     elif dispersion_class is None:
-        if pitch_class == "feminine":
+        if pitch_class == "masculine":
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range. "
-                "Whole-recording formants are present, but there were not enough usable "
-                "formants to classify resonance spacing reliably in this result."
-            )
-        elif pitch_class == "androgynous":
-            parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "This run's resonance values are descriptive only because there were not "
-                "enough usable formants to classify resonance spacing reliably."
+                f"{pitch_sentence} "
+                "Pitch and resonance work together, so building both gradually is "
+                "key even when this run cannot overlay the resonance-proxy band "
+                "reliably."
             )
         else:
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
-                "Pitch and resonance work together, so building both gradually is key even "
-                "when this run cannot classify resonance spacing reliably."
+                f"{pitch_sentence} "
+                "Whole-recording formants are present, but there were not enough "
+                "usable formants to overlay the resonance-proxy band reliably in "
+                "this result."
             )
     else:
-        if pitch_class == "feminine" and dispersion_class == "feminine":
+        dispersion_sentence = (
+            "Your whole-recording resonance proxy also falls within "
+            f"{_reference_band_phrase(dispersion_class)}."
+        )
+        if pitch_class == dispersion_class:
             parts.append(
-                "Your pitch and resonance spacing are both reading in the feminine range."
-            )
-        elif pitch_class == "feminine" and dispersion_class != "feminine":
-            parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the feminine range, "
-                f"but your resonance spacing is still reading {dispersion_class}. "
-                "Pitch and resonance do not automatically move together, so those two "
-                "cues may still be moving at different rates."
+                f"Your median F0 ({result.pitch.median:.0f} Hz) and whole-recording "
+                f"resonance proxy both fall within "
+                f"{_reference_band_phrase(pitch_class)}. "
+                "Because resonance is estimated from whole-recording formant "
+                "spacing, treat it as a descriptive size/resonance cue rather than "
+                "a definitive perception result."
             )
         elif pitch_class == "androgynous":
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is in the androgynous range. "
-                "Read that alongside the resonance result, because pitch and resonance "
-                "do not automatically move together."
+                f"{pitch_sentence} {dispersion_sentence} "
+                "Read those cues alongside each other, because pitch and the "
+                "resonance proxy do not automatically move together."
+            )
+        elif pitch_class == "feminine":
+            parts.append(
+                f"{pitch_sentence} "
+                "Your whole-recording resonance proxy, however, still falls within "
+                f"{_reference_band_phrase(dispersion_class)}. "
+                "Pitch and the resonance proxy do not automatically move together, "
+                "so those two cues may be moving at different rates."
             )
         else:
             parts.append(
-                f"Your pitch ({result.pitch.median:.0f} Hz) is currently in the masculine range. "
+                f"{pitch_sentence} {dispersion_sentence} "
                 "Pitch and resonance work together, so building both gradually is key."
             )
 
