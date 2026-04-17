@@ -28,8 +28,10 @@ from vocal_analyzer.models.results import AnalysisResult
 class MetricCategory(StrEnum):
     """Where a metric should appear in a typical dashboard layout.
 
-    - PRIMARY: classified gender-perception metrics (F0, formant dispersion).
-      Rendered as spectrum bars / gauges in the top-of-page summary.
+    - PRIMARY: cues with a reference-band overlay (F0, formant-dispersion
+      resonance proxy). Rendered as spectrum bars / gauges in the
+      top-of-page summary. The overlays are reference bands, not
+      classifications of the speaker.
     - SECONDARY: descriptive scalar metrics (HNR, VTL, expressiveness, etc.).
       Rendered as a tile grid with hover tooltips.
     - DETAIL: low-level raw measurements (F1/F2/F3 medians, frame counts)
@@ -74,13 +76,15 @@ class MetricDisplay:
 
 _TOOLTIPS: dict[str, str] = {
     "f0": (
-        "Median fundamental frequency. The pitch perceived by listeners. "
-        "Pitch is one of the strongest gender-perception cues."
+        "Median fundamental frequency. One of the strongest acoustic "
+        "correlates of gender perception, shown here as a descriptive cue "
+        "rather than a verdict."
     ),
     "formant_dispersion": (
-        "Average spacing between formants. Lower values reflect a longer "
-        "apparent vocal tract; higher values reflect a shorter tract. "
-        "More vowel-independent than raw F2."
+        "Whole-recording proxy for apparent vocal-tract size and resonance. "
+        "Lower dispersion reflects a longer apparent vocal tract; higher "
+        "dispersion reflects a shorter one. Useful for trend tracking, but "
+        "less directly validated for perception than speaking F0."
     ),
     "pitch_expressiveness": (
         "Standard deviation of F0 in semitones. A measure of how much pitch "
@@ -109,13 +113,13 @@ _TOOLTIPS: dict[str, str] = {
         "voicing. More robust to recording conditions than HNR."
     ),
     "voice_quality": (
-        "Spectral-tilt-based voice quality measure. Higher values often "
-        "correspond to a breathier source. Shown descriptively rather than "
-        "as a gender category."
+        "Spectral-tilt-based voice-quality cue. Higher values often "
+        "correspond to a breathier source. Shown as a descriptive cue, "
+        "not overlaid on a reference band."
     ),
     "voice_quality_high_f0": (
-        "Voice quality is shown descriptively. At higher F0, this measure "
-        "loses some gender-discrimination power."
+        "Voice quality shown as a descriptive cue. At higher F0, this "
+        "measure loses some gender-discrimination power."
     ),
     "f1_median": "Median first-formant frequency across voiced frames.",
     "f2_median": "Median second-formant frequency across voiced frames.",
@@ -206,7 +210,7 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
         displays.append(
             MetricDisplay(
                 key="formant_dispersion",
-                label="Formant Dispersion",
+                label="Resonance Proxy (Formant Dispersion)",
                 category=MetricCategory.PRIMARY,
                 value=whole.formant_dispersion_hz,
                 unit="Hz",

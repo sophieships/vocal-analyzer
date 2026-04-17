@@ -97,6 +97,23 @@ def test_primary_metrics_include_f0_and_dispersion():
     assert keys == ["f0", "formant_dispersion"]
 
 
+def test_dispersion_label_frames_metric_as_resonance_proxy():
+    result = _make_result()
+    displays = build_metric_displays(result)
+    dispersion = next(m for m in displays if m.key == "formant_dispersion")
+    assert dispersion.label == "Resonance Proxy (Formant Dispersion)"
+    assert "proxy" in dispersion.tooltip.lower()
+    assert "less directly validated for perception" in dispersion.tooltip.lower()
+
+
+def test_f0_tooltip_frames_metric_as_correlate_not_verdict():
+    result = _make_result()
+    displays = build_metric_displays(result)
+    f0 = next(m for m in displays if m.key == "f0")
+    assert "correlate" in f0.tooltip.lower()
+    assert "verdict" in f0.tooltip.lower()
+
+
 def test_primary_metric_classifications_use_published_ranges():
     result = _make_result(pitch_median=126.0)  # masculine
     displays = build_metric_displays(result)
