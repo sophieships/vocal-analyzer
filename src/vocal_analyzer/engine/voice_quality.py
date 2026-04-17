@@ -348,16 +348,23 @@ def _compute_residual_h1_star(
 # ── CPPS (smoothed cepstral peak prominence) ─────────────────────────
 #
 # Praat's "Get CPPS" parameters (Hillenbrand & Houde 1996, smoothed
-# variant by Heman-Ackah et al. 2003):
-#   pitch_floor/ceiling: quefrency search band for the cepstral peak
-#   time_averaging_window: 0.02 s (standard Praat default)
-#   quefrency_averaging_window: 0.0005 s (standard Praat default)
-#   tolerance: 0.05 (fraction around the peak)
-#   trend_line: "Exponential decay" with "Robust slow" fit
+# variant by Heman-Ackah et al. 2003; parameter standardization per the
+# 2026 audit §3 citing Buckley, Abur & Stepp 2023):
+#   pitch_floor/ceiling:        quefrency search band for the cepstral peak
+#   time_averaging_window:      0.01 s  — audit recommendation (was 0.02)
+#   quefrency_averaging_window: 0.001 s — audit recommendation (was 0.0005)
+#   tolerance:                  0.05 (fraction around the peak)
+#   trend_line:                 "Exponential decay" with "Robust slow" fit
+#
+# The audit warns that CPPS values range roughly 6-19 dB depending on
+# these windows, so aligning with the literature-standard settings keeps
+# our values comparable with published normative data. This change
+# re-blesses all committed benchmark baselines — see the accompanying
+# bench commit for baseline updates.
 _CPPS_PITCH_FLOOR_HZ: Final[float] = 60.0
 _CPPS_PITCH_CEILING_HZ: Final[float] = 330.0
-_CPPS_TIME_AVERAGING_WINDOW: Final[float] = 0.02
-_CPPS_QUEFRENCY_AVERAGING_WINDOW: Final[float] = 0.0005
+_CPPS_TIME_AVERAGING_WINDOW: Final[float] = 0.01
+_CPPS_QUEFRENCY_AVERAGING_WINDOW: Final[float] = 0.001
 _CPPS_TOLERANCE: Final[float] = 0.05
 
 
