@@ -151,6 +151,11 @@ _TOOLTIPS: dict[str, str] = {
     ),
     "duration_seconds": "Total length of the audio file in seconds.",
     "sample_rate": "Sample rate of the audio file in Hz.",
+    "per_vowel_coverage": (
+        "Per-vowel coverage: number of detected vowel segments and vowel "
+        "classes weighted into the per-vowel formant aggregate, with the "
+        "mean stability score across segments."
+    ),
 }
 
 
@@ -479,6 +484,45 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
                 unit="",
                 formatted_value=str(whole.num_voiced_frames),
                 tooltip=_TOOLTIPS["num_voiced_frames"],
+            )
+        )
+
+    per_vowel = result.formants.per_vowel
+    if per_vowel is not None and per_vowel.evidence is not None:
+        ev = per_vowel.evidence
+        stability_part = (
+            f", stability {ev.mean_stability:.2f}"
+            if ev.mean_stability is not None
+            else ""
+        )
+        pv_extras: dict[str, object] = {
+            "segment_count": ev.segment_count,
+            "vowel_class_count": ev.vowel_class_count,
+            "language_model": ev.language_model,
+        }
+        if ev.mean_stability is not None:
+            pv_extras["mean_stability"] = ev.mean_stability
+        if (
+            ev.vowel_class_count < 3
+            and result.audio_info.duration_seconds >= 3.0
+        ):
+            pv_extras["narrow_coverage"] = True
+        displays.append(
+            MetricDisplay(
+                key="per_vowel_coverage",
+                label="Per-vowel coverage",
+                category=MetricCategory.DETAIL,
+                value=float(ev.segment_count),
+                unit="",
+                formatted_value=(
+                    f"{ev.segment_count} segment"
+                    f"{'s' if ev.segment_count != 1 else ''} / "
+                    f"{ev.vowel_class_count} class"
+                    f"{'es' if ev.vowel_class_count != 1 else ''}"
+                    f"{stability_part}"
+                ),
+                tooltip=_TOOLTIPS["per_vowel_coverage"],
+                extras=pv_extras,
             )
         )
 

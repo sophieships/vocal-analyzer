@@ -309,10 +309,23 @@ def generate_summary(result: AnalysisResult) -> str:
             "continuous speech or sustained vowels with fewer pauses."
         )
 
-    # Formant methodology note
-    if result.formants.whole_recording is not None and result.formants.per_vowel is not None:
-        n_segs = len(result.formants.vowel_segments)
-        n_classes = len(result.formants.vowel_summaries)
+    # Formant methodology note. When PerVowelEvidence is populated
+    # (Commit 18 onward) its segment_count / vowel_class_count are the
+    # source of truth; legacy payloads fall back to counting the raw
+    # lists so pre-evidence history entries continue to render.
+    per_vowel = result.formants.per_vowel
+    pv_evidence = per_vowel.evidence if per_vowel is not None else None
+    if result.formants.whole_recording is not None and per_vowel is not None:
+        n_segs = (
+            pv_evidence.segment_count
+            if pv_evidence is not None
+            else len(result.formants.vowel_segments)
+        )
+        n_classes = (
+            pv_evidence.vowel_class_count
+            if pv_evidence is not None
+            else len(result.formants.vowel_summaries)
+        )
         parts.append(
             "\n\nNote: Whole-recording formants remain the continuity baseline for "
             "history and benchmark comparisons."
@@ -325,16 +338,24 @@ def generate_summary(result: AnalysisResult) -> str:
         )
         if n_classes < 3 and result.audio_info.duration_seconds >= 3.0:
             parts.append(
-                f" This recording included {n_classes} vowel "
-                f"class{'es' if n_classes != 1 else ''}; for broader resonance "
+                f" Narrow coverage: this recording included {n_classes} vowel "
+                f"class{'es' if n_classes != 1 else ''}. For broader resonance "
                 "comparisons, multi-vowel speech samples typically give more "
                 "representative dispersion estimates than narrow vowel samples. "
                 "If this was a deliberate sustained vowel, the per-vowel readings "
                 "still reflect what was spoken."
             )
-    elif result.formants.per_vowel is not None:
-        n_segs = len(result.formants.vowel_segments)
-        n_classes = len(result.formants.vowel_summaries)
+    elif per_vowel is not None:
+        n_segs = (
+            pv_evidence.segment_count
+            if pv_evidence is not None
+            else len(result.formants.vowel_segments)
+        )
+        n_classes = (
+            pv_evidence.vowel_class_count
+            if pv_evidence is not None
+            else len(result.formants.vowel_summaries)
+        )
         parts.append(
             f"\n\nFormant values are based on {n_segs} detected vowel "
             f"segment{'s' if n_segs != 1 else ''} across {n_classes} vowel "

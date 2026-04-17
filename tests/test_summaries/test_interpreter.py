@@ -225,6 +225,35 @@ def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
     assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
+def test_summary_uses_per_vowel_evidence_counts_when_available() -> None:
+    from vocal_analyzer.models.results import PerVowelEvidence
+
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0)
+    result.formants.per_vowel.evidence = PerVowelEvidence(
+        segment_count=18,
+        vowel_class_count=4,
+        mean_stability=0.85,
+    )
+    summary = generate_summary(result)
+    # Narrow-coverage flag must be suppressed because evidence reports
+    # 4 vowel classes even though the raw summary list has only 1.
+    assert "narrow coverage" not in summary.lower()
+    assert "18 vowel segment" in summary.lower()
+    assert "4 vowel class" in summary.lower()
+
+
+def test_summary_flags_narrow_coverage_using_evidence_counts() -> None:
+    from vocal_analyzer.models.results import PerVowelEvidence
+
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=3, duration_seconds=5.0)
+    result.formants.per_vowel.evidence = PerVowelEvidence(
+        segment_count=4,
+        vowel_class_count=2,
+    )
+    summary = generate_summary(result)
+    assert "narrow coverage" in summary.lower()
+
+
 def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
     result = _make_result(
         include_whole=False,

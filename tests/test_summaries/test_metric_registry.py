@@ -11,6 +11,7 @@ from vocal_analyzer.models.results import (
     FormantResult,
     HarmonicityResult,
     MetricEvidence,
+    PerVowelEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -38,6 +39,7 @@ def _make_result(
     include_dispersion: bool = True,
     include_per_vowel: bool = False,
     include_percentile_stats: bool = False,
+    per_vowel_evidence: PerVowelEvidence | None = None,
     measurement_warnings: list[str] | None = None,
     sample_rate: int = 44100,
     duration_seconds: float = 5.0,
@@ -65,6 +67,7 @@ def _make_result(
                 f1_median=520.0, f2_median=1650.0, f3_median=2825.0
             ),
             vowel_summaries=[],
+            evidence=per_vowel_evidence,
         )
 
     return AnalysisResult(
@@ -120,6 +123,48 @@ def test_dispersion_label_frames_metric_as_resonance_proxy():
     assert dispersion.label == "Resonance Proxy (Formant Dispersion)"
     assert "proxy" in dispersion.tooltip.lower()
     assert "less directly validated for perception" in dispersion.tooltip.lower()
+
+
+def test_per_vowel_coverage_display_includes_evidence_extras():
+    evidence = PerVowelEvidence(
+        segment_count=5,
+        vowel_class_count=2,
+        mean_stability=0.82,
+    )
+    result = _make_result(
+        include_per_vowel=True,
+        per_vowel_evidence=evidence,
+        duration_seconds=6.0,
+    )
+    displays = build_metric_displays(result)
+    coverage = next(m for m in displays if m.key == "per_vowel_coverage")
+    assert coverage.category is MetricCategory.DETAIL
+    assert "5 segments / 2 classes" in coverage.formatted_value
+    assert "stability 0.82" in coverage.formatted_value
+    assert coverage.extras["segment_count"] == 5
+    assert coverage.extras["vowel_class_count"] == 2
+    assert coverage.extras["mean_stability"] == 0.82
+    assert coverage.extras["language_model"] == "english_heuristic"
+    assert coverage.extras.get("narrow_coverage") is True
+
+
+def test_per_vowel_coverage_omitted_when_evidence_missing():
+    result = _make_result(include_per_vowel=True)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert "per_vowel_coverage" not in keys
+
+
+def test_per_vowel_coverage_omits_narrow_flag_when_enough_classes():
+    evidence = PerVowelEvidence(segment_count=12, vowel_class_count=4)
+    result = _make_result(
+        include_per_vowel=True,
+        per_vowel_evidence=evidence,
+        duration_seconds=6.0,
+    )
+    coverage = next(
+        m for m in build_metric_displays(result) if m.key == "per_vowel_coverage"
+    )
+    assert "narrow_coverage" not in coverage.extras
 
 
 def test_f0_display_omits_extras_when_pitch_evidence_is_high():
