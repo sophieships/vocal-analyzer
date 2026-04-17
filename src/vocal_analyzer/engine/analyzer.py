@@ -137,11 +137,18 @@ def _build_metric_evidence(
         case raises ``UnusableAudioError`` earlier, so 'unavailable' is
         unreachable — keeping the slot reserved for future downgrades).
       - resonance: 'unavailable' below the 16 kHz skip threshold or when
-        formant dispersion could not be computed; downgrades once per
-        caveat (high F0, source-filter coupling, low SNR).
+        formant dispersion could not be computed; otherwise downgrades
+        once per caveat via ``_downgrade`` (high F0 > 200 Hz,
+        source-filter coupling F0 > 0.8·F1, low SNR < 30 dB), so all
+        three caveats stacked land on 'unavailable'.
       - voice_quality: 'unavailable' below the skip threshold or when
-        voice-quality extraction failed; 'low' when SNR<30, F0>350,
-        or the H1-H2 correction fell back.
+        voice-quality extraction failed. When available, uses a flat
+        high → low ladder rather than the graduated downgrade resonance
+        gets: any of ``high_f0_suppression`` (F0 > 175 Hz, i.e. the
+        ``HIGH_F0_SUPPRESSION_HZ`` constant from voice_quality.py),
+        ``low_snr``, or ``correction_failed`` pins confidence at 'low'.
+        Stacking multiple caveats still yields 'low' (not 'unavailable'),
+        because a value exists and the UI wants to show it flagged.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
