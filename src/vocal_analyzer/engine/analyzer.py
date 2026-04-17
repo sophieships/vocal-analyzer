@@ -89,18 +89,20 @@ def _build_measurement_warnings(
             "and voice-quality measurements."
         )
     # SNR warning per Bridge2AI Voice Consortium (Awan et al. 2024). The
-    # message must explicitly call out which measurements are affected
-    # vs not — F0 and formants stay usable across recording conditions,
-    # only voice-quality and HNR are biased. Per #74 this is
-    # informational only, never gates any metric.
+    # message ranks measurements by how much a noisy recording is likely
+    # to bias each one — pitch most robust, whole-recording formants and
+    # the resonance proxy cautionary, voice quality and HNR the most
+    # biased. Per #74 this is informational only, never gates any metric.
     if (
         estimated_snr_db is not None
         and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
     ):
         warnings.append(
             f"Recording appears noisy (SNR ≈ {estimated_snr_db:.0f} dB). "
-            "Pitch and formant measures remain usable, but voice-quality "
-            "and HNR values may be biased."
+            "Pitch usually remains the most robust metric. Whole-recording "
+            "formant and resonance estimates may still be usable, but "
+            "interpret them with added caution under noisy conditions. "
+            "Voice-quality and HNR values are the most likely to be biased."
         )
     return warnings
 

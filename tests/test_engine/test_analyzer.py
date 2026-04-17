@@ -481,8 +481,9 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
 ) -> None:
     """Per #74: when the SNR estimator returns a value below the
     Bridge2AI 30 dB threshold, the analyzer surfaces a noisy-recording
-    warning that explicitly says pitch and formants stay usable while
-    voice-quality and HNR may be biased."""
+    warning that ranks measurement robustness explicitly — pitch most
+    robust, whole-recording formant / resonance estimates cautionary,
+    voice-quality and HNR the most likely to be biased."""
     monkeypatch.setattr(
         analyzer_module,
         "validate_audio",
@@ -562,11 +563,16 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     assert len(snr_warnings) == 1
     snr_warning = snr_warnings[0]
     assert "18 dB" in snr_warning or "19 dB" in snr_warning
-    # The warning must explicitly say which measurements are affected
-    # vs which stay usable, per the audit guidance.
-    assert "pitch" in snr_warning.lower()
-    assert "formant" in snr_warning.lower()
-    assert "voice-quality" in snr_warning.lower()
+    # The warning must rank measurement robustness, per the audit
+    # guidance: pitch most robust, resonance cautionary, voice-quality
+    # and HNR most biased.
+    lowered = snr_warning.lower()
+    assert "pitch" in lowered
+    assert "most robust" in lowered
+    assert "resonance" in lowered
+    assert "added caution" in lowered
+    assert "voice-quality" in lowered
+    assert "hnr" in lowered
     assert result.audio_info.estimated_snr_db == 18.5
 
 
