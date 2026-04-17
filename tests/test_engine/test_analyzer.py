@@ -126,6 +126,112 @@ def test_build_measurement_warnings_low_sr_suppresses_burg_high_f0_warning() -> 
     assert not any("source-filter coupling" in w for w in warnings)
 
 
+def _evidence(
+    *,
+    pitch_median_hz: float = 150.0,
+    f1_median_hz: float | None = 500.0,
+    sample_rate_hz: int = 44_100,
+    estimated_snr_db: float | None = 40.0,
+    has_voice_quality: bool = True,
+    has_formant_dispersion: bool = True,
+    voice_quality_correction_failed: bool = False,
+):
+    return analyzer_module._build_metric_evidence(
+        pitch_median_hz=pitch_median_hz,
+        f1_median_hz=f1_median_hz,
+        sample_rate_hz=sample_rate_hz,
+        estimated_snr_db=estimated_snr_db,
+        has_voice_quality=has_voice_quality,
+        has_formant_dispersion=has_formant_dispersion,
+        voice_quality_correction_failed=voice_quality_correction_failed,
+    )
+
+
+def test_build_metric_evidence_clean_recording_is_high_confidence() -> None:
+    evidence = _evidence()
+    assert evidence["pitch"].confidence == "high"
+    assert evidence["resonance"].confidence == "high"
+    assert evidence["resonance"].reasons == []
+    assert evidence["voice_quality"].confidence == "high"
+    assert evidence["voice_quality"].reasons == []
+
+
+def test_build_metric_evidence_low_sample_rate_marks_resonance_unavailable() -> None:
+    evidence = _evidence(
+        sample_rate_hz=12_000,
+        has_voice_quality=False,
+        has_formant_dispersion=False,
+    )
+    assert evidence["resonance"].confidence == "unavailable"
+    assert "sample_rate_below_16khz" in evidence["resonance"].reasons
+    assert evidence["voice_quality"].confidence == "unavailable"
+    assert "sample_rate_below_16khz" in evidence["voice_quality"].reasons
+
+
+def test_build_metric_evidence_missing_formant_dispersion_is_unavailable() -> None:
+    evidence = _evidence(has_formant_dispersion=False)
+    assert evidence["resonance"].confidence == "unavailable"
+    assert evidence["resonance"].reasons == ["insufficient_usable_formants"]
+
+
+def test_build_metric_evidence_high_f0_downgrades_resonance_once() -> None:
+    evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=600.0)
+    assert evidence["resonance"].confidence == "moderate"
+    assert evidence["resonance"].reasons == ["high_f0_burg_instability"]
+
+
+def test_build_metric_evidence_source_filter_coupling_downgrades_resonance() -> None:
+    evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=260.0)
+    assert "source_filter_coupling" in evidence["resonance"].reasons
+
+
+def test_build_metric_evidence_low_snr_downgrades_resonance() -> None:
+    evidence = _evidence(estimated_snr_db=20.0)
+    assert evidence["resonance"].confidence == "moderate"
+    assert evidence["resonance"].reasons == ["low_snr"]
+
+
+def test_build_metric_evidence_all_caveats_push_resonance_to_unavailable() -> None:
+    evidence = _evidence(
+        pitch_median_hz=220.0,
+        f1_median_hz=260.0,
+        estimated_snr_db=20.0,
+    )
+    assert evidence["resonance"].confidence == "unavailable"
+    assert set(evidence["resonance"].reasons) == {
+        "high_f0_burg_instability",
+        "source_filter_coupling",
+        "low_snr",
+    }
+
+
+def test_build_metric_evidence_missing_voice_quality_is_unavailable() -> None:
+    evidence = _evidence(has_voice_quality=False)
+    assert evidence["voice_quality"].confidence == "unavailable"
+    assert evidence["voice_quality"].reasons == ["voice_quality_extraction_failed"]
+
+
+def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
+    evidence = _evidence(pitch_median_hz=360.0, estimated_snr_db=20.0)
+    assert evidence["voice_quality"].confidence == "low"
+    assert "high_f0_suppression" in evidence["voice_quality"].reasons
+    assert "low_snr" in evidence["voice_quality"].reasons
+
+
+def test_build_metric_evidence_voice_quality_flags_correction_failed() -> None:
+    evidence = _evidence(voice_quality_correction_failed=True)
+    assert evidence["voice_quality"].confidence == "low"
+    assert evidence["voice_quality"].reasons == ["correction_failed"]
+
+
+def test_analyze_sound_populates_metric_evidence(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert set(result.metric_evidence.keys()) >= {"pitch", "resonance", "voice_quality"}
+    assert result.metric_evidence["pitch"].confidence == "high"
+
+
 def test_build_measurement_warnings_low_sr_suppresses_source_filter_even_with_f1() -> None:
     """Low-SR gate must not rely on f1_median_hz being None.
 

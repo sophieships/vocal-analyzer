@@ -25,7 +25,7 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
 )
-from vocal_analyzer.models.results import AnalysisResult, FormantResult
+from vocal_analyzer.models.results import AnalysisResult, FormantResult, MetricEvidence
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
 # H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
@@ -103,6 +103,104 @@ def _build_measurement_warnings(
             "and HNR values may be biased."
         )
     return warnings
+
+
+_CONFIDENCE_ORDER: Final[tuple[str, ...]] = ("unavailable", "low", "moderate", "high")
+
+
+def _downgrade(confidence: str) -> str:
+    """Shift ``confidence`` one step toward 'unavailable' (clamped)."""
+    idx = _CONFIDENCE_ORDER.index(confidence)
+    return _CONFIDENCE_ORDER[max(0, idx - 1)]
+
+
+def _build_metric_evidence(
+    *,
+    pitch_median_hz: float,
+    f1_median_hz: float | None,
+    sample_rate_hz: int,
+    estimated_snr_db: float | None,
+    has_voice_quality: bool,
+    has_formant_dispersion: bool,
+    voice_quality_correction_failed: bool,
+) -> dict[str, MetricEvidence]:
+    """Return structured per-metric confidence parallel to measurement warnings.
+
+    Encodes the same measurement caveats as ``_build_measurement_warnings``
+    into short token reason codes the UI can map to display strings, rather
+    than the human-readable prose emitted for ``measurement_warnings``.
+    Policy:
+      - pitch: always 'high' here; ``analyze_sound`` only reaches this
+        point when at least one voiced frame exists (the no-voiced-audio
+        case raises ``UnusableAudioError`` earlier, so 'unavailable' is
+        unreachable — keeping the slot reserved for future downgrades).
+      - resonance: 'unavailable' below the 16 kHz skip threshold or when
+        formant dispersion could not be computed; downgrades once per
+        caveat (high F0, source-filter coupling, low SNR).
+      - voice_quality: 'unavailable' below the skip threshold or when
+        voice-quality extraction failed; 'low' when SNR<30, F0>350,
+        or the H1-H2 correction fell back.
+    """
+    low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
+    low_snr = (
+        estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
+    )
+
+    pitch_evidence = MetricEvidence(confidence="high")
+
+    resonance_reasons: list[str] = []
+    if low_sample_rate:
+        resonance_confidence = "unavailable"
+        resonance_reasons.append("sample_rate_below_16khz")
+    elif not has_formant_dispersion:
+        resonance_confidence = "unavailable"
+        resonance_reasons.append("insufficient_usable_formants")
+    else:
+        resonance_confidence = "high"
+        if pitch_median_hz > 200.0:
+            resonance_confidence = _downgrade(resonance_confidence)
+            resonance_reasons.append("high_f0_burg_instability")
+        if (
+            f1_median_hz is not None
+            and f1_median_hz > 0
+            and pitch_median_hz > (0.8 * f1_median_hz)
+        ):
+            resonance_confidence = _downgrade(resonance_confidence)
+            resonance_reasons.append("source_filter_coupling")
+        if low_snr:
+            resonance_confidence = _downgrade(resonance_confidence)
+            resonance_reasons.append("low_snr")
+
+    voice_quality_reasons: list[str] = []
+    if low_sample_rate:
+        voice_quality_confidence = "unavailable"
+        voice_quality_reasons.append("sample_rate_below_16khz")
+    elif not has_voice_quality:
+        voice_quality_confidence = "unavailable"
+        voice_quality_reasons.append("voice_quality_extraction_failed")
+    else:
+        voice_quality_confidence = "high"
+        if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
+            voice_quality_confidence = "low"
+            voice_quality_reasons.append("high_f0_suppression")
+        if low_snr:
+            voice_quality_confidence = "low"
+            voice_quality_reasons.append("low_snr")
+        if voice_quality_correction_failed:
+            voice_quality_confidence = "low"
+            voice_quality_reasons.append("correction_failed")
+
+    return {
+        "pitch": pitch_evidence,
+        "resonance": MetricEvidence(
+            confidence=resonance_confidence,
+            reasons=resonance_reasons,
+        ),
+        "voice_quality": MetricEvidence(
+            confidence=voice_quality_confidence,
+            reasons=voice_quality_reasons,
+        ),
+    }
 
 
 def analyze_sound(
@@ -185,6 +283,19 @@ def analyze_sound(
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
     )
+    metric_evidence = _build_metric_evidence(
+        pitch_median_hz=pitch_result.median,
+        f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
+        sample_rate_hz=audio_info.sample_rate,
+        estimated_snr_db=audio_info.estimated_snr_db,
+        has_voice_quality=voice_quality is not None,
+        has_formant_dispersion=(
+            formant_result.formant_dispersion_hz is not None
+        ),
+        voice_quality_correction_failed=(
+            voice_quality is not None and voice_quality.correction_failed
+        ),
+    )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(
             "Voice-quality extraction was unsuccessful for this recording."
@@ -202,6 +313,7 @@ def analyze_sound(
         intensity=intensity_result,
         voice_quality=voice_quality,
         measurement_warnings=measurement_warnings,
+        metric_evidence=metric_evidence,
         spectral_tilt=(
             voice_quality.raw_h1_h2_db
             if voice_quality is not None
