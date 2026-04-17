@@ -667,6 +667,51 @@ def test_normalized_payload_strips_vowel_segment_data() -> None:
     assert normalized["result"]["formants"]["per_vowel"]["aggregate"]["f1_median"] == 600.0
 
 
+def test_normalized_payload_strips_metric_evidence() -> None:
+    row = _row("entry-1")
+    row["result"]["metric_evidence"] = {
+        "pitch": {"confidence": "high", "reasons": []},
+        "resonance": {"confidence": "low", "reasons": ["high_f0_burg_instability"]},
+    }
+    normalized = compare._normalized_result_payload(row)
+    assert "metric_evidence" not in normalized["result"]
+
+
+def test_normalized_payload_strips_per_vowel_evidence() -> None:
+    row = _row("entry-1", include_per_vowel=True)
+    row["result"]["formants"]["per_vowel"]["evidence"] = {
+        "segment_count": 5,
+        "vowel_class_count": 2,
+        "mean_stability": 0.82,
+        "language_model": "english_heuristic",
+    }
+    normalized = compare._normalized_result_payload(row)
+    assert "evidence" not in normalized["result"]["formants"]["per_vowel"]
+
+
+def test_exact_rows_match_despite_different_evidence_payloads() -> None:
+    """Evidence records should not affect exact-stability compare."""
+    first = _row("entry-1", include_per_vowel=True)
+    second = _row("entry-1", include_per_vowel=True)
+    first["result"]["metric_evidence"] = {
+        "pitch": {"confidence": "high", "reasons": []},
+    }
+    second["result"]["metric_evidence"] = {
+        "pitch": {"confidence": "low", "reasons": ["low_snr"]},
+    }
+    first["result"]["formants"]["per_vowel"]["evidence"] = {
+        "segment_count": 5,
+        "vowel_class_count": 2,
+        "language_model": "english_heuristic",
+    }
+    second["result"]["formants"]["per_vowel"]["evidence"] = {
+        "segment_count": 9,
+        "vowel_class_count": 4,
+        "language_model": "english_heuristic",
+    }
+    assert compare.compare_exact_rows([first], [second]) == []
+
+
 def test_exact_rows_match_despite_different_segment_data() -> None:
     """Rows differing only in vowel segment data should compare as equal."""
     first = _row("entry-1", include_per_vowel=True)
