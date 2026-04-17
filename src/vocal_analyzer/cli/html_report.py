@@ -38,6 +38,14 @@ HTML_COLORS = {
     "feminine": "#D94A8C",
 }
 
+# Maps a MetricDisplay.key to the MetricRanges.metric_name that describes
+# its reference band. Kept keyed so renderer labels (e.g. "Resonance Proxy
+# (Formant Dispersion)") can drift without breaking band lookups.
+_PRIMARY_METRIC_LABELS: dict[str, str] = {
+    "f0": PITCH_RANGES.metric_name,
+    "formant_dispersion": FORMANT_DISPERSION_RANGES.metric_name,
+}
+
 BG_DARK = "#0F1117"
 BG_CARD = "#181B25"
 BG_CARD_ALT = "#1E2230"
@@ -637,7 +645,7 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
         if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
-            if rng.metric_name == metric.label:
+            if rng.metric_name == _PRIMARY_METRIC_LABELS.get(metric.key):
                 rows.append(
                     f'<div class="spectrum-row">\n'
                     f'  <div class="spectrum-label">'
@@ -649,8 +657,11 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
                     f"</div>"
                 )
                 break
+    # Reference-band legend. The segments describe the band an acoustic
+    # cue falls within, not a classification of the speaker.
     legend = (
         '<div class="legend">'
+        f'<span style="color:{TEXT_PRIMARY}">Reference bands:</span>'
         f'<span><span class="legend-dot" '
         f'style="background:{HTML_COLORS["masculine"]}"></span>'
         f"Masculine</span>"
@@ -660,7 +671,7 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
         f'<span><span class="legend-dot" '
         f'style="background:{HTML_COLORS["feminine"]}"></span>'
         f"Feminine</span>"
-        f'<span style="color:{TEXT_PRIMARY}">&#9670; = You</span>'
+        f'<span style="color:{TEXT_PRIMARY}">&#9670; = your cue</span>'
         f"</div>"
     )
     return (
@@ -678,7 +689,7 @@ def _html_radar(metrics: list[MetricDisplay]) -> str:
         if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
-            if rng.metric_name == metric.label:
+            if rng.metric_name == _PRIMARY_METRIC_LABELS.get(metric.key):
                 radar_metrics.append((metric.label, metric.value, rng))
                 break
     if not radar_metrics:

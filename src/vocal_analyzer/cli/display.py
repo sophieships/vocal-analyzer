@@ -14,7 +14,6 @@ from rich.text import Text
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
 from vocal_analyzer.models.ranges import (
-    ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
     MetricRanges,
@@ -147,16 +146,22 @@ def render_analysis(
     table.add_column("Range", width=14, justify="center")
     table.add_column("Spectrum", width=BAR_WIDTH + 2)
 
+    # Match primary metrics to their reference bands by stable key rather
+    # than by display label, so relabeling (e.g. "Resonance Proxy (Formant
+    # Dispersion)") doesn't break the lookup.
+    ranges_by_key = {
+        "f0": PITCH_RANGES,
+        "formant_dispersion": FORMANT_DISPERSION_RANGES,
+    }
     metric_range_map: list[tuple[MetricDisplay, MetricRanges]] = []
     for metric in metrics:
         if metric.category is not MetricCategory.PRIMARY:
             continue
         if not metric.classification or metric.value is None:
             continue
-        for r in ALL_RANGES:
-            if r.metric_name == metric.label:
-                metric_range_map.append((metric, r))
-                break
+        rng = ranges_by_key.get(metric.key)
+        if rng is not None:
+            metric_range_map.append((metric, rng))
 
     for metric, ranges in metric_range_map:
         bar = _render_range_bar(metric.value, ranges)
@@ -170,16 +175,18 @@ def render_analysis(
 
     console.print(table)
 
-    # Range legend
+    # Reference-band legend. The segments describe the band an acoustic
+    # cue falls within, not a classification of the speaker.
     legend = Text()
-    legend.append("  ━━ ", style="blue")
+    legend.append("  Reference bands:  ", style="dim")
+    legend.append("━━ ", style="blue")
     legend.append("Masculine  ", style="dim")
     legend.append("━━ ", style="yellow")
     legend.append("Androgynous  ", style="dim")
     legend.append("━━ ", style="magenta")
     legend.append("Feminine  ", style="dim")
     legend.append("◆ ", style="bold white")
-    legend.append("= You", style="dim")
+    legend.append("= your cue", style="dim")
     console.print(legend)
     console.print()
 
