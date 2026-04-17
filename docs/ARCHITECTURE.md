@@ -22,7 +22,7 @@ Diagram design rule:
 |--------|--------|
 | **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt |
-| **Domain logic** | Research-derived **perception ranges** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`) |
+| **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
 | **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package (not installed as part of the wheel); batch-runs the analyzer on normalized audio and compares to blessed baselines |
 
@@ -95,8 +95,8 @@ flowchart TB
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
 | `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), and voice quality (`extract_hnr`, `extract_corrected_voice_quality`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
-| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes masculine / androgynous / feminine bands |
-| `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative |
+| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
+| `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
 | `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. It is **not** part of the published package layout in `pyproject.toml` (wheel only includes `src/vocal_analyzer`).
@@ -261,14 +261,15 @@ flowchart LR
     Baselines --> Compare
 ```
 
-`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark classifications track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
+`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
 
 ## 10. Methodology notes
 
 - **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a speaker-adaptive two-pass window based on De Looze & Hirst (2008). Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
 - **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This follows the Reby & McComb (2003) regression method rather than adjacent-spacing averages, and VTL is then derived from that regression slope using the Fitch (1997) formula. Whole-recording analysis uses corridor optimization when voiced frames are available; helper flows without voiced-frame context fall back to the legacy 5000/5250/5500 Hz pitch-guided heuristic.
-- **Voice quality** is stored as structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, and raw H1-H2 fallback) plus a legacy `spectral_tilt` alias for compatibility. These values are interpreted descriptively rather than classified as masculine / androgynous / feminine.
-- **HNR** is extracted via Praat's cross-correlation method (`to_harmonicity_cc`) and shown descriptively only; the actual gender gap in HNR is 0–3 dB (Goy et al. 2013), too small for reliable classification.
+- **Voice quality** is stored as structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, and raw H1-H2 fallback) plus a legacy `spectral_tilt` alias for compatibility. These values are interpreted descriptively and are not overlaid on the pitch/resonance-proxy reference bands.
+- **HNR** is extracted via Praat's cross-correlation method (`to_harmonicity_cc`) and shown descriptively only; the actual gender gap in HNR is 0–3 dB (Goy et al. 2013), too small for reliable band-based interpretation.
+- **Resonance proxy.** Whole-recording formant dispersion and VTL are shown as a size/resonance proxy for trend tracking. Formant-dispersion categories have less direct perceptual validation than speaking F0; treat them as tracking cues rather than clinical cutoffs.
 - **Source-filter coupling** at high F0 (>200 Hz) can degrade Burg LPC formant estimates due to sparse harmonic sampling (Titze 2008). This limitation is inherent to the analysis method and should be considered when interpreting results for higher-pitched voices.
 
 ## 11. External dependencies (implementation snapshot)

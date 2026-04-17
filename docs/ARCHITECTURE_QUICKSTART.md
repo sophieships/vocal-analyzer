@@ -63,7 +63,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
   - per-vowel: more precise but additive
 - Benchmarks are a **separate subsystem** that reuses the product as a library rather than duplicating analysis logic.
 - Comparison logic intentionally strips raw per-vowel segment detail so benchmark stability tracks only the stable aggregate metrics.
-- The classified metric set is now `pitch` and `formant_dispersion`; voice quality, raw F1/F2/F3, semitone variability, and HNR remain descriptive context.
+- Reference-band overlays are currently applied to `pitch` and `formant_dispersion` (the resonance proxy); voice quality, raw F1/F2/F3, semitone variability, and HNR remain descriptive context. Bands are reference overlays, not clinical cutoffs.
 
 ## Key invariants
 
