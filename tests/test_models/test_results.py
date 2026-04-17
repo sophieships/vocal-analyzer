@@ -16,6 +16,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     IntensityResult,
     MetricEvidence,
+    PerVowelEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     PreferredMetricName,
@@ -162,6 +163,66 @@ def test_analysis_result_from_dict_skips_non_dict_entries(caplog):
         restored = AnalysisResult.from_dict(data)
     assert set(restored.metric_evidence.keys()) == {"pitch"}
     assert "metric_evidence['resonance'] payload is str" in caplog.text
+
+
+def test_per_vowel_evidence_round_trip():
+    evidence = PerVowelEvidence(
+        segment_count=12,
+        vowel_class_count=4,
+        mean_stability=0.78,
+        language_model="english_heuristic",
+    )
+    restored = PerVowelEvidence.from_dict(evidence.to_dict())
+    assert restored == evidence
+
+
+def test_per_vowel_evidence_rejects_negative_counts():
+    with pytest.raises(ValueError, match="segment_count must be non-negative"):
+        PerVowelEvidence(segment_count=-1, vowel_class_count=0)
+    with pytest.raises(ValueError, match="vowel_class_count must be non-negative"):
+        PerVowelEvidence(segment_count=0, vowel_class_count=-1)
+
+
+def test_per_vowel_evidence_from_dict_defaults_language_model():
+    restored = PerVowelEvidence.from_dict(
+        {"segment_count": 3, "vowel_class_count": 2}
+    )
+    assert restored.language_model == "english_heuristic"
+    assert restored.mean_stability is None
+
+
+def test_per_vowel_formant_analysis_round_trips_evidence():
+    original = PerVowelFormantAnalysis(
+        aggregate=FormantAggregate(f1_median=520.0, f2_median=1650.0, f3_median=2800.0),
+        evidence=PerVowelEvidence(
+            segment_count=8,
+            vowel_class_count=3,
+            mean_stability=0.82,
+        ),
+    )
+    restored = PerVowelFormantAnalysis.from_dict(original.to_dict())
+    assert restored.evidence == original.evidence
+
+
+def test_per_vowel_formant_analysis_legacy_payload_has_none_evidence():
+    original = PerVowelFormantAnalysis(
+        aggregate=FormantAggregate(f1_median=520.0, f2_median=1650.0, f3_median=2800.0),
+    )
+    data = original.to_dict()
+    assert "evidence" not in data
+    restored = PerVowelFormantAnalysis.from_dict(data)
+    assert restored.evidence is None
+
+
+def test_per_vowel_formant_analysis_malformed_evidence_degrades(caplog):
+    payload = {
+        "aggregate": {"f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0},
+        "evidence": "not-a-dict",
+    }
+    with caplog.at_level(logging.WARNING):
+        restored = PerVowelFormantAnalysis.from_dict(payload)
+    assert restored.evidence is None
+    assert "per-vowel evidence payload is str" in caplog.text
 
 
 def test_round_trip_serialization():

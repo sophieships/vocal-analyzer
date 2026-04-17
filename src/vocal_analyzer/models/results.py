@@ -273,6 +273,53 @@ class WholeRecordingFormantAnalysis:
         )
 
 
+@dataclass(frozen=True)
+class PerVowelEvidence:
+    """Coverage evidence for a per-vowel formant analysis.
+
+    Descriptive-only — captures how many segments / vowel classes a result
+    was built from, and which language model's vowel centres were used to
+    group them. Attached to :class:`PerVowelFormantAnalysis` so renderers
+    can flag narrow-coverage results without re-counting the lists.
+    """
+
+    segment_count: int
+    vowel_class_count: int
+    mean_stability: float | None = None
+    # Name of the vowel-classification heuristic / language model whose
+    # centres were used to group segments. "english_heuristic" is the
+    # default today; kept as a field so future goal-profile work can
+    # record that a non-English inventory was applied.
+    language_model: str = "english_heuristic"
+
+    def __post_init__(self) -> None:
+        if self.segment_count < 0:
+            raise ValueError("segment_count must be non-negative")
+        if self.vowel_class_count < 0:
+            raise ValueError("vowel_class_count must be non-negative")
+        if self.mean_stability is not None and not isfinite(self.mean_stability):
+            raise ValueError("mean_stability must be finite when provided")
+
+    def to_dict(self) -> dict:
+        result = {
+            "segment_count": self.segment_count,
+            "vowel_class_count": self.vowel_class_count,
+            "language_model": self.language_model,
+        }
+        if self.mean_stability is not None:
+            result["mean_stability"] = self.mean_stability
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> PerVowelEvidence:
+        return cls(
+            segment_count=int(data.get("segment_count", 0)),
+            vowel_class_count=int(data.get("vowel_class_count", 0)),
+            mean_stability=_deserialize_optional_finite(data.get("mean_stability")),
+            language_model=str(data.get("language_model", "english_heuristic")),
+        )
+
+
 @dataclass
 class PerVowelFormantAnalysis:
     """Per-vowel segmented formant analysis."""
@@ -280,6 +327,7 @@ class PerVowelFormantAnalysis:
     aggregate: FormantAggregate
     vowel_segments: list[VowelSegment] = field(default_factory=list)
     vowel_summaries: list[VowelClassSummary] = field(default_factory=list)
+    evidence: PerVowelEvidence | None = None
 
     def to_dict(self) -> dict:
         result = {
@@ -289,10 +337,24 @@ class PerVowelFormantAnalysis:
             result["vowel_segments"] = [s.to_dict() for s in self.vowel_segments]
         if self.vowel_summaries:
             result["vowel_summaries"] = [s.to_dict() for s in self.vowel_summaries]
+        if self.evidence is not None:
+            result["evidence"] = self.evidence.to_dict()
         return result
 
     @classmethod
     def from_dict(cls, data: dict) -> PerVowelFormantAnalysis:
+        evidence_payload = data.get("evidence")
+        evidence: PerVowelEvidence | None
+        if isinstance(evidence_payload, dict):
+            evidence = PerVowelEvidence.from_dict(evidence_payload)
+        elif evidence_payload is None:
+            evidence = None
+        else:
+            logger.warning(
+                "per-vowel evidence payload is %s, not dict; ignoring.",
+                type(evidence_payload).__name__,
+            )
+            evidence = None
         return cls(
             aggregate=FormantAggregate.from_dict(data["aggregate"]),
             vowel_segments=[
@@ -302,6 +364,7 @@ class PerVowelFormantAnalysis:
                 VowelClassSummary.from_dict(s)
                 for s in data.get("vowel_summaries", [])
             ],
+            evidence=evidence,
         )
 
 
