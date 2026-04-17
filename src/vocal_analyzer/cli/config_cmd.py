@@ -7,10 +7,12 @@ import typer
 from vocal_analyzer.cli.config import (
     get_config_path,
     load_config,
+    update_goal_profile,
     update_whisper_model,
 )
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 
 config_app = typer.Typer(
     name="config",
@@ -36,6 +38,7 @@ def show() -> None:
     if not config_path.exists():
         console.print("[dim](file does not exist yet — showing built-in defaults)[/dim]")
     console.print(f"whisper_model = [bold]{config.whisper_model}[/bold]")
+    console.print(f"goal_profile  = [bold]{config.goal_profile}[/bold]")
 
 
 @set_app.command("whisper-model")
@@ -57,4 +60,26 @@ def set_whisper_model(
     update_whisper_model(value, config_path)
     console.print(
         f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}"
+    )
+
+
+@set_app.command("goal-profile")
+def set_goal_profile(
+    value: str = typer.Argument(
+        ...,
+        help=f"Voice goal profile. One of: {', '.join(sorted(BUILTIN_PROFILES))}.",
+    ),
+) -> None:
+    """Persist a new default voice goal profile to the user config file."""
+    if value not in BUILTIN_PROFILES:
+        console.print(
+            f"[red]Error:[/red] Unknown profile {value!r}. "
+            f"Choose from: {', '.join(sorted(BUILTIN_PROFILES))}"
+        )
+        raise typer.Exit(1)
+
+    config_path = get_config_path()
+    update_goal_profile(value, config_path)
+    console.print(
+        f"[green]Saved[/green] goal_profile = [bold]{value}[/bold] to {config_path}"
     )

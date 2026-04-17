@@ -90,3 +90,42 @@ def test_config_set_overwrites_existing_value(
     assert first.exit_code == 0, first.output
     assert second.exit_code == 0, second.output
     assert load_config(config_path).whisper_model == "base"
+
+
+def test_config_show_includes_goal_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    assert "goal_profile" in result.output
+    assert "masculine_reference" in result.output
+
+
+def test_config_set_goal_profile_persists_value(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "goal-profile", "masculine_reference"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).goal_profile == "masculine_reference"
+
+
+def test_config_set_goal_profile_rejects_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "goal-profile", "bogus"])
+
+    assert result.exit_code != 0
+    assert "bogus" in result.output or "Unknown" in result.output
+    assert not config_path.exists()
