@@ -224,6 +224,66 @@ def test_build_metric_evidence_voice_quality_flags_correction_failed() -> None:
     assert evidence["voice_quality"].reasons == ("correction_failed",)
 
 
+# ── Threshold-boundary pins ────────────────────────────────────────────
+#
+# The policy in ``_build_metric_evidence`` uses strict ``>`` comparators
+# at several thresholds. A future refactor that flips them to ``>=``
+# would silently shift the confidence string for every recording that
+# happens to land exactly on the boundary. The tests below pin the
+# at-vs-just-above behavior for each threshold so that class of
+# regression fails in pytest rather than only in a baseline re-bless.
+
+
+def test_build_metric_evidence_pitch_200_boundary_is_high() -> None:
+    at_boundary = _evidence(pitch_median_hz=200.0)
+    just_above = _evidence(pitch_median_hz=200.1)
+    assert at_boundary["resonance"].confidence == "high"
+    assert just_above["resonance"].confidence == "moderate"
+    assert "high_f0_burg_instability" in just_above["resonance"].reasons
+
+
+def test_build_metric_evidence_snr_30_boundary_is_high() -> None:
+    at_boundary = _evidence(estimated_snr_db=30.0)
+    just_below = _evidence(estimated_snr_db=29.9)
+    assert at_boundary["resonance"].confidence == "high"
+    assert "low_snr" not in at_boundary["resonance"].reasons
+    assert just_below["resonance"].confidence == "moderate"
+    assert "low_snr" in just_below["resonance"].reasons
+
+
+def test_build_metric_evidence_voice_quality_f0_175_boundary_is_high() -> None:
+    at_boundary = _evidence(pitch_median_hz=175.0)
+    just_above = _evidence(pitch_median_hz=175.1)
+    assert at_boundary["voice_quality"].confidence == "high"
+    assert "high_f0_suppression" not in at_boundary["voice_quality"].reasons
+    assert just_above["voice_quality"].confidence == "low"
+    assert "high_f0_suppression" in just_above["voice_quality"].reasons
+
+
+def test_build_metric_evidence_sample_rate_16khz_boundary() -> None:
+    at_boundary = _evidence(sample_rate_hz=16_000)
+    below_boundary = _evidence(
+        sample_rate_hz=15_999,
+        has_voice_quality=False,
+        has_formant_dispersion=False,
+    )
+    assert at_boundary["resonance"].confidence == "high"
+    assert below_boundary["resonance"].confidence == "unavailable"
+    assert "sample_rate_below_16khz" in below_boundary["resonance"].reasons
+
+
+def test_downgrade_clamps_at_unavailable() -> None:
+    # Cheap insurance: the ``max(0, idx - 1)`` clamp is currently
+    # unreachable through the _build_metric_evidence control flow
+    # (every branch that calls _downgrade starts at 'high'), but pin
+    # the clamp directly so a future caller that starts from 'low' or
+    # 'unavailable' doesn't silently wrap or raise.
+    assert analyzer_module._downgrade("unavailable") == "unavailable"
+    assert analyzer_module._downgrade("low") == "unavailable"
+    assert analyzer_module._downgrade("moderate") == "low"
+    assert analyzer_module._downgrade("high") == "moderate"
+
+
 def test_analyze_sound_populates_metric_evidence(
     sine_200hz: parselmouth.Sound,
 ) -> None:
