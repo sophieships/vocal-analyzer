@@ -907,7 +907,12 @@ class MetricEvidence:
     """
 
     confidence: ConfidenceLevel
-    reasons: list[str] = field(default_factory=list)
+    # Tuple (not list) so the frozen=True contract is real: a mutable list
+    # on a frozen dataclass still lets `evidence.reasons.append(...)` mutate
+    # an otherwise-immutable record. `__post_init__` coerces any iterable
+    # producers pass in (the engine builds a list then hands it off) so
+    # callers don't need to convert explicitly.
+    reasons: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.confidence not in VALID_CONFIDENCE_LEVELS:
@@ -915,6 +920,8 @@ class MetricEvidence:
                 "confidence must be one of "
                 + ", ".join(repr(c) for c in VALID_CONFIDENCE_LEVELS)
             )
+        if not isinstance(self.reasons, tuple):
+            object.__setattr__(self, "reasons", tuple(self.reasons))
 
     def to_dict(self) -> dict:
         return {"confidence": self.confidence, "reasons": list(self.reasons)}
@@ -936,7 +943,9 @@ class MetricEvidence:
                 type(raw_reasons).__name__,
             )
             raw_reasons = []
-        reasons = [str(r) for r in raw_reasons if isinstance(r, (str, int, float))]
+        reasons = tuple(
+            str(r) for r in raw_reasons if isinstance(r, (str, int, float))
+        )
         return cls(confidence=raw_confidence, reasons=reasons)
 
 

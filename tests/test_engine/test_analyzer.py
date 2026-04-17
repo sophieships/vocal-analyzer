@@ -151,9 +151,9 @@ def test_build_metric_evidence_clean_recording_is_high_confidence() -> None:
     evidence = _evidence()
     assert evidence["pitch"].confidence == "high"
     assert evidence["resonance"].confidence == "high"
-    assert evidence["resonance"].reasons == []
+    assert evidence["resonance"].reasons == ()
     assert evidence["voice_quality"].confidence == "high"
-    assert evidence["voice_quality"].reasons == []
+    assert evidence["voice_quality"].reasons == ()
 
 
 def test_build_metric_evidence_low_sample_rate_marks_resonance_unavailable() -> None:
@@ -171,13 +171,13 @@ def test_build_metric_evidence_low_sample_rate_marks_resonance_unavailable() -> 
 def test_build_metric_evidence_missing_formant_dispersion_is_unavailable() -> None:
     evidence = _evidence(has_formant_dispersion=False)
     assert evidence["resonance"].confidence == "unavailable"
-    assert evidence["resonance"].reasons == ["insufficient_usable_formants"]
+    assert evidence["resonance"].reasons == ("insufficient_usable_formants",)
 
 
 def test_build_metric_evidence_high_f0_downgrades_resonance_once() -> None:
     evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=600.0)
     assert evidence["resonance"].confidence == "moderate"
-    assert evidence["resonance"].reasons == ["high_f0_burg_instability"]
+    assert evidence["resonance"].reasons == ("high_f0_burg_instability",)
 
 
 def test_build_metric_evidence_source_filter_coupling_downgrades_resonance() -> None:
@@ -188,7 +188,7 @@ def test_build_metric_evidence_source_filter_coupling_downgrades_resonance() -> 
 def test_build_metric_evidence_low_snr_downgrades_resonance() -> None:
     evidence = _evidence(estimated_snr_db=20.0)
     assert evidence["resonance"].confidence == "moderate"
-    assert evidence["resonance"].reasons == ["low_snr"]
+    assert evidence["resonance"].reasons == ("low_snr",)
 
 
 def test_build_metric_evidence_all_caveats_push_resonance_to_unavailable() -> None:
@@ -208,7 +208,7 @@ def test_build_metric_evidence_all_caveats_push_resonance_to_unavailable() -> No
 def test_build_metric_evidence_missing_voice_quality_is_unavailable() -> None:
     evidence = _evidence(has_voice_quality=False)
     assert evidence["voice_quality"].confidence == "unavailable"
-    assert evidence["voice_quality"].reasons == ["voice_quality_extraction_failed"]
+    assert evidence["voice_quality"].reasons == ("voice_quality_extraction_failed",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
@@ -221,7 +221,7 @@ def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None
 def test_build_metric_evidence_voice_quality_flags_correction_failed() -> None:
     evidence = _evidence(voice_quality_correction_failed=True)
     assert evidence["voice_quality"].confidence == "low"
-    assert evidence["voice_quality"].reasons == ["correction_failed"]
+    assert evidence["voice_quality"].reasons == ("correction_failed",)
 
 
 def test_analyze_sound_populates_metric_evidence(

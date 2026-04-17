@@ -109,7 +109,19 @@ def test_metric_evidence_from_dict_malformed_reasons_degrade():
     restored = MetricEvidence.from_dict(
         {"confidence": "high", "reasons": "not-a-list"}
     )
-    assert restored.reasons == []
+    assert restored.reasons == ()
+
+
+def test_metric_evidence_coerces_list_reasons_to_tuple():
+    # Engine code builds reasons as a list then passes it to the
+    # constructor; the frozen dataclass stores them as a tuple so callers
+    # can't mutate them in place afterwards.
+    source_list = ["low_snr"]
+    evidence = MetricEvidence(confidence="low", reasons=source_list)
+    assert evidence.reasons == ("low_snr",)
+    assert isinstance(evidence.reasons, tuple)
+    source_list.append("ignored")
+    assert evidence.reasons == ("low_snr",)
 
 
 def test_analysis_result_metric_evidence_round_trip():
