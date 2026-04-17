@@ -257,6 +257,84 @@ def test_pitch_result_legacy_payload_without_min_p5_hz():
     assert pitch.min_p5_hz is None
 
 
+def test_pitch_result_round_trip_with_percentile_and_pdq_fields():
+    """Round-trip the distribution-first F0 summary fields."""
+    pitch = PitchResult(
+        mean=200.0,
+        median=199.5,
+        min=130.0,
+        max=240.0,
+        std_dev=15.0,
+        range=110.0,
+        percentage_voiced=0.92,
+        std_dev_semitones=2.1,
+        min_p5_hz=180.0,
+        p5_hz=180.0,
+        p25_hz=190.0,
+        p75_hz=210.0,
+        p95_hz=225.0,
+        iqr_hz=20.0,
+        pitch_dynamism_quotient=0.075,
+    )
+
+    data = pitch.to_dict()
+    assert data["p5_hz"] == 180.0
+    assert data["p25_hz"] == 190.0
+    assert data["p75_hz"] == 210.0
+    assert data["p95_hz"] == 225.0
+    assert data["iqr_hz"] == 20.0
+    assert data["pitch_dynamism_quotient"] == 0.075
+
+    restored = PitchResult.from_dict(data)
+    assert restored.p5_hz == 180.0
+    assert restored.p25_hz == 190.0
+    assert restored.p75_hz == 210.0
+    assert restored.p95_hz == 225.0
+    assert restored.iqr_hz == 20.0
+    assert restored.pitch_dynamism_quotient == 0.075
+
+
+def test_pitch_result_legacy_payload_without_percentile_fields():
+    """Payloads from before percentile/PDQ fields must rehydrate with
+    all new percentile fields defaulting to None, not raise."""
+    pitch = PitchResult.from_dict(
+        {
+            "mean": 180.0,
+            "median": 178.5,
+            "min": 150.0,
+            "max": 220.0,
+            "std_dev": 25.0,
+            "range": 70.0,
+            "percentage_voiced": 0.85,
+            "std_dev_semitones": 3.2,
+        }
+    )
+
+    assert pitch.p5_hz is None
+    assert pitch.p25_hz is None
+    assert pitch.p75_hz is None
+    assert pitch.p95_hz is None
+    assert pitch.iqr_hz is None
+    assert pitch.pitch_dynamism_quotient is None
+
+
+def test_pitch_result_to_dict_omits_unset_percentile_fields():
+    """Only populated percentile/PDQ fields should serialize."""
+    pitch = PitchResult(
+        mean=180.0,
+        median=178.5,
+        min=150.0,
+        max=220.0,
+        std_dev=25.0,
+        range=70.0,
+        percentage_voiced=0.85,
+    )
+
+    data = pitch.to_dict()
+    for key in ("p5_hz", "p25_hz", "p75_hz", "p95_hz", "iqr_hz", "pitch_dynamism_quotient"):
+        assert key not in data
+
+
 def test_analysis_result_from_dict_defaults_missing_spectral_tilt_to_none():
     result = AnalysisResult.from_dict(
         {
