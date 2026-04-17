@@ -302,6 +302,35 @@ def test_render_analysis_omits_confidence_annotation_when_all_high():
     assert "confidence)" not in output
 
 
+def test_render_analysis_shows_f0_distribution_when_percentiles_present():
+    result = _make_result()
+    result.pitch.p5_hz = 140.0
+    result.pitch.p25_hz = 155.0
+    result.pitch.p75_hz = 185.0
+    result.pitch.p95_hz = 210.0
+    result.pitch.iqr_hz = 30.0
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary)
+
+    output = capture.get()
+    assert "F0 Distribution" in output
+    assert "140 / 170 / 210 Hz" in output
+    assert "IQR 30 Hz" in output
+
+
+def test_render_analysis_omits_f0_distribution_when_percentiles_missing():
+    result = _make_result()
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary)
+
+    output = capture.get()
+    assert "F0 Distribution" not in output
+
+
 def test_render_analysis_voice_quality_row_with_high_f0_suppression():
     result = _make_result(
         pitch_median=190.0,

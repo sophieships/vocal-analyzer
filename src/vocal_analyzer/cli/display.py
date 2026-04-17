@@ -203,6 +203,21 @@ def render_analysis(
         )
         console.print()
 
+    if result.pitch.p5_hz is not None and result.pitch.p95_hz is not None:
+        iqr_part = (
+            f" (IQR {result.pitch.iqr_hz:.0f} Hz)"
+            if result.pitch.iqr_hz is not None
+            else ""
+        )
+        console.print(
+            "[bold]F0 Distribution[/bold] "
+            f"{result.pitch.p5_hz:.0f} / "
+            f"{result.pitch.median:.0f} / "
+            f"{result.pitch.p95_hz:.0f} Hz"
+            f"{iqr_part}"
+        )
+        console.print()
+
     if result.formants.whole_recording is not None:
         console.print("[bold]Whole-Recording Resonance[/bold]")
         dispersion = result.formants.whole_recording.formant_dispersion_hz
