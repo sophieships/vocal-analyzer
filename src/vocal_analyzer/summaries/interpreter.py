@@ -21,7 +21,41 @@ from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
 )
-from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
+
+# Display strings for the token reason codes emitted by
+# ``_build_metric_evidence``. These are the same short phrases used in
+# summary-suffix rendering and CLI badges so all surfaces agree on how a
+# reason reads. New reason codes default to a readable slug; only
+# override here when the default is awkward.
+_REASON_DISPLAY: dict[str, str] = {
+    "low_snr": "low SNR",
+    "high_f0_burg_instability": "high F0 above 200 Hz",
+    "source_filter_coupling": "F0 close to F1",
+    "sample_rate_below_16khz": "sample rate below 16 kHz",
+    "insufficient_usable_formants": "fewer than 3 usable formants",
+    "high_f0_suppression": "high F0 above the suppression threshold",
+    "correction_failed": "H1-H2 correction fell back",
+    "voice_quality_extraction_failed": "voice-quality extraction failed",
+}
+
+
+def _render_reasons(reasons: list[str]) -> str:
+    """Render reason token codes as a comma-separated display string."""
+    return ", ".join(
+        _REASON_DISPLAY.get(reason, reason.replace("_", " "))
+        for reason in reasons
+    )
+
+
+def _confidence_suffix(evidence: MetricEvidence | None) -> str:
+    """Return a parenthetical confidence-note suffix, or empty string."""
+    if evidence is None or evidence.confidence == "high":
+        return ""
+    if not evidence.reasons:
+        return f" ({evidence.confidence} confidence)"
+    return f" ({evidence.confidence} confidence: {_render_reasons(evidence.reasons)})"
+
 
 _VOICE_QUALITY_LABELS = {
     "residual_h1": "residual H1*",
@@ -242,6 +276,24 @@ def generate_summary(result: AnalysisResult) -> str:
             )
 
     parts.append(f"\n\n{_voice_quality_summary_note(result)}")
+
+    metric_confidence_labels = {
+        "pitch": "Pitch",
+        "resonance": "Resonance",
+        "voice_quality": "Voice quality",
+    }
+    degraded = [
+        (metric_name, result.metric_evidence[metric_name])
+        for metric_name in ("pitch", "resonance", "voice_quality")
+        if metric_name in result.metric_evidence
+        and result.metric_evidence[metric_name].confidence != "high"
+    ]
+    if degraded:
+        lines = [
+            f"{metric_confidence_labels[name]}{_confidence_suffix(evidence)}"
+            for name, evidence in degraded
+        ]
+        parts.append("\n\nMeasurement confidence: " + "; ".join(lines) + ".")
 
     if result.measurement_warnings:
         parts.append(

@@ -10,6 +10,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -40,6 +41,7 @@ def _make_result(
     measurement_warnings: list[str] | None = None,
     sample_rate: int = 44100,
     duration_seconds: float = 5.0,
+    metric_evidence: dict[str, MetricEvidence] | None = None,
 ) -> AnalysisResult:
     # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
     # and vtl_cm are always both set or both None.
@@ -98,6 +100,7 @@ def _make_result(
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
         voice_quality=voice_quality,
         measurement_warnings=measurement_warnings or [],
+        metric_evidence=metric_evidence or {},
     )
 
 
@@ -117,6 +120,51 @@ def test_dispersion_label_frames_metric_as_resonance_proxy():
     assert dispersion.label == "Resonance Proxy (Formant Dispersion)"
     assert "proxy" in dispersion.tooltip.lower()
     assert "less directly validated for perception" in dispersion.tooltip.lower()
+
+
+def test_f0_display_omits_extras_when_pitch_evidence_is_high():
+    result = _make_result(
+        metric_evidence={"pitch": MetricEvidence(confidence="high")}
+    )
+    displays = build_metric_displays(result)
+    f0 = next(m for m in displays if m.key == "f0")
+    assert f0.extras == {}
+
+
+def test_resonance_display_carries_confidence_when_degraded():
+    evidence = MetricEvidence(
+        confidence="low",
+        reasons=["high_f0_burg_instability", "low_snr"],
+    )
+    result = _make_result(metric_evidence={"resonance": evidence})
+    displays = build_metric_displays(result)
+    dispersion = next(m for m in displays if m.key == "formant_dispersion")
+    assert dispersion.extras.get("confidence") == "low"
+    assert dispersion.extras.get("confidence_reasons") == [
+        "high_f0_burg_instability",
+        "low_snr",
+    ]
+
+
+def test_voice_quality_display_preserves_variant_and_adds_confidence():
+    evidence = MetricEvidence(confidence="low", reasons=["low_snr"])
+    vq = VoiceQualityResult(raw_h1_h2_db=5.0, preferred_metric="raw_h1_h2")
+    result = _make_result(voice_quality=vq, metric_evidence={"voice_quality": evidence})
+    displays = build_metric_displays(result)
+    vq_display = next(m for m in displays if m.key == "voice_quality")
+    assert vq_display.extras.get("variant") == "Raw H1-H2"
+    assert vq_display.extras.get("confidence") == "low"
+    assert vq_display.extras.get("confidence_reasons") == ["low_snr"]
+
+
+def test_metric_display_to_dict_passes_structured_extras_through():
+    evidence = MetricEvidence(confidence="moderate", reasons=["low_snr"])
+    result = _make_result(metric_evidence={"pitch": evidence})
+    displays = build_metric_displays(result)
+    f0 = next(m for m in displays if m.key == "f0")
+    payload = metric_display_to_dict(f0)
+    assert payload["extras"]["confidence"] == "moderate"
+    assert payload["extras"]["confidence_reasons"] == ["low_snr"]
 
 
 def test_f0_tooltip_frames_metric_as_correlate_not_verdict():

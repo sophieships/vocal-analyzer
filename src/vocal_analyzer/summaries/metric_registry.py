@@ -22,7 +22,7 @@ from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
 )
-from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
 
 class MetricCategory(StrEnum):
@@ -64,7 +64,13 @@ class MetricDisplay:
     formatted_value: str = ""
     classification: str = ""
     tooltip: str = ""
-    extras: dict[str, str] = field(default_factory=dict)
+    # ``extras`` is a loose metadata bag consumed by renderers. Typed as
+    # ``dict[str, object]`` rather than ``dict[str, str]`` so callers can
+    # attach structured values (e.g. ``confidence_reasons: list[str]``)
+    # alongside legacy string entries like ``variant``. Every renderer
+    # that reads these keys is responsible for handling the value type
+    # it expects.
+    extras: dict[str, object] = field(default_factory=dict)
 
 
 # --- Tooltips -----------------------------------------------------------------
@@ -187,6 +193,31 @@ def _voice_quality_value(result: AnalysisResult) -> float | None:
     return vq.preferred_value()
 
 
+# --- Evidence helpers --------------------------------------------------------
+#
+# Renderers pull confidence state off ``MetricDisplay.extras`` rather than
+# chasing the raw ``result.metric_evidence`` dict, so all display-facing
+# surfaces (web payload, CLI badges, HTML report) see the same view.
+
+def _evidence_extras(
+    evidence: MetricEvidence | None,
+) -> dict[str, object]:
+    """Return ``extras`` entries for one metric's confidence state.
+
+    Returns an empty dict when ``evidence`` is ``None`` or at "high"
+    confidence with no reasons — that keeps legacy renderers that only
+    understand ``{"variant": ...}`` from seeing noise.
+    """
+    if evidence is None:
+        return {}
+    if evidence.confidence == "high" and not evidence.reasons:
+        return {}
+    return {
+        "confidence": evidence.confidence,
+        "confidence_reasons": list(evidence.reasons),
+    }
+
+
 # --- Builder -----------------------------------------------------------------
 
 
@@ -211,6 +242,7 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
             formatted_value=f"{result.pitch.median:.1f} Hz",
             classification=pitch_class,
             tooltip=_TOOLTIPS["f0"],
+            extras=_evidence_extras(result.metric_evidence.get("pitch")),
         )
     )
 
@@ -227,6 +259,7 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
                 formatted_value=f"{whole.formant_dispersion_hz:.1f} Hz",
                 classification=dispersion_class,
                 tooltip=_TOOLTIPS["formant_dispersion"],
+                extras=_evidence_extras(result.metric_evidence.get("resonance")),
             )
         )
 
@@ -349,6 +382,8 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
             if result.pitch.median > HIGH_F0_SUPPRESSION_HZ
             else _TOOLTIPS["voice_quality"]
         )
+        vq_extras: dict[str, object] = {"variant": vq_label}
+        vq_extras.update(_evidence_extras(result.metric_evidence.get("voice_quality")))
         displays.append(
             MetricDisplay(
                 key="voice_quality",
@@ -358,7 +393,7 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
                 unit="dB",
                 formatted_value=f"{voice_quality_value:.1f} dB",
                 tooltip=tooltip,
-                extras={"variant": vq_label},
+                extras=vq_extras,
             )
         )
 

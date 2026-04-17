@@ -15,6 +15,7 @@ from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     VoiceQualityResult,
@@ -146,6 +147,36 @@ def test_summary_mentions_voice_quality_when_available():
     result = _make_result()
     summary = generate_summary(result)
     assert "voice quality is described with h1*-a3* at 2.7 db" in summary.lower()
+
+
+def test_summary_omits_confidence_note_when_all_metrics_are_high() -> None:
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(confidence="high"),
+        "voice_quality": MetricEvidence(confidence="high"),
+    }
+    summary = generate_summary(result)
+    assert "measurement confidence" not in summary.lower()
+
+
+def test_summary_reports_degraded_resonance_and_voice_quality() -> None:
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(
+            confidence="low",
+            reasons=["high_f0_burg_instability", "low_snr"],
+        ),
+        "voice_quality": MetricEvidence(
+            confidence="low", reasons=["low_snr"]
+        ),
+    }
+    summary = generate_summary(result)
+    assert "measurement confidence" in summary.lower()
+    assert "resonance (low confidence: high f0 above 200 hz, low snr)" in summary.lower()
+    assert "voice quality (low confidence: low snr)" in summary.lower()
+    assert "pitch" not in summary.lower().split("measurement confidence:")[-1]
 
 
 def test_summary_avoids_old_progress_language() -> None:
