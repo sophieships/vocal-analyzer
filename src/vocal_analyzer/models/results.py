@@ -47,6 +47,14 @@ VALID_PREFERRED_METRICS: tuple[PreferredMetricName, ...] = (
 )
 VTL_CONSISTENCY_TOLERANCE_CM = 0.05
 
+ConfidenceLevel: TypeAlias = Literal["high", "moderate", "low", "unavailable"]
+VALID_CONFIDENCE_LEVELS: tuple[ConfidenceLevel, ...] = (
+    "high",
+    "moderate",
+    "low",
+    "unavailable",
+)
+
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
     """Normalize legacy F3 sentinels to an explicit missing value."""
@@ -804,6 +812,59 @@ class VoiceQualityResult:
         )
 
 
+@dataclass(frozen=True)
+class MetricEvidence:
+    """Per-metric confidence and rationale for UI surfacing.
+
+    Parallel to (not a replacement for) ``measurement_warnings``. The
+    warnings list is a flat, human-readable string set; this record is
+    the structured per-metric equivalent that lets the UI (CLI badges,
+    HTML report, web payload) mark individual tiles as degraded and
+    cite why.
+
+    ``confidence`` is a four-level ordinal:
+        high        — no known caveat
+        moderate    — minor caveat; value still usable
+        low         — value present but flagged for user caution
+        unavailable — value missing / could not be computed
+    ``reasons`` are short token codes (e.g. ``"low_snr"``) meant to be
+    mapped to display strings by the renderer; they are not prose.
+    """
+
+    confidence: ConfidenceLevel
+    reasons: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.confidence not in VALID_CONFIDENCE_LEVELS:
+            raise ValueError(
+                "confidence must be one of "
+                + ", ".join(repr(c) for c in VALID_CONFIDENCE_LEVELS)
+            )
+
+    def to_dict(self) -> dict:
+        return {"confidence": self.confidence, "reasons": list(self.reasons)}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> MetricEvidence:
+        raw_confidence = data.get("confidence")
+        if raw_confidence not in VALID_CONFIDENCE_LEVELS:
+            logger.warning(
+                "Ignoring unrecognised MetricEvidence confidence %r; "
+                "treating as 'unavailable'.",
+                raw_confidence,
+            )
+            raw_confidence = "unavailable"
+        raw_reasons = data.get("reasons") or []
+        if not isinstance(raw_reasons, list):
+            logger.warning(
+                "MetricEvidence reasons payload is %s, not list; ignoring.",
+                type(raw_reasons).__name__,
+            )
+            raw_reasons = []
+        reasons = [str(r) for r in raw_reasons if isinstance(r, (str, int, float))]
+        return cls(confidence=raw_confidence, reasons=reasons)
+
+
 @dataclass
 class AnalysisResult:
     """Complete analysis result for a single audio recording."""
@@ -815,6 +876,12 @@ class AnalysisResult:
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
+    # Structured per-metric confidence — parallel to
+    # ``measurement_warnings``, keyed by metric name (``"pitch"``,
+    # ``"resonance"``, ``"voice_quality"``, ...). Populated by the
+    # engine via ``_build_metric_evidence``. Optional / default-empty
+    # so legacy payloads without this field deserialize cleanly.
+    metric_evidence: dict[str, MetricEvidence] = field(default_factory=dict)
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
     # extraction to voiced frames. Intentionally NOT serialized by to_dict
@@ -865,6 +932,11 @@ class AnalysisResult:
             result["voice_quality"] = self.voice_quality.to_dict()
         if self.measurement_warnings:
             result["measurement_warnings"] = list(self.measurement_warnings)
+        if self.metric_evidence:
+            result["metric_evidence"] = {
+                name: evidence.to_dict()
+                for name, evidence in self.metric_evidence.items()
+            }
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
         return result
@@ -930,6 +1002,23 @@ class AnalysisResult:
                 voice_quality = VoiceQualityResult(
                     raw_h1_h2_db=spectral_tilt, preferred_metric="raw_h1_h2"
                 )
+        metric_evidence_payload = data.get("metric_evidence") or {}
+        if not isinstance(metric_evidence_payload, dict):
+            logger.warning(
+                "metric_evidence payload is %s, not dict; ignoring.",
+                type(metric_evidence_payload).__name__,
+            )
+            metric_evidence_payload = {}
+        metric_evidence: dict[str, MetricEvidence] = {}
+        for name, value in metric_evidence_payload.items():
+            if not isinstance(value, dict):
+                logger.warning(
+                    "metric_evidence[%r] payload is %s, not dict; skipping.",
+                    name,
+                    type(value).__name__,
+                )
+                continue
+            metric_evidence[str(name)] = MetricEvidence.from_dict(value)
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
@@ -938,6 +1027,7 @@ class AnalysisResult:
             intensity=intensity,
             voice_quality=voice_quality,
             measurement_warnings=list(data.get("measurement_warnings", [])),
+            metric_evidence=metric_evidence,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )

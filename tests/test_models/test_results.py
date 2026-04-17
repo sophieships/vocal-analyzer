@@ -15,6 +15,7 @@ from vocal_analyzer.models.results import (
     FormantResult,
     HarmonicityResult,
     IntensityResult,
+    MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
     PreferredMetricName,
@@ -78,6 +79,89 @@ def _make_result() -> AnalysisResult:
         spectral_tilt=4.8,
         timestamp="2025-01-01T00:00:00+00:00",
     )
+
+
+def test_metric_evidence_round_trip():
+    evidence = MetricEvidence(confidence="low", reasons=["low_snr", "high_f0_burg_instability"])
+    data = evidence.to_dict()
+    assert data == {
+        "confidence": "low",
+        "reasons": ["low_snr", "high_f0_burg_instability"],
+    }
+    restored = MetricEvidence.from_dict(data)
+    assert restored == evidence
+
+
+def test_metric_evidence_invalid_confidence_raises():
+    with pytest.raises(ValueError, match="confidence must be one of"):
+        MetricEvidence(confidence="bogus")  # type: ignore[arg-type]
+
+
+def test_metric_evidence_from_dict_unknown_confidence_degrades(caplog):
+    with caplog.at_level(logging.WARNING):
+        restored = MetricEvidence.from_dict({"confidence": "spicy", "reasons": []})
+    assert restored.confidence == "unavailable"
+    assert "Ignoring unrecognised MetricEvidence confidence" in caplog.text
+
+
+def test_metric_evidence_from_dict_malformed_reasons_degrade():
+    restored = MetricEvidence.from_dict(
+        {"confidence": "high", "reasons": "not-a-list"}
+    )
+    assert restored.reasons == []
+
+
+def test_analysis_result_metric_evidence_round_trip():
+    result = _make_result()
+    result.metric_evidence = {
+        "pitch": MetricEvidence(confidence="high"),
+        "resonance": MetricEvidence(
+            confidence="low",
+            reasons=["high_f0_burg_instability"],
+        ),
+    }
+    data = result.to_dict()
+    assert data["metric_evidence"]["pitch"] == {
+        "confidence": "high",
+        "reasons": [],
+    }
+    assert data["metric_evidence"]["resonance"] == {
+        "confidence": "low",
+        "reasons": ["high_f0_burg_instability"],
+    }
+    restored = AnalysisResult.from_dict(data)
+    assert restored.metric_evidence == result.metric_evidence
+
+
+def test_analysis_result_from_dict_legacy_payload_without_metric_evidence():
+    original = _make_result()
+    data = original.to_dict()
+    assert "metric_evidence" not in data
+    restored = AnalysisResult.from_dict(data)
+    assert restored.metric_evidence == {}
+
+
+def test_analysis_result_from_dict_malformed_metric_evidence_degrades(caplog):
+    original = _make_result()
+    data = original.to_dict()
+    data["metric_evidence"] = "not-a-dict"
+    with caplog.at_level(logging.WARNING):
+        restored = AnalysisResult.from_dict(data)
+    assert restored.metric_evidence == {}
+    assert "metric_evidence payload is str" in caplog.text
+
+
+def test_analysis_result_from_dict_skips_non_dict_entries(caplog):
+    original = _make_result()
+    data = original.to_dict()
+    data["metric_evidence"] = {
+        "pitch": {"confidence": "high", "reasons": []},
+        "resonance": "garbage",
+    }
+    with caplog.at_level(logging.WARNING):
+        restored = AnalysisResult.from_dict(data)
+    assert set(restored.metric_evidence.keys()) == {"pitch"}
+    assert "metric_evidence['resonance'] payload is str" in caplog.text
 
 
 def test_round_trip_serialization():
