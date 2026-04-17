@@ -491,3 +491,59 @@ def test_metric_display_is_immutable():
     )
     with pytest.raises(FrozenInstanceError):
         display.value = 2.0  # type: ignore[misc]
+
+
+# --- Profile-aware classification ---------------------------------------------
+
+
+def _classes_for(result: AnalysisResult) -> dict[str, str]:
+    return {
+        d.key: d.classification
+        for d in build_metric_displays(result)
+        if d.key in {"f0", "formant_dispersion"}
+    }
+
+
+def test_default_profile_classification_matches_legacy_feminine_reference():
+    """Regression guard — without changing goal_profile, the result must
+    classify exactly the same as before profile threading landed."""
+    result = _make_result(pitch_median=200.0)
+    classes = _classes_for(result)
+    assert classes["f0"] == "feminine"
+    # Fixture dispersion 1133.3 Hz falls in the androgynous band [1100, 1175)
+    assert classes["formant_dispersion"] == "androgynous"
+
+
+def test_masculine_reference_profile_renders_same_classifications_for_overlapping_bands():
+    """All reference profiles share band data today — the user's
+    selected profile changes which band is the *target*, not the
+    classify result. Confirm the classification still reflects where
+    the value actually falls."""
+    result = _make_result(pitch_median=200.0)
+    result.goal_profile = "masculine_reference"
+    classes = _classes_for(result)
+    assert classes["f0"] == "feminine"
+    assert classes["formant_dispersion"] == "androgynous"
+
+
+def test_tracking_only_profile_suppresses_classification_labels():
+    result = _make_result(pitch_median=200.0)
+    result.goal_profile = "custom_tracking_only"
+    classes = _classes_for(result)
+    assert classes["f0"] == ""
+    assert classes["formant_dispersion"] == ""
+
+
+def test_explicit_goal_profile_param_overrides_result_profile():
+    """A renderer can pass an explicit profile to re-render the same
+    result under a different overlay (e.g. comparison view)."""
+    from vocal_analyzer.models.profiles import CUSTOM_TRACKING_ONLY
+
+    result = _make_result(pitch_median=200.0)
+    assert result.goal_profile == "feminine_reference"
+    displays = build_metric_displays(result, goal_profile=CUSTOM_TRACKING_ONLY)
+    classes = {
+        d.key: d.classification for d in displays if d.key in {"f0", "formant_dispersion"}
+    }
+    assert classes["f0"] == ""
+    assert classes["formant_dispersion"] == ""

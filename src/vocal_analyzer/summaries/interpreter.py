@@ -17,9 +17,10 @@ from __future__ import annotations
 
 from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
+from vocal_analyzer.models.profiles import (
+    PITCH_METRIC,
+    RESONANCE_METRIC,
+    get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
@@ -184,14 +185,29 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
 
 
 def generate_summary(result: AnalysisResult) -> str:
-    """Generate a brief data-only summary paragraph for an analysis result."""
-    pitch_class = PITCH_RANGES.classify(result.pitch.median)
+    """Generate a brief data-only summary paragraph for an analysis result.
+
+    The summary respects ``result.goal_profile``: a tracking-only profile
+    skips classification language entirely, while reference profiles use
+    their selected band data (today, all reference profiles share band
+    values; only labels and target differ — the prose phrasing is band-
+    agnostic, so a cross-reference profile renders correctly).
+    """
+    profile = get_profile(result.goal_profile)
+    pitch_bands = profile.metric_targets[PITCH_METRIC]
+    pitch_class = (
+        pitch_bands.classify(result.pitch.median)
+        if PITCH_METRIC in profile.classify_metrics
+        else None
+    )
     whole = result.formants.whole_recording
     per_vowel = result.formants.per_vowel
     dispersion_value = whole.formant_dispersion_hz if whole is not None else None
+    resonance_bands = profile.metric_targets[RESONANCE_METRIC]
     dispersion_class = (
-        FORMANT_DISPERSION_RANGES.classify(dispersion_value)
+        resonance_bands.classify(dispersion_value)
         if dispersion_value is not None
+        and RESONANCE_METRIC in profile.classify_metrics
         else None
     )
 
