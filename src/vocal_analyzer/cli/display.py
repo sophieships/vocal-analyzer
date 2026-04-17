@@ -13,6 +13,7 @@ from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
+from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -127,6 +128,7 @@ def render_analysis(
     else:
         recorded_line = ""
     analysis_dt = datetime.fromisoformat(result.timestamp)
+    profile = get_profile(result.goal_profile)
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
@@ -134,7 +136,8 @@ def render_analysis(
             f"{recorded_line}Analyzed: {analysis_dt.strftime('%Y-%m-%d')}\n"
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
-            f"Voiced: {result.pitch.percentage_voiced:.0%}",
+            f"Voiced: {result.pitch.percentage_voiced:.0%}\n"
+            f"Goal: {profile.display_name}",
             border_style="bright_cyan",
         )
     )
@@ -153,25 +156,28 @@ def render_analysis(
         "f0": PITCH_RANGES,
         "formant_dispersion": FORMANT_DISPERSION_RANGES,
     }
-    metric_range_map: list[tuple[MetricDisplay, MetricRanges]] = []
+    primary_rows: list[tuple[MetricDisplay, MetricRanges | None]] = []
     for metric in metrics:
-        if metric.category is not MetricCategory.PRIMARY:
+        if metric.category is not MetricCategory.PRIMARY or metric.value is None:
             continue
-        if not metric.classification or metric.value is None:
-            continue
+        # Include rows even when classification is empty (tracking-only
+        # profile) — render value-only with a dim "—" for the band columns.
         rng = ranges_by_key.get(metric.key)
-        if rng is not None:
-            metric_range_map.append((metric, rng))
+        primary_rows.append((metric, rng))
 
-    for metric, ranges in metric_range_map:
-        bar = _render_range_bar(metric.value, ranges)
-        classification = _format_classification(metric.classification)
+    for metric, ranges in primary_rows:
         label = metric.label
         confidence = metric.extras.get("confidence")
         if isinstance(confidence, str) and confidence != "high":
             # Use parentheses rather than square brackets so the
             # label is not interpreted as Rich markup.
             label = f"{label} ({confidence} confidence)"
+        if metric.classification and ranges is not None:
+            bar = _render_range_bar(metric.value, ranges)
+            classification = _format_classification(metric.classification)
+        else:
+            bar = ""
+            classification = "[dim]—[/dim]"
         table.add_row(
             label,
             f"{metric.value:.1f} {metric.unit}",
