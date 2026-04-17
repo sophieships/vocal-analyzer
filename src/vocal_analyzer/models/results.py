@@ -346,7 +346,19 @@ class PerVowelFormantAnalysis:
         evidence_payload = data.get("evidence")
         evidence: PerVowelEvidence | None
         if isinstance(evidence_payload, dict):
-            evidence = PerVowelEvidence.from_dict(evidence_payload)
+            # PerVowelEvidence.__post_init__ raises on negative counts or
+            # non-finite stability. Fall back to None on any corruption so
+            # one bad stored payload cannot sink the whole AnalysisResult
+            # round-trip (parallel to how malformed metric_evidence entries
+            # are skipped in AnalysisResult.from_dict).
+            try:
+                evidence = PerVowelEvidence.from_dict(evidence_payload)
+            except (ValueError, TypeError) as exc:
+                logger.warning(
+                    "Malformed per-vowel evidence payload (%s); ignoring.",
+                    exc,
+                )
+                evidence = None
         elif evidence_payload is None:
             evidence = None
         else:

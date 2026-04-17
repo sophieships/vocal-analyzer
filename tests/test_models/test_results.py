@@ -225,6 +225,24 @@ def test_per_vowel_formant_analysis_malformed_evidence_degrades(caplog):
     assert "per-vowel evidence payload is str" in caplog.text
 
 
+def test_per_vowel_formant_analysis_invalid_evidence_fields_degrade(caplog):
+    # A dict-shaped but value-invalid payload would raise inside
+    # PerVowelEvidence.__post_init__ (negative counts). Confirm the outer
+    # from_dict catches that and logs rather than propagating.
+    payload = {
+        "aggregate": {"f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0},
+        "evidence": {
+            "segment_count": -1,
+            "vowel_class_count": 0,
+            "language_model": "english_heuristic",
+        },
+    }
+    with caplog.at_level(logging.WARNING):
+        restored = PerVowelFormantAnalysis.from_dict(payload)
+    assert restored.evidence is None
+    assert "Malformed per-vowel evidence payload" in caplog.text
+
+
 def test_round_trip_serialization():
     original = _make_result()
     original.voiced_times = np.array([0.1, 0.2, 0.3])
