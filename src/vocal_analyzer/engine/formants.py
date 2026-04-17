@@ -41,6 +41,7 @@ from vocal_analyzer.models.acoustics import (
 from vocal_analyzer.models.results import (
     FormantAggregate,
     FormantResult,
+    PerVowelEvidence,
     PerVowelFormantAnalysis,
     WholeRecordingFormantAnalysis,
 )
@@ -236,6 +237,13 @@ def extract_per_vowel_formants(
 
     f1_weighted, f2_weighted, f3_weighted = compute_weighted_formants(segments)
     summaries = summarize_by_vowel_class(segments)
+    stabilities = [s.stability_score for s in segments]
+    mean_stability = float(np.mean(stabilities)) if stabilities else None
+    evidence = PerVowelEvidence(
+        segment_count=len(segments),
+        vowel_class_count=len(summaries),
+        mean_stability=mean_stability,
+    )
     return PerVowelFormantAnalysis(
         aggregate=FormantAggregate(
             f1_median=f1_weighted,
@@ -244,4 +252,5 @@ def extract_per_vowel_formants(
         ),
         vowel_segments=segments,
         vowel_summaries=summaries,
+        evidence=evidence,
     )

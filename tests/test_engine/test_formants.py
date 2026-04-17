@@ -148,6 +148,67 @@ def test_extract_formants_logs_when_no_usable_vowel_segments_are_found(
     assert "Per-vowel formant analysis found no usable vowel segments." in caplog.text
 
 
+def test_extract_formants_populates_per_vowel_evidence(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from vocal_analyzer.models.results import VowelClassSummary, VowelSegment
+
+    _, voiced_info = extract_pitch(sine_200hz)
+    fake_segments = [
+        VowelSegment(
+            start_time=0.1,
+            end_time=0.2,
+            duration=0.1,
+            f1=500.0,
+            f2=1600.0,
+            f3=2800.0,
+            stability_score=0.8,
+            vowel_class="open",
+        ),
+        VowelSegment(
+            start_time=0.3,
+            end_time=0.45,
+            duration=0.15,
+            f1=330.0,
+            f2=2200.0,
+            f3=2900.0,
+            stability_score=0.6,
+            vowel_class="close-front",
+        ),
+    ]
+    monkeypatch.setattr(
+        formants_module,
+        "detect_vowel_segments",
+        lambda *_args, **_kwargs: fake_segments,
+    )
+    monkeypatch.setattr(
+        formants_module,
+        "summarize_by_vowel_class",
+        lambda _segments: [
+            VowelClassSummary(
+                vowel_class="open", count=1,
+                f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
+                f1_std=0.0, f2_std=0.0,
+            ),
+            VowelClassSummary(
+                vowel_class="close-front", count=1,
+                f1_median=330.0, f2_median=2200.0, f3_median=2900.0,
+                f1_std=0.0, f2_std=0.0,
+            ),
+        ],
+    )
+
+    result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="per_vowel")
+    assert result.per_vowel is not None
+    evidence = result.per_vowel.evidence
+    assert evidence is not None
+    assert evidence.segment_count == 2
+    assert evidence.vowel_class_count == 2
+    assert evidence.mean_stability == pytest.approx(0.7)
+    assert evidence.language_model == "english_heuristic"
+
+
 def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):
     call_count = 0
 
