@@ -1,0 +1,1161 @@
+[
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "feminine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-female-a",
+    "insight_count": 22,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-female-a",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-female",
+      "relation_role": "a",
+      "source_name": "A_female.wav",
+      "speaker_id": "spaa-female",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "female",
+        "open"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.68,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.732650+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 1049.1,
+        "f2_median": 1389.8,
+        "f3_median": 2771.6,
+        "f4_median": 3655.5,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 920.1,
+        "num_voiced_frames": 1131,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 1045.2,
+            "f2_median": 1353.2,
+            "f3_median": null
+          }
+        },
+        "vtl_cm": 19.02,
+        "whole_recording": {
+          "f1_median": 1049.1,
+          "f2_median": 1389.8,
+          "f3_median": 2771.6,
+          "f4_median": 3655.5,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 920.1,
+          "num_voiced_frames": 1131,
+          "vtl_cm": 19.02
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 21.1
+      },
+      "intensity": {
+        "mean_db": 65.66
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 331.3,
+        "effective_floor_hz": 162.6,
+        "iqr_hz": 3.9,
+        "max": 250.9,
+        "mean": 219.1,
+        "median": 218.6,
+        "min": 202.8,
+        "min_p5_hz": 215.1,
+        "p25_hz": 217.0,
+        "p5_hz": 215.1,
+        "p75_hz": 220.8,
+        "p95_hz": 224.2,
+        "percentage_voiced": 0.925,
+        "pitch_dynamism_quotient": 0.018,
+        "range": 48.1,
+        "std_dev": 3.9,
+        "std_dev_semitones": 0.3
+      },
+      "spectral_tilt": 6.23,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 6.24,
+        "cpps_db": 16.46,
+        "h1_a3_db": 22.09,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 6.23,
+        "residual_h1_db": -0.03
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-female",
+    "summary": "Your median F0 (219 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current masculine-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at -0.0 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (moderate confidence: high F0 above 200 Hz); Voice quality (low confidence: high F0 above the suppression threshold).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 215 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "feminine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-female-e",
+    "insight_count": 23,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-female-e",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-female",
+      "relation_role": "e",
+      "source_name": "E_female.wav",
+      "speaker_id": "spaa-female",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "female",
+        "front"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.06,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.740816+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 647.1,
+        "f2_median": 2166.9,
+        "f3_median": 2867.6,
+        "f4_median": 3381.4,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 890.4,
+        "num_voiced_frames": 1027,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 647.1,
+            "f2_median": 2169.8,
+            "f3_median": 2868.9
+          }
+        },
+        "vtl_cm": 19.65,
+        "whole_recording": {
+          "f1_median": 647.1,
+          "f2_median": 2166.9,
+          "f3_median": 2867.6,
+          "f4_median": 3381.4,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 890.4,
+          "num_voiced_frames": 1027,
+          "vtl_cm": 19.65
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 20.9
+      },
+      "intensity": {
+        "mean_db": 62.81
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.",
+        "Recording appears noisy (SNR \u2248 26 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 327.3,
+        "effective_floor_hz": 162.0,
+        "iqr_hz": 2.4,
+        "max": 225.5,
+        "mean": 216.6,
+        "median": 217.1,
+        "min": 208.3,
+        "min_p5_hz": 211.7,
+        "p25_hz": 215.8,
+        "p5_hz": 211.7,
+        "p75_hz": 218.2,
+        "p95_hz": 219.6,
+        "percentage_voiced": 0.947,
+        "pitch_dynamism_quotient": 0.011,
+        "range": 17.2,
+        "std_dev": 2.4,
+        "std_dev_semitones": 0.19
+      },
+      "spectral_tilt": 5.28,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 5.29,
+        "cpps_db": 15.58,
+        "h1_a3_db": 17.32,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 5.28,
+        "residual_h1_db": -0.09
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-female",
+    "summary": "Your median F0 (217 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current masculine-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at -0.1 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (low confidence: high F0 above 200 Hz, low SNR); Voice quality (low confidence: high F0 above the suppression threshold, low SNR).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively. Recording appears noisy (SNR \u2248 26 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 212 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "feminine",
+      "pitch": "feminine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-female-i",
+    "insight_count": 23,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-female-i",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-female",
+      "relation_role": "i",
+      "source_name": "I_female.wav",
+      "speaker_id": "spaa-female",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "female",
+        "front"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.5,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.749717+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 273.0,
+        "f2_median": 2593.0,
+        "f3_median": 3556.9,
+        "f4_median": 3895.1,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1183.0,
+        "num_voiced_frames": 1023,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 260.3,
+            "f2_median": 2591.3,
+            "f3_median": 3593.5
+          }
+        },
+        "vtl_cm": 14.79,
+        "whole_recording": {
+          "f1_median": 273.0,
+          "f2_median": 2593.0,
+          "f3_median": 3556.9,
+          "f4_median": 3895.1,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1183.0,
+          "num_voiced_frames": 1023,
+          "vtl_cm": 14.79
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 22.0
+      },
+      "intensity": {
+        "mean_db": 57.21
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.",
+        "Recording appears noisy (SNR \u2248 27 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 329.8,
+        "effective_floor_hz": 161.3,
+        "iqr_hz": 4.6,
+        "max": 230.7,
+        "mean": 217.8,
+        "median": 217.5,
+        "min": 201.5,
+        "min_p5_hz": 213.6,
+        "p25_hz": 215.2,
+        "p5_hz": 213.6,
+        "p75_hz": 219.9,
+        "p95_hz": 223.0,
+        "percentage_voiced": 0.87,
+        "pitch_dynamism_quotient": 0.015,
+        "range": 29.2,
+        "std_dev": 3.3,
+        "std_dev_semitones": 0.26
+      },
+      "spectral_tilt": 13.44,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 12.93,
+        "cpps_db": 14.02,
+        "h1_a3_db": 26.61,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 13.44,
+        "residual_h1_db": 0.12
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-female",
+    "summary": "Your median F0 (218 Hz) and whole-recording resonance proxy both fall within the current feminine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at 0.1 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (low confidence: high F0 above 200 Hz, low SNR); Voice quality (low confidence: high F0 above the suppression threshold, low SNR).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively. Recording appears noisy (SNR \u2248 27 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 214 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "feminine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-female-o",
+    "insight_count": 22,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-female-o",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-female",
+      "relation_role": "o",
+      "source_name": "O_female.wav",
+      "speaker_id": "spaa-female",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "female",
+        "back"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 6.04,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.759017+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 763.5,
+        "f2_median": 1101.8,
+        "f3_median": 2763.5,
+        "f4_median": 3874.6,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1099.5,
+        "num_voiced_frames": 1135,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 744.0,
+            "f2_median": 1100.2,
+            "f3_median": null
+          }
+        },
+        "vtl_cm": 15.92,
+        "whole_recording": {
+          "f1_median": 763.5,
+          "f2_median": 1101.8,
+          "f3_median": 2763.5,
+          "f4_median": 3874.6,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1099.5,
+          "num_voiced_frames": 1135,
+          "vtl_cm": 15.92
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 23.6
+      },
+      "intensity": {
+        "mean_db": 61.57
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 323.4,
+        "effective_floor_hz": 160.1,
+        "iqr_hz": 2.3,
+        "max": 227.7,
+        "mean": 214.3,
+        "median": 214.5,
+        "min": 201.8,
+        "min_p5_hz": 211.1,
+        "p25_hz": 213.3,
+        "p5_hz": 211.1,
+        "p75_hz": 215.6,
+        "p95_hz": 216.8,
+        "percentage_voiced": 0.886,
+        "pitch_dynamism_quotient": 0.01,
+        "range": 25.9,
+        "std_dev": 2.1,
+        "std_dev_semitones": 0.17
+      },
+      "spectral_tilt": 10.08,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 10.1,
+        "cpps_db": 15.06,
+        "h1_a3_db": 25.57,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 10.08,
+        "residual_h1_db": -0.03
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-female",
+    "summary": "Your median F0 (214 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current masculine-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at -0.0 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (moderate confidence: high F0 above 200 Hz); Voice quality (low confidence: high F0 above the suppression threshold).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 211 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "feminine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-female-u",
+    "insight_count": 23,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-female-u",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-female",
+      "relation_role": "u",
+      "source_name": "U_female.wav",
+      "speaker_id": "spaa-female",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "female",
+        "back"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 5.15,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.766848+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 380.6,
+        "f2_median": 693.7,
+        "f3_median": 2630.3,
+        "f4_median": 3167.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1029.8,
+        "num_voiced_frames": 1031,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 382.8,
+            "f2_median": 680.4,
+            "f3_median": 2624.8
+          }
+        },
+        "vtl_cm": 16.99,
+        "whole_recording": {
+          "f1_median": 380.6,
+          "f2_median": 693.7,
+          "f3_median": 2630.3,
+          "f4_median": 3167.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1029.8,
+          "num_voiced_frames": 1031,
+          "vtl_cm": 16.99
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 23.1
+      },
+      "intensity": {
+        "mean_db": 58.97
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.",
+        "Recording appears noisy (SNR \u2248 28 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 332.9,
+        "effective_floor_hz": 163.6,
+        "iqr_hz": 3.9,
+        "max": 233.3,
+        "mean": 220.5,
+        "median": 219.7,
+        "min": 212.0,
+        "min_p5_hz": 215.4,
+        "p25_hz": 218.0,
+        "p5_hz": 215.4,
+        "p75_hz": 221.9,
+        "p95_hz": 230.0,
+        "percentage_voiced": 0.924,
+        "pitch_dynamism_quotient": 0.018,
+        "range": 21.3,
+        "std_dev": 4.0,
+        "std_dev_semitones": 0.31
+      },
+      "spectral_tilt": 3.27,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 3.76,
+        "cpps_db": 8.17,
+        "h1_a3_db": 52.75,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 3.27,
+        "residual_h1_db": 0.24
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-female",
+    "summary": "Your median F0 (220 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current masculine-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at 0.2 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (low confidence: high F0 above 200 Hz, low SNR); Voice quality (low confidence: high F0 above the suppression threshold, low SNR).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively. Recording appears noisy (SNR \u2248 28 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 215 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "masculine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-male-a",
+    "insight_count": 20,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-male-a",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-male",
+      "relation_role": "a",
+      "source_name": "A_male.wav",
+      "speaker_id": "spaa-male",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "male",
+        "open"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 6.59,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.776916+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 679.5,
+        "f2_median": 1160.1,
+        "f3_median": 2647.6,
+        "f4_median": 3046.3,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 858.8,
+        "num_voiced_frames": 881,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 670.2,
+            "f2_median": 1153.5,
+            "f3_median": 2647.1
+          }
+        },
+        "vtl_cm": 20.38,
+        "whole_recording": {
+          "f1_median": 679.5,
+          "f2_median": 1160.1,
+          "f3_median": 2647.6,
+          "f4_median": 3046.3,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 858.8,
+          "num_voiced_frames": 881,
+          "vtl_cm": 20.38
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 24.2
+      },
+      "intensity": {
+        "mean_db": 62.25
+      },
+      "pitch": {
+        "effective_ceiling_hz": 218.0,
+        "effective_floor_hz": 108.0,
+        "iqr_hz": 1.5,
+        "max": 147.7,
+        "mean": 144.5,
+        "median": 144.6,
+        "min": 132.7,
+        "min_p5_hz": 142.2,
+        "p25_hz": 143.9,
+        "p5_hz": 142.2,
+        "p75_hz": 145.4,
+        "p95_hz": 146.4,
+        "percentage_voiced": 0.936,
+        "pitch_dynamism_quotient": 0.011,
+        "range": 15.0,
+        "std_dev": 1.6,
+        "std_dev_semitones": 0.19
+      },
+      "spectral_tilt": 9.54,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 9.55,
+        "cpps_db": 15.58,
+        "h1_a3_db": 24.47,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 9.54,
+        "residual_h1_db": 0.03
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-male",
+    "summary": "Your median F0 (145 Hz) and whole-recording resonance proxy both fall within the current masculine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at 0.0 dB.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 142 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "masculine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-male-e",
+    "insight_count": 20,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-male-e",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-male",
+      "relation_role": "e",
+      "source_name": "E_male.wav",
+      "speaker_id": "spaa-male",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "male",
+        "front"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 7.04,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.787730+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 467.1,
+        "f2_median": 1731.3,
+        "f3_median": 2522.1,
+        "f4_median": 3103.1,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 869.9,
+        "num_voiced_frames": 898,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 474.2,
+            "f2_median": 1793.9,
+            "f3_median": null
+          }
+        },
+        "vtl_cm": 20.12,
+        "whole_recording": {
+          "f1_median": 467.1,
+          "f2_median": 1731.3,
+          "f3_median": 2522.1,
+          "f4_median": 3103.1,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 869.9,
+          "num_voiced_frames": 898,
+          "vtl_cm": 20.12
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 22.2
+      },
+      "intensity": {
+        "mean_db": 60.81
+      },
+      "pitch": {
+        "effective_ceiling_hz": 219.3,
+        "effective_floor_hz": 108.6,
+        "iqr_hz": 1.5,
+        "max": 161.5,
+        "mean": 145.6,
+        "median": 145.6,
+        "min": 135.7,
+        "min_p5_hz": 143.4,
+        "p25_hz": 144.8,
+        "p5_hz": 143.4,
+        "p75_hz": 146.3,
+        "p95_hz": 147.8,
+        "percentage_voiced": 0.888,
+        "pitch_dynamism_quotient": 0.011,
+        "range": 25.8,
+        "std_dev": 1.6,
+        "std_dev_semitones": 0.18
+      },
+      "spectral_tilt": 9.73,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 9.75,
+        "cpps_db": 15.52,
+        "h1_a3_db": 26.08,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 9.73,
+        "residual_h1_db": 0.08
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-male",
+    "summary": "Your median F0 (146 Hz) and whole-recording resonance proxy both fall within the current masculine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at 0.1 dB.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 143 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "masculine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-male-i",
+    "insight_count": 21,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-male-i",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-male",
+      "relation_role": "i",
+      "source_name": "I_male.wav",
+      "speaker_id": "spaa-male",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "male",
+        "front"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 6.14,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.796928+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 328.8,
+        "f2_median": 2108.6,
+        "f3_median": 2699.1,
+        "f4_median": 3182.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 915.2,
+        "num_voiced_frames": 843,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 333.9,
+            "f2_median": 2103.3,
+            "f3_median": 2686.2
+          }
+        },
+        "vtl_cm": 19.12,
+        "whole_recording": {
+          "f1_median": 328.8,
+          "f2_median": 2108.6,
+          "f3_median": 2699.1,
+          "f4_median": 3182.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 915.2,
+          "num_voiced_frames": 843,
+          "vtl_cm": 19.12
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 22.5
+      },
+      "intensity": {
+        "mean_db": 60.58
+      },
+      "measurement_warnings": [
+        "Recording appears noisy (SNR \u2248 25 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 220.1,
+        "effective_floor_hz": 108.8,
+        "iqr_hz": 1.7,
+        "max": 166.3,
+        "mean": 146.1,
+        "median": 145.8,
+        "min": 130.8,
+        "min_p5_hz": 144.2,
+        "p25_hz": 145.0,
+        "p5_hz": 144.2,
+        "p75_hz": 146.8,
+        "p95_hz": 149.7,
+        "percentage_voiced": 0.955,
+        "pitch_dynamism_quotient": 0.015,
+        "range": 35.5,
+        "std_dev": 2.1,
+        "std_dev_semitones": 0.25
+      },
+      "spectral_tilt": 2.79,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 3.6,
+        "cpps_db": 16.27,
+        "h1_a3_db": 26.94,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 2.79,
+        "residual_h1_db": -0.08
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-male",
+    "summary": "Your median F0 (146 Hz) and whole-recording resonance proxy both fall within the current masculine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at -0.1 dB.\n\nMeasurement confidence: Resonance (moderate confidence: low SNR); Voice quality (low confidence: low SNR).\n\nMeasurement cautions: Recording appears noisy (SNR \u2248 25 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 144 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "masculine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-male-o",
+    "insight_count": 20,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-male-o",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-male",
+      "relation_role": "o",
+      "source_name": "O_male.wav",
+      "speaker_id": "spaa-male",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "male",
+        "back"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 6.14,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.806298+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 574.2,
+        "f2_median": 1035.5,
+        "f3_median": 2605.9,
+        "f4_median": 2991.6,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 882.3,
+        "num_voiced_frames": 838,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 578.1,
+            "f2_median": 1037.2,
+            "f3_median": 2604.6
+          }
+        },
+        "vtl_cm": 19.83,
+        "whole_recording": {
+          "f1_median": 574.2,
+          "f2_median": 1035.5,
+          "f3_median": 2605.9,
+          "f4_median": 2991.6,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 882.3,
+          "num_voiced_frames": 838,
+          "vtl_cm": 19.83
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 24.3
+      },
+      "intensity": {
+        "mean_db": 63.11
+      },
+      "pitch": {
+        "effective_ceiling_hz": 219.1,
+        "effective_floor_hz": 108.5,
+        "iqr_hz": 1.4,
+        "max": 149.1,
+        "mean": 145.4,
+        "median": 145.4,
+        "min": 130.7,
+        "min_p5_hz": 143.5,
+        "p25_hz": 144.7,
+        "p5_hz": 143.5,
+        "p75_hz": 146.1,
+        "p95_hz": 147.1,
+        "percentage_voiced": 0.951,
+        "pitch_dynamism_quotient": 0.009,
+        "range": 18.4,
+        "std_dev": 1.3,
+        "std_dev_semitones": 0.15
+      },
+      "spectral_tilt": 8.68,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 8.7,
+        "cpps_db": 16.67,
+        "h1_a3_db": 22.85,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 8.68,
+        "residual_h1_db": 0.06
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-male",
+    "summary": "Your median F0 (145 Hz) and whole-recording resonance proxy both fall within the current masculine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at 0.1 dB.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 144 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "formant_anchor",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "masculine"
+    },
+    "dataset": "spaa_vowels",
+    "entry_id": "spaa-male-u",
+    "insight_count": 21,
+    "metadata": {
+      "archive_key": "spaa_vowels",
+      "bucket": "formant_anchor",
+      "dataset": "spaa_vowels",
+      "entry_id": "spaa-male-u",
+      "expected_stressor": "sustained vowel anchor",
+      "language": "und",
+      "license_note": "CC-BY 4.0 via Zenodo",
+      "relation_group": "sustained-vowel-male",
+      "relation_role": "u",
+      "source_name": "U_male.wav",
+      "speaker_id": "spaa-male",
+      "tags": [
+        "baseline",
+        "anchor",
+        "sustained_vowel",
+        "male",
+        "back"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 7.28,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-04-01T07:44:48.817526+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 377.4,
+        "f2_median": 794.3,
+        "f3_median": 2607.0,
+        "f4_median": 2939.4,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 949.9,
+        "num_voiced_frames": 936,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 372.0,
+            "f2_median": 795.9,
+            "f3_median": 2595.1
+          }
+        },
+        "vtl_cm": 18.42,
+        "whole_recording": {
+          "f1_median": 377.4,
+          "f2_median": 794.3,
+          "f3_median": 2607.0,
+          "f4_median": 2939.4,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 949.9,
+          "num_voiced_frames": 936,
+          "vtl_cm": 18.42
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 25.9
+      },
+      "intensity": {
+        "mean_db": 58.23
+      },
+      "measurement_warnings": [
+        "Recording appears noisy (SNR \u2248 30 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 220.0,
+        "effective_floor_hz": 108.7,
+        "iqr_hz": 1.7,
+        "max": 178.7,
+        "mean": 146.0,
+        "median": 145.8,
+        "min": 140.8,
+        "min_p5_hz": 143.7,
+        "p25_hz": 145.0,
+        "p5_hz": 143.7,
+        "p75_hz": 146.6,
+        "p95_hz": 147.7,
+        "percentage_voiced": 0.894,
+        "pitch_dynamism_quotient": 0.018,
+        "range": 37.8,
+        "std_dev": 2.6,
+        "std_dev_semitones": 0.3
+      },
+      "spectral_tilt": 1.84,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "corrected_h1_h2_db": 2.04,
+        "cpps_db": 12.63,
+        "h1_a3_db": 38.09,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 1.84,
+        "residual_h1_db": 0.04
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "spaa-male",
+    "summary": "Your median F0 (146 Hz) and whole-recording resonance proxy both fall within the current masculine-labeled reference band. Because resonance is estimated from whole-recording formant spacing, treat it as a descriptive size/resonance cue rather than a definitive perception result.\n\nVoice quality is described with residual H1* at 0.0 dB.\n\nMeasurement confidence: Resonance (moderate confidence: low SNR); Voice quality (low confidence: low SNR).\n\nMeasurement cautions: Recording appears noisy (SNR \u2248 30 dB). Pitch usually remains the most robust metric. Whole-recording formant and resonance estimates may still be usable, but interpret them with added caution under noisy conditions. Voice-quality and HNR values are the most likely to be biased.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 1 vowel segment across 1 vowel class. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them. Narrow coverage: this recording included 1 vowel class. For broader resonance comparisons, multi-vowel speech samples typically give more representative dispersion estimates than narrow vowel samples. If this was a deliberate sustained vowel, the per-vowel readings still reflect what was spoken.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 144 Hz."
+  }
+]
