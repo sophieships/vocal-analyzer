@@ -30,8 +30,14 @@ from vocal_analyzer.models.results import (
 )
 
 # --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
-# Used for classifying detected segments into broad vowel classes.
-# Gender-neutral midpoints; classification is for grouping, not assessment.
+# English-inspired heuristic: the class centres below reflect American
+# English vowel space averages and are used for grouping detected segments
+# into broad classes, not for clinical assessment. Speakers of other
+# languages (or dialects with markedly different vowel inventories) may be
+# grouped into these labels imperfectly; downstream renderers surface the
+# per-vowel aggregate as descriptive-only for that reason. Gender-neutral
+# midpoints are used because this is a classification heuristic, not a
+# perception-range comparison.
 VOWEL_CLASSES: dict[VowelClassName, dict[str, float | str]] = {
     "close-front": {"f1_center": 360, "f2_center": 2500, "label": "close-front (ee, ih)"},
     "mid-front": {"f1_center": 530, "f2_center": 2050, "label": "mid-front (eh, ay)"},

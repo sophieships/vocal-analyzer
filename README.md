@@ -76,6 +76,8 @@ Pitch and formant-dispersion cues are overlaid on reference bands derived from p
 
 > **Note on formant analysis:** Raw whole-recording F1/F2/F3 medians are inherently vowel-dependent and are shown descriptively only. Whole-recording formant dispersion keeps continuity as the resonance-proxy baseline, and sustained vowels remain the best anchor when you want more controlled raw formant review.
 
+> **Per-vowel grouping is an English-inspired heuristic.** The per-vowel classes (`close-front`, `mid-front`, `open`, `mid-back`, `close-back`, `mid-central`) are grouped using approximate American-English vowel-space centres. Speakers of other languages or dialects with different vowel inventories may be grouped imperfectly; the per-vowel aggregate is descriptive-only and is not a clinical assessment.
+
 ### Methodology and framing
 
 - Pitch has stronger perceptual validation than whole-recording formant-dispersion categories.
