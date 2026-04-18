@@ -727,6 +727,7 @@ class VoiceQualityResult:
     h1_a3_db: float | None = None
     residual_h1_db: float | None = None
     cpps_db: float | None = None
+    # LTAS-derived descriptive complements; never enter preferred_value().
     alpha_ratio_db: float | None = None
     hammarberg_index_db: float | None = None
     spectral_slope_db_per_oct: float | None = None

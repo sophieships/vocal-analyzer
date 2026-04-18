@@ -664,6 +664,16 @@ class LtasMeasures:
     hammarberg_index_db: float | None
     spectral_slope_db_per_oct: float | None
 
+    def __post_init__(self) -> None:
+        for name in (
+            "alpha_ratio_db",
+            "hammarberg_index_db",
+            "spectral_slope_db_per_oct",
+        ):
+            value = getattr(self, name)
+            if value is not None and not isfinite(value):
+                raise ValueError(f"{name} must be finite when provided")
+
 
 def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     """Compute LTAS alpha ratio, Hammarberg index, and spectral slope.
