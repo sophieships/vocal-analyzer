@@ -1536,6 +1536,84 @@ def test_build_analysis_config_from_form_form_value_overrides_persisted_profile(
     assert config.goal_profile == "androgynous_reference"
 
 
+def test_upload_threads_goal_profile_to_analysis_config(client):
+    """End-to-end: a goal_profile form value must reach analyze_sound's config."""
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["goal_profile"] = config.goal_profile
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"goal_profile": "masculine_reference"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["goal_profile"] == "masculine_reference"
+
+
+def test_rerun_session_threads_goal_profile_to_analysis_config(client):
+    """End-to-end: rerun's goal_profile form value must reach the new config."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["goal_profile"] = config.goal_profile
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"goal_profile": "androgynous_reference"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["goal_profile"] == "androgynous_reference"
+
+
 def test_resolve_goal_profile_treats_blank_as_omitted():
     """Mirrors _resolve_whisper_model: empty string falls back to user config."""
     from vocal_analyzer.cli.config import UserConfig
