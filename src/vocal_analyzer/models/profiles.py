@@ -23,6 +23,7 @@ from types import MappingProxyType
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
     MetricRanges,
 )
 
@@ -32,6 +33,7 @@ from vocal_analyzer.models.ranges import (
 # without translation tables.
 PITCH_METRIC = "pitch"
 RESONANCE_METRIC = "resonance"
+SPECTRAL_TILT_METRIC = "spectral_tilt"
 
 
 @dataclass(frozen=True)
@@ -96,6 +98,7 @@ class VoiceGoalProfile:
 _BANDS: Mapping[str, MetricRanges] = MappingProxyType({
     PITCH_METRIC: PITCH_RANGES,
     RESONANCE_METRIC: FORMANT_DISPERSION_RANGES,
+    SPECTRAL_TILT_METRIC: SPECTRAL_TILT_RANGES,
 })
 
 _REFERENCE_METRICS: frozenset[str] = frozenset({PITCH_METRIC, RESONANCE_METRIC})
