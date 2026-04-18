@@ -271,6 +271,22 @@ def render_analysis(
     )
     if voice_quality_note is not None:
         console.print(f"  [dim]{voice_quality_note}[/dim]")
+    if result.voice_quality is not None:
+        ltas_parts: list[str] = []
+        if result.voice_quality.alpha_ratio_db is not None:
+            ltas_parts.append(
+                f"alpha {result.voice_quality.alpha_ratio_db:.1f} dB"
+            )
+        if result.voice_quality.hammarberg_index_db is not None:
+            ltas_parts.append(
+                f"Hammarberg {result.voice_quality.hammarberg_index_db:.1f} dB"
+            )
+        if result.voice_quality.spectral_slope_db_per_oct is not None:
+            ltas_parts.append(
+                f"slope {result.voice_quality.spectral_slope_db_per_oct:.1f} dB/oct"
+            )
+        if ltas_parts:
+            console.print("  LTAS: " + " | ".join(ltas_parts))
     console.print()
 
     # Per-vowel breakdown (if segments were detected)

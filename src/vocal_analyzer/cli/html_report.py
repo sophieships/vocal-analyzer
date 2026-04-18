@@ -868,6 +868,22 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(
             f"<dt>CPPS</dt><dd>{result.voice_quality.cpps_db:.1f} dB</dd>\n"
         )
+    if result.voice_quality is not None:
+        if result.voice_quality.alpha_ratio_db is not None:
+            parts.append(
+                "<dt>Alpha ratio (LTAS)</dt><dd>"
+                f"{result.voice_quality.alpha_ratio_db:.1f} dB</dd>\n"
+            )
+        if result.voice_quality.hammarberg_index_db is not None:
+            parts.append(
+                "<dt>Hammarberg index</dt><dd>"
+                f"{result.voice_quality.hammarberg_index_db:.1f} dB</dd>\n"
+            )
+        if result.voice_quality.spectral_slope_db_per_oct is not None:
+            parts.append(
+                "<dt>Spectral slope</dt><dd>"
+                f"{result.voice_quality.spectral_slope_db_per_oct:.1f} dB/oct</dd>\n"
+            )
     parts.append("</dl>\n")
 
     parts.append("</div>\n")
