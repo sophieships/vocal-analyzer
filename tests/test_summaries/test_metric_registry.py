@@ -547,3 +547,63 @@ def test_explicit_goal_profile_param_overrides_result_profile():
     }
     assert classes["f0"] == ""
     assert classes["formant_dispersion"] == ""
+
+
+# ── Coherence tile (#101) ────────────────────────────────────────────────────
+
+
+def test_coherence_tile_omitted_when_result_has_no_record() -> None:
+    """No coherence record on the result -> no tile in the display list."""
+    result = _make_result()
+    assert result.f0_tilt_coherence is None
+    displays = build_metric_displays(result)
+    assert not any(d.key == "f0_tilt_coherence" for d in displays)
+
+
+def test_coherence_tile_renders_classification_and_score() -> None:
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    result = _make_result()
+    result.f0_tilt_coherence = F0TiltCoherence(
+        score=0.82, classification="matched"
+    )
+    displays = build_metric_displays(result)
+    coherence_display = next(
+        (d for d in displays if d.key == "f0_tilt_coherence"), None
+    )
+    assert coherence_display is not None
+    assert coherence_display.category.value == "coherence"
+    assert coherence_display.classification == "matched"
+    assert coherence_display.formatted_value == "matched (0.82)"
+
+
+def test_coherence_tile_extras_carry_evidence_when_degraded() -> None:
+    from vocal_analyzer.models.results import F0TiltCoherence, MetricEvidence
+
+    result = _make_result()
+    result.f0_tilt_coherence = F0TiltCoherence(
+        score=0.5, classification="neutral"
+    )
+    result.metric_evidence["f0_tilt_coherence"] = MetricEvidence(
+        confidence="low", reasons=["low_snr"]
+    )
+    displays = build_metric_displays(result)
+    coherence_display = next(d for d in displays if d.key == "f0_tilt_coherence")
+    assert coherence_display.extras["confidence"] == "low"
+    assert coherence_display.extras["confidence_reasons"] == ["low_snr"]
+
+
+def test_coherence_tile_renders_under_tracking_only_profile() -> None:
+    """Coherence is descriptive percentile math — it renders for any profile."""
+    from vocal_analyzer.models.profiles import CUSTOM_TRACKING_ONLY
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    result = _make_result()
+    result.goal_profile = "custom_tracking_only"
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.8, classification="matched")
+    displays = build_metric_displays(result, goal_profile=CUSTOM_TRACKING_ONLY)
+    coherence_display = next(
+        (d for d in displays if d.key == "f0_tilt_coherence"), None
+    )
+    assert coherence_display is not None
+    assert coherence_display.classification == "matched"

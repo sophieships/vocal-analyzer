@@ -13,12 +13,14 @@ from vocal_analyzer.models.profiles import (
     MASCULINE_REFERENCE,
     PITCH_METRIC,
     RESONANCE_METRIC,
+    SPECTRAL_TILT_METRIC,
     VoiceGoalProfile,
     get_profile,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
 )
 
 
@@ -121,6 +123,21 @@ def test_voice_goal_profile_coerces_loose_inputs_to_immutable_types() -> None:
     with pytest.raises(TypeError):
         profile.target_labels["x"] = "y"  # type: ignore[index]
     assert isinstance(profile.classify_metrics, frozenset)
+
+
+def test_all_builtins_expose_spectral_tilt_band() -> None:
+    """F0/spectral-tilt coherence (#101) needs the band data on every profile,
+    including custom_tracking_only — coherence is descriptive percentile math,
+    not classification."""
+    for profile in BUILTIN_PROFILES.values():
+        assert profile.metric_targets[SPECTRAL_TILT_METRIC] is SPECTRAL_TILT_RANGES
+
+
+def test_spectral_tilt_is_not_added_to_classify_metrics() -> None:
+    """C1 only exposes the band; no profile promotes spectral_tilt to a
+    classified primary metric tile. Coherence consumes the band directly."""
+    for profile in BUILTIN_PROFILES.values():
+        assert SPECTRAL_TILT_METRIC not in profile.classify_metrics
 
 
 def test_classify_metrics_must_be_subset_of_metric_targets() -> None:

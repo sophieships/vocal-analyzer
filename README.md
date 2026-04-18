@@ -14,6 +14,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Fundamental frequency (F0) analysis** - pitch mean, median, range, and semitone variability
 - **Resonance proxy** - whole-recording formants plus formant dispersion and estimated VTL, shown as a size/resonance cue rather than a direct anatomical measurement
 - **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
+- **F0 / spectral-tilt coherence** - descriptive cue (Buckley, Abur & Stepp 2023) indicating whether your pitch and spectral-tilt values sit at similar percentile positions within the active reference bands
 - **Reference-band overlays** - visual bars showing where your acoustic cues fall relative to configurable reference bands
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time

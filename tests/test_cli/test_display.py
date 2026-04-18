@@ -338,6 +338,45 @@ def test_render_analysis_shows_f0_distribution_when_percentiles_present():
     assert "(IQR 30 Hz)" in output
 
 
+def test_render_analysis_shows_coherence_section_when_record_present():
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    result = _make_result()
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "Coherence" in output
+    assert "F0 / Spectral-Tilt Coherence" in output
+    assert "matched (0.82)" in output
+
+
+def test_render_analysis_omits_coherence_section_when_record_absent():
+    result = _make_result()
+    assert result.f0_tilt_coherence is None
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "F0 / Spectral-Tilt Coherence" not in output
+
+
+def test_render_analysis_coherence_shows_confidence_suffix_when_low():
+    from vocal_analyzer.models.results import F0TiltCoherence, MetricEvidence
+
+    result = _make_result()
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.5, classification="neutral")
+    result.metric_evidence["f0_tilt_coherence"] = MetricEvidence(
+        confidence="low", reasons=["low_snr"]
+    )
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "low confidence" in output
+
+
 def test_render_analysis_shows_default_goal_profile_in_header():
     result = _make_result()
     summary = generate_summary(result)

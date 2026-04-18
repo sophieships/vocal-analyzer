@@ -56,6 +56,13 @@ VALID_CONFIDENCE_LEVELS: tuple[ConfidenceLevel, ...] = (
     "unavailable",
 )
 
+F0TiltCoherenceClass: TypeAlias = Literal["matched", "neutral", "divergent"]
+VALID_F0_TILT_COHERENCE_CLASSES: tuple[F0TiltCoherenceClass, ...] = (
+    "matched",
+    "neutral",
+    "divergent",
+)
+
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
     """Normalize legacy F3 sentinels to an explicit missing value."""
@@ -939,6 +946,79 @@ class MetricEvidence:
         return cls(confidence=raw_confidence, reasons=reasons)
 
 
+@dataclass(frozen=True)
+class F0TiltCoherence:
+    """F0/spectral-tilt percentile-position coherence.
+
+    Compares the percentile position of median F0 within the active
+    profile's pitch band against the percentile position of spectral tilt
+    (corrected H1*-H2*, falling back to raw H1-H2) within the
+    spectral_tilt band. The score is descriptive percentile math; the
+    classification labels (matched/neutral/divergent) describe whether
+    the two cues sit at similar positions within the active bands. Both
+    apply under every built-in profile today.
+
+    The whole record is omitted from ``AnalysisResult`` (set to ``None``)
+    when either input is missing — there is no "insufficient data" state
+    inside this dataclass. Per-metric caveats ride on
+    ``metric_evidence["f0_tilt_coherence"]`` instead of a sibling field
+    here.
+    """
+
+    score: float
+    classification: F0TiltCoherenceClass
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.score <= 1.0:
+            raise ValueError(
+                f"score must be between 0.0 and 1.0, got {self.score!r}"
+            )
+        if self.classification not in VALID_F0_TILT_COHERENCE_CLASSES:
+            raise ValueError(
+                "classification must be one of "
+                + ", ".join(repr(c) for c in VALID_F0_TILT_COHERENCE_CLASSES)
+            )
+
+    def to_dict(self) -> dict:
+        return {
+            "score": self.score,
+            "classification": self.classification,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> F0TiltCoherence | None:
+        """Rehydrate; degrade to ``None`` on malformed payload.
+
+        A corrupt history entry must not sink the rest of the result
+        render, so unknown scores / classifications log a warning and
+        drop only this record.
+        """
+        raw_score = data.get("score")
+        try:
+            score = float(raw_score)
+        except (TypeError, ValueError):
+            logger.warning(
+                "Ignoring malformed F0TiltCoherence score %r; dropping record.",
+                raw_score,
+            )
+            return None
+        if not 0.0 <= score <= 1.0:
+            logger.warning(
+                "F0TiltCoherence score %r out of range; dropping record.",
+                score,
+            )
+            return None
+        raw_classification = data.get("classification")
+        if raw_classification not in VALID_F0_TILT_COHERENCE_CLASSES:
+            logger.warning(
+                "Ignoring unrecognised F0TiltCoherence classification %r; "
+                "dropping record.",
+                raw_classification,
+            )
+            return None
+        return cls(score=score, classification=raw_classification)
+
+
 @dataclass
 class AnalysisResult:
     """Complete analysis result for a single audio recording."""
@@ -964,6 +1044,7 @@ class AnalysisResult:
     # keys to the default rather than raising so a renamed/removed
     # profile in stored history does not crash downstream rendering.
     goal_profile: str = DEFAULT_PROFILE_KEY
+    f0_tilt_coherence: F0TiltCoherence | None = None
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
     # extraction to voiced frames. Intentionally NOT serialized by to_dict
@@ -1021,6 +1102,8 @@ class AnalysisResult:
             }
         if self.goal_profile != DEFAULT_PROFILE_KEY:
             result["goal_profile"] = self.goal_profile
+        if self.f0_tilt_coherence is not None:
+            result["f0_tilt_coherence"] = self.f0_tilt_coherence.to_dict()
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
         return result
@@ -1111,6 +1194,15 @@ class AnalysisResult:
                 DEFAULT_PROFILE_KEY,
             )
             raw_profile = DEFAULT_PROFILE_KEY
+        coherence_payload = data.get("f0_tilt_coherence")
+        f0_tilt_coherence: F0TiltCoherence | None = None
+        if isinstance(coherence_payload, dict):
+            f0_tilt_coherence = F0TiltCoherence.from_dict(coherence_payload)
+        elif coherence_payload is not None:
+            logger.warning(
+                "f0_tilt_coherence payload is %s, not dict; ignoring.",
+                type(coherence_payload).__name__,
+            )
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
@@ -1121,6 +1213,7 @@ class AnalysisResult:
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,
+            f0_tilt_coherence=f0_tilt_coherence,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )
