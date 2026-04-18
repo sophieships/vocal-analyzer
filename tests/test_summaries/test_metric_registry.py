@@ -413,7 +413,10 @@ def test_ltas_tiles_omitted_when_voice_quality_none():
     assert keys.isdisjoint({"alpha_ratio", "hammarberg_index", "spectral_slope"})
 
 
-def test_ltas_tile_extras_carry_voice_quality_confidence_badge():
+def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
+    """LTAS tiles intentionally do NOT inherit voice_quality confidence
+    extras: H1-H2 / CPPS caveats (e.g. high_f0_suppression) describe
+    H1-H2 quality, not LTAS-band readability. Mirrors the CPPS tile."""
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.5,
         alpha_ratio_db=-12.4,
@@ -423,13 +426,13 @@ def test_ltas_tile_extras_carry_voice_quality_confidence_badge():
         voice_quality=vq,
         metric_evidence={
             "voice_quality": MetricEvidence(
-                confidence="low", reasons=("ltas_unavailable",)
+                confidence="low", reasons=("high_f0_suppression",)
             )
         },
     )
     alpha = next(m for m in build_metric_displays(result) if m.key == "alpha_ratio")
-    assert alpha.extras.get("confidence") == "low"
-    assert "ltas_unavailable" in alpha.extras.get("confidence_reasons", [])
+    assert "confidence" not in alpha.extras
+    assert "confidence_reasons" not in alpha.extras
 
 
 def test_detail_metrics_include_raw_formants():

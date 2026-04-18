@@ -480,6 +480,10 @@ def build_metric_displays(
             )
         )
 
+    # LTAS tiles deliberately omit ``extras=_evidence_extras(...)``: the
+    # voice_quality confidence reasons (high_f0_suppression,
+    # correction_failed) describe H1-H2 / CPPS extraction quality and are
+    # not informative about LTAS-band readability. Mirrors the CPPS tile.
     if (
         result.voice_quality is not None
         and result.voice_quality.alpha_ratio_db is not None
@@ -493,9 +497,6 @@ def build_metric_displays(
                 unit="dB",
                 formatted_value=f"{result.voice_quality.alpha_ratio_db:.1f} dB",
                 tooltip=_TOOLTIPS["alpha_ratio"],
-                extras=_evidence_extras(
-                    result.metric_evidence.get("voice_quality")
-                ),
             )
         )
 
@@ -512,9 +513,6 @@ def build_metric_displays(
                 unit="dB",
                 formatted_value=f"{result.voice_quality.hammarberg_index_db:.1f} dB",
                 tooltip=_TOOLTIPS["hammarberg_index"],
-                extras=_evidence_extras(
-                    result.metric_evidence.get("voice_quality")
-                ),
             )
         )
 
@@ -532,9 +530,6 @@ def build_metric_displays(
                 unit="dB/oct",
                 formatted_value=f"{slope:.1f} dB/oct",
                 tooltip=_TOOLTIPS["spectral_slope"],
-                extras=_evidence_extras(
-                    result.metric_evidence.get("voice_quality")
-                ),
             )
         )
 
