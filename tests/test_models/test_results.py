@@ -11,6 +11,7 @@ from vocal_analyzer.models.results import (
     VALID_VOWEL_CLASS_NAMES,
     AnalysisResult,
     AudioInfo,
+    F0TiltCoherence,
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
@@ -170,6 +171,89 @@ def test_analysis_result_round_trips_non_default_goal_profile():
     assert data["goal_profile"] == "masculine_reference"
     restored = AnalysisResult.from_dict(data)
     assert restored.goal_profile == "masculine_reference"
+
+
+# ── F0TiltCoherence ──────────────────────────────────────────────────────
+
+
+def test_f0_tilt_coherence_round_trip():
+    original = F0TiltCoherence(score=0.82, classification="matched", reasons=["low_snr"])
+    restored = F0TiltCoherence.from_dict(original.to_dict())
+    assert restored == original
+
+
+def test_f0_tilt_coherence_coerces_reasons_to_tuple():
+    coherence = F0TiltCoherence(score=0.5, classification="neutral", reasons=["a", "b"])
+    assert isinstance(coherence.reasons, tuple)
+
+
+def test_f0_tilt_coherence_rejects_score_outside_unit_interval():
+    with pytest.raises(ValueError, match=r"score must be between 0\.0 and 1\.0"):
+        F0TiltCoherence(score=1.5, classification="matched")
+    with pytest.raises(ValueError, match=r"score must be between 0\.0 and 1\.0"):
+        F0TiltCoherence(score=-0.1, classification="matched")
+
+
+def test_f0_tilt_coherence_rejects_unknown_classification():
+    with pytest.raises(ValueError, match="classification must be one of"):
+        F0TiltCoherence(score=0.5, classification="nebulous")  # type: ignore[arg-type]
+
+
+def test_f0_tilt_coherence_from_dict_drops_malformed_score(caplog):
+    with caplog.at_level(logging.WARNING):
+        restored = F0TiltCoherence.from_dict(
+            {"score": "not-a-number", "classification": "matched"}
+        )
+    assert restored is None
+    assert "malformed F0TiltCoherence score" in caplog.text
+
+
+def test_f0_tilt_coherence_from_dict_drops_out_of_range_score(caplog):
+    with caplog.at_level(logging.WARNING):
+        restored = F0TiltCoherence.from_dict(
+            {"score": 1.5, "classification": "matched"}
+        )
+    assert restored is None
+    assert "out of range" in caplog.text
+
+
+def test_f0_tilt_coherence_from_dict_drops_unknown_classification(caplog):
+    with caplog.at_level(logging.WARNING):
+        restored = F0TiltCoherence.from_dict(
+            {"score": 0.8, "classification": "wibble"}
+        )
+    assert restored is None
+    assert "unrecognised F0TiltCoherence classification" in caplog.text
+
+
+def test_analysis_result_round_trips_f0_tilt_coherence():
+    original = _make_result()
+    original.f0_tilt_coherence = F0TiltCoherence(
+        score=0.82, classification="matched"
+    )
+    data = original.to_dict()
+    assert data["f0_tilt_coherence"]["score"] == 0.82
+    restored = AnalysisResult.from_dict(data)
+    assert restored.f0_tilt_coherence == original.f0_tilt_coherence
+
+
+def test_analysis_result_default_f0_tilt_coherence_omitted_from_payload():
+    original = _make_result()
+    assert original.f0_tilt_coherence is None
+    data = original.to_dict()
+    assert "f0_tilt_coherence" not in data
+    restored = AnalysisResult.from_dict(data)
+    assert restored.f0_tilt_coherence is None
+
+
+def test_analysis_result_from_dict_malformed_f0_tilt_coherence_degrades(caplog):
+    original = _make_result()
+    data = original.to_dict()
+    data["f0_tilt_coherence"] = "not-a-dict"
+    with caplog.at_level(logging.WARNING):
+        restored = AnalysisResult.from_dict(data)
+    assert restored.f0_tilt_coherence is None
+    assert "f0_tilt_coherence payload is str" in caplog.text
 
 
 def test_analysis_result_from_dict_unknown_goal_profile_degrades(caplog):
