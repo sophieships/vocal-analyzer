@@ -705,6 +705,12 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     )
 
 
+# Refuse to fit a slope when more than this fraction of the in-band LTAS
+# bins fail to read — a sparse sample biases the regression and the
+# value is no longer representative of the spectrum.
+_MAX_SLOPE_BIN_DROP_RATIO: Final[float] = 0.2
+
+
 def _ltas_band_mean(
     ltas: parselmouth.Data,
     band_hz: tuple[float, float],
@@ -716,8 +722,20 @@ def _ltas_band_mean(
     try:
         value = praat.call(ltas, "Get mean", low, high, "energy")
     except parselmouth.PraatError:
+        logger.warning(
+            "LTAS band mean failed for [%g, %g] Hz.",
+            low,
+            high,
+            exc_info=True,
+        )
         return None
     if value is None or not isfinite(value):
+        logger.debug(
+            "LTAS band mean returned non-finite value %r for [%g, %g] Hz.",
+            value,
+            low,
+            high,
+        )
         return None
     return float(value)
 
@@ -733,8 +751,20 @@ def _ltas_band_max(
     try:
         value = praat.call(ltas, "Get maximum", low, high, "Parabolic")
     except parselmouth.PraatError:
+        logger.warning(
+            "LTAS band maximum failed for [%g, %g] Hz.",
+            low,
+            high,
+            exc_info=True,
+        )
         return None
     if value is None or not isfinite(value):
+        logger.debug(
+            "LTAS band max returned non-finite value %r for [%g, %g] Hz.",
+            value,
+            low,
+            high,
+        )
         return None
     return float(value)
 
@@ -746,24 +776,43 @@ def _ltas_spectral_slope(ltas: parselmouth.Data, nyquist_hz: float) -> float | N
     try:
         n_bins = int(praat.call(ltas, "Get number of bins"))
     except parselmouth.PraatError:
+        logger.warning("LTAS slope: Get number of bins failed.", exc_info=True)
         return None
 
     freqs: list[float] = []
     values: list[float] = []
+    in_band_bins = 0
+    dropped_bins = 0
     for bin_index in range(1, n_bins + 1):
         try:
             freq_hz = float(
                 praat.call(ltas, "Get frequency from bin number", bin_index)
             )
-            value_db = float(praat.call(ltas, "Get value in bin", bin_index))
         except parselmouth.PraatError:
             continue
-        if not (isfinite(freq_hz) and isfinite(value_db)):
+        if not isfinite(freq_hz):
             continue
         if freq_hz < _SLOPE_LOW_HZ or freq_hz > high_hz:
             continue
+        in_band_bins += 1
+        try:
+            value_db = float(praat.call(ltas, "Get value in bin", bin_index))
+        except parselmouth.PraatError:
+            dropped_bins += 1
+            continue
+        if not isfinite(value_db):
+            dropped_bins += 1
+            continue
         freqs.append(freq_hz)
         values.append(value_db)
+
+    if in_band_bins > 0 and (dropped_bins / in_band_bins) > _MAX_SLOPE_BIN_DROP_RATIO:
+        logger.warning(
+            "LTAS slope: %d/%d in-band bins unreadable; refusing fit.",
+            dropped_bins,
+            in_band_bins,
+        )
+        return None
 
     if len(freqs) < _MIN_SLOPE_BINS:
         return None
