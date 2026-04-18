@@ -135,6 +135,7 @@ def _evidence(
     has_voice_quality: bool = True,
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
+    voice_quality_ltas_unavailable: bool = False,
     coherence: object | None = None,
 ):
     from vocal_analyzer.models.results import F0TiltCoherence
@@ -149,6 +150,7 @@ def _evidence(
         has_voice_quality=has_voice_quality,
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
+        voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
         coherence=coherence,
     )
 
@@ -797,6 +799,27 @@ def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reason
     # contributes both. The union dedupes preserving order.
     assert "high_f0_suppression" in coherence_reasons
     assert "low_snr" in coherence_reasons
+
+
+def test_metric_evidence_voice_quality_omits_ltas_unavailable_when_populated() -> None:
+    """LTAS populated → no ltas_unavailable reason; confidence stays 'high'."""
+    evidence = _evidence()
+    assert "ltas_unavailable" not in evidence["voice_quality"].reasons
+    assert evidence["voice_quality"].confidence == "high"
+
+
+def test_metric_evidence_voice_quality_carries_ltas_unavailable_without_degrading() -> None:
+    """LTAS missing while H1-H2 / CPPS healthy → reason is recorded but
+    confidence ladder is unchanged. LTAS is a complement, not a gate."""
+    evidence = _evidence(voice_quality_ltas_unavailable=True)
+    assert "ltas_unavailable" in evidence["voice_quality"].reasons
+    assert evidence["voice_quality"].confidence == "high"
+
+
+def test_metric_evidence_coherence_inherits_ltas_unavailable() -> None:
+    """When coherence is computed, its reason union picks up the new token."""
+    evidence = _evidence(voice_quality_ltas_unavailable=True)
+    assert "ltas_unavailable" in evidence["f0_tilt_coherence"].reasons
 
 
 def test_analyze_sound_propagates_spectral_tilt(
