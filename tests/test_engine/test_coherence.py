@@ -50,6 +50,43 @@ def test_falls_back_to_raw_h1_h2_when_corrected_missing():
     assert coherence is not None
 
 
+def test_raw_fallback_matches_corrected_only_input():
+    """Corrected and raw should yield the same score when the other is absent;
+    proves the fallback actually fed raw into the percentile math."""
+    raw_only = VoiceQualityResult(raw_h1_h2_db=5.0, corrected_h1_h2_db=None)
+    corrected_only = VoiceQualityResult(raw_h1_h2_db=None, corrected_h1_h2_db=5.0)
+    raw_score = compute_f0_tilt_coherence(_pitch(), raw_only, FEMININE_REFERENCE).score
+    corrected_score = compute_f0_tilt_coherence(
+        _pitch(), corrected_only, FEMININE_REFERENCE
+    ).score
+    assert raw_score == pytest.approx(corrected_score)
+
+
+def test_corrected_wins_over_raw_when_both_present():
+    """When both fields have values, the corrected path drives the score."""
+    both_equal_corrected = VoiceQualityResult(raw_h1_h2_db=5.0, corrected_h1_h2_db=5.0)
+    corrected_differs = VoiceQualityResult(raw_h1_h2_db=5.0, corrected_h1_h2_db=8.0)
+    equal_score = compute_f0_tilt_coherence(
+        _pitch(), both_equal_corrected, FEMININE_REFERENCE
+    ).score
+    differs_score = compute_f0_tilt_coherence(
+        _pitch(), corrected_differs, FEMININE_REFERENCE
+    ).score
+    assert equal_score != pytest.approx(differs_score)
+
+
+def test_raw_suppressed_at_high_f0_skips_fallback():
+    """When the extractor flagged raw as unreliable at high F0 and
+    corrected is missing, coherence should return None rather than
+    silently consuming the suppressed raw value."""
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=5.0,
+        corrected_h1_h2_db=None,
+        raw_h1_h2_suppressed_at_high_f0=True,
+    )
+    assert compute_f0_tilt_coherence(_pitch(), vq, FEMININE_REFERENCE) is None
+
+
 def test_high_pitch_with_high_tilt_is_matched():
     """F0 at top of feminine band + tilt at top of feminine band -> matched."""
     coherence = compute_f0_tilt_coherence(
