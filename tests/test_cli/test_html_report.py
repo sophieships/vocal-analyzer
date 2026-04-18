@@ -244,6 +244,30 @@ def test_html_contains_metric_values():
     assert "22.0" in html   # HNR
 
 
+def test_html_header_includes_default_goal_profile():
+    html = _render()
+    assert "Goal: Feminine reference" in html
+
+
+def test_html_header_reflects_alternate_goal_profile():
+    """A non-default profile must appear in the HTML header."""
+    result = _make_result()
+    result.goal_profile = "masculine_reference"
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "Goal: Masculine reference" in html
+
+
+def test_html_tracking_only_profile_shows_goal_label():
+    result = _make_result()
+    result.goal_profile = "custom_tracking_only"
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "Goal: Tracking only (no target)" in html
+
+
 def test_html_contains_summary_panel_without_coaching_section():
     html = _render()
     # Data-only summary panel still renders.

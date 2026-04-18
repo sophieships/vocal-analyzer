@@ -335,6 +335,7 @@ def test_render_analysis_shows_f0_distribution_when_percentiles_present():
     output = capture.get()
     assert "F0 Distribution" in output
     assert "140 / 170 / 210 Hz" in output
+    assert "(IQR 30 Hz)" in output
 
 
 def test_render_analysis_shows_default_goal_profile_in_header():
