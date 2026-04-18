@@ -222,10 +222,11 @@ def _build_metric_evidence(
         confidence=voice_quality_confidence,
         reasons=voice_quality_reasons,
     )
-    # Coherence inherits the worse of pitch/voice_quality confidence
-    # since both inputs feed the score. When coherence is None we still
-    # merge upstream reasons (after ``insufficient_data``) so the UI can
-    # cite why tilt or pitch was unusable.
+    # When the coherence record exists, confidence is the worse of
+    # pitch/voice_quality (both inputs feed the score). When coherence
+    # is None, confidence is ``unavailable`` and we still merge upstream
+    # reasons (after ``insufficient_data``) so the UI can cite why tilt
+    # or pitch was unusable.
     merged_reasons: list[str] = []
     seen: set[str] = set()
     upstream_reasons: tuple[str, ...] = (
