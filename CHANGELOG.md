@@ -7,7 +7,7 @@
   computes one Praat LTAS (100 Hz bandwidth) per recording and derives
   three descriptive scalars (#106):
   - `alpha_ratio_db`: mean energy 1-5 kHz minus mean energy 50 Hz-1 kHz
-    (Hartelius & Svensson 1994; Nordenberg & Sundberg 2004)
+    (Frokjaer-Jensen & Prytz 1976; Nordenberg & Sundberg 2004)
   - `hammarberg_index_db`: max level 0-2 kHz minus max level 2-5 kHz
     (Hammarberg et al. 1980)
   - `spectral_slope_db_per_oct`: OLS slope of bin dB vs log2(f) across

@@ -639,7 +639,7 @@ def extract_corrected_voice_quality(
 # spectral balance from one DFT-based estimate. Three derived scalars
 # complement the per-frame voice-quality metrics above:
 #
-# * Alpha ratio (Hartelius & Svensson 1994; Nordenberg & Sundberg 2004)
+# * Alpha ratio (Frokjaer-Jensen & Prytz 1976; Nordenberg & Sundberg 2004)
 # * Hammarberg index (Hammarberg, Fritzell, Gauffin, Sundberg, Wedin 1980)
 # * Spectral slope (linear fit of LTAS magnitudes vs log2(f))
 #
