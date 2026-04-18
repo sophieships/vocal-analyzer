@@ -135,7 +135,12 @@ def _evidence(
     has_voice_quality: bool = True,
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
+    coherence: object | None = None,
 ):
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    if coherence is None:
+        coherence = F0TiltCoherence(score=0.8, classification="matched")
     return analyzer_module._build_metric_evidence(
         pitch_median_hz=pitch_median_hz,
         f1_median_hz=f1_median_hz,
@@ -144,6 +149,7 @@ def _evidence(
         has_voice_quality=has_voice_quality,
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
+        coherence=coherence,
     )
 
 
@@ -658,6 +664,88 @@ def test_analyze_sound_propagates_goal_profile_to_result(
     config = AnalysisConfig(goal_profile="masculine_reference")
     result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
     assert result.goal_profile == "masculine_reference"
+
+
+def test_analyze_sound_populates_f0_tilt_coherence_when_voice_quality_present(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """End-to-end: analyze_sound should compute and attach F0/tilt coherence
+    when voice_quality has a usable tilt value."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=4.0,
+            corrected_h1_h2_db=4.0,
+            preferred_metric="corrected_h1_h2",
+        ),
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.f0_tilt_coherence is not None
+    assert 0.0 <= result.f0_tilt_coherence.score <= 1.0
+
+
+def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When voice quality returns no tilt fields, coherence is not attached."""
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_corrected_voice_quality",
+        lambda *_args, **_kwargs: VoiceQualityResult(
+            raw_h1_h2_db=None,
+            corrected_h1_h2_db=None,
+        ),
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.f0_tilt_coherence is None
+
+
+def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
+    evidence = _evidence()
+    assert "f0_tilt_coherence" in evidence
+    assert evidence["f0_tilt_coherence"].confidence == "high"
+    assert evidence["f0_tilt_coherence"].reasons == ()
+
+
+def test_metric_evidence_f0_tilt_coherence_inherits_worse_pitch_or_voice_quality() -> None:
+    """Confidence should track the lower of pitch / voice_quality."""
+    evidence = _evidence(estimated_snr_db=10.0)  # low_snr drops voice_quality + resonance
+    assert evidence["voice_quality"].confidence == "low"
+    assert evidence["f0_tilt_coherence"].confidence == "low"
+    assert "low_snr" in evidence["f0_tilt_coherence"].reasons
+
+
+def test_metric_evidence_f0_tilt_coherence_unavailable_when_input_missing() -> None:
+    """When the coherence helper returned None, evidence reports
+    unavailable / insufficient_data."""
+    evidence = analyzer_module._build_metric_evidence(
+        pitch_median_hz=150.0,
+        f1_median_hz=500.0,
+        sample_rate_hz=44_100,
+        estimated_snr_db=40.0,
+        has_voice_quality=True,
+        has_formant_dispersion=True,
+        voice_quality_correction_failed=False,
+        coherence=None,
+    )
+    assert evidence["f0_tilt_coherence"].confidence == "unavailable"
+    assert evidence["f0_tilt_coherence"].reasons == ("insufficient_data",)
+
+
+def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reasons() -> None:
+    """When both metric inputs flag distinct caveats, coherence carries both."""
+    evidence = _evidence(
+        pitch_median_hz=180.0,  # > HIGH_F0_SUPPRESSION_HZ (175)
+        estimated_snr_db=10.0,  # low_snr triggers
+    )
+    coherence_reasons = evidence["f0_tilt_coherence"].reasons
+    # Pitch evidence is currently always "high" with no reasons; voice_quality
+    # contributes both. The union dedupes preserving order.
+    assert "high_f0_suppression" in coherence_reasons
+    assert "low_snr" in coherence_reasons
 
 
 def test_analyze_sound_propagates_spectral_tilt(

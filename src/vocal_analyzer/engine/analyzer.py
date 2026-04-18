@@ -14,6 +14,7 @@ from vocal_analyzer.engine.audio import (
     preprocess_audio,
     validate_audio,
 )
+from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
@@ -25,8 +26,17 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
 )
-from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
-from vocal_analyzer.models.results import AnalysisResult, FormantResult, MetricEvidence
+from vocal_analyzer.models.profiles import (
+    DEFAULT_PROFILE_KEY,
+    get_profile,
+    validate_profile_key,
+)
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    F0TiltCoherence,
+    FormantResult,
+    MetricEvidence,
+)
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
 # H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
@@ -133,6 +143,7 @@ def _build_metric_evidence(
     has_voice_quality: bool,
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
+    coherence: F0TiltCoherence | None = None,
 ) -> dict[str, MetricEvidence]:
     """Return structured per-metric confidence parallel to measurement warnings.
 
@@ -207,16 +218,41 @@ def _build_metric_evidence(
             voice_quality_confidence = "low"
             voice_quality_reasons.append("correction_failed")
 
+    voice_quality_evidence = MetricEvidence(
+        confidence=voice_quality_confidence,
+        reasons=voice_quality_reasons,
+    )
+    # Coherence inherits the worse of pitch/voice_quality confidence
+    # since both inputs feed the score. Reasons are the union of the two,
+    # deduped while preserving order so the UI can cite every caveat.
+    if coherence is None:
+        coherence_evidence = MetricEvidence(
+            confidence="unavailable",
+            reasons=("insufficient_data",),
+        )
+    else:
+        pitch_idx = _CONFIDENCE_ORDER.index(pitch_evidence.confidence)
+        vq_idx = _CONFIDENCE_ORDER.index(voice_quality_evidence.confidence)
+        worse_confidence = _CONFIDENCE_ORDER[min(pitch_idx, vq_idx)]
+        seen: set[str] = set()
+        merged_reasons: list[str] = []
+        for reason in (*pitch_evidence.reasons, *voice_quality_evidence.reasons):
+            if reason not in seen:
+                seen.add(reason)
+                merged_reasons.append(reason)
+        coherence_evidence = MetricEvidence(
+            confidence=worse_confidence,
+            reasons=tuple(merged_reasons),
+        )
+
     return {
         "pitch": pitch_evidence,
         "resonance": MetricEvidence(
             confidence=resonance_confidence,
             reasons=resonance_reasons,
         ),
-        "voice_quality": MetricEvidence(
-            confidence=voice_quality_confidence,
-            reasons=voice_quality_reasons,
-        ),
+        "voice_quality": voice_quality_evidence,
+        "f0_tilt_coherence": coherence_evidence,
     }
 
 
@@ -300,6 +336,9 @@ def analyze_sound(
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
     )
+    f0_tilt_coherence = compute_f0_tilt_coherence(
+        pitch_result, voice_quality, get_profile(config.goal_profile)
+    )
     metric_evidence = _build_metric_evidence(
         pitch_median_hz=pitch_result.median,
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
@@ -312,6 +351,7 @@ def analyze_sound(
         voice_quality_correction_failed=(
             voice_quality is not None and voice_quality.correction_failed
         ),
+        coherence=f0_tilt_coherence,
     )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(
@@ -332,6 +372,7 @@ def analyze_sound(
         measurement_warnings=measurement_warnings,
         metric_evidence=metric_evidence,
         goal_profile=config.goal_profile,
+        f0_tilt_coherence=f0_tilt_coherence,
         spectral_tilt=(
             voice_quality.raw_h1_h2_db
             if voice_quality is not None
