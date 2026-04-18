@@ -972,3 +972,33 @@ def test_ltas_measures_rejects_non_finite_field() -> None:
             hammarberg_index_db=None,
             spectral_slope_db_per_oct=None,
         )
+
+
+def test_extract_ltas_measures_slope_returns_none_below_min_bins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If the in-band bin count drops below _MIN_SLOPE_BINS the slope
+    must short-circuit to None instead of attempting a brittle fit on
+    too few samples. Lock the contract so a refactor can't loosen the
+    floor without flipping a test."""
+    import vocal_analyzer.engine.voice_quality as vq_module
+
+    monkeypatch.setattr(vq_module, "_MIN_SLOPE_BINS", 10_000)
+    measures = extract_ltas_measures(_white_noise_sound(seed=11))
+    assert measures is not None
+    assert measures.spectral_slope_db_per_oct is None
+
+
+def test_extract_ltas_measures_returns_none_when_to_ltas_raises_praat_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The TypeError path is covered by the bogus-Sound test above; this
+    one exercises the matching parselmouth.PraatError arm of the same
+    except clause."""
+    import vocal_analyzer.engine.voice_quality as vq_module
+
+    def _raise_praat(*_args, **_kwargs) -> None:
+        raise parselmouth.PraatError("simulated To Ltas failure")
+
+    monkeypatch.setattr(vq_module.praat, "call", _raise_praat)
+    assert extract_ltas_measures(_white_noise_sound(seed=12)) is None
