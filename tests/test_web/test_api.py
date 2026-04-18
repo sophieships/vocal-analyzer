@@ -83,6 +83,37 @@ class _FakeAnalysisResult:
         # needs without us re-listing every field here.
         return getattr(self._result, name)
 
+    def with_voice_quality_and_ltas(self) -> _FakeAnalysisResult:
+        """Return self after attaching a VoiceQualityResult with LTAS fields."""
+        from vocal_analyzer.models.results import VoiceQualityResult
+
+        self._result.voice_quality = VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            cpps_db=15.2,
+            alpha_ratio_db=-12.4,
+            hammarberg_index_db=18.7,
+            spectral_slope_db_per_oct=-7.3,
+        )
+        return self
+
+    def with_voice_quality_no_ltas(self) -> _FakeAnalysisResult:
+        """Return self with voice_quality populated but LTAS fields all None."""
+        from vocal_analyzer.models.results import (
+            MetricEvidence,
+            VoiceQualityResult,
+        )
+
+        self._result.voice_quality = VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            cpps_db=15.2,
+        )
+        self._result.metric_evidence["voice_quality"] = MetricEvidence(
+            confidence="high", reasons=["ltas_unavailable"]
+        )
+        return self
+
     def with_per_vowel_data(self) -> _FakeAnalysisResult:
         """Return self after attaching synthetic per-vowel segments + summaries."""
         self._result.formants.per_vowel = PerVowelFormantAnalysis(
@@ -1675,3 +1706,62 @@ def test_resolve_goal_profile_treats_blank_as_omitted():
     ):
         resolved = api._resolve_goal_profile("   ")
     assert resolved == "androgynous_reference"
+
+
+# ── LTAS payload tests ────────────────────────────────────────────────
+
+
+def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
+    """When the analyzer produces LTAS fields, the web payload exposes
+    them under analysis.voice_quality and as SECONDARY tile entries in
+    metric_displays."""
+    fake_result = _FakeAnalysisResult().with_voice_quality_and_ltas()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    voice_quality_payload = payload["analysis"]["voice_quality"]
+    assert voice_quality_payload["alpha_ratio_db"] == -12.4
+    assert voice_quality_payload["hammarberg_index_db"] == 18.7
+    assert voice_quality_payload["spectral_slope_db_per_oct"] == -7.3
+
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert {"alpha_ratio", "hammarberg_index", "spectral_slope"} <= metric_keys
+
+
+def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(client):
+    """When LTAS is missing but voice_quality is otherwise present, the
+    voice_quality evidence reasons include the ltas_unavailable token
+    so the dashboard can surface why the LTAS tiles are absent."""
+    fake_result = _FakeAnalysisResult().with_voice_quality_no_ltas()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    voice_quality_payload = payload["analysis"]["voice_quality"]
+    assert "alpha_ratio_db" not in voice_quality_payload
+    assert "hammarberg_index_db" not in voice_quality_payload
+    assert "spectral_slope_db_per_oct" not in voice_quality_payload
+
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert metric_keys.isdisjoint(
+        {"alpha_ratio", "hammarberg_index", "spectral_slope"}
+    )
+
+    assert (
+        "ltas_unavailable"
+        in payload["metric_evidence"]["voice_quality"]["reasons"]
+    )
+
