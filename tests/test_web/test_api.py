@@ -98,7 +98,13 @@ class _FakeAnalysisResult:
         return self
 
     def with_voice_quality_no_ltas(self) -> _FakeAnalysisResult:
-        """Return self with voice_quality populated but LTAS fields all None."""
+        """Return self with voice_quality populated but LTAS fields all None.
+
+        Mirrors the analyzer's wiring: voice_quality evidence carries the
+        ``ltas_unavailable`` reason and f0_tilt_coherence evidence
+        inherits it through the same union path
+        ``_build_metric_evidence`` uses in production.
+        """
         from vocal_analyzer.models.results import (
             MetricEvidence,
             VoiceQualityResult,
@@ -110,6 +116,9 @@ class _FakeAnalysisResult:
             cpps_db=15.2,
         )
         self._result.metric_evidence["voice_quality"] = MetricEvidence(
+            confidence="high", reasons=["ltas_unavailable"]
+        )
+        self._result.metric_evidence["f0_tilt_coherence"] = MetricEvidence(
             confidence="high", reasons=["ltas_unavailable"]
         )
         return self
@@ -1763,5 +1772,13 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     assert (
         "ltas_unavailable"
         in payload["metric_evidence"]["voice_quality"]["reasons"]
+    )
+    # The coherence evidence inherits voice_quality reasons via
+    # _build_metric_evidence's union; the web payload exposes the same
+    # token under f0_tilt_coherence so a downstream UI can show that
+    # the coherence summary was computed without LTAS context.
+    assert (
+        "ltas_unavailable"
+        in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
     )
 

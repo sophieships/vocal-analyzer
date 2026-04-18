@@ -392,19 +392,33 @@ def test_ltas_tiles_appear_as_secondary_when_present():
     assert slope.formatted_value == "-7.3 dB/oct"
 
 
-def test_ltas_tiles_independently_omitted_when_field_missing():
+@pytest.mark.parametrize(
+    ("present_field", "expected_key"),
+    [
+        ("alpha_ratio_db", "alpha_ratio"),
+        ("hammarberg_index_db", "hammarberg_index"),
+        ("spectral_slope_db_per_oct", "spectral_slope"),
+    ],
+)
+def test_ltas_tiles_independently_omitted_when_field_missing(
+    present_field: str, expected_key: str
+):
+    """Each LTAS tile is independently gated on its backing field; the
+    other two tiles vanish when their fields are None. Covers the
+    slope-only case that occurs at low sample rates where alpha and
+    Hammarberg's high band exceed Nyquist."""
+    fields: dict[str, float] = {present_field: 1.5}
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.5,
-        alpha_ratio_db=-12.4,
-        # hammarberg + slope absent
         preferred_metric="raw_h1_h2",
+        **fields,  # type: ignore[arg-type]
     )
     result = _make_result(voice_quality=vq)
     keys = {m.key for m in build_metric_displays(result)}
 
-    assert "alpha_ratio" in keys
-    assert "hammarberg_index" not in keys
-    assert "spectral_slope" not in keys
+    assert expected_key in keys
+    other_keys = {"alpha_ratio", "hammarberg_index", "spectral_slope"} - {expected_key}
+    assert keys.isdisjoint(other_keys)
 
 
 def test_ltas_tiles_omitted_when_voice_quality_none():
