@@ -676,7 +676,7 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     nyquist_hz = sound.sampling_frequency / 2.0
     try:
         ltas = praat.call(sound, "To Ltas", _LTAS_BANDWIDTH_HZ)
-    except parselmouth.PraatError:
+    except (parselmouth.PraatError, TypeError):
         logger.warning("LTAS unavailable: To Ltas failed.", exc_info=True)
         return None
 
