@@ -362,6 +362,58 @@ def test_render_analysis_omits_coherence_section_when_record_absent():
     assert "F0 / Spectral-Tilt Coherence" not in output
 
 
+def test_render_analysis_shows_ltas_line_when_measures_populated():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            alpha_ratio_db=-12.4,
+            hammarberg_index_db=18.7,
+            spectral_slope_db_per_oct=-7.3,
+        )
+    )
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "LTAS:" in output
+    assert "alpha -12.4 dB" in output
+    assert "Hammarberg 18.7 dB" in output
+    assert "slope -7.3 dB/oct" in output
+
+
+def test_render_analysis_omits_ltas_line_when_no_measures_populated():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+        )
+    )
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "LTAS:" not in output
+
+
+def test_render_analysis_partial_ltas_only_shows_populated_parts():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            alpha_ratio_db=-12.4,
+            # hammarberg + slope absent
+        )
+    )
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "alpha -12.4 dB" in output
+    assert "Hammarberg" not in output
+    assert "slope" not in output
+
+
 def test_render_analysis_coherence_shows_confidence_suffix_when_low():
     from vocal_analyzer.models.results import F0TiltCoherence, MetricEvidence
 
