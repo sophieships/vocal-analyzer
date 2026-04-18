@@ -944,3 +944,31 @@ def test_extract_ltas_measures_returns_none_on_praat_error() -> None:
         sampling_frequency = 44_100.0
 
     assert extract_ltas_measures(_BoomSound()) is None  # type: ignore[arg-type]
+
+
+def test_extract_ltas_measures_slope_returns_none_when_polyfit_yields_nan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A NaN slope from numpy must short-circuit to None instead of
+    propagating a non-finite scalar through to VoiceQualityResult."""
+    import vocal_analyzer.engine.voice_quality as vq_module
+
+    monkeypatch.setattr(
+        vq_module.np, "polyfit", lambda *_args, **_kwargs: (float("nan"), 0.0)
+    )
+    measures = extract_ltas_measures(_white_noise_sound(seed=7))
+    assert measures is not None
+    assert measures.spectral_slope_db_per_oct is None
+
+
+def test_ltas_measures_rejects_non_finite_field() -> None:
+    """The frozen dataclass enforces finiteness on construction so a
+    future producer cannot bypass the invariant."""
+    from vocal_analyzer.engine.voice_quality import LtasMeasures
+
+    with pytest.raises(ValueError, match="must be finite"):
+        LtasMeasures(
+            alpha_ratio_db=float("nan"),
+            hammarberg_index_db=None,
+            spectral_slope_db_per_oct=None,
+        )
