@@ -25,6 +25,7 @@ from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
     extract_cpps,
+    extract_ltas_measures,
 )
 from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
@@ -327,6 +328,14 @@ def analyze_sound(
         cpps_db = extract_cpps(sound)
         if voice_quality is not None and cpps_db is not None:
             voice_quality = replace(voice_quality, cpps_db=cpps_db)
+        ltas_measures = extract_ltas_measures(sound)
+        if voice_quality is not None and ltas_measures is not None:
+            voice_quality = replace(
+                voice_quality,
+                alpha_ratio_db=ltas_measures.alpha_ratio_db,
+                hammarberg_index_db=ltas_measures.hammarberg_index_db,
+                spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
+            )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
