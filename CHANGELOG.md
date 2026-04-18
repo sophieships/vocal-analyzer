@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### F0 / spectral-tilt coherence
+- New `F0TiltCoherence` record on `AnalysisResult.f0_tilt_coherence`
+  with score (0.0-1.0) and classification
+  (`matched` / `neutral` / `divergent`). Captures the descriptive
+  percentile-position correlation cue from Buckley, Abur & Stepp 2023
+  (#101). The field is `None` when voice quality is missing or both
+  H1-H2 fields are unavailable.
+- New `compute_f0_tilt_coherence` helper in
+  `vocal_analyzer.engine.coherence`; populated by `analyze_sound`.
+  Score = `1 - abs(pitch_pos - tilt_pos)`; matched at `>=0.7`,
+  divergent at `<=0.3`, neutral in between. The score is profile-
+  agnostic percentile math (consumes `MetricRanges.position()`), so it
+  applies under every profile including `custom_tracking_only`.
+- New `MetricEvidence` key `"f0_tilt_coherence"` inheriting the worse
+  of pitch/voice_quality confidence with deduped union of their
+  reasons; `"insufficient_data"` reason when the helper returned None.
+- New `MetricCategory.COHERENCE` peer to PRIMARY/SECONDARY. The CLI
+  and HTML reports add a "Coherence" section after the primary
+  metrics; web payload exposes the tile via the existing
+  `metric_displays` array and the analysis blob carries
+  `f0_tilt_coherence`.
+- All four built-in profiles now expose `SPECTRAL_TILT_RANGES` under
+  the `"spectral_tilt"` key in `metric_targets` so coherence can be
+  computed without extra wiring; no profile classifies spectral_tilt
+  yet (descriptive cue, not a primary tile).
+
 ### Goal profiles
 - New `VoiceGoalProfile` type and four built-in profiles
   (`feminine_reference`, `masculine_reference`, `androgynous_reference`,

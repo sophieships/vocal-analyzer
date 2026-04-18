@@ -1536,6 +1536,57 @@ def test_build_analysis_config_from_form_form_value_overrides_persisted_profile(
     assert config.goal_profile == "androgynous_reference"
 
 
+def test_web_payload_carries_f0_tilt_coherence_when_present(client):
+    """End-to-end: f0_tilt_coherence flows through to the web result blob."""
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    fake_result = _FakeAnalysisResult()
+    fake_result._result.f0_tilt_coherence = F0TiltCoherence(
+        score=0.82, classification="matched"
+    )
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                return_value=fake_result,
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        upload = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        )
+
+    assert upload.status_code == 200
+    job_id = upload.json()["job_id"]
+    result_resp = client.get(f"/api/result/{job_id}")
+    assert result_resp.status_code == 200
+    blob = result_resp.json()
+    # Raw analysis payload carries the coherence record
+    assert blob["analysis"]["f0_tilt_coherence"]["classification"] == "matched"
+    # Tile is present in the metric_displays array
+    coherence_tiles = [
+        m for m in blob["metrics"] if m.get("key") == "f0_tilt_coherence"
+    ]
+    assert len(coherence_tiles) == 1
+    assert coherence_tiles[0]["formatted_value"] == "matched (0.82)"
+
+
 def test_upload_threads_goal_profile_to_analysis_config(client):
     """End-to-end: a goal_profile form value must reach analyze_sound's config."""
     captured: dict[str, object] = {}
