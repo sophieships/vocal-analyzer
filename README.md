@@ -101,7 +101,7 @@ The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Pyt
 
 - **Pitch (F0)** - The fundamental frequency of your voice. It remains one of the strongest single acoustic cues, but it is not sufficient on its own; the current reference bands use `90-155 / 155-165 / 165-255 Hz`.
 - **Resonance proxy** - Whole-recording formant dispersion and estimated vocal tract length are shown as a size/resonance proxy for trend tracking. Raw F1/F2/F3 remain descriptive context. Formant dispersion has less direct perceptual validation than speaking F0 — treat it as a tracking cue, not a clinical cutoff.
-- **Voice quality** - Structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, or raw H1-H2 fallback) are shown as context only; HNR remains a descriptive measure of clarity/noise.
+- **Voice quality** - Structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, or raw H1-H2 fallback) are shown as context only; HNR remains a descriptive measure of clarity/noise. CPPS adds a periodicity / clarity cue, and three LTAS-derived scalars — alpha ratio, Hammarberg index, spectral slope — describe overall spectral balance from one whole-recording long-term average spectrum.
 
 Pitch and formant-dispersion cues are overlaid on reference bands derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. The bands are reference overlays, not a judgement of the person. Descriptive metrics remain visible in summaries, history, comparisons, and reports without labels.
 

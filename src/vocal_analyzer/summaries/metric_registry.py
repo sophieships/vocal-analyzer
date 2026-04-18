@@ -139,6 +139,21 @@ _TOOLTIPS: dict[str, str] = {
         "and clarity. Higher values indicate clearer, more periodic "
         "voicing. More robust to recording conditions than HNR."
     ),
+    "alpha_ratio": (
+        "Alpha ratio (LTAS). Mean energy 1-5 kHz minus mean energy "
+        "50 Hz-1 kHz, in dB. Higher values indicate more high-frequency "
+        "energy — often correlated with brighter, less breathy voice."
+    ),
+    "hammarberg_index": (
+        "Hammarberg index (LTAS). Max level 0-2 kHz minus max level "
+        "2-5 kHz, in dB. Higher values indicate stronger low-band energy "
+        "relative to high-band."
+    ),
+    "spectral_slope": (
+        "Spectral slope of the long-term average spectrum, dB per octave "
+        "across 100 Hz-5 kHz. More-negative values indicate steeper "
+        "roll-off at higher frequencies."
+    ),
     "voice_quality": (
         "Spectral-tilt-based voice-quality cue. Higher values often "
         "correspond to a breathier source. Shown as a descriptive cue, "
@@ -462,6 +477,59 @@ def build_metric_displays(
                 unit="dB",
                 formatted_value=f"{result.voice_quality.cpps_db:.1f} dB",
                 tooltip=_TOOLTIPS["cpps_db"],
+            )
+        )
+
+    # LTAS tiles deliberately omit ``extras=_evidence_extras(...)``: the
+    # voice_quality confidence reasons (high_f0_suppression,
+    # correction_failed) describe H1-H2 / CPPS extraction quality and are
+    # not informative about LTAS-band readability. Mirrors the CPPS tile.
+    if (
+        result.voice_quality is not None
+        and result.voice_quality.alpha_ratio_db is not None
+    ):
+        displays.append(
+            MetricDisplay(
+                key="alpha_ratio",
+                label="Alpha Ratio (LTAS)",
+                category=MetricCategory.SECONDARY,
+                value=result.voice_quality.alpha_ratio_db,
+                unit="dB",
+                formatted_value=f"{result.voice_quality.alpha_ratio_db:.1f} dB",
+                tooltip=_TOOLTIPS["alpha_ratio"],
+            )
+        )
+
+    if (
+        result.voice_quality is not None
+        and result.voice_quality.hammarberg_index_db is not None
+    ):
+        displays.append(
+            MetricDisplay(
+                key="hammarberg_index",
+                label="Hammarberg Index",
+                category=MetricCategory.SECONDARY,
+                value=result.voice_quality.hammarberg_index_db,
+                unit="dB",
+                formatted_value=f"{result.voice_quality.hammarberg_index_db:.1f} dB",
+                tooltip=_TOOLTIPS["hammarberg_index"],
+            )
+        )
+
+    if (
+        result.voice_quality is not None
+        and result.voice_quality.spectral_slope_db_per_oct is not None
+    ):
+        slope = result.voice_quality.spectral_slope_db_per_oct
+        displays.append(
+            MetricDisplay(
+                key="spectral_slope",
+                label="Spectral Slope",
+                category=MetricCategory.SECONDARY,
+                value=slope,
+                unit="dB/oct",
+                formatted_value=f"{slope:.1f} dB/oct",
+                tooltip=_TOOLTIPS["spectral_slope"],
             )
         )
 

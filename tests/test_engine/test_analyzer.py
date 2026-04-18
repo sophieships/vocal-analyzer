@@ -135,6 +135,7 @@ def _evidence(
     has_voice_quality: bool = True,
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
+    voice_quality_ltas_unavailable: bool = False,
     coherence: object | None = None,
 ):
     from vocal_analyzer.models.results import F0TiltCoherence
@@ -149,6 +150,7 @@ def _evidence(
         has_voice_quality=has_voice_quality,
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
+        voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
         coherence=coherence,
     )
 
@@ -703,6 +705,37 @@ def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
     assert result.f0_tilt_coherence is None
 
 
+def test_analyze_sound_populates_ltas_measures_on_healthy_input(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    """End-to-end: real LTAS extraction fills the three new fields."""
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.voice_quality is not None
+    assert result.voice_quality.alpha_ratio_db is not None
+    assert result.voice_quality.hammarberg_index_db is not None
+    assert result.voice_quality.spectral_slope_db_per_oct is not None
+
+
+def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If extract_ltas_measures fails, voice_quality keeps the LTAS fields
+    as None and the rest of the result is unaffected."""
+    monkeypatch.setattr(
+        analyzer_module, "extract_ltas_measures", lambda *_args, **_kwargs: None
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.voice_quality is not None
+    assert result.voice_quality.alpha_ratio_db is None
+    assert result.voice_quality.hammarberg_index_db is None
+    assert result.voice_quality.spectral_slope_db_per_oct is None
+    # Other voice_quality fields still populated.
+    assert result.voice_quality.raw_h1_h2_db is not None or (
+        result.voice_quality.corrected_h1_h2_db is not None
+    )
+
+
 def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
     evidence = _evidence()
     assert "f0_tilt_coherence" in evidence
@@ -766,6 +799,66 @@ def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reason
     # contributes both. The union dedupes preserving order.
     assert "high_f0_suppression" in coherence_reasons
     assert "low_snr" in coherence_reasons
+
+
+def test_metric_evidence_voice_quality_omits_ltas_unavailable_when_populated() -> None:
+    """LTAS populated → no ltas_unavailable reason; confidence stays 'high'."""
+    evidence = _evidence()
+    assert "ltas_unavailable" not in evidence["voice_quality"].reasons
+    assert evidence["voice_quality"].confidence == "high"
+
+
+def test_metric_evidence_voice_quality_carries_ltas_unavailable_without_degrading() -> None:
+    """LTAS missing while H1-H2 / CPPS healthy → reason is recorded but
+    confidence ladder is unchanged. LTAS is a complement, not a gate."""
+    evidence = _evidence(voice_quality_ltas_unavailable=True)
+    assert "ltas_unavailable" in evidence["voice_quality"].reasons
+    assert evidence["voice_quality"].confidence == "high"
+
+
+def test_metric_evidence_coherence_inherits_ltas_unavailable() -> None:
+    """When coherence is computed, its reason union picks up the new token."""
+    evidence = _evidence(voice_quality_ltas_unavailable=True)
+    assert "ltas_unavailable" in evidence["f0_tilt_coherence"].reasons
+
+
+def test_metric_evidence_does_not_emit_ltas_unavailable_when_voice_quality_missing() -> None:
+    """The ltas_unavailable reason only fires inside the voice_quality
+    populated branch — when voice_quality is None, the reason must not
+    appear (the structural guard at the call site enforces this; lock
+    the contract here so a refactor can't move the append outside)."""
+    evidence = _evidence(
+        has_voice_quality=False, voice_quality_ltas_unavailable=True
+    )
+    assert "ltas_unavailable" not in evidence["voice_quality"].reasons
+
+
+def test_analyze_sound_omits_ltas_unavailable_when_partial_ltas_populated(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When LTAS extraction yields a slope but no alpha/Hammarberg
+    (e.g., sample-rate-driven Nyquist clipping in the band helpers),
+    the orchestrator must NOT add ltas_unavailable. The token only
+    fires when all three fields end up None."""
+    from vocal_analyzer.engine.voice_quality import LtasMeasures
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_ltas_measures",
+        lambda *_args, **_kwargs: LtasMeasures(
+            alpha_ratio_db=None,
+            hammarberg_index_db=None,
+            spectral_slope_db_per_oct=-7.3,
+        ),
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.voice_quality is not None
+    assert result.voice_quality.spectral_slope_db_per_oct == -7.3
+    assert (
+        "ltas_unavailable"
+        not in result.metric_evidence["voice_quality"].reasons
+    )
 
 
 def test_analyze_sound_propagates_spectral_tilt(

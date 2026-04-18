@@ -360,6 +360,95 @@ def test_cpps_omitted_when_voice_quality_none():
     assert "cpps_db" not in keys
 
 
+# ── LTAS tiles ─────────────────────────────────────────────────────────
+
+
+def test_ltas_tiles_appear_as_secondary_when_present():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        alpha_ratio_db=-12.4,
+        hammarberg_index_db=18.7,
+        spectral_slope_db_per_oct=-7.3,
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(voice_quality=vq)
+    displays = build_metric_displays(result)
+    by_key = {m.key: m for m in displays}
+
+    alpha = by_key["alpha_ratio"]
+    assert alpha.category is MetricCategory.SECONDARY
+    assert alpha.value == pytest.approx(-12.4)
+    assert alpha.formatted_value == "-12.4 dB"
+    assert alpha.tooltip
+
+    hammarberg = by_key["hammarberg_index"]
+    assert hammarberg.category is MetricCategory.SECONDARY
+    assert hammarberg.value == pytest.approx(18.7)
+    assert hammarberg.formatted_value == "18.7 dB"
+
+    slope = by_key["spectral_slope"]
+    assert slope.category is MetricCategory.SECONDARY
+    assert slope.value == pytest.approx(-7.3)
+    assert slope.formatted_value == "-7.3 dB/oct"
+
+
+@pytest.mark.parametrize(
+    ("present_field", "expected_key"),
+    [
+        ("alpha_ratio_db", "alpha_ratio"),
+        ("hammarberg_index_db", "hammarberg_index"),
+        ("spectral_slope_db_per_oct", "spectral_slope"),
+    ],
+)
+def test_ltas_tiles_independently_omitted_when_field_missing(
+    present_field: str, expected_key: str
+):
+    """Each LTAS tile is independently gated on its backing field; the
+    other two tiles vanish when their fields are None. Covers the
+    slope-only case that occurs at low sample rates where alpha and
+    Hammarberg's high band exceed Nyquist."""
+    fields: dict[str, float] = {present_field: 1.5}
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        preferred_metric="raw_h1_h2",
+        **fields,  # type: ignore[arg-type]
+    )
+    result = _make_result(voice_quality=vq)
+    keys = {m.key for m in build_metric_displays(result)}
+
+    assert expected_key in keys
+    other_keys = {"alpha_ratio", "hammarberg_index", "spectral_slope"} - {expected_key}
+    assert keys.isdisjoint(other_keys)
+
+
+def test_ltas_tiles_omitted_when_voice_quality_none():
+    result = _make_result(voice_quality=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert keys.isdisjoint({"alpha_ratio", "hammarberg_index", "spectral_slope"})
+
+
+def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
+    """LTAS tiles intentionally do NOT inherit voice_quality confidence
+    extras: H1-H2 / CPPS caveats (e.g. high_f0_suppression) describe
+    H1-H2 quality, not LTAS-band readability. Mirrors the CPPS tile."""
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        alpha_ratio_db=-12.4,
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(
+        voice_quality=vq,
+        metric_evidence={
+            "voice_quality": MetricEvidence(
+                confidence="low", reasons=("high_f0_suppression",)
+            )
+        },
+    )
+    alpha = next(m for m in build_metric_displays(result) if m.key == "alpha_ratio")
+    assert "confidence" not in alpha.extras
+    assert "confidence_reasons" not in alpha.extras
+
+
 def test_detail_metrics_include_raw_formants():
     result = _make_result()
     detail = metrics_by_category(

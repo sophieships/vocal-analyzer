@@ -25,6 +25,7 @@ from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
     extract_cpps,
+    extract_ltas_measures,
 )
 from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
@@ -143,6 +144,7 @@ def _build_metric_evidence(
     has_voice_quality: bool,
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
+    voice_quality_ltas_unavailable: bool = False,
     coherence: F0TiltCoherence | None = None,
 ) -> dict[str, MetricEvidence]:
     """Return structured per-metric confidence parallel to measurement warnings.
@@ -168,6 +170,9 @@ def _build_metric_evidence(
         ``low_snr``, or ``correction_failed`` pins confidence at 'low'.
         Stacking multiple caveats still yields 'low' (not 'unavailable'),
         because a value exists and the UI wants to show it flagged.
+        ``voice_quality_ltas_unavailable`` adds an ``ltas_unavailable``
+        reason without degrading confidence — LTAS is a complement,
+        not a gate on the primary H1-H2 / CPPS verdict.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
@@ -217,6 +222,8 @@ def _build_metric_evidence(
         if voice_quality_correction_failed:
             voice_quality_confidence = "low"
             voice_quality_reasons.append("correction_failed")
+        if voice_quality_ltas_unavailable:
+            voice_quality_reasons.append("ltas_unavailable")
 
     voice_quality_evidence = MetricEvidence(
         confidence=voice_quality_confidence,
@@ -327,6 +334,14 @@ def analyze_sound(
         cpps_db = extract_cpps(sound)
         if voice_quality is not None and cpps_db is not None:
             voice_quality = replace(voice_quality, cpps_db=cpps_db)
+        ltas_measures = extract_ltas_measures(sound)
+        if voice_quality is not None and ltas_measures is not None:
+            voice_quality = replace(
+                voice_quality,
+                alpha_ratio_db=ltas_measures.alpha_ratio_db,
+                hammarberg_index_db=ltas_measures.hammarberg_index_db,
+                spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
+            )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
@@ -356,6 +371,12 @@ def analyze_sound(
         ),
         voice_quality_correction_failed=(
             voice_quality is not None and voice_quality.correction_failed
+        ),
+        voice_quality_ltas_unavailable=(
+            voice_quality is not None
+            and voice_quality.alpha_ratio_db is None
+            and voice_quality.hammarberg_index_db is None
+            and voice_quality.spectral_slope_db_per_oct is None
         ),
         coherence=f0_tilt_coherence,
     )

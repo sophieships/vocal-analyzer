@@ -381,6 +381,50 @@ def test_html_combines_suppressed_and_correction_failed_notes():
     assert "showing raw H1-H2 fallback" not in html
 
 
+def test_html_renders_ltas_rows_in_voice_quality_dl_when_present():
+    html = _render(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            alpha_ratio_db=-12.4,
+            hammarberg_index_db=18.7,
+            spectral_slope_db_per_oct=-7.3,
+        ),
+    )
+    assert "<dt>Alpha ratio (LTAS)</dt><dd>-12.4 dB</dd>" in html
+    assert "<dt>Hammarberg index</dt><dd>18.7 dB</dd>" in html
+    assert "<dt>Spectral slope</dt><dd>-7.3 dB/oct</dd>" in html
+
+
+def test_html_omits_ltas_rows_when_fields_absent():
+    html = _render(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+        ),
+    )
+    assert "Alpha ratio (LTAS)" not in html
+    assert "Hammarberg index" not in html
+    assert "Spectral slope" not in html
+
+
+def test_html_partial_ltas_renders_only_populated_rows():
+    html = _render(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            alpha_ratio_db=-12.4,
+            # hammarberg + slope absent
+        ),
+    )
+    assert "Alpha ratio (LTAS)" in html
+    assert "Hammarberg index" not in html
+    assert "Spectral slope" not in html
+
+
 def test_html_legacy_pitch_expressiveness_fallback():
     html = _render(std_dev_semitones=None)
 
