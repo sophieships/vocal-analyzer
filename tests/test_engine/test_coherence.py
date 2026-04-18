@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from vocal_analyzer.engine import coherence as coherence_module
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.models.profiles import (
+    ANDROGYNOUS_REFERENCE,
     CUSTOM_TRACKING_ONLY,
     FEMININE_REFERENCE,
     MASCULINE_REFERENCE,
@@ -142,11 +144,87 @@ def test_tracking_only_profile_still_computes_coherence():
     assert coherence.classification == "matched"
 
 
-def test_profile_aware_coherence_score_changes_with_profile():
-    """Same inputs against a different profile use the same band data
-    today (all built-ins share _BANDS), so the score should be identical."""
+def test_coherence_score_is_identical_across_built_in_profiles_today():
+    """All four built-ins share the same _BANDS mapping today, so the
+    same inputs produce the same score. If a future profile legitimately
+    diverges its tilt band, this test becomes a pointer to the call sites
+    that should start asserting difference rather than identity."""
     inputs = (_pitch(median=200.0), _voice_quality(corrected=4.5))
-    fem_score = compute_f0_tilt_coherence(*inputs, FEMININE_REFERENCE).score
-    masc_score = compute_f0_tilt_coherence(*inputs, MASCULINE_REFERENCE).score
-    # All built-ins share band data, so the score is identical.
-    assert fem_score == pytest.approx(masc_score)
+    scores = {
+        profile.key: compute_f0_tilt_coherence(*inputs, profile).score
+        for profile in (
+            FEMININE_REFERENCE,
+            MASCULINE_REFERENCE,
+            ANDROGYNOUS_REFERENCE,
+            CUSTOM_TRACKING_ONLY,
+        )
+    }
+    reference = scores["feminine_reference"]
+    for score in scores.values():
+        assert score == pytest.approx(reference)
+
+
+def test_matched_threshold_is_inclusive_at_exact_boundary(monkeypatch):
+    """Score exactly at _MATCHED_THRESHOLD (0.7) classifies as matched.
+    Exercising the inclusive boundary guards the `>=` comparison from
+    being accidentally changed to `>` by a future refactor."""
+    monkeypatch.setattr(coherence_module, "_MATCHED_THRESHOLD", 0.7)
+    monkeypatch.setattr(coherence_module, "_DIVERGENT_THRESHOLD", 0.3)
+
+    class _FixedRanges:
+        def position(self, value: float) -> float:
+            return value
+
+    class _FixedProfile:
+        metric_targets = {
+            "pitch": _FixedRanges(),
+            "spectral_tilt": _FixedRanges(),
+        }
+
+    # pitch_pos = 0.5, tilt_pos = 0.8 -> score = 1 - 0.3 = 0.7 (exact boundary)
+    pitch = _pitch(median=0.5)
+    vq = _voice_quality(corrected=0.8)
+    coherence = compute_f0_tilt_coherence(pitch, vq, _FixedProfile())
+    assert coherence.score == pytest.approx(0.7)
+    assert coherence.classification == "matched"
+
+
+def test_divergent_threshold_is_inclusive_at_exact_boundary(monkeypatch):
+    """Score exactly at _DIVERGENT_THRESHOLD (0.3) classifies as divergent."""
+    monkeypatch.setattr(coherence_module, "_MATCHED_THRESHOLD", 0.7)
+    monkeypatch.setattr(coherence_module, "_DIVERGENT_THRESHOLD", 0.3)
+
+    class _FixedRanges:
+        def position(self, value: float) -> float:
+            return value
+
+    class _FixedProfile:
+        metric_targets = {
+            "pitch": _FixedRanges(),
+            "spectral_tilt": _FixedRanges(),
+        }
+
+    # pitch_pos = 0.1, tilt_pos = 0.8 -> score = 1 - 0.7 = 0.3 (exact boundary)
+    pitch = _pitch(median=0.1)
+    vq = _voice_quality(corrected=0.8)
+    coherence = compute_f0_tilt_coherence(pitch, vq, _FixedProfile())
+    assert coherence.score == pytest.approx(0.3)
+    assert coherence.classification == "divergent"
+
+
+def test_returns_none_when_profile_missing_tilt_band():
+    """A profile whose metric_targets lacks spectral_tilt should short-
+    circuit to None. No built-in omits it today; this guards the
+    defensive branch in compute_f0_tilt_coherence."""
+
+    class _FixedRanges:
+        def position(self, value: float) -> float:
+            return 0.5
+
+    class _NoTiltProfile:
+        metric_targets = {"pitch": _FixedRanges()}
+
+    assert (
+        compute_f0_tilt_coherence(_pitch(), _voice_quality(), _NoTiltProfile())
+        is None
+    )
