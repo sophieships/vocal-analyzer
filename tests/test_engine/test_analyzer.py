@@ -703,6 +703,37 @@ def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
     assert result.f0_tilt_coherence is None
 
 
+def test_analyze_sound_populates_ltas_measures_on_healthy_input(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    """End-to-end: real LTAS extraction fills the three new fields."""
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.voice_quality is not None
+    assert result.voice_quality.alpha_ratio_db is not None
+    assert result.voice_quality.hammarberg_index_db is not None
+    assert result.voice_quality.spectral_slope_db_per_oct is not None
+
+
+def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If extract_ltas_measures fails, voice_quality keeps the LTAS fields
+    as None and the rest of the result is unaffected."""
+    monkeypatch.setattr(
+        analyzer_module, "extract_ltas_measures", lambda *_args, **_kwargs: None
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    assert result.voice_quality is not None
+    assert result.voice_quality.alpha_ratio_db is None
+    assert result.voice_quality.hammarberg_index_db is None
+    assert result.voice_quality.spectral_slope_db_per_oct is None
+    # Other voice_quality fields still populated.
+    assert result.voice_quality.raw_h1_h2_db is not None or (
+        result.voice_quality.corrected_h1_h2_db is not None
+    )
+
+
 def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
     evidence = _evidence()
     assert "f0_tilt_coherence" in evidence
