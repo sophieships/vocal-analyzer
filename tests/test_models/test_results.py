@@ -177,14 +177,14 @@ def test_analysis_result_round_trips_non_default_goal_profile():
 
 
 def test_f0_tilt_coherence_round_trip():
-    original = F0TiltCoherence(score=0.82, classification="matched", reasons=["low_snr"])
+    original = F0TiltCoherence(score=0.82, classification="matched")
     restored = F0TiltCoherence.from_dict(original.to_dict())
     assert restored == original
 
 
-def test_f0_tilt_coherence_coerces_reasons_to_tuple():
-    coherence = F0TiltCoherence(score=0.5, classification="neutral", reasons=["a", "b"])
-    assert isinstance(coherence.reasons, tuple)
+def test_f0_tilt_coherence_to_dict_has_only_score_and_classification():
+    data = F0TiltCoherence(score=0.5, classification="neutral").to_dict()
+    assert data == {"score": 0.5, "classification": "neutral"}
 
 
 def test_f0_tilt_coherence_rejects_score_outside_unit_interval():

@@ -948,24 +948,25 @@ class MetricEvidence:
 
 @dataclass(frozen=True)
 class F0TiltCoherence:
-    """F0/spectral-tilt percentile-position coherence (Buckley, Abur & Stepp 2023).
+    """F0/spectral-tilt percentile-position coherence.
 
     Compares the percentile position of median F0 within the active
     profile's pitch band against the percentile position of spectral tilt
     (corrected H1*-H2*, falling back to raw H1-H2) within the
     spectral_tilt band. The score is descriptive percentile math; the
     classification labels (matched/neutral/divergent) describe whether
-    the two cues co-vary. Both apply under any profile, including
-    tracking-only.
+    the two cues sit at similar positions within the active bands. Both
+    apply under every built-in profile today.
 
     The whole record is omitted from ``AnalysisResult`` (set to ``None``)
     when either input is missing — there is no "insufficient data" state
-    inside this dataclass.
+    inside this dataclass. Per-metric caveats ride on
+    ``metric_evidence["f0_tilt_coherence"]`` instead of a sibling field
+    here.
     """
 
     score: float
     classification: F0TiltCoherenceClass
-    reasons: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.score <= 1.0:
@@ -977,22 +978,20 @@ class F0TiltCoherence:
                 "classification must be one of "
                 + ", ".join(repr(c) for c in VALID_F0_TILT_COHERENCE_CLASSES)
             )
-        if not isinstance(self.reasons, tuple):
-            object.__setattr__(self, "reasons", tuple(self.reasons))
 
     def to_dict(self) -> dict:
         return {
             "score": self.score,
             "classification": self.classification,
-            "reasons": list(self.reasons),
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> F0TiltCoherence | None:
         """Rehydrate; degrade to ``None`` on malformed payload.
 
-        Mirrors ``MetricEvidence.from_dict`` — a corrupt history entry
-        must not sink the rest of the result render.
+        A corrupt history entry must not sink the rest of the result
+        render, so unknown scores / classifications log a warning and
+        drop only this record.
         """
         raw_score = data.get("score")
         try:
@@ -1017,17 +1016,7 @@ class F0TiltCoherence:
                 raw_classification,
             )
             return None
-        raw_reasons = data.get("reasons") or []
-        if not isinstance(raw_reasons, list):
-            logger.warning(
-                "F0TiltCoherence reasons payload is %s, not list; ignoring.",
-                type(raw_reasons).__name__,
-            )
-            raw_reasons = []
-        reasons = tuple(
-            str(r) for r in raw_reasons if isinstance(r, (str, int, float))
-        )
-        return cls(score=score, classification=raw_classification, reasons=reasons)
+        return cls(score=score, classification=raw_classification)
 
 
 @dataclass
@@ -1055,8 +1044,6 @@ class AnalysisResult:
     # keys to the default rather than raising so a renamed/removed
     # profile in stored history does not crash downstream rendering.
     goal_profile: str = DEFAULT_PROFILE_KEY
-    # F0/spectral-tilt percentile-position coherence (#101). ``None``
-    # when either input is missing or both H1-H2 fields are unavailable.
     f0_tilt_coherence: F0TiltCoherence | None = None
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
