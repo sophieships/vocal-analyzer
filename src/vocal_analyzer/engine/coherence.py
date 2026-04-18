@@ -1,0 +1,82 @@
+"""F0/spectral-tilt percentile-position coherence (#101).
+
+Implements the descriptive cue from the 2026 audit (Buckley, Abur & Stepp
+2023): how closely does the speaker's median F0 percentile-position
+within the active profile's pitch band match their spectral-tilt
+percentile-position within the spectral_tilt band?
+
+The score is profile-agnostic percentile math — it works under any
+profile, including ``custom_tracking_only``. Only the AnalysisResult
+field stays ``None`` when either input is missing.
+
+The classification ladder is intentionally narrow (matched / neutral /
+divergent) and corresponds to a fixed score range so consumers don't
+have to interpret raw percentages.
+"""
+
+from __future__ import annotations
+
+from vocal_analyzer.models.profiles import (
+    PITCH_METRIC,
+    SPECTRAL_TILT_METRIC,
+    VoiceGoalProfile,
+)
+from vocal_analyzer.models.results import (
+    F0TiltCoherence,
+    PitchResult,
+    VoiceQualityResult,
+)
+
+_MATCHED_THRESHOLD = 0.7
+_DIVERGENT_THRESHOLD = 0.3
+
+
+def _select_tilt_value(voice_quality: VoiceQualityResult) -> float | None:
+    """Prefer corrected H1*-H2*, falling back to raw H1-H2.
+
+    The corrected pipeline factors out vowel-formant influence on the
+    spectral-tilt measurement and is the preferred input when available.
+    """
+    if voice_quality.corrected_h1_h2_db is not None:
+        return voice_quality.corrected_h1_h2_db
+    return voice_quality.raw_h1_h2_db
+
+
+def compute_f0_tilt_coherence(
+    pitch: PitchResult,
+    voice_quality: VoiceQualityResult | None,
+    profile: VoiceGoalProfile,
+) -> F0TiltCoherence | None:
+    """Return the F0/spectral-tilt coherence record, or None if input is missing.
+
+    Returns ``None`` when:
+      - ``voice_quality`` is None;
+      - both ``corrected_h1_h2_db`` and ``raw_h1_h2_db`` are None;
+      - the profile lacks ``"pitch"`` or ``"spectral_tilt"`` band data
+        (defensive — every built-in profile carries both today).
+
+    Score = ``1 - abs(pitch_pos - tilt_pos)`` where ``*_pos`` is the
+    band's ``MetricRanges.position()`` (clamped to 0-1). Classification
+    follows the ladder ``matched`` (>= 0.7), ``divergent`` (<= 0.3),
+    ``neutral`` otherwise.
+    """
+    if voice_quality is None:
+        return None
+    tilt_value = _select_tilt_value(voice_quality)
+    if tilt_value is None:
+        return None
+    pitch_band = profile.metric_targets.get(PITCH_METRIC)
+    tilt_band = profile.metric_targets.get(SPECTRAL_TILT_METRIC)
+    if pitch_band is None or tilt_band is None:
+        return None
+
+    pitch_pos = pitch_band.position(pitch.median)
+    tilt_pos = tilt_band.position(tilt_value)
+    score = 1.0 - abs(pitch_pos - tilt_pos)
+    if score >= _MATCHED_THRESHOLD:
+        classification = "matched"
+    elif score <= _DIVERGENT_THRESHOLD:
+        classification = "divergent"
+    else:
+        classification = "neutral"
+    return F0TiltCoherence(score=score, classification=classification)
