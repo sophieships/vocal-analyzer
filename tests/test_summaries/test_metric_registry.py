@@ -360,6 +360,78 @@ def test_cpps_omitted_when_voice_quality_none():
     assert "cpps_db" not in keys
 
 
+# ── LTAS tiles ─────────────────────────────────────────────────────────
+
+
+def test_ltas_tiles_appear_as_secondary_when_present():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        alpha_ratio_db=-12.4,
+        hammarberg_index_db=18.7,
+        spectral_slope_db_per_oct=-7.3,
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(voice_quality=vq)
+    displays = build_metric_displays(result)
+    by_key = {m.key: m for m in displays}
+
+    alpha = by_key["alpha_ratio"]
+    assert alpha.category is MetricCategory.SECONDARY
+    assert alpha.value == pytest.approx(-12.4)
+    assert alpha.formatted_value == "-12.4 dB"
+    assert alpha.tooltip
+
+    hammarberg = by_key["hammarberg_index"]
+    assert hammarberg.category is MetricCategory.SECONDARY
+    assert hammarberg.value == pytest.approx(18.7)
+    assert hammarberg.formatted_value == "18.7 dB"
+
+    slope = by_key["spectral_slope"]
+    assert slope.category is MetricCategory.SECONDARY
+    assert slope.value == pytest.approx(-7.3)
+    assert slope.formatted_value == "-7.3 dB/oct"
+
+
+def test_ltas_tiles_independently_omitted_when_field_missing():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        alpha_ratio_db=-12.4,
+        # hammarberg + slope absent
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(voice_quality=vq)
+    keys = {m.key for m in build_metric_displays(result)}
+
+    assert "alpha_ratio" in keys
+    assert "hammarberg_index" not in keys
+    assert "spectral_slope" not in keys
+
+
+def test_ltas_tiles_omitted_when_voice_quality_none():
+    result = _make_result(voice_quality=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert keys.isdisjoint({"alpha_ratio", "hammarberg_index", "spectral_slope"})
+
+
+def test_ltas_tile_extras_carry_voice_quality_confidence_badge():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        alpha_ratio_db=-12.4,
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(
+        voice_quality=vq,
+        metric_evidence={
+            "voice_quality": MetricEvidence(
+                confidence="low", reasons=("ltas_unavailable",)
+            )
+        },
+    )
+    alpha = next(m for m in build_metric_displays(result) if m.key == "alpha_ratio")
+    assert alpha.extras.get("confidence") == "low"
+    assert "ltas_unavailable" in alpha.extras.get("confidence_reasons", [])
+
+
 def test_detail_metrics_include_raw_formants():
     result = _make_result()
     detail = metrics_by_category(
