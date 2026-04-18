@@ -145,7 +145,7 @@ def test_load_config_unknown_goal_profile_falls_back(
 
 def test_save_config_rejects_unsupported_goal_profile(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
-    with pytest.raises(ValueError, match="Unsupported goal_profile"):
+    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
         save_config(UserConfig(goal_profile="bogus"), config_path)
     assert not config_path.exists()
 

@@ -12,7 +12,7 @@ from vocal_analyzer.cli.config import (
 )
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 
 config_app = typer.Typer(
     name="config",
@@ -71,12 +71,11 @@ def set_goal_profile(
     ),
 ) -> None:
     """Persist a new default voice goal profile to the user config file."""
-    if value not in BUILTIN_PROFILES:
-        console.print(
-            f"[red]Error:[/red] Unknown profile {value!r}. "
-            f"Choose from: {', '.join(sorted(BUILTIN_PROFILES))}"
-        )
-        raise typer.Exit(1)
+    try:
+        validate_profile_key(value)
+    except ValueError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
 
     config_path = get_config_path()
     update_goal_profile(value, config_path)

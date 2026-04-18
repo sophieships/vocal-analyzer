@@ -648,7 +648,7 @@ def test_analysis_config_default_goal_profile_is_feminine_reference() -> None:
 
 
 def test_analysis_config_rejects_unknown_goal_profile() -> None:
-    with pytest.raises(ValueError, match="Unknown goal_profile 'bogus'"):
+    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
         AnalysisConfig(goal_profile="bogus")
 
 

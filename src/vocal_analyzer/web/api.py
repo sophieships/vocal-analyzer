@@ -34,6 +34,7 @@ from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
+    validate_profile_key,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -302,13 +303,7 @@ def _resolve_goal_profile(raw: str | None) -> str:
     """
     if raw is None or raw.strip() == "":
         return load_config().goal_profile
-    value = raw.strip()
-    if value not in BUILTIN_PROFILES:
-        valid = ", ".join(sorted(BUILTIN_PROFILES))
-        raise ValueError(
-            f"Unknown goal_profile {value!r}. Valid profiles: {valid}."
-        )
-    return value
+    return validate_profile_key(raw.strip())
 
 
 def _persist_web_session(

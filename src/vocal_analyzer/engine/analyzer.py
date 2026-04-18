@@ -25,7 +25,7 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
 from vocal_analyzer.models.results import AnalysisResult, FormantResult, MetricEvidence
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
@@ -53,12 +53,7 @@ class AnalysisConfig:
     goal_profile: str = DEFAULT_PROFILE_KEY
 
     def __post_init__(self) -> None:
-        if self.goal_profile not in BUILTIN_PROFILES:
-            valid = ", ".join(sorted(BUILTIN_PROFILES))
-            raise ValueError(
-                f"Unknown goal_profile {self.goal_profile!r}. "
-                f"Valid profiles: {valid}."
-            )
+        validate_profile_key(self.goal_profile)
 
 
 def _build_measurement_warnings(

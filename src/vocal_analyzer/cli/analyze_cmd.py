@@ -14,7 +14,7 @@ from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.formants import FormantAnalysisMode
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
@@ -100,12 +100,11 @@ def analyze(
         raise typer.Exit(1)
 
     resolved_profile = goal_profile if goal_profile is not None else load_config().goal_profile
-    if resolved_profile not in BUILTIN_PROFILES:
-        console.print(
-            f"[red]Error:[/red] Unknown goal profile {resolved_profile!r}. "
-            f"Choose from: {', '.join(sorted(BUILTIN_PROFILES))}"
-        )
-        raise typer.Exit(1)
+    try:
+        validate_profile_key(resolved_profile)
+    except ValueError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
 
     try:
         config = AnalysisConfig(

@@ -82,4 +82,4 @@ def test_analyze_command_rejects_unknown_goal_profile(monkeypatch) -> None:
 
     result = runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "bogus"])
     assert result.exit_code == 1
-    assert "Unknown goal profile 'bogus'" in result.output
+    assert "Unknown voice goal profile 'bogus'" in result.output

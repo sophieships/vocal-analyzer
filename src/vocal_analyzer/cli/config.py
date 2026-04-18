@@ -24,7 +24,7 @@ from vocal_analyzer.engine.transcription import (
     SUPPORTED_MODELS,
     WhisperModelName,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +53,7 @@ class UserConfig:
                 f"Unsupported whisper_model {self.whisper_model!r}. "
                 f"Choose from: {', '.join(SUPPORTED_MODELS)}"
             )
-        if self.goal_profile not in BUILTIN_PROFILES:
-            valid = ", ".join(sorted(BUILTIN_PROFILES))
-            raise ValueError(
-                f"Unsupported goal_profile {self.goal_profile!r}. "
-                f"Choose from: {valid}"
-            )
+        validate_profile_key(self.goal_profile)
 
 
 def get_config_path() -> Path:

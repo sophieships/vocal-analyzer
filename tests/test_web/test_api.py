@@ -1482,7 +1482,7 @@ def test_upload_rejects_unknown_goal_profile(client):
         data={"goal_profile": "bogus"},
     )
     assert resp.status_code == 422
-    assert "goal_profile" in resp.json()["error"]
+    assert "Unknown voice goal profile" in resp.json()["error"]
     assert "bogus" in resp.json()["error"]
 
 

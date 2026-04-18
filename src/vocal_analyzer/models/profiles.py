@@ -168,12 +168,22 @@ BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType({
 DEFAULT_PROFILE_KEY = FEMININE_REFERENCE.key
 
 
-def get_profile(key: str) -> VoiceGoalProfile:
-    """Look up a built-in profile by key. Raises on unknown."""
-    try:
-        return BUILTIN_PROFILES[key]
-    except KeyError as exc:
+def validate_profile_key(key: str) -> str:
+    """Verify ``key`` matches a built-in profile, returning it unchanged.
+
+    Single source of truth for the profile-validation error message so all
+    entry points (CLI, web, config load/save, AnalysisConfig) report the
+    same wording. Callers wanting Rich/HTTP framing should catch
+    ``ValueError`` and reformat the exception text.
+    """
+    if key not in BUILTIN_PROFILES:
         valid = ", ".join(sorted(BUILTIN_PROFILES))
         raise ValueError(
             f"Unknown voice goal profile {key!r}. Valid profiles: {valid}."
-        ) from exc
+        )
+    return key
+
+
+def get_profile(key: str) -> VoiceGoalProfile:
+    """Look up a built-in profile by key. Raises on unknown."""
+    return BUILTIN_PROFILES[validate_profile_key(key)]
