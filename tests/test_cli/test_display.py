@@ -152,9 +152,27 @@ def test_render_markdown_metadata():
     assert "`/tmp/test.wav`" in md
     assert "**Recorded:** 2026-03-28" in md
     assert "**Analyzed:** 2026-03-30" in md
+    assert "**Goal:** Feminine reference" in md
     assert "44100 Hz" in md
     assert "5.0s" in md
     assert "85%" in md
+
+
+def test_render_markdown_shows_active_goal_profile():
+    """Markdown header must reflect non-default profiles for shareable reports."""
+    result = _make_result()
+    result.goal_profile = "masculine_reference"
+    metrics = build_metric_displays(result)
+    md = render_markdown(result, "summary", label=None, metrics=metrics)
+    assert "**Goal:** Masculine reference" in md
+
+
+def test_render_markdown_tracking_only_profile_shows_goal_label():
+    result = _make_result()
+    result.goal_profile = "custom_tracking_only"
+    metrics = build_metric_displays(result)
+    md = render_markdown(result, "summary", label=None, metrics=metrics)
+    assert "**Goal:** Tracking only (no target)" in md
 
 
 def test_render_markdown_metrics_table():

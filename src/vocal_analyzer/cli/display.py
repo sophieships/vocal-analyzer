@@ -511,12 +511,14 @@ def render_markdown(
     if label:
         title += f" {label}"
 
+    profile = get_profile(result.goal_profile)
     lines: list[str] = [
         title,
         "",
         f"**File:** `{result.audio_info.file_path}`  ",
         f"**Recorded:** {recorded_str}  ",
         f"**Analyzed:** {analysis_dt.strftime('%Y-%m-%d')}  ",
+        f"**Goal:** {profile.display_name}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",
