@@ -14,6 +14,7 @@ from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
     VTL_SPEED_OF_SOUND_CM_S,
 )
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -959,8 +960,10 @@ class AnalysisResult:
     # should overlay on this result. Stored on the result so saved
     # analyses re-render with the same overlay they were taken under.
     # Defaults to the canonical default; legacy payloads without the
-    # field rehydrate with the default.
-    goal_profile: str = "feminine_reference"
+    # field rehydrate with the default. ``from_dict`` degrades unknown
+    # keys to the default rather than raising so a renamed/removed
+    # profile in stored history does not crash downstream rendering.
+    goal_profile: str = DEFAULT_PROFILE_KEY
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
     # extraction to voiced frames. Intentionally NOT serialized by to_dict
@@ -1016,7 +1019,7 @@ class AnalysisResult:
                 name: evidence.to_dict()
                 for name, evidence in self.metric_evidence.items()
             }
-        if self.goal_profile != "feminine_reference":
+        if self.goal_profile != DEFAULT_PROFILE_KEY:
             result["goal_profile"] = self.goal_profile
         if self.spectral_tilt is not None:
             result["spectral_tilt"] = self.spectral_tilt
@@ -1100,6 +1103,14 @@ class AnalysisResult:
                 )
                 continue
             metric_evidence[str(name)] = MetricEvidence.from_dict(value)
+        raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
+        if raw_profile not in BUILTIN_PROFILES:
+            logger.warning(
+                "Unknown goal_profile %r in stored payload; falling back to %r.",
+                raw_profile,
+                DEFAULT_PROFILE_KEY,
+            )
+            raw_profile = DEFAULT_PROFILE_KEY
         return cls(
             audio_info=AudioInfo.from_dict(data["audio_info"]),
             pitch=PitchResult.from_dict(data["pitch"]),
@@ -1109,7 +1120,7 @@ class AnalysisResult:
             voice_quality=voice_quality,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
-            goal_profile=data.get("goal_profile", "feminine_reference"),
+            goal_profile=raw_profile,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],
         )
