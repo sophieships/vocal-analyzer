@@ -121,3 +121,30 @@ def test_voice_goal_profile_coerces_loose_inputs_to_immutable_types() -> None:
     with pytest.raises(TypeError):
         profile.target_labels["x"] = "y"  # type: ignore[index]
     assert isinstance(profile.classify_metrics, frozenset)
+
+
+def test_classify_metrics_must_be_subset_of_metric_targets() -> None:
+    """A name in classify_metrics without a matching target band would
+    blow up later in the renderer; reject at construction."""
+    with pytest.raises(ValueError, match="classify_metrics references metrics"):
+        VoiceGoalProfile(
+            key="bad_classify",
+            display_name="Bad classify",
+            description="for tests",
+            metric_targets={PITCH_METRIC: PITCH_RANGES},
+            target_labels={PITCH_METRIC: "feminine"},
+            classify_metrics={PITCH_METRIC, "voice_quality"},
+        )
+
+
+def test_target_labels_must_be_subset_of_metric_targets() -> None:
+    """A target_labels entry without a matching band is meaningless."""
+    with pytest.raises(ValueError, match="target_labels references metrics"):
+        VoiceGoalProfile(
+            key="bad_labels",
+            display_name="Bad labels",
+            description="for tests",
+            metric_targets={PITCH_METRIC: PITCH_RANGES},
+            target_labels={PITCH_METRIC: "feminine", "spectral_tilt": "feminine"},
+            classify_metrics={PITCH_METRIC},
+        )

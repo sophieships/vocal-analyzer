@@ -74,6 +74,23 @@ class VoiceGoalProfile:
                 "classify_metrics",
                 frozenset(self.classify_metrics),
             )
+        # Cross-field invariants: every metric named in classify_metrics
+        # or target_labels must also have a band in metric_targets.
+        # Renderers index metric_targets after gating on classify_metrics,
+        # so a stray name there would surface as a KeyError deep in
+        # display code rather than at construction.
+        missing_classify = self.classify_metrics - self.metric_targets.keys()
+        if missing_classify:
+            raise ValueError(
+                "classify_metrics references metrics with no metric_targets "
+                f"entry: {sorted(missing_classify)}"
+            )
+        missing_labels = self.target_labels.keys() - self.metric_targets.keys()
+        if missing_labels:
+            raise ValueError(
+                "target_labels references metrics with no metric_targets "
+                f"entry: {sorted(missing_labels)}"
+            )
 
 
 _BANDS: Mapping[str, MetricRanges] = MappingProxyType({
