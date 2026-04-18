@@ -1499,12 +1499,50 @@ def test_build_analysis_config_from_form_passes_goal_profile():
     assert config.goal_profile == "androgynous_reference"
 
 
-def test_build_analysis_config_from_form_defaults_goal_profile_when_omitted():
-    config = api._build_analysis_config_from_form(
-        pitch_floor=None,
-        pitch_ceiling=None,
-        formant_mode=None,
-        adaptive_pitch=None,
-        optimize_formant_ceiling=None,
-    )
-    assert config.goal_profile == "feminine_reference"
+def test_build_analysis_config_from_form_uses_persisted_profile_when_omitted():
+    """When the form omits goal_profile, the helper must fall back to UserConfig."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        config = api._build_analysis_config_from_form(
+            pitch_floor=None,
+            pitch_ceiling=None,
+            formant_mode=None,
+            adaptive_pitch=None,
+            optimize_formant_ceiling=None,
+        )
+    assert config.goal_profile == "masculine_reference"
+
+
+def test_build_analysis_config_from_form_form_value_overrides_persisted_profile():
+    """An explicit form value must beat the persisted UserConfig default."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        config = api._build_analysis_config_from_form(
+            pitch_floor=None,
+            pitch_ceiling=None,
+            formant_mode=None,
+            adaptive_pitch=None,
+            optimize_formant_ceiling=None,
+            goal_profile="androgynous_reference",
+        )
+    assert config.goal_profile == "androgynous_reference"
+
+
+def test_resolve_goal_profile_treats_blank_as_omitted():
+    """Mirrors _resolve_whisper_model: empty string falls back to user config."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="androgynous_reference"),
+    ):
+        resolved = api._resolve_goal_profile("   ")
+    assert resolved == "androgynous_reference"

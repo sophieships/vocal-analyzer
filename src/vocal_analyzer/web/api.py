@@ -121,13 +121,7 @@ def _build_analysis_config_from_form(
     settings (the legacy upload form). Invalid values raise ValueError so
     the route can return a 422.
     """
-    if goal_profile is not None and goal_profile not in BUILTIN_PROFILES:
-        valid = ", ".join(sorted(BUILTIN_PROFILES))
-        raise ValueError(
-            f"Unknown goal_profile {goal_profile!r}. Valid profiles: {valid}."
-        )
-
-    resolved_profile = goal_profile if goal_profile is not None else DEFAULT_PROFILE_KEY
+    resolved_profile = _resolve_goal_profile(goal_profile)
     config = AnalysisConfig(goal_profile=resolved_profile)
 
     if pitch_floor is not None:
@@ -294,6 +288,25 @@ def _resolve_whisper_model(raw: str | None) -> str:
         raise ValueError(
             f"Unsupported whisper model {value!r}. "
             f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+        )
+    return value
+
+
+def _resolve_goal_profile(raw: str | None) -> str:
+    """Validate a request-supplied goal profile, falling back to user config.
+
+    Mirrors ``_resolve_whisper_model``: a blank/missing field defers to the
+    persisted user preference so the dashboard honors a CLI-set default
+    when the form omits the value. An explicit value must be a known
+    built-in profile.
+    """
+    if raw is None or raw.strip() == "":
+        return load_config().goal_profile
+    value = raw.strip()
+    if value not in BUILTIN_PROFILES:
+        valid = ", ".join(sorted(BUILTIN_PROFILES))
+        raise ValueError(
+            f"Unknown goal_profile {value!r}. Valid profiles: {valid}."
         )
     return value
 
