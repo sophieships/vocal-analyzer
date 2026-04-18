@@ -1,13 +1,13 @@
-"""F0/spectral-tilt percentile-position coherence (#101).
+"""F0/spectral-tilt percentile-position coherence.
 
-Implements the descriptive cue from the 2026 audit (Buckley, Abur & Stepp
-2023): how closely does the speaker's median F0 percentile-position
-within the active profile's pitch band match their spectral-tilt
-percentile-position within the spectral_tilt band?
+Descriptive cue: how closely does the speaker's median F0 percentile-
+position within the active profile's pitch band match their spectral-
+tilt percentile-position within the spectral_tilt band?
 
-The score is profile-agnostic percentile math — it works under any
-profile, including ``custom_tracking_only``. Only the AnalysisResult
-field stays ``None`` when either input is missing.
+Works under every built-in profile today, including tracking-only:
+percentile math needs only the bands already attached to each profile.
+A profile that omits the ``spectral_tilt`` band short-circuits to
+``None`` instead of raising.
 
 The classification ladder is intentionally narrow (matched / neutral /
 divergent) and corresponds to a fixed score range so consumers don't

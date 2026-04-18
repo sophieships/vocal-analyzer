@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 
 from vocal_analyzer.engine import coherence as coherence_module
@@ -176,7 +178,7 @@ def test_matched_threshold_is_inclusive_at_exact_boundary(monkeypatch):
             return value
 
     class _FixedProfile:
-        metric_targets = {
+        metric_targets: ClassVar[dict] = {
             "pitch": _FixedRanges(),
             "spectral_tilt": _FixedRanges(),
         }
@@ -199,7 +201,7 @@ def test_divergent_threshold_is_inclusive_at_exact_boundary(monkeypatch):
             return value
 
     class _FixedProfile:
-        metric_targets = {
+        metric_targets: ClassVar[dict] = {
             "pitch": _FixedRanges(),
             "spectral_tilt": _FixedRanges(),
         }
@@ -222,7 +224,7 @@ def test_returns_none_when_profile_missing_tilt_band():
             return 0.5
 
     class _NoTiltProfile:
-        metric_targets = {"pitch": _FixedRanges()}
+        metric_targets: ClassVar[dict] = {"pitch": _FixedRanges()}
 
     assert (
         compute_f0_tilt_coherence(_pitch(), _voice_quality(), _NoTiltProfile())

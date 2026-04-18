@@ -34,6 +34,8 @@ class MetricCategory(StrEnum):
       resonance proxy). Rendered as spectrum bars / gauges in the
       top-of-page summary. The overlays are reference bands, not
       classifications of the speaker.
+    - COHERENCE: cross-metric descriptive cues (e.g. F0/spectral-tilt
+      coherence). Rendered as a tile between PRIMARY and SECONDARY.
     - SECONDARY: descriptive scalar metrics (HNR, VTL, expressiveness, etc.).
       Rendered as a tile grid with hover tooltips.
     - DETAIL: low-level raw measurements (F1/F2/F3 medians, frame counts)
@@ -298,8 +300,6 @@ def build_metric_displays(
         )
 
     # ── COHERENCE ──────────────────────────────────────────────────────────
-    # F0/spectral-tilt coherence (#101). Skip when no record was attached
-    # (insufficient input — voice_quality missing or no tilt fields).
     if result.f0_tilt_coherence is not None:
         coherence = result.f0_tilt_coherence
         displays.append(
