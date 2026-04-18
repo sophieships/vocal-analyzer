@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### LTAS-derived voice-quality measures
+- New `extract_ltas_measures` helper in `vocal_analyzer.engine.voice_quality`
+  computes one Praat LTAS (100 Hz bandwidth) per recording and derives
+  three descriptive scalars (#106):
+  - `alpha_ratio_db`: mean energy 1-5 kHz minus mean energy 50 Hz-1 kHz
+    (Hartelius & Svensson 1994; Nordenberg & Sundberg 2004)
+  - `hammarberg_index_db`: max level 0-2 kHz minus max level 2-5 kHz
+    (Hammarberg et al. 1980)
+  - `spectral_slope_db_per_oct`: OLS slope of bin dB vs log2(f) across
+    100 Hz-5 kHz
+- `VoiceQualityResult` gains three optional float fields and the
+  `analyze_sound` orchestrator stitches them in alongside CPPS, behind
+  the existing `LOW_SAMPLE_RATE_SKIP_HZ` (16 kHz) guard so Hammarberg's
+  2-5 kHz band stays inside Nyquist.
+- New `MetricEvidence` reason token `"ltas_unavailable"` rides on
+  `voice_quality` (and is inherited by `f0_tilt_coherence`) when LTAS
+  fields are None while the rest of voice_quality succeeded. Confidence
+  is intentionally not degraded — LTAS is a complement to the H1-H2 /
+  CPPS verdict, not a gate.
+- Three new SECONDARY tiles (`alpha_ratio`, `hammarberg_index`,
+  `spectral_slope`) appear in the dashboard auto-rendered surfaces; the
+  CLI and HTML detailed-results add an inline LTAS line / dl rows
+  alongside the existing CPPS hardcoding.
+
 ### F0 / spectral-tilt coherence
 - New `F0TiltCoherence` record on `AnalysisResult.f0_tilt_coherence`
   with score (0.0-1.0) and classification
