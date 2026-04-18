@@ -636,8 +636,8 @@ def extract_corrected_voice_quality(
 # ── LTAS-derived measures ─────────────────────────────────────────────
 #
 # Long-Term Average Spectrum (LTAS) summarises a recording's overall
-# spectral balance from one DFT-based estimate. Three derived scalars
-# complement the per-frame voice-quality metrics above:
+# spectral balance from one Praat-averaged spectral estimate. Three
+# derived scalars complement the per-frame voice-quality metrics above:
 #
 # * Alpha ratio (Frokjaer-Jensen & Prytz 1976; Nordenberg & Sundberg 2004)
 # * Hammarberg index (Hammarberg, Fritzell, Gauffin, Sundberg, Wedin 1980)
@@ -646,6 +646,9 @@ def extract_corrected_voice_quality(
 # All are descriptive cues; none participates in the preferred-metric
 # chain on ``VoiceQualityResult``.
 
+# 100 Hz is Praat's default LTAS bandwidth and the convention used in the
+# Sundberg / Nordenberg LTAS literature, so values stay comparable with
+# published normative data.
 _LTAS_BANDWIDTH_HZ: Final[float] = 100.0
 _ALPHA_LOW_BAND_HZ: Final[tuple[float, float]] = (50.0, 1000.0)
 _ALPHA_HIGH_BAND_HZ: Final[tuple[float, float]] = (1000.0, 5000.0)
@@ -678,10 +681,10 @@ class LtasMeasures:
 def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     """Compute LTAS alpha ratio, Hammarberg index, and spectral slope.
 
-    Returns ``None`` when the LTAS itself cannot be computed (silence,
-    invalid sound, etc.). Individual measures may still be ``None``
+    Returns ``None`` when the Praat LTAS call itself raises (e.g. an
+    invalid sound argument). Individual measures may still be ``None``
     when their target band exceeds Nyquist on a low-sample-rate
-    recording.
+    recording or when an inner band/bin call fails.
     """
     nyquist_hz = sound.sampling_frequency / 2.0
     try:
