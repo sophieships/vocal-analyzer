@@ -653,6 +653,24 @@ def _html_gauges(metrics: list[MetricDisplay]) -> str:
     return '<div class="gauge-row">\n' + "\n".join(gauge_cards) + "\n</div>\n"
 
 
+def _html_coherence(metrics: list[MetricDisplay]) -> str:
+    """Render the F0/spectral-tilt coherence card, or empty when absent."""
+    coherence = next(
+        (m for m in metrics if m.category is MetricCategory.COHERENCE),
+        None,
+    )
+    if coherence is None:
+        return ""
+    badge = _confidence_badge_html(coherence)
+    return (
+        '<h2>Coherence</h2>\n'
+        '<div class="card">\n'
+        f"  <h3>{_esc(coherence.label)}{badge}</h3>\n"
+        f'  <p style="margin:0">{_esc(coherence.formatted_value)}</p>\n'
+        "</div>\n"
+    )
+
+
 def _html_spectrum(metrics: list[MetricDisplay]) -> str:
     rows = []
     for metric in metrics:
@@ -914,6 +932,7 @@ def render_html(
         _html_head(page_title),
         _html_header(result, label),
         _html_gauges(metrics),
+        _html_coherence(metrics),
         _html_spectrum(metrics),
     ]
 

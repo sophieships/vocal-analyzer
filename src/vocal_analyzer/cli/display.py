@@ -202,6 +202,23 @@ def render_analysis(
     console.print(legend)
     console.print()
 
+    coherence_metric = next(
+        (m for m in metrics if m.category is MetricCategory.COHERENCE),
+        None,
+    )
+    if coherence_metric is not None:
+        console.print("[bold]Coherence[/bold]")
+        confidence = coherence_metric.extras.get("confidence")
+        suffix = (
+            f" ({confidence} confidence)"
+            if isinstance(confidence, str) and confidence != "high"
+            else ""
+        )
+        console.print(
+            f"  {coherence_metric.label}: {coherence_metric.formatted_value}{suffix}"
+        )
+        console.print()
+
     if result.pitch.std_dev_semitones is not None:
         console.print(
             "[bold]Pitch Expressiveness[/bold] "

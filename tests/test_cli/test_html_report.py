@@ -259,6 +259,28 @@ def test_html_header_reflects_alternate_goal_profile():
     assert "Goal: Masculine reference" in html
 
 
+def test_html_renders_coherence_section_when_record_present():
+    from vocal_analyzer.models.results import F0TiltCoherence
+
+    result = _make_result()
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "<h2>Coherence</h2>" in html
+    assert "F0 / Spectral-Tilt Coherence" in html
+    assert "matched (0.82)" in html
+
+
+def test_html_omits_coherence_section_when_record_absent():
+    result = _make_result()
+    assert result.f0_tilt_coherence is None
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
+    assert "<h2>Coherence</h2>" not in html
+
+
 def test_html_tracking_only_profile_shows_goal_label():
     result = _make_result()
     result.goal_profile = "custom_tracking_only"

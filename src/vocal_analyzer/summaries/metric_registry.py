@@ -42,6 +42,7 @@ class MetricCategory(StrEnum):
     """
 
     PRIMARY = "primary"
+    COHERENCE = "coherence"
     SECONDARY = "secondary"
     DETAIL = "detail"
     WARNING = "warning"
@@ -107,6 +108,12 @@ _TOOLTIPS: dict[str, str] = {
     "f0_distribution": (
         "5th percentile, median, and 95th percentile voiced F0, plus the "
         "interquartile range. More stable than raw min/max."
+    ),
+    "f0_tilt_coherence": (
+        "How closely your median F0 percentile-position within the active "
+        "profile's pitch band tracks your spectral-tilt percentile-position "
+        "within the spectral-tilt band. Descriptive correlation cue, not a "
+        "perception verdict."
     ),
     "pitch_dynamism_quotient": (
         "Pitch Dynamism Quotient (SD / mean). A scale-invariant measure "
@@ -287,6 +294,27 @@ def build_metric_displays(
                 classification=dispersion_class,
                 tooltip=_TOOLTIPS["formant_dispersion"],
                 extras=_evidence_extras(result.metric_evidence.get("resonance")),
+            )
+        )
+
+    # ── COHERENCE ──────────────────────────────────────────────────────────
+    # F0/spectral-tilt coherence (#101). Skip when no record was attached
+    # (insufficient input — voice_quality missing or no tilt fields).
+    if result.f0_tilt_coherence is not None:
+        coherence = result.f0_tilt_coherence
+        displays.append(
+            MetricDisplay(
+                key="f0_tilt_coherence",
+                label="F0 / Spectral-Tilt Coherence",
+                category=MetricCategory.COHERENCE,
+                value=coherence.score,
+                unit="",
+                formatted_value=f"{coherence.classification} ({coherence.score:.2f})",
+                classification=coherence.classification,
+                tooltip=_TOOLTIPS["f0_tilt_coherence"],
+                extras=_evidence_extras(
+                    result.metric_evidence.get("f0_tilt_coherence")
+                ),
             )
         )
 
