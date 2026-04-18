@@ -13,6 +13,7 @@ Voice Consortium, Awan et al. 2024).
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from math import isfinite, log10, pi
 from statistics import median
 from typing import Final
@@ -630,3 +631,146 @@ def extract_corrected_voice_quality(
                 correction_failed=True,
             )
         return None
+
+
+# ── LTAS-derived measures ─────────────────────────────────────────────
+#
+# Long-Term Average Spectrum (LTAS) summarises a recording's overall
+# spectral balance from one DFT-based estimate. Three derived scalars
+# complement the per-frame voice-quality metrics above:
+#
+# * Alpha ratio (Hartelius & Svensson 1994; Nordenberg & Sundberg 2004)
+# * Hammarberg index (Hammarberg, Fritzell, Gauffin, Sundberg, Wedin 1980)
+# * Spectral slope (linear fit of LTAS magnitudes vs log2(f))
+#
+# All are descriptive cues; none participates in the preferred-metric
+# chain on ``VoiceQualityResult``.
+
+_LTAS_BANDWIDTH_HZ: Final[float] = 100.0
+_ALPHA_LOW_BAND_HZ: Final[tuple[float, float]] = (50.0, 1000.0)
+_ALPHA_HIGH_BAND_HZ: Final[tuple[float, float]] = (1000.0, 5000.0)
+_HAMMARBERG_LOW_BAND_HZ: Final[tuple[float, float]] = (0.0, 2000.0)
+_HAMMARBERG_HIGH_BAND_HZ: Final[tuple[float, float]] = (2000.0, 5000.0)
+_SLOPE_LOW_HZ: Final[float] = 100.0
+_SLOPE_HIGH_HZ: Final[float] = 5000.0
+_MIN_SLOPE_BINS: Final[int] = 10
+
+
+@dataclass(frozen=True)
+class LtasMeasures:
+    """LTAS-derived voice-quality scalars in dB (or dB/octave for slope)."""
+
+    alpha_ratio_db: float | None
+    hammarberg_index_db: float | None
+    spectral_slope_db_per_oct: float | None
+
+
+def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
+    """Compute LTAS alpha ratio, Hammarberg index, and spectral slope.
+
+    Returns ``None`` when the LTAS itself cannot be computed (silence,
+    invalid sound, etc.). Individual measures may still be ``None``
+    when their target band exceeds Nyquist on a low-sample-rate
+    recording.
+    """
+    nyquist_hz = sound.sampling_frequency / 2.0
+    try:
+        ltas = praat.call(sound, "To Ltas", _LTAS_BANDWIDTH_HZ)
+    except parselmouth.PraatError:
+        logger.warning("LTAS unavailable: To Ltas failed.", exc_info=True)
+        return None
+
+    alpha_low_db = _ltas_band_mean(ltas, _ALPHA_LOW_BAND_HZ, nyquist_hz)
+    alpha_high_db = _ltas_band_mean(ltas, _ALPHA_HIGH_BAND_HZ, nyquist_hz)
+    alpha_ratio_db = (
+        round(alpha_high_db - alpha_low_db, 2)
+        if alpha_low_db is not None and alpha_high_db is not None
+        else None
+    )
+
+    hammarberg_low_db = _ltas_band_max(ltas, _HAMMARBERG_LOW_BAND_HZ, nyquist_hz)
+    hammarberg_high_db = _ltas_band_max(ltas, _HAMMARBERG_HIGH_BAND_HZ, nyquist_hz)
+    hammarberg_index_db = (
+        round(hammarberg_low_db - hammarberg_high_db, 2)
+        if hammarberg_low_db is not None and hammarberg_high_db is not None
+        else None
+    )
+
+    spectral_slope_db_per_oct = _ltas_spectral_slope(ltas, nyquist_hz)
+
+    return LtasMeasures(
+        alpha_ratio_db=alpha_ratio_db,
+        hammarberg_index_db=hammarberg_index_db,
+        spectral_slope_db_per_oct=spectral_slope_db_per_oct,
+    )
+
+
+def _ltas_band_mean(
+    ltas: parselmouth.Data,
+    band_hz: tuple[float, float],
+    nyquist_hz: float,
+) -> float | None:
+    low, high = band_hz
+    if high > nyquist_hz:
+        return None
+    try:
+        value = praat.call(ltas, "Get mean", low, high, "energy")
+    except parselmouth.PraatError:
+        return None
+    if value is None or not isfinite(value):
+        return None
+    return float(value)
+
+
+def _ltas_band_max(
+    ltas: parselmouth.Data,
+    band_hz: tuple[float, float],
+    nyquist_hz: float,
+) -> float | None:
+    low, high = band_hz
+    if high > nyquist_hz:
+        return None
+    try:
+        value = praat.call(ltas, "Get maximum", low, high, "Parabolic")
+    except parselmouth.PraatError:
+        return None
+    if value is None or not isfinite(value):
+        return None
+    return float(value)
+
+
+def _ltas_spectral_slope(ltas: parselmouth.Data, nyquist_hz: float) -> float | None:
+    high_hz = min(_SLOPE_HIGH_HZ, nyquist_hz)
+    if high_hz <= _SLOPE_LOW_HZ:
+        return None
+    try:
+        n_bins = int(praat.call(ltas, "Get number of bins"))
+    except parselmouth.PraatError:
+        return None
+
+    freqs: list[float] = []
+    values: list[float] = []
+    for bin_index in range(1, n_bins + 1):
+        try:
+            freq_hz = float(
+                praat.call(ltas, "Get frequency from bin number", bin_index)
+            )
+            value_db = float(praat.call(ltas, "Get value in bin", bin_index))
+        except parselmouth.PraatError:
+            continue
+        if not (isfinite(freq_hz) and isfinite(value_db)):
+            continue
+        if freq_hz < _SLOPE_LOW_HZ or freq_hz > high_hz:
+            continue
+        freqs.append(freq_hz)
+        values.append(value_db)
+
+    if len(freqs) < _MIN_SLOPE_BINS:
+        return None
+
+    log2_freqs = np.log2(np.asarray(freqs))
+    db_values = np.asarray(values)
+    slope, _intercept = np.polyfit(log2_freqs, db_values, 1)
+    if not isfinite(slope):
+        return None
+    return round(float(slope), 2)
