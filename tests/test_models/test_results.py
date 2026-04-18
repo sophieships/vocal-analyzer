@@ -806,7 +806,16 @@ def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric()
 
 
 @pytest.mark.parametrize(
-    "field_name", ["raw_h1_h2_db", "corrected_h1_h2_db", "h1_a3_db", "cpps_db"]
+    "field_name",
+    [
+        "raw_h1_h2_db",
+        "corrected_h1_h2_db",
+        "h1_a3_db",
+        "cpps_db",
+        "alpha_ratio_db",
+        "hammarberg_index_db",
+        "spectral_slope_db_per_oct",
+    ],
 )
 @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
 def test_voice_quality_result_rejects_non_finite_metric(
@@ -944,6 +953,66 @@ def test_voice_quality_cpps_does_not_affect_preferred_metric_ladder() -> None:
 
     assert result.preferred_value() == 2.7
     assert result.cpps_db == 15.2
+
+
+# ── LTAS-derived measure model tests ─────────────────────────────────
+
+
+def test_voice_quality_round_trip_with_ltas_measures() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        alpha_ratio_db=-12.4,
+        hammarberg_index_db=18.7,
+        spectral_slope_db_per_oct=-7.3,
+        preferred_metric="raw_h1_h2",
+    )
+
+    data = original.to_dict()
+    assert data["alpha_ratio_db"] == -12.4
+    assert data["hammarberg_index_db"] == 18.7
+    assert data["spectral_slope_db_per_oct"] == -7.3
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_voice_quality_to_dict_omits_ltas_fields_when_none() -> None:
+    """Match cpps_db convention: optional fields are absent from to_dict
+    output entirely when None, rather than serialising as null."""
+    payload = VoiceQualityResult(
+        raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2"
+    ).to_dict()
+
+    assert "alpha_ratio_db" not in payload
+    assert "hammarberg_index_db" not in payload
+    assert "spectral_slope_db_per_oct" not in payload
+
+
+def test_voice_quality_from_dict_backward_compat_without_ltas_fields() -> None:
+    """Old payloads without LTAS keys deserialize with the fields as None."""
+    data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
+    result = VoiceQualityResult.from_dict(data)
+
+    assert result.alpha_ratio_db is None
+    assert result.hammarberg_index_db is None
+    assert result.spectral_slope_db_per_oct is None
+
+
+def test_voice_quality_ltas_does_not_affect_preferred_metric_ladder() -> None:
+    """LTAS scalars are descriptive complements; they must not change preferred_value()."""
+    result = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        h1_a3_db=2.7,
+        alpha_ratio_db=-12.4,
+        hammarberg_index_db=18.7,
+        spectral_slope_db_per_oct=-7.3,
+        preferred_metric="h1_a3",
+    )
+
+    assert result.preferred_value() == 2.7
+    assert result.alpha_ratio_db == -12.4
+    assert result.hammarberg_index_db == 18.7
+    assert result.spectral_slope_db_per_oct == -7.3
 
 
 def test_analysis_result_from_dict_builds_voice_quality_from_legacy_spectral_tilt() -> None:
