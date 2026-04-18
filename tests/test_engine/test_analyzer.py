@@ -735,6 +735,26 @@ def test_metric_evidence_f0_tilt_coherence_unavailable_when_input_missing() -> N
     assert evidence["f0_tilt_coherence"].reasons == ("insufficient_data",)
 
 
+def test_metric_evidence_f0_tilt_coherence_merges_upstream_reasons_when_unavailable() -> None:
+    """When coherence is None but voice_quality already flagged caveats,
+    the coherence record should cite them so the UI can show a real
+    cause instead of a bare 'insufficient_data'."""
+    evidence = analyzer_module._build_metric_evidence(
+        pitch_median_hz=180.0,  # high_f0_suppression
+        f1_median_hz=500.0,
+        sample_rate_hz=44_100,
+        estimated_snr_db=10.0,  # low_snr
+        has_voice_quality=True,
+        has_formant_dispersion=True,
+        voice_quality_correction_failed=False,
+        coherence=None,
+    )
+    reasons = evidence["f0_tilt_coherence"].reasons
+    assert reasons[0] == "insufficient_data"
+    assert "high_f0_suppression" in reasons
+    assert "low_snr" in reasons
+
+
 def test_metric_evidence_f0_tilt_coherence_unions_pitch_and_voice_quality_reasons() -> None:
     """When both metric inputs flag distinct caveats, coherence carries both."""
     evidence = _evidence(

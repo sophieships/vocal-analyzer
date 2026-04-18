@@ -224,26 +224,32 @@ def _build_metric_evidence(
     )
     # Coherence inherits the worse of pitch/voice_quality confidence
     # since both inputs feed the score. Reasons are the union of the two,
-    # deduped while preserving order so the UI can cite every caveat.
+    # deduped while preserving order. When coherence is None we still
+    # merge the upstream reasons so the UI can cite why tilt (or pitch)
+    # was unusable instead of showing a bare ``insufficient_data``.
+    merged_reasons: list[str] = []
+    seen: set[str] = set()
+    upstream_reasons: tuple[str, ...] = (
+        *pitch_evidence.reasons,
+        *voice_quality_evidence.reasons,
+    )
     if coherence is None:
-        coherence_evidence = MetricEvidence(
-            confidence="unavailable",
-            reasons=("insufficient_data",),
-        )
+        upstream_reasons = ("insufficient_data", *upstream_reasons)
+    for reason in upstream_reasons:
+        if reason not in seen:
+            seen.add(reason)
+            merged_reasons.append(reason)
+
+    if coherence is None:
+        coherence_confidence = "unavailable"
     else:
         pitch_idx = _CONFIDENCE_ORDER.index(pitch_evidence.confidence)
         vq_idx = _CONFIDENCE_ORDER.index(voice_quality_evidence.confidence)
-        worse_confidence = _CONFIDENCE_ORDER[min(pitch_idx, vq_idx)]
-        seen: set[str] = set()
-        merged_reasons: list[str] = []
-        for reason in (*pitch_evidence.reasons, *voice_quality_evidence.reasons):
-            if reason not in seen:
-                seen.add(reason)
-                merged_reasons.append(reason)
-        coherence_evidence = MetricEvidence(
-            confidence=worse_confidence,
-            reasons=tuple(merged_reasons),
-        )
+        coherence_confidence = _CONFIDENCE_ORDER[min(pitch_idx, vq_idx)]
+    coherence_evidence = MetricEvidence(
+        confidence=coherence_confidence,
+        reasons=tuple(merged_reasons),
+    )
 
     return {
         "pitch": pitch_evidence,
