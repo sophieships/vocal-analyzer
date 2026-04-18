@@ -8,11 +8,13 @@ from typing import Annotated
 
 import typer
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.formants import FormantAnalysisMode
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
@@ -79,11 +81,30 @@ def analyze(
             help="Skip downsampling to 16 kHz; analyze at native sample rate.",
         ),
     ] = False,
+    goal_profile: Annotated[
+        str | None,
+        typer.Option(
+            "--goal-profile",
+            help=(
+                "Voice goal profile to overlay. One of: "
+                f"{', '.join(sorted(BUILTIN_PROFILES))}. "
+                "Defaults to the persisted UserConfig value, or "
+                "feminine_reference if unset."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """Analyze a voice recording and show where you fall on the gender perception spectrum."""
     if output is not None and output_format not in ("md", "html"):
         console.print("[red]Error:[/red] --output is only supported with --format md or html")
         raise typer.Exit(1)
+
+    resolved_profile = goal_profile if goal_profile is not None else load_config().goal_profile
+    try:
+        validate_profile_key(resolved_profile)
+    except ValueError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
 
     try:
         config = AnalysisConfig(
@@ -92,6 +113,7 @@ def analyze(
             max_formant=max_formant,
             formant_mode=formant_mode,
             preprocess=not no_preprocess,
+            goal_profile=resolved_profile,
         )
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:

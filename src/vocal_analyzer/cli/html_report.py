@@ -13,6 +13,7 @@ from datetime import datetime
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
+from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
     FORMANT_DISPERSION_RANGES,
@@ -601,6 +602,7 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
     if label:
         title += f" {_esc(label)}"
 
+    profile = get_profile(result.goal_profile)
     return (
         f"<h1>{title}</h1>\n"
         f'<p class="meta">{_esc(result.audio_info.file_path)}</p>\n'
@@ -609,6 +611,7 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
         f'<p class="meta">Duration: {result.audio_info.duration_seconds:.1f}s '
         f"<span>|</span> {result.audio_info.sample_rate} Hz "
         f"<span>|</span> Voiced: {result.pitch.percentage_voiced:.0%}</p>\n"
+        f'<p class="meta">Goal: {_esc(profile.display_name)}</p>\n'
     )
 
 

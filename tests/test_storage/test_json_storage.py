@@ -137,6 +137,18 @@ def test_get_session_not_found(tmp_path: Path):
     assert storage.get_session("nonexistent") is None
 
 
+def test_session_round_trip_preserves_goal_profile(tmp_path: Path) -> None:
+    """A non-default goal_profile must survive Session save -> reload."""
+    storage = JsonStorage(path=tmp_path / "history.json")
+    session = _make_session("profile-test")
+    session.result.goal_profile = "masculine_reference"
+    storage.save_session(session)
+
+    reloaded = storage.get_session(session.id)
+    assert reloaded is not None
+    assert reloaded.result.goal_profile == "masculine_reference"
+
+
 def test_empty_storage(tmp_path: Path):
     storage = JsonStorage(path=tmp_path / "history.json")
     assert storage.list_sessions() == []

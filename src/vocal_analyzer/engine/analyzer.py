@@ -25,6 +25,7 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
 )
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
 from vocal_analyzer.models.results import AnalysisResult, FormantResult, MetricEvidence
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
@@ -46,6 +47,13 @@ class AnalysisConfig:
     adaptive_pitch: bool = True
     optimize_formant_ceiling: bool = True
     preprocess: bool = True
+    # Goal profile selects which reference bands the renderer overlays
+    # on the measurements. Acoustic extraction is unaffected. See
+    # `vocal_analyzer.models.profiles`.
+    goal_profile: str = DEFAULT_PROFILE_KEY
+
+    def __post_init__(self) -> None:
+        validate_profile_key(self.goal_profile)
 
 
 def _build_measurement_warnings(
@@ -323,6 +331,7 @@ def analyze_sound(
         voice_quality=voice_quality,
         measurement_warnings=measurement_warnings,
         metric_evidence=metric_evidence,
+        goal_profile=config.goal_profile,
         spectral_tilt=(
             voice_quality.raw_h1_h2_db
             if voice_quality is not None

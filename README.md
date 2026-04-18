@@ -46,6 +46,36 @@ Options:
 - `--pitch-ceiling` - Pitch ceiling in Hz (default: 600.0)
 - `--no-save` - Don't save to history
 - `--format, -f` - Output format: `rich` (default) or `json`
+- `--goal-profile` - Voice goal profile to overlay (see below)
+
+### Goal profiles
+
+Acoustic cues are interpreted against a chosen reference profile.
+Four profiles ship today:
+
+| key | overlay |
+| --- | --- |
+| `feminine_reference` | feminine band is the target (default) |
+| `masculine_reference` | masculine band is the target |
+| `androgynous_reference` | androgynous band is the target |
+| `custom_tracking_only` | no target — render raw values without band labels |
+
+Reference profiles share the same underlying band data; what differs
+is which band is highlighted as your target. The tracking-only
+profile suppresses classification labels entirely, so you can track
+changes over time without committing to a goal.
+
+```bash
+# Per-analysis override
+uv run vocal-analyzer analyze recording.wav --goal-profile masculine_reference
+
+# Persist a default for every future run
+uv run vocal-analyzer config set goal-profile masculine_reference
+uv run vocal-analyzer config show
+```
+
+The web dashboard reads the same persisted default and exposes a
+profile selector in the upload form.
 
 ### View session history
 
@@ -83,7 +113,7 @@ Pitch and formant-dispersion cues are overlaid on reference bands derived from p
 - Pitch has stronger perceptual validation than whole-recording formant-dispersion categories.
 - The resonance output is a proxy, not a direct anatomical measurement.
 - Acoustic measures are correlates of gender perception, not determinants; self-perception and listener perception are separate dimensions (Dacakis et al. 2017).
-- Configurable goal profiles are the intended future default — today's bands act as one reference overlay rather than universal truth.
+- Goal profiles are configurable: today's bands ship as the `feminine_reference` overlay, with `masculine_reference`, `androgynous_reference`, and `custom_tracking_only` as peer profiles. Acoustic extraction is unaffected by the profile choice — only how the resulting numbers are interpreted and labelled.
 
 ### Limitations & methodology notes
 

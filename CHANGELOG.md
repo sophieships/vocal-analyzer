@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Goal profiles
+- New `VoiceGoalProfile` type and four built-in profiles
+  (`feminine_reference`, `masculine_reference`, `androgynous_reference`,
+  `custom_tracking_only`) replace the implicit "feminine reference is
+  the only profile" assumption (#100). Acoustic extraction is
+  unchanged; the profile only affects which reference band the
+  renderer overlays and which band is the user's target.
+- `AnalysisConfig.goal_profile` selects the active profile per
+  analysis. `UserConfig.goal_profile` persists a default in
+  `config.toml` (mirrors the `whisper_model` pattern). New CLI flag
+  `--goal-profile` and new `vocal config set goal-profile` subcommand.
+- New `GET /api/profiles` endpoint exposes profile metadata for the
+  web frontend; `POST /api/upload` accepts a `goal_profile` form
+  field; `GET /api/config` surfaces the persisted default.
+- The active profile travels on each `AnalysisResult` so saved
+  analyses re-render under their original overlay. CLI and HTML
+  reports show the active profile in the header. Tracking-only
+  profile suppresses band classification labels in the metrics
+  table.
+
 ### Removed
 - `PitchResult.min_p5_hz` retired after its one-cycle compatibility
   window. Use `p5_hz` instead. Stored payloads carrying the legacy

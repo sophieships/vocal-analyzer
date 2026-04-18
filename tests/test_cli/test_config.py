@@ -12,9 +12,11 @@ from vocal_analyzer.cli.config import (
     get_config_path,
     load_config,
     save_config,
+    update_goal_profile,
     update_whisper_model,
 )
 from vocal_analyzer.engine.transcription import DEFAULT_MODEL
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY
 
 
 def test_load_config_missing_returns_default(tmp_path: Path) -> None:
@@ -97,3 +99,66 @@ def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
     assert get_config_path() == Path(fake_dir) / "config.toml"
+
+
+def test_default_user_config_uses_default_goal_profile() -> None:
+    assert UserConfig().goal_profile == DEFAULT_PROFILE_KEY
+
+
+def test_save_and_load_roundtrip_includes_goal_profile(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(
+        UserConfig(whisper_model="small", goal_profile="masculine_reference"),
+        config_path,
+    )
+    loaded = load_config(config_path)
+    assert loaded.whisper_model == "small"
+    assert loaded.goal_profile == "masculine_reference"
+
+
+def test_load_config_legacy_file_without_goal_profile_uses_default(tmp_path: Path) -> None:
+    """Configs written before goal_profile existed must still load cleanly."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('whisper_model = "tiny"\n', encoding="utf-8")
+    loaded = load_config(config_path)
+    assert loaded.whisper_model == "tiny"
+    assert loaded.goal_profile == DEFAULT_PROFILE_KEY
+
+
+def test_load_config_unknown_goal_profile_falls_back(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(
+        'whisper_model = "tiny"\ngoal_profile = "bogus"\n',
+        encoding="utf-8",
+    )
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+        loaded = load_config(config_path)
+
+    assert loaded.goal_profile == DEFAULT_PROFILE_KEY
+    assert loaded.whisper_model == "tiny"
+    assert any("Ignoring invalid goal_profile" in rec.message for rec in caplog.records)
+
+
+def test_save_config_rejects_unsupported_goal_profile(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
+        save_config(UserConfig(goal_profile="bogus"), config_path)
+    assert not config_path.exists()
+
+
+def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(whisper_model="tiny"), config_path)
+
+    updated = update_goal_profile("androgynous_reference", config_path)
+
+    assert updated.goal_profile == "androgynous_reference"
+    # whisper_model preserved across the update.
+    assert updated.whisper_model == "tiny"
+    reloaded = load_config(config_path)
+    assert reloaded.goal_profile == "androgynous_reference"
+    assert reloaded.whisper_model == "tiny"

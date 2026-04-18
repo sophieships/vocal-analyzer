@@ -1427,3 +1427,200 @@ def test_get_session_without_web_blob(client, tmp_path):
     resp = client.get(f"/api/sessions/{s.id}")
     assert resp.status_code == 404
     assert "result data not found" in resp.json()["error"]
+
+
+# --- Goal profile -------------------------------------------------------------
+
+
+def test_config_endpoint_includes_goal_profile(client):
+    """`GET /api/config` should expose the persisted goal_profile too."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        resp = client.get("/api/config")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["goal_profile"] == "masculine_reference"
+
+
+def test_profiles_endpoint_lists_all_four_built_ins(client):
+    resp = client.get("/api/profiles")
+    assert resp.status_code == 200
+    payload = resp.json()
+    keys = {p["key"] for p in payload["profiles"]}
+    assert keys == {
+        "feminine_reference",
+        "masculine_reference",
+        "androgynous_reference",
+        "custom_tracking_only",
+    }
+    assert payload["default_profile"] == "feminine_reference"
+
+
+def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):
+    resp = client.get("/api/profiles")
+    payload = resp.json()
+    by_key = {p["key"]: p for p in payload["profiles"]}
+
+    feminine = by_key["feminine_reference"]
+    assert feminine["target_labels"] == {"pitch": "feminine", "resonance": "feminine"}
+    assert set(feminine["classify_metrics"]) == {"pitch", "resonance"}
+
+    tracking = by_key["custom_tracking_only"]
+    assert tracking["target_labels"] == {}
+    assert tracking["classify_metrics"] == []
+
+
+def test_upload_rejects_unknown_goal_profile(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"goal_profile": "bogus"},
+    )
+    assert resp.status_code == 422
+    assert "Unknown voice goal profile" in resp.json()["error"]
+    assert "bogus" in resp.json()["error"]
+
+
+def test_build_analysis_config_from_form_passes_goal_profile():
+    """Helper directly builds an AnalysisConfig honoring the form value."""
+    config = api._build_analysis_config_from_form(
+        pitch_floor=None,
+        pitch_ceiling=None,
+        formant_mode=None,
+        adaptive_pitch=None,
+        optimize_formant_ceiling=None,
+        goal_profile="androgynous_reference",
+    )
+    assert config.goal_profile == "androgynous_reference"
+
+
+def test_build_analysis_config_from_form_uses_persisted_profile_when_omitted():
+    """When the form omits goal_profile, the helper must fall back to UserConfig."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        config = api._build_analysis_config_from_form(
+            pitch_floor=None,
+            pitch_ceiling=None,
+            formant_mode=None,
+            adaptive_pitch=None,
+            optimize_formant_ceiling=None,
+        )
+    assert config.goal_profile == "masculine_reference"
+
+
+def test_build_analysis_config_from_form_form_value_overrides_persisted_profile():
+    """An explicit form value must beat the persisted UserConfig default."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="masculine_reference"),
+    ):
+        config = api._build_analysis_config_from_form(
+            pitch_floor=None,
+            pitch_ceiling=None,
+            formant_mode=None,
+            adaptive_pitch=None,
+            optimize_formant_ceiling=None,
+            goal_profile="androgynous_reference",
+        )
+    assert config.goal_profile == "androgynous_reference"
+
+
+def test_upload_threads_goal_profile_to_analysis_config(client):
+    """End-to-end: a goal_profile form value must reach analyze_sound's config."""
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["goal_profile"] = config.goal_profile
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"goal_profile": "masculine_reference"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["goal_profile"] == "masculine_reference"
+
+
+def test_rerun_session_threads_goal_profile_to_analysis_config(client):
+    """End-to-end: rerun's goal_profile form value must reach the new config."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["goal_profile"] = config.goal_profile
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"goal_profile": "androgynous_reference"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["goal_profile"] == "androgynous_reference"
+
+
+def test_resolve_goal_profile_treats_blank_as_omitted():
+    """Mirrors _resolve_whisper_model: empty string falls back to user config."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(goal_profile="androgynous_reference"),
+    ):
+        resolved = api._resolve_goal_profile("   ")
+    assert resolved == "androgynous_reference"

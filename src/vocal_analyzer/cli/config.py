@@ -24,6 +24,7 @@ from vocal_analyzer.engine.transcription import (
     SUPPORTED_MODELS,
     WhisperModelName,
 )
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class UserConfig:
     """
 
     whisper_model: WhisperModelName = DEFAULT_MODEL
+    goal_profile: str = DEFAULT_PROFILE_KEY
 
     def __post_init__(self) -> None:
         if self.whisper_model not in SUPPORTED_MODELS:
@@ -51,6 +53,7 @@ class UserConfig:
                 f"Unsupported whisper_model {self.whisper_model!r}. "
                 f"Choose from: {', '.join(SUPPORTED_MODELS)}"
             )
+        validate_profile_key(self.goal_profile)
 
 
 def get_config_path() -> Path:
@@ -76,11 +79,15 @@ def load_config(path: Path | None = None) -> UserConfig:
         return UserConfig()
 
     raw_model = data.get("whisper_model", DEFAULT_MODEL)
+    raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
     # Construction raises ValueError via __post_init__ on an invalid value.
-    # Catch it here so a hand-edited config file can't brick the CLI —
-    # log the bad value and fall back to defaults.
+    # Catch per-field so a hand-edited config file can't brick the CLI —
+    # log the bad value(s) and fall back to defaults for any field that
+    # fails validation. Validate the model first so we can isolate which
+    # field was bad.
+    safe_model = raw_model
     try:
-        return UserConfig(whisper_model=raw_model)
+        UserConfig(whisper_model=raw_model)
     except ValueError:
         logger.warning(
             "Ignoring invalid whisper_model %r in %s; falling back to %r.",
@@ -88,7 +95,19 @@ def load_config(path: Path | None = None) -> UserConfig:
             config_path,
             DEFAULT_MODEL,
         )
-        return UserConfig()
+        safe_model = DEFAULT_MODEL
+    safe_profile = raw_profile
+    try:
+        UserConfig(goal_profile=raw_profile)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid goal_profile %r in %s; falling back to %r.",
+            raw_profile,
+            config_path,
+            DEFAULT_PROFILE_KEY,
+        )
+        safe_profile = DEFAULT_PROFILE_KEY
+    return UserConfig(whisper_model=safe_model, goal_profile=safe_profile)
 
 
 def save_config(config: UserConfig, path: Path | None = None) -> Path:
@@ -100,12 +119,16 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     config_path = path or get_config_path()
     config_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Hand-write the TOML: this file holds a single scalar string, so pulling
-    # in a writer dependency (tomli_w) would be disproportionate. Safe
-    # because ``whisper_model`` is a ``Literal`` with identifier-safe ASCII
-    # values — if a future field accepts a free-form user string, switch
-    # to tomli_w instead of expanding the hand-written escaping here.
-    body = f'whisper_model = "{config.whisper_model}"\n'
+    # Hand-write the TOML: this file holds a small set of scalar strings, so
+    # pulling in a writer dependency (tomli_w) would be disproportionate.
+    # Safe because both fields are constrained to identifier-safe ASCII
+    # values (Whisper model literals; profile keys validated against
+    # BUILTIN_PROFILES). If a future field accepts a free-form user string,
+    # switch to tomli_w instead of expanding the hand-written escaping.
+    body = (
+        f'whisper_model = "{config.whisper_model}"\n'
+        f'goal_profile = "{config.goal_profile}"\n'
+    )
     config_path.write_text(body, encoding="utf-8")
     return config_path
 
@@ -119,5 +142,17 @@ def update_whisper_model(model: str, path: Path | None = None) -> UserConfig:
     """
     current = load_config(path)
     new_config = replace(current, whisper_model=model)  # type: ignore[arg-type]
+    save_config(new_config, path)
+    return new_config
+
+
+def update_goal_profile(profile: str, path: Path | None = None) -> UserConfig:
+    """Update just the goal profile field and persist the result.
+
+    Raises ``ValueError`` via ``UserConfig.__post_init__`` if the profile
+    key is unknown — callers should catch and surface a clear error.
+    """
+    current = load_config(path)
+    new_config = replace(current, goal_profile=profile)
     save_config(new_config, path)
     return new_config

@@ -642,6 +642,24 @@ def test_custom_config(sine_200hz: parselmouth.Sound):
     assert result.pitch.median > 0
 
 
+def test_analysis_config_default_goal_profile_is_feminine_reference() -> None:
+    config = AnalysisConfig()
+    assert config.goal_profile == "feminine_reference"
+
+
+def test_analysis_config_rejects_unknown_goal_profile() -> None:
+    with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
+        AnalysisConfig(goal_profile="bogus")
+
+
+def test_analyze_sound_propagates_goal_profile_to_result(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    config = AnalysisConfig(goal_profile="masculine_reference")
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    assert result.goal_profile == "masculine_reference"
+
+
 def test_analyze_sound_propagates_spectral_tilt(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,

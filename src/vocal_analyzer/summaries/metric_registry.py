@@ -18,9 +18,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
+from vocal_analyzer.models.profiles import (
+    PITCH_METRIC,
+    RESONANCE_METRIC,
+    VoiceGoalProfile,
+    get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 
@@ -226,17 +228,32 @@ def _evidence_extras(
 # --- Builder -----------------------------------------------------------------
 
 
-def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
+def build_metric_displays(
+    result: AnalysisResult,
+    *,
+    goal_profile: VoiceGoalProfile | None = None,
+) -> list[MetricDisplay]:
     """Build the canonical list of displayable metrics for one analysis result.
 
     The order returned here is the order every renderer should use unless it
     explicitly filters by category. PRIMARY metrics come first, then
     SECONDARY tiles, then DETAIL rows, then any measurement warnings.
+
+    ``goal_profile`` overrides the profile stored on ``result``; when omitted,
+    ``result.goal_profile`` decides which reference bands and labels to apply.
+    Profiles whose ``classify_metrics`` excludes a metric render that metric
+    without a band classification (raw-value-only display).
     """
+    profile = goal_profile if goal_profile is not None else get_profile(result.goal_profile)
     displays: list[MetricDisplay] = []
 
     # ── PRIMARY ────────────────────────────────────────────────────────────
-    pitch_class = PITCH_RANGES.classify(result.pitch.median)
+    pitch_bands = profile.metric_targets[PITCH_METRIC]
+    pitch_class = (
+        pitch_bands.classify(result.pitch.median)
+        if PITCH_METRIC in profile.classify_metrics
+        else ""
+    )
     displays.append(
         MetricDisplay(
             key="f0",
@@ -253,7 +270,12 @@ def build_metric_displays(result: AnalysisResult) -> list[MetricDisplay]:
 
     whole = result.formants.whole_recording
     if whole is not None and whole.formant_dispersion_hz is not None:
-        dispersion_class = FORMANT_DISPERSION_RANGES.classify(whole.formant_dispersion_hz)
+        resonance_bands = profile.metric_targets[RESONANCE_METRIC]
+        dispersion_class = (
+            resonance_bands.classify(whole.formant_dispersion_hz)
+            if RESONANCE_METRIC in profile.classify_metrics
+            else ""
+        )
         displays.append(
             MetricDisplay(
                 key="formant_dispersion",

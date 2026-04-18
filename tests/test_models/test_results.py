@@ -154,6 +154,36 @@ def test_analysis_result_from_dict_legacy_payload_without_metric_evidence():
     assert restored.metric_evidence == {}
 
 
+def test_analysis_result_default_goal_profile_omitted_from_payload():
+    """Default profile is the unwritten contract; only emit when changed."""
+    original = _make_result()
+    data = original.to_dict()
+    assert "goal_profile" not in data
+    restored = AnalysisResult.from_dict(data)
+    assert restored.goal_profile == "feminine_reference"
+
+
+def test_analysis_result_round_trips_non_default_goal_profile():
+    original = _make_result()
+    original.goal_profile = "masculine_reference"
+    data = original.to_dict()
+    assert data["goal_profile"] == "masculine_reference"
+    restored = AnalysisResult.from_dict(data)
+    assert restored.goal_profile == "masculine_reference"
+
+
+def test_analysis_result_from_dict_unknown_goal_profile_degrades(caplog):
+    """A renamed/removed profile in stored history must not crash rendering."""
+    original = _make_result()
+    data = original.to_dict()
+    data["goal_profile"] = "totally_unknown_future_profile"
+    with caplog.at_level(logging.WARNING):
+        restored = AnalysisResult.from_dict(data)
+    assert restored.goal_profile == "feminine_reference"
+    assert "totally_unknown_future_profile" in caplog.text
+    assert "falling back" in caplog.text
+
+
 def test_analysis_result_from_dict_malformed_metric_evidence_degrades(caplog):
     original = _make_result()
     data = original.to_dict()

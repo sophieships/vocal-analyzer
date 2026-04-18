@@ -152,9 +152,27 @@ def test_render_markdown_metadata():
     assert "`/tmp/test.wav`" in md
     assert "**Recorded:** 2026-03-28" in md
     assert "**Analyzed:** 2026-03-30" in md
+    assert "**Goal:** Feminine reference" in md
     assert "44100 Hz" in md
     assert "5.0s" in md
     assert "85%" in md
+
+
+def test_render_markdown_shows_active_goal_profile():
+    """Markdown header must reflect non-default profiles for shareable reports."""
+    result = _make_result()
+    result.goal_profile = "masculine_reference"
+    metrics = build_metric_displays(result)
+    md = render_markdown(result, "summary", label=None, metrics=metrics)
+    assert "**Goal:** Masculine reference" in md
+
+
+def test_render_markdown_tracking_only_profile_shows_goal_label():
+    result = _make_result()
+    result.goal_profile = "custom_tracking_only"
+    metrics = build_metric_displays(result)
+    md = render_markdown(result, "summary", label=None, metrics=metrics)
+    assert "**Goal:** Tracking only (no target)" in md
 
 
 def test_render_markdown_metrics_table():
@@ -317,7 +335,42 @@ def test_render_analysis_shows_f0_distribution_when_percentiles_present():
     output = capture.get()
     assert "F0 Distribution" in output
     assert "140 / 170 / 210 Hz" in output
-    assert "IQR 30 Hz" in output
+    assert "(IQR 30 Hz)" in output
+
+
+def test_render_analysis_shows_default_goal_profile_in_header():
+    result = _make_result()
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "Goal: Feminine reference" in output
+
+
+def test_render_analysis_shows_alternate_goal_profile_in_header():
+    result = _make_result()
+    result.goal_profile = "masculine_reference"
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "Goal: Masculine reference" in output
+
+
+def test_render_analysis_tracking_only_suppresses_band_classification_in_table():
+    """Tracking-only profile renders raw values without 'Feminine' / 'Masculine'
+    labels in the Range column."""
+    result = _make_result()
+    result.goal_profile = "custom_tracking_only"
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    # Goal label still shown in header
+    assert "Goal: Tracking only" in output
+    # The classification cells should be the dim em-dash placeholder, not
+    # 'Feminine' / 'Masculine' labels.
+    assert "Feminine" not in output.split("Reference bands:")[0]
 
 
 def test_render_analysis_omits_f0_distribution_when_percentiles_missing():
