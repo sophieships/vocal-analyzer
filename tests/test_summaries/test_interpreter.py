@@ -254,6 +254,56 @@ def test_summary_flags_narrow_coverage_using_evidence_counts() -> None:
     assert "narrow coverage" in summary.lower()
 
 
+# ── Goal-profile lead paragraph ──────────────────────────────────────────────
+
+
+def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
+    """tracking-only must not format `None` into the reference-band sentence."""
+    result = _make_result(pitch_median=180.0)
+    result.goal_profile = "custom_tracking_only"
+    summary = generate_summary(result)
+    assert "None-labeled" not in summary
+    assert "Your median F0 is 180 Hz." in summary
+    assert "tracking-only profile is active" in summary.lower()
+    assert "without a reference-band overlay" in summary
+    # Classification phrasing must be absent from the lead paragraph.
+    assert "falls within the current" not in summary
+
+
+def test_summary_tracking_only_profile_includes_dispersion_value_when_present() -> None:
+    result = _make_result(pitch_median=180.0)
+    result.goal_profile = "custom_tracking_only"
+    summary = generate_summary(result)
+    assert "formant dispersion" in summary.lower()
+    assert "1133 Hz" in summary
+
+
+def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
+    result = _make_result(pitch_median=180.0, include_whole=False, include_per_vowel=False)
+    result.goal_profile = "custom_tracking_only"
+    summary = generate_summary(result)
+    assert "Your median F0 is 180 Hz." in summary
+    assert "formant dispersion" not in summary.lower()
+    assert "tracking-only profile is active" in summary.lower()
+
+
+def test_summary_masculine_reference_uses_classification_lead() -> None:
+    """Reference profiles still emit reference-band classification language."""
+    result = _make_result(pitch_median=120.0)
+    result.goal_profile = "masculine_reference"
+    summary = generate_summary(result)
+    assert "falls within the current" in summary
+    assert "tracking-only profile is active" not in summary.lower()
+
+
+def test_summary_default_profile_matches_explicit_feminine_reference() -> None:
+    """Default goal_profile and explicit feminine_reference must produce identical leads."""
+    default_result = _make_result(pitch_median=210.0)
+    explicit_result = _make_result(pitch_median=210.0)
+    explicit_result.goal_profile = "feminine_reference"
+    assert generate_summary(default_result) == generate_summary(explicit_result)
+
+
 def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
     result = _make_result(
         include_whole=False,
