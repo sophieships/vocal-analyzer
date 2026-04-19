@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, Literal, TypeAlias
 
+import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine import neural
 from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
@@ -19,6 +22,13 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
+from vocal_analyzer.engine.neural.cache import resolve_model_path
+from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
+from vocal_analyzer.engine.neural.speaker_embedding import (
+    WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+    compute_speaker_embedding,
+)
+from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
 from vocal_analyzer.engine.sibilants import extract_sibilant_moments
@@ -38,7 +48,14 @@ from vocal_analyzer.models.results import (
     F0TiltCoherence,
     FormantResult,
     MetricEvidence,
+    SpeakerSimilarityResult,
 )
+from vocal_analyzer.storage.enrollments import (
+    EnrollmentNotFoundError,
+    load_enrollment,
+)
+
+logger = logging.getLogger(__name__)
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
 # H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
@@ -336,6 +353,79 @@ def _build_metric_evidence(
     }
 
 
+def _try_compute_speaker_similarity(
+    sound: parselmouth.Sound,
+    sample_rate_hz: int,
+    config: AnalysisConfig,
+) -> tuple[SpeakerSimilarityResult | None, str | None]:
+    """Run the gated speaker-similarity pipeline.
+
+    Returns ``(result, None)`` on success and ``(None, reason_code)``
+    on any gate failure; exactly one of the return values is always
+    non-None. The reason codes are the same short tokens
+    :func:`_build_metric_evidence` embeds in the ``speaker_similarity``
+    MetricEvidence, so the analyzer and the UI share one vocabulary.
+    """
+    if config.speaker_similarity_method != "cosine":
+        return None, "speaker_similarity_disabled"
+    if config.speaker_reference_name is None:
+        return None, "no_reference"
+    if sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ:
+        return None, "sample_rate_below_16khz"
+    if not neural.is_available():
+        return None, "onnxruntime_not_available"
+
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    model_path = resolve_model_path(
+        manifest.name, manifest.version, manifest.filename,
+    )
+    if not model_path.exists():
+        return None, "model_not_downloaded"
+
+    try:
+        enrollment = load_enrollment(config.speaker_reference_name)
+    except EnrollmentNotFoundError:
+        return None, "no_reference"
+
+    if (
+        enrollment.embedding_model_name != manifest.name
+        or enrollment.embedding_model_version != manifest.version
+    ):
+        return None, "embedding_model_mismatch"
+
+    try:
+        embedding, model_name, model_version = compute_speaker_embedding(
+            sound, manifest, model_path,
+        )
+    except neural.OnnxRuntimeNotAvailableError:
+        return None, "onnxruntime_not_available"
+    except ModelIntegrityError:
+        return None, "model_integrity_mismatch"
+    except FileNotFoundError:
+        return None, "model_not_downloaded"
+    except ValueError:
+        # compute_speaker_embedding raises ValueError for too-short audio
+        # and for zero-norm embeddings. Both are "can't produce a useful
+        # value" conditions; "audio_too_short" is the more actionable
+        # hint so we collapse both to that bucket.
+        return None, "audio_too_short"
+
+    score = cosine_similarity(
+        np.asarray(enrollment.embedding, dtype=np.float32), embedding,
+    )
+    return (
+        SpeakerSimilarityResult(
+            cosine_similarity=score,
+            reference_name=enrollment.name,
+            embedding_model_name=model_name,
+            embedding_model_version=model_version,
+            reference_model_name=enrollment.embedding_model_name,
+            reference_model_version=enrollment.embedding_model_version,
+        ),
+        None,
+    )
+
+
 def analyze_sound(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
@@ -415,6 +505,9 @@ def analyze_sound(
         and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
     ):
         sibilants = extract_sibilant_moments(sound, voiced_info)
+    speaker_similarity, _speaker_similarity_reason = _try_compute_speaker_similarity(
+        sound, audio_info.sample_rate, config,
+    )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
@@ -475,6 +568,7 @@ def analyze_sound(
         intensity=intensity_result,
         voice_quality=voice_quality,
         sibilants=sibilants,
+        speaker_similarity=speaker_similarity,
         measurement_warnings=measurement_warnings,
         metric_evidence=metric_evidence,
         goal_profile=config.goal_profile,
