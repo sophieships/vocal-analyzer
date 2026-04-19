@@ -199,6 +199,8 @@ def _build_metric_evidence(
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
     coherence: F0TiltCoherence | None = None,
+    has_speaker_similarity: bool = False,
+    speaker_similarity_reason: str | None = None,
 ) -> dict[str, MetricEvidence]:
     """Return structured per-metric confidence parallel to measurement warnings.
 
@@ -233,6 +235,15 @@ def _build_metric_evidence(
         reason distinguishing ``sibilant_analysis_disabled`` (method
         off), ``sample_rate_below_16khz`` (gated), and
         ``no_sibilant_detected`` (ran but nothing found).
+      - speaker_similarity: present values top out at 'moderate' with a
+        ``descriptive_cue`` reason so the UI cannot mis-frame a
+        user-reference cosine as speaker verification. Missing values
+        are ``unavailable`` with a reason identifying which gate
+        blocked the pipeline: ``speaker_similarity_disabled``,
+        ``no_reference``, ``sample_rate_below_16khz``,
+        ``onnxruntime_not_available``, ``model_not_downloaded``,
+        ``model_integrity_mismatch``, ``audio_too_short``, or
+        ``embedding_model_mismatch``.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
@@ -338,6 +349,20 @@ def _build_metric_evidence(
             sibilant_confidence = "low"
             sibilant_reasons.append("sibilant_low_coverage")
 
+    speaker_similarity_reasons: list[str] = []
+    if has_speaker_similarity:
+        speaker_similarity_confidence = "moderate"
+        # Single reason token the UI can map to a non-judgemental caption
+        # ("descriptive tracking cue, not speaker verification"). The cap
+        # is deliberate: even a perfect cosine doesn't license higher
+        # confidence when the reference is a user's own recording.
+        speaker_similarity_reasons.append("descriptive_cue")
+    else:
+        speaker_similarity_confidence = "unavailable"
+        speaker_similarity_reasons.append(
+            speaker_similarity_reason or "speaker_similarity_disabled"
+        )
+
     return {
         "pitch": pitch_evidence,
         "resonance": MetricEvidence(
@@ -349,6 +374,10 @@ def _build_metric_evidence(
         "sibilants": MetricEvidence(
             confidence=sibilant_confidence,
             reasons=sibilant_reasons,
+        ),
+        "speaker_similarity": MetricEvidence(
+            confidence=speaker_similarity_confidence,
+            reasons=speaker_similarity_reasons,
         ),
     }
 
@@ -505,7 +534,7 @@ def analyze_sound(
         and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
     ):
         sibilants = extract_sibilant_moments(sound, voiced_info)
-    speaker_similarity, _speaker_similarity_reason = _try_compute_speaker_similarity(
+    speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
         sound, audio_info.sample_rate, config,
     )
     effective_pitch_floor = (
@@ -550,6 +579,8 @@ def analyze_sound(
             sibilants.segment_count if sibilants is not None else None
         ),
         coherence=f0_tilt_coherence,
+        has_speaker_similarity=speaker_similarity is not None,
+        speaker_similarity_reason=speaker_similarity_reason,
     )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(
