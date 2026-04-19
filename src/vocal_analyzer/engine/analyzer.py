@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, Literal, TypeAlias
 
+import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine import neural
 from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
@@ -19,6 +22,16 @@ from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
+from vocal_analyzer.engine.neural.cache import resolve_model_path
+from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
+from vocal_analyzer.engine.neural.speaker_embedding import (
+    WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+    AudioTooShortError,
+    EmbeddingUnusableError,
+    InferenceFailedError,
+    compute_speaker_embedding,
+)
+from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
 from vocal_analyzer.engine.sibilants import extract_sibilant_moments
@@ -38,7 +51,15 @@ from vocal_analyzer.models.results import (
     F0TiltCoherence,
     FormantResult,
     MetricEvidence,
+    SpeakerSimilarityResult,
 )
+from vocal_analyzer.storage.enrollments import (
+    EnrollmentNotFoundError,
+    load_enrollment,
+    sanitize_name,
+)
+
+logger = logging.getLogger(__name__)
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
 # H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
@@ -50,6 +71,11 @@ SibilantAnalysisMethod: TypeAlias = Literal["off", "energy"]
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
+)
+SpeakerSimilarityMethod: TypeAlias = Literal["off", "cosine"]
+VALID_SPEAKER_SIMILARITY_METHODS: Final[tuple[SpeakerSimilarityMethod, ...]] = (
+    "off",
+    "cosine",
 )
 
 
@@ -69,6 +95,13 @@ class AnalysisConfig:
     # `vocal_analyzer.models.profiles`.
     goal_profile: str = DEFAULT_PROFILE_KEY
     sibilant_method: SibilantAnalysisMethod = "energy"
+    # Default "off" because the similarity metric needs both a user-supplied
+    # ONNX model and a named enrollment to produce output; shipping "cosine"
+    # as the default would render as `unavailable` for every fresh install
+    # until the user explicitly enrolls a reference. See
+    # docs/neural/wespeaker.md for the enrollment workflow.
+    speaker_similarity_method: SpeakerSimilarityMethod = "off"
+    speaker_reference_name: str | None = None
 
     def __post_init__(self) -> None:
         validate_profile_key(self.goal_profile)
@@ -77,6 +110,25 @@ class AnalysisConfig:
                 "sibilant_method must be one of "
                 + ", ".join(repr(m) for m in VALID_SIBILANT_ANALYSIS_METHODS)
             )
+        if self.speaker_similarity_method not in VALID_SPEAKER_SIMILARITY_METHODS:
+            raise ValueError(
+                "speaker_similarity_method must be one of "
+                + ", ".join(repr(m) for m in VALID_SPEAKER_SIMILARITY_METHODS)
+            )
+        if self.speaker_reference_name is not None:
+            if not self.speaker_reference_name:
+                raise ValueError(
+                    "speaker_reference_name must be a non-empty string or None"
+                )
+            # Reject unsanitisable names at config time so a typo on the
+            # CLI fails before the pipeline starts rather than crashing
+            # mid-analysis inside load_enrollment.
+            try:
+                sanitize_name(self.speaker_reference_name)
+            except ValueError as exc:
+                raise ValueError(
+                    f"speaker_reference_name invalid: {exc}"
+                ) from exc
 
 
 def _build_measurement_warnings(
@@ -161,6 +213,8 @@ def _build_metric_evidence(
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
     coherence: F0TiltCoherence | None = None,
+    has_speaker_similarity: bool = False,
+    speaker_similarity_reason: str | None = None,
 ) -> dict[str, MetricEvidence]:
     """Return structured per-metric confidence parallel to measurement warnings.
 
@@ -195,6 +249,15 @@ def _build_metric_evidence(
         reason distinguishing ``sibilant_analysis_disabled`` (method
         off), ``sample_rate_below_16khz`` (gated), and
         ``no_sibilant_detected`` (ran but nothing found).
+      - speaker_similarity: present values top out at 'moderate' with a
+        ``descriptive_cue`` reason so the UI cannot mis-frame a
+        user-reference cosine as speaker verification. Missing values
+        are ``unavailable`` with a reason identifying which gate
+        blocked the pipeline: ``speaker_similarity_disabled``,
+        ``no_reference``, ``sample_rate_below_16khz``,
+        ``onnxruntime_not_available``, ``model_not_downloaded``,
+        ``model_integrity_mismatch``, ``audio_too_short``, or
+        ``embedding_model_mismatch``.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
@@ -300,6 +363,20 @@ def _build_metric_evidence(
             sibilant_confidence = "low"
             sibilant_reasons.append("sibilant_low_coverage")
 
+    speaker_similarity_reasons: list[str] = []
+    if has_speaker_similarity:
+        speaker_similarity_confidence = "moderate"
+        # Single reason token the UI can map to a non-judgemental caption
+        # ("descriptive tracking cue, not speaker verification"). The cap
+        # is deliberate: even a perfect cosine doesn't license higher
+        # confidence when the reference is a user's own recording.
+        speaker_similarity_reasons.append("descriptive_cue")
+    else:
+        speaker_similarity_confidence = "unavailable"
+        speaker_similarity_reasons.append(
+            speaker_similarity_reason or "speaker_similarity_disabled"
+        )
+
     return {
         "pitch": pitch_evidence,
         "resonance": MetricEvidence(
@@ -312,7 +389,129 @@ def _build_metric_evidence(
             confidence=sibilant_confidence,
             reasons=sibilant_reasons,
         ),
+        "speaker_similarity": MetricEvidence(
+            confidence=speaker_similarity_confidence,
+            reasons=speaker_similarity_reasons,
+        ),
     }
+
+
+def _try_compute_speaker_similarity(
+    sound: parselmouth.Sound,
+    sample_rate_hz: int,
+    config: AnalysisConfig,
+) -> tuple[SpeakerSimilarityResult | None, str | None]:
+    """Run the gated speaker-similarity pipeline.
+
+    Returns ``(result, None)`` on success and ``(None, reason_code)``
+    on any gate failure; exactly one of the return values is always
+    non-None. The reason codes are the same short tokens
+    :func:`_build_metric_evidence` embeds in the ``speaker_similarity``
+    MetricEvidence, so the analyzer and the UI share one vocabulary.
+
+    Possible reason codes, in the order each gate is checked:
+
+    - ``speaker_similarity_disabled`` — method is ``"off"``.
+    - ``no_reference`` — no ``--speaker-reference`` name was supplied.
+    - ``sample_rate_below_16khz`` — audio sample rate below 16 kHz.
+    - ``onnxruntime_not_available`` — ``[neural]`` extra not installed.
+    - ``model_not_downloaded`` — the pinned ``.onnx`` is missing on disk.
+    - ``enrollment_not_found`` — named enrollment does not exist.
+    - ``enrollment_malformed`` — enrollment file failed to load / parse.
+    - ``embedding_model_mismatch`` — enrollment was computed with a
+      different model than the current manifest.
+    - ``model_integrity_mismatch`` — sha256 of the ``.onnx`` does not
+      match the manifest.
+    - ``audio_too_short`` — input produces zero fbank frames.
+    - ``embedding_unusable`` — model output has non-positive L2 norm.
+    - ``inference_failed`` — ``onnxruntime`` raised mid-session.
+    """
+    if config.speaker_similarity_method != "cosine":
+        return None, "speaker_similarity_disabled"
+    if config.speaker_reference_name is None:
+        return None, "no_reference"
+    if sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ:
+        return None, "sample_rate_below_16khz"
+    if not neural.is_available():
+        return None, "onnxruntime_not_available"
+
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    model_path = resolve_model_path(
+        manifest.name, manifest.version, manifest.filename,
+    )
+    if not model_path.exists():
+        return None, "model_not_downloaded"
+
+    try:
+        enrollment = load_enrollment(config.speaker_reference_name)
+    except EnrollmentNotFoundError:
+        return None, "enrollment_not_found"
+    except (ValueError, KeyError, TypeError, OSError):
+        # Reading or parsing an enrollment file failed — corrupt JSON,
+        # top-level non-dict (JSON null / list), missing fields,
+        # unreadable file. Distinguish from "no such enrollment" so the
+        # UI can tell the user to re-enroll rather than to check the
+        # name. TypeError covers e.g. Enrollment.from_dict({}["embedding"])
+        # when the JSON parsed to a list rather than a dict.
+        logger.exception(
+            "Failed to load enrollment %r", config.speaker_reference_name,
+        )
+        return None, "enrollment_malformed"
+
+    if (
+        enrollment.embedding_model_name != manifest.name
+        or enrollment.embedding_model_version != manifest.version
+    ):
+        return None, "embedding_model_mismatch"
+
+    try:
+        embedding, model_name, model_version = compute_speaker_embedding(
+            sound, manifest, model_path,
+        )
+    except neural.OnnxRuntimeNotAvailableError:
+        return None, "onnxruntime_not_available"
+    except ModelIntegrityError:
+        return None, "model_integrity_mismatch"
+    except FileNotFoundError:
+        return None, "model_not_downloaded"
+    except AudioTooShortError:
+        return None, "audio_too_short"
+    except EmbeddingUnusableError:
+        return None, "embedding_unusable"
+    except InferenceFailedError:
+        logger.exception("Speaker-embedding inference failed")
+        return None, "inference_failed"
+
+    try:
+        score = cosine_similarity(
+            np.asarray(enrollment.embedding, dtype=np.float32), embedding,
+        )
+    except ValueError:
+        # Reached when the enrollment's embedding dim doesn't match the
+        # freshly computed one (e.g. hand-edited enrollment file, or
+        # upstream silently changed the model output dim under the same
+        # name/version). Route to embedding_unusable rather than crashing
+        # analyze_sound with an uncaught ValueError, since the gate chain
+        # exists precisely so every failure surfaces as a reason code.
+        logger.exception(
+            "cosine_similarity failed for reference %r "
+            "(enrolled dim=%d, live dim=%d)",
+            enrollment.name,
+            len(enrollment.embedding),
+            embedding.shape[0],
+        )
+        return None, "embedding_unusable"
+    return (
+        SpeakerSimilarityResult(
+            cosine_similarity=score,
+            reference_name=enrollment.name,
+            embedding_model_name=model_name,
+            embedding_model_version=model_version,
+            reference_model_name=enrollment.embedding_model_name,
+            reference_model_version=enrollment.embedding_model_version,
+        ),
+        None,
+    )
 
 
 def analyze_sound(
@@ -394,6 +593,9 @@ def analyze_sound(
         and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
     ):
         sibilants = extract_sibilant_moments(sound, voiced_info)
+    speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
+        sound, audio_info.sample_rate, config,
+    )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
@@ -436,6 +638,8 @@ def analyze_sound(
             sibilants.segment_count if sibilants is not None else None
         ),
         coherence=f0_tilt_coherence,
+        has_speaker_similarity=speaker_similarity is not None,
+        speaker_similarity_reason=speaker_similarity_reason,
     )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         measurement_warnings.append(
@@ -454,6 +658,7 @@ def analyze_sound(
         intensity=intensity_result,
         voice_quality=voice_quality,
         sibilants=sibilants,
+        speaker_similarity=speaker_similarity,
         measurement_warnings=measurement_warnings,
         metric_evidence=metric_evidence,
         goal_profile=config.goal_profile,

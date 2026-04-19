@@ -68,6 +68,12 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # correlation cue whose score moves with small voice-quality variations
     # across runs. Stays in the stored JSON for inspection.
     result.pop("f0_tilt_coherence", None)
+    # Speaker similarity (#104) is explicitly capped at moderate confidence
+    # and carries the descriptive_cue reason token. It is a per-user cue
+    # against a user-enrolled reference; different developer machines may
+    # have different (or no) enrollments, so keeping it in the exact-row
+    # payload would turn benchmarks into an enrollment-presence test.
+    result.pop("speaker_similarity", None)
     formants = result.get("formants")
     if isinstance(formants, dict):
         formants.pop("vowel_segments", None)

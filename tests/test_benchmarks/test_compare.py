@@ -724,6 +724,46 @@ def test_normalized_payload_keeps_sibilants_aggregate_only() -> None:
     assert "frames" not in normalized["result"]["sibilants"]
 
 
+def test_legacy_payload_without_speaker_similarity_deserializes_cleanly() -> None:
+    """Benchmark baselines written before speaker_similarity existed must
+    still rehydrate through AnalysisResult.from_dict as ``None``."""
+    from vocal_analyzer.models.results import AnalysisResult
+
+    row = _row("entry-1")
+    # The legacy benchmark payload has no speaker_similarity key. from_dict
+    # must deserialize it to None without raising.
+    assert "speaker_similarity" not in row["result"]
+
+    restored = AnalysisResult.from_dict(row["result"])
+
+    assert restored.speaker_similarity is None
+
+
+def test_normalized_payload_strips_speaker_similarity() -> None:
+    """speaker_similarity is a descriptive-only per-user cue and must
+    be stripped during exact-row normalization, mirroring how the
+    helper already strips metric_evidence and f0_tilt_coherence.
+
+    Different developer machines may or may not have a matching
+    enrollment on disk; keeping this field in the compare payload
+    would turn benchmarks into an enrollment-presence test instead
+    of a stability test.
+    """
+    row = _row("entry-1")
+    row["result"]["speaker_similarity"] = {
+        "cosine_similarity": 0.842,
+        "reference_name": "my_target",
+        "embedding_model_name": "wespeaker_voxceleb_resnet34",
+        "embedding_model_version": "LM",
+        "reference_model_name": "wespeaker_voxceleb_resnet34",
+        "reference_model_version": "LM",
+    }
+
+    normalized = compare._normalized_result_payload(row)
+
+    assert "speaker_similarity" not in normalized["result"]
+
+
 def test_exact_rows_match_despite_different_evidence_payloads() -> None:
     """Evidence records should not affect exact-stability compare."""
     first = _row("entry-1", include_per_vowel=True)

@@ -22,6 +22,7 @@ from vocal_analyzer.models.results import (
     PitchResult,
     PreferredMetricName,
     SibilantResult,
+    SpeakerSimilarityResult,
     VoiceQualityResult,
     VowelClassName,
     VowelClassSummary,
@@ -30,6 +31,17 @@ from vocal_analyzer.models.results import (
     _deserialize_optional_finite,
     _deserialize_optional_positive,
 )
+
+
+def _make_speaker_similarity() -> SpeakerSimilarityResult:
+    return SpeakerSimilarityResult(
+        cosine_similarity=0.8421,
+        reference_name="my_target",
+        embedding_model_name="wespeaker_voxceleb_resnet34",
+        embedding_model_version="v1",
+        reference_model_name="wespeaker_voxceleb_resnet34",
+        reference_model_version="v1",
+    )
 
 
 def _make_result() -> AnalysisResult:
@@ -265,6 +277,165 @@ def test_analysis_result_from_dict_malformed_sibilants_degrades(
 
     assert result.sibilants is None
     assert "Ignoring malformed SibilantResult payload" in caplog.text
+
+
+def test_speaker_similarity_result_round_trip() -> None:
+    original = _make_speaker_similarity()
+
+    data = original.to_dict()
+    assert data == {
+        "cosine_similarity": 0.8421,
+        "reference_name": "my_target",
+        "embedding_model_name": "wespeaker_voxceleb_resnet34",
+        "embedding_model_version": "v1",
+        "reference_model_name": "wespeaker_voxceleb_resnet34",
+        "reference_model_version": "v1",
+    }
+    assert SpeakerSimilarityResult.from_dict(data) == original
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_speaker_similarity_result_rejects_non_finite(bad_value: float) -> None:
+    with pytest.raises(ValueError, match="cosine_similarity must be finite"):
+        SpeakerSimilarityResult(
+            cosine_similarity=bad_value,
+            reference_name="r",
+            embedding_model_name="m",
+            embedding_model_version="v",
+            reference_model_name="m",
+            reference_model_version="v",
+        )
+
+
+@pytest.mark.parametrize("bad_value", [-1.0001, 1.0001, 2.0, -3.0])
+def test_speaker_similarity_result_rejects_out_of_range(bad_value: float) -> None:
+    with pytest.raises(ValueError, match=r"between -1\.0 and 1\.0"):
+        SpeakerSimilarityResult(
+            cosine_similarity=bad_value,
+            reference_name="r",
+            embedding_model_name="m",
+            embedding_model_version="v",
+            reference_model_name="m",
+            reference_model_version="v",
+        )
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "reference_name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "reference_model_name",
+        "reference_model_version",
+    ],
+)
+def test_speaker_similarity_result_rejects_empty_strings(field_name: str) -> None:
+    kwargs = {
+        "cosine_similarity": 0.5,
+        "reference_name": "r",
+        "embedding_model_name": "m",
+        "embedding_model_version": "v",
+        "reference_model_name": "m",
+        "reference_model_version": "v",
+    }
+    kwargs[field_name] = ""
+
+    with pytest.raises(ValueError, match=f"{field_name} must be a non-empty string"):
+        SpeakerSimilarityResult(**kwargs)
+
+
+def test_speaker_similarity_result_tolerates_unknown_keys() -> None:
+    payload = {
+        **_make_speaker_similarity().to_dict(),
+        "extra_field": "ignored",
+    }
+    assert SpeakerSimilarityResult.from_dict(payload) == _make_speaker_similarity()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"cosine_similarity": "bad"},
+        {
+            "cosine_similarity": 5.0,
+            "reference_name": "r",
+            "embedding_model_name": "m",
+            "embedding_model_version": "v",
+            "reference_model_name": "m",
+            "reference_model_version": "v",
+        },
+        {
+            "cosine_similarity": 0.5,
+            "reference_name": "",
+            "embedding_model_name": "m",
+            "embedding_model_version": "v",
+            "reference_model_name": "m",
+            "reference_model_version": "v",
+        },
+    ],
+)
+def test_speaker_similarity_result_from_dict_malformed_payload_degrades(
+    payload: dict,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        assert SpeakerSimilarityResult.from_dict(payload) is None
+
+    assert (
+        "Ignoring malformed SpeakerSimilarityResult payload" in caplog.text
+    )
+
+
+def test_analysis_result_round_trip_with_speaker_similarity() -> None:
+    result = _make_result()
+    result.speaker_similarity = _make_speaker_similarity()
+
+    data = result.to_dict()
+    assert data["speaker_similarity"]["cosine_similarity"] == 0.8421
+    assert data["speaker_similarity"]["reference_name"] == "my_target"
+
+    restored = AnalysisResult.from_dict(data)
+    assert restored.speaker_similarity == result.speaker_similarity
+
+
+def test_analysis_result_from_dict_backward_compat_without_speaker_similarity() -> None:
+    data = _make_result().to_dict()
+    data.pop("speaker_similarity", None)
+
+    assert AnalysisResult.from_dict(data).speaker_similarity is None
+
+
+def test_analysis_result_to_dict_omits_speaker_similarity_when_absent() -> None:
+    data = _make_result().to_dict()
+    assert "speaker_similarity" not in data
+
+
+def test_analysis_result_from_dict_malformed_speaker_similarity_degrades(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = _make_result().to_dict()
+    data["speaker_similarity"] = {"cosine_similarity": "bad"}
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(data)
+
+    assert result.speaker_similarity is None
+    assert "Ignoring malformed SpeakerSimilarityResult payload" in caplog.text
+
+
+def test_analysis_result_from_dict_ignores_non_dict_speaker_similarity(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = _make_result().to_dict()
+    data["speaker_similarity"] = "not-a-dict"
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(data)
+
+    assert result.speaker_similarity is None
+    assert "speaker_similarity payload is str, not dict" in caplog.text
 
 
 def test_analysis_result_metric_evidence_round_trip():

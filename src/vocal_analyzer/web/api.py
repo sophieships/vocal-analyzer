@@ -24,6 +24,7 @@ from starlette.responses import Response
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
+    VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
     AnalysisResult,
     analyze_sound,
@@ -48,6 +49,7 @@ from vocal_analyzer.models.ranges import (
 )
 from vocal_analyzer.models.session import Session
 from vocal_analyzer.storage import web_sessions
+from vocal_analyzer.storage.enrollments import list_enrollments, sanitize_name
 from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
@@ -120,6 +122,8 @@ def _build_analysis_config_from_form(
     optimize_formant_ceiling: str | None,
     goal_profile: str | None = None,
     sibilant_method: str | None = None,
+    speaker_similarity_method: str | None = None,
+    speaker_reference: str | None = None,
 ) -> AnalysisConfig:
     """Construct an AnalysisConfig from optional sidebar form overrides.
 
@@ -171,6 +175,34 @@ def _build_analysis_config_from_form(
                 + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS)
             )
         config.sibilant_method = sibilant_method
+
+    if speaker_reference is not None:
+        trimmed = speaker_reference.strip()
+        if trimmed:
+            # Run the same sanitisation the CLI hits via __post_init__.
+            # Mutating the field after construction skips the dataclass
+            # hook, so a bad name would otherwise bypass validation and
+            # only surface later as enrollment_malformed — a misleading
+            # reason code for what is really a name-validation error.
+            try:
+                sanitize_name(trimmed)
+            except ValueError as exc:
+                raise ValueError(
+                    f"speaker_reference invalid: {exc}"
+                ) from exc
+            config.speaker_reference_name = trimmed
+
+    if speaker_similarity_method is not None:
+        if speaker_similarity_method not in VALID_SPEAKER_SIMILARITY_METHODS:
+            raise ValueError(
+                "speaker_similarity_method must be one of: "
+                + ", ".join(VALID_SPEAKER_SIMILARITY_METHODS)
+            )
+        config.speaker_similarity_method = speaker_similarity_method
+    elif config.speaker_reference_name is not None:
+        # Matches the CLI default: supplying a reference implies cosine
+        # unless the client explicitly overrode the method.
+        config.speaker_similarity_method = "cosine"
 
     return config
 
@@ -568,6 +600,8 @@ async def upload_audio(
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    speaker_similarity_method: str | None = Form(default=None),
+    speaker_reference: str | None = Form(default=None),
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -589,6 +623,8 @@ async def upload_audio(
             optimize_formant_ceiling=optimize_formant_ceiling,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
+            speaker_similarity_method=speaker_similarity_method,
+            speaker_reference=speaker_reference,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
@@ -655,6 +691,31 @@ async def get_config() -> JSONResponse:
             "whisper_model": config.whisper_model,
             "supported_models": list(SUPPORTED_MODELS),
             "goal_profile": config.goal_profile,
+        }
+    )
+
+
+@router.get("/speaker-references")
+async def get_speaker_references() -> JSONResponse:
+    """List enrolled speaker references for the analyze form.
+
+    The web UI reads this to populate the optional reference selector.
+    v1 does not accept enrollment uploads via the web; enrollment
+    stays a deliberate CLI action. An empty list means the selector
+    stays hidden in the UI.
+    """
+    entries = list_enrollments()
+    return JSONResponse(
+        {
+            "references": [
+                {
+                    "name": e.name,
+                    "embedding_model_name": e.embedding_model_name,
+                    "embedding_model_version": e.embedding_model_version,
+                    "created_at": e.created_at,
+                }
+                for e in entries
+            ],
         }
     )
 
@@ -829,6 +890,8 @@ async def rerun_session(
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    speaker_similarity_method: str | None = Form(default=None),
+    speaker_reference: str | None = Form(default=None),
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
     _expire_jobs()
@@ -842,6 +905,8 @@ async def rerun_session(
             optimize_formant_ceiling=optimize_formant_ceiling,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
+            speaker_similarity_method=speaker_similarity_method,
+            speaker_reference=speaker_reference,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:

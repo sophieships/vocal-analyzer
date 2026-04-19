@@ -50,3 +50,16 @@ def _register_config_command() -> None:
 
 
 _register_config_command()
+
+
+def _register_enrollment_commands() -> None:
+    from vocal_analyzer.cli.enrollment_cmd import (
+        enroll_reference,
+        list_references,
+    )
+
+    app.command(name="enroll-reference")(enroll_reference)
+    app.command(name="list-references")(list_references)
+
+
+_register_enrollment_commands()

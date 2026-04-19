@@ -597,6 +597,211 @@ def test_upload_rejects_unparseable_boolean_setting(client):
     assert "boolean" in resp.json()["error"].lower()
 
 
+def test_upload_accepts_speaker_similarity_fields(client):
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                side_effect=fake_analyze_sound,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.extract_timeline",
+                return_value=_FakeTimeline(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"speaker_reference": "my_target"},
+        )
+
+    assert resp.status_code == 200
+    # Reference alone implies cosine, matching the CLI default.
+    assert captured["method"] == "cosine"
+    assert captured["reference"] == "my_target"
+
+
+def test_upload_speaker_reference_alone_implies_cosine(client):
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                side_effect=fake_analyze_sound,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.extract_timeline",
+                return_value=_FakeTimeline(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={
+                "speaker_reference": "my_target",
+                "speaker_similarity_method": "off",
+            },
+        )
+
+    assert resp.status_code == 200
+    # Explicit "off" overrides the reference-implied default.
+    assert captured["method"] == "off"
+
+
+def test_upload_rejects_unknown_speaker_similarity_method(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"speaker_similarity_method": "maybe"},
+    )
+    assert resp.status_code == 422
+    assert "speaker_similarity_method" in resp.json()["error"]
+
+
+def test_upload_rejects_unsanitisable_speaker_reference(client):
+    # Mirrors the CLI guard: a name that fails sanitize_name must be
+    # rejected at form-parse time, not silently bypassed to show up
+    # later as enrollment_malformed (a misleading reason for a typo).
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"speaker_reference": "Bad Name!"},
+    )
+    assert resp.status_code == 422
+    assert "speaker_reference" in resp.json()["error"]
+
+
+def test_upload_empty_speaker_reference_is_treated_as_absent(client):
+    # A blank submission from the HTML form (empty <select> value)
+    # must behave identically to not sending the field at all: method
+    # stays off and reference stays None.
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                side_effect=fake_analyze_sound,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.extract_timeline",
+                return_value=_FakeTimeline(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"speaker_reference": "   "},
+        )
+
+    assert resp.status_code == 200, resp.text
+    assert captured["method"] == "off"
+    assert captured["reference"] is None
+
+
+def test_speaker_references_endpoint_empty(client, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.api.list_enrollments", lambda: [],
+    )
+
+    resp = client.get("/api/speaker-references")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"references": []}
+
+
+def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
+    from vocal_analyzer.storage.enrollments import Enrollment
+
+    monkeypatch.setattr(
+        "vocal_analyzer.web.api.list_enrollments",
+        lambda: [
+            Enrollment(
+                name="my_target",
+                embedding=(0.1, 0.2),
+                embedding_model_name="wespeaker_voxceleb_resnet34",
+                embedding_model_version="LM",
+                source_path="/a.wav",
+                source_sha256="sha",
+                created_at="2026-04-18T00:00:00+00:00",
+            ),
+        ],
+    )
+
+    resp = client.get("/api/speaker-references")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert len(payload["references"]) == 1
+    ref = payload["references"][0]
+    assert ref["name"] == "my_target"
+    assert ref["embedding_model_name"] == "wespeaker_voxceleb_resnet34"
+    assert ref["embedding_model_version"] == "LM"
+    assert "created_at" in ref
+    # Embedding data must not leak out of the API; only metadata is exposed.
+    assert "embedding" not in ref
+
+
 def test_upload_no_file(client):
     """Upload with no file should return 422 (validation error)."""
     resp = client.post("/api/upload")
@@ -1772,6 +1977,68 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     assert resp.status_code == 200
     assert captured["sibilant_method"] == "off"
+
+
+def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
+    """Re-run forwards --speaker-reference / method the same way upload does."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"speaker_reference": "my_target"},
+        )
+
+    assert resp.status_code == 200
+    # speaker_reference alone must imply cosine on rerun, mirroring upload.
+    assert captured["method"] == "cosine"
+    assert captured["reference"] == "my_target"
+
+
+def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    resp = client.post(
+        f"/api/sessions/{session_id}/rerun",
+        data={"speaker_similarity_method": "maybe"},
+    )
+
+    # The rerun endpoint surfaces ValueError from _build_analysis_config_from_form
+    # as 422, where upload uses 400 — that's a pre-existing shape difference,
+    # not one this PR introduces.
+    assert resp.status_code == 422
+    assert "speaker_similarity_method" in resp.json()["error"]
 
 
 def test_resolve_goal_profile_treats_blank_as_omitted():

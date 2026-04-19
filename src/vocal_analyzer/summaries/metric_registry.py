@@ -199,6 +199,12 @@ _TOOLTIPS: dict[str, str] = {
         "classes weighted into the per-vowel formant aggregate, with the "
         "mean stability score across segments."
     ),
+    "speaker_similarity": (
+        "Cosine similarity between this recording's speaker embedding and "
+        "an enrolled reference you chose. Descriptive tracking cue only — "
+        "not speaker verification, not a judgement of the voice, and not a "
+        "substitute for acoustic measures."
+    ),
 }
 
 
@@ -601,6 +607,31 @@ def build_metric_displays(
                 unit="",
                 formatted_value=f"{sibilants.kurtosis:.3f}",
                 tooltip=_TOOLTIPS["sibilant_kurtosis"],
+            )
+        )
+
+    if result.speaker_similarity is not None:
+        ss = result.speaker_similarity
+        ss_extras: dict[str, object] = {
+            "reference_name": ss.reference_name,
+            "embedding_model_name": ss.embedding_model_name,
+            "embedding_model_version": ss.embedding_model_version,
+            "reference_model_name": ss.reference_model_name,
+            "reference_model_version": ss.reference_model_version,
+        }
+        ss_extras.update(
+            _evidence_extras(result.metric_evidence.get("speaker_similarity"))
+        )
+        displays.append(
+            MetricDisplay(
+                key="speaker_similarity",
+                label="Speaker Similarity (cosine, vs enrolled reference)",
+                category=MetricCategory.SECONDARY,
+                value=ss.cosine_similarity,
+                unit="",
+                formatted_value=f"{ss.cosine_similarity:.3f}",
+                tooltip=_TOOLTIPS["speaker_similarity"],
+                extras=ss_extras,
             )
         )
 

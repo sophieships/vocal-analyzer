@@ -15,6 +15,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     SibilantResult,
+    SpeakerSimilarityResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -46,6 +47,7 @@ def _make_result(
     duration_seconds: float = 5.0,
     metric_evidence: dict[str, MetricEvidence] | None = None,
     sibilants: SibilantResult | None = None,
+    speaker_similarity: SpeakerSimilarityResult | None = None,
 ) -> AnalysisResult:
     # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
     # and vtl_cm are always both set or both None.
@@ -105,6 +107,7 @@ def _make_result(
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
         voice_quality=voice_quality,
         sibilants=sibilants,
+        speaker_similarity=speaker_similarity,
         measurement_warnings=measurement_warnings or [],
         metric_evidence=metric_evidence or {},
     )
@@ -761,3 +764,96 @@ def test_coherence_tile_renders_under_tracking_only_profile() -> None:
     )
     assert coherence_display is not None
     assert coherence_display.classification == "matched"
+
+
+# ---------------------------------------------------------------------------
+# Speaker-similarity registration
+# ---------------------------------------------------------------------------
+
+
+def _speaker_similarity(**overrides) -> SpeakerSimilarityResult:
+    defaults = dict(
+        cosine_similarity=0.842,
+        reference_name="my_target",
+        embedding_model_name="wespeaker_voxceleb_resnet34",
+        embedding_model_version="LM",
+        reference_model_name="wespeaker_voxceleb_resnet34",
+        reference_model_version="LM",
+    )
+    defaults.update(overrides)
+    return SpeakerSimilarityResult(**defaults)
+
+
+def test_speaker_similarity_tile_absent_when_result_missing() -> None:
+    result = _make_result()
+    displays = build_metric_displays(result)
+
+    assert not any(d.key == "speaker_similarity" for d in displays)
+
+
+def test_speaker_similarity_tile_present_when_result_set() -> None:
+    result = _make_result(speaker_similarity=_speaker_similarity())
+    displays = build_metric_displays(result)
+
+    tile = next(d for d in displays if d.key == "speaker_similarity")
+
+    assert tile.category is MetricCategory.SECONDARY
+    assert tile.value == pytest.approx(0.842)
+    assert tile.formatted_value == "0.842"
+    # No classification — descriptive cue, not a band-overlaid metric.
+    assert tile.classification == ""
+    assert "tracking cue" in tile.tooltip.lower()
+    assert "not" in tile.tooltip.lower()
+
+
+def test_speaker_similarity_extras_expose_reference_and_models() -> None:
+    result = _make_result(
+        speaker_similarity=_speaker_similarity(
+            reference_name="alice_target",
+            embedding_model_version="LM",
+            reference_model_version="LM-2025-03",
+        ),
+    )
+    tile = next(
+        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
+    )
+
+    assert tile.extras["reference_name"] == "alice_target"
+    assert tile.extras["embedding_model_name"] == (
+        "wespeaker_voxceleb_resnet34"
+    )
+    assert tile.extras["embedding_model_version"] == "LM"
+    assert tile.extras["reference_model_name"] == (
+        "wespeaker_voxceleb_resnet34"
+    )
+    assert tile.extras["reference_model_version"] == "LM-2025-03"
+
+
+def test_speaker_similarity_extras_flow_evidence_through() -> None:
+    evidence = MetricEvidence(
+        confidence="moderate",
+        reasons=("descriptive_cue",),
+    )
+    result = _make_result(
+        speaker_similarity=_speaker_similarity(),
+        metric_evidence={"speaker_similarity": evidence},
+    )
+    tile = next(
+        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
+    )
+
+    assert tile.extras["confidence"] == "moderate"
+    assert tile.extras["confidence_reasons"] == ["descriptive_cue"]
+
+
+def test_speaker_similarity_tile_round_trips_through_dict() -> None:
+    result = _make_result(speaker_similarity=_speaker_similarity())
+    tile = next(
+        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
+    )
+
+    data = metric_display_to_dict(tile)
+
+    assert data["key"] == "speaker_similarity"
+    assert data["category"] == "secondary"
+    assert data["extras"]["reference_name"] == "my_target"

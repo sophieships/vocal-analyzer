@@ -910,6 +910,40 @@ def _html_detailed(result: AnalysisResult) -> str:
         )
         parts.append("</dl>\n")
 
+    if result.speaker_similarity is not None:
+        ss = result.speaker_similarity
+        parts.append(
+            "<h3>Speaker Similarity <small>(descriptive cue)</small></h3>\n"
+        )
+        parts.append("<dl>\n")
+        parts.append(
+            "<dt>Cosine similarity</dt>"
+            f"<dd>{ss.cosine_similarity:.3f}</dd>\n"
+        )
+        parts.append(
+            f"<dt>Reference</dt><dd><code>{_esc(ss.reference_name)}</code></dd>\n"
+        )
+        parts.append(
+            "<dt>Embedding model</dt>"
+            f"<dd>{_esc(ss.embedding_model_name)}"
+            f"@{_esc(ss.embedding_model_version)}</dd>\n"
+        )
+        if (
+            ss.embedding_model_name != ss.reference_model_name
+            or ss.embedding_model_version != ss.reference_model_version
+        ):
+            parts.append(
+                "<dt>Reference model</dt>"
+                f"<dd>{_esc(ss.reference_model_name)}"
+                f"@{_esc(ss.reference_model_version)}</dd>\n"
+            )
+        parts.append("</dl>\n")
+        parts.append(
+            '<p class="caveat">Descriptive tracking cue against your own '
+            "enrolled reference. Not speaker verification, not a judgement "
+            "of the voice, and not a substitute for acoustic measures.</p>\n"
+        )
+
     parts.append("</div>\n")
     return "".join(parts)
 

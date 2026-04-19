@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### WeSpeaker speaker-similarity integration
+- New optional speaker-similarity metric (#104) compares the current
+  recording against a user-enrolled reference using cosine similarity
+  over L2-normalised WeSpeaker VoxCeleb ResNet34 LM speaker embeddings.
+- Descriptive tracking cue only: not speaker verification, not a
+  judgement of the voice, not a substitute for the acoustic measures.
+  Confidence caps at `moderate` with a single `descriptive_cue` reason
+  so no renderer can mis-frame the value.
+- No default references ship. Enrollment is a deliberate CLI action:
+  `vocal-analyzer enroll-reference AUDIO --name SLUG` saves a
+  sanitised-name JSON file under
+  `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"`;
+  `vocal-analyzer list-references` prints the set.
+- `vocal-analyzer analyze --speaker-reference NAME` (plus optional
+  `--speaker-similarity-method {off,cosine}`) threads through the
+  new `AnalysisConfig.speaker_similarity_method` and
+  `AnalysisConfig.speaker_reference_name` fields. Default is `off` so
+  fresh installs stay silent until the user opts in.
+- New `AnalysisResult.speaker_similarity: SpeakerSimilarityResult | None`
+  carries the cosine, reference name, and both (embedding / reference)
+  model identifiers; legacy payloads without the field deserialize to
+  `None` and malformed payloads degrade with a warning.
+- `engine/neural/features.py` adds a pure-numpy Kaldi-style log-mel
+  fbank extractor (80 bins, 25 ms / 10 ms Hamming, pre-emphasis 0.97,
+  CMVN) matching the WeSpeaker training configuration.
+  `engine/neural/speaker_embedding.py` wraps the full pipeline
+  (preprocess → fbank → ONNX session → L2-normalise) and pins the
+  `WESPEAKER_VOXCELEB_RESNET34_MANIFEST` constant.
+  `engine/neural/speaker_similarity.py` provides a guarded
+  `cosine_similarity` helper with bounded, deterministic output.
+- `_build_metric_evidence` gains a `speaker_similarity` key with eight
+  reason codes covering every gate failure. Rich CLI, Markdown, HTML,
+  and web surfaces all render the tile with the non-judgemental
+  framing inline. `/api/speaker-references` exposes enrolled names to
+  the web form; enrollment itself is not web-accessible in v1.
+- Benchmark baselines remain valid: the feature is off by default so
+  no existing baseline contains the field, and the normalization
+  helper preserves it when a new run does.
+- See `docs/neural/wespeaker.md` for the model download URL, expected
+  sha256, and enrollment workflow.
+
 ### Optional ONNX Runtime inference tier
 - New `vocal_analyzer.engine.neural` package provides the tier-3
   infrastructure for optional neural models (#103): a runtime

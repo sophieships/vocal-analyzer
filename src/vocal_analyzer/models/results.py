@@ -1130,6 +1130,80 @@ class F0TiltCoherence:
         return cls(score=score, classification=raw_classification)
 
 
+@dataclass(frozen=True)
+class SpeakerSimilarityResult:
+    """Cosine similarity between the current recording and an enrolled reference.
+
+    Descriptive only. This is not speaker verification, not a judgement of
+    the person, and not a substitute for acoustic measures. The reference is
+    user-supplied; no default references ship with the project.
+
+    ``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two
+    L2-normalised embeddings. The pair of model name/version fields lets the
+    UI (and future integrity checks) surface when the live recording and the
+    stored enrollment were computed under different embedding models — a
+    comparison across models is not meaningful and the analyzer treats it as
+    ``unavailable`` via an ``embedding_model_mismatch`` evidence reason.
+    """
+
+    cosine_similarity: float
+    reference_name: str
+    embedding_model_name: str
+    embedding_model_version: str
+    reference_model_name: str
+    reference_model_version: str
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.cosine_similarity):
+            raise ValueError(
+                f"cosine_similarity must be finite, got {self.cosine_similarity!r}"
+            )
+        if not -1.0 <= self.cosine_similarity <= 1.0:
+            raise ValueError(
+                "cosine_similarity must be between -1.0 and 1.0, got "
+                f"{self.cosine_similarity!r}"
+            )
+        string_fields = {
+            "reference_name": self.reference_name,
+            "embedding_model_name": self.embedding_model_name,
+            "embedding_model_version": self.embedding_model_version,
+            "reference_model_name": self.reference_model_name,
+            "reference_model_version": self.reference_model_version,
+        }
+        for name, value in string_fields.items():
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"{name} must be a non-empty string, got {value!r}")
+
+    def to_dict(self) -> dict:
+        return {
+            "cosine_similarity": self.cosine_similarity,
+            "reference_name": self.reference_name,
+            "embedding_model_name": self.embedding_model_name,
+            "embedding_model_version": self.embedding_model_version,
+            "reference_model_name": self.reference_model_name,
+            "reference_model_version": self.reference_model_version,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> SpeakerSimilarityResult | None:
+        """Rehydrate; degrade to ``None`` on malformed payloads."""
+        try:
+            return cls(
+                cosine_similarity=float(data["cosine_similarity"]),
+                reference_name=str(data["reference_name"]),
+                embedding_model_name=str(data["embedding_model_name"]),
+                embedding_model_version=str(data["embedding_model_version"]),
+                reference_model_name=str(data["reference_model_name"]),
+                reference_model_version=str(data["reference_model_version"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            logger.warning(
+                "Ignoring malformed SpeakerSimilarityResult payload; dropping record.",
+                exc_info=True,
+            )
+            return None
+
+
 @dataclass
 class AnalysisResult:
     """Complete analysis result for a single audio recording."""
@@ -1141,6 +1215,7 @@ class AnalysisResult:
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
     sibilants: SibilantResult | None = None
+    speaker_similarity: SpeakerSimilarityResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     # Structured per-metric confidence — parallel to
     # ``measurement_warnings``, keyed by metric name (``"pitch"``,
@@ -1207,6 +1282,8 @@ class AnalysisResult:
             result["voice_quality"] = self.voice_quality.to_dict()
         if self.sibilants is not None:
             result["sibilants"] = self.sibilants.to_dict()
+        if self.speaker_similarity is not None:
+            result["speaker_similarity"] = self.speaker_similarity.to_dict()
         if self.measurement_warnings:
             result["measurement_warnings"] = list(self.measurement_warnings)
         if self.metric_evidence:
@@ -1257,6 +1334,20 @@ class AnalysisResult:
         sibilants = (
             SibilantResult.from_dict(sibilants_payload)
             if isinstance(sibilants_payload, dict)
+            else None
+        )
+        speaker_similarity_payload = data.get("speaker_similarity")
+        if (
+            speaker_similarity_payload is not None
+            and not isinstance(speaker_similarity_payload, dict)
+        ):
+            logger.warning(
+                "speaker_similarity payload is %s, not dict; ignoring.",
+                type(speaker_similarity_payload).__name__,
+            )
+        speaker_similarity = (
+            SpeakerSimilarityResult.from_dict(speaker_similarity_payload)
+            if isinstance(speaker_similarity_payload, dict)
             else None
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
@@ -1336,6 +1427,7 @@ class AnalysisResult:
             intensity=intensity,
             voice_quality=voice_quality,
             sibilants=sibilants,
+            speaker_similarity=speaker_similarity,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,

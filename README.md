@@ -16,6 +16,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
 - **F0 / spectral-tilt coherence** - descriptive cue (Buckley, Abur & Stepp 2023) indicating whether your pitch and spectral-tilt values sit at similar percentile positions within the active reference bands
 - **Sibilant-like fricative analysis** - optional energy-heuristic /s/-like center-of-gravity and spectral moments for descriptive articulation tracking
+- **Speaker similarity (optional, user-enrolled)** - cosine similarity between today's recording and a reference you recorded yourself, using a WeSpeaker ResNet34 embedding. A descriptive tracking cue only, against your own enrollment — not speaker verification, not a judgement of the voice, and not a substitute for the acoustic measures. No default references ship. See [docs/neural/wespeaker.md](docs/neural/wespeaker.md).
 - **Reference-band overlays** - visual bars showing where your acoustic cues fall relative to configurable reference bands
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
@@ -50,6 +51,8 @@ Options:
 - `--format, -f` - Output format: `rich` (default) or `json`
 - `--goal-profile` - Voice goal profile to overlay (see below)
 - `--sibilant-method` - Sibilant analysis method: `energy` (default) or `off`
+- `--speaker-reference NAME` - Compare this recording against an enrolled reference (see [docs/neural/wespeaker.md](docs/neural/wespeaker.md))
+- `--speaker-similarity-method` - `cosine` or `off`; defaults to `cosine` when `--speaker-reference` is supplied
 
 ### Goal profiles
 
