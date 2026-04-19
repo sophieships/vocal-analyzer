@@ -6,7 +6,11 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.engine.sibilants import _detect_candidate_frames
+from vocal_analyzer.engine.sibilants import (
+    _CandidateFrame,
+    _detect_candidate_frames,
+    _form_sibilant_segments,
+)
 
 
 def _sound(samples: np.ndarray, sample_rate: int = 44_100) -> parselmouth.Sound:
@@ -24,6 +28,24 @@ def _voiced_info(times: np.ndarray | None = None) -> VoicedFrameInfo:
         voiced_times=voiced_times,
         voiced_mask=np.array([], dtype=bool),
         total_frames=0,
+    )
+
+
+def _candidate(
+    start: float,
+    *,
+    end: float | None = None,
+    cog_hz: float = 6_500.0,
+) -> _CandidateFrame:
+    resolved_end = start + 0.025 if end is None else end
+    return _CandidateFrame(
+        start_time=start,
+        end_time=resolved_end,
+        center_time=(start + resolved_end) / 2,
+        center_of_gravity_hz=cog_hz,
+        high_band_ratio=0.8,
+        high_band_db_relative=-3.0,
+        zero_crossing_rate=6_000.0,
     )
 
 
@@ -65,3 +87,53 @@ def test_detect_candidate_frames_respects_voiced_frame_gating() -> None:
     voiced_times = np.arange(0.0, 0.3, 0.01)
 
     assert _detect_candidate_frames(_sound(samples), _voiced_info(voiced_times)) == []
+
+
+def test_form_sibilant_segments_merges_contiguous_frames() -> None:
+    segments = _form_sibilant_segments([
+        _candidate(0.000),
+        _candidate(0.010),
+        _candidate(0.020),
+    ])
+
+    assert len(segments) == 1
+    assert segments[0].start_time == 0.0
+    assert segments[0].end_time == 0.045
+
+
+def test_form_sibilant_segments_fills_small_gap() -> None:
+    segments = _form_sibilant_segments([
+        _candidate(0.000),
+        _candidate(0.010),
+        _candidate(0.045),
+    ])
+
+    assert len(segments) == 1
+
+
+def test_form_sibilant_segments_splits_large_gap() -> None:
+    segments = _form_sibilant_segments([
+        _candidate(0.000),
+        _candidate(0.010),
+        _candidate(0.020),
+        _candidate(0.100),
+        _candidate(0.110),
+        _candidate(0.120),
+    ])
+
+    assert len(segments) == 2
+    assert [segment.start_time for segment in segments] == [0.0, 0.1]
+
+
+def test_form_sibilant_segments_rejects_too_short_burst() -> None:
+    assert _form_sibilant_segments([_candidate(0.000, end=0.025)]) == []
+
+
+def test_form_sibilant_segments_rejects_non_s_only_candidates() -> None:
+    frames = [
+        _candidate(0.000, cog_hz=3_800.0),
+        _candidate(0.010, cog_hz=4_000.0),
+        _candidate(0.020, cog_hz=4_200.0),
+    ]
+
+    assert _form_sibilant_segments(frames) == []

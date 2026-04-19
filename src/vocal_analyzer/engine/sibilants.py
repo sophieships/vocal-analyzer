@@ -202,7 +202,7 @@ def _merge_candidate_frames(
     groups: list[list[_CandidateFrame]] = [[ordered[0]]]
     for frame in ordered[1:]:
         previous = groups[-1][-1]
-        if frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S:
+        if frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S + 1e-9:
             groups[-1].append(frame)
         else:
             groups.append([frame])
