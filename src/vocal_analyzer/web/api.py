@@ -589,6 +589,11 @@ def _run_analysis(
         _mark_job_terminal(job_id, status="error", error=f"Analysis failed: {e}")
 
 
+@router.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @router.post("/upload")
 async def upload_audio(
     file: UploadFile,
