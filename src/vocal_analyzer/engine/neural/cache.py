@@ -31,7 +31,7 @@ _MODELS_SUBDIR: Final[str] = "models"
 
 def default_model_cache_dir() -> Path:
     """Return the root directory where neural model files should live."""
-    override = os.environ.get(CACHE_ENV_VAR)
+    override = os.environ.get(CACHE_ENV_VAR, "").strip()
     if override:
         return Path(override)
     return Path(user_cache_dir("vocal-analyzer")) / _MODELS_SUBDIR

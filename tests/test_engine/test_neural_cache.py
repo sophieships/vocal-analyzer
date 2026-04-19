@@ -37,6 +37,23 @@ def test_default_cache_dir_ignores_empty_env(monkeypatch):
     assert default_model_cache_dir() == Path(user_cache_dir("vocal-analyzer")) / "models"
 
 
+def test_default_cache_dir_ignores_whitespace_env(monkeypatch):
+    # Whitespace-only values are treated as unset. Otherwise
+    # ``VOCAL_ANALYZER_MODEL_CACHE="   "`` would silently resolve to a
+    # ``Path("   ")`` directory relative to CWD and scatter model files.
+    monkeypatch.setenv(CACHE_ENV_VAR, "   ")
+
+    assert default_model_cache_dir() == Path(user_cache_dir("vocal-analyzer")) / "models"
+
+
+def test_default_cache_dir_strips_surrounding_whitespace(monkeypatch, tmp_path):
+    # Paths are usable even when a shell leaves trailing whitespace on export.
+    override = tmp_path / "wrapped"
+    monkeypatch.setenv(CACHE_ENV_VAR, f"  {override}  ")
+
+    assert default_model_cache_dir() == override
+
+
 def test_resolve_model_path_layout(tmp_path):
     path = resolve_model_path(
         "wespeaker-resnet34",
