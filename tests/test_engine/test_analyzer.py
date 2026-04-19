@@ -185,6 +185,8 @@ def _evidence(
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
     coherence: object | None = None,
+    has_speaker_similarity: bool = False,
+    speaker_similarity_reason: str | None = None,
 ):
     from vocal_analyzer.models.results import F0TiltCoherence
 
@@ -203,6 +205,8 @@ def _evidence(
         has_sibilants=has_sibilants,
         sibilant_segment_count=sibilant_segment_count,
         coherence=coherence,
+        has_speaker_similarity=has_speaker_similarity,
+        speaker_similarity_reason=speaker_similarity_reason,
     )
 
 
@@ -1488,3 +1492,62 @@ def test_analyze_sound_skips_similarity_on_sha_mismatch(
     result = analyze_sound(sine_200hz, config=config)
 
     assert result.speaker_similarity is None
+
+
+# ---------------------------------------------------------------------------
+# Speaker-similarity evidence policy
+# ---------------------------------------------------------------------------
+
+
+def test_evidence_speaker_similarity_happy_path_is_moderate() -> None:
+    evidence = _evidence(has_speaker_similarity=True)
+
+    assert evidence["speaker_similarity"].confidence == "moderate"
+    assert evidence["speaker_similarity"].reasons == ("descriptive_cue",)
+
+
+def test_evidence_speaker_similarity_never_reaches_high() -> None:
+    # Even with ideal upstream conditions (high SNR, no high F0), the
+    # speaker-similarity cap remains moderate because the metric is a
+    # descriptive cue, not verification.
+    evidence = _evidence(
+        has_speaker_similarity=True,
+        pitch_median_hz=120.0,
+        estimated_snr_db=50.0,
+    )
+
+    assert evidence["speaker_similarity"].confidence != "high"
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "speaker_similarity_disabled",
+        "no_reference",
+        "sample_rate_below_16khz",
+        "onnxruntime_not_available",
+        "model_not_downloaded",
+        "model_integrity_mismatch",
+        "audio_too_short",
+        "embedding_model_mismatch",
+    ],
+)
+def test_evidence_speaker_similarity_failure_reasons(reason: str) -> None:
+    evidence = _evidence(
+        has_speaker_similarity=False,
+        speaker_similarity_reason=reason,
+    )
+
+    assert evidence["speaker_similarity"].confidence == "unavailable"
+    assert evidence["speaker_similarity"].reasons == (reason,)
+
+
+def test_evidence_speaker_similarity_defaults_to_disabled_when_no_reason() -> None:
+    # When the analyzer never ran the pipeline at all, the default
+    # reason should be the 'off' / disabled token.
+    evidence = _evidence(has_speaker_similarity=False)
+
+    assert evidence["speaker_similarity"].confidence == "unavailable"
+    assert evidence["speaker_similarity"].reasons == (
+        "speaker_similarity_disabled",
+    )
