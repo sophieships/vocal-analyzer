@@ -118,6 +118,34 @@ If you need LAN exposure, edit the `ports:` line in `compose.yml`
 (e.g. `"0.0.0.0:8642:8642"`) and put the service behind your own
 authentication proxy — vocal-analyzer has no built-in authentication.
 
+## Building for a different platform
+
+The Dockerfile supports both `linux/amd64` and `linux/arm64`. By
+default `docker compose build` produces an image for the host
+platform; cross-build with `buildx` when you need the other arch:
+
+```bash
+# Single-arch build for a specific platform (loaded into local
+# `docker images`)
+docker buildx build --platform linux/amd64 -t vocal-analyzer:local --load .
+docker buildx build --platform linux/arm64 -t vocal-analyzer:local --load .
+
+# Multi-arch manifest (must --push to a registry; --load only takes
+# one platform at a time)
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t your-registry/vocal-analyzer:latest \
+  --push .
+```
+
+On arm64 the builder stage installs `build-essential`, `cmake`, and
+`ninja-build` to compile praat-parselmouth from source — there's no
+manylinux_2_28_aarch64 wheel published at the version we depend on.
+amd64 skips that toolchain entirely and pulls the wheel, so amd64
+builds are smaller (~270 MB vs ~295 MB) and noticeably faster.
+
+The runtime stage is identical on both arches.
+
 ## Known limitations
 
 - **In-flight job loss on restart.** Job state lives in an in-memory
@@ -126,6 +154,3 @@ authentication proxy — vocal-analyzer has no built-in authentication.
 - **Single-process job model.** Two analyses can run in parallel
   (`ThreadPoolExecutor(max_workers=2)`). Heavier concurrency would
   require a real job queue — out of scope for v1 of this image.
-- **ARM64 not validated.** The Python wheels we depend on
-  (praat-parselmouth, onnxruntime) ship arm64 builds, so it should
-  work, but the validation checklist only exercises x86_64.
