@@ -280,6 +280,24 @@ flowchart LR
 - **Goal profiles.** `models/profiles.py` exposes `VoiceGoalProfile` and four built-ins (`feminine_reference`, `masculine_reference`, `androgynous_reference`, `custom_tracking_only`). Profiles select which reference bands the renderer overlays and which band is the user's target; they do **not** affect acoustic extraction. The active profile travels on `AnalysisConfig.goal_profile` and is stored on each `AnalysisResult` so saved analyses re-render with the same overlay. `summaries/metric_registry.py:build_metric_displays` is the single threading point — every output surface (CLI, HTML, web JSON, markdown) inherits profile-awareness through that call. Tracking-only profiles emit empty classifications; renderers show raw values without band labels.
 - **F0 / spectral-tilt coherence.** `engine/coherence.py:compute_f0_tilt_coherence` compares the percentile position of median F0 against the preferred spectral-tilt measure (corrected H1*-H2*, falling back to raw H1-H2 unless suppressed at high F0). It uses `MetricRanges.position()` against the active profile's pitch and spectral_tilt bands and reports a classification (matched / neutral / divergent) plus the score. The result rides on `AnalysisResult.f0_tilt_coherence` (None when input is missing). Confidence is attached via `_build_metric_evidence`'s `f0_tilt_coherence` key: when the record exists, confidence is the worse of pitch / voice_quality with their reasons merged and deduped. When the record is None, the evidence is `unavailable` with `insufficient_data` prepended to the union of upstream reasons, so the UI can still cite the real cause (e.g. `correction_failed`, `high_f0_suppression`). Renderers consume the tile through a new `MetricCategory.COHERENCE` slot in the metric registry — no separate render path.
 - **LTAS-derived measures.** `engine/voice_quality.py:extract_ltas_measures` computes one Praat LTAS (100 Hz bandwidth) per recording and derives three optional scalars: alpha ratio (1-5 kHz mean minus 50 Hz-1 kHz mean), Hammarberg index (max 0-2 kHz minus max 2-5 kHz), and spectral slope (OLS fit of bin dB vs log2(f) across 100 Hz-5 kHz). The values land on `VoiceQualityResult` as `alpha_ratio_db`, `hammarberg_index_db`, and `spectral_slope_db_per_oct`; they are descriptive complements that do not participate in the preferred-metric chain on `preferred_value()`. `analyze_sound` calls the helper only above the existing `LOW_SAMPLE_RATE_SKIP_HZ` (16 kHz) threshold so Hammarberg's 2-5 kHz band stays inside Nyquist. When voice_quality is otherwise present but all three LTAS fields end up None, `_build_metric_evidence` adds `ltas_unavailable` to the voice_quality reasons without degrading confidence — LTAS is a complement, not a gate. The metric registry emits three SECONDARY tiles (`alpha_ratio`, `hammarberg_index`, `spectral_slope`) auto-rendered by the dashboard surfaces; the CLI display and HTML detailed-results add an inline LTAS line / dl rows alongside the existing CPPS hardcoding.
+- **Optional neural inference (tier 3).** `engine/neural/` is the
+  opt-in infrastructure for ONNX-backed models, per scientific audit
+  §6's three-tier recommendation (Parselmouth → librosa DSP → optional
+  ONNX). `engine.neural.is_available()` guards every call site with no
+  import-time cost; `load_inference_session(manifest, path)` verifies
+  the artifact's sha256 against a `NeuralModelManifest` before
+  returning a standard `onnxruntime.InferenceSession`. Model files are
+  never bundled — callers supply them and the cache helpers
+  (`default_model_cache_dir`, `resolve_model_path`) pin the
+  `<cache>/models/<name>/<version>/<filename>` layout beneath
+  `platformdirs.user_cache_dir("vocal-analyzer")`, overridable via
+  `VOCAL_ANALYZER_MODEL_CACHE`. Versioning is explicit: each manifest
+  carries a `version` tag that appears in the cache path, so
+  swapping a model to a new revision produces a new directory instead
+  of silently overwriting the previous weights. `onnxruntime` is a
+  `[neural]` extra only: default installs keep today's footprint, and
+  no production import path reaches onnxruntime without the caller
+  explicitly using the neural API.
 - **Sibilant-like fricatives.** `engine/sibilants.py:extract_sibilant_moments` is a dependency-free, NumPy-only heuristic. It frames audio at 25 ms with a 10 ms hop, applies a Hamming window, gates candidates by high-band energy ratio, absolute high-band floor, zero-crossing rate, sample rate, and proximity to voiced frames, then merges candidate frames into short segments. Segments below the /s/-like CoG floor are rejected so lower-band frication does not masquerade as /s/. The public payload is `AnalysisResult.sibilants: SibilantResult | None`, containing aggregate CoG, spread, skewness, kurtosis, segment count, total duration, and method only. `AnalysisConfig.sibilant_method` defaults to `energy`; `off` disables extraction. `_build_metric_evidence` publishes the `sibilants` confidence key with `heuristic_detector`, `no_sibilant_detected`, `sample_rate_below_16khz`, `low_snr`, and `sibilant_low_coverage` reasons. Confidence is capped at moderate because this is descriptive detection, not phone-level forced alignment. The metric registry emits CoG as SECONDARY and the remaining moments as DETAIL; web, Markdown, rich CLI, and HTML reports inherit that path or add matching detail rows where they still bypass the registry.
 
 ## 11. External dependencies (implementation snapshot)
@@ -291,8 +309,9 @@ Keep this section updated when the runtime stack or packaging contract changes.
 | `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, and spectrum analysis |
 | `typer` | CLI parsing and command composition |
 | `rich` | Terminal formatting, tables, spectrum-style UI |
-| `platformdirs` | OS-appropriate `user_data_dir` for `history.json` |
+| `platformdirs` | OS-appropriate `user_data_dir` for `history.json` and `user_cache_dir` for neural model files |
 | `numpy` | Transitive / used in engine numeric paths |
+| `onnxruntime` (optional, `[neural]`) | Tier-3 neural model inference; never imported unless the caller uses `engine.neural` and the extra is installed |
 
 **Python:** `>=3.11` per `pyproject.toml`.
 

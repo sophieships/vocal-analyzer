@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Optional ONNX Runtime inference tier
+- New `vocal_analyzer.engine.neural` package provides the tier-3
+  infrastructure for optional neural models (#103): a runtime
+  availability guard (`is_available`, `OnnxRuntimeNotAvailableError`),
+  platformdirs-backed cache path helpers (`default_model_cache_dir`,
+  `resolve_model_path`), an immutable `NeuralModelManifest` with
+  sha256 integrity verification, and a minimal `load_inference_session`
+  wrapper returning a standard `onnxruntime.InferenceSession`.
+- `[neural]` is a new `pyproject.toml` optional extra. Default
+  installs are unaffected; consumers opt in via
+  `uv sync --extra neural` when they need an ONNX-backed path.
+- No models ship with the repo. Callers supply their own artifact
+  (manifest + file) so tier-3 stays opt-in and storage-neutral.
+- `VOCAL_ANALYZER_MODEL_CACHE` environment variable overrides the
+  default cache root for CI, testing, or shared deployments.
+- Regression tests lock the rule that importing `vocal_analyzer`,
+  `engine.analyzer`, and all `engine.neural` submodules succeeds
+  without `onnxruntime` installed. `load_inference_session` surfaces
+  `OnnxRuntimeNotAvailableError` with the `uv sync --extra neural`
+  hint when the extra is missing.
+
 ### Heuristic sibilant analysis
 - New `vocal_analyzer.engine.sibilants.extract_sibilant_moments`
   computes dependency-free, energy-heuristic /s/-like fricative
