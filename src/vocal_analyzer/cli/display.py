@@ -289,6 +289,27 @@ def render_analysis(
             console.print("  LTAS: " + " | ".join(ltas_parts))
     console.print()
 
+    if result.sibilants is not None:
+        sibilants = result.sibilants
+        confidence = result.metric_evidence.get("sibilants")
+        suffix = (
+            f" ({confidence.confidence} confidence)"
+            if confidence is not None and confidence.confidence != "high"
+            else ""
+        )
+        console.print("[bold]Sibilant-Like Fricatives[/bold]")
+        console.print(
+            f"  CoG {sibilants.center_of_gravity_hz:.0f} Hz"
+            f" | spread {sibilants.spread_hz:.0f} Hz"
+            f" | skew {sibilants.skewness:.3f}"
+            f" | kurtosis {sibilants.kurtosis:.3f}"
+            f" | {sibilants.segment_count} segment"
+            f"{'s' if sibilants.segment_count != 1 else ''}"
+            f" ({sibilants.method})"
+            f"{suffix}"
+        )
+        console.print()
+
     # Per-vowel breakdown (if segments were detected)
     if result.formants.per_vowel is not None:
         aggregate = result.formants.per_vowel.aggregate
@@ -671,6 +692,25 @@ def render_markdown(
             if result.voice_quality is not None and result.voice_quality.cpps_db is not None
             else []
         ),
+    ]
+
+    if result.sibilants is not None:
+        sibilants = result.sibilants
+        lines += [
+            "",
+            "### Sibilant-Like Fricatives",
+            f"- **CoG:** {sibilants.center_of_gravity_hz:.0f} Hz",
+            f"- **Spread:** {sibilants.spread_hz:.0f} Hz",
+            f"- **Skewness:** {sibilants.skewness:.3f}",
+            f"- **Kurtosis:** {sibilants.kurtosis:.3f}",
+            (
+                f"- **Coverage:** {sibilants.segment_count} segment"
+                f"{'s' if sibilants.segment_count != 1 else ''}, "
+                f"{sibilants.total_duration_s:.3f} s ({sibilants.method})"
+            ),
+        ]
+
+    lines += [
         "",
         # Coaching "Insights & Suggestions" section was removed in the
         # dashboard redesign in favor of tooltip-driven data. The data-only
