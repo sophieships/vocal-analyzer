@@ -1259,3 +1259,232 @@ def test_analyze_sound_skips_preprocessing_when_disabled(
     result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
     assert result.audio_info.sample_rate == 44_100
     assert result.pitch.median > 0
+
+
+# ---------------------------------------------------------------------------
+# Speaker-similarity wiring
+# ---------------------------------------------------------------------------
+
+
+def _fake_enrollment(
+    *,
+    name: str = "my_target",
+    model_name: str = "wespeaker_voxceleb_resnet34",
+    model_version: str = "LM",
+):
+    from vocal_analyzer.storage.enrollments import Enrollment
+
+    return Enrollment(
+        name=name,
+        embedding=(0.6, 0.8) + (0.0,) * 254,
+        embedding_model_name=model_name,
+        embedding_model_version=model_version,
+        source_path="/tmp/x.wav",
+        source_sha256="sha",
+        created_at="2026-04-18T00:00:00+00:00",
+    )
+
+
+def _wire_similarity_stubs(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    runtime_available: bool = True,
+    model_exists: bool = True,
+    enrollment=None,
+    embedding: np.ndarray | None = None,
+    embedding_raises: Exception | None = None,
+    enrollment_raises: Exception | None = None,
+) -> None:
+    from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
+
+    monkeypatch.setattr(
+        analyzer_module.neural, "is_available", lambda: runtime_available,
+    )
+
+    class _FakeModelPath:
+        def __init__(self, exists: bool) -> None:
+            self._exists = exists
+
+        def exists(self) -> bool:
+            return self._exists
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "resolve_model_path",
+        lambda *_a, **_kw: _FakeModelPath(model_exists),
+    )
+
+    if enrollment_raises is not None:
+        def raise_enrollment(_name: str):
+            raise enrollment_raises
+
+        monkeypatch.setattr(analyzer_module, "load_enrollment", raise_enrollment)
+    else:
+        resolved = enrollment or _fake_enrollment()
+        monkeypatch.setattr(
+            analyzer_module,
+            "load_enrollment",
+            lambda _name: resolved,
+        )
+
+    if embedding_raises is not None:
+        def raise_emb(*_a, **_kw):
+            raise embedding_raises
+
+        monkeypatch.setattr(
+            analyzer_module, "compute_speaker_embedding", raise_emb,
+        )
+    else:
+        vec = embedding if embedding is not None else np.array(
+            [0.6, 0.8] + [0.0] * 254, dtype=np.float32,
+        )
+        monkeypatch.setattr(
+            analyzer_module,
+            "compute_speaker_embedding",
+            lambda *_a, **_kw: (vec, "wespeaker_voxceleb_resnet34", "LM"),
+        )
+
+    # Marker imports to avoid "unused" lints on the error types.
+    _ = EnrollmentNotFoundError
+
+
+def test_analyze_sound_off_skips_speaker_similarity(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def should_not_call(*_a, **_kw):
+        raise AssertionError("speaker-similarity pipeline must not run")
+
+    monkeypatch.setattr(
+        analyzer_module, "compute_speaker_embedding", should_not_call,
+    )
+
+    result = analyze_sound(sine_200hz)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _wire_similarity_stubs(monkeypatch)
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is not None
+    assert result.speaker_similarity.reference_name == "my_target"
+    # (0.6, 0.8, 0, ...) dotted with itself normalised = 1.0
+    assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
+    assert result.speaker_similarity.embedding_model_name == (
+        "wespeaker_voxceleb_resnet34"
+    )
+    assert result.speaker_similarity.embedding_model_version == "LM"
+
+
+def test_analyze_sound_skips_similarity_without_reference(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _wire_similarity_stubs(monkeypatch)
+    # Method cosine but reference_name is None → no_reference gate.
+    config = AnalysisConfig(speaker_similarity_method="cosine")
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_skips_similarity_when_runtime_missing(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _wire_similarity_stubs(monkeypatch, runtime_available=False)
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_skips_similarity_when_model_file_missing(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _wire_similarity_stubs(monkeypatch, model_exists=False)
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_skips_similarity_when_enrollment_missing(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
+
+    _wire_similarity_stubs(
+        monkeypatch, enrollment_raises=EnrollmentNotFoundError("no such name"),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="ghost",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_skips_similarity_on_model_mismatch(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Enrollment computed with a different model; the analyzer must not
+    # compare across models and must not crash.
+    _wire_similarity_stubs(
+        monkeypatch,
+        enrollment=_fake_enrollment(
+            model_name="other_model", model_version="v1",
+        ),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
+
+
+def test_analyze_sound_skips_similarity_on_sha_mismatch(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
+
+    _wire_similarity_stubs(
+        monkeypatch,
+        embedding_raises=ModelIntegrityError("sha256 mismatch"),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert result.speaker_similarity is None
