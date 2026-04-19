@@ -14,6 +14,7 @@ from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     SibilantAnalysisMethod,
+    SpeakerSimilarityMethod,
     analyze_file,
 )
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
@@ -104,6 +105,29 @@ def analyze(
             help="Sibilant analysis method: energy or off.",
         ),
     ] = "energy",
+    speaker_reference: Annotated[
+        str | None,
+        typer.Option(
+            "--speaker-reference",
+            help=(
+                "Name of an enrolled reference to compare against "
+                "(see `vocal-analyzer list-references`). Enables "
+                "speaker-similarity scoring as a descriptive tracking "
+                "cue — not a judgement or verification."
+            ),
+        ),
+    ] = None,
+    speaker_similarity_method: Annotated[
+        SpeakerSimilarityMethod | None,
+        typer.Option(
+            "--speaker-similarity-method",
+            help=(
+                "Speaker-similarity method: cosine or off. Defaults to "
+                "cosine when --speaker-reference is supplied, otherwise "
+                "off."
+            ),
+        ),
+    ] = None,
 ) -> None:
     """Analyze a voice recording and show where you fall on the gender perception spectrum."""
     if output is not None and output_format not in ("md", "html"):
@@ -117,6 +141,13 @@ def analyze(
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
 
+    if speaker_similarity_method is None:
+        resolved_similarity_method: SpeakerSimilarityMethod = (
+            "cosine" if speaker_reference is not None else "off"
+        )
+    else:
+        resolved_similarity_method = speaker_similarity_method
+
     try:
         config = AnalysisConfig(
             pitch_floor=pitch_floor,
@@ -126,6 +157,8 @@ def analyze(
             preprocess=not no_preprocess,
             goal_profile=resolved_profile,
             sibilant_method=sibilant_method,
+            speaker_similarity_method=resolved_similarity_method,
+            speaker_reference_name=speaker_reference,
         )
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
