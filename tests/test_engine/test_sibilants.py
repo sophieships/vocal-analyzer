@@ -155,6 +155,35 @@ def test_form_sibilant_segments_rejects_too_short_burst() -> None:
     assert _form_sibilant_segments([_candidate(0.000, end=0.025)]) == []
 
 
+def test_form_sibilant_segments_accepts_duration_exactly_at_threshold() -> None:
+    segments = _form_sibilant_segments([_candidate(0.000, end=0.040)])
+
+    assert len(segments) == 1
+    assert segments[0].end_time == 0.040
+
+
+def test_form_sibilant_segments_rejects_duration_just_below_threshold() -> None:
+    assert _form_sibilant_segments([_candidate(0.000, end=0.039)]) == []
+
+
+def test_form_sibilant_segments_merges_gap_exactly_at_threshold() -> None:
+    segments = _form_sibilant_segments([
+        _candidate(0.000, end=0.025),
+        _candidate(0.035, end=0.060),
+    ])
+
+    assert len(segments) == 1
+
+
+def test_form_sibilant_segments_splits_gap_just_above_threshold() -> None:
+    segments = _form_sibilant_segments([
+        _candidate(0.000, end=0.050),
+        _candidate(0.061, end=0.110),
+    ])
+
+    assert len(segments) == 2
+
+
 def test_form_sibilant_segments_rejects_non_s_only_candidates() -> None:
     frames = [
         _candidate(0.000, cog_hz=3_800.0),
