@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 import parselmouth
+import pytest
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
     _CandidateFrame,
     _detect_candidate_frames,
     _form_sibilant_segments,
+    _spectral_center_of_gravity,
     extract_sibilant_moments,
 )
 
@@ -181,3 +183,36 @@ def test_extract_sibilant_moments_is_deterministic() -> None:
     assert extract_sibilant_moments(sound, _voiced_info()) == extract_sibilant_moments(
         sound, _voiced_info()
     )
+
+
+def test_spectral_center_of_gravity_symmetric_spectrum() -> None:
+    freqs = np.array([4_000.0, 8_000.0])
+    power = np.array([1.0, 1.0])
+
+    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+
+    assert result is not None
+    cog, spread, skewness, kurtosis = result
+    assert cog == pytest.approx(6_000.0, abs=1e-6)
+    assert spread == pytest.approx(2_000.0, abs=1e-6)
+    assert skewness == pytest.approx(0.0, abs=1e-9)
+    assert kurtosis == pytest.approx(1.0, abs=1e-9)
+
+
+def test_spectral_center_of_gravity_high_tail_yields_positive_skew() -> None:
+    freqs = np.array([4_000.0, 5_000.0, 10_000.0])
+    power = np.array([2.0, 2.0, 1.0])
+
+    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+
+    assert result is not None
+    cog, _, skewness, _ = result
+    assert cog == pytest.approx(5_600.0, abs=1e-6)
+    assert skewness > 0.0
+
+
+def test_spectral_center_of_gravity_returns_none_for_zero_variance() -> None:
+    freqs = np.array([6_000.0])
+    power = np.array([1.0])
+
+    assert _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0) is None
