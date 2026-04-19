@@ -25,6 +25,7 @@ WORKDIR /build
 
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
+COPY benchmarks ./benchmarks
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
@@ -41,11 +42,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 vocal \
-    && useradd --system --uid 10001 --gid vocal --create-home --home-dir /home/vocal --shell /usr/sbin/nologin vocal
+    && useradd --system --uid 10001 --gid vocal --create-home --home-dir /home/vocal --shell /usr/sbin/nologin vocal \
+    && install -d -o vocal -g vocal /data /config /cache /app
 
 COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder --chown=vocal:vocal /build/benchmarks /app/benchmarks
 
 ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     XDG_DATA_HOME=/data \

@@ -27,12 +27,19 @@ htmlcov/
 tests/
 
 # Project workspaces unrelated to runtime
-benchmarks/
 spikes/
 docs/
 tmp/
 scripts/
 .claude/
+
+# benchmarks/ source is needed (web.benchmark_api imports it),
+# but the large caches and local fixtures are not.
+benchmarks/.cache/
+benchmarks/.artifacts/
+benchmarks/private_local/
+benchmarks/perf/fixtures/
+benchmarks/baselines/
 
 # OS / IDE
 .DS_Store
