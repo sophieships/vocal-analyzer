@@ -95,6 +95,26 @@ def test_detect_candidate_frames_respects_voiced_frame_gating() -> None:
     assert _detect_candidate_frames(_sound(samples), _voiced_info(voiced_times)) == []
 
 
+def test_detect_candidate_frames_rejects_low_band_dominant_mix() -> None:
+    sample_rate = 44_100
+    t = np.arange(int(0.3 * sample_rate)) / sample_rate
+    samples = 0.5 * np.sin(2 * np.pi * 1_000 * t) + 0.02 * np.sin(2 * np.pi * 6_000 * t)
+
+    assert _detect_candidate_frames(_sound(samples), _voiced_info()) == []
+
+
+def test_detect_candidate_frames_drops_frames_below_peak_db() -> None:
+    sample_rate = 44_100
+    samples = _tone(6_500.0, duration_s=0.3, sample_rate=sample_rate)
+    half = len(samples) // 2
+    samples[half:] *= 0.001
+
+    frames = _detect_candidate_frames(_sound(samples), _voiced_info())
+
+    assert frames
+    assert all(frame.start_time < 0.15 for frame in frames)
+
+
 def test_form_sibilant_segments_merges_contiguous_frames() -> None:
     segments = _form_sibilant_segments([
         _candidate(0.000),
