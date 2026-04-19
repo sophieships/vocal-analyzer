@@ -1918,6 +1918,68 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
     assert captured["sibilant_method"] == "off"
 
 
+def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
+    """Re-run forwards --speaker-reference / method the same way upload does."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"speaker_reference": "my_target"},
+        )
+
+    assert resp.status_code == 200
+    # speaker_reference alone must imply cosine on rerun, mirroring upload.
+    assert captured["method"] == "cosine"
+    assert captured["reference"] == "my_target"
+
+
+def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    resp = client.post(
+        f"/api/sessions/{session_id}/rerun",
+        data={"speaker_similarity_method": "maybe"},
+    )
+
+    # The rerun endpoint surfaces ValueError from _build_analysis_config_from_form
+    # as 422, where upload uses 400 — that's a pre-existing shape difference,
+    # not one this PR introduces.
+    assert resp.status_code == 422
+    assert "speaker_similarity_method" in resp.json()["error"]
+
+
 def test_resolve_goal_profile_treats_blank_as_omitted():
     """Mirrors _resolve_whisper_model: empty string falls back to user config."""
     from vocal_analyzer.cli.config import UserConfig
