@@ -739,14 +739,15 @@ def test_legacy_payload_without_speaker_similarity_deserializes_cleanly() -> Non
     assert restored.speaker_similarity is None
 
 
-def test_normalized_payload_preserves_speaker_similarity_when_present() -> None:
-    """New runs that do enroll + enable similarity still round-trip.
+def test_normalized_payload_strips_speaker_similarity() -> None:
+    """speaker_similarity is a descriptive-only per-user cue and must
+    be stripped during exact-row normalization, mirroring how the
+    helper already strips metric_evidence and f0_tilt_coherence.
 
-    The normalization helper strips metric_evidence and f0_tilt_coherence
-    to keep exact-stability comparisons byte-clean, but speaker_similarity
-    itself is stable — it's the cosine against a pinned enrollment and
-    the extractor is off by default, so it will simply be absent from
-    existing baselines. When present it must survive normalization.
+    Different developer machines may or may not have a matching
+    enrollment on disk; keeping this field in the compare payload
+    would turn benchmarks into an enrollment-presence test instead
+    of a stability test.
     """
     row = _row("entry-1")
     row["result"]["speaker_similarity"] = {
@@ -760,10 +761,7 @@ def test_normalized_payload_preserves_speaker_similarity_when_present() -> None:
 
     normalized = compare._normalized_result_payload(row)
 
-    assert normalized["result"]["speaker_similarity"]["cosine_similarity"] == 0.842
-    assert normalized["result"]["speaker_similarity"]["reference_name"] == (
-        "my_target"
-    )
+    assert "speaker_similarity" not in normalized["result"]
 
 
 def test_exact_rows_match_despite_different_evidence_payloads() -> None:
