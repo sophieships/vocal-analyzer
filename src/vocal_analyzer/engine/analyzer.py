@@ -192,8 +192,9 @@ def _build_metric_evidence(
         available values top out at 'moderate' with a
         ``heuristic_detector`` reason. Low SNR or fewer than 3 segments
         lowers that to 'low'. Missing values are unavailable with a
-        reason that distinguishes sample-rate gating from no detected
-        /s/-like frication.
+        reason distinguishing ``sibilant_analysis_disabled`` (method
+        off), ``sample_rate_below_16khz`` (gated), and
+        ``no_sibilant_detected`` (ran but nothing found).
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
