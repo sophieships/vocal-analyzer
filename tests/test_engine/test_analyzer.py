@@ -147,6 +147,9 @@ def _evidence(
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
     voice_quality_ltas_unavailable: bool = False,
+    sibilant_method: str = "energy",
+    has_sibilants: bool = False,
+    sibilant_segment_count: int | None = None,
     coherence: object | None = None,
 ):
     from vocal_analyzer.models.results import F0TiltCoherence
@@ -162,6 +165,9 @@ def _evidence(
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
         voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
+        sibilant_method=sibilant_method,
+        has_sibilants=has_sibilants,
+        sibilant_segment_count=sibilant_segment_count,
         coherence=coherence,
     )
 
@@ -291,6 +297,48 @@ def test_analyze_sound_skips_sibilants_below_sample_rate_guard(
     result = analyze_sound(sound, config=AnalysisConfig(preprocess=False))
 
     assert result.sibilants is None
+
+
+def test_build_metric_evidence_sibilants_unavailable_below_sample_rate() -> None:
+    evidence = _evidence(sample_rate_hz=12_000, has_sibilants=False)
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("sample_rate_below_16khz",)
+
+
+def test_build_metric_evidence_sibilants_unavailable_when_not_detected() -> None:
+    evidence = _evidence(has_sibilants=False)
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_detected",)
+
+
+def test_build_metric_evidence_sibilants_low_confidence_when_low_snr() -> None:
+    evidence = _evidence(
+        estimated_snr_db=20.0,
+        has_sibilants=True,
+        sibilant_segment_count=4,
+    )
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == ("heuristic_detector", "low_snr")
+
+
+def test_build_metric_evidence_sibilants_low_confidence_when_low_coverage() -> None:
+    evidence = _evidence(has_sibilants=True, sibilant_segment_count=2)
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == (
+        "heuristic_detector",
+        "sibilant_low_coverage",
+    )
+
+
+def test_build_metric_evidence_sibilants_moderate_for_normal_heuristic() -> None:
+    evidence = _evidence(has_sibilants=True, sibilant_segment_count=3)
+
+    assert evidence["sibilants"].confidence == "moderate"
+    assert evidence["sibilants"].reasons == ("heuristic_detector",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
