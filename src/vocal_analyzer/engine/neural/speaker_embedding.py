@@ -33,7 +33,7 @@ WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelMa
     name="wespeaker_voxceleb_resnet34",
     version="LM",
     filename="voxceleb_resnet34_LM.onnx",
-    sha256="5f7de9e0c9e1aa5e8eaf8f5d9e5d4c0c9e0b3b2a1e0f1e2d3c4b5a6978899aab",
+    sha256="7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
     description=(
         "WeSpeaker VoxCeleb ResNet34 large-margin fine-tuned speaker "
         "embedder (256-d). Accepts an 80-bin log-mel fbank feature "

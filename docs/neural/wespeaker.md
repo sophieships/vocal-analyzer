@@ -43,6 +43,7 @@ The v1 implementation pins one manifest:
 | Name         | `wespeaker_voxceleb_resnet34`                             |
 | Version      | `LM`                                                      |
 | Filename     | `voxceleb_resnet34_LM.onnx`                               |
+| SHA256       | `7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068` |
 | Input spec   | `float32[1, T, 80]` (T = fbank frames)                    |
 | Output spec  | `float32[1, 256]` (L2-normalised after inference)         |
 | Source       | Hugging Face: `Wespeaker/wespeaker-voxceleb-resnet34-LM`  |
