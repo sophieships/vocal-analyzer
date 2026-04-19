@@ -35,6 +35,19 @@ cd vocal-analyzer
 uv sync
 ```
 
+## Run with Docker
+
+The web interface can also run as a hardened container. After cloning:
+
+```bash
+docker compose up -d
+open http://localhost:8642
+```
+
+See [docs/deploy/docker.md](docs/deploy/docker.md) for the security
+posture, volume layout, and how to opt into the optional
+`transcribe` (Whisper) and `neural` (WeSpeaker) extras.
+
 ## Usage
 
 ### Analyze a recording

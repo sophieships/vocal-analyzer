@@ -530,6 +530,13 @@ def test_upload_rejects_unsupported_model(client):
     assert "huge" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
 
 
+def test_health_endpoint_returns_ok(client):
+    """`GET /api/health` is a cheap liveness probe for container HEALTHCHECK."""
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
 def test_config_endpoint_returns_user_preferences(client):
     """`GET /api/config` should expose the persisted whisper model and full list."""
     from vocal_analyzer.cli.config import UserConfig

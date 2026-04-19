@@ -1,0 +1,35 @@
+services:
+  vocal-analyzer:
+    build:
+      context: .
+      args:
+        EXTRAS: ${VOCAL_EXTRAS:-web}
+    image: vocal-analyzer:local
+    container_name: vocal-analyzer
+    ports:
+      - "127.0.0.1:8642:8642"
+    volumes:
+      - vocal-data:/data
+      - vocal-config:/config
+      - vocal-cache:/cache
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    mem_limit: 2g
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8642/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  vocal-data:
+  vocal-config:
+  vocal-cache:
