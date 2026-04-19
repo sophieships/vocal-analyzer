@@ -1140,6 +1140,7 @@ class AnalysisResult:
     harmonicity: HarmonicityResult
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
+    sibilants: SibilantResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     # Structured per-metric confidence — parallel to
     # ``measurement_warnings``, keyed by metric name (``"pitch"``,
@@ -1204,6 +1205,8 @@ class AnalysisResult:
             result["intensity"] = self.intensity.to_dict()
         if self.voice_quality is not None:
             result["voice_quality"] = self.voice_quality.to_dict()
+        if self.sibilants is not None:
+            result["sibilants"] = self.sibilants.to_dict()
         if self.measurement_warnings:
             result["measurement_warnings"] = list(self.measurement_warnings)
         if self.metric_evidence:
@@ -1243,6 +1246,17 @@ class AnalysisResult:
         intensity = (
             IntensityResult.from_dict(intensity_payload)
             if isinstance(intensity_payload, dict)
+            else None
+        )
+        sibilants_payload = data.get("sibilants")
+        if sibilants_payload is not None and not isinstance(sibilants_payload, dict):
+            logger.warning(
+                "sibilants payload is %s, not dict; ignoring.",
+                type(sibilants_payload).__name__,
+            )
+        sibilants = (
+            SibilantResult.from_dict(sibilants_payload)
+            if isinstance(sibilants_payload, dict)
             else None
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
@@ -1321,6 +1335,7 @@ class AnalysisResult:
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
             intensity=intensity,
             voice_quality=voice_quality,
+            sibilants=sibilants,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,
