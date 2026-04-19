@@ -34,12 +34,13 @@ scripts/
 .claude/
 
 # benchmarks/ source is needed (web.benchmark_api imports it),
-# but the large caches and local fixtures are not.
+# but the large caches and local fixtures are not. baselines/ is kept
+# because web.benchmark_api._find_latest_baseline reads results.json
+# from the public seeds to compute metric pass/fail on the dashboard.
 benchmarks/.cache/
 benchmarks/.artifacts/
 benchmarks/private_local/
 benchmarks/perf/fixtures/
-benchmarks/baselines/
 
 # OS / IDE
 .DS_Store
@@ -59,9 +60,10 @@ Thumbs.db
 *.aiff
 *.aif
 
-# Analysis artifacts
+# Analysis artifacts (ad-hoc dumps a developer might leave in the tree).
+# Baseline JSONs are an exception — the benchmark dashboard reads them.
 *.json
-!pyproject.toml
+!benchmarks/baselines/**/*.json
 
 # Docker meta itself
 Dockerfile
