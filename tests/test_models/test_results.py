@@ -229,6 +229,44 @@ def test_sibilant_result_from_dict_malformed_payload_degrades(
     assert SibilantResult.from_dict(payload) is None
 
 
+def test_analysis_result_round_trip_with_sibilants() -> None:
+    result = _make_result()
+    result.sibilants = SibilantResult(
+        center_of_gravity_hz=7234.5,
+        spread_hz=918.2,
+        skewness=0.31,
+        kurtosis=2.84,
+        segment_count=4,
+        total_duration_s=0.32,
+    )
+
+    data = result.to_dict()
+    assert data["sibilants"]["center_of_gravity_hz"] == 7234.5
+
+    restored = AnalysisResult.from_dict(data)
+    assert restored.sibilants == result.sibilants
+
+
+def test_analysis_result_from_dict_backward_compat_without_sibilants() -> None:
+    data = _make_result().to_dict()
+    data.pop("sibilants", None)
+
+    assert AnalysisResult.from_dict(data).sibilants is None
+
+
+def test_analysis_result_from_dict_malformed_sibilants_degrades(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = _make_result().to_dict()
+    data["sibilants"] = {"center_of_gravity_hz": "bad"}
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(data)
+
+    assert result.sibilants is None
+    assert "Ignoring malformed SibilantResult payload" in caplog.text
+
+
 def test_analysis_result_metric_evidence_round_trip():
     result = _make_result()
     result.metric_evidence = {
