@@ -698,6 +698,67 @@ def test_upload_rejects_unknown_speaker_similarity_method(client):
     assert "speaker_similarity_method" in resp.json()["error"]
 
 
+def test_upload_rejects_unsanitisable_speaker_reference(client):
+    # Mirrors the CLI guard: a name that fails sanitize_name must be
+    # rejected at form-parse time, not silently bypassed to show up
+    # later as enrollment_malformed (a misleading reason for a typo).
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"speaker_reference": "Bad Name!"},
+    )
+    assert resp.status_code == 422
+    assert "speaker_reference" in resp.json()["error"]
+
+
+def test_upload_empty_speaker_reference_is_treated_as_absent(client):
+    # A blank submission from the HTML form (empty <select> value)
+    # must behave identically to not sending the field at all: method
+    # stays off and reference stays None.
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.analyze_sound",
+                side_effect=fake_analyze_sound,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.extract_timeline",
+                return_value=_FakeTimeline(),
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+
+        resp = client.post(
+            "/api/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+            data={"speaker_reference": "   "},
+        )
+
+    assert resp.status_code == 200, resp.text
+    assert captured["method"] == "off"
+    assert captured["reference"] is None
+
+
 def test_speaker_references_endpoint_empty(client, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.api.list_enrollments", lambda: [],

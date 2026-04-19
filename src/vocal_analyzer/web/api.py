@@ -49,7 +49,7 @@ from vocal_analyzer.models.ranges import (
 )
 from vocal_analyzer.models.session import Session
 from vocal_analyzer.storage import web_sessions
-from vocal_analyzer.storage.enrollments import list_enrollments
+from vocal_analyzer.storage.enrollments import list_enrollments, sanitize_name
 from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
@@ -179,6 +179,17 @@ def _build_analysis_config_from_form(
     if speaker_reference is not None:
         trimmed = speaker_reference.strip()
         if trimmed:
+            # Run the same sanitisation the CLI hits via __post_init__.
+            # Mutating the field after construction skips the dataclass
+            # hook, so a bad name would otherwise bypass validation and
+            # only surface later as enrollment_malformed — a misleading
+            # reason code for what is really a name-validation error.
+            try:
+                sanitize_name(trimmed)
+            except ValueError as exc:
+                raise ValueError(
+                    f"speaker_reference invalid: {exc}"
+                ) from exc
             config.speaker_reference_name = trimmed
 
     if speaker_similarity_method is not None:

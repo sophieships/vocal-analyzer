@@ -18,6 +18,9 @@ from vocal_analyzer.engine.neural.manifest import (
 )
 from vocal_analyzer.engine.neural.speaker_embedding import (
     WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+    AudioTooShortError,
+    EmbeddingUnusableError,
+    InferenceFailedError,
     compute_speaker_embedding,
 )
 
@@ -201,7 +204,9 @@ def test_compute_speaker_embedding_rejects_too_short_audio(
     tiny = parselmouth.Sound(
         np.zeros(100, dtype=np.float64), sampling_frequency=16_000,
     )
-    with pytest.raises(ValueError, match="too short"):
+    # Pin the concrete subclass so the analyzer's per-gate dispatch
+    # cannot silently regress to the pre-split single-ValueError bucket.
+    with pytest.raises(AudioTooShortError, match="too short"):
         compute_speaker_embedding(tiny, manifest, model_path)
 
 
@@ -215,7 +220,41 @@ def test_compute_speaker_embedding_rejects_zero_norm_output(
         monkeypatch, embedding=np.zeros(256, dtype=np.float32),
     )
 
-    with pytest.raises(ValueError, match="non-positive L2 norm"):
+    with pytest.raises(EmbeddingUnusableError, match="non-positive L2 norm"):
+        compute_speaker_embedding(_make_sound(), manifest, model_path)
+
+
+def test_compute_speaker_embedding_wraps_session_errors_as_inference_failed(
+    tmp_path, monkeypatch,
+):
+    # onnxruntime can raise arbitrary subclasses of Exception mid-run
+    # (provider crashes, malformed tensors, etc.). The wrapper must
+    # translate any such raise into a single InferenceFailedError so
+    # the analyzer's targeted except clause can surface inference_failed
+    # instead of crashing analyze_sound with an unexpected exception type.
+    model_path = tmp_path / "m.onnx"
+    model_path.write_bytes(b"fake-onnx")
+    manifest = _manifest_for(model_path)
+
+    class CrashingSession:
+        def __init__(self, *_a, **_kw) -> None:
+            pass
+
+        def get_inputs(self):
+            class _In:
+                name = "feats"
+            return [_In()]
+
+        def run(self, _outputs, _inputs):
+            raise RuntimeError("provider exploded")
+
+    monkeypatch.setitem(
+        sys.modules,
+        "onnxruntime",
+        SimpleNamespace(InferenceSession=CrashingSession),
+    )
+
+    with pytest.raises(InferenceFailedError, match="provider exploded"):
         compute_speaker_embedding(_make_sound(), manifest, model_path)
 
 

@@ -1761,6 +1761,52 @@ def test_evidence_reason_happy_path_is_descriptive_cue(
     assert evidence.reasons == ("descriptive_cue",)
 
 
+def test_evidence_reason_onnxruntime_disappears_mid_run(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # is_available() said yes, but compute_speaker_embedding later
+    # raised OnnxRuntimeNotAvailableError (unlikely in practice, but
+    # the analyzer has a dedicated branch for it at the session-open
+    # site). That branch must still emit onnxruntime_not_available
+    # and not let the raise escape.
+    _wire_similarity_stubs(
+        monkeypatch,
+        embedding_raises=analyzer_module.neural.OnnxRuntimeNotAvailableError(
+            "runtime vanished",
+        ),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert _reason_for(result) == "onnxruntime_not_available"
+
+
+def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A hand-edited enrollment file containing a JSON list or null
+    # raises TypeError inside Enrollment.from_dict. The analyzer must
+    # catch it as enrollment_malformed rather than propagating.
+    _wire_similarity_stubs(
+        monkeypatch,
+        enrollment_raises=TypeError("'list' object is not subscriptable"),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert _reason_for(result) == "enrollment_malformed"
+
+
 # ---------------------------------------------------------------------------
 # Speaker-similarity evidence policy
 # ---------------------------------------------------------------------------

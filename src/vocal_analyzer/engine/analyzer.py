@@ -446,11 +446,13 @@ def _try_compute_speaker_similarity(
         enrollment = load_enrollment(config.speaker_reference_name)
     except EnrollmentNotFoundError:
         return None, "enrollment_not_found"
-    except (ValueError, KeyError, OSError):
+    except (ValueError, KeyError, TypeError, OSError):
         # Reading or parsing an enrollment file failed — corrupt JSON,
-        # missing fields, unreadable file. Distinguish from "no such
-        # enrollment" so the UI can tell the user to re-enroll rather
-        # than to check the name.
+        # top-level non-dict (JSON null / list), missing fields,
+        # unreadable file. Distinguish from "no such enrollment" so the
+        # UI can tell the user to re-enroll rather than to check the
+        # name. TypeError covers e.g. Enrollment.from_dict({}["embedding"])
+        # when the JSON parsed to a list rather than a dict.
         logger.exception(
             "Failed to load enrollment %r", config.speaker_reference_name,
         )
