@@ -144,6 +144,70 @@ def test_enrollment_from_dict_rejects_non_finite_embedding() -> None:
         })
 
 
+def test_enrollment_direct_construction_rejects_empty_name() -> None:
+    with pytest.raises(ValueError, match="name must be non-empty"):
+        Enrollment(
+            name="",
+            embedding=(0.1, 0.2),
+            embedding_model_name="m",
+            embedding_model_version="v",
+            source_path="/p",
+            source_sha256="sha",
+            created_at="2026-04-18T12:00:00+00:00",
+        )
+
+
+def test_enrollment_direct_construction_rejects_empty_embedding() -> None:
+    with pytest.raises(ValueError, match="embedding must be non-empty"):
+        Enrollment(
+            name="x",
+            embedding=(),
+            embedding_model_name="m",
+            embedding_model_version="v",
+            source_path="/p",
+            source_sha256="sha",
+            created_at="2026-04-18T12:00:00+00:00",
+        )
+
+
+def test_enrollment_direct_construction_rejects_non_finite_embedding() -> None:
+    with pytest.raises(ValueError, match="finite floats"):
+        Enrollment(
+            name="x",
+            embedding=(1.0, float("inf"), 3.0),
+            embedding_model_name="m",
+            embedding_model_version="v",
+            source_path="/p",
+            source_sha256="sha",
+            created_at="2026-04-18T12:00:00+00:00",
+        )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "embedding_model_name",
+        "embedding_model_version",
+        "source_path",
+        "source_sha256",
+        "created_at",
+    ],
+)
+def test_enrollment_direct_construction_rejects_empty_string_field(field: str) -> None:
+    kwargs = dict(
+        name="x",
+        embedding=(0.1, 0.2),
+        embedding_model_name="m",
+        embedding_model_version="v",
+        source_path="/p",
+        source_sha256="sha",
+        created_at="2026-04-18T12:00:00+00:00",
+    )
+    kwargs[field] = ""
+    with pytest.raises(ValueError, match=f"enrollment.{field}"):
+        Enrollment(**kwargs)
+
+
 @pytest.mark.parametrize(
     "bad_name",
     [

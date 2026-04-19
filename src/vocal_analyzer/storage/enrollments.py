@@ -54,6 +54,24 @@ class Enrollment:
     source_sha256: str
     created_at: str
 
+    def __post_init__(self) -> None:
+        if not self.name:
+            raise ValueError("enrollment.name must be non-empty")
+        if not self.embedding:
+            raise ValueError("enrollment.embedding must be non-empty")
+        if not all(isinstance(v, (int, float)) and isfinite(float(v)) for v in self.embedding):
+            raise ValueError("enrollment.embedding must contain finite floats only")
+        for field_name in (
+            "embedding_model_name",
+            "embedding_model_version",
+            "source_path",
+            "source_sha256",
+            "created_at",
+        ):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"enrollment.{field_name} must be a non-empty string")
+
     def to_dict(self) -> dict:
         return {
             "name": self.name,
