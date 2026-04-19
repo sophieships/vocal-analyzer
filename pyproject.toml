@@ -19,6 +19,7 @@ web = [
     "uvicorn>=0.34.0",
     "python-multipart>=0.0.9",
 ]
+neural = ["onnxruntime>=1.17.0"]
 
 [project.scripts]
 vocal-analyzer = "vocal_analyzer.cli.app:app"
