@@ -50,6 +50,40 @@ def test_analysis_config_rejects_unknown_sibilant_method() -> None:
         AnalysisConfig(sibilant_method="allosaurus")
 
 
+@pytest.mark.parametrize("method", ["off", "cosine"])
+def test_analysis_config_accepts_speaker_similarity_methods(method: str) -> None:
+    config = AnalysisConfig(speaker_similarity_method=method)
+    assert config.speaker_similarity_method == method
+
+
+def test_analysis_config_defaults_speaker_similarity_to_off() -> None:
+    config = AnalysisConfig()
+    assert config.speaker_similarity_method == "off"
+    assert config.speaker_reference_name is None
+
+
+def test_analysis_config_rejects_unknown_speaker_similarity_method() -> None:
+    with pytest.raises(
+        ValueError, match="speaker_similarity_method must be one of"
+    ):
+        AnalysisConfig(speaker_similarity_method="on")
+
+
+def test_analysis_config_rejects_blank_speaker_reference_name() -> None:
+    with pytest.raises(
+        ValueError, match="speaker_reference_name must be a non-empty string or None"
+    ):
+        AnalysisConfig(speaker_reference_name="")
+
+
+def test_analysis_config_accepts_named_speaker_reference() -> None:
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+    assert config.speaker_reference_name == "my_target"
+
+
 def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
     warnings = analyzer_module._build_measurement_warnings(
         pitch_median_hz=210.0,
