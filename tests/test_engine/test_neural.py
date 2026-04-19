@@ -40,6 +40,36 @@ def test_is_available_returns_true_when_present(monkeypatch):
     assert neural.is_available() is True
 
 
+def test_is_available_returns_false_on_non_import_error(monkeypatch):
+    # Some onnxruntime wheels raise ``RuntimeError`` at first import
+    # when a GPU provider fails to initialise. ``is_available`` must
+    # still return False, not crash the caller.
+    real_import = builtins.__import__
+
+    def _flaky_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise RuntimeError("simulated provider init failure")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _flaky_import)
+    assert neural.is_available() is False
+
+
+def test_is_available_does_not_propagate_keyboardinterrupt_free_exceptions(monkeypatch):
+    # Any ``Exception`` subclass turns into ``False``; only BaseException
+    # (e.g. KeyboardInterrupt) is allowed to propagate so users can still
+    # Ctrl-C out of a hung import.
+    real_import = builtins.__import__
+
+    def _oom_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise OSError("out of memory")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _oom_import)
+    assert neural.is_available() is False
+
+
 def test_require_onnxruntime_raises_clear_error(monkeypatch):
     real_import = builtins.__import__
 

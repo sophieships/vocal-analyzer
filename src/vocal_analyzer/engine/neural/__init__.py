@@ -1,18 +1,16 @@
 """Optional tier-3 neural inference infrastructure.
 
 This module is the shared plumbing for neural models that future arcs
-may opt into (e.g. WeSpeaker embeddings, ONNX-backed pitch trackers).
-It deliberately ships no models and no analyzer wiring — importing
-this package does not import ``onnxruntime`` and does not change
-default install footprint.
+may opt into. It deliberately ships no models and no analyzer wiring
+— importing this package does not import ``onnxruntime`` and does not
+change the default install footprint.
 
 Consumers opt in via::
 
     uv sync --extra neural
 
 At call time, use :func:`is_available` to check whether
-``onnxruntime`` is importable, or let :func:`_require_onnxruntime`
-raise :class:`OnnxRuntimeNotAvailableError` with an actionable hint.
+``onnxruntime`` is importable without raising.
 """
 
 from __future__ import annotations
@@ -31,15 +29,16 @@ _INSTALL_HINT = (
 
 
 def is_available() -> bool:
-    """Return True when onnxruntime can be imported, False otherwise.
+    """Return True when onnxruntime imports and initialises cleanly.
 
-    Safe to call in hot paths — this function never raises and never
-    triggers onnxruntime's first-import side effects unless the
-    runtime is already installed.
+    Contract: this function never raises. A clean import returns
+    ``True``; any exception (missing package, failed GPU-provider
+    init, broken wheel) returns ``False``. Callers that need the
+    specific reason should call :func:`_require_onnxruntime` instead.
     """
     try:
         import onnxruntime  # type: ignore[import-not-found] # noqa: F401
-    except ImportError:
+    except Exception:
         return False
     return True
 
