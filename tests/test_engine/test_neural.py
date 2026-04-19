@@ -55,19 +55,21 @@ def test_is_available_returns_false_on_non_import_error(monkeypatch):
     assert neural.is_available() is False
 
 
-def test_is_available_does_not_propagate_keyboardinterrupt_free_exceptions(monkeypatch):
-    # Any ``Exception`` subclass turns into ``False``; only BaseException
-    # (e.g. KeyboardInterrupt) is allowed to propagate so users can still
-    # Ctrl-C out of a hung import.
+def test_is_available_lets_keyboard_interrupt_propagate(monkeypatch):
+    # ``is_available`` must catch any ``Exception`` subclass to preserve
+    # its "never raises" contract, but ``BaseException`` subclasses like
+    # ``KeyboardInterrupt`` and ``SystemExit`` have to escape so users
+    # can still Ctrl-C out of a hung onnxruntime import.
     real_import = builtins.__import__
 
-    def _oom_import(name, *args, **kwargs):
+    def _interrupt_import(name, *args, **kwargs):
         if name == "onnxruntime":
-            raise OSError("out of memory")
+            raise KeyboardInterrupt()
         return real_import(name, *args, **kwargs)
 
-    monkeypatch.setattr(builtins, "__import__", _oom_import)
-    assert neural.is_available() is False
+    monkeypatch.setattr(builtins, "__import__", _interrupt_import)
+    with pytest.raises(KeyboardInterrupt):
+        neural.is_available()
 
 
 def test_require_onnxruntime_raises_clear_error(monkeypatch):
