@@ -1786,6 +1786,31 @@ def test_evidence_reason_onnxruntime_disappears_mid_run(
     assert _reason_for(result) == "onnxruntime_not_available"
 
 
+def test_evidence_reason_embedding_unusable_on_dim_mismatch(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Enrollment stores a 256-d vector (the pinned manifest's output
+    # dimensionality), but a hand-tampered JSON or an upstream model
+    # that silently changed its output dim could produce a different
+    # size on the live recording. cosine_similarity then raises
+    # ValueError ("shape mismatch"), and the analyzer must route that
+    # through the gate chain instead of crashing analyze_sound.
+    _wire_similarity_stubs(
+        monkeypatch,
+        # Live embedding has a different length than the enrollment's 256.
+        embedding=np.array([0.6, 0.8, 0.0, 0.0], dtype=np.float32),
+    )
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_sound(sine_200hz, config=config)
+
+    assert _reason_for(result) == "embedding_unusable"
+
+
 def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,

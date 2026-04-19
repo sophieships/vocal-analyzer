@@ -217,7 +217,7 @@ def list_enrollments(directory: Path | None = None) -> list[Enrollment]:
         try:
             data = json.loads(path.read_text())
             enrollments.append(Enrollment.from_dict(data))
-        except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
             logger.warning(
                 "Skipping malformed enrollment file %s", path, exc_info=True,
             )

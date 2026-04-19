@@ -256,6 +256,24 @@ def test_list_enrollments_respects_custom_directory(tmp_path: Path) -> None:
     assert [e.name for e in listed] == ["my_target"]
 
 
+def test_list_enrollments_skips_non_dict_json(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A hand-edited enrollment file containing top-level JSON null,
+    # list, or scalar raises TypeError inside Enrollment.from_dict.
+    # list_enrollments must skip it with a warning, not crash the
+    # `list-references` CLI command.
+    _save_default(tmp_path, name="good")
+    (tmp_path / "bad-list.json").write_text("[]")
+    (tmp_path / "bad-null.json").write_text("null")
+
+    with caplog.at_level(logging.WARNING):
+        listed = list_enrollments(directory=tmp_path)
+
+    assert [e.name for e in listed] == ["good"]
+    assert any("bad-list.json" in r.message for r in caplog.records)
+
+
 def test_save_enrollment_cleans_up_tmp_on_os_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

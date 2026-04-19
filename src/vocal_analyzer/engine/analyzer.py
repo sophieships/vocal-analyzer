@@ -482,9 +482,25 @@ def _try_compute_speaker_similarity(
         logger.exception("Speaker-embedding inference failed")
         return None, "inference_failed"
 
-    score = cosine_similarity(
-        np.asarray(enrollment.embedding, dtype=np.float32), embedding,
-    )
+    try:
+        score = cosine_similarity(
+            np.asarray(enrollment.embedding, dtype=np.float32), embedding,
+        )
+    except ValueError:
+        # Reached when the enrollment's embedding dim doesn't match the
+        # freshly computed one (e.g. hand-edited enrollment file, or
+        # upstream silently changed the model output dim under the same
+        # name/version). Route to embedding_unusable rather than crashing
+        # analyze_sound with an uncaught ValueError, since the gate chain
+        # exists precisely so every failure surfaces as a reason code.
+        logger.exception(
+            "cosine_similarity failed for reference %r "
+            "(enrolled dim=%d, live dim=%d)",
+            enrollment.name,
+            len(enrollment.embedding),
+            embedding.shape[0],
+        )
+        return None, "embedding_unusable"
     return (
         SpeakerSimilarityResult(
             cosine_similarity=score,
