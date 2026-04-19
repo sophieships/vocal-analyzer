@@ -20,6 +20,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     SibilantResult,
+    SpeakerSimilarityResult,
     VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
@@ -42,6 +43,7 @@ def _make_result(
     label: str | None = None,
     include_vowel_summary: bool = False,
     sibilants: SibilantResult | None = None,
+    speaker_similarity: SpeakerSimilarityResult | None = None,
 ) -> AnalysisResult:
     return AnalysisResult(
         audio_info=AudioInfo(
@@ -104,6 +106,7 @@ def _make_result(
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
         sibilants=sibilants,
+        speaker_similarity=speaker_similarity,
         voice_quality=(
             voice_quality
             if voice_quality is not None
@@ -233,6 +236,66 @@ def test_render_markdown_omits_sibilant_section_when_absent():
     md = _render()
 
     assert "### Sibilant-Like Fricatives" not in md
+
+
+def _speaker_similarity(**overrides) -> SpeakerSimilarityResult:
+    defaults = dict(
+        cosine_similarity=0.842,
+        reference_name="my_target",
+        embedding_model_name="wespeaker_voxceleb_resnet34",
+        embedding_model_version="LM",
+        reference_model_name="wespeaker_voxceleb_resnet34",
+        reference_model_version="LM",
+    )
+    defaults.update(overrides)
+    return SpeakerSimilarityResult(**defaults)
+
+
+def test_render_markdown_shows_speaker_similarity_when_present():
+    md = _render(speaker_similarity=_speaker_similarity())
+
+    assert "### Speaker Similarity (Descriptive Cue)" in md
+    assert "**Cosine similarity:** 0.842" in md
+    assert "`my_target`" in md
+    assert "wespeaker_voxceleb_resnet34@LM" in md
+    assert "not speaker verification" in md.lower()
+    assert "judgement" in md.lower()
+
+
+def test_render_markdown_omits_speaker_similarity_when_absent():
+    md = _render()
+
+    assert "Speaker Similarity" not in md
+
+
+def test_render_analysis_shows_speaker_similarity_cue(capsys):
+    from vocal_analyzer.cli.display import render_analysis
+
+    result = _make_result(speaker_similarity=_speaker_similarity())
+    summary = generate_summary(result)
+    metrics = build_metric_displays(result)
+
+    render_analysis(result, summary, metrics=metrics)
+    captured = capsys.readouterr()
+
+    assert "Speaker Similarity" in captured.out
+    assert "cosine 0.842" in captured.out
+    assert "my_target" in captured.out
+    assert "wespeaker_voxceleb_resnet34@LM" in captured.out
+    assert "not speaker verification" in captured.out.lower()
+
+
+def test_render_analysis_omits_speaker_similarity_when_absent(capsys):
+    from vocal_analyzer.cli.display import render_analysis
+
+    result = _make_result()
+    summary = generate_summary(result)
+    metrics = build_metric_displays(result)
+
+    render_analysis(result, summary, metrics=metrics)
+    captured = capsys.readouterr()
+
+    assert "Speaker Similarity" not in captured.out
 
 
 def test_render_markdown_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
