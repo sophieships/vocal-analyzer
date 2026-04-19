@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal, TypeAlias
 
 import parselmouth
 
@@ -45,6 +45,11 @@ from vocal_analyzer.models.results import (
 # helper imports this constant to keep its "skipped" placeholder copy in sync
 # with what the analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
+SibilantAnalysisMethod: TypeAlias = Literal["off", "energy"]
+VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
+    "off",
+    "energy",
+)
 
 
 @dataclass
@@ -62,9 +67,15 @@ class AnalysisConfig:
     # on the measurements. Acoustic extraction is unaffected. See
     # `vocal_analyzer.models.profiles`.
     goal_profile: str = DEFAULT_PROFILE_KEY
+    sibilant_method: SibilantAnalysisMethod = "energy"
 
     def __post_init__(self) -> None:
         validate_profile_key(self.goal_profile)
+        if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
+            raise ValueError(
+                "sibilant_method must be one of "
+                + ", ".join(repr(m) for m in VALID_SIBILANT_ANALYSIS_METHODS)
+            )
 
 
 def _build_measurement_warnings(
