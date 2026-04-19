@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 
 import pytest
@@ -43,7 +44,7 @@ def test_manifest_accepts_valid_fields():
 
 def test_manifest_is_immutable():
     manifest = _make_manifest()
-    with pytest.raises(Exception):  # FrozenInstanceError subclasses AttributeError
+    with pytest.raises(dataclasses.FrozenInstanceError):
         manifest.name = "other"  # type: ignore[misc]
 
 
