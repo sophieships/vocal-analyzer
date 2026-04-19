@@ -21,6 +21,7 @@ from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
+from vocal_analyzer.engine.sibilants import extract_sibilant_moments
 from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
@@ -353,6 +354,16 @@ def analyze_sound(
                 hammarberg_index_db=ltas_measures.hammarberg_index_db,
                 spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
             )
+    sibilants = None
+    if (
+        config.sibilant_method == "energy"
+        and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
+    ):
+        sibilants = extract_sibilant_moments(
+            sound,
+            voiced_info,
+            estimated_snr_db=audio_info.estimated_snr_db,
+        )
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
@@ -407,6 +418,7 @@ def analyze_sound(
         harmonicity=hnr_result,
         intensity=intensity_result,
         voice_quality=voice_quality,
+        sibilants=sibilants,
         measurement_warnings=measurement_warnings,
         metric_evidence=metric_evidence,
         goal_profile=config.goal_profile,
