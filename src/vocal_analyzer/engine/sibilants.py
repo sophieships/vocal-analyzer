@@ -27,6 +27,9 @@ MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
 MIN_HIGH_BAND_RATIO: Final[float] = 0.5
 MIN_RELATIVE_HIGH_BAND_DB: Final[float] = -50.0
 MIN_ZERO_CROSSING_RATE: Final[float] = 3_000.0
+MIN_SEGMENT_DURATION_S: Final[float] = 0.040
+MAX_SEGMENT_GAP_S: Final[float] = 0.010
+MIN_SIBILANT_COG_HZ: Final[float] = 4_500.0
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,19 @@ class _CandidateFrame:
     high_band_ratio: float
     high_band_db_relative: float
     zero_crossing_rate: float
+
+
+@dataclass(frozen=True)
+class _SibilantSegment:
+    """Contiguous /s/-like candidate region."""
+
+    start_time: float
+    end_time: float
+    frames: tuple[_CandidateFrame, ...]
+
+    @property
+    def duration(self) -> float:
+        return self.end_time - self.start_time
 
 
 def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
@@ -174,3 +190,46 @@ def _detect_candidate_frames(
         )
 
     return candidates
+
+
+def _merge_candidate_frames(
+    frames: list[_CandidateFrame],
+) -> list[tuple[_CandidateFrame, ...]]:
+    if not frames:
+        return []
+
+    ordered = sorted(frames, key=lambda frame: frame.start_time)
+    groups: list[list[_CandidateFrame]] = [[ordered[0]]]
+    for frame in ordered[1:]:
+        previous = groups[-1][-1]
+        if frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S:
+            groups[-1].append(frame)
+        else:
+            groups.append([frame])
+    return [tuple(group) for group in groups]
+
+
+def _form_sibilant_segments(
+    frames: list[_CandidateFrame],
+) -> list[_SibilantSegment]:
+    """Merge candidate frames into valid /s/-like segments."""
+    segments: list[_SibilantSegment] = []
+    for group in _merge_candidate_frames(frames):
+        start_time = group[0].start_time
+        end_time = group[-1].end_time
+        duration = end_time - start_time
+        if duration < MIN_SEGMENT_DURATION_S:
+            continue
+
+        median_cog = float(np.median([frame.center_of_gravity_hz for frame in group]))
+        if median_cog < MIN_SIBILANT_COG_HZ:
+            continue
+
+        segments.append(
+            _SibilantSegment(
+                start_time=start_time,
+                end_time=end_time,
+                frames=group,
+            )
+        )
+    return segments
