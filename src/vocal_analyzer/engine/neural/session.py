@@ -44,9 +44,10 @@ def load_inference_session(
 
     Raises:
         OnnxRuntimeNotAvailableError: if onnxruntime cannot be
-            imported. Raised before the sha check so the user gets
-            the install hint before being asked to re-verify their
-            model file.
+            imported. Raised before the file and sha checks so a
+            user missing the ``[neural]`` extra gets the install
+            hint before being asked to re-download or re-verify a
+            model they could not load anyway.
         FileNotFoundError: if ``model_path`` does not exist.
         ModelIntegrityError: if the file's sha256 does not match the
             manifest.

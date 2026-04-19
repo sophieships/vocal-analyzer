@@ -31,10 +31,17 @@ _INSTALL_HINT = (
 def is_available() -> bool:
     """Return True when onnxruntime imports and initialises cleanly.
 
-    Contract: this function never raises. A clean import returns
-    ``True``; any exception (missing package, failed GPU-provider
-    init, broken wheel) returns ``False``. Callers that need the
-    specific reason should call :func:`_require_onnxruntime` instead.
+    Contract: this function never raises any ``Exception``. A clean
+    import returns ``True``; any exception (missing package, failed
+    GPU-provider init, broken wheel) returns ``False``.
+    ``BaseException`` subclasses like ``KeyboardInterrupt`` and
+    ``SystemExit`` still propagate so a user can Ctrl-C out of a
+    hung import. Callers that want an actionable install hint for
+    the missing-package case should call :func:`_require_onnxruntime`,
+    which narrows to ``ImportError`` and re-raises
+    :class:`OnnxRuntimeNotAvailableError` — other failure modes
+    (GPU-init crashes, broken wheels) are not translated and
+    propagate as-is.
     """
     try:
         import onnxruntime  # type: ignore[import-not-found] # noqa: F401

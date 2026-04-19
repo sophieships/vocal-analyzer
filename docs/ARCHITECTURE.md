@@ -317,7 +317,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 | `rich` | Terminal formatting, tables, spectrum-style UI |
 | `platformdirs` | OS-appropriate `user_data_dir` for `history.json` and `user_cache_dir` for neural model files |
 | `numpy` | Transitive / used in engine numeric paths |
-| `onnxruntime` (optional, `[neural]`) | Tier-3 neural model inference; never imported unless the caller uses `engine.neural` and the extra is installed |
+| `onnxruntime` (optional, `[neural]`) | Tier-3 neural model inference; never imported at package load; deferred to `is_available()` / `load_inference_session()` call sites |
 
 **Python:** `>=3.11` per `pyproject.toml`.
 
