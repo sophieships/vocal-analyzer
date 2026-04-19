@@ -194,6 +194,24 @@ def test_form_sibilant_segments_rejects_non_s_only_candidates() -> None:
     assert _form_sibilant_segments(frames) == []
 
 
+def test_form_sibilant_segments_accepts_median_cog_exactly_at_threshold() -> None:
+    frames = [
+        _candidate(0.000, end=0.025, cog_hz=4_500.0),
+        _candidate(0.015, end=0.040, cog_hz=4_500.0),
+    ]
+
+    assert len(_form_sibilant_segments(frames)) == 1
+
+
+def test_form_sibilant_segments_rejects_median_cog_just_below_threshold() -> None:
+    frames = [
+        _candidate(0.000, end=0.025, cog_hz=4_499.0),
+        _candidate(0.015, end=0.040, cog_hz=4_499.0),
+    ]
+
+    assert _form_sibilant_segments(frames) == []
+
+
 def test_extract_sibilant_moments_returns_finite_rounded_result() -> None:
     result = extract_sibilant_moments(_sound(_tone(6_500.0)), _voiced_info())
 
@@ -258,6 +276,17 @@ def test_spectral_center_of_gravity_high_tail_yields_positive_skew() -> None:
     cog, _, skewness, _ = result
     assert cog == pytest.approx(5_600.0, abs=1e-6)
     assert skewness > 0.0
+
+
+def test_spectral_center_of_gravity_low_tail_yields_negative_skew() -> None:
+    freqs = np.array([2_000.0, 7_000.0, 8_000.0])
+    power = np.array([1.0, 2.0, 2.0])
+
+    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+
+    assert result is not None
+    _, _, skewness, _ = result
+    assert skewness < 0.0
 
 
 def test_spectral_center_of_gravity_returns_none_for_zero_variance() -> None:
