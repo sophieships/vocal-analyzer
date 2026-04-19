@@ -17,6 +17,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     IntensityResult,
     PitchResult,
+    SibilantResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -227,6 +228,69 @@ def test_build_metric_evidence_missing_voice_quality_is_unavailable() -> None:
     evidence = _evidence(has_voice_quality=False)
     assert evidence["voice_quality"].confidence == "unavailable"
     assert evidence["voice_quality"].reasons == ("voice_quality_extraction_failed",)
+
+
+def test_analyze_sound_wires_default_sibilant_extraction(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = {}
+    expected = SibilantResult(
+        center_of_gravity_hz=7200.0,
+        spread_hz=900.0,
+        skewness=0.1,
+        kurtosis=2.5,
+        segment_count=2,
+        total_duration_s=0.2,
+    )
+
+    def fake_extract(sound, voiced_info, *, estimated_snr_db=None):
+        captured["sample_rate"] = sound.sampling_frequency
+        captured["voiced_count"] = len(voiced_info.voiced_times)
+        captured["snr"] = estimated_snr_db
+        return expected
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", fake_extract)
+
+    result = analyze_sound(sine_200hz)
+
+    assert result.sibilants == expected
+    assert captured["voiced_count"] > 0
+    assert captured["snr"] == result.audio_info.estimated_snr_db
+
+
+def test_analyze_sound_skips_sibilants_when_method_off(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("sibilant extraction should be disabled")
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
+
+    result = analyze_sound(sine_200hz, config=AnalysisConfig(sibilant_method="off"))
+
+    assert result.sibilants is None
+
+
+def test_analyze_sound_skips_sibilants_below_sample_rate_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sample_rate = 12_000
+    t = np.arange(sample_rate * 2) / sample_rate
+    sound = parselmouth.Sound(
+        0.2 * np.sin(2 * np.pi * 200 * t),
+        sampling_frequency=sample_rate,
+    )
+
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("low sample rate should skip sibilant extraction")
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
+
+    result = analyze_sound(sound, config=AnalysisConfig(preprocess=False))
+
+    assert result.sibilants is None
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
