@@ -150,6 +150,47 @@
 
   initWhisperModelOptions();
 
+  // ── Speaker-reference selector ──────────────────────
+  // Populate the dropdown from /api/speaker-references. Enrollment is a
+  // CLI-only action in v1 — this UI only surfaces names the user has
+  // already enrolled, framing similarity as a descriptive tracking cue
+  // rather than speaker verification. The field stays hidden if the
+  // user has no enrollments or the endpoint is unreachable.
+
+  const speakerRefField = document.getElementById(
+    'settings-speaker-reference-field',
+  );
+  const speakerRefSelect = document.getElementById(
+    'settings-speaker-reference',
+  );
+
+  async function initSpeakerReferenceOptions() {
+    if (!speakerRefField || !speakerRefSelect) return;
+    let payload;
+    try {
+      const resp = await fetch('/api/speaker-references');
+      if (!resp.ok) return;
+      payload = await resp.json();
+    } catch (_err) {
+      return;
+    }
+    const references = Array.isArray(payload.references)
+      ? payload.references
+      : [];
+    if (references.length === 0) return;
+
+    for (const ref of references) {
+      if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
+      const option = document.createElement('option');
+      option.value = ref.name;
+      option.textContent = ref.name;
+      speakerRefSelect.appendChild(option);
+    }
+    speakerRefField.hidden = false;
+  }
+
+  initSpeakerReferenceOptions();
+
   function appendSettingsToFormData(formData) {
     if (!settingsForm) return;
     for (const element of settingsForm.elements) {
