@@ -124,18 +124,25 @@ references as their voice changes.
 `--speaker-reference NAME` on `analyze` implies
 `--speaker-similarity-method cosine` unless the user passed `off`
 explicitly. At analysis time the analyzer walks the following gate
-chain, returning `None` plus a reason code at the first failure:
+chain, returning `None` plus a reason code at the first failure.
+The table lists gates in the order they are checked — the first
+matching condition wins, so downstream gates never get a chance to
+fire for the same input:
 
-| Reason code                      | Failing condition                                   |
-|----------------------------------|-----------------------------------------------------|
-| `speaker_similarity_disabled`    | method is `"off"`                                   |
-| `no_reference`                   | no `--speaker-reference`, or the name doesn't exist |
-| `sample_rate_below_16khz`        | audio below the Nyquist required for 7600 Hz fmax   |
-| `onnxruntime_not_available`      | the `[neural]` extra is not installed               |
-| `model_not_downloaded`           | the pinned ONNX file is missing on disk             |
-| `model_integrity_mismatch`       | sha256 of the file does not match the manifest      |
-| `audio_too_short`                | input is shorter than one 25 ms frame               |
-| `embedding_model_mismatch`       | the enrollment was computed under a different model |
+| Reason code                      | Failing condition                                     |
+|----------------------------------|-------------------------------------------------------|
+| `speaker_similarity_disabled`    | method is `"off"`                                     |
+| `no_reference`                   | `--speaker-reference` was not supplied                |
+| `sample_rate_below_16khz`        | audio below the Nyquist required for 7600 Hz fmax     |
+| `onnxruntime_not_available`      | the `[neural]` extra is not installed                 |
+| `model_not_downloaded`           | the pinned ONNX file is missing on disk               |
+| `enrollment_not_found`           | the named enrollment file does not exist              |
+| `enrollment_malformed`           | the enrollment file exists but failed to parse        |
+| `embedding_model_mismatch`       | enrollment was computed under a different model       |
+| `model_integrity_mismatch`       | sha256 of the file does not match the manifest        |
+| `audio_too_short`                | input is shorter than one 25 ms frame                 |
+| `embedding_unusable`             | model returned an embedding with non-positive L2 norm |
+| `inference_failed`               | `onnxruntime` raised mid-session                      |
 
 The same reason codes ride on the `speaker_similarity`
 `MetricEvidence` entry so the CLI, Markdown, HTML, and web surfaces
