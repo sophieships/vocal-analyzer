@@ -1,0 +1,176 @@
+"""Heuristic sibilant-like fricative detection and spectral moments.
+
+This module deliberately avoids phone-recognition dependencies. The detector is
+an energy/ZCR heuristic for /s/-like high-frequency frication; it is useful as a
+descriptive cue, not as phone-level forced alignment.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from typing import Final
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.voicing import is_near_voiced_time
+
+MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
+FRAME_DURATION_S: Final[float] = 0.025
+HOP_DURATION_S: Final[float] = 0.010
+HIGH_BAND_LOW_HZ: Final[float] = 4_000.0
+HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
+MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
+MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
+MIN_HIGH_BAND_RATIO: Final[float] = 0.5
+MIN_RELATIVE_HIGH_BAND_DB: Final[float] = -50.0
+MIN_ZERO_CROSSING_RATE: Final[float] = 3_000.0
+
+
+@dataclass(frozen=True)
+class _CandidateFrame:
+    """One analysis frame that passed the heuristic /s/-like gates."""
+
+    start_time: float
+    end_time: float
+    center_time: float
+    center_of_gravity_hz: float
+    high_band_ratio: float
+    high_band_db_relative: float
+    zero_crossing_rate: float
+
+
+def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
+    values = np.asarray(sound.values, dtype=float)
+    samples = values if values.ndim == 1 else np.mean(values, axis=0)
+    return samples[np.isfinite(samples)]
+
+
+def _zero_crossing_rate(frame: np.ndarray, sample_rate_hz: float) -> float:
+    if len(frame) < 2:
+        return 0.0
+    signs = np.signbit(frame)
+    crossings = int(np.count_nonzero(signs[1:] != signs[:-1]))
+    return crossings / (len(frame) / sample_rate_hz)
+
+
+def _frame_frequency_view(
+    frame: np.ndarray,
+    sample_rate_hz: float,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    windowed = frame * np.hamming(len(frame))
+    power = np.square(np.abs(np.fft.rfft(windowed)))
+    freqs = np.fft.rfftfreq(len(frame), d=1.0 / sample_rate_hz)
+    if not np.any(power > 0) or not np.all(np.isfinite(power)):
+        return None
+    return freqs, power
+
+
+def _band_power(freqs: np.ndarray, power: np.ndarray, low_hz: float, high_hz: float) -> float:
+    mask = (freqs >= low_hz) & (freqs <= high_hz)
+    if not np.any(mask):
+        return 0.0
+    return float(np.sum(power[mask]))
+
+
+def _spectral_center_of_gravity(
+    freqs: np.ndarray,
+    power: np.ndarray,
+    low_hz: float,
+    high_hz: float,
+) -> float | None:
+    mask = (freqs >= low_hz) & (freqs <= high_hz)
+    if not np.any(mask):
+        return None
+    band_power = power[mask]
+    total = float(np.sum(band_power))
+    if total <= 0 or not isfinite(total):
+        return None
+    cog = float(np.sum(freqs[mask] * band_power) / total)
+    return cog if isfinite(cog) else None
+
+
+def _detect_candidate_frames(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+) -> list[_CandidateFrame]:
+    """Return frames whose spectrum looks like unvoiced /s/-style frication."""
+    sample_rate_hz = float(sound.sampling_frequency)
+    if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+        return []
+
+    samples = _mono_samples(sound)
+    if len(samples) == 0:
+        return []
+
+    frame_size = max(1, round(FRAME_DURATION_S * sample_rate_hz))
+    hop_size = max(1, round(HOP_DURATION_S * sample_rate_hz))
+    if len(samples) < frame_size:
+        return []
+
+    nyquist_hz = sample_rate_hz / 2.0
+    high_band_high_hz = min(HIGH_BAND_HIGH_HZ, nyquist_hz)
+    moment_band_high_hz = min(MOMENT_BAND_HIGH_HZ, nyquist_hz)
+    if high_band_high_hz <= HIGH_BAND_LOW_HZ or moment_band_high_hz <= MOMENT_BAND_LOW_HZ:
+        return []
+
+    frame_views: list[tuple[int, np.ndarray, np.ndarray, np.ndarray, float, float]] = []
+    high_band_powers: list[float] = []
+    for start in range(0, len(samples) - frame_size + 1, hop_size):
+        frame = samples[start:start + frame_size]
+        view = _frame_frequency_view(frame, sample_rate_hz)
+        if view is None:
+            continue
+        freqs, power = view
+        high_power = _band_power(freqs, power, HIGH_BAND_LOW_HZ, high_band_high_hz)
+        if high_power <= 0:
+            continue
+        total_power = _band_power(freqs, power, 0.0, nyquist_hz)
+        if total_power <= 0:
+            continue
+        frame_views.append((start, frame, freqs, power, high_power, total_power))
+        high_band_powers.append(high_power)
+
+    if not high_band_powers:
+        return []
+    peak_high_power = max(high_band_powers)
+    if peak_high_power <= 0:
+        return []
+
+    candidates: list[_CandidateFrame] = []
+    for start, frame, freqs, power, high_power, total_power in frame_views:
+        center_time = (start + frame_size / 2.0) / sample_rate_hz
+        if is_near_voiced_time(center_time, voiced_info.voiced_times, tolerance_s=0.015):
+            continue
+        high_ratio = high_power / total_power
+        high_db_relative = 10.0 * np.log10(high_power / peak_high_power)
+        zcr = _zero_crossing_rate(frame, sample_rate_hz)
+        cog = _spectral_center_of_gravity(
+            freqs,
+            power,
+            MOMENT_BAND_LOW_HZ,
+            moment_band_high_hz,
+        )
+        if cog is None:
+            continue
+        if high_ratio < MIN_HIGH_BAND_RATIO:
+            continue
+        if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
+            continue
+        if zcr < MIN_ZERO_CROSSING_RATE:
+            continue
+        candidates.append(
+            _CandidateFrame(
+                start_time=start / sample_rate_hz,
+                end_time=(start + frame_size) / sample_rate_hz,
+                center_time=center_time,
+                center_of_gravity_hz=cog,
+                high_band_ratio=high_ratio,
+                high_band_db_relative=float(high_db_relative),
+                zero_crossing_rate=zcr,
+            )
+        )
+
+    return candidates
