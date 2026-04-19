@@ -29,6 +29,18 @@ from vocal_analyzer.engine.neural.session import load_inference_session
 # When the upstream publisher re-releases the file, bump `version` and
 # update `sha256` together; mismatched hashes are a hard integrity
 # failure at session-load time, not a silent fallback.
+class AudioTooShortError(ValueError):
+    """Input audio produces zero fbank frames."""
+
+
+class EmbeddingUnusableError(ValueError):
+    """ONNX output had non-positive or non-finite L2 norm."""
+
+
+class InferenceFailedError(RuntimeError):
+    """onnxruntime raised while running the session."""
+
+
 WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelManifest(
     name="wespeaker_voxceleb_resnet34",
     version="LM",
@@ -83,14 +95,16 @@ def compute_speaker_embedding(
         OnnxRuntimeNotAvailableError: ``onnxruntime`` is not importable.
         FileNotFoundError: ``model_path`` does not exist.
         ModelIntegrityError: sha256 mismatch against ``manifest``.
-        ValueError: audio is too short to produce any fbank frames.
+        AudioTooShortError: input produces zero fbank frames.
+        InferenceFailedError: ``session.run`` raised mid-inference.
+        EmbeddingUnusableError: model output has non-positive L2 norm.
     """
     sound = preprocess_audio(sound)
     samples = _mono_samples(sound)
     sample_rate_hz = int(sound.sampling_frequency)
     fbank = compute_fbank_features(samples, sample_rate_hz)
     if fbank.shape[0] == 0:
-        raise ValueError(
+        raise AudioTooShortError(
             "Audio is too short to compute speaker embedding "
             f"(needs at least one {int(0.025 * sample_rate_hz)}-sample frame)."
         )
@@ -98,12 +112,17 @@ def compute_speaker_embedding(
 
     session = load_inference_session(manifest, model_path)
     input_name = session.get_inputs()[0].name
-    outputs = session.run(None, {input_name: fbank_batch})
+    try:
+        outputs = session.run(None, {input_name: fbank_batch})
+    except Exception as exc:  # onnxruntime raises concrete subclasses of Exception
+        raise InferenceFailedError(
+            f"onnxruntime failed while running {manifest.name}/{manifest.version}: {exc}"
+        ) from exc
     embedding = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
 
     norm = float(np.linalg.norm(embedding))
     if not np.isfinite(norm) or norm <= 0.0:
-        raise ValueError(
+        raise EmbeddingUnusableError(
             "Speaker embedding has non-positive L2 norm; model output "
             "is unusable for cosine similarity."
         )
@@ -113,5 +132,8 @@ def compute_speaker_embedding(
 
 __all__ = [
     "WESPEAKER_VOXCELEB_RESNET34_MANIFEST",
+    "AudioTooShortError",
+    "EmbeddingUnusableError",
+    "InferenceFailedError",
     "compute_speaker_embedding",
 ]

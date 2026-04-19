@@ -26,6 +26,9 @@ from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
 from vocal_analyzer.engine.neural.speaker_embedding import (
     WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+    AudioTooShortError,
+    EmbeddingUnusableError,
+    InferenceFailedError,
     compute_speaker_embedding,
 )
 from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
@@ -394,6 +397,23 @@ def _try_compute_speaker_similarity(
     non-None. The reason codes are the same short tokens
     :func:`_build_metric_evidence` embeds in the ``speaker_similarity``
     MetricEvidence, so the analyzer and the UI share one vocabulary.
+
+    Possible reason codes, in the order each gate is checked:
+
+    - ``speaker_similarity_disabled`` — method is ``"off"``.
+    - ``no_reference`` — no ``--speaker-reference`` name was supplied.
+    - ``sample_rate_below_16khz`` — audio sample rate below 16 kHz.
+    - ``onnxruntime_not_available`` — ``[neural]`` extra not installed.
+    - ``model_not_downloaded`` — the pinned ``.onnx`` is missing on disk.
+    - ``enrollment_not_found`` — named enrollment does not exist.
+    - ``enrollment_malformed`` — enrollment file failed to load / parse.
+    - ``embedding_model_mismatch`` — enrollment was computed with a
+      different model than the current manifest.
+    - ``model_integrity_mismatch`` — sha256 of the ``.onnx`` does not
+      match the manifest.
+    - ``audio_too_short`` — input produces zero fbank frames.
+    - ``embedding_unusable`` — model output has non-positive L2 norm.
+    - ``inference_failed`` — ``onnxruntime`` raised mid-session.
     """
     if config.speaker_similarity_method != "cosine":
         return None, "speaker_similarity_disabled"
@@ -414,7 +434,16 @@ def _try_compute_speaker_similarity(
     try:
         enrollment = load_enrollment(config.speaker_reference_name)
     except EnrollmentNotFoundError:
-        return None, "no_reference"
+        return None, "enrollment_not_found"
+    except (ValueError, KeyError, OSError):
+        # Reading or parsing an enrollment file failed — corrupt JSON,
+        # missing fields, unreadable file. Distinguish from "no such
+        # enrollment" so the UI can tell the user to re-enroll rather
+        # than to check the name.
+        logger.exception(
+            "Failed to load enrollment %r", config.speaker_reference_name,
+        )
+        return None, "enrollment_malformed"
 
     if (
         enrollment.embedding_model_name != manifest.name
@@ -432,12 +461,13 @@ def _try_compute_speaker_similarity(
         return None, "model_integrity_mismatch"
     except FileNotFoundError:
         return None, "model_not_downloaded"
-    except ValueError:
-        # compute_speaker_embedding raises ValueError for too-short audio
-        # and for zero-norm embeddings. Both are "can't produce a useful
-        # value" conditions; "audio_too_short" is the more actionable
-        # hint so we collapse both to that bucket.
+    except AudioTooShortError:
         return None, "audio_too_short"
+    except EmbeddingUnusableError:
+        return None, "embedding_unusable"
+    except InferenceFailedError:
+        logger.exception("Speaker-embedding inference failed")
+        return None, "inference_failed"
 
     score = cosine_similarity(
         np.asarray(enrollment.embedding, dtype=np.float32), embedding,

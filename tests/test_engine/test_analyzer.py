@@ -1524,11 +1524,15 @@ def test_evidence_speaker_similarity_never_reaches_high() -> None:
     [
         "speaker_similarity_disabled",
         "no_reference",
+        "enrollment_not_found",
+        "enrollment_malformed",
         "sample_rate_below_16khz",
         "onnxruntime_not_available",
         "model_not_downloaded",
         "model_integrity_mismatch",
         "audio_too_short",
+        "embedding_unusable",
+        "inference_failed",
         "embedding_model_mismatch",
     ],
 )
