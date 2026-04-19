@@ -262,15 +262,8 @@ def _segment_median(segment: _SibilantSegment, attr: str) -> float:
 def extract_sibilant_moments(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
-    estimated_snr_db: float | None = None,
 ) -> SibilantResult | None:
-    """Return aggregate heuristic sibilant-like fricative moments.
-
-    ``estimated_snr_db`` is accepted for analyzer/evidence symmetry; the
-    extractor itself only computes values and leaves confidence policy to the
-    analyzer.
-    """
-    _ = estimated_snr_db
+    """Return aggregate heuristic sibilant-like fricative moments."""
     segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
     if not segments:
         return None

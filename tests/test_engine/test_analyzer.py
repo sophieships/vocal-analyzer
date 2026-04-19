@@ -250,10 +250,9 @@ def test_analyze_sound_wires_default_sibilant_extraction(
         total_duration_s=0.2,
     )
 
-    def fake_extract(sound, voiced_info, *, estimated_snr_db=None):
+    def fake_extract(sound, voiced_info):
         captured["sample_rate"] = sound.sampling_frequency
         captured["voiced_count"] = len(voiced_info.voiced_times)
-        captured["snr"] = estimated_snr_db
         return expected
 
     monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", fake_extract)
@@ -262,7 +261,6 @@ def test_analyze_sound_wires_default_sibilant_extraction(
 
     assert result.sibilants == expected
     assert captured["voiced_count"] > 0
-    assert captured["snr"] == result.audio_info.estimated_snr_db
 
 
 def test_analyze_sound_skips_sibilants_when_method_off(

@@ -392,11 +392,7 @@ def analyze_sound(
         config.sibilant_method == "energy"
         and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
     ):
-        sibilants = extract_sibilant_moments(
-            sound,
-            voiced_info,
-            estimated_snr_db=audio_info.estimated_snr_db,
-        )
+        sibilants = extract_sibilant_moments(sound, voiced_info)
     effective_pitch_floor = (
         pitch_result.effective_floor_hz
         if pitch_result.effective_floor_hz is not None
