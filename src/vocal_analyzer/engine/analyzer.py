@@ -51,6 +51,11 @@ VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
 )
+SpeakerSimilarityMethod: TypeAlias = Literal["off", "cosine"]
+VALID_SPEAKER_SIMILARITY_METHODS: Final[tuple[SpeakerSimilarityMethod, ...]] = (
+    "off",
+    "cosine",
+)
 
 
 @dataclass
@@ -69,6 +74,13 @@ class AnalysisConfig:
     # `vocal_analyzer.models.profiles`.
     goal_profile: str = DEFAULT_PROFILE_KEY
     sibilant_method: SibilantAnalysisMethod = "energy"
+    # Default "off" because the similarity metric needs both a user-supplied
+    # ONNX model and a named enrollment to produce output; shipping "cosine"
+    # as the default would render as `unavailable` for every fresh install
+    # until the user explicitly enrolls a reference. See
+    # docs/neural/wespeaker.md for the enrollment workflow.
+    speaker_similarity_method: SpeakerSimilarityMethod = "off"
+    speaker_reference_name: str | None = None
 
     def __post_init__(self) -> None:
         validate_profile_key(self.goal_profile)
@@ -76,6 +88,15 @@ class AnalysisConfig:
             raise ValueError(
                 "sibilant_method must be one of "
                 + ", ".join(repr(m) for m in VALID_SIBILANT_ANALYSIS_METHODS)
+            )
+        if self.speaker_similarity_method not in VALID_SPEAKER_SIMILARITY_METHODS:
+            raise ValueError(
+                "speaker_similarity_method must be one of "
+                + ", ".join(repr(m) for m in VALID_SPEAKER_SIMILARITY_METHODS)
+            )
+        if self.speaker_reference_name is not None and not self.speaker_reference_name:
+            raise ValueError(
+                "speaker_reference_name must be a non-empty string or None"
             )
 
 
