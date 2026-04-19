@@ -310,6 +310,20 @@ def render_analysis(
         )
         console.print()
 
+    if result.speaker_similarity is not None:
+        ss = result.speaker_similarity
+        console.print("[bold]Speaker Similarity[/bold] [dim](descriptive cue)[/dim]")
+        console.print(
+            f"  cosine {ss.cosine_similarity:.3f}"
+            f" vs [bold]{ss.reference_name}[/bold]"
+            f" | model {ss.embedding_model_name}@{ss.embedding_model_version}"
+        )
+        console.print(
+            "  [dim]Tracking cue against your own enrolled reference — "
+            "not speaker verification, not a judgement.[/dim]"
+        )
+        console.print()
+
     # Per-vowel breakdown (if segments were detected)
     if result.formants.per_vowel is not None:
         aggregate = result.formants.per_vowel.aggregate
@@ -708,6 +722,22 @@ def render_markdown(
                 f"{'s' if sibilants.segment_count != 1 else ''}, "
                 f"{sibilants.total_duration_s:.3f} s ({sibilants.method})"
             ),
+        ]
+
+    if result.speaker_similarity is not None:
+        ss = result.speaker_similarity
+        lines += [
+            "",
+            "### Speaker Similarity (Descriptive Cue)",
+            f"- **Cosine similarity:** {ss.cosine_similarity:.3f}",
+            f"- **Reference:** `{ss.reference_name}`",
+            (
+                f"- **Model:** {ss.embedding_model_name}"
+                f"@{ss.embedding_model_version}"
+            ),
+            "- _Descriptive tracking cue against your own enrolled reference. "
+            "Not speaker verification, not a judgement, and not a substitute "
+            "for acoustic measures._",
         ]
 
     lines += [
