@@ -51,7 +51,7 @@ def resolve_model_path(
         version: Model version tag (e.g. ``"v1"``, ``"2024-03-01"``).
         filename: ONNX file name as shipped by the model publisher.
         cache_dir: Optional override for the cache root. Defaults to
-            :func:`default_model_cache_dir`. Tests pass a tmp_path.
+            :func:`default_model_cache_dir`.
     """
     if not name:
         raise ValueError("name must be a non-empty string")
