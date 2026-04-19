@@ -24,6 +24,7 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
+    SibilantResult,
     VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
@@ -47,6 +48,7 @@ def _make_result(
     voice_quality: VoiceQualityResult | None = None,
     include_voice_quality: bool = True,
     include_per_vowel: bool = True,
+    sibilants: SibilantResult | None = None,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -112,6 +114,7 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
+        sibilants=sibilants,
         voice_quality=(
             voice_quality
             if voice_quality is not None
@@ -423,6 +426,33 @@ def test_html_partial_ltas_renders_only_populated_rows():
     assert "Alpha ratio (LTAS)" in html
     assert "Hammarberg index" not in html
     assert "Spectral slope" not in html
+
+
+def test_html_renders_sibilant_rows_when_present():
+    html = _render(
+        sibilants=SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        )
+    )
+
+    assert "<h3>Sibilant-Like Fricatives</h3>" in html
+    assert "<dt>Center of gravity</dt><dd>7234 Hz</dd>" in html
+    assert "<dt>Spread</dt><dd>918 Hz</dd>" in html
+    assert "<dt>Skewness</dt><dd>0.310</dd>" in html
+    assert "<dt>Kurtosis</dt><dd>2.840</dd>" in html
+    assert "<dt>Coverage</dt><dd>4 segments, 0.320 s (energy)</dd>" in html
+
+
+def test_html_omits_sibilant_rows_when_absent():
+    html = _render()
+
+    assert "Sibilant-Like Fricatives" not in html
+    assert "Center of gravity" not in html
 
 
 def test_html_legacy_pitch_expressiveness_fallback():
