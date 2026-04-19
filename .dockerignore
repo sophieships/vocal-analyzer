@@ -1,0 +1,66 @@
+# VCS
+.git/
+.github/
+.gitignore
+.githooks/
+
+# Python build/runtime
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+.venv/
+venv/
+env/
+.python-version
+
+# Test / lint state
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+
+# Project workspaces unrelated to runtime
+benchmarks/
+spikes/
+docs/
+tmp/
+scripts/
+.claude/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Audio fixtures (large; never needed in image)
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aiff
+*.aif
+
+# Analysis artifacts
+*.json
+!pyproject.toml
+
+# Docker meta itself
+Dockerfile
+compose.yml
+docker-compose.yml
+.dockerignore
+
+# Markdown (runtime doesn't need it)
+*.md
