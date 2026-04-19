@@ -35,8 +35,6 @@ MIN_SIBILANT_COG_HZ: Final[float] = 4_500.0
 
 @dataclass(frozen=True)
 class _CandidateFrame:
-    """One analysis frame that passed the heuristic /s/-like gates."""
-
     start_time: float
     end_time: float
     center_time: float
@@ -51,8 +49,6 @@ class _CandidateFrame:
 
 @dataclass(frozen=True)
 class _SibilantSegment:
-    """Contiguous /s/-like candidate region."""
-
     start_time: float
     end_time: float
     frames: tuple[_CandidateFrame, ...]
@@ -128,7 +124,6 @@ def _detect_candidate_frames(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
 ) -> list[_CandidateFrame]:
-    """Return frames whose spectrum looks like unvoiced /s/-style frication."""
     sample_rate_hz = float(sound.sampling_frequency)
     if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
         return []
@@ -232,7 +227,6 @@ def _merge_candidate_frames(
 def _form_sibilant_segments(
     frames: list[_CandidateFrame],
 ) -> list[_SibilantSegment]:
-    """Merge candidate frames into valid /s/-like segments."""
     segments: list[_SibilantSegment] = []
     for group in _merge_candidate_frames(frames):
         start_time = group[0].start_time
