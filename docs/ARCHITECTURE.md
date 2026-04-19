@@ -21,7 +21,7 @@ Diagram design rule:
 | Aspect | Choice |
 |--------|--------|
 | **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
-| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt |
+| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt, plus NumPy-only sibilant heuristics |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
 | **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package (not installed as part of the wheel); batch-runs the analyzer on normalized audio and compares to blessed baselines |
@@ -94,7 +94,7 @@ flowchart TB
 | Path | Role |
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
-| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), and voice quality (`extract_hnr`, `extract_corrected_voice_quality`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality (`extract_hnr`, `extract_corrected_voice_quality`), and heuristic sibilant moments (`engine.sibilants`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
 | `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
 | `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
@@ -121,6 +121,7 @@ flowchart BT
     formants[engine.formants]
     vowel_seg[engine.vowel_segments]
     voiceq[engine.harmonicity / engine.voice_quality]
+    sibilants[engine.sibilants]
     interpreter[summaries.interpreter]
     json_st[storage.json_storage]
     session[models.session]
@@ -147,6 +148,7 @@ flowchart BT
     analyzer --> pitch
     analyzer --> formants
     analyzer --> voiceq
+    analyzer --> sibilants
     analyzer --> results
     analyzer --> ranges
     pitch --> results
@@ -156,6 +158,7 @@ flowchart BT
     vowel_seg --> pitch
     vowel_seg --> results
     voiceq --> results
+    sibilants --> results
     audio --> results
 ```
 
@@ -174,6 +177,7 @@ sequenceDiagram
     participant P as pitch
     participant F as formants
     participant H as voice quality
+    participant S as sibilants
 
     CLI->>AF: Path, AnalysisConfig
     AF->>Aud: load_audio, validate_audio
@@ -181,6 +185,7 @@ sequenceDiagram
     A->>P: extract_pitch → PitchResult + VoicedFrameInfo
     A->>F: extract_formants (whole / per_vowel / both)
     A->>H: extract_hnr + extract_corrected_voice_quality
+    A->>S: extract_sibilant_moments (optional energy heuristic)
     A-->>AF: AnalysisResult
     AF-->>CLI: AnalysisResult
 ```
@@ -198,13 +203,14 @@ erDiagram
     AnalysisResult ||--|| PitchResult : has
     AnalysisResult ||--|| FormantResult : has
     AnalysisResult ||--|| HarmonicityResult : has
+    AnalysisResult o|o| SibilantResult : optional
     FormantResult o|o| WholeRecordingFormantAnalysis : optional
     FormantResult o|o| PerVowelFormantAnalysis : optional
     PerVowelFormantAnalysis ||--|{ VowelSegment : contains
     PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
 ```
 
-Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`), and legacy sessions may omit newer descriptive fields such as `std_dev_semitones`, `formant_dispersion_hz`, `vtl_cm`, and `spectral_tilt`.
+Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`), and legacy sessions may omit newer descriptive fields such as `std_dev_semitones`, `formant_dispersion_hz`, `vtl_cm`, `spectral_tilt`, and `sibilants`.
 
 ---
 
@@ -261,7 +267,7 @@ flowchart LR
     Baselines --> Compare
 ```
 
-`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, and HNR remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics.
+`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, HNR, and aggregate sibilant moments remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics; sibilants serialize only aggregate moments and coverage, never raw frames or segments.
 
 ## 10. Methodology notes
 
@@ -274,6 +280,7 @@ flowchart LR
 - **Goal profiles.** `models/profiles.py` exposes `VoiceGoalProfile` and four built-ins (`feminine_reference`, `masculine_reference`, `androgynous_reference`, `custom_tracking_only`). Profiles select which reference bands the renderer overlays and which band is the user's target; they do **not** affect acoustic extraction. The active profile travels on `AnalysisConfig.goal_profile` and is stored on each `AnalysisResult` so saved analyses re-render with the same overlay. `summaries/metric_registry.py:build_metric_displays` is the single threading point — every output surface (CLI, HTML, web JSON, markdown) inherits profile-awareness through that call. Tracking-only profiles emit empty classifications; renderers show raw values without band labels.
 - **F0 / spectral-tilt coherence.** `engine/coherence.py:compute_f0_tilt_coherence` compares the percentile position of median F0 against the preferred spectral-tilt measure (corrected H1*-H2*, falling back to raw H1-H2 unless suppressed at high F0). It uses `MetricRanges.position()` against the active profile's pitch and spectral_tilt bands and reports a classification (matched / neutral / divergent) plus the score. The result rides on `AnalysisResult.f0_tilt_coherence` (None when input is missing). Confidence is attached via `_build_metric_evidence`'s `f0_tilt_coherence` key: when the record exists, confidence is the worse of pitch / voice_quality with their reasons merged and deduped. When the record is None, the evidence is `unavailable` with `insufficient_data` prepended to the union of upstream reasons, so the UI can still cite the real cause (e.g. `correction_failed`, `high_f0_suppression`). Renderers consume the tile through a new `MetricCategory.COHERENCE` slot in the metric registry — no separate render path.
 - **LTAS-derived measures.** `engine/voice_quality.py:extract_ltas_measures` computes one Praat LTAS (100 Hz bandwidth) per recording and derives three optional scalars: alpha ratio (1-5 kHz mean minus 50 Hz-1 kHz mean), Hammarberg index (max 0-2 kHz minus max 2-5 kHz), and spectral slope (OLS fit of bin dB vs log2(f) across 100 Hz-5 kHz). The values land on `VoiceQualityResult` as `alpha_ratio_db`, `hammarberg_index_db`, and `spectral_slope_db_per_oct`; they are descriptive complements that do not participate in the preferred-metric chain on `preferred_value()`. `analyze_sound` calls the helper only above the existing `LOW_SAMPLE_RATE_SKIP_HZ` (16 kHz) threshold so Hammarberg's 2-5 kHz band stays inside Nyquist. When voice_quality is otherwise present but all three LTAS fields end up None, `_build_metric_evidence` adds `ltas_unavailable` to the voice_quality reasons without degrading confidence — LTAS is a complement, not a gate. The metric registry emits three SECONDARY tiles (`alpha_ratio`, `hammarberg_index`, `spectral_slope`) auto-rendered by the dashboard surfaces; the CLI display and HTML detailed-results add an inline LTAS line / dl rows alongside the existing CPPS hardcoding.
+- **Sibilant-like fricatives.** `engine/sibilants.py:extract_sibilant_moments` is a dependency-free, NumPy-only heuristic. It frames audio at 25 ms with a 10 ms hop, applies a Hamming window, gates candidates by high-band energy ratio, absolute high-band floor, zero-crossing rate, sample rate, and proximity to voiced frames, then merges candidate frames into short segments. Segments below the /s/-like CoG floor are rejected so lower-band frication does not masquerade as /s/. The public payload is `AnalysisResult.sibilants: SibilantResult | None`, containing aggregate CoG, spread, skewness, kurtosis, segment count, total duration, and method only. `AnalysisConfig.sibilant_method` defaults to `energy`; `off` disables extraction. `_build_metric_evidence` publishes the `sibilants` confidence key with `heuristic_detector`, `no_sibilant_detected`, `sample_rate_below_16khz`, `low_snr`, and `sibilant_low_coverage` reasons. Confidence is capped at moderate because this is descriptive detection, not phone-level forced alignment. The metric registry emits CoG as SECONDARY and the remaining moments as DETAIL; web, Markdown, rich CLI, and HTML reports inherit that path or add matching detail rows where they still bypass the registry.
 
 ## 11. External dependencies (implementation snapshot)
 

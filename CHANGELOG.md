@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Heuristic sibilant analysis
+- New `vocal_analyzer.engine.sibilants.extract_sibilant_moments`
+  computes dependency-free, energy-heuristic /s/-like fricative
+  measures (#102): center of gravity, spread, skewness, kurtosis,
+  segment count, total duration, and method.
+- `AnalysisConfig.sibilant_method` defaults to `energy`; `off`
+  disables extraction. The CLI exposes `--sibilant-method energy|off`,
+  and the web advanced settings form sends the same option for uploads
+  and reruns.
+- `AnalysisResult.sibilants` serializes only aggregate fields when
+  present. Legacy payloads without `sibilants` still load as `None`,
+  and malformed sibilant payloads are ignored with a warning.
+- New `MetricEvidence` key `"sibilants"` reports unavailable, low, or
+  moderate confidence with reasons including
+  `sample_rate_below_16khz`, `no_sibilant_detected`,
+  `sibilant_low_coverage`, `low_snr`, and `heuristic_detector`.
+  Confidence is intentionally capped below high because v1 is a
+  descriptive heuristic, not phone-level forced alignment.
+- Metric displays add a SECONDARY "Sibilant-Like Fricative CoG" tile
+  plus DETAIL rows for spread, skewness, and kurtosis. CLI rich output,
+  Markdown, HTML reports, and web JSON include the same values without
+  classification or coaching language.
+- Benchmark comparisons register aggregate sibilant tolerances while
+  old baselines without sibilants remain compatible. Raw frames and
+  segments are not serialized.
+
 ### LTAS-derived voice-quality measures
 - New `extract_ltas_measures` helper in `vocal_analyzer.engine.voice_quality`
   computes one Praat LTAS (100 Hz bandwidth) per recording and derives
