@@ -88,6 +88,16 @@
                 <option value="off">Off</option>
               </select>
             </label>
+            <label class="settings-field" id="settings-speaker-reference-field" hidden>
+              <span class="settings-label">
+                Speaker reference
+                <small>(tracking cue, not a judgement)</small>
+              </span>
+              <select id="settings-speaker-reference" name="speaker_reference">
+                <option value="">Off</option>
+                <!-- Options populated from /api/speaker-references on paint. -->
+              </select>
+            </label>
             <label class="settings-checkbox">
               <input
                 type="checkbox"
