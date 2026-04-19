@@ -10,6 +10,7 @@ from vocal_analyzer.engine.sibilants import (
     _CandidateFrame,
     _detect_candidate_frames,
     _form_sibilant_segments,
+    extract_sibilant_moments,
 )
 
 
@@ -140,3 +141,43 @@ def test_form_sibilant_segments_rejects_non_s_only_candidates() -> None:
     ]
 
     assert _form_sibilant_segments(frames) == []
+
+
+def test_extract_sibilant_moments_returns_finite_rounded_result() -> None:
+    result = extract_sibilant_moments(_sound(_tone(6_500.0)), _voiced_info())
+
+    assert result is not None
+    assert result.method == "energy"
+    assert result.segment_count == 1
+    assert result.total_duration_s > 0
+    assert result.center_of_gravity_hz == round(result.center_of_gravity_hz, 1)
+    assert result.spread_hz == round(result.spread_hz, 1)
+    assert result.skewness == round(result.skewness, 3)
+    assert result.kurtosis == round(result.kurtosis, 3)
+    assert np.isfinite(result.center_of_gravity_hz)
+    assert np.isfinite(result.spread_hz)
+    assert np.isfinite(result.skewness)
+    assert np.isfinite(result.kurtosis)
+
+
+def test_extract_sibilant_moments_orders_narrowband_cog() -> None:
+    lower = extract_sibilant_moments(_sound(_tone(5_500.0)), _voiced_info())
+    higher = extract_sibilant_moments(_sound(_tone(7_500.0)), _voiced_info())
+
+    assert lower is not None
+    assert higher is not None
+    assert higher.center_of_gravity_hz > lower.center_of_gravity_hz
+
+
+def test_extract_sibilant_moments_returns_none_for_non_s_frication() -> None:
+    result = extract_sibilant_moments(_sound(_tone(3_800.0)), _voiced_info())
+
+    assert result is None
+
+
+def test_extract_sibilant_moments_is_deterministic() -> None:
+    sound = _sound(_tone(6_500.0))
+
+    assert extract_sibilant_moments(sound, _voiced_info()) == extract_sibilant_moments(
+        sound, _voiced_info()
+    )
