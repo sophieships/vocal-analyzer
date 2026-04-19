@@ -24,11 +24,7 @@ from vocal_analyzer.engine.neural.features import compute_fbank_features
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
 from vocal_analyzer.engine.neural.session import load_inference_session
 
-# Pinned to the WeSpeaker "Large Margin" fine-tuned ResNet34 checkpoint
-# released on Hugging Face (Wespeaker/wespeaker-voxceleb-resnet34-LM).
-# When the upstream publisher re-releases the file, bump `version` and
-# update `sha256` together; mismatched hashes are a hard integrity
-# failure at session-load time, not a silent fallback.
+
 class AudioTooShortError(ValueError):
     """Input audio produces zero fbank frames."""
 
@@ -41,6 +37,11 @@ class InferenceFailedError(RuntimeError):
     """onnxruntime raised while running the session."""
 
 
+# Pinned to the WeSpeaker "Large Margin" fine-tuned ResNet34 checkpoint
+# released on Hugging Face (Wespeaker/wespeaker-voxceleb-resnet34-LM).
+# When the upstream publisher re-releases the file, bump `version` and
+# update `sha256` together; mismatched hashes are a hard integrity
+# failure at session-load time, not a silent fallback.
 WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelManifest(
     name="wespeaker_voxceleb_resnet34",
     version="LM",
