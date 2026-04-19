@@ -25,6 +25,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     SibilantResult,
+    SpeakerSimilarityResult,
     VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
@@ -49,6 +50,7 @@ def _make_result(
     include_voice_quality: bool = True,
     include_per_vowel: bool = True,
     sibilants: SibilantResult | None = None,
+    speaker_similarity: SpeakerSimilarityResult | None = None,
 ) -> AnalysisResult:
     vowel_segments = []
     vowel_summaries = []
@@ -115,6 +117,7 @@ def _make_result(
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=22.0),
         sibilants=sibilants,
+        speaker_similarity=speaker_similarity,
         voice_quality=(
             voice_quality
             if voice_quality is not None
@@ -453,6 +456,52 @@ def test_html_omits_sibilant_rows_when_absent():
 
     assert "Sibilant-Like Fricatives" not in html
     assert "Center of gravity" not in html
+
+
+def test_html_renders_speaker_similarity_when_present():
+    html = _render(
+        speaker_similarity=SpeakerSimilarityResult(
+            cosine_similarity=0.842,
+            reference_name="my_target",
+            embedding_model_name="wespeaker_voxceleb_resnet34",
+            embedding_model_version="LM",
+            reference_model_name="wespeaker_voxceleb_resnet34",
+            reference_model_version="LM",
+        )
+    )
+
+    assert "Speaker Similarity" in html
+    assert "descriptive cue" in html.lower()
+    assert "<dt>Cosine similarity</dt><dd>0.842</dd>" in html
+    assert "<code>my_target</code>" in html
+    assert "wespeaker_voxceleb_resnet34@LM" in html
+    # Ethical note reproduced inline, not just in tooltips.
+    assert "not speaker verification" in html.lower()
+    assert "not a judgement" in html.lower()
+
+
+def test_html_speaker_similarity_shows_reference_model_on_mismatch():
+    # An enrollment made under a different model version renders both
+    # identifiers so a user can see what happened.
+    html = _render(
+        speaker_similarity=SpeakerSimilarityResult(
+            cosine_similarity=0.5,
+            reference_name="old_target",
+            embedding_model_name="wespeaker_voxceleb_resnet34",
+            embedding_model_version="LM",
+            reference_model_name="wespeaker_voxceleb_resnet34",
+            reference_model_version="v0.9",
+        )
+    )
+
+    assert "<dt>Reference model</dt>" in html
+    assert "wespeaker_voxceleb_resnet34@v0.9" in html
+
+
+def test_html_omits_speaker_similarity_when_absent():
+    html = _render()
+
+    assert "Speaker Similarity" not in html
 
 
 def test_html_legacy_pitch_expressiveness_fallback():
