@@ -886,6 +886,30 @@ def _html_detailed(result: AnalysisResult) -> str:
             )
     parts.append("</dl>\n")
 
+    if result.sibilants is not None:
+        sibilants = result.sibilants
+        parts.append("<h3>Sibilant-Like Fricatives</h3>\n<dl>\n")
+        parts.append(
+            "<dt>Center of gravity</dt><dd>"
+            f"{sibilants.center_of_gravity_hz:.0f} Hz</dd>\n"
+        )
+        parts.append(
+            f"<dt>Spread</dt><dd>{sibilants.spread_hz:.0f} Hz</dd>\n"
+        )
+        parts.append(
+            f"<dt>Skewness</dt><dd>{sibilants.skewness:.3f}</dd>\n"
+        )
+        parts.append(
+            f"<dt>Kurtosis</dt><dd>{sibilants.kurtosis:.3f}</dd>\n"
+        )
+        parts.append(
+            "<dt>Coverage</dt><dd>"
+            f"{sibilants.segment_count} segment"
+            f"{'s' if sibilants.segment_count != 1 else ''}, "
+            f"{sibilants.total_duration_s:.3f} s ({sibilants.method})</dd>\n"
+        )
+        parts.append("</dl>\n")
+
     parts.append("</div>\n")
     return "".join(parts)
 
