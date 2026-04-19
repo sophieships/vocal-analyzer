@@ -254,3 +254,23 @@ def test_list_enrollments_respects_custom_directory(tmp_path: Path) -> None:
     listed = list_enrollments(directory=alt)
 
     assert [e.name for e in listed] == ["my_target"]
+
+
+def test_save_enrollment_cleans_up_tmp_on_os_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Force os.replace to fail after the tmp file has been written. The
+    # tmp must not survive the failed save, or later runs see stale files.
+    import vocal_analyzer.storage.enrollments as storage_module
+
+    def raise_os_error(_src: str, _dst: str) -> None:
+        raise OSError("simulated rename failure")
+
+    monkeypatch.setattr(storage_module.os, "replace", raise_os_error)
+
+    with pytest.raises(OSError, match="simulated rename failure"):
+        _save_default(tmp_path)
+
+    # No .tmp (or any other) artefact should be left behind in tmp_path.
+    leftovers = list(tmp_path.iterdir())
+    assert leftovers == [], f"unexpected files left after failed save: {leftovers}"

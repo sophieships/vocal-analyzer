@@ -177,9 +177,13 @@ def save_enrollment(
     )
     path = _enrollment_path(enrollment.name, directory=directory)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(enrollment.to_dict(), indent=2))
-    os.replace(tmp, path)
+    tmp = path.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(enrollment.to_dict(), indent=2))
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
     return path
 
 
