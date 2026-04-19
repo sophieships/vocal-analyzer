@@ -157,6 +157,9 @@ def _build_metric_evidence(
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
     voice_quality_ltas_unavailable: bool = False,
+    sibilant_method: SibilantAnalysisMethod = "energy",
+    has_sibilants: bool = False,
+    sibilant_segment_count: int | None = None,
     coherence: F0TiltCoherence | None = None,
 ) -> dict[str, MetricEvidence]:
     """Return structured per-metric confidence parallel to measurement warnings.
@@ -185,6 +188,12 @@ def _build_metric_evidence(
         ``voice_quality_ltas_unavailable`` adds an ``ltas_unavailable``
         reason without degrading confidence — LTAS is a complement,
         not a gate on the primary H1-H2 / CPPS verdict.
+      - sibilants: the energy detector is descriptive and heuristic, so
+        available values top out at 'moderate' with a
+        ``heuristic_detector`` reason. Low SNR or fewer than 3 segments
+        lowers that to 'low'. Missing values are unavailable with a
+        reason that distinguishes sample-rate gating from no detected
+        /s/-like frication.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
@@ -270,6 +279,26 @@ def _build_metric_evidence(
         reasons=tuple(merged_reasons),
     )
 
+    sibilant_reasons: list[str] = []
+    if sibilant_method == "off":
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("sibilant_analysis_disabled")
+    elif low_sample_rate:
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("sample_rate_below_16khz")
+    elif not has_sibilants:
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("no_sibilant_detected")
+    else:
+        sibilant_confidence = "moderate"
+        sibilant_reasons.append("heuristic_detector")
+        if low_snr:
+            sibilant_confidence = "low"
+            sibilant_reasons.append("low_snr")
+        if sibilant_segment_count is not None and sibilant_segment_count < 3:
+            sibilant_confidence = "low"
+            sibilant_reasons.append("sibilant_low_coverage")
+
     return {
         "pitch": pitch_evidence,
         "resonance": MetricEvidence(
@@ -278,6 +307,10 @@ def _build_metric_evidence(
         ),
         "voice_quality": voice_quality_evidence,
         "f0_tilt_coherence": coherence_evidence,
+        "sibilants": MetricEvidence(
+            confidence=sibilant_confidence,
+            reasons=sibilant_reasons,
+        ),
     }
 
 
@@ -399,6 +432,11 @@ def analyze_sound(
             and voice_quality.alpha_ratio_db is None
             and voice_quality.hammarberg_index_db is None
             and voice_quality.spectral_slope_db_per_oct is None
+        ),
+        sibilant_method=config.sibilant_method,
+        has_sibilants=sibilants is not None,
+        sibilant_segment_count=(
+            sibilants.segment_count if sibilants is not None else None
         ),
         coherence=f0_tilt_coherence,
     )
