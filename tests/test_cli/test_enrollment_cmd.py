@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -77,6 +78,48 @@ def test_enroll_reference_happy_path(
     assert data["embedding_model_name"] == "wespeaker_voxceleb_resnet34"
     assert data["embedding_model_version"] == "LM"
     assert len(data["embedding"]) == 256
+    # source_sha256 must be the actual SHA256 of the on-disk audio bytes,
+    # not a truncated or constant value — this is the provenance trail.
+    assert data["source_sha256"] == hashlib.sha256(audio.read_bytes()).hexdigest()
+
+
+def test_enroll_reference_hashes_source_in_chunks(
+    enrollment_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Guard against a buffered-read regression: write >1 MiB of
+    # deterministic-but-non-repeating bytes and confirm the stored
+    # sha256 still matches hashlib's whole-file digest.
+    audio = tmp_path / "large.wav"
+    payload = bytes((i * 17 + 3) & 0xFF for i in range(2_000_000))
+    audio.write_bytes(payload)
+
+    model = tmp_path / "m.onnx"
+    model.write_bytes(b"fake-model")
+
+    monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
+    monkeypatch.setattr(enrollment_cmd, "load_audio", lambda _p: MagicMock())
+    embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
+    monkeypatch.setattr(
+        enrollment_cmd,
+        "compute_speaker_embedding",
+        lambda _s, _m, _p: (embedding, "wespeaker_voxceleb_resnet34", "LM"),
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "enroll-reference",
+            str(audio),
+            "--name", "large",
+            "--model-path", str(model),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    data = json.loads((enrollment_dir / "large.json").read_text())
+    assert data["source_sha256"] == hashlib.sha256(payload).hexdigest()
 
 
 def test_enroll_reference_errors_when_runtime_missing(
