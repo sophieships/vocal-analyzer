@@ -23,6 +23,7 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
+    SibilantResult,
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
@@ -120,6 +121,20 @@ class _FakeAnalysisResult:
         )
         self._result.metric_evidence["f0_tilt_coherence"] = MetricEvidence(
             confidence="high", reasons=["ltas_unavailable"]
+        )
+        return self
+
+    def with_sibilants(self) -> _FakeAnalysisResult:
+        self._result.sibilants = SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        )
+        self._result.metric_evidence["sibilants"] = MetricEvidence(
+            confidence="moderate", reasons=["heuristic_detector"]
         )
         return self
 
@@ -335,6 +350,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
         captured["formant_mode"] = config.formant_mode
         captured["adaptive_pitch"] = config.adaptive_pitch
         captured["optimize_formant_ceiling"] = config.optimize_formant_ceiling
+        captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
@@ -365,6 +381,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
                 "formant_mode": "per_vowel",
                 "adaptive_pitch": "0",
                 "optimize_formant_ceiling": "1",
+                "sibilant_method": "off",
             },
         )
 
@@ -374,6 +391,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["formant_mode"] == "per_vowel"
     assert captured["adaptive_pitch"] is False
     assert captured["optimize_formant_ceiling"] is True
+    assert captured["sibilant_method"] == "off"
 
 
 def test_upload_forwards_explicit_model_to_transcription(client):
@@ -557,6 +575,16 @@ def test_upload_rejects_unknown_formant_mode(client):
     )
     assert resp.status_code == 422
     assert "formant_mode" in resp.json()["error"]
+
+
+def test_upload_rejects_unknown_sibilant_method(client):
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"sibilant_method": "allosaurus"},
+    )
+    assert resp.status_code == 422
+    assert "sibilant_method" in resp.json()["error"]
 
 
 def test_upload_rejects_unparseable_boolean_setting(client):
@@ -1705,6 +1733,47 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
     assert captured["goal_profile"] == "androgynous_reference"
 
 
+def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
+    """Re-run uses the same advanced sibilant setting as fresh uploads."""
+    _upload_with_analysis(client)
+
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path):
+        captured["sibilant_method"] = config.sibilant_method
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"sibilant_method": "off"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["sibilant_method"] == "off"
+
+
 def test_resolve_goal_profile_treats_blank_as_omitted():
     """Mirrors _resolve_whisper_model: empty string falls back to user config."""
     from vocal_analyzer.cli.config import UserConfig
@@ -1744,6 +1813,74 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
     assert {"alpha_ratio", "hammarberg_index", "spectral_slope"} <= metric_keys
 
 
+def test_upload_payload_carries_sibilant_fields(client):
+    """When the analyzer produces heuristic sibilants, the web payload
+    exposes the raw result, metric display tile, detail rows, and evidence."""
+    fake_result = _FakeAnalysisResult().with_sibilants()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    sibilants_payload = payload["analysis"]["sibilants"]
+    assert sibilants_payload == {
+        "center_of_gravity_hz": 7234.5,
+        "spread_hz": 918.2,
+        "skewness": 0.31,
+        "kurtosis": 2.84,
+        "segment_count": 4,
+        "total_duration_s": 0.32,
+        "method": "energy",
+    }
+
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert {
+        "sibilant_cog",
+        "sibilant_spread",
+        "sibilant_skewness",
+        "sibilant_kurtosis",
+    } <= metric_keys
+    cog_metric = next(m for m in payload["metrics"] if m["key"] == "sibilant_cog")
+    assert cog_metric["category"] == "secondary"
+    assert cog_metric["classification"] == ""
+    assert cog_metric["extras"]["confidence"] == "moderate"
+    assert cog_metric["extras"]["confidence_reasons"] == ["heuristic_detector"]
+    assert payload["metric_evidence"]["sibilants"] == {
+        "confidence": "moderate",
+        "reasons": ["heuristic_detector"],
+    }
+
+
+def test_upload_payload_omits_sibilant_fields_when_absent(client):
+    """Absent sibilants should not create empty dashboard placeholders."""
+    fake_result = _FakeAnalysisResult()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert "sibilants" not in payload["analysis"]
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert metric_keys.isdisjoint(
+        {
+            "sibilant_cog",
+            "sibilant_spread",
+            "sibilant_skewness",
+            "sibilant_kurtosis",
+        }
+    )
+
+
 def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(client):
     """When LTAS is missing but voice_quality is otherwise present, the
     voice_quality evidence reasons include the ltas_unavailable token
@@ -1781,4 +1918,3 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         "ltas_unavailable"
         in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
     )
-
