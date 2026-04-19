@@ -39,6 +39,16 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.timestamp  # should be set
 
 
+@pytest.mark.parametrize("method", ["energy", "off"])
+def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
+    assert AnalysisConfig(sibilant_method=method).sibilant_method == method
+
+
+def test_analysis_config_rejects_unknown_sibilant_method() -> None:
+    with pytest.raises(ValueError, match="sibilant_method must be one of"):
+        AnalysisConfig(sibilant_method="allosaurus")
+
+
 def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
     warnings = analyzer_module._build_measurement_warnings(
         pitch_median_hz=210.0,
