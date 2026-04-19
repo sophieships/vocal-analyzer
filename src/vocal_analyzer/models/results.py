@@ -63,6 +63,9 @@ VALID_F0_TILT_COHERENCE_CLASSES: tuple[F0TiltCoherenceClass, ...] = (
     "divergent",
 )
 
+SibilantMethodName: TypeAlias = Literal["energy"]
+VALID_SIBILANT_METHODS: tuple[SibilantMethodName, ...] = ("energy",)
+
 
 def _deserialize_optional_f3(value: float | None) -> float | None:
     """Normalize legacy F3 sentinels to an explicit missing value."""
@@ -908,6 +911,91 @@ class VoiceQualityResult:
 
 
 @dataclass(frozen=True)
+class SibilantResult:
+    """Heuristic sibilant-like fricative spectral moments.
+
+    Values are descriptive only. They come from an energy-based detector, not
+    phone-level forced alignment, so renderers should surface the method and
+    confidence metadata instead of treating the measurements as classified
+    targets.
+    """
+
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    segment_count: int
+    total_duration_s: float
+    method: SibilantMethodName = "energy"
+
+    def __post_init__(self) -> None:
+        positive_metrics = {
+            "center_of_gravity_hz": self.center_of_gravity_hz,
+            "spread_hz": self.spread_hz,
+            "total_duration_s": self.total_duration_s,
+        }
+        for name, value in positive_metrics.items():
+            if not isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive, got {value!r}")
+        finite_metrics = {
+            "skewness": self.skewness,
+            "kurtosis": self.kurtosis,
+        }
+        for name, value in finite_metrics.items():
+            if not isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value!r}")
+        if self.segment_count <= 0:
+            raise ValueError(
+                f"segment_count must be positive, got {self.segment_count!r}"
+            )
+        if self.method not in VALID_SIBILANT_METHODS:
+            raise ValueError(
+                "method must be one of "
+                + ", ".join(repr(m) for m in VALID_SIBILANT_METHODS)
+            )
+
+    def to_dict(self) -> dict:
+        return {
+            "center_of_gravity_hz": self.center_of_gravity_hz,
+            "spread_hz": self.spread_hz,
+            "skewness": self.skewness,
+            "kurtosis": self.kurtosis,
+            "segment_count": self.segment_count,
+            "total_duration_s": self.total_duration_s,
+            "method": self.method,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> SibilantResult | None:
+        """Rehydrate; degrade to ``None`` on malformed payloads."""
+        try:
+            segment_count = int(data.get("segment_count", 0))
+            method = data.get("method", "energy")
+            if method not in VALID_SIBILANT_METHODS:
+                logger.warning(
+                    "Ignoring unrecognised SibilantResult method %r; "
+                    "dropping record.",
+                    method,
+                )
+                return None
+            return cls(
+                center_of_gravity_hz=float(data["center_of_gravity_hz"]),
+                spread_hz=float(data["spread_hz"]),
+                skewness=float(data["skewness"]),
+                kurtosis=float(data["kurtosis"]),
+                segment_count=segment_count,
+                total_duration_s=float(data["total_duration_s"]),
+                method=method,
+            )
+        except (KeyError, TypeError, ValueError):
+            logger.warning(
+                "Ignoring malformed SibilantResult payload; dropping record.",
+                exc_info=True,
+            )
+            return None
+
+
+@dataclass(frozen=True)
 class MetricEvidence:
     """Per-metric confidence and rationale for UI surfacing.
 
@@ -1052,6 +1140,7 @@ class AnalysisResult:
     harmonicity: HarmonicityResult
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
+    sibilants: SibilantResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     # Structured per-metric confidence — parallel to
     # ``measurement_warnings``, keyed by metric name (``"pitch"``,
@@ -1116,6 +1205,8 @@ class AnalysisResult:
             result["intensity"] = self.intensity.to_dict()
         if self.voice_quality is not None:
             result["voice_quality"] = self.voice_quality.to_dict()
+        if self.sibilants is not None:
+            result["sibilants"] = self.sibilants.to_dict()
         if self.measurement_warnings:
             result["measurement_warnings"] = list(self.measurement_warnings)
         if self.metric_evidence:
@@ -1155,6 +1246,17 @@ class AnalysisResult:
         intensity = (
             IntensityResult.from_dict(intensity_payload)
             if isinstance(intensity_payload, dict)
+            else None
+        )
+        sibilants_payload = data.get("sibilants")
+        if sibilants_payload is not None and not isinstance(sibilants_payload, dict):
+            logger.warning(
+                "sibilants payload is %s, not dict; ignoring.",
+                type(sibilants_payload).__name__,
+            )
+        sibilants = (
+            SibilantResult.from_dict(sibilants_payload)
+            if isinstance(sibilants_payload, dict)
             else None
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
@@ -1233,6 +1335,7 @@ class AnalysisResult:
             harmonicity=HarmonicityResult.from_dict(data["harmonicity"]),
             intensity=intensity,
             voice_quality=voice_quality,
+            sibilants=sibilants,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,

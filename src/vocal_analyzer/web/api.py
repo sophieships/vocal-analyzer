@@ -22,7 +22,12 @@ from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
 from vocal_analyzer.cli.config import load_config
-from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisResult, analyze_sound
+from vocal_analyzer.engine.analyzer import (
+    VALID_SIBILANT_ANALYSIS_METHODS,
+    AnalysisConfig,
+    AnalysisResult,
+    analyze_sound,
+)
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -114,6 +119,7 @@ def _build_analysis_config_from_form(
     adaptive_pitch: str | None,
     optimize_formant_ceiling: str | None,
     goal_profile: str | None = None,
+    sibilant_method: str | None = None,
 ) -> AnalysisConfig:
     """Construct an AnalysisConfig from optional sidebar form overrides.
 
@@ -157,6 +163,14 @@ def _build_analysis_config_from_form(
     optimize_value = _parse_optional_bool(optimize_formant_ceiling)
     if optimize_value is not None:
         config.optimize_formant_ceiling = optimize_value
+
+    if sibilant_method is not None:
+        if sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
+            raise ValueError(
+                "sibilant_method must be one of: "
+                + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS)
+            )
+        config.sibilant_method = sibilant_method
 
     return config
 
@@ -553,6 +567,7 @@ async def upload_audio(
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
+    sibilant_method: str | None = Form(default=None),
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -573,6 +588,7 @@ async def upload_audio(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
             goal_profile=goal_profile,
+            sibilant_method=sibilant_method,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:
@@ -812,6 +828,7 @@ async def rerun_session(
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
+    sibilant_method: str | None = Form(default=None),
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
     _expire_jobs()
@@ -824,6 +841,7 @@ async def rerun_session(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
             goal_profile=goal_profile,
+            sibilant_method=sibilant_method,
         )
         whisper_model = _resolve_whisper_model(model)
     except ValueError as exc:

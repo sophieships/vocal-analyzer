@@ -38,6 +38,7 @@ def _row(
     hnr: float = 15.0,
     intensity_mean_db: float | None = 70.0,
     spectral_tilt: float | None = 2.5,
+    include_sibilants: bool = False,
     pitch_label: str = "androgynous",
     formant_dispersion_label: str = "androgynous",
     include_per_vowel: bool = False,
@@ -141,6 +142,21 @@ def _row(
                 else {}
             ),
             **({"spectral_tilt": spectral_tilt} if spectral_tilt is not None else {}),
+            **(
+                {
+                    "sibilants": {
+                        "center_of_gravity_hz": 7200.0,
+                        "spread_hz": 900.0,
+                        "skewness": 0.3,
+                        "kurtosis": 2.8,
+                        "segment_count": 4,
+                        "total_duration_s": 0.32,
+                        "method": "energy",
+                    }
+                }
+                if include_sibilants
+                else {}
+            ),
             "timestamp": timestamp,
         },
         "classifications": classifications,
@@ -689,6 +705,25 @@ def test_normalized_payload_strips_per_vowel_evidence() -> None:
     assert "evidence" not in normalized["result"]["formants"]["per_vowel"]
 
 
+def test_normalized_payload_keeps_sibilants_aggregate_only() -> None:
+    """Sibilant benchmark rows should contain aggregate metrics only."""
+    row = _row("entry-1", include_sibilants=True)
+
+    normalized = compare._normalized_result_payload(row)
+
+    assert normalized["result"]["sibilants"] == {
+        "center_of_gravity_hz": 7200.0,
+        "spread_hz": 900.0,
+        "skewness": 0.3,
+        "kurtosis": 2.8,
+        "segment_count": 4,
+        "total_duration_s": 0.32,
+        "method": "energy",
+    }
+    assert "segments" not in normalized["result"]["sibilants"]
+    assert "frames" not in normalized["result"]["sibilants"]
+
+
 def test_exact_rows_match_despite_different_evidence_payloads() -> None:
     """Evidence records should not affect exact-stability compare."""
     first = _row("entry-1", include_per_vowel=True)
@@ -752,6 +787,25 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     assert {warning["metric"] for warning in result["warnings"]} == {
         "formant_dispersion",
     }
+
+
+def test_compare_to_baseline_allows_legacy_rows_missing_sibilants(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    baseline_row = _row("entry-1", tags=("baseline",))
+    current_row = _row("entry-1", tags=("baseline",), include_sibilants=True)
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+    assert result["passed"] is True
+    assert result["summary"] == {"failure_count": 0, "warning_count": 0}
 
 
 def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(

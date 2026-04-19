@@ -27,6 +27,33 @@ def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
     assert captured_config["preprocess"] is True
 
 
+def test_analyze_command_passes_sibilant_method_flag(monkeypatch) -> None:
+    captured_config = {}
+
+    def capture_config(_path: Path, config=None):
+        captured_config["sibilant_method"] = config.sibilant_method
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", capture_config)
+
+    runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "off"])
+    assert captured_config["sibilant_method"] == "off"
+
+    runner.invoke(app, ["analyze", "test.wav"])
+    assert captured_config["sibilant_method"] == "energy"
+
+
+def test_analyze_command_rejects_unknown_sibilant_method(monkeypatch) -> None:
+    def should_not_be_called(_path: Path, config=None):
+        raise AssertionError("analyze_file should not run when validation fails")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_be_called)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "bogus"])
+    assert result.exit_code != 0
+    assert "bogus" in result.output
+
+
 def test_analyze_command_handles_unusable_audio_cleanly(monkeypatch) -> None:
     def raise_unusable(_path: Path, config=None):
         raise UnusableAudioError("Recording contains no voiced audio and cannot be analyzed.")

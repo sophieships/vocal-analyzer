@@ -154,6 +154,23 @@ _TOOLTIPS: dict[str, str] = {
         "across 100 Hz-5 kHz. More-negative values indicate steeper "
         "roll-off at higher frequencies."
     ),
+    "sibilant_cog": (
+        "Heuristic center of gravity for /s/-like high-frequency frication. "
+        "Higher values indicate more high-frequency concentration, but this "
+        "is not phone-level segmentation and is sensitive to recording chain."
+    ),
+    "sibilant_spread": (
+        "Spectral spread around the heuristic sibilant center of gravity. "
+        "Higher values indicate a broader frication spectrum."
+    ),
+    "sibilant_skewness": (
+        "Spectral skewness of heuristic sibilant-like frication. Describes "
+        "asymmetry of the detected frication spectrum."
+    ),
+    "sibilant_kurtosis": (
+        "Spectral kurtosis of heuristic sibilant-like frication. Describes "
+        "how peaked or flat the detected frication spectrum is."
+    ),
     "voice_quality": (
         "Spectral-tilt-based voice-quality cue. Higher values often "
         "correspond to a breathier source. Shown as a descriptive cue, "
@@ -530,6 +547,60 @@ def build_metric_displays(
                 unit="dB/oct",
                 formatted_value=f"{slope:.1f} dB/oct",
                 tooltip=_TOOLTIPS["spectral_slope"],
+            )
+        )
+
+    if result.sibilants is not None:
+        sibilants = result.sibilants
+        extras: dict[str, object] = {
+            "method": sibilants.method,
+            "segment_count": sibilants.segment_count,
+            "total_duration_s": sibilants.total_duration_s,
+        }
+        extras.update(_evidence_extras(result.metric_evidence.get("sibilants")))
+        displays.append(
+            MetricDisplay(
+                key="sibilant_cog",
+                label="Sibilant-Like Fricative CoG",
+                category=MetricCategory.SECONDARY,
+                value=sibilants.center_of_gravity_hz,
+                unit="Hz",
+                formatted_value=f"{sibilants.center_of_gravity_hz:.0f} Hz",
+                tooltip=_TOOLTIPS["sibilant_cog"],
+                extras=extras,
+            )
+        )
+        displays.append(
+            MetricDisplay(
+                key="sibilant_spread",
+                label="Sibilant spectral spread",
+                category=MetricCategory.DETAIL,
+                value=sibilants.spread_hz,
+                unit="Hz",
+                formatted_value=f"{sibilants.spread_hz:.0f} Hz",
+                tooltip=_TOOLTIPS["sibilant_spread"],
+            )
+        )
+        displays.append(
+            MetricDisplay(
+                key="sibilant_skewness",
+                label="Sibilant spectral skewness",
+                category=MetricCategory.DETAIL,
+                value=sibilants.skewness,
+                unit="",
+                formatted_value=f"{sibilants.skewness:.3f}",
+                tooltip=_TOOLTIPS["sibilant_skewness"],
+            )
+        )
+        displays.append(
+            MetricDisplay(
+                key="sibilant_kurtosis",
+                label="Sibilant spectral kurtosis",
+                category=MetricCategory.DETAIL,
+                value=sibilants.kurtosis,
+                unit="",
+                formatted_value=f"{sibilants.kurtosis:.3f}",
+                tooltip=_TOOLTIPS["sibilant_kurtosis"],
             )
         )
 

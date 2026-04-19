@@ -17,6 +17,7 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     IntensityResult,
     PitchResult,
+    SibilantResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -37,6 +38,16 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.voiced_times is not None
     assert len(result.voiced_times) > 0
     assert result.timestamp  # should be set
+
+
+@pytest.mark.parametrize("method", ["energy", "off"])
+def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
+    assert AnalysisConfig(sibilant_method=method).sibilant_method == method
+
+
+def test_analysis_config_rejects_unknown_sibilant_method() -> None:
+    with pytest.raises(ValueError, match="sibilant_method must be one of"):
+        AnalysisConfig(sibilant_method="allosaurus")
 
 
 def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
@@ -136,6 +147,9 @@ def _evidence(
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
     voice_quality_ltas_unavailable: bool = False,
+    sibilant_method: str = "energy",
+    has_sibilants: bool = False,
+    sibilant_segment_count: int | None = None,
     coherence: object | None = None,
 ):
     from vocal_analyzer.models.results import F0TiltCoherence
@@ -151,6 +165,9 @@ def _evidence(
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
         voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
+        sibilant_method=sibilant_method,
+        has_sibilants=has_sibilants,
+        sibilant_segment_count=sibilant_segment_count,
         coherence=coherence,
     )
 
@@ -217,6 +234,109 @@ def test_build_metric_evidence_missing_voice_quality_is_unavailable() -> None:
     evidence = _evidence(has_voice_quality=False)
     assert evidence["voice_quality"].confidence == "unavailable"
     assert evidence["voice_quality"].reasons == ("voice_quality_extraction_failed",)
+
+
+def test_analyze_sound_wires_default_sibilant_extraction(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = {}
+    expected = SibilantResult(
+        center_of_gravity_hz=7200.0,
+        spread_hz=900.0,
+        skewness=0.1,
+        kurtosis=2.5,
+        segment_count=2,
+        total_duration_s=0.2,
+    )
+
+    def fake_extract(sound, voiced_info):
+        captured["sample_rate"] = sound.sampling_frequency
+        captured["voiced_count"] = len(voiced_info.voiced_times)
+        return expected
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", fake_extract)
+
+    result = analyze_sound(sine_200hz)
+
+    assert result.sibilants == expected
+    assert captured["voiced_count"] > 0
+
+
+def test_analyze_sound_skips_sibilants_when_method_off(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("sibilant extraction should be disabled")
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
+
+    result = analyze_sound(sine_200hz, config=AnalysisConfig(sibilant_method="off"))
+
+    assert result.sibilants is None
+
+
+def test_analyze_sound_skips_sibilants_below_sample_rate_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sample_rate = 12_000
+    t = np.arange(sample_rate * 2) / sample_rate
+    sound = parselmouth.Sound(
+        0.2 * np.sin(2 * np.pi * 200 * t),
+        sampling_frequency=sample_rate,
+    )
+
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("low sample rate should skip sibilant extraction")
+
+    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
+
+    result = analyze_sound(sound, config=AnalysisConfig(preprocess=False))
+
+    assert result.sibilants is None
+
+
+def test_build_metric_evidence_sibilants_unavailable_below_sample_rate() -> None:
+    evidence = _evidence(sample_rate_hz=12_000, has_sibilants=False)
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("sample_rate_below_16khz",)
+
+
+def test_build_metric_evidence_sibilants_unavailable_when_not_detected() -> None:
+    evidence = _evidence(has_sibilants=False)
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_detected",)
+
+
+def test_build_metric_evidence_sibilants_low_confidence_when_low_snr() -> None:
+    evidence = _evidence(
+        estimated_snr_db=20.0,
+        has_sibilants=True,
+        sibilant_segment_count=4,
+    )
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == ("heuristic_detector", "low_snr")
+
+
+def test_build_metric_evidence_sibilants_low_confidence_when_low_coverage() -> None:
+    evidence = _evidence(has_sibilants=True, sibilant_segment_count=2)
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == (
+        "heuristic_detector",
+        "sibilant_low_coverage",
+    )
+
+
+def test_build_metric_evidence_sibilants_moderate_for_normal_heuristic() -> None:
+    evidence = _evidence(has_sibilants=True, sibilant_segment_count=3)
+
+    assert evidence["sibilants"].confidence == "moderate"
+    assert evidence["sibilants"].reasons == ("heuristic_detector",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:

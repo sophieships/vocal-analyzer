@@ -1,0 +1,301 @@
+"""Heuristic sibilant-like fricative detection and spectral moments.
+
+This module deliberately avoids phone-recognition dependencies. The detector is
+an energy/ZCR heuristic for /s/-like high-frequency frication; it is useful as a
+descriptive cue, not as phone-level forced alignment.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from typing import Final
+
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.voicing import is_near_voiced_time
+from vocal_analyzer.models.results import SibilantResult
+
+MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
+FRAME_DURATION_S: Final[float] = 0.025
+HOP_DURATION_S: Final[float] = 0.010
+HIGH_BAND_LOW_HZ: Final[float] = 4_000.0
+HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
+MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
+MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
+MIN_HIGH_BAND_RATIO: Final[float] = 0.5
+MIN_RELATIVE_HIGH_BAND_DB: Final[float] = -50.0
+MIN_ZERO_CROSSING_RATE: Final[float] = 3_000.0
+MIN_SEGMENT_DURATION_S: Final[float] = 0.040
+MAX_SEGMENT_GAP_S: Final[float] = 0.010
+MIN_SIBILANT_COG_HZ: Final[float] = 4_500.0
+
+
+@dataclass(frozen=True)
+class _CandidateFrame:
+    start_time: float
+    end_time: float
+    center_time: float
+    center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
+    high_band_ratio: float
+    high_band_db_relative: float
+    zero_crossing_rate: float
+
+
+@dataclass(frozen=True)
+class _SibilantSegment:
+    start_time: float
+    end_time: float
+    frames: tuple[_CandidateFrame, ...]
+
+    @property
+    def duration(self) -> float:
+        return self.end_time - self.start_time
+
+
+def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
+    values = np.asarray(sound.values, dtype=float)
+    samples = values if values.ndim == 1 else np.mean(values, axis=0)
+    return samples[np.isfinite(samples)]
+
+
+def _zero_crossing_rate(frame: np.ndarray, sample_rate_hz: float) -> float:
+    if len(frame) < 2:
+        return 0.0
+    signs = np.signbit(frame)
+    crossings = int(np.count_nonzero(signs[1:] != signs[:-1]))
+    return crossings / (len(frame) / sample_rate_hz)
+
+
+def _frame_frequency_view(
+    frame: np.ndarray,
+    sample_rate_hz: float,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    windowed = frame * np.hamming(len(frame))
+    power = np.square(np.abs(np.fft.rfft(windowed)))
+    freqs = np.fft.rfftfreq(len(frame), d=1.0 / sample_rate_hz)
+    if not np.any(power > 0) or not np.all(np.isfinite(power)):
+        return None
+    return freqs, power
+
+
+def _band_power(freqs: np.ndarray, power: np.ndarray, low_hz: float, high_hz: float) -> float:
+    mask = (freqs >= low_hz) & (freqs <= high_hz)
+    if not np.any(mask):
+        return 0.0
+    return float(np.sum(power[mask]))
+
+
+def _spectral_center_of_gravity(
+    freqs: np.ndarray,
+    power: np.ndarray,
+    low_hz: float,
+    high_hz: float,
+) -> tuple[float, float, float, float] | None:
+    mask = (freqs >= low_hz) & (freqs <= high_hz)
+    if not np.any(mask):
+        return None
+    band_power = power[mask]
+    total = float(np.sum(band_power))
+    if total <= 0 or not isfinite(total):
+        return None
+    band_freqs = freqs[mask]
+    cog = float(np.sum(band_freqs * band_power) / total)
+    if not isfinite(cog):
+        return None
+    centered = band_freqs - cog
+    variance = float(np.sum(np.square(centered) * band_power) / total)
+    if variance <= 0 or not isfinite(variance):
+        return None
+    spread = float(np.sqrt(variance))
+    skewness = float(np.sum(np.power(centered / spread, 3) * band_power) / total)
+    kurtosis = float(np.sum(np.power(centered / spread, 4) * band_power) / total)
+    if not all(isfinite(v) for v in (spread, skewness, kurtosis)):
+        return None
+    return cog, spread, skewness, kurtosis
+
+
+def _detect_candidate_frames(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+) -> list[_CandidateFrame]:
+    sample_rate_hz = float(sound.sampling_frequency)
+    if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+        return []
+
+    samples = _mono_samples(sound)
+    if len(samples) == 0:
+        return []
+
+    frame_size = max(1, round(FRAME_DURATION_S * sample_rate_hz))
+    hop_size = max(1, round(HOP_DURATION_S * sample_rate_hz))
+    if len(samples) < frame_size:
+        return []
+
+    nyquist_hz = sample_rate_hz / 2.0
+    high_band_high_hz = min(HIGH_BAND_HIGH_HZ, nyquist_hz)
+    moment_band_high_hz = min(MOMENT_BAND_HIGH_HZ, nyquist_hz)
+    if high_band_high_hz <= HIGH_BAND_LOW_HZ or moment_band_high_hz <= MOMENT_BAND_LOW_HZ:
+        return []
+
+    frame_views: list[tuple[int, np.ndarray, np.ndarray, np.ndarray, float, float]] = []
+    high_band_powers: list[float] = []
+    for start in range(0, len(samples) - frame_size + 1, hop_size):
+        frame = samples[start:start + frame_size]
+        view = _frame_frequency_view(frame, sample_rate_hz)
+        if view is None:
+            continue
+        freqs, power = view
+        high_power = _band_power(freqs, power, HIGH_BAND_LOW_HZ, high_band_high_hz)
+        if high_power <= 0:
+            continue
+        total_power = _band_power(freqs, power, 0.0, nyquist_hz)
+        if total_power <= 0:
+            continue
+        frame_views.append((start, frame, freqs, power, high_power, total_power))
+        high_band_powers.append(high_power)
+
+    if not high_band_powers:
+        return []
+    peak_high_power = max(high_band_powers)
+    if peak_high_power <= 0:
+        return []
+
+    candidates: list[_CandidateFrame] = []
+    for start, frame, freqs, power, high_power, total_power in frame_views:
+        center_time = (start + frame_size / 2.0) / sample_rate_hz
+        if is_near_voiced_time(center_time, voiced_info.voiced_times, tolerance_s=0.015):
+            continue
+        high_ratio = high_power / total_power
+        high_db_relative = 10.0 * np.log10(high_power / peak_high_power)
+        zcr = _zero_crossing_rate(frame, sample_rate_hz)
+        moments = _spectral_center_of_gravity(
+            freqs,
+            power,
+            MOMENT_BAND_LOW_HZ,
+            moment_band_high_hz,
+        )
+        if moments is None:
+            continue
+        cog, spread, skewness, kurtosis = moments
+        if high_ratio < MIN_HIGH_BAND_RATIO:
+            continue
+        if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
+            continue
+        if zcr < MIN_ZERO_CROSSING_RATE:
+            continue
+        candidates.append(
+            _CandidateFrame(
+                start_time=start / sample_rate_hz,
+                end_time=(start + frame_size) / sample_rate_hz,
+                center_time=center_time,
+                center_of_gravity_hz=cog,
+                spread_hz=spread,
+                skewness=skewness,
+                kurtosis=kurtosis,
+                high_band_ratio=high_ratio,
+                high_band_db_relative=float(high_db_relative),
+                zero_crossing_rate=zcr,
+            )
+        )
+
+    return candidates
+
+
+def _merge_candidate_frames(
+    frames: list[_CandidateFrame],
+) -> list[tuple[_CandidateFrame, ...]]:
+    if not frames:
+        return []
+
+    ordered = sorted(frames, key=lambda frame: frame.start_time)
+    groups: list[list[_CandidateFrame]] = [[ordered[0]]]
+    for frame in ordered[1:]:
+        previous = groups[-1][-1]
+        if frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S + 1e-9:
+            groups[-1].append(frame)
+        else:
+            groups.append([frame])
+    return [tuple(group) for group in groups]
+
+
+def _form_sibilant_segments(
+    frames: list[_CandidateFrame],
+) -> list[_SibilantSegment]:
+    segments: list[_SibilantSegment] = []
+    for group in _merge_candidate_frames(frames):
+        start_time = group[0].start_time
+        end_time = group[-1].end_time
+        duration = end_time - start_time
+        if duration < MIN_SEGMENT_DURATION_S:
+            continue
+
+        median_cog = float(np.median([frame.center_of_gravity_hz for frame in group]))
+        if median_cog < MIN_SIBILANT_COG_HZ:
+            continue
+
+        segments.append(
+            _SibilantSegment(
+                start_time=start_time,
+                end_time=end_time,
+                frames=group,
+            )
+        )
+    return segments
+
+
+def _segment_median(segment: _SibilantSegment, attr: str) -> float:
+    return float(np.median([getattr(frame, attr) for frame in segment.frames]))
+
+
+def extract_sibilant_moments(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+) -> SibilantResult | None:
+    """Return aggregate heuristic sibilant-like fricative moments."""
+    segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
+    if not segments:
+        return None
+
+    center_of_gravity_hz = float(
+        np.median([
+            _segment_median(segment, "center_of_gravity_hz")
+            for segment in segments
+        ])
+    )
+    spread_hz = float(
+        np.median([_segment_median(segment, "spread_hz") for segment in segments])
+    )
+    skewness = float(
+        np.median([_segment_median(segment, "skewness") for segment in segments])
+    )
+    kurtosis = float(
+        np.median([_segment_median(segment, "kurtosis") for segment in segments])
+    )
+    total_duration_s = float(sum(segment.duration for segment in segments))
+    if not all(
+        isfinite(v)
+        for v in (
+            center_of_gravity_hz,
+            spread_hz,
+            skewness,
+            kurtosis,
+            total_duration_s,
+        )
+    ):
+        return None
+
+    return SibilantResult(
+        center_of_gravity_hz=round(center_of_gravity_hz, 1),
+        spread_hz=round(spread_hz, 1),
+        skewness=round(skewness, 3),
+        kurtosis=round(kurtosis, 3),
+        segment_count=len(segments),
+        total_duration_s=round(total_duration_s, 3),
+        method="energy",
+    )

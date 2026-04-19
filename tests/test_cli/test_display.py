@@ -19,6 +19,7 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
+    SibilantResult,
     VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
@@ -40,6 +41,7 @@ def _make_result(
     std_dev_semitones: float | None = 3.2,
     label: str | None = None,
     include_vowel_summary: bool = False,
+    sibilants: SibilantResult | None = None,
 ) -> AnalysisResult:
     return AnalysisResult(
         audio_info=AudioInfo(
@@ -101,6 +103,7 @@ def _make_result(
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
+        sibilants=sibilants,
         voice_quality=(
             voice_quality
             if voice_quality is not None
@@ -204,6 +207,32 @@ def test_render_markdown_detailed_results():
     assert "### Voice Quality" in md
     assert "**H1*-A3*:** 2.7 dB" in md
     assert "**HNR:** 22.0 dB" in md
+
+
+def test_render_markdown_shows_sibilant_section_when_present():
+    md = _render(
+        sibilants=SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        )
+    )
+
+    assert "### Sibilant-Like Fricatives" in md
+    assert "**CoG:** 7234 Hz" in md
+    assert "**Spread:** 918 Hz" in md
+    assert "**Skewness:** 0.310" in md
+    assert "**Kurtosis:** 2.840" in md
+    assert "**Coverage:** 4 segments, 0.320 s (energy)" in md
+
+
+def test_render_markdown_omits_sibilant_section_when_absent():
+    md = _render()
+
+    assert "### Sibilant-Like Fricatives" not in md
 
 
 def test_render_markdown_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
@@ -380,6 +409,44 @@ def test_render_analysis_shows_ltas_line_when_measures_populated():
     assert "alpha -12.4 dB" in output
     assert "Hammarberg 18.7 dB" in output
     assert "slope -7.3 dB/oct" in output
+
+
+def test_render_analysis_shows_sibilant_line_when_present():
+    result = _make_result(
+        sibilants=SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        )
+    )
+    result.metric_evidence["sibilants"] = MetricEvidence(
+        confidence="moderate", reasons=["heuristic_detector"]
+    )
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary)
+
+    output = capture.get()
+    assert "Sibilant-Like Fricatives" in output
+    assert "CoG 7234 Hz" in output
+    assert "spread 918 Hz" in output
+    assert "4 segment" in output
+    assert "(energy)" in output
+    assert "moderate confidence" in output
+
+
+def test_render_analysis_omits_sibilant_line_when_absent():
+    result = _make_result()
+    summary = generate_summary(result)
+
+    with console.capture() as capture:
+        render_analysis(result, summary)
+
+    assert "Sibilant-Like Fricatives" not in capture.get()
 
 
 def test_render_analysis_omits_ltas_line_when_no_measures_populated():

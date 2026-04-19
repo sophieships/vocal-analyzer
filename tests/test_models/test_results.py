@@ -21,6 +21,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     PreferredMetricName,
+    SibilantResult,
     VoiceQualityResult,
     VowelClassName,
     VowelClassSummary,
@@ -123,6 +124,147 @@ def test_metric_evidence_coerces_list_reasons_to_tuple():
     assert isinstance(evidence.reasons, tuple)
     source_list.append("ignored")
     assert evidence.reasons == ("low_snr",)
+
+
+def test_sibilant_result_round_trip() -> None:
+    original = SibilantResult(
+        center_of_gravity_hz=7234.5,
+        spread_hz=918.2,
+        skewness=0.31,
+        kurtosis=2.84,
+        segment_count=4,
+        total_duration_s=0.32,
+    )
+
+    data = original.to_dict()
+    assert data == {
+        "center_of_gravity_hz": 7234.5,
+        "spread_hz": 918.2,
+        "skewness": 0.31,
+        "kurtosis": 2.84,
+        "segment_count": 4,
+        "total_duration_s": 0.32,
+        "method": "energy",
+    }
+    assert SibilantResult.from_dict(data) == original
+
+
+@pytest.mark.parametrize(
+    ("field_name", "bad_value"),
+    [
+        ("center_of_gravity_hz", float("nan")),
+        ("center_of_gravity_hz", 0.0),
+        ("spread_hz", float("inf")),
+        ("spread_hz", -1.0),
+        ("skewness", float("nan")),
+        ("kurtosis", float("-inf")),
+        ("total_duration_s", 0.0),
+        ("total_duration_s", -0.1),
+    ],
+)
+def test_sibilant_result_rejects_invalid_metrics(
+    field_name: str, bad_value: float
+) -> None:
+    kwargs = {
+        "center_of_gravity_hz": 7200.0,
+        "spread_hz": 900.0,
+        "skewness": 0.1,
+        "kurtosis": 2.5,
+        "segment_count": 2,
+        "total_duration_s": 0.2,
+    }
+    kwargs[field_name] = bad_value
+
+    with pytest.raises(ValueError):
+        SibilantResult(**kwargs)
+
+
+@pytest.mark.parametrize("segment_count", [0, -1])
+def test_sibilant_result_rejects_non_positive_segment_count(
+    segment_count: int,
+) -> None:
+    with pytest.raises(ValueError, match="segment_count must be positive"):
+        SibilantResult(
+            center_of_gravity_hz=7200.0,
+            spread_hz=900.0,
+            skewness=0.1,
+            kurtosis=2.5,
+            segment_count=segment_count,
+            total_duration_s=0.2,
+        )
+
+
+def test_sibilant_result_rejects_unknown_method() -> None:
+    with pytest.raises(ValueError, match="method must be one of"):
+        SibilantResult(
+            center_of_gravity_hz=7200.0,
+            spread_hz=900.0,
+            skewness=0.1,
+            kurtosis=2.5,
+            segment_count=2,
+            total_duration_s=0.2,
+            method="neural",  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"center_of_gravity_hz": "bad"},
+        {
+            "center_of_gravity_hz": 7200.0,
+            "spread_hz": 900.0,
+            "skewness": 0.1,
+            "kurtosis": 2.5,
+            "segment_count": 2,
+            "total_duration_s": 0.2,
+            "method": "neural",
+        },
+    ],
+)
+def test_sibilant_result_from_dict_malformed_payload_degrades(
+    payload: dict,
+) -> None:
+    assert SibilantResult.from_dict(payload) is None
+
+
+def test_analysis_result_round_trip_with_sibilants() -> None:
+    result = _make_result()
+    result.sibilants = SibilantResult(
+        center_of_gravity_hz=7234.5,
+        spread_hz=918.2,
+        skewness=0.31,
+        kurtosis=2.84,
+        segment_count=4,
+        total_duration_s=0.32,
+    )
+
+    data = result.to_dict()
+    assert data["sibilants"]["center_of_gravity_hz"] == 7234.5
+
+    restored = AnalysisResult.from_dict(data)
+    assert restored.sibilants == result.sibilants
+
+
+def test_analysis_result_from_dict_backward_compat_without_sibilants() -> None:
+    data = _make_result().to_dict()
+    data.pop("sibilants", None)
+
+    assert AnalysisResult.from_dict(data).sibilants is None
+
+
+def test_analysis_result_from_dict_malformed_sibilants_degrades(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = _make_result().to_dict()
+    data["sibilants"] = {"center_of_gravity_hz": "bad"}
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
+        result = AnalysisResult.from_dict(data)
+
+    assert result.sibilants is None
+    assert "Ignoring malformed SibilantResult payload" in caplog.text
 
 
 def test_analysis_result_metric_evidence_round_trip():

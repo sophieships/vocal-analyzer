@@ -15,6 +15,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Resonance proxy** - whole-recording formants plus formant dispersion and estimated VTL, shown as a size/resonance cue rather than a direct anatomical measurement
 - **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
 - **F0 / spectral-tilt coherence** - descriptive cue (Buckley, Abur & Stepp 2023) indicating whether your pitch and spectral-tilt values sit at similar percentile positions within the active reference bands
+- **Sibilant-like fricative analysis** - optional energy-heuristic /s/-like center-of-gravity and spectral moments for descriptive articulation tracking
 - **Reference-band overlays** - visual bars showing where your acoustic cues fall relative to configurable reference bands
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
@@ -48,6 +49,7 @@ Options:
 - `--no-save` - Don't save to history
 - `--format, -f` - Output format: `rich` (default) or `json`
 - `--goal-profile` - Voice goal profile to overlay (see below)
+- `--sibilant-method` - Sibilant analysis method: `energy` (default) or `off`
 
 ### Goal profiles
 
@@ -102,6 +104,7 @@ The tool uses [parselmouth](https://github.com/YannickJadoul/Parselmouth) (a Pyt
 - **Pitch (F0)** - The fundamental frequency of your voice. It remains one of the strongest single acoustic cues, but it is not sufficient on its own; the current reference bands use `90-155 / 155-165 / 165-255 Hz`.
 - **Resonance proxy** - Whole-recording formant dispersion and estimated vocal tract length are shown as a size/resonance proxy for trend tracking. Raw F1/F2/F3 remain descriptive context. Formant dispersion has less direct perceptual validation than speaking F0 — treat it as a tracking cue, not a clinical cutoff.
 - **Voice quality** - Structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, or raw H1-H2 fallback) are shown as context only; HNR remains a descriptive measure of clarity/noise. CPPS adds a periodicity / clarity cue, and three LTAS-derived scalars — alpha ratio, Hammarberg index, spectral slope — describe overall spectral balance from one whole-recording long-term average spectrum.
+- **Sibilant-like fricatives** - The default `energy` detector uses 25 ms / 10 ms-hop Hamming frames, high-band energy, zero-crossing rate, and unvoiced gating to find /s/-like frication, then reports center of gravity, spread, skewness, and kurtosis. These values are descriptive articulation cues only; v1 is not phone-level forced alignment and does not classify pronunciation.
 
 Pitch and formant-dispersion cues are overlaid on reference bands derived from published acoustic phonetics research and displayed as visual spectrum bars in the terminal. The bands are reference overlays, not a judgement of the person. Descriptive metrics remain visible in summaries, history, comparisons, and reports without labels.
 
@@ -121,6 +124,7 @@ Pitch and formant-dispersion cues are overlaid on reference bands derived from p
 - **Source-filter coupling at high F0.** When F0 exceeds ~200 Hz, Burg LPC formant estimation becomes less reliable because harmonics are too widely spaced to define formant peaks accurately (Titze 2008). This is the pitch range most relevant to the tool's users, so formant/dispersion/VTL estimates should be interpreted with wider confidence margins at higher pitches.
 - **Voice quality above 175 Hz needs extra caution.** When median F0 rises above ~175 Hz, raw H1-H2 becomes a weaker proxy for the breathiness-style contrasts people often care about. The tool keeps raw values for compatibility, but it no longer promotes raw-only H1-H2 as the preferred human-facing voice-quality metric in that range.
 - **Recording conditions affect measurements.** Background noise and telephone-quality sample rates can bias resonance and voice-quality measures. For the most reliable results, record in a quiet environment with minimal reverb and a sample rate of at least 16 kHz.
+- **Sibilant analysis is heuristic.** It is most useful on clean recordings with audible /s/-like frication and at least 16 kHz sample rate. Microphone frequency response, compression, background hiss, and off-axis speech can move high-frequency spectral moments; use the values for within-user trend tracking rather than as a perceptual verdict.
 - **Formant ceiling uses corridor optimization when voiced frames are available.** Whole-recording analysis evaluates a fixed corridor of candidate ceilings and picks the ceiling whose combined F1/F2/F3 tracks have the lowest roughness cost. Helper flows that do not have voiced-frame context still fall back to the legacy 5000 / 5250 / 5500 Hz pitch-guided heuristic.
 - **No single metric guarantees perception.** WPATH Standards of Care (Version 8) recommend individualized voice goals. Acoustic metrics are useful tracking tools but do not fully determine how a voice is perceived.
 

@@ -14,6 +14,7 @@ from vocal_analyzer.models.results import (
     PerVowelEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
+    SibilantResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -44,6 +45,7 @@ def _make_result(
     sample_rate: int = 44100,
     duration_seconds: float = 5.0,
     metric_evidence: dict[str, MetricEvidence] | None = None,
+    sibilants: SibilantResult | None = None,
 ) -> AnalysisResult:
     # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
     # and vtl_cm are always both set or both None.
@@ -102,6 +104,7 @@ def _make_result(
         formants=FormantResult(whole_recording=whole, per_vowel=per_vowel),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
         voice_quality=voice_quality,
+        sibilants=sibilants,
         measurement_warnings=measurement_warnings or [],
         metric_evidence=metric_evidence or {},
     )
@@ -447,6 +450,68 @@ def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
     alpha = next(m for m in build_metric_displays(result) if m.key == "alpha_ratio")
     assert "confidence" not in alpha.extras
     assert "confidence_reasons" not in alpha.extras
+
+
+# ── Sibilant tiles ─────────────────────────────────────────────────────
+
+
+def test_sibilant_cog_appears_as_secondary_when_present() -> None:
+    result = _make_result(
+        sibilants=SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        ),
+        metric_evidence={
+            "sibilants": MetricEvidence(
+                confidence="moderate", reasons=["heuristic_detector"]
+            )
+        },
+    )
+
+    cog = next(m for m in build_metric_displays(result) if m.key == "sibilant_cog")
+
+    assert cog.category is MetricCategory.SECONDARY
+    assert cog.label == "Sibilant-Like Fricative CoG"
+    assert cog.value == pytest.approx(7234.5)
+    assert cog.formatted_value == "7234 Hz"
+    assert cog.classification == ""
+    assert cog.extras["method"] == "energy"
+    assert cog.extras["segment_count"] == 4
+    assert cog.extras["confidence"] == "moderate"
+    assert cog.extras["confidence_reasons"] == ["heuristic_detector"]
+
+
+def test_sibilant_moments_appear_as_detail_rows() -> None:
+    result = _make_result(
+        sibilants=SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+        )
+    )
+
+    details = metrics_by_category(build_metric_displays(result), MetricCategory.DETAIL)
+    detail_map = {metric.key: metric for metric in details}
+
+    assert detail_map["sibilant_spread"].formatted_value == "918 Hz"
+    assert detail_map["sibilant_skewness"].formatted_value == "0.310"
+    assert detail_map["sibilant_kurtosis"].formatted_value == "2.840"
+
+
+def test_sibilant_displays_omitted_when_absent() -> None:
+    keys = {metric.key for metric in build_metric_displays(_make_result())}
+
+    assert "sibilant_cog" not in keys
+    assert "sibilant_spread" not in keys
+    assert "sibilant_skewness" not in keys
+    assert "sibilant_kurtosis" not in keys
 
 
 def test_detail_metrics_include_raw_formants():

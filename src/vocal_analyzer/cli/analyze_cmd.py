@@ -11,7 +11,11 @@ import typer
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.cli.html_report import render_html
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    SibilantAnalysisMethod,
+    analyze_file,
+)
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.formants import FormantAnalysisMode
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
@@ -93,6 +97,13 @@ def analyze(
             ),
         ),
     ] = None,
+    sibilant_method: Annotated[
+        SibilantAnalysisMethod,
+        typer.Option(
+            "--sibilant-method",
+            help="Sibilant analysis method: energy or off.",
+        ),
+    ] = "energy",
 ) -> None:
     """Analyze a voice recording and show where you fall on the gender perception spectrum."""
     if output is not None and output_format not in ("md", "html"):
@@ -114,6 +125,7 @@ def analyze(
             formant_mode=formant_mode,
             preprocess=not no_preprocess,
             goal_profile=resolved_profile,
+            sibilant_method=sibilant_method,
         )
         result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
