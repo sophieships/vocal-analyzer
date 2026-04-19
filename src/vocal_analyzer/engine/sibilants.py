@@ -16,6 +16,7 @@ import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.voicing import is_near_voiced_time
+from vocal_analyzer.models.results import SibilantResult
 
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
 FRAME_DURATION_S: Final[float] = 0.025
@@ -40,6 +41,9 @@ class _CandidateFrame:
     end_time: float
     center_time: float
     center_of_gravity_hz: float
+    spread_hz: float
+    skewness: float
+    kurtosis: float
     high_band_ratio: float
     high_band_db_relative: float
     zero_crossing_rate: float
@@ -96,7 +100,7 @@ def _spectral_center_of_gravity(
     power: np.ndarray,
     low_hz: float,
     high_hz: float,
-) -> float | None:
+) -> tuple[float, float, float, float] | None:
     mask = (freqs >= low_hz) & (freqs <= high_hz)
     if not np.any(mask):
         return None
@@ -104,8 +108,20 @@ def _spectral_center_of_gravity(
     total = float(np.sum(band_power))
     if total <= 0 or not isfinite(total):
         return None
-    cog = float(np.sum(freqs[mask] * band_power) / total)
-    return cog if isfinite(cog) else None
+    band_freqs = freqs[mask]
+    cog = float(np.sum(band_freqs * band_power) / total)
+    if not isfinite(cog):
+        return None
+    centered = band_freqs - cog
+    variance = float(np.sum(np.square(centered) * band_power) / total)
+    if variance <= 0 or not isfinite(variance):
+        return None
+    spread = float(np.sqrt(variance))
+    skewness = float(np.sum(np.power(centered / spread, 3) * band_power) / total)
+    kurtosis = float(np.sum(np.power(centered / spread, 4) * band_power) / total)
+    if not all(isfinite(v) for v in (spread, skewness, kurtosis)):
+        return None
+    return cog, spread, skewness, kurtosis
 
 
 def _detect_candidate_frames(
@@ -163,14 +179,15 @@ def _detect_candidate_frames(
         high_ratio = high_power / total_power
         high_db_relative = 10.0 * np.log10(high_power / peak_high_power)
         zcr = _zero_crossing_rate(frame, sample_rate_hz)
-        cog = _spectral_center_of_gravity(
+        moments = _spectral_center_of_gravity(
             freqs,
             power,
             MOMENT_BAND_LOW_HZ,
             moment_band_high_hz,
         )
-        if cog is None:
+        if moments is None:
             continue
+        cog, spread, skewness, kurtosis = moments
         if high_ratio < MIN_HIGH_BAND_RATIO:
             continue
         if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
@@ -183,6 +200,9 @@ def _detect_candidate_frames(
                 end_time=(start + frame_size) / sample_rate_hz,
                 center_time=center_time,
                 center_of_gravity_hz=cog,
+                spread_hz=spread,
+                skewness=skewness,
+                kurtosis=kurtosis,
                 high_band_ratio=high_ratio,
                 high_band_db_relative=float(high_db_relative),
                 zero_crossing_rate=zcr,
@@ -233,3 +253,62 @@ def _form_sibilant_segments(
             )
         )
     return segments
+
+
+def _segment_median(segment: _SibilantSegment, attr: str) -> float:
+    return float(np.median([getattr(frame, attr) for frame in segment.frames]))
+
+
+def extract_sibilant_moments(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    estimated_snr_db: float | None = None,
+) -> SibilantResult | None:
+    """Return aggregate heuristic sibilant-like fricative moments.
+
+    ``estimated_snr_db`` is accepted for analyzer/evidence symmetry; the
+    extractor itself only computes values and leaves confidence policy to the
+    analyzer.
+    """
+    _ = estimated_snr_db
+    segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
+    if not segments:
+        return None
+
+    center_of_gravity_hz = float(
+        np.median([
+            _segment_median(segment, "center_of_gravity_hz")
+            for segment in segments
+        ])
+    )
+    spread_hz = float(
+        np.median([_segment_median(segment, "spread_hz") for segment in segments])
+    )
+    skewness = float(
+        np.median([_segment_median(segment, "skewness") for segment in segments])
+    )
+    kurtosis = float(
+        np.median([_segment_median(segment, "kurtosis") for segment in segments])
+    )
+    total_duration_s = float(sum(segment.duration for segment in segments))
+    if not all(
+        isfinite(v)
+        for v in (
+            center_of_gravity_hz,
+            spread_hz,
+            skewness,
+            kurtosis,
+            total_duration_s,
+        )
+    ):
+        return None
+
+    return SibilantResult(
+        center_of_gravity_hz=round(center_of_gravity_hz, 1),
+        spread_hz=round(spread_hz, 1),
+        skewness=round(skewness, 3),
+        kurtosis=round(kurtosis, 3),
+        segment_count=len(segments),
+        total_duration_s=round(total_duration_s, 3),
+        method="energy",
+    )
