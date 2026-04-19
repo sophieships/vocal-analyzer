@@ -3,6 +3,15 @@
 # ---------- builder ----------
 FROM python:3.11-slim-bookworm AS builder
 
+# Build toolchain — needed for arm64 wheels of praat-parselmouth (no
+# binary wheel published for manylinux_2_28_aarch64 at 0.4.7) and any
+# future C-extension dep that lacks a wheel for the target arch.
+# Stays in the builder image only; runtime never sees these layers.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=ghcr.io/astral-sh/uv:0.9.16 /uv /uvx /usr/local/bin/
 
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -14,7 +23,7 @@ ARG EXTRAS=web
 
 WORKDIR /build
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 
 RUN --mount=type=cache,target=/root/.cache/uv \

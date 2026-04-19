@@ -62,5 +62,7 @@ compose.yml
 docker-compose.yml
 .dockerignore
 
-# Markdown (runtime doesn't need it)
+# Markdown (runtime doesn't need it). README.md is the exception —
+# hatchling reads it during wheel build to populate package metadata.
 *.md
+!README.md
