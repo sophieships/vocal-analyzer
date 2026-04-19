@@ -54,6 +54,85 @@ def test_analyze_command_rejects_unknown_sibilant_method(monkeypatch) -> None:
     assert "bogus" in result.output
 
 
+def test_analyze_command_default_speaker_similarity_is_off(monkeypatch) -> None:
+    captured = {}
+
+    def capture(_path: Path, config=None):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", capture)
+
+    runner.invoke(app, ["analyze", "test.wav"])
+
+    assert captured["method"] == "off"
+    assert captured["reference"] is None
+
+
+def test_analyze_command_speaker_reference_implies_cosine(monkeypatch) -> None:
+    captured = {}
+
+    def capture(_path: Path, config=None):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", capture)
+
+    runner.invoke(
+        app, ["analyze", "test.wav", "--speaker-reference", "my_target"],
+    )
+
+    assert captured["method"] == "cosine"
+    assert captured["reference"] == "my_target"
+
+
+def test_analyze_command_explicit_method_overrides_reference(monkeypatch) -> None:
+    # User passes --speaker-reference but forces method off; the
+    # explicit override wins.
+    captured = {}
+
+    def capture(_path: Path, config=None):
+        captured["method"] = config.speaker_similarity_method
+        captured["reference"] = config.speaker_reference_name
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", capture)
+
+    runner.invoke(
+        app,
+        [
+            "analyze",
+            "test.wav",
+            "--speaker-reference",
+            "my_target",
+            "--speaker-similarity-method",
+            "off",
+        ],
+    )
+
+    assert captured["method"] == "off"
+    assert captured["reference"] == "my_target"
+
+
+def test_analyze_command_rejects_unknown_speaker_similarity_method(
+    monkeypatch,
+) -> None:
+    def should_not_be_called(_path: Path, config=None):
+        raise AssertionError("analyze_file should not run when validation fails")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_be_called)
+
+    result = runner.invoke(
+        app,
+        ["analyze", "test.wav", "--speaker-similarity-method", "maybe"],
+    )
+
+    assert result.exit_code != 0
+    assert "maybe" in result.output
+
+
 def test_analyze_command_handles_unusable_audio_cleanly(monkeypatch) -> None:
     def raise_unusable(_path: Path, config=None):
         raise UnusableAudioError("Recording contains no voiced audio and cannot be analyzed.")
