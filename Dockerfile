@@ -5,10 +5,10 @@ FROM python:3.11-slim-bookworm AS builder
 ARG TARGETARCH
 
 # Build toolchain — only needed on arm64 because praat-parselmouth
-# 0.4.7 ships no manylinux_2_28_aarch64 wheel, so uv falls back to a
-# scikit-build/CMake compile. amd64 has a wheel and skips this step
-# entirely (saves ~3 min and ~250 MB in the builder layer).
-# Either way, the runtime stage never sees these tools.
+# ships no Linux aarch64 wheel (amd64 gets manylinux2014_x86_64), so
+# uv falls back to a scikit-build/CMake compile. amd64 skips this step
+# entirely (saves ~3 min and ~250 MB in the builder layer). Either way,
+# the runtime stage never sees these tools.
 RUN if [ "$TARGETARCH" = "arm64" ]; then \
         apt-get update \
         && apt-get install -y --no-install-recommends \
