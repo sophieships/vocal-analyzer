@@ -13,9 +13,16 @@ enrollment workflow.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Final
 
+import numpy as np
+import parselmouth
+
+from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.neural.features import compute_fbank_features
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
+from vocal_analyzer.engine.neural.session import load_inference_session
 
 # Pinned to the WeSpeaker "Large Margin" fine-tuned ResNet34 checkpoint
 # released on Hugging Face (Wespeaker/wespeaker-voxceleb-resnet34-LM).
@@ -38,4 +45,73 @@ WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelMa
 )
 
 
-__all__ = ["WESPEAKER_VOXCELEB_RESNET34_MANIFEST"]
+def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
+    values = np.asarray(sound.values, dtype=np.float64)
+    return values if values.ndim == 1 else values.mean(axis=0)
+
+
+def compute_speaker_embedding(
+    sound: parselmouth.Sound,
+    manifest: NeuralModelManifest,
+    model_path: Path,
+) -> tuple[np.ndarray, str, str]:
+    """Return an L2-normalised speaker embedding plus the model's name/version.
+
+    The pipeline mirrors WeSpeaker's published inference recipe:
+        1. Downsample to 16 kHz mono via ``preprocess_audio``.
+        2. Compute an 80-bin Kaldi fbank.
+        3. Add a batch dim and cast to float32.
+        4. Open the ONNX session (integrity-checked against ``manifest``).
+        5. Run inference using the session's declared input name.
+        6. L2-normalise the embedding so downstream cosine similarity
+           reduces to a dot product.
+
+    Args:
+        sound: Input audio. Does not need to be 16 kHz — the pipeline
+            downsamples internally.
+        manifest: Static manifest for the ONNX artifact.
+        model_path: On-disk path to the ``.onnx`` file. Must match
+            ``manifest.sha256`` or loading fails with
+            ``ModelIntegrityError``.
+
+    Returns:
+        ``(embedding, manifest_name, manifest_version)``. ``embedding``
+        has shape ``(256,)`` (or whatever dim the pinned model emits)
+        and unit L2 norm.
+
+    Raises:
+        OnnxRuntimeNotAvailableError: ``onnxruntime`` is not importable.
+        FileNotFoundError: ``model_path`` does not exist.
+        ModelIntegrityError: sha256 mismatch against ``manifest``.
+        ValueError: audio is too short to produce any fbank frames.
+    """
+    sound = preprocess_audio(sound)
+    samples = _mono_samples(sound)
+    sample_rate_hz = int(sound.sampling_frequency)
+    fbank = compute_fbank_features(samples, sample_rate_hz)
+    if fbank.shape[0] == 0:
+        raise ValueError(
+            "Audio is too short to compute speaker embedding "
+            f"(needs at least one {int(0.025 * sample_rate_hz)}-sample frame)."
+        )
+    fbank_batch = np.expand_dims(fbank, axis=0).astype(np.float32)
+
+    session = load_inference_session(manifest, model_path)
+    input_name = session.get_inputs()[0].name
+    outputs = session.run(None, {input_name: fbank_batch})
+    embedding = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
+
+    norm = float(np.linalg.norm(embedding))
+    if not np.isfinite(norm) or norm <= 0.0:
+        raise ValueError(
+            "Speaker embedding has non-positive L2 norm; model output "
+            "is unusable for cosine similarity."
+        )
+    embedding = embedding / norm
+    return embedding, manifest.name, manifest.version
+
+
+__all__ = [
+    "WESPEAKER_VOXCELEB_RESNET34_MANIFEST",
+    "compute_speaker_embedding",
+]
