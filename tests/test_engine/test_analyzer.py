@@ -84,6 +84,24 @@ def test_analysis_config_accepts_named_speaker_reference() -> None:
     assert config.speaker_reference_name == "my_target"
 
 
+@pytest.mark.parametrize(
+    "bad_name",
+    [
+        "Foo Bar",  # spaces + uppercase
+        "../escape",  # path traversal
+        ".dotfile",  # dotfile
+        "has/slash",  # path separator
+        "a" * 65,  # exceeds length cap
+    ],
+)
+def test_analysis_config_rejects_unsanitisable_reference_name(bad_name: str) -> None:
+    with pytest.raises(ValueError, match="speaker_reference_name invalid"):
+        AnalysisConfig(
+            speaker_similarity_method="cosine",
+            speaker_reference_name=bad_name,
+        )
+
+
 def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
     warnings = analyzer_module._build_measurement_warnings(
         pitch_median_hz=210.0,

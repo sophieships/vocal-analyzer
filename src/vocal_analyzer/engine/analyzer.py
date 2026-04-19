@@ -56,6 +56,7 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
+    sanitize_name,
 )
 
 logger = logging.getLogger(__name__)
@@ -114,10 +115,20 @@ class AnalysisConfig:
                 "speaker_similarity_method must be one of "
                 + ", ".join(repr(m) for m in VALID_SPEAKER_SIMILARITY_METHODS)
             )
-        if self.speaker_reference_name is not None and not self.speaker_reference_name:
-            raise ValueError(
-                "speaker_reference_name must be a non-empty string or None"
-            )
+        if self.speaker_reference_name is not None:
+            if not self.speaker_reference_name:
+                raise ValueError(
+                    "speaker_reference_name must be a non-empty string or None"
+                )
+            # Reject unsanitisable names at config time so a typo on the
+            # CLI fails before the pipeline starts rather than crashing
+            # mid-analysis inside load_enrollment.
+            try:
+                sanitize_name(self.speaker_reference_name)
+            except ValueError as exc:
+                raise ValueError(
+                    f"speaker_reference_name invalid: {exc}"
+                ) from exc
 
 
 def _build_measurement_warnings(
