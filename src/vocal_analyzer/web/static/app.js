@@ -208,7 +208,6 @@
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
   const transcript = new SyncTranscript(document.getElementById('transcript-card'));
   const POLL_INTERVAL_MS = 1000;
-  const POLL_TIMEOUT_MS = 5 * 60 * 1000;
   const POLL_ERROR_RETRY_LIMIT = 3;
 
   let currentJobId = null;
@@ -278,7 +277,6 @@
       currentSessionId = null;
       pollStatus(data.job_id, {
         consecutiveErrors: 0,
-        startedAt: Date.now(),
         generation: pollGeneration,
       });
     } catch (err) {
@@ -365,7 +363,6 @@
       currentJobId = data.job_id;
       pollStatus(data.job_id, {
         consecutiveErrors: 0,
-        startedAt: Date.now(),
         generation: pollGeneration,
       });
     } catch (err) {
@@ -388,10 +385,6 @@
 
   async function pollStatus(jobId, pollState) {
     if (!isPollCurrent(jobId, pollState)) return;
-    if (Date.now() - pollState.startedAt >= POLL_TIMEOUT_MS) {
-      stopPolling('Analysis timed out after 5 minutes. Please try again.', true);
-      return;
-    }
 
     try {
       const resp = await fetch(`/api/status/${jobId}`);
