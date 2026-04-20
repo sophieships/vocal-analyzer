@@ -119,9 +119,10 @@ make warm-whisper
 make warm-whisper MODEL=tiny
 ```
 
-If the service is not already running, build the image first with
-`make build`; the warmup target uses `docker compose run` against the
-same cache volume.
+`make warm-whisper` only needs the image to exist — run `make build`
+(or `make up`) once first if you haven't. The image must also include
+the `transcribe` extra (the default); a web-only image does not have
+Whisper installed and the target will exit with `ModuleNotFoundError`.
 
 ### WeSpeaker ONNX placement (BYO)
 
