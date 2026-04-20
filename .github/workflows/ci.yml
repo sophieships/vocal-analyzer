@@ -30,9 +30,13 @@ jobs:
         run: uv run ruff check src tests benchmarks
 
       - name: Run tests with coverage
+        # Skip test_pesto_eval: pesto-pitch pulls torchaudio from PyPI
+        # (uv sources don't affect transitive deps), and that wheel's
+        # native extension needs CUDA libs that aren't on the runner.
         run: >
           uv run pytest
           -m "not regression"
+          --ignore=tests/test_spikes/test_pesto_eval.py
           --cov
           --cov-report=xml:coverage.xml
           --cov-report=term-missing

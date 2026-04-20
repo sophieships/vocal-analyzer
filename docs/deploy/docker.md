@@ -6,7 +6,9 @@ container. A raw `docker compose build` bundles only the `web` extra
 speaker similarity (WeSpeaker) require a rebuild with extra arguments.
 The `make up` wrapper bakes all three extras (`web,transcribe,neural`)
 in instead, so the recommended path gives you a fully-featured container
-without the opt-in dance.
+without the opt-in dance. `torch` is routed through the PyTorch CPU
+index in `pyproject.toml`, so neither the image nor a plain `uv sync`
+drags in the ~3.4 GB of CUDA/nvidia-* wheels the GPU variant carries.
 
 ## Quickstart
 
@@ -96,15 +98,23 @@ VOCAL_EXTRAS=web,transcribe,neural docker compose build
 
 ### Whisper model download
 
-`openai-whisper` downloads the chosen model on first use (`~150 MB` for
-the default `small`). The download lands in `/cache` (the persistent
-`vocal-cache` volume), so it only happens once per volume lifetime.
-Pre-warm if you want predictable startup:
+`openai-whisper` downloads the chosen model on first use (`~461 MB` for
+the default `small`, less for `tiny`/`base`). The download lands under
+`/cache` (the persistent `vocal-cache` volume), so it only happens once
+per volume lifetime. Pre-warm if you want predictable first-upload
+latency:
 
 ```bash
-docker compose exec vocal-analyzer python -c \
-  "import whisper; whisper.load_model('small')"
+make warm-whisper
+
+# Or choose a smaller/larger model for the warmup
+make warm-whisper MODEL=tiny
 ```
+
+`make warm-whisper` only needs the image to exist — run `make build`
+(or `make up`) once first if you haven't. The image must also include
+the `transcribe` extra (the default); a web-only image does not have
+Whisper installed and the target will exit with `ModuleNotFoundError`.
 
 ### WeSpeaker ONNX placement (BYO)
 
@@ -135,6 +145,29 @@ The compose file applies these defenses by default:
 If you need LAN exposure, edit the `ports:` line in `compose.yml`
 (e.g. `"0.0.0.0:8642:8642"`) and put the service behind your own
 authentication proxy — vocal-analyzer has no built-in authentication.
+
+## CPU performance notes
+
+The Docker image is CPU-only by default. At container startup, the
+entrypoint fills in `OMP_NUM_THREADS`, `MKL_NUM_THREADS`,
+`OPENBLAS_NUM_THREADS`, and `NUMBA_NUM_THREADS` from `nproc` only when
+you have not set them yourself. Override them in `compose.override.yml`
+if you want tighter CPU control.
+
+On Docker Desktop, transcription wall-clock time is often limited by
+the CPU allocation assigned to the Linux VM. If transcription feels
+slow, check Docker Desktop -> Settings -> Resources -> CPUs before
+debugging the application itself.
+
+GPU support is intentionally deferred from the default image. Track the
+follow-up work in:
+
+- [#121](https://github.com/sophieships/vocal-analyzer/issues/121) for an
+  optional NVIDIA GPU Compose override/profile.
+- [#122](https://github.com/sophieships/vocal-analyzer/issues/122) for
+  evaluating `faster-whisper` as the CPU Docker backend.
+- [#123](https://github.com/sophieships/vocal-analyzer/issues/123) for
+  removing any residual Triton weight from the CPU transcription path.
 
 ## Building for a different platform
 
