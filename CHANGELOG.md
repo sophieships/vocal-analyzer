@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Developer tooling
+- Add top-level `Makefile` wrapping docker compose and uv dev commands;
+  `make up` builds and runs the web UI with all three extras
+  (`web,transcribe,neural`) by default.
+
 ### WeSpeaker speaker-similarity integration
 - New optional speaker-similarity metric (#104) compares the current
   recording against a user-enrolled reference using cosine similarity
