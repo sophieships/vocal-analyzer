@@ -1,9 +1,12 @@
 # Run with Docker Compose
 
 This guide walks through running vocal-analyzer locally as a hardened
-container. The default image bundles only the `web` extra (FastAPI +
-Uvicorn) — transcription (Whisper) and neural speaker similarity
-(WeSpeaker) require a rebuild with extra arguments.
+container. A raw `docker compose build` bundles only the `web` extra
+(FastAPI + Uvicorn) by default — transcription (Whisper) and neural
+speaker similarity (WeSpeaker) require a rebuild with extra arguments.
+The `make up` wrapper bakes all three extras (`web,transcribe,neural`)
+in instead, so the recommended path gives you a fully-featured container
+without the opt-in dance.
 
 ## Quickstart
 
