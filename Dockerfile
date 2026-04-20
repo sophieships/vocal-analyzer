@@ -64,6 +64,7 @@ RUN groupadd --system --gid 10001 vocal \
     && useradd --system --uid 10001 --gid vocal --create-home --home-dir /home/vocal --shell /usr/sbin/nologin vocal \
     && install -d -o vocal -g vocal /data /config /cache /app
 
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/vocal-analyzer-entrypoint
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder --chown=vocal:vocal /build/benchmarks /app/benchmarks
 
@@ -84,4 +85,5 @@ EXPOSE 8642
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8642/api/health || exit 1
 
+ENTRYPOINT ["vocal-analyzer-entrypoint"]
 CMD ["vocal-analyzer", "serve", "--host", "0.0.0.0", "--port", "8642", "--no-open"]

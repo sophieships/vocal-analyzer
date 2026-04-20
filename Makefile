@@ -7,7 +7,9 @@
 # through to the builder as a build-arg, which then drives `uv sync
 # --extra ...`. Precedence: `make up EXTRAS=web` (Make variable) beats
 # `VOCAL_EXTRAS=web make up` (env var) beats the default below.
-EXTRAS ?= $(or $(VOCAL_EXTRAS),web,transcribe,neural)
+DEFAULT_EXTRAS := web,transcribe,neural
+EXTRAS ?= $(or $(VOCAL_EXTRAS),$(DEFAULT_EXTRAS))
+MODEL ?= small
 
 ## Docker — recommended path
 
@@ -38,6 +40,10 @@ rebuild: ## Rebuild the image from scratch (no cache)
 .PHONY: nuke
 nuke: ## Stop and DELETE all volumes (sessions, config, model cache)
 	docker compose down -v
+
+.PHONY: warm-whisper
+warm-whisper: ## Download Whisper model into the Docker cache volume (MODEL=small)
+	docker compose run --rm --no-deps vocal-analyzer python -c "import whisper; whisper.load_model('$(MODEL)')"
 
 ## Local uv — contributor path
 
