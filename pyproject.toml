@@ -50,10 +50,12 @@ line-length = 100
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
 
 [tool.uv]
-# transcribe and transcribe-cpu pull torch from different indexes, so
-# activating both in one sync would ask uv to satisfy two incompatible
-# torch sources at once. Declaring the conflict makes uv fail loudly
-# instead of silently picking one.
+# transcribe pulls torch transitively from PyPI (via openai-whisper)
+# while transcribe-cpu pins it to the pytorch-cpu index below — that's
+# also why transcribe-cpu re-declares openai-whisper alongside torch.
+# Activating both at once would ask uv to satisfy two incompatible
+# torch sources; declaring the conflict makes uv fail loudly instead
+# of silently picking one.
 conflicts = [
     [
         { extra = "transcribe" },
