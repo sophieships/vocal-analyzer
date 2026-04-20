@@ -47,11 +47,10 @@ works out of the box — equivalent to `uv sync --extra web --extra transcribe -
 make up
 ```
 
-Then open http://localhost:8642. `make up` builds the image with the
-full web UI feature set and starts it in the background; Docker uses a
-CPU-only Torch build for Whisper so the local image does not carry
-unused CUDA runtime wheels. `make logs` tails output, `make down` stops
-it. See
+Then open http://localhost:8642. `make up` builds the image with all
+three extras and starts it in the background; `torch` is pinned to the
+PyTorch CPU index so the image does not carry unused CUDA runtime
+wheels. `make logs` tails output, `make down` stops it. See
 [docs/deploy/docker.md](docs/deploy/docker.md) for the security posture,
 volume layout, Whisper model warmup, and how to trim the extras baked
 into the image.

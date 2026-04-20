@@ -13,8 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-transcribe = ["openai-whisper>=20231117"]
-transcribe-cpu = [
+transcribe = [
     "openai-whisper>=20231117",
     "torch>=2.11.0",
 ]
@@ -49,28 +48,16 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
 
-[tool.uv]
-# transcribe pulls torch transitively from PyPI (via openai-whisper)
-# while transcribe-cpu pins it to the pytorch-cpu index below — that's
-# also why transcribe-cpu re-declares openai-whisper alongside torch.
-# Activating both at once would ask uv to satisfy two incompatible
-# torch sources; declaring the conflict makes uv fail loudly instead
-# of silently picking one.
-conflicts = [
-    [
-        { extra = "transcribe" },
-        { extra = "transcribe-cpu" },
-    ],
-]
-
 [tool.uv.sources]
-torch = [
-    { index = "pytorch-cpu", extra = "transcribe-cpu" },
-]
+# Route torch through the PyTorch CPU index everywhere so Linux
+# installs (Docker + CI + contributor dev) don't drag in ~3.4 GB of
+# CUDA/nvidia-* wheels. macOS wheels on this index still include MPS
+# support for Apple Silicon since MPS is platform-level, not CUDA.
+torch = [{ index = "pytorch-cpu" }]
 
-# explicit = true keeps the CPU index scoped to the torch entry above;
-# without it, uv would consider this index for every package and could
-# shadow the default PyPI resolutions.
+# explicit = true keeps this index scoped to the torch entry above;
+# without it, uv would consider it for every package and shadow the
+# default PyPI resolutions.
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"

@@ -29,30 +29,15 @@ WORKDIR /build
 
 COPY pyproject.toml uv.lock README.md ./
 
-# Normalize transcribe -> transcribe-cpu so the image pulls CPU-only
-# torch; the local-dev `transcribe` extra keeps the default PyTorch
-# resolution for contributors. The block repeats below the `COPY src`
-# step so the dependency-only sync stays cacheable when only source
-# changes; keep both copies in sync.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    NORMALIZED_EXTRAS="" \
-    && for extra in $(echo "$EXTRAS" | tr ',' ' '); do \
-        if [ "$extra" = "transcribe" ]; then extra="transcribe-cpu"; fi; \
-        case " $NORMALIZED_EXTRAS " in *" $extra "*) ;; *) NORMALIZED_EXTRAS="$NORMALIZED_EXTRAS $extra" ;; esac; \
-    done \
-    && EXTRA_FLAGS=$(printf -- '--extra %s ' $NORMALIZED_EXTRAS) \
+    EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
     && uv sync --frozen --no-dev --no-editable --no-install-project $EXTRA_FLAGS
 
 COPY src ./src
 COPY benchmarks ./benchmarks
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    NORMALIZED_EXTRAS="" \
-    && for extra in $(echo "$EXTRAS" | tr ',' ' '); do \
-        if [ "$extra" = "transcribe" ]; then extra="transcribe-cpu"; fi; \
-        case " $NORMALIZED_EXTRAS " in *" $extra "*) ;; *) NORMALIZED_EXTRAS="$NORMALIZED_EXTRAS $extra" ;; esac; \
-    done \
-    && EXTRA_FLAGS=$(printf -- '--extra %s ' $NORMALIZED_EXTRAS) \
+    EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
     && uv sync --frozen --no-dev --no-editable --inexact --only-install-project $EXTRA_FLAGS
 
 # ---------- runtime ----------
@@ -62,7 +47,7 @@ ARG EXTRAS=web
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && case ",$EXTRAS," in *,transcribe,*|*,transcribe-cpu,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
+    && case ",$EXTRAS," in *,transcribe,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 vocal \

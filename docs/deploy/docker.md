@@ -4,12 +4,11 @@ This guide walks through running vocal-analyzer locally as a hardened
 container. A raw `docker compose build` bundles only the `web` extra
 (FastAPI + Uvicorn) by default — transcription (Whisper) and neural
 speaker similarity (WeSpeaker) require a rebuild with extra arguments.
-The `make up` wrapper bakes all three user-facing extras
-(`web,transcribe,neural`) in instead, so the recommended path gives you
-a fully-featured container without the opt-in dance. During Docker
-builds, `transcribe` is intentionally normalized to the CPU-only
-`transcribe-cpu` dependency set so the image does not carry CUDA wheels
-that Docker Desktop on macOS and other CPU-only runtimes cannot use.
+The `make up` wrapper bakes all three extras (`web,transcribe,neural`)
+in instead, so the recommended path gives you a fully-featured container
+without the opt-in dance. `torch` is routed through the PyTorch CPU
+index in `pyproject.toml`, so neither the image nor a plain `uv sync`
+drags in the ~3.4 GB of CUDA/nvidia-* wheels the GPU variant carries.
 
 ## Quickstart
 
@@ -21,9 +20,7 @@ open http://localhost:8642
 `make up` is a one-shot `docker compose up -d --build` with
 `VOCAL_EXTRAS=web,transcribe,neural` — run `make help` for every
 wrapped command. Prefer it over the raw compose flow below if you
-have `make` on your path. The command names stay feature-oriented:
-`transcribe` means "include transcription"; the Dockerfile maps it to
-CPU-only Torch for the container build.
+have `make` on your path.
 
 ### Without `make`
 
@@ -89,20 +86,15 @@ The default image is web-only (~250 MB). To enable additional features,
 rebuild with the `VOCAL_EXTRAS` env var:
 
 ```bash
-# Add Whisper-based transcription (CPU-only Torch; also pulls ffmpeg into the image)
+# Add Whisper-based transcription (also pulls ffmpeg into the image)
 VOCAL_EXTRAS=web,transcribe docker compose build
 
 # Add ONNX-based speaker similarity
 VOCAL_EXTRAS=web,neural docker compose build
 
-# Both; transcription remains CPU-only in the Docker image
+# Both
 VOCAL_EXTRAS=web,transcribe,neural docker compose build
 ```
-
-The regular project extra named `transcribe` remains unchanged for
-local contributor installs, so `make sync` can still use the host's
-normal PyTorch resolution. Docker has a separate `transcribe-cpu` extra
-only to keep the image small and CPU-safe.
 
 ### Whisper model download
 
