@@ -47,7 +47,7 @@ sync: ## Install all extras (web, transcribe, neural)
 
 .PHONY: dev-serve
 dev-serve: ## Run the web UI locally (needs `make sync` first)
-	uv run vocal-analyzer serve
+	PYTHONPATH=$(CURDIR) uv run vocal-analyzer serve
 
 .PHONY: test
 test: ## Run the test suite
