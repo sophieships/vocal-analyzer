@@ -43,7 +43,8 @@ nuke: ## Stop and DELETE all volumes (sessions, config, model cache)
 
 .PHONY: warm-whisper
 warm-whisper: ## Download Whisper model into the Docker cache volume (MODEL=small)
-	docker compose run --rm --no-deps vocal-analyzer python -c "import whisper; whisper.load_model('$(MODEL)')"
+	docker compose run --rm --no-deps -e WHISPER_MODEL=$(MODEL) vocal-analyzer \
+		python -c "import os, whisper; whisper.load_model(os.environ['WHISPER_MODEL'])"
 
 ## Local uv — contributor path
 
