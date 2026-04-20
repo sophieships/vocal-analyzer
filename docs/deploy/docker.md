@@ -7,6 +7,10 @@ Uvicorn) — transcription (Whisper) and neural speaker similarity
 
 ## Quickstart
 
+If you have `make`, `make up` is the same as `docker compose up -d --build`
+with `VOCAL_EXTRAS=web,transcribe,neural` — run `make help` for every
+wrapped command.
+
 ```bash
 docker compose build
 docker compose up -d
