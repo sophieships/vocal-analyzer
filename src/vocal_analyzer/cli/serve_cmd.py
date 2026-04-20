@@ -27,18 +27,20 @@ def serve(
 
     Requires the optional web dependency:  uv sync --extra web
     """
-    # Import uvicorn and the FastAPI app inside the same guard. Both come
-    # from the [web] extra, so a missing-extra install fails on either
-    # import — surface a single, friendly install hint instead of a raw
-    # ImportError on whichever module loads first.
+    # Import uvicorn and the FastAPI app inside the same guard. If either
+    # fails, surface the specific missing module so users can tell a
+    # "forgot --extra web" case apart from a transitive failure inside
+    # the web stack (e.g. onnxruntime, benchmarks).
     try:
         import uvicorn
 
         from vocal_analyzer.web.app import create_app
-    except ImportError:
+    except ImportError as exc:
+        missing = exc.name or str(exc)
         console.print(
-            "[red]Error:[/red] Web dependencies not installed.\n"
-            "  Install with: uv sync --extra web"
+            f"[red]Error:[/red] Web dependencies not installed "
+            f"(failed to import [bold]{missing}[/bold]).\n"
+            "  Install with: uv sync --extra web --extra transcribe --extra neural"
         )
         raise typer.Exit(1) from None
 
