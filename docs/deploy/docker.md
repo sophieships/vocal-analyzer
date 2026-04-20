@@ -10,9 +10,20 @@ without the opt-in dance.
 
 ## Quickstart
 
-If you have `make`, `make up` is the same as `docker compose up -d --build`
-with `VOCAL_EXTRAS=web,transcribe,neural` — run `make help` for every
-wrapped command.
+```bash
+make up
+open http://localhost:8642
+```
+
+`make up` is a one-shot `docker compose up -d --build` with
+`VOCAL_EXTRAS=web,transcribe,neural` — run `make help` for every
+wrapped command. Prefer it over the raw compose flow below if you
+have `make` on your path.
+
+### Without `make`
+
+If you'd rather drive compose directly (and accept the web-only default
+unless you set `VOCAL_EXTRAS` yourself):
 
 ```bash
 docker compose build
