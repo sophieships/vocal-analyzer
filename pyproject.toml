@@ -50,6 +50,10 @@ line-length = 100
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
 
 [tool.uv]
+# transcribe and transcribe-cpu pull torch from different indexes, so
+# activating both in one sync would ask uv to satisfy two incompatible
+# torch sources at once. Declaring the conflict makes uv fail loudly
+# instead of silently picking one.
 conflicts = [
     [
         { extra = "transcribe" },
@@ -62,6 +66,9 @@ torch = [
     { index = "pytorch-cpu", extra = "transcribe-cpu" },
 ]
 
+# explicit = true keeps the CPU index scoped to the torch entry above;
+# without it, uv would consider this index for every package and could
+# shadow the default PyPI resolutions.
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
