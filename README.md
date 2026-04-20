@@ -32,21 +32,34 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 ```bash
 git clone https://github.com/sophieships/vocal-analyzer.git
 cd vocal-analyzer
-uv sync
+make sync
 ```
 
-## Run with Docker
+`make sync` pulls the `web`, `transcribe`, and `neural` extras so the
+full web UI (including Whisper transcription and WeSpeaker similarity)
+works out of the box — equivalent to `uv sync --extra web --extra transcribe --extra neural`.
 
-The web interface can also run as a hardened container. After cloning:
+## Running the web UI
+
+### Docker (recommended)
 
 ```bash
-docker compose up -d
-open http://localhost:8642
+make up
 ```
 
-See [docs/deploy/docker.md](docs/deploy/docker.md) for the security
-posture, volume layout, and how to opt into the optional
-`transcribe` (Whisper) and `neural` (WeSpeaker) extras.
+Then open http://localhost:8642. `make up` builds the image (with all
+three extras baked in) and starts it in the background; `make logs`
+tails output, `make down` stops it. See
+[docs/deploy/docker.md](docs/deploy/docker.md) for the security posture,
+volume layout, and how to trim the extras baked into the image.
+
+### Local (without Docker)
+
+After `make sync`:
+
+```bash
+make dev-serve
+```
 
 ## Usage
 
