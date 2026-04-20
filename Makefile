@@ -5,9 +5,8 @@
 
 # Extras baked into the image at build time. compose.yml passes this
 # through to the builder as a build-arg, which then drives `uv sync
-# --extra ...`. Override per-invocation either via make variable
-# (`make up EXTRAS=web`) or the compose-native env var
-# (`VOCAL_EXTRAS=web make up`).
+# --extra ...`. Precedence: `make up EXTRAS=web` (Make variable) beats
+# `VOCAL_EXTRAS=web make up` (env var) beats the default below.
 EXTRAS ?= $(or $(VOCAL_EXTRAS),web,transcribe,neural)
 
 ## Docker — recommended path
