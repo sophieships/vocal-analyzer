@@ -31,9 +31,9 @@ COPY pyproject.toml uv.lock README.md ./
 
 # Normalize transcribe -> transcribe-cpu so the image pulls CPU-only
 # torch; the local-dev `transcribe` extra keeps the default PyTorch
-# resolution for contributors. The same block runs again before the
-# --only-install-project sync below because RUN steps don't share
-# shell state across layers; keep both copies in sync.
+# resolution for contributors. The block repeats below the `COPY src`
+# step so the dependency-only sync stays cacheable when only source
+# changes; keep both copies in sync.
 RUN --mount=type=cache,target=/root/.cache/uv \
     NORMALIZED_EXTRAS="" \
     && for extra in $(echo "$EXTRAS" | tr ',' ' '); do \
