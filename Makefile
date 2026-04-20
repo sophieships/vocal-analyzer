@@ -3,11 +3,12 @@
 
 .DEFAULT_GOAL := help
 
-# Extras baked into the image at build time. The compose file reads this
-# via `args: EXTRAS: $${VOCAL_EXTRAS:-web}`, so setting the env var here
-# flows through to `uv sync --extra ...` inside the builder stage.
-# Override per-invocation, e.g. `make up EXTRAS=web` for a minimal image.
-EXTRAS ?= web,transcribe,neural
+# Extras baked into the image at build time. compose.yml passes this
+# through to the builder as a build-arg, which then drives `uv sync
+# --extra ...`. Override per-invocation either via make variable
+# (`make up EXTRAS=web`) or the compose-native env var
+# (`VOCAL_EXTRAS=web make up`).
+EXTRAS ?= $(or $(VOCAL_EXTRAS),web,transcribe,neural)
 
 ## Docker — recommended path
 
@@ -67,4 +68,4 @@ bench: ## Run the benchmark harness (takes 5-10 min)
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} \
 		/^## / { sub(/^## /, ""); printf "\n%s\n", $$0; next } \
-		/^[a-zA-Z_-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+		/^[a-zA-Z_-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
