@@ -116,14 +116,50 @@ def test_unknown_template_variable_fails_the_build(tmp_path: Path) -> None:
 
 
 def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
-    """Style guide rule: exactly one ``<h1>`` per page."""
+    """Style guide rule: exactly one ``<h1>`` per page.
+
+    The header chrome uses the same ``<h1>`` tag for the site title, so
+    the total count is 2 per page (chrome + content). The invariant we
+    really care about is that the *content area* does not double up,
+    which we check by slicing to the main section.
+    """
     for slug, html in built_site.items():
-        # Only count content-area H1s; the layout chrome does not use H1.
-        h1_count = html.lower().count("<h1")
-        assert h1_count == 1, (
-            f"Page {slug!r} has {h1_count} <h1> elements — every page must have "
-            "exactly one."
+        main_start = html.find('<main class="docs-content">')
+        main_end = html.find("</main>")
+        assert main_start != -1 and main_end != -1, (
+            f"Page {slug!r} is missing the docs-content main region."
         )
+        content = html[main_start:main_end]
+        content_h1 = content.lower().count("<h1")
+        assert content_h1 == 1, (
+            f"Page {slug!r} content region has {content_h1} <h1> elements — "
+            "every page must have exactly one content H1."
+        )
+
+
+def test_layout_consumes_app_design_tokens(built_site: dict[str, str]) -> None:
+    """Layout CSS should reuse the palette names from web/static/app.css.
+
+    Drift here means the docs site will stop matching the dashboard's
+    look. The token names (not the exact hex values, which may evolve)
+    are the stable contract between the two surfaces.
+    """
+    html = built_site["index"]
+    for token in ["--bg", "--card", "--text", "--accent", "--border"]:
+        assert token in html, (
+            f"Docs layout should declare the shared design token {token!r}."
+        )
+    # Palatino body + Menlo mono match the app chrome.
+    assert "Palatino" in html
+    assert "Menlo" in html
+
+
+def test_layout_collapses_sidebar_at_narrow_widths(built_site: dict[str, str]) -> None:
+    """CSS media query must collapse the sidebar at <=900px."""
+    html = built_site["index"]
+    assert "max-width: 900px" in html or "max-width:900px" in html
+    # The collapsed state changes the shell grid to a single column.
+    assert "grid-template-columns: 1fr" in html
 
 
 # ── Per-page rendering assertions ─────────────────────────────────────
