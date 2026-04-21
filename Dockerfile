@@ -56,10 +56,8 @@ RUN groupadd --system --gid 10001 vocal \
 
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/vocal-analyzer-entrypoint
 COPY --from=builder /opt/venv /opt/venv
-COPY --from=builder --chown=vocal:vocal /build/benchmarks /app/benchmarks
 
 ENV PATH="/opt/venv/bin:$PATH" \
-    PYTHONPATH=/app \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     XDG_DATA_HOME=/data \

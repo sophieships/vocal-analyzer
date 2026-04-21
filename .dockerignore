@@ -33,10 +33,11 @@ tmp/
 scripts/
 .claude/
 
-# benchmarks/ source is needed (web.benchmark_api imports it),
-# but the large caches and local fixtures are not. baselines/ is kept
-# because web.benchmark_api._find_latest_baseline reads results.json
-# from the public seeds to compute metric pass/fail on the dashboard.
+# benchmarks/ source is needed while building the installed wheel.
+# Generated caches, private fixtures, and audio payloads stay out of
+# the Docker context. Public baseline JSONs are kept because the
+# benchmark dashboard reads them from the installed package to compute
+# metric pass/fail status.
 benchmarks/.cache/
 benchmarks/.artifacts/
 benchmarks/private_local/
