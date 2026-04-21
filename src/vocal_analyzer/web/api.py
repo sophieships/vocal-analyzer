@@ -72,6 +72,16 @@ _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
+# Conservative to accommodate slow transcription of long recordings on
+# limited CPU. Heartbeat auto-refreshes on every `_update_job` call, so
+# the effective ceiling is whatever the longest silent stretch inside a
+# worker turns out to be.
+WATCHDOG_TIMEOUT_SECONDS = 30 * 60
+WATCHDOG_STUCK_ERROR_MESSAGE = (
+    f"Analysis stalled after {WATCHDOG_TIMEOUT_SECONDS // 60} minutes "
+    "with no progress. Try a shorter recording or a smaller whisper "
+    "model, then re-run."
+)
 TERMINAL_JOB_STATUSES = {"done", "error"}
 # Top-level module names considered "optional transcription dependencies".
 # An ImportError inside the transcription try-block is re-classified as
@@ -225,11 +235,18 @@ def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) ->
 
 
 def _update_job(job_id: str, **fields: Any) -> bool:
-    """Atomically update a job record if it still exists."""
+    """Atomically update a job record if it still exists.
+
+    Every call bumps ``last_heartbeat`` unless the caller supplies one
+    explicitly — any mutation is evidence the worker is making progress,
+    which is what the watchdog relies on. Tests that need to simulate a
+    frozen worker can pass ``last_heartbeat=<old>`` to opt out.
+    """
     with _jobs_lock:
         job = _jobs.get(job_id)
         if job is None:
             return False
+        fields.setdefault("last_heartbeat", time.time())
         job.update(fields)
         return True
 
@@ -241,9 +258,55 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
         return None if job is None else job.copy()
 
 
+def _watchdog_check(now: float | None = None) -> None:
+    """Flip non-terminal jobs with stale heartbeats to ``error``.
+
+    Check-and-flip happens in one critical section. If it were split
+    into collect-under-lock / mark-outside-lock, a worker that finished
+    between the two could land ``done`` first and then have it
+    overwritten with ``error``, silently dropping a legitimate result.
+    Holding the lock across the write is cheap — the work is a dict
+    mutation.
+    """
+    current_time = now if now is not None else time.time()
+    cutoff = current_time - WATCHDOG_TIMEOUT_SECONDS
+    flipped_job_ids: list[str] = []
+
+    with _jobs_lock:
+        for job_id, job in _jobs.items():
+            if job.get("status") in TERMINAL_JOB_STATUSES:
+                continue
+            last_heartbeat = job.get("last_heartbeat")
+            if last_heartbeat is None:
+                # Every creation path sets this. Missing it means a new
+                # path was added that forgot to — shout so it doesn't
+                # silently disable the watchdog for that job.
+                logger.warning(
+                    "Watchdog: job %s has no last_heartbeat; skipping "
+                    "(likely a creation path missing the field).",
+                    job_id,
+                )
+                continue
+            if last_heartbeat <= cutoff:
+                job["status"] = "error"
+                job["error"] = WATCHDOG_STUCK_ERROR_MESSAGE
+                job["completed_at"] = current_time
+                job["last_heartbeat"] = current_time
+                flipped_job_ids.append(job_id)
+
+    for job_id in flipped_job_ids:
+        logger.error(
+            "Watchdog: job %s had no heartbeat for >%ds — marked errored.",
+            job_id,
+            WATCHDOG_TIMEOUT_SECONDS,
+        )
+
+
 def _expire_jobs(now: float | None = None) -> None:
     """Remove old terminal jobs and their uploaded audio files."""
-    cutoff = (now or time.time()) - JOB_TTL_SECONDS
+    _watchdog_check(now=now)
+
+    cutoff = (now if now is not None else time.time()) - JOB_TTL_SECONDS
     expired_paths: list[Path] = []
 
     with _jobs_lock:
@@ -671,6 +734,7 @@ async def upload_audio(
             "result": None,
             "error": None,
             "completed_at": None,
+            "last_heartbeat": time.time(),
         }
 
     _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
@@ -936,6 +1000,7 @@ async def rerun_session(
             "result": None,
             "error": None,
             "completed_at": None,
+            "last_heartbeat": time.time(),
         }
 
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)

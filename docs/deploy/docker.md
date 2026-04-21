@@ -205,3 +205,12 @@ The runtime stage is identical on both arches.
 - **Single-process job model.** Two analyses can run in parallel
   (`ThreadPoolExecutor(max_workers=2)`). Heavier concurrency would
   require a real job queue — out of scope for v1 of this image.
+- **Watchdog fires on stuck workers after ~30 min.** Each job carries a
+  heartbeat that refreshes at every phase boundary (pitch/formants,
+  transcription, timeline, etc.). If no phase advances for longer than
+  `WATCHDOG_TIMEOUT_SECONDS` (30 minutes), the job is flipped to
+  `error` and the dashboard surfaces it. The threshold is conservative
+  to cover slow transcription of long recordings on limited CPU —
+  adjust `WATCHDOG_TIMEOUT_SECONDS` in
+  `src/vocal_analyzer/web/api.py` if your workloads are shorter and
+  you want faster failure detection.
