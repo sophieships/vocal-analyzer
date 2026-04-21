@@ -32,6 +32,16 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
     assert "benchmarks/__init__.py" in names
     assert "benchmarks/run.py" in names
     assert "benchmarks/perf/run.py" in names
+    # Modules imported by src/vocal_analyzer/web/benchmark_api.py must ship
+    # so the dashboard resolves them from the installed package.
+    for required in (
+        "benchmarks/history.py",
+        "benchmarks/paths.py",
+        "benchmarks/tolerances.py",
+        "benchmarks/perf/history.py",
+        "benchmarks/perf/paths.py",
+    ):
+        assert required in names, f"missing wheel member required by benchmark_api: {required}"
     assert any(
         name.startswith("benchmarks/baselines/public/") and name.endswith("/results.json")
         for name in names
