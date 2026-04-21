@@ -262,33 +262,44 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
 def _watchdog_check(now: float | None = None) -> None:
     """Flip non-terminal jobs with stale heartbeats to ``error``.
 
-    A deadlocked worker would keep the job in ``analyzing``/``transcribing``
-    forever — the client would poll ``/api/status`` indefinitely with no
-    escape hatch. This sweep marks such jobs terminal so the existing
-    error path in ``app.js`` surfaces them. Called from ``_expire_jobs``
-    so every client poll drives the check without a separate thread.
+    Check-and-flip happens in one critical section. If the flip were
+    split into a collect-under-lock / mark-outside-lock pair, a worker
+    that finished between the two could land a ``done`` status first
+    and then have it overwritten with ``error``, silently dropping a
+    legitimate result. Holding the lock across the write is cheap here
+    because the work is a dict mutation.
     """
-    cutoff = (now or time.time()) - WATCHDOG_TIMEOUT_SECONDS
-    stuck_job_ids: list[str] = []
+    current_time = now if now is not None else time.time()
+    cutoff = current_time - WATCHDOG_TIMEOUT_SECONDS
+    flipped_job_ids: list[str] = []
 
     with _jobs_lock:
         for job_id, job in _jobs.items():
             if job.get("status") in TERMINAL_JOB_STATUSES:
                 continue
             last_heartbeat = job.get("last_heartbeat")
-            if last_heartbeat is not None and last_heartbeat <= cutoff:
-                stuck_job_ids.append(job_id)
+            if last_heartbeat is None:
+                # Every creation path sets this. Missing it means a new
+                # path was added that forgot to — shout so it doesn't
+                # silently disable the watchdog for that job.
+                logger.warning(
+                    "Watchdog: job %s has no last_heartbeat; skipping "
+                    "(likely a creation path missing the field).",
+                    job_id,
+                )
+                continue
+            if last_heartbeat <= cutoff:
+                job["status"] = "error"
+                job["error"] = WATCHDOG_STUCK_ERROR_MESSAGE
+                job["completed_at"] = current_time
+                job["last_heartbeat"] = current_time
+                flipped_job_ids.append(job_id)
 
-    for job_id in stuck_job_ids:
+    for job_id in flipped_job_ids:
         logger.error(
-            "Watchdog: job %s has no heartbeat for >%ds — marking errored.",
+            "Watchdog: job %s had no heartbeat for >%ds — marked errored.",
             job_id,
             WATCHDOG_TIMEOUT_SECONDS,
-        )
-        _mark_job_terminal(
-            job_id,
-            status="error",
-            error=WATCHDOG_STUCK_ERROR_MESSAGE,
         )
 
 
@@ -296,7 +307,7 @@ def _expire_jobs(now: float | None = None) -> None:
     """Remove old terminal jobs and their uploaded audio files."""
     _watchdog_check(now=now)
 
-    cutoff = (now or time.time()) - JOB_TTL_SECONDS
+    cutoff = (now if now is not None else time.time()) - JOB_TTL_SECONDS
     expired_paths: list[Path] = []
 
     with _jobs_lock:
