@@ -161,6 +161,25 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_profiles_page(built_site: dict[str, str]) -> None:
+    html = built_site["profiles"]
+    _assert_page_renders(built_site, "profiles", "goal profile")
+    for key in [
+        "feminine_reference",
+        "masculine_reference",
+        "androgynous_reference",
+        "custom_tracking_only",
+    ]:
+        assert key in html, f"Profiles page should enumerate {key!r}."
+
+
+def test_configuration_page(built_site: dict[str, str]) -> None:
+    html = built_site["configuration"]
+    _assert_page_renders(built_site, "configuration", "Pitch floor")
+    for phrase in ["75 Hz", "600 Hz", "Whisper", "Sibilant"]:
+        assert phrase in html, f"Configuration page should cover {phrase!r}."
+
+
 def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
     html = built_site["dashboard"]
     _assert_page_renders(built_site, "dashboard", "timeline canvas")
