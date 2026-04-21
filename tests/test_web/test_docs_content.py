@@ -161,6 +161,36 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_glossary_page(built_site: dict[str, str]) -> None:
+    html = built_site["glossary"]
+    _assert_page_renders(built_site, "glossary", "Glossary")
+    for term in ["Cepstrum", "Formant", "HNR", "LPC", "Sibilant", "Semitone"]:
+        assert term in html, f"Glossary should define {term!r}."
+
+
+def test_faq_page(built_site: dict[str, str]) -> None:
+    html = built_site["faq"]
+    _assert_page_renders(built_site, "faq", "FAQ")
+    # Load-bearing FAQ entries per the plan.
+    for phrase in [
+        "pitch look feminine",
+        "different from",
+        "recording quality",
+        "realistic target",
+        "across sessions",
+    ]:
+        assert phrase.lower() in html.lower(), (
+            f"FAQ should cover the {phrase!r} entry."
+        )
+
+
+def test_troubleshooting_page(built_site: dict[str, str]) -> None:
+    html = built_site["troubleshooting"]
+    _assert_page_renders(built_site, "troubleshooting", "Troubleshooting")
+    for phrase in ["sample_rate_below_16khz", "low_snr", "stuck", "unavailable"]:
+        assert phrase in html, f"Troubleshooting should cover {phrase!r}."
+
+
 def test_methodology_page_enumerates_warning_reason_codes(built_site: dict[str, str]) -> None:
     """Every reason code used by the analyzer must appear in methodology.md.
 
