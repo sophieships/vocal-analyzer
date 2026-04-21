@@ -1512,7 +1512,7 @@ def test_watchdog_marks_stuck_job_as_error(client):
     snapshot = api._get_job_snapshot("stuck1")
     assert snapshot is not None
     assert snapshot["status"] == "error"
-    assert "stuck" in (snapshot["error"] or "").lower()
+    assert snapshot["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
     assert snapshot["completed_at"] is not None
 
 

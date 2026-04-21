@@ -211,5 +211,6 @@ The runtime stage is identical on both arches.
   `WATCHDOG_TIMEOUT_SECONDS` (30 minutes), the job is flipped to
   `error` and the dashboard surfaces it. The threshold is conservative
   to cover slow transcription of long recordings on limited CPU —
-  tighten it in `web/api.py` if your workloads are shorter and you want
-  faster failure detection.
+  adjust `WATCHDOG_TIMEOUT_SECONDS` in
+  `src/vocal_analyzer/web/api.py` if your workloads are shorter and
+  you want faster failure detection.

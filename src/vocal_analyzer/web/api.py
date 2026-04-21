@@ -72,16 +72,15 @@ _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
-# Flip a non-terminal job to `error` after this many seconds without a
-# heartbeat update. `_update_job` auto-bumps heartbeat on every call, so
-# the real cap is "longest gap between phase boundaries in _run_analysis"
-# — transcription of a long recording on a slow CPU is the worst case,
-# which is why this is conservative. Raise it if you routinely analyse
-# hour-long recordings on limited CPU.
+# Conservative to accommodate slow transcription of long recordings on
+# limited CPU. Heartbeat auto-refreshes on every `_update_job` call, so
+# the effective ceiling is whatever the longest silent stretch inside a
+# worker turns out to be.
 WATCHDOG_TIMEOUT_SECONDS = 30 * 60
 WATCHDOG_STUCK_ERROR_MESSAGE = (
-    "Worker appears stuck — no progress for over "
-    f"{WATCHDOG_TIMEOUT_SECONDS // 60} minutes. Check server logs."
+    f"Analysis stalled after {WATCHDOG_TIMEOUT_SECONDS // 60} minutes "
+    "with no progress. Try a shorter recording or a smaller whisper "
+    "model, then re-run."
 )
 TERMINAL_JOB_STATUSES = {"done", "error"}
 # Top-level module names considered "optional transcription dependencies".
@@ -262,12 +261,12 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
 def _watchdog_check(now: float | None = None) -> None:
     """Flip non-terminal jobs with stale heartbeats to ``error``.
 
-    Check-and-flip happens in one critical section. If the flip were
-    split into a collect-under-lock / mark-outside-lock pair, a worker
-    that finished between the two could land a ``done`` status first
-    and then have it overwritten with ``error``, silently dropping a
-    legitimate result. Holding the lock across the write is cheap here
-    because the work is a dict mutation.
+    Check-and-flip happens in one critical section. If it were split
+    into collect-under-lock / mark-outside-lock, a worker that finished
+    between the two could land ``done`` first and then have it
+    overwritten with ``error``, silently dropping a legitimate result.
+    Holding the lock across the write is cheap — the work is a dict
+    mutation.
     """
     current_time = now if now is not None else time.time()
     cutoff = current_time - WATCHDOG_TIMEOUT_SECONDS
