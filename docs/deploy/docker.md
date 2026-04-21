@@ -2,13 +2,11 @@
 
 This guide walks through running vocal-analyzer locally as a hardened
 container. A raw `docker compose build` bundles only the `web` extra
-(FastAPI + Uvicorn) by default — transcription (Whisper) and neural
-speaker similarity (WeSpeaker) require a rebuild with extra arguments.
-The `make up` wrapper bakes all three extras (`web,transcribe,neural`)
-in instead, so the recommended path gives you a fully-featured container
-without the opt-in dance. `torch` is routed through the PyTorch CPU
-index in `pyproject.toml`, so neither the image nor a plain `uv sync`
-drags in the ~3.4 GB of CUDA/nvidia-* wheels the GPU variant carries.
+(FastAPI + Uvicorn) by default — transcription (faster-whisper) and
+neural speaker similarity (WeSpeaker) require a rebuild with extra
+arguments. The `make up` wrapper bakes all three extras
+(`web,transcribe,neural`) in instead, so the recommended path gives
+you a fully-featured container without the opt-in dance.
 
 ## Quickstart
 
@@ -86,7 +84,7 @@ The default image is web-only (~250 MB). To enable additional features,
 rebuild with the `VOCAL_EXTRAS` env var:
 
 ```bash
-# Add faster-whisper transcription (the default backend; also pulls ffmpeg)
+# Add faster-whisper transcription (also pulls ffmpeg)
 VOCAL_EXTRAS=web,transcribe docker compose build
 
 # Add ONNX-based speaker similarity
@@ -117,8 +115,9 @@ make warm-whisper MODEL=tiny
 
 `make warm-whisper` only needs the image to exist — run `make build`
 (or `make up`) once first if you haven't. The image must include the
-`transcribe` extra (the default); a web-only image does not have
-faster-whisper installed and the target will exit with
+`transcribe` extra (baked in by `make up`; not by a plain
+`docker compose build`, which defaults to web-only). A web-only image
+does not have faster-whisper installed and the target will exit with
 `ModuleNotFoundError`.
 
 ### WeSpeaker ONNX placement (BYO)
