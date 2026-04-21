@@ -66,7 +66,7 @@ flowchart TB
         Engine[Analysis engine]
         Models[Domain models and ranges]
         Summaries[Summary interpreter]
-        Display[Rich terminal + JSON/Markdown renderers]
+        Display[Rich terminal + JSON/Markdown/HTML renderers]
         Storage[JSON session storage]
 
         Typer --> Engine
@@ -93,7 +93,7 @@ flowchart TB
 
 | Path | Role |
 |------|------|
-| `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`), Rich/JSON/Markdown output |
+| `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `enroll-reference`, `list-references`), Rich/JSON/Markdown/HTML output |
 | `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality (`extract_hnr`, `extract_corrected_voice_quality`), and heuristic sibilant moments (`engine.sibilants`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
 | `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
@@ -273,7 +273,7 @@ flowchart LR
 
 - **Pitch** uses Praat's autocorrelation algorithm (`to_pitch_ac`, `very_accurate=True`) with a speaker-adaptive two-pass window based on De Looze & Hirst (2008). Variability is measured in semitones, which eliminates the Hz-scale artifact that inflates apparent female pitch range (Pépiot 2014).
 - **Formant dispersion** is computed via least-squares regression of observed formant medians against their integer indices, producing the mean formant spacing (Δf). This follows the Reby & McComb (2003) regression method rather than adjacent-spacing averages, and VTL is then derived from that regression slope using the Fitch (1997) formula. Whole-recording analysis uses corridor optimization when voiced frames are available; helper flows without voiced-frame context fall back to the legacy 5000/5250/5500 Hz pitch-guided heuristic.
-- **Voice quality** is stored as structured descriptive metrics (`H1*-A3*`, corrected H1*-H2*, and raw H1-H2 fallback) plus a legacy `spectral_tilt` alias for compatibility. These values are interpreted descriptively and are not overlaid on the pitch/resonance-proxy reference bands.
+- **Voice quality** is stored as structured descriptive metrics (residual H1*, `H1*-A3*`, corrected H1*-H2*, and raw H1-H2 fallback, in that preference order) plus a legacy `spectral_tilt` alias for compatibility. These values are interpreted descriptively and are not overlaid on the pitch/resonance-proxy reference bands.
 - **HNR** is extracted via Praat's cross-correlation method (`to_harmonicity_cc`) and shown descriptively only; the actual gender gap in HNR is 0–3 dB (Goy et al. 2013), too small for reliable band-based interpretation.
 - **Resonance proxy.** Whole-recording formant dispersion and VTL are shown as a size/resonance proxy for trend tracking. Formant-dispersion categories have less direct perceptual validation than speaking F0; treat them as tracking cues rather than clinical cutoffs.
 - **Source-filter coupling** at high F0 (>200 Hz) can degrade Burg LPC formant estimates due to sparse harmonic sampling (Titze 2008). This limitation is inherent to the analysis method and should be considered when interpreting results for higher-pitched voices.
