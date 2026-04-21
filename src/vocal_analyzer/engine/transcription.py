@@ -85,9 +85,9 @@ def transcribe_audio(
             The ``base`` model (74M params) is recommended — it provides
             accurate word-level timestamps for clear speech recordings
             while keeping download size reasonable (~150 MB).
-        backend: ``"openai-whisper"`` (default) or ``"faster-whisper"``.
+        backend: ``"faster-whisper"`` (default) or ``"openai-whisper"``.
             When ``None``, honors the ``VOCAL_WHISPER_BACKEND`` environment
-            variable and otherwise defaults to ``openai-whisper``.
+            variable and otherwise defaults to ``faster-whisper``.
     """
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
