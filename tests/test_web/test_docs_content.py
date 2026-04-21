@@ -161,6 +161,23 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_coherence_reference_page(built_site: dict[str, str]) -> None:
+    html = built_site["coherence"]
+    _assert_page_renders(built_site, "coherence", "percentile")
+    for phrase in ["Matched", "Neutral", "Divergent"]:
+        assert phrase in html, f"Coherence page should describe {phrase!r}."
+    # Profile dependence must be called out.
+    assert "/docs/profiles" in html
+
+
+def test_speaker_similarity_reference_page(built_site: dict[str, str]) -> None:
+    html = built_site["speaker-similarity"]
+    _assert_page_renders(built_site, "speaker-similarity", "cosine")
+    # Framing must warn this is not speaker verification.
+    assert "not speaker verification" in html.lower() or "not verification" in html.lower()
+    assert "enroll" in html.lower()
+
+
 def test_hnr_reference_page(built_site: dict[str, str]) -> None:
     html = built_site["hnr"]
     _assert_page_renders(built_site, "hnr", "Harmonics-to-Noise Ratio")
