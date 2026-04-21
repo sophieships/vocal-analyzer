@@ -161,6 +161,27 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_hnr_reference_page(built_site: dict[str, str]) -> None:
+    html = built_site["hnr"]
+    _assert_page_renders(built_site, "hnr", "Harmonics-to-Noise Ratio")
+    # Justify why HNR has no band overlay using Goy et al.
+    assert "Goy" in html
+    assert "no gender" in html.lower() or "without a gender" in html.lower()
+
+
+def test_sibilants_reference_page(built_site: dict[str, str]) -> None:
+    html = built_site["sibilants"]
+    _assert_page_renders(built_site, "sibilants", "heuristic")
+    assert "moderate" in html.lower()
+    assert "4.5" in html or "4500" in html
+
+
+def test_intensity_reference_page(built_site: dict[str, str]) -> None:
+    html = built_site["intensity"]
+    _assert_page_renders(built_site, "intensity", "uncalibrated")
+    assert "within" in html.lower()
+
+
 def test_voice_quality_reference_page(built_site: dict[str, str]) -> None:
     """Ladder order in the page must match the code's preferred_value()."""
     html = built_site["voice-quality"]
