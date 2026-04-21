@@ -41,10 +41,41 @@ def test_docs_unknown_slug_returns_404(client: TestClient) -> None:
 
 
 def test_docs_rejects_path_traversal(client: TestClient) -> None:
-    # Dots and slashes must not survive the slug filter — if they did,
-    # an attacker could read arbitrary files off the build directory.
     response = client.get("/docs/..%2F..%2Fetc%2Fpasswd")
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "../etc/passwd",
+        "foo/bar",
+        "foo.html",
+        ".hidden",
+        "-rf",
+        "",
+        "index.html",
+        "page with space",
+        "page\x00null",
+    ],
+)
+def test_is_safe_slug_rejects_unsafe_input(slug: str) -> None:
+    assert docs_router_module._is_safe_slug(slug) is False
+
+
+@pytest.mark.parametrize(
+    "slug",
+    ["index", "speaker-similarity", "pitch", "f1_median", "Page-1"],
+)
+def test_is_safe_slug_accepts_allowlist(slug: str) -> None:
+    assert docs_router_module._is_safe_slug(slug) is True
+
+
+def test_docs_bare_path_returns_html_without_redirect(client: TestClient) -> None:
+    """``/docs`` (no trailing slash) must serve the index directly, not redirect."""
+    response = client.get("/docs", follow_redirects=False)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
 
 
 def test_docs_manifest_returns_json(client: TestClient) -> None:
@@ -52,6 +83,22 @@ def test_docs_manifest_returns_json(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, dict)
+
+
+def test_docs_manifest_returns_500_on_corrupt_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A malformed manifest.json degrades to 500 + empty object, never 200 with junk."""
+    build_dir = tmp_path / "build"
+    build_dir.mkdir()
+    (build_dir / "manifest.json").write_text("not json", encoding="utf-8")
+    monkeypatch.setattr(docs_router_module, "DOCS_BUILD_DIR", build_dir)
+
+    app = create_app()
+    client = TestClient(app)
+    response = client.get("/docs/manifest.json")
+    assert response.status_code == 500
+    assert response.json() == {}
 
 
 def test_docs_router_registered_before_static(app) -> None:
