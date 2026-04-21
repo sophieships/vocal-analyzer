@@ -1,20 +1,18 @@
-"""Shared exception types for transcription backends."""
+"""Exception types for the transcription pipeline."""
 
 from __future__ import annotations
 
 
 class WhisperNotAvailableError(Exception):
-    """Raised when the selected transcription backend is not installed."""
+    """Raised when faster-whisper is not installed."""
 
 
 class TranscriptionPayloadError(Exception):
-    """Raised when a backend returns a word payload missing required timing keys.
+    """Raised when faster-whisper returns a word payload missing required timing.
 
-    Each backend has its own word-payload contract (openai-whisper returns
-    ``{"word", "start", "end"}`` dicts; faster-whisper returns ``Word``
-    objects with ``.word``/``.start``/``.end``). When those contracts are
-    violated — e.g. a model that omits word timestamps, or a short
-    utterance where faster-whisper leaves ``start``/``end`` as ``None`` —
-    we surface a precise error rather than letting an attribute/key error
-    bubble out of the enumeration loop.
+    faster-whisper yields ``Word`` objects with ``.word``/``.start``/``.end``.
+    When that contract is violated — e.g. a model that omits word
+    timestamps, or a short utterance where ``start``/``end`` come back as
+    ``None`` — we surface a precise error rather than letting an attribute
+    error bubble out of the enumeration loop.
     """

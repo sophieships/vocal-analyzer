@@ -5,9 +5,8 @@ Requires the optional ``faster-whisper`` package::
     uv sync --extra transcribe
 
 This module is a private implementation detail of
-``vocal_analyzer.engine.transcription``; callers should always go
-through :func:`transcribe_audio` which dispatches to the selected
-backend.
+``vocal_analyzer.engine.transcription``; callers should go through
+:func:`transcribe_audio`.
 """
 
 from __future__ import annotations
@@ -40,20 +39,17 @@ def transcribe_faster_whisper(
 ) -> TranscriptResult:
     """Transcribe ``audio_path`` with faster-whisper at word granularity.
 
-    Uses ``compute_type="int8"`` which is CTranslate2's standard CPU
-    precision. For word-timestamp accuracy comparisons against
-    openai-whisper this has been empirically adequate; higher precision
-    (``int8_float16`` / ``float32``) is left unexposed here because the
-    eval is the place to surface the tradeoff, not the runtime.
+    Uses ``compute_type="int8"`` — CTranslate2's standard CPU precision,
+    empirically adequate for word-timestamp accuracy on this pipeline's
+    fixtures. Higher-precision modes (``int8_float16`` / ``float32``)
+    are left unexposed here.
     """
     faster_whisper = _require_faster_whisper()
 
     model = faster_whisper.WhisperModel(model_name, device="cpu", compute_type="int8")
-    # beam_size=1 (greedy) for parity with openai-whisper, which decodes
-    # greedily at its default temperature=0 pass. Leaving faster-whisper
-    # on its default beam_size=5 would do ~5x more decoder work per step
-    # without a measurable transcript quality gain on this pipeline's
-    # fixtures; see spikes/whisper_summary.md.
+    # beam_size=1 (greedy). The upstream default of 5 does ~5x more
+    # decoder work per step with no measurable transcript-quality gain
+    # on this pipeline's fixtures.
     segments_iter, _info = model.transcribe(
         str(audio_path), word_timestamps=True, beam_size=1
     )
@@ -63,9 +59,8 @@ def transcribe_faster_whisper(
     for seg in segments_iter:
         full_text_parts.append(seg.text)
         if seg.words is None:
-            # word_timestamps=True was requested; if words is None here the
-            # backend dropped them silently — that's the same class of
-            # failure we surface for openai-whisper's missing-key case.
+            # word_timestamps=True was requested; if words is None here
+            # the backend dropped them silently.
             raise TranscriptionPayloadError(
                 "faster-whisper segment is missing word timestamps despite "
                 "word_timestamps=True. This usually indicates an upstream "
