@@ -1590,6 +1590,70 @@ def test_expire_jobs_invokes_watchdog(client):
     assert snapshot["status"] == "error"
 
 
+def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
+    """A stuck job is surfaced through the real `/api/status/{job_id}` path."""
+    _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
+    monkeypatch.setattr(
+        api.time,
+        "time",
+        lambda: 100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1,
+    )
+
+    resp = client.get("/api/status/http_stuck")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "error"
+    assert body["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
+
+
+@pytest.mark.parametrize(
+    ("heartbeat_offset", "expected_status"),
+    [
+        (-1, "error"),       # strictly older than cutoff → stale
+        (0, "error"),        # exactly at cutoff → stale (`<=` boundary)
+        (+1, "analyzing"),   # strictly newer than cutoff → fresh
+    ],
+)
+def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
+    """Pin the boundary: ``last_heartbeat <= cutoff`` counts as stuck."""
+    now = 10_000.0
+    cutoff = now - api.WATCHDOG_TIMEOUT_SECONDS
+    _seed_job(
+        "boundary",
+        status="analyzing",
+        last_heartbeat=cutoff + heartbeat_offset,
+    )
+
+    api._watchdog_check(now=now)
+
+    snapshot = api._get_job_snapshot("boundary")
+    assert snapshot is not None
+    assert snapshot["status"] == expected_status
+
+
+def test_watchdog_sweeps_multiple_jobs_in_one_pass(client):
+    """Mixed-state sweep: two stuck + one progressing + one terminal."""
+    now = 10_000.0
+    _seed_job("stuck_a", status="analyzing", last_heartbeat=0.0)
+    _seed_job("stuck_b", status="transcribing", last_heartbeat=0.0)
+    _seed_job("fresh", status="analyzing", last_heartbeat=now)
+    _seed_job(
+        "terminal",
+        status="done",
+        last_heartbeat=0.0,
+        completed_at=0.0,
+        result={"ok": True},
+    )
+
+    api._watchdog_check(now=now)
+
+    assert api._get_job_snapshot("stuck_a")["status"] == "error"
+    assert api._get_job_snapshot("stuck_b")["status"] == "error"
+    assert api._get_job_snapshot("fresh")["status"] == "analyzing"
+    assert api._get_job_snapshot("terminal")["status"] == "done"
+
+
 # ── Session persistence + load endpoints ──────────────────────
 
 
