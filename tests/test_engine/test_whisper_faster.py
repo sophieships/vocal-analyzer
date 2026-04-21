@@ -1,0 +1,184 @@
+"""Tests for the faster-whisper backend mapping.
+
+Since faster-whisper is an optional heavy dependency, these tests
+mock the faster_whisper module import and verify the mapping from
+``Segment.words`` into ``TranscriptSegment``.
+"""
+
+import builtins
+from dataclasses import dataclass
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from vocal_analyzer.engine._whisper_faster import (
+    _require_faster_whisper,
+    transcribe_faster_whisper,
+)
+from vocal_analyzer.engine.transcription_errors import (
+    TranscriptionPayloadError,
+    WhisperNotAvailableError,
+)
+
+
+@dataclass
+class _FakeWord:
+    start: float | None
+    end: float | None
+    word: str
+    probability: float = 1.0
+
+
+@dataclass
+class _FakeSegment:
+    text: str
+    words: list[_FakeWord] | None
+
+
+def _make_mock_faster_whisper(segments: list[_FakeSegment]) -> MagicMock:
+    mock_module = MagicMock()
+    mock_model = MagicMock()
+    mock_module.WhisperModel.return_value = mock_model
+    mock_model.transcribe.return_value = (iter(segments), MagicMock())
+    return mock_module
+
+
+def test_require_faster_whisper_raises_when_not_installed():
+    real_import = builtins.__import__
+
+    def _broken_import(name, *args, **kwargs):
+        if name == "faster_whisper":
+            raise ImportError("not installed")
+        return real_import(name, *args, **kwargs)
+
+    with (
+        patch("builtins.__import__", side_effect=_broken_import),
+        pytest.raises(WhisperNotAvailableError, match="transcribe-faster"),
+    ):
+        _require_faster_whisper()
+
+
+def test_transcribe_extracts_word_segments():
+    segments = [
+        _FakeSegment(
+            text=" hello world",
+            words=[
+                _FakeWord(start=0.5, end=1.0, word=" hello"),
+                _FakeWord(start=1.1, end=1.6, word=" world"),
+            ],
+        )
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_faster_whisper(Path("test.wav"), "base")
+
+    assert result.full_text == "hello world"
+    assert len(result.segments) == 2
+    assert result.segments[0].text == "hello"
+    assert result.segments[0].start == 0.5
+    assert result.segments[0].end == 1.0
+    assert result.segments[1].text == "world"
+    assert result.model_name == "base"
+    assert result.vowel_formants == []
+    mock_module.WhisperModel.assert_called_once_with(
+        "base", device="cpu", compute_type="int8"
+    )
+
+
+def test_transcribe_handles_empty_generator():
+    mock_module = _make_mock_faster_whisper([])
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_faster_whisper(Path("silence.wav"), "tiny")
+
+    assert result.full_text == ""
+    assert result.segments == []
+    assert result.model_name == "tiny"
+
+
+def test_transcribe_handles_multiple_segments():
+    segments = [
+        _FakeSegment(
+            text=" one",
+            words=[_FakeWord(start=0.0, end=0.3, word=" one")],
+        ),
+        _FakeSegment(
+            text=" two three",
+            words=[
+                _FakeWord(start=0.5, end=0.8, word=" two"),
+                _FakeWord(start=1.0, end=1.4, word=" three"),
+            ],
+        ),
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_faster_whisper(Path("test.wav"), "small")
+
+    assert len(result.segments) == 3
+    assert result.segments[2].text == "three"
+    assert result.segments[2].start == 1.0
+    assert result.full_text == "one two three"
+
+
+def test_transcribe_raises_payload_error_on_none_words_list():
+    segments = [_FakeSegment(text="hi", words=None)]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with (
+        patch(
+            "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+            return_value=mock_module,
+        ),
+        pytest.raises(TranscriptionPayloadError, match="missing word timestamps"),
+    ):
+        transcribe_faster_whisper(Path("test.wav"), "tiny")
+
+
+def test_transcribe_raises_payload_error_on_none_timings():
+    segments = [
+        _FakeSegment(
+            text=" hi",
+            words=[_FakeWord(start=None, end=None, word=" hi")],
+        )
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with (
+        patch(
+            "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+            return_value=mock_module,
+        ),
+        pytest.raises(TranscriptionPayloadError, match="missing start/end"),
+    ):
+        transcribe_faster_whisper(Path("test.wav"), "tiny")
+
+
+def test_transcribe_rounds_timestamps_to_millisecond():
+    segments = [
+        _FakeSegment(
+            text=" word",
+            words=[_FakeWord(start=0.123456, end=0.987654, word=" word")],
+        )
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_faster_whisper(Path("test.wav"), "tiny")
+
+    assert result.segments[0].start == 0.123
+    assert result.segments[0].end == 0.988
