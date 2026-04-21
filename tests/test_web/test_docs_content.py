@@ -161,6 +161,16 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_further_reading_page(built_site: dict[str, str]) -> None:
+    html = built_site["further-reading"]
+    _assert_page_renders(built_site, "further-reading", "voice teacher")
+    # References section must be non-empty and cite a representative set.
+    for cite in ["Leung", "Gelfer", "Pisanski", "Iseli", "Dacakis"]:
+        assert cite in html, (
+            f"Further reading should compile {cite!r} in the reference list."
+        )
+
+
 def test_glossary_page(built_site: dict[str, str]) -> None:
     html = built_site["glossary"]
     _assert_page_renders(built_site, "glossary", "Glossary")
