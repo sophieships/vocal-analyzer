@@ -161,6 +161,45 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_methodology_page_enumerates_warning_reason_codes(built_site: dict[str, str]) -> None:
+    """Every reason code used by the analyzer must appear in methodology.md.
+
+    Drift here means a new measurement condition shipped in the analyzer
+    without a user-facing explanation. The canonical list lives in
+    ``_build_metric_evidence`` docstring — we pin a representative set
+    here rather than re-parsing the source code, because the docstring
+    is the authoritative human-facing enumeration.
+    """
+    html = built_site["methodology"]
+    for reason in [
+        "sample_rate_below_16khz",
+        "high_f0_burg_instability",
+        "source_filter_coupling",
+        "low_snr",
+        "high_f0_suppression",
+        "insufficient_usable_formants",
+        "correction_failed",
+        "heuristic_detector",
+        "descriptive_cue",
+    ]:
+        assert reason in html, (
+            f"Methodology page must enumerate reason code {reason!r}."
+        )
+    # Named thresholds must match the actual Python constants so a
+    # code change invalidates the docs value.
+    from vocal_analyzer.engine.analyzer import (
+        LOW_SAMPLE_RATE_SKIP_HZ,
+        SNR_WARNING_THRESHOLD_DB,
+    )
+    from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+
+    assert f"{LOW_SAMPLE_RATE_SKIP_HZ:_}".replace("_", " ") in html or (
+        f"{LOW_SAMPLE_RATE_SKIP_HZ // 1000} kHz" in html
+    )
+    assert f"{HIGH_F0_SUPPRESSION_HZ:.0f}" in html
+    assert f"{SNR_WARNING_THRESHOLD_DB:.0f}" in html
+
+
 def test_profiles_page(built_site: dict[str, str]) -> None:
     html = built_site["profiles"]
     _assert_page_renders(built_site, "profiles", "goal profile")
