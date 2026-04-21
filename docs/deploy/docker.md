@@ -94,16 +94,11 @@ VOCAL_EXTRAS=web,neural docker compose build
 
 # Both (this is what `make up` builds by default)
 VOCAL_EXTRAS=web,transcribe,neural docker compose build
-
-# Legacy openai-whisper backend instead of faster-whisper
-VOCAL_EXTRAS=web,transcribe-openai docker compose build
 ```
 
-The `transcribe` extra installs `faster-whisper` (CTranslate2) — the
-default backend. It produces a ~1.0 GB image on macOS arm64 and does
-not drag in `torch` / `nvidia-*` / `triton`. The `transcribe-openai`
-extra installs the legacy `openai-whisper` + `torch` stack for users
-who need to stay on it; that image is ~1.6 GB.
+The `transcribe` extra installs `faster-whisper` (CTranslate2), the
+sole transcription backend. It produces a ~1.0 GB image on macOS arm64
+and does not drag in `torch` / `nvidia-*` / `triton`.
 
 ### Whisper model download
 
@@ -125,12 +120,6 @@ make warm-whisper MODEL=tiny
 `transcribe` extra (the default); a web-only image does not have
 faster-whisper installed and the target will exit with
 `ModuleNotFoundError`.
-
-Opting into the legacy openai-whisper backend is a two-step change:
-rebuild with `VOCAL_EXTRAS=web,transcribe-openai`, and set
-`VOCAL_WHISPER_BACKEND=openai-whisper` on the service (e.g. in the
-`environment:` block of `compose.yml`). Use `make warm-whisper-openai`
-to pre-warm that backend's cache.
 
 ### WeSpeaker ONNX placement (BYO)
 
@@ -180,9 +169,6 @@ follow-up work in:
 
 - [#121](https://github.com/sophieships/vocal-analyzer/issues/121) for an
   optional NVIDIA GPU Compose override/profile.
-- [#123](https://github.com/sophieships/vocal-analyzer/issues/123) for
-  removing any residual Triton weight from the legacy `transcribe-openai`
-  path (no longer affects the default image).
 
 ## Building for a different platform
 
