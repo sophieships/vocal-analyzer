@@ -393,8 +393,17 @@ async function _fetchDocsLinks() {
   if (_docsLinksCache !== null) return _docsLinksCache;
   if (_docsLinksInFlight) return _docsLinksInFlight;
   _docsLinksInFlight = fetch('/api/docs-links')
-    .then((res) => (res.ok ? res.json() : {}))
-    .catch(() => ({}))
+    .then((res) => {
+      if (!res.ok) {
+        console.warn('/api/docs-links returned non-OK status:', res.status);
+        return {};
+      }
+      return res.json();
+    })
+    .catch((err) => {
+      console.warn('/api/docs-links fetch failed:', err);
+      return {};
+    })
     .then((map) => {
       _docsLinksCache = map || {};
       _docsLinksInFlight = null;
