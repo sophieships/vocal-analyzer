@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fill in the OpenMP / MKL / OpenBLAS / Numba thread knobs from the
 # container's effective CPU count (nproc respects cgroup limits on
-# coreutils 8.30+, which ships in bookworm) so whisper/torch/numpy/numba
+# coreutils 8.30+, which ships in bookworm) so ctranslate2/numpy/numba
 # don't each spawn threads-per-host-core when the Docker VM is narrower.
 # Only fills variables the user has not already set; override with
 # VOCAL_ANALYZER_CPU_THREADS or any of the individual env vars below.

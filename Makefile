@@ -46,11 +46,6 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 	docker compose run --rm --no-deps -e WHISPER_MODEL=$(MODEL) vocal-analyzer \
 		python -c "import os, huggingface_hub; huggingface_hub.snapshot_download(f\"Systran/faster-whisper-{os.environ['WHISPER_MODEL']}\")"
 
-.PHONY: warm-whisper-openai
-warm-whisper-openai: ## Pre-download openai-whisper weights (needs image built with EXTRAS=...,transcribe-openai)
-	docker compose run --rm --no-deps -e WHISPER_MODEL=$(MODEL) vocal-analyzer \
-		python -c "import os, whisper; whisper.load_model(os.environ['WHISPER_MODEL'])"
-
 ## Local uv — contributor path
 
 .PHONY: sync
