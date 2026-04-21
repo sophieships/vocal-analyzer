@@ -1211,16 +1211,18 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     """ImportError on a whitelisted optional dep surfaces as unavailable + install hint.
 
     The ImportError catch in web/api.py whitelists known optional
-    transcription dependencies (torch, whisper, etc.). A failure from one
-    of these should surface the uv-sync install hint. See PR #89
-    second-review Important #2.
+    transcription dependencies (faster_whisper, ctranslate2, onnxruntime).
+    A failure from one of these should surface the uv-sync install hint.
+    See PR #89 second-review Important #2.
     """
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
-                side_effect=ImportError("No module named 'torch'", name="torch"),
+                side_effect=ImportError(
+                    "No module named 'ctranslate2'", name="ctranslate2"
+                ),
             )
         )
         resp = _upload(client)

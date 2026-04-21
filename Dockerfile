@@ -47,7 +47,7 @@ ARG EXTRAS=web
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && case ",$EXTRAS," in *,transcribe,*|*,transcribe-openai,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
+    && case ",$EXTRAS," in *,transcribe,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 vocal \

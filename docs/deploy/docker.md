@@ -2,13 +2,11 @@
 
 This guide walks through running vocal-analyzer locally as a hardened
 container. A raw `docker compose build` bundles only the `web` extra
-(FastAPI + Uvicorn) by default — transcription (Whisper) and neural
-speaker similarity (WeSpeaker) require a rebuild with extra arguments.
-The `make up` wrapper bakes all three extras (`web,transcribe,neural`)
-in instead, so the recommended path gives you a fully-featured container
-without the opt-in dance. `torch` is routed through the PyTorch CPU
-index in `pyproject.toml`, so neither the image nor a plain `uv sync`
-drags in the ~3.4 GB of CUDA/nvidia-* wheels the GPU variant carries.
+(FastAPI + Uvicorn) by default — transcription (faster-whisper) and
+neural speaker similarity (WeSpeaker) require a rebuild with extra
+arguments. The `make up` wrapper bakes all three extras
+(`web,transcribe,neural`) in instead, so the recommended path gives
+you a fully-featured container without the opt-in dance.
 
 ## Quickstart
 
@@ -86,7 +84,7 @@ The default image is web-only (~250 MB). To enable additional features,
 rebuild with the `VOCAL_EXTRAS` env var:
 
 ```bash
-# Add faster-whisper transcription (the default backend; also pulls ffmpeg)
+# Add faster-whisper transcription (also pulls ffmpeg)
 VOCAL_EXTRAS=web,transcribe docker compose build
 
 # Add ONNX-based speaker similarity
@@ -94,16 +92,11 @@ VOCAL_EXTRAS=web,neural docker compose build
 
 # Both (this is what `make up` builds by default)
 VOCAL_EXTRAS=web,transcribe,neural docker compose build
-
-# Legacy openai-whisper backend instead of faster-whisper
-VOCAL_EXTRAS=web,transcribe-openai docker compose build
 ```
 
-The `transcribe` extra installs `faster-whisper` (CTranslate2) — the
-default backend. It produces a ~1.0 GB image on macOS arm64 and does
-not drag in `torch` / `nvidia-*` / `triton`. The `transcribe-openai`
-extra installs the legacy `openai-whisper` + `torch` stack for users
-who need to stay on it; that image is ~1.6 GB.
+The `transcribe` extra installs `faster-whisper` (CTranslate2), the
+sole transcription backend. It produces a ~1.0 GB image on macOS arm64
+and does not drag in `torch` / `nvidia-*` / `triton`.
 
 ### Whisper model download
 
@@ -122,15 +115,10 @@ make warm-whisper MODEL=tiny
 
 `make warm-whisper` only needs the image to exist — run `make build`
 (or `make up`) once first if you haven't. The image must include the
-`transcribe` extra (the default); a web-only image does not have
-faster-whisper installed and the target will exit with
+`transcribe` extra (baked in by `make up`; not by a plain
+`docker compose build`, which defaults to web-only). A web-only image
+does not have faster-whisper installed and the target will exit with
 `ModuleNotFoundError`.
-
-Opting into the legacy openai-whisper backend is a two-step change:
-rebuild with `VOCAL_EXTRAS=web,transcribe-openai`, and set
-`VOCAL_WHISPER_BACKEND=openai-whisper` on the service (e.g. in the
-`environment:` block of `compose.yml`). Use `make warm-whisper-openai`
-to pre-warm that backend's cache.
 
 ### WeSpeaker ONNX placement (BYO)
 
@@ -180,9 +168,6 @@ follow-up work in:
 
 - [#121](https://github.com/sophieships/vocal-analyzer/issues/121) for an
   optional NVIDIA GPU Compose override/profile.
-- [#123](https://github.com/sophieships/vocal-analyzer/issues/123) for
-  removing any residual Triton weight from the legacy `transcribe-openai`
-  path (no longer affects the default image).
 
 ## Building for a different platform
 

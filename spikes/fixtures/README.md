@@ -1,8 +1,9 @@
-# Spike fixtures
+# Test fixtures
 
-Short audio clips used by spike harnesses (`spikes/whisper_eval.py`) and
-the `whisper-eval-linux.yml` CI workflow. These are committed so CI
-runs are deterministic across machines and platforms.
+Short audio clips committed so CI runs are deterministic across
+machines and platforms. Currently used by the
+`transcription-smoke.yml` workflow to exercise the faster-whisper
+transcription path end-to-end on Linux amd64.
 
 ## `cmu-slt-a0001.wav`
 

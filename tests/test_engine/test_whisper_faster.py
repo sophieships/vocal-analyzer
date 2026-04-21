@@ -16,6 +16,7 @@ from vocal_analyzer.engine._whisper_faster import (
     _require_faster_whisper,
     transcribe_faster_whisper,
 )
+from vocal_analyzer.engine.transcription import transcribe_audio
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -186,3 +187,20 @@ def test_transcribe_rounds_timestamps_to_millisecond():
 
     assert result.segments[0].start == 0.123
     assert result.segments[0].end == 0.988
+
+
+def test_transcribe_audio_rejects_unsupported_model():
+    with pytest.raises(ValueError, match="Unsupported model"):
+        transcribe_audio(Path("test.wav"), model_name="large")
+
+
+def test_transcribe_audio_forwards_to_faster_whisper():
+    fake_result = object()
+    with patch(
+        "vocal_analyzer.engine.transcription.transcribe_faster_whisper",
+        return_value=fake_result,
+    ) as forwarded:
+        result = transcribe_audio(Path("clip.wav"), model_name="tiny")
+
+    assert result is fake_result
+    forwarded.assert_called_once_with(Path("clip.wav"), "tiny")

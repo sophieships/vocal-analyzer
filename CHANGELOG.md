@@ -3,18 +3,18 @@
 ## Unreleased
 
 ### Transcription backend
-- **Breaking**: Default transcription backend is now `faster-whisper`
-  (was `openai-whisper`). The default Docker image shrinks from
-  ~1.62 GB to ~1.02 GB (~37%) on macOS arm64; warm transcription on a
-  5-minute voice fixture is 1.38x faster at `base` model with <1%
-  word-error divergence and zero millisecond median timestamp drift vs
-  the openai reference (#127, #128). To stay on openai-whisper: set
-  `VOCAL_WHISPER_BACKEND=openai-whisper` and install the renamed extra
-  with `uv sync --extra transcribe-openai`.
-- **Breaking**: Renamed whisper extras. `transcribe-faster` is now
-  `transcribe`; the previous `transcribe` (openai-whisper + torch) is
-  now `transcribe-openai`. Users with existing `uv sync --extra
-  transcribe` installs will get faster-whisper on next resolve.
+- **Breaking**: `faster-whisper` (CTranslate2) is now the only
+  transcription backend. `openai-whisper`, the `transcribe-openai`
+  extra, the `VOCAL_WHISPER_BACKEND` env var, the `backend` kwarg on
+  `transcribe_audio`, and the backend dispatcher are all removed.
+  `torch` is no longer a dependency and the `pytorch-cpu` uv source/
+  index blocks in `pyproject.toml` are gone with it. The default
+  Docker image is ~1.02 GB on macOS arm64 (down from ~1.62 GB under
+  the old backend) with equivalent transcript quality and ~1.4x-2.7x
+  faster runtime (see #127, #128).
+- **Breaking**: The `transcribe` extra now installs faster-whisper. The
+  prior `transcribe-faster` / `transcribe-openai` extra pair is
+  collapsed into this single extra.
 
 ### Developer tooling
 - Add top-level `Makefile` wrapping docker compose and uv dev commands;

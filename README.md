@@ -39,10 +39,8 @@ make sync
 full web UI (including Whisper transcription and WeSpeaker similarity)
 works out of the box — equivalent to `uv sync --extra web --extra transcribe --extra neural`.
 
-The `transcribe` extra installs `faster-whisper` (CTranslate2) — the
-default transcription backend. To use the legacy `openai-whisper`
-backend instead, install `uv sync --extra web --extra transcribe-openai
---extra neural` and set `VOCAL_WHISPER_BACKEND=openai-whisper`.
+The `transcribe` extra installs `faster-whisper` (CTranslate2), the
+sole transcription backend.
 
 ## Running the web UI
 
@@ -53,9 +51,8 @@ make up
 ```
 
 Then open http://localhost:8642. `make up` builds the image with all
-three extras and starts it in the background; `torch` is pinned to the
-PyTorch CPU index so the image does not carry unused CUDA runtime
-wheels. `make logs` tails output, `make down` stops it. See
+three extras and starts it in the background. `make logs` tails
+output, `make down` stops it. See
 [docs/deploy/docker.md](docs/deploy/docker.md) for the security posture,
 volume layout, Whisper model warmup, and how to trim the extras baked
 into the image.

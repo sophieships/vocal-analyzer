@@ -16,10 +16,6 @@ dependencies = [
 transcribe = [
     "faster-whisper>=1.0.3",
 ]
-transcribe-openai = [
-    "openai-whisper>=20231117",
-    "torch>=2.11.0",
-]
 web = [
     "fastapi>=0.115.0",
     "uvicorn>=0.34.0",
@@ -66,21 +62,6 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
-
-[tool.uv.sources]
-# Route torch through the PyTorch CPU index everywhere so Linux
-# installs (Docker + CI + contributor dev) don't drag in ~3.4 GB of
-# CUDA/nvidia-* wheels. macOS wheels on this index still include MPS
-# support for Apple Silicon since MPS is platform-level, not CUDA.
-torch = [{ index = "pytorch-cpu" }]
-
-# explicit = true keeps this index scoped to the torch entry above;
-# without it, uv would consider it for every package and shadow the
-# default PyPI resolutions.
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
 
 [dependency-groups]
 dev = [
