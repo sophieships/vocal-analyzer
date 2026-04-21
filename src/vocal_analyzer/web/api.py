@@ -82,11 +82,7 @@ TERMINAL_JOB_STATUSES = {"done", "error"}
 # as a missing install. See PR #89 second-review Important #2.
 _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
     {
-        "whisper",
         "faster_whisper",
-        "torch",
-        "torchaudio",
-        "tiktoken",
         "ctranslate2",
         "onnxruntime",
     }
@@ -491,10 +487,10 @@ def _run_analysis(
             except ImportError as exc:
                 # A non-Whisper ImportError reaching this block almost always
                 # means a transitive optional dependency is missing (e.g.
-                # torch). Surface whitelisted optional deps under the same
-                # "unavailable" status as WhisperNotAvailableError so the
-                # dashboard can show the install hint. See PR #89 second-
-                # review Important #2: a first-party import breakage
+                # ctranslate2). Surface whitelisted optional deps under the
+                # same "unavailable" status as WhisperNotAvailableError so
+                # the dashboard can show the install hint. See PR #89
+                # second-review Important #2: a first-party import breakage
                 # (vowel_formants or models.timeline) must NOT be mis-
                 # labelled as "install me" — re-classify those as a
                 # generic error so the user sees the real failure mode.
