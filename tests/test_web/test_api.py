@@ -1506,14 +1506,16 @@ def test_expire_jobs_ignores_unlink_errors(client, monkeypatch):
 def test_watchdog_marks_stuck_job_as_error(client):
     """A non-terminal job with a stale heartbeat flips to ``error``."""
     _seed_job("stuck1", status="analyzing", last_heartbeat=100.0)
+    now = 100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1
 
-    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+    api._watchdog_check(now=now)
 
     snapshot = api._get_job_snapshot("stuck1")
     assert snapshot is not None
     assert snapshot["status"] == "error"
     assert snapshot["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
-    assert snapshot["completed_at"] is not None
+    assert snapshot["completed_at"] == now
+    assert snapshot["last_heartbeat"] == now
 
 
 def test_watchdog_leaves_progressing_job_alone(client):
@@ -1632,8 +1634,16 @@ def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status)
     assert snapshot["status"] == expected_status
 
 
-def test_watchdog_sweeps_multiple_jobs_in_one_pass(client):
-    """Mixed-state sweep: two stuck + one progressing + one terminal."""
+def test_watchdog_handles_mixed_state_in_one_pass(client):
+    """Mixed-state sweep: two stuck + one progressing + one terminal.
+
+    Pins the sweep's state-machine behaviour: each job is classified
+    independently, and a future "simplification" that short-circuits
+    on first match (e.g. early return, break-on-flip) would fail here.
+    Not a race test — true concurrent-flip races can't be exercised
+    without hooking inside the critical section; the atomic design is
+    reviewed by inspection of `_watchdog_check`.
+    """
     now = 10_000.0
     _seed_job("stuck_a", status="analyzing", last_heartbeat=0.0)
     _seed_job("stuck_b", status="transcribing", last_heartbeat=0.0)
