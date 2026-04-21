@@ -70,7 +70,11 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 - Whole-recording formants back the flat `f1_median` / `f2_median` / `f3_median` fields whenever available.
 - Whole-recording resonance metadata (`f4_median`, `formant_ceiling_hz`, `formant_dispersion_hz`, `vtl_cm`) stays attached to the whole-recording baseline when present.
 - Per-vowel analysis is additive and must not silently redefine historical benchmark or history semantics.
-- `benchmarks/` stays outside the packaged wheel.
+- `benchmarks/` remains a sibling subsystem, but its Python modules and
+  committed public baseline JSON ship in the wheel so the dashboard works
+  from an installed environment.
+- Generated benchmark caches, artifacts, private-local data, perf fixtures,
+  and audio payloads stay outside the packaged wheel.
 - Product state is local-only JSON under `platformdirs.user_data_dir("vocal-analyzer")`.
 - The benchmark harness emits structured artifacts under `benchmarks/.artifacts/` and committed baselines under `benchmarks/baselines/public/`.
 
