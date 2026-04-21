@@ -161,6 +161,18 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_voice_and_gender_perception_page(built_site: dict[str, str]) -> None:
+    html = built_site["voice-and-gender-perception"]
+    _assert_page_renders(built_site, "voice-and-gender-perception", "cue hierarchy")
+    assert "References" in html
+    # Key citations expected in the References section.
+    for cite in ["Leung", "Gelfer", "Holmberg", "Davies", "Pisanski"]:
+        assert cite in html, f"Expected citation {cite!r} in references."
+    # Forward links into reference pages.
+    for slug in ["pitch", "formants", "voice-quality", "coherence", "methodology"]:
+        assert f"/docs/{slug}" in html, f"Expected forward link to /docs/{slug}"
+
+
 def test_interpreting_your_first_result_page(built_site: dict[str, str]) -> None:
     html = built_site["interpreting-your-first-result"]
     # Narrative touches every tile the reader sees on the dashboard.
