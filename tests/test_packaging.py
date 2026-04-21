@@ -1,0 +1,48 @@
+"""Packaging regression tests."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from zipfile import ZipFile
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+AUDIO_SUFFIXES = {".aif", ".aiff", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
+
+
+def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> None:
+    """The web dashboard imports benchmarks from the installed wheel."""
+    dist_dir = tmp_path / "dist"
+    subprocess.run(
+        ["uv", "build", "--wheel", "--out-dir", str(dist_dir)],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    wheels = sorted(dist_dir.glob("vocal_analyzer-*.whl"))
+    assert len(wheels) == 1
+
+    with ZipFile(wheels[0]) as wheel:
+        names = set(wheel.namelist())
+
+    assert "benchmarks/__init__.py" in names
+    assert "benchmarks/run.py" in names
+    assert "benchmarks/perf/run.py" in names
+    assert any(
+        name.startswith("benchmarks/baselines/public/") and name.endswith("/results.json")
+        for name in names
+    )
+
+    excluded_prefixes = (
+        "benchmarks/.artifacts/",
+        "benchmarks/.cache/",
+        "benchmarks/private_local/",
+        "benchmarks/perf/fixtures/",
+    )
+    for name in names:
+        assert not name.startswith(excluded_prefixes)
+        assert not (name.startswith("benchmarks/") and Path(name).suffix.lower() in AUDIO_SUFFIXES)
+        assert not (name.startswith("benchmarks/") and name.endswith(".md"))
+        assert not name.endswith(("/.gitignore", "/.gitkeep"))
