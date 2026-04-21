@@ -1,0 +1,126 @@
+"""Tests for rendered docs content: layout, sidebar ordering, templating.
+
+These tests drive the actual build step against the real sources so any
+content commit that breaks the pipeline fails CI. Per-page rendering tests
+land in the content commits; this module pins the shared-layout invariants.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from scripts import build_docs
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EN_ROOT = REPO_ROOT / "docs" / "user" / "en"
+
+
+@pytest.fixture
+def built_site(tmp_path: Path) -> dict[str, str]:
+    """Build the real docs corpus into a temp dir and return the manifest.
+
+    Using the real sources (rather than a stub tree) surfaces regressions
+    that only show up against the live content — missing frontmatter keys,
+    unreferenced template vars, duplicate slugs, etc.
+    """
+    out = tmp_path / "build" / "en"
+    manifest = build_docs.build(
+        source_root=EN_ROOT,
+        build_root=out,
+        layout_path=build_docs.LAYOUT_PATH,
+        nav_path=build_docs.NAV_PATH,
+    )
+    return {slug: (out / f"{slug}.html").read_text() for slug in manifest}
+
+
+def test_index_contains_layout_markup(built_site: dict[str, str]) -> None:
+    html = built_site["index"]
+    assert "docs-sidebar" in html
+    assert "docs-content" in html
+    assert "Back to app" in html
+
+
+def test_sidebar_reflects_nav_order(built_site: dict[str, str]) -> None:
+    """Sidebar links appear in the order declared in ``_nav.yml``."""
+    import yaml
+
+    nav = yaml.safe_load((EN_ROOT / "_nav.yml").read_text())
+    slug_order: list[str] = []
+    for section in nav["sections"]:
+        slug_order.extend(section["pages"])
+
+    html = built_site["index"]
+    positions = [html.find(f'href="/docs/{slug}"') for slug in slug_order]
+    for slug, pos in zip(slug_order, positions, strict=True):
+        assert pos > 0, f"Sidebar is missing a link for {slug!r}"
+    # Strictly increasing positions mean no section was reordered.
+    assert positions == sorted(positions), (
+        "Sidebar order does not match _nav.yml — check section / page order."
+    )
+
+
+def test_missing_frontmatter_fails_the_build(tmp_path: Path) -> None:
+    src = tmp_path / "en"
+    dst = tmp_path / "build"
+    src.mkdir(parents=True)
+    (src / "orphan.md").write_text("# No frontmatter here\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        build_docs.build(source_root=src, build_root=dst)
+    message = str(excinfo.value)
+    assert "frontmatter" in message
+
+
+def test_band_variable_substitution(tmp_path: Path) -> None:
+    """Bands from models/ranges.py land in rendered pages verbatim."""
+    src = tmp_path / "en"
+    dst = tmp_path / "build"
+    src.mkdir(parents=True)
+    (src / "index.md").write_text(
+        "---\n"
+        "title: Bands Probe\n"
+        "slug: index\n"
+        "category: reference\n"
+        "---\n"
+        "\n"
+        "Masculine pitch floor: {{ pitch_masculine_low }} {{ pitch_unit }}.\n",
+        encoding="utf-8",
+    )
+
+    build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
+
+    rendered = (dst / "index.html").read_text()
+    from vocal_analyzer.models.ranges import PITCH_RANGES
+
+    assert f"{PITCH_RANGES.masculine.low:g}" in rendered
+    assert PITCH_RANGES.unit in rendered
+
+
+def test_unknown_template_variable_fails_the_build(tmp_path: Path) -> None:
+    src = tmp_path / "en"
+    dst = tmp_path / "build"
+    src.mkdir(parents=True)
+    (src / "index.md").write_text(
+        "---\n"
+        "title: Broken\n"
+        "slug: index\n"
+        "category: reference\n"
+        "---\n\n"
+        "Unknown var {{ not_a_real_var }}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
+    assert "not_a_real_var" in str(excinfo.value)
+
+
+def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
+    """Style guide rule: exactly one ``<h1>`` per page."""
+    for slug, html in built_site.items():
+        # Only count content-area H1s; the layout chrome does not use H1.
+        h1_count = html.lower().count("<h1")
+        assert h1_count == 1, (
+            f"Page {slug!r} has {h1_count} <h1> elements — every page must have "
+            "exactly one."
+        )

@@ -1,24 +1,42 @@
 #!/bin/bash
-# Git pre-commit hook: AGENTS.md sync (CLAUDE.md is the source of truth).
+# Git pre-commit hook: AGENTS.md sync + user-docs build freshness.
 set -euo pipefail
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 SCRIPT_DIR="$PROJECT_ROOT/scripts"
 
-claude_files_changed=$(git diff --cached --name-only | grep -E "^(CLAUDE|AGENTS)\.md$" || true)
+changed_paths=$(git diff --cached --name-only || true)
 
-if [ -z "$claude_files_changed" ]; then
-    exit 0
+claude_files_changed=$(echo "$changed_paths" | grep -E "^(CLAUDE|AGENTS)\.md$" || true)
+
+if [ -n "$claude_files_changed" ]; then
+    echo "CLAUDE/AGENTS changes detected — syncing AGENTS.md from CLAUDE.md..."
+    if output=$("$SCRIPT_DIR/sync_agents.sh" 2>&1); then
+        echo "AGENTS.md synced"
+    else
+        echo "Failed to sync AGENTS.md"
+        echo "Error details:"
+        echo "$output"
+        exit 1
+    fi
 fi
 
-echo "CLAUDE/AGENTS changes detected — syncing AGENTS.md from CLAUDE.md..."
-if output=$("$SCRIPT_DIR/sync_agents.sh" 2>&1); then
-    echo "AGENTS.md synced"
-else
-    echo "Failed to sync AGENTS.md"
-    echo "Error details:"
-    echo "$output"
-    exit 1
+# Rebuild the docs site whenever the content, layout, nav, or build
+# script changes. The build output lives under docs/user/build/ (which
+# is gitignored), so this is really a "does it still build cleanly"
+# check — a broken template variable or missing frontmatter fails fast
+# instead of shipping a 500 to users from /docs/<slug>.
+docs_changed=$(echo "$changed_paths" | grep -E "^docs/user/(en/|layout\.html$)|^scripts/build_docs\.py$" || true)
+
+if [ -n "$docs_changed" ]; then
+    echo "User-docs sources changed — rebuilding..."
+    if output=$(cd "$PROJECT_ROOT" && make docs 2>&1); then
+        echo "User docs built"
+    else
+        echo "User docs build failed:"
+        echo "$output"
+        exit 1
+    fi
 fi
 
 exit 0
