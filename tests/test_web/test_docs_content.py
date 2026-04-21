@@ -161,6 +161,30 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_pitch_reference_page_matches_band_constants(built_site: dict[str, str]) -> None:
+    """Rendered pitch bands must equal the PITCH_RANGES constants."""
+    from vocal_analyzer.models.ranges import PITCH_RANGES
+
+    html = built_site["pitch"]
+    for value in (
+        PITCH_RANGES.masculine.low,
+        PITCH_RANGES.masculine.high,
+        PITCH_RANGES.androgynous.low,
+        PITCH_RANGES.androgynous.high,
+        PITCH_RANGES.feminine.low,
+        PITCH_RANGES.feminine.high,
+    ):
+        assert f"{value:g}" in html, (
+            f"Pitch page should render band value {value!r} verbatim."
+        )
+    # The page must cite the primary F0-calibration studies and name
+    # the adaptive-pitch algorithm explicitly.
+    for phrase in ["Leung", "Gelfer", "Davies", "Holmberg", "De Looze", "two-pass"]:
+        assert phrase in html, (
+            f"Pitch page should reference {phrase!r}."
+        )
+
+
 def test_voice_and_gender_perception_page(built_site: dict[str, str]) -> None:
     html = built_site["voice-and-gender-perception"]
     _assert_page_renders(built_site, "voice-and-gender-perception", "cue hierarchy")
