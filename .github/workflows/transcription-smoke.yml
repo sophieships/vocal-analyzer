@@ -1,0 +1,58 @@
+name: Transcription Smoke (Linux amd64)
+
+# Lightweight smoke: install the transcribe extra and transcribe a short
+# committed CMU Arctic clip end-to-end on Linux amd64. benchmark-smoke
+# runs against pre-transcribed audio, so this workflow is the only CI
+# signal that live transcription still works.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "spikes/fixtures/**"
+      - "src/vocal_analyzer/engine/_whisper_faster.py"
+      - "src/vocal_analyzer/engine/transcription.py"
+      - "src/vocal_analyzer/engine/transcription_errors.py"
+      - "pyproject.toml"
+      - ".github/workflows/transcription-smoke.yml"
+
+jobs:
+  transcription-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.0.0
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install transcribe extra
+        run: uv sync --extra transcribe
+
+      - name: Transcribe committed fixture
+        run: |
+          uv run python - <<'PY'
+          from pathlib import Path
+
+          from vocal_analyzer.engine.transcription import transcribe_audio
+
+          result = transcribe_audio(
+              Path("spikes/fixtures/cmu-slt-a0001.wav"),
+              model_name="tiny",
+          )
+          assert result.full_text, "faster-whisper returned an empty transcript"
+          assert result.segments, "faster-whisper returned no word segments"
+          print(f"OK: {len(result.segments)} segments — {result.full_text!r}")
+          PY
