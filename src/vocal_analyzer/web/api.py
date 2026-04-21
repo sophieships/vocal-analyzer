@@ -72,6 +72,17 @@ _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
+# Flip a non-terminal job to `error` after this many seconds without a
+# heartbeat update. `_update_job` auto-bumps heartbeat on every call, so
+# the real cap is "longest gap between phase boundaries in _run_analysis"
+# — transcription of a long recording on a slow CPU is the worst case,
+# which is why this is conservative. Raise it if you routinely analyse
+# hour-long recordings on limited CPU.
+WATCHDOG_TIMEOUT_SECONDS = 30 * 60
+WATCHDOG_STUCK_ERROR_MESSAGE = (
+    "Worker appears stuck — no progress for over "
+    f"{WATCHDOG_TIMEOUT_SECONDS // 60} minutes. Check server logs."
+)
 TERMINAL_JOB_STATUSES = {"done", "error"}
 # Top-level module names considered "optional transcription dependencies".
 # An ImportError inside the transcription try-block is re-classified as
@@ -225,11 +236,18 @@ def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) ->
 
 
 def _update_job(job_id: str, **fields: Any) -> bool:
-    """Atomically update a job record if it still exists."""
+    """Atomically update a job record if it still exists.
+
+    Every call bumps ``last_heartbeat`` unless the caller supplies one
+    explicitly — any mutation is evidence the worker is making progress,
+    which is what the watchdog relies on. Tests that need to simulate a
+    frozen worker can pass ``last_heartbeat=<old>`` to opt out.
+    """
     with _jobs_lock:
         job = _jobs.get(job_id)
         if job is None:
             return False
+        fields.setdefault("last_heartbeat", time.time())
         job.update(fields)
         return True
 
@@ -241,8 +259,43 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
         return None if job is None else job.copy()
 
 
+def _watchdog_check(now: float | None = None) -> None:
+    """Flip non-terminal jobs with stale heartbeats to ``error``.
+
+    A deadlocked worker would keep the job in ``analyzing``/``transcribing``
+    forever — the client would poll ``/api/status`` indefinitely with no
+    escape hatch. This sweep marks such jobs terminal so the existing
+    error path in ``app.js`` surfaces them. Called from ``_expire_jobs``
+    so every client poll drives the check without a separate thread.
+    """
+    cutoff = (now or time.time()) - WATCHDOG_TIMEOUT_SECONDS
+    stuck_job_ids: list[str] = []
+
+    with _jobs_lock:
+        for job_id, job in _jobs.items():
+            if job.get("status") in TERMINAL_JOB_STATUSES:
+                continue
+            last_heartbeat = job.get("last_heartbeat")
+            if last_heartbeat is not None and last_heartbeat <= cutoff:
+                stuck_job_ids.append(job_id)
+
+    for job_id in stuck_job_ids:
+        logger.error(
+            "Watchdog: job %s has no heartbeat for >%ds — marking errored.",
+            job_id,
+            WATCHDOG_TIMEOUT_SECONDS,
+        )
+        _mark_job_terminal(
+            job_id,
+            status="error",
+            error=WATCHDOG_STUCK_ERROR_MESSAGE,
+        )
+
+
 def _expire_jobs(now: float | None = None) -> None:
     """Remove old terminal jobs and their uploaded audio files."""
+    _watchdog_check(now=now)
+
     cutoff = (now or time.time()) - JOB_TTL_SECONDS
     expired_paths: list[Path] = []
 
@@ -671,6 +724,7 @@ async def upload_audio(
             "result": None,
             "error": None,
             "completed_at": None,
+            "last_heartbeat": time.time(),
         }
 
     _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
@@ -936,6 +990,7 @@ async def rerun_session(
             "result": None,
             "error": None,
             "completed_at": None,
+            "last_heartbeat": time.time(),
         }
 
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
