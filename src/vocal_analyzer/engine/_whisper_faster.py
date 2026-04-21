@@ -2,7 +2,7 @@
 
 Requires the optional ``faster-whisper`` package::
 
-    uv sync --extra transcribe-faster
+    uv sync --extra transcribe
 
 This module is a private implementation detail of
 ``vocal_analyzer.engine.transcription``; callers should always go
@@ -30,7 +30,7 @@ def _require_faster_whisper():
     except ImportError as e:
         raise WhisperNotAvailableError(
             "faster-whisper is not installed. Install it with:\n"
-            "  uv sync --extra transcribe-faster"
+            "  uv sync --extra transcribe"
         ) from e
 
 

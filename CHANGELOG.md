@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Transcription backend
+- **Breaking**: Renamed whisper extras. `transcribe-faster` is now
+  `transcribe`; the previous `transcribe` (openai-whisper + torch) is
+  now `transcribe-openai`. Users with existing `uv sync --extra
+  transcribe` installs will get faster-whisper on next resolve.
+
 ### Developer tooling
 - Add top-level `Makefile` wrapping docker compose and uv dev commands;
   `make up` builds and runs the web UI with all three extras

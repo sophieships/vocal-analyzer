@@ -1,17 +1,17 @@
 """Whisper-based audio transcription with word-level timestamps.
 
 The default backend is ``openai-whisper``; ``faster-whisper`` is
-available as an evaluation backend selected via the ``backend`` kwarg
+available as an alternative backend selected via the ``backend`` kwarg
 or the ``VOCAL_WHISPER_BACKEND`` environment variable. Both backends
 return the same :class:`TranscriptResult` shape.
 
-Install the default backend with::
+Install openai-whisper with::
+
+    uv sync --extra transcribe-openai
+
+Or faster-whisper with::
 
     uv sync --extra transcribe
-
-Or the evaluation backend::
-
-    uv sync --extra transcribe-faster
 """
 
 from __future__ import annotations

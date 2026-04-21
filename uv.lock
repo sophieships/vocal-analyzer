@@ -1620,12 +1620,12 @@ neural = [
     { name = "onnxruntime" },
 ]
 transcribe = [
+    { name = "faster-whisper" },
+]
+transcribe-openai = [
     { name = "openai-whisper" },
     { name = "torch", version = "2.11.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
-]
-transcribe-faster = [
-    { name = "faster-whisper" },
 ]
 web = [
     { name = "fastapi" },
@@ -1647,18 +1647,18 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", marker = "extra == 'web'", specifier = ">=0.115.0" },
-    { name = "faster-whisper", marker = "extra == 'transcribe-faster'", specifier = ">=1.0.3" },
+    { name = "faster-whisper", marker = "extra == 'transcribe'", specifier = ">=1.0.3" },
     { name = "onnxruntime", marker = "extra == 'neural'", specifier = ">=1.17.0" },
-    { name = "openai-whisper", marker = "extra == 'transcribe'", specifier = ">=20231117" },
+    { name = "openai-whisper", marker = "extra == 'transcribe-openai'", specifier = ">=20231117" },
     { name = "platformdirs", specifier = ">=4.0.0" },
     { name = "praat-parselmouth", specifier = ">=0.4.5" },
     { name = "python-multipart", marker = "extra == 'web'", specifier = ">=0.0.9" },
     { name = "rich", specifier = ">=13.0.0" },
-    { name = "torch", marker = "extra == 'transcribe'", specifier = ">=2.11.0", index = "https://download.pytorch.org/whl/cpu" },
+    { name = "torch", marker = "extra == 'transcribe-openai'", specifier = ">=2.11.0", index = "https://download.pytorch.org/whl/cpu" },
     { name = "typer", specifier = ">=0.15.0" },
     { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.34.0" },
 ]
-provides-extras = ["transcribe", "transcribe-faster", "web", "neural"]
+provides-extras = ["transcribe", "transcribe-openai", "web", "neural"]
 
 [package.metadata.requires-dev]
 dev = [

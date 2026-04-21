@@ -14,11 +14,11 @@ dependencies = [
 
 [project.optional-dependencies]
 transcribe = [
+    "faster-whisper>=1.0.3",
+]
+transcribe-openai = [
     "openai-whisper>=20231117",
     "torch>=2.11.0",
-]
-transcribe-faster = [
-    "faster-whisper>=1.0.3",
 ]
 web = [
     "fastapi>=0.115.0",

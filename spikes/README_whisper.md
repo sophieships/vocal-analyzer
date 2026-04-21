@@ -38,7 +38,7 @@ captured by hand during the first run.
 
 Install both extras::
 
-    uv sync --extra transcribe --extra transcribe-faster
+    uv sync --extra transcribe --extra transcribe-openai
 
 Run against the repo's perf fixture plus a short clip::
 
@@ -57,10 +57,10 @@ placeholder for the recommendation).
 The harness does not rebuild Docker images. To produce the size
 numbers for the summary, run::
 
-    VOCAL_EXTRAS=web,transcribe docker compose build
+    VOCAL_EXTRAS=web,transcribe-openai docker compose build
     docker images vocal-analyzer-vocal-analyzer --format "{{.Tag}} {{.Size}}"
 
-    VOCAL_EXTRAS=web,transcribe-faster docker compose build
+    VOCAL_EXTRAS=web,transcribe docker compose build
     docker images vocal-analyzer-vocal-analyzer --format "{{.Tag}} {{.Size}}"
 
 Record both in `spikes/whisper_summary.md` before merging.

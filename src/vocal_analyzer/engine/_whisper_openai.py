@@ -2,7 +2,7 @@
 
 Requires the optional ``openai-whisper`` package::
 
-    uv sync --extra transcribe
+    uv sync --extra transcribe-openai
 
 This module is a private implementation detail of
 ``vocal_analyzer.engine.transcription``; callers should always go
@@ -30,7 +30,7 @@ def _require_whisper():
     except ImportError as e:
         raise WhisperNotAvailableError(
             "openai-whisper is not installed. Install it with:\n"
-            "  uv sync --extra transcribe"
+            "  uv sync --extra transcribe-openai"
         ) from e
 
 
