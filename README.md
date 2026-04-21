@@ -39,6 +39,11 @@ make sync
 full web UI (including Whisper transcription and WeSpeaker similarity)
 works out of the box — equivalent to `uv sync --extra web --extra transcribe --extra neural`.
 
+The `transcribe` extra installs `faster-whisper` (CTranslate2) — the
+default transcription backend. To use the legacy `openai-whisper`
+backend instead, install `uv sync --extra web --extra transcribe-openai
+--extra neural` and set `VOCAL_WHISPER_BACKEND=openai-whisper`.
+
 ## Running the web UI
 
 ### Docker (recommended)
