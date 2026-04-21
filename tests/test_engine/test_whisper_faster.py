@@ -88,6 +88,10 @@ def test_transcribe_extracts_word_segments():
     mock_module.WhisperModel.assert_called_once_with(
         "base", device="cpu", compute_type="int8"
     )
+    mock_model = mock_module.WhisperModel.return_value
+    mock_model.transcribe.assert_called_once_with(
+        "test.wav", word_timestamps=True, beam_size=1
+    )
 
 
 def test_transcribe_handles_empty_generator():

@@ -49,9 +49,14 @@ def transcribe_faster_whisper(
     faster_whisper = _require_faster_whisper()
 
     model = faster_whisper.WhisperModel(model_name, device="cpu", compute_type="int8")
-    # `transcribe` returns (segments_iterable, info); segments is a lazy
-    # generator so we materialize it here to drive the CTranslate2 runtime.
-    segments_iter, _info = model.transcribe(str(audio_path), word_timestamps=True)
+    # beam_size=1 (greedy) for parity with openai-whisper, which decodes
+    # greedily at its default temperature=0 pass. Leaving faster-whisper
+    # on its default beam_size=5 would do ~5x more decoder work per step
+    # without a measurable transcript quality gain on this pipeline's
+    # fixtures; see spikes/whisper_summary.md.
+    segments_iter, _info = model.transcribe(
+        str(audio_path), word_timestamps=True, beam_size=1
+    )
 
     segments: list[TranscriptSegment] = []
     full_text_parts: list[str] = []
