@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### User-facing documentation site
+- New `/docs/*` surface served inline by the FastAPI web app:
+  offline-first, renders pre-built HTML from `docs/user/en/*.md`
+  via `scripts/build_docs.py` (wired to `make docs`). Content covers
+  getting started, a narrative first-analysis walkthrough, a per-
+  metric reference for every tile on the dashboard, methodology /
+  confidence / warning-code enumeration, goal profiles, glossary,
+  FAQ, and troubleshooting.
+- Metric tiles gain a "Learn more →" link to the matching reference
+  page, wired through a new `/api/docs-links` endpoint backed by
+  `src/vocal_analyzer/web/docs_registry.py`. A drift test fails CI
+  if a new metric ships without a docs pointer.
+- App header gains a **Docs** link; the docs layout has a matching
+  "← Back to app" link so moving between surfaces is one click.
+
 ### Transcription backend
 - **Breaking**: `faster-whisper` (CTranslate2) is now the only
   transcription backend. `openai-whisper`, the `transcribe-openai`
