@@ -60,6 +60,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_bars_svg,
     render_vowel_space_svg,
 )
+from vocal_analyzer.web.docs_registry import METRIC_DOCS
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -651,6 +652,20 @@ def _run_analysis(
 @router.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get("/docs-links")
+async def get_docs_links() -> JSONResponse:
+    """Return the metric-key → absolute ``/docs/...`` URL map.
+
+    The frontend fetches this on dashboard boot so every metric tile
+    can render a "Learn more →" link pointing at the right reference
+    page. The map is small (~30 entries), static per server boot, and
+    safe to cache client-side for a session.
+    """
+    return JSONResponse(
+        {key: f"/docs/{ref}" for key, ref in METRIC_DOCS.items()}
+    )
 
 
 @router.post("/upload")

@@ -108,6 +108,20 @@ def test_build_docs_round_trip(tmp_path: Path) -> None:
     assert manifest_file == manifest
 
 
+def test_docs_links_endpoint_returns_registry(client: TestClient) -> None:
+    """/api/docs-links must surface every entry in METRIC_DOCS."""
+    from vocal_analyzer.web.docs_registry import METRIC_DOCS
+
+    response = client.get("/api/docs-links")
+    assert response.status_code == 200
+    body = response.json()
+    assert isinstance(body, dict)
+    for key, ref in METRIC_DOCS.items():
+        assert body.get(key) == f"/docs/{ref}", (
+            f"/api/docs-links should map {key!r} to /docs/{ref}"
+        )
+
+
 def test_docs_router_placeholder_when_build_missing(tmp_path, monkeypatch) -> None:
     """A fresh checkout without ``make docs`` still boots and shows a hint."""
     monkeypatch.setattr(

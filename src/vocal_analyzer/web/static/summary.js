@@ -354,6 +354,7 @@ function buildSummary(result) {
     }
   }
 
+
   const barNodes = [];
 
   for (const target of PRIMARY_METRIC_TARGETS) {
@@ -370,10 +371,62 @@ function buildSummary(result) {
   // the previous render and reattaches the new bar elements without
   // touching innerHTML. Pre-#52 this was `innerHTML = bars.join('')`
   // with each bar built via template literal interpolation.
+  // Decorate the secondary tiles with their docs URLs if the
+  // /api/docs-links cache is populated. Boot-time fetch in app.js
+  // primes the cache before the first analysis finishes; if it
+  // hasn't arrived yet the tiles simply render without the
+  // "Learn more →" link and pick it up on the next analysis.
+  // ``typeof`` guards let the test harness extract buildSummary in
+  // isolation without needing to stub the cache globals.
+  if (typeof _docsLinksCache !== 'undefined' && _docsLinksCache) {
+    applyDocsLinks(metrics, _docsLinksCache);
+  }
+
   document.getElementById('spectrum-bars').replaceChildren(...barNodes);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
   renderVowelCharts(result);
   renderDetailList(document.getElementById('detail-measurements'), metrics);
 }
 
+/**
+ * In-memory cache of /api/docs-links. Populated lazily on first
+ * buildSummary() call and reused for the lifetime of the page. A
+ * single fetch per session is plenty — the map is small and static
+ * per server boot.
+ */
+let _docsLinksCache = null;
+let _docsLinksInFlight = null;
+
+async function _fetchDocsLinks() {
+  if (_docsLinksCache !== null) return _docsLinksCache;
+  if (_docsLinksInFlight) return _docsLinksInFlight;
+  _docsLinksInFlight = fetch('/api/docs-links')
+    .then((res) => (res.ok ? res.json() : {}))
+    .catch(() => ({}))
+    .then((map) => {
+      _docsLinksCache = map || {};
+      _docsLinksInFlight = null;
+      return _docsLinksCache;
+    });
+  return _docsLinksInFlight;
+}
+
+/** Decorate registry metrics in place with their docs URLs.
+ *
+ * Mutates the metric objects so the existing renderTileGrid slot
+ * picks them up without a signature change. Metrics without a
+ * registry pointer (warnings, some legacy keys) simply carry no
+ * docsUrl and the slot stays hidden.
+ */
+function applyDocsLinks(metrics, docsLinks) {
+  if (!Array.isArray(metrics) || !docsLinks) return;
+  for (const metric of metrics) {
+    if (!metric || !metric.key) continue;
+    const url = docsLinks[metric.key];
+    if (url) metric.docsUrl = url;
+  }
+}
+
 window.buildSummary = buildSummary;
+window._fetchDocsLinks = _fetchDocsLinks;
+window._applyDocsLinks = applyDocsLinks;
