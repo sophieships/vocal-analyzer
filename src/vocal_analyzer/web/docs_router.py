@@ -10,10 +10,13 @@ in the ``docs`` dependency group instead of the production ``web`` extra.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DOCS_BUILD_DIR = REPO_ROOT / "docs" / "user" / "build" / "en"
@@ -82,6 +85,7 @@ def docs_manifest() -> Response:
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
+        logger.exception("docs manifest %s failed to parse as JSON", manifest_path)
         return JSONResponse({}, status_code=500)
     return JSONResponse(data)
 
