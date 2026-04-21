@@ -24,7 +24,7 @@ Diagram design rule:
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt, plus NumPy-only sibilant heuristics |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
 | **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
-| **Regression / QA** | **Local-first** `benchmarks/` package (not installed as part of the wheel); batch-runs the analyzer on normalized audio and compares to blessed baselines |
+| **Regression / QA** | **Local-first** `benchmarks/` package; installed with the wheel for dashboard imports while generated/private benchmark payloads stay excluded |
 
 Non-goals today: multi-tenant storage, cloud sync, real-time streaming analysis, or clinical certification.
 
@@ -99,7 +99,7 @@ flowchart TB
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
 | `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
 
-The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. It is **not** part of the published package layout in `pyproject.toml` (wheel only includes `src/vocal_analyzer`).
+The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
 
 ---
 
@@ -359,7 +359,7 @@ These rules are the most important architectural constraints to keep in mind whe
 | Whole-recording formants remain the baseline aggregate | History, flat payload fields, and benchmark comparisons stay stable even when per-vowel analysis is enabled |
 | Per-vowel formants are additive, not a replacement baseline | The project can improve precision without breaking historical comparability |
 | Benchmark comparisons normalize away raw `vowel_segments` and `vowel_summaries` | Stability checks focus on aggregate metrics instead of inherently noisy segment-level detail |
-| `benchmarks/` is a sibling subsystem, not packaged app code | Corpus handling and regression machinery stay out of the installable wheel |
+| `benchmarks/` is a sibling subsystem with a narrow wheel payload | Dashboard imports and public baseline JSON work after install; generated/private/audio payloads stay out of the wheel |
 | Product persistence is local JSON under `platformdirs` | The deployed product stays privacy-preserving and operationally simple |
 
 ## 15. Change impact matrix
