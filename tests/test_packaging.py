@@ -11,7 +11,9 @@ AUDIO_SUFFIXES = {".aif", ".aiff", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
 
 
 def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> None:
-    """The web dashboard imports benchmarks from the installed wheel."""
+    """The built wheel ships benchmark code and public baselines while excluding
+    caches, artifacts, private-local data, perf fixtures, audio payloads, and
+    benchmark markdown filler."""
     dist_dir = tmp_path / "dist"
     subprocess.run(
         ["uv", "build", "--wheel", "--out-dir", str(dist_dir)],
