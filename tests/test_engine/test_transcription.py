@@ -1,6 +1,7 @@
-"""Tests for the Whisper transcription engine.
+"""Tests for the openai-whisper transcription backend.
 
 Since openai-whisper is an optional heavy dependency, these tests mock it.
+Backend dispatch tests live in ``test_transcription_dispatch.py``.
 """
 
 import builtins
@@ -9,10 +10,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from vocal_analyzer.engine._whisper_openai import _require_whisper
 from vocal_analyzer.engine.transcription import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
-    _require_whisper,
     transcribe_audio,
 )
 
@@ -63,7 +64,9 @@ def test_transcribe_extracts_word_segments():
         ],
     }
 
-    with patch("vocal_analyzer.engine.transcription._require_whisper", return_value=mock_whisper):
+    with patch(
+        "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
+    ):
         result = transcribe_audio(Path("test.wav"), model_name="base")
 
     assert result.full_text == "hello world"
@@ -88,7 +91,9 @@ def test_transcribe_handles_empty_segments():
         "segments": [],
     }
 
-    with patch("vocal_analyzer.engine.transcription._require_whisper", return_value=mock_whisper):
+    with patch(
+        "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
+    ):
         result = transcribe_audio(Path("silence.wav"), model_name="tiny")
 
     assert result.full_text == ""
@@ -111,7 +116,9 @@ def test_transcribe_raises_payload_error_when_word_keys_missing():
     }
 
     with (
-        patch("vocal_analyzer.engine.transcription._require_whisper", return_value=mock_whisper),
+        patch(
+            "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
+        ),
         pytest.raises(TranscriptionPayloadError, match="missing required key"),
     ):
         transcribe_audio(Path("test.wav"), model_name="base")
@@ -132,7 +139,9 @@ def test_transcribe_handles_multiple_segments():
         ],
     }
 
-    with patch("vocal_analyzer.engine.transcription._require_whisper", return_value=mock_whisper):
+    with patch(
+        "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
+    ):
         result = transcribe_audio(Path("test.wav"), model_name="small")
 
     assert len(result.segments) == 3

@@ -1,16 +1,44 @@
 """Whisper-based audio transcription with word-level timestamps.
 
-Requires the optional ``openai-whisper`` package::
+The default backend is ``openai-whisper``; ``faster-whisper`` is
+available as an evaluation backend selected via the ``backend`` kwarg
+or the ``VOCAL_WHISPER_BACKEND`` environment variable. Both backends
+return the same :class:`TranscriptResult` shape.
+
+Install the default backend with::
 
     uv sync --extra transcribe
+
+Or the evaluation backend::
+
+    uv sync --extra transcribe-faster
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Final, Literal, get_args
 
-from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.engine._whisper_faster import transcribe_faster_whisper
+from vocal_analyzer.engine._whisper_openai import transcribe_openai_whisper
+from vocal_analyzer.engine.transcription_errors import (
+    TranscriptionPayloadError,
+    WhisperNotAvailableError,
+)
+from vocal_analyzer.models.transcription import TranscriptResult
+
+__all__ = [
+    "DEFAULT_BACKEND",
+    "DEFAULT_MODEL",
+    "SUPPORTED_BACKENDS",
+    "SUPPORTED_MODELS",
+    "TranscriptionBackend",
+    "TranscriptionPayloadError",
+    "WhisperModelName",
+    "WhisperNotAvailableError",
+    "transcribe_audio",
+]
 
 # `WhisperModelName` is the canonical closed set of supported Whisper model
 # sizes. Typing this as a Literal gives mypy/Pyright compile-time narrowing
@@ -25,40 +53,31 @@ WhisperModelName = Literal["tiny", "base", "small", "medium"]
 SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelName)
 DEFAULT_MODEL: Final[WhisperModelName] = "small"
 
+TranscriptionBackend = Literal["openai-whisper", "faster-whisper"]
+SUPPORTED_BACKENDS: Final[tuple[TranscriptionBackend, ...]] = get_args(TranscriptionBackend)
+DEFAULT_BACKEND: Final[TranscriptionBackend] = "openai-whisper"
 
-class WhisperNotAvailableError(Exception):
-    """Raised when the openai-whisper package is not installed."""
-
-
-class TranscriptionPayloadError(Exception):
-    """Raised when Whisper returns a segment payload missing required keys.
-
-    Whisper's word payload contract is ``{"word": str, "start": float,
-    "end": float}``. A model that omits any of those keys is either
-    misconfigured or a different version than we tested against.
-    Surface a clear error rather than letting a ``KeyError`` bubble out
-    of an enumeration loop.
-    """
+_BACKEND_ENV_VAR = "VOCAL_WHISPER_BACKEND"
 
 
-def _require_whisper():
-    """Import and return the whisper module, raising a clear error if missing."""
-    try:
-        import whisper  # type: ignore[import-untyped]
-
-        return whisper
-    except ImportError as e:
-        raise WhisperNotAvailableError(
-            "Whisper is not installed. Install it with:\n"
-            "  uv sync --extra transcribe"
-        ) from e
+def _resolve_backend(backend: str | None) -> TranscriptionBackend:
+    """Pick the backend explicitly, from the env var, or fall back to default."""
+    if backend is None:
+        backend = os.environ.get(_BACKEND_ENV_VAR) or DEFAULT_BACKEND
+    if backend not in SUPPORTED_BACKENDS:
+        raise ValueError(
+            f"Unsupported transcription backend '{backend}'. "
+            f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
+        )
+    return backend  # type: ignore[return-value]
 
 
 def transcribe_audio(
     audio_path: Path,
     model_name: str = DEFAULT_MODEL,
+    backend: str | None = None,
 ) -> TranscriptResult:
-    """Transcribe an audio file using Whisper and return word-level segments.
+    """Transcribe an audio file and return word-level segments.
 
     Args:
         audio_path: Path to the audio file (WAV, MP3, etc.).
@@ -66,43 +85,16 @@ def transcribe_audio(
             The ``base`` model (74M params) is recommended — it provides
             accurate word-level timestamps for clear speech recordings
             while keeping download size reasonable (~150 MB).
+        backend: ``"openai-whisper"`` (default) or ``"faster-whisper"``.
+            When ``None``, honors the ``VOCAL_WHISPER_BACKEND`` environment
+            variable and otherwise defaults to ``openai-whisper``.
     """
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
             f"Unsupported model '{model_name}'. Choose from: {', '.join(SUPPORTED_MODELS)}"
         )
 
-    whisper = _require_whisper()
-    model = whisper.load_model(model_name)
-    raw = model.transcribe(str(audio_path), word_timestamps=True)
-
-    segments: list[TranscriptSegment] = []
-    for seg in raw.get("segments", []):
-        for word_info in seg.get("words", []):
-            try:
-                text = word_info["word"]
-                start = word_info["start"]
-                end = word_info["end"]
-            except KeyError as missing:
-                raise TranscriptionPayloadError(
-                    f"Whisper word payload is missing required key {missing}; "
-                    f"got keys {sorted(word_info.keys())}. This usually means "
-                    "the openai-whisper version installed does not return "
-                    "word-level timestamps in the expected format."
-                ) from missing
-            segments.append(
-                TranscriptSegment(
-                    text=text.strip(),
-                    start=round(start, 3),
-                    end=round(end, 3),
-                )
-            )
-
-    full_text = raw.get("text", "").strip()
-
-    return TranscriptResult(
-        full_text=full_text,
-        segments=segments,
-        model_name=model_name,
-        vowel_formants=[],
-    )
+    resolved = _resolve_backend(backend)
+    if resolved == "openai-whisper":
+        return transcribe_openai_whisper(audio_path, model_name)
+    return transcribe_faster_whisper(audio_path, model_name)
