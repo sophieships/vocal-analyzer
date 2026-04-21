@@ -161,6 +161,20 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
+    html = built_site["dashboard"]
+    _assert_page_renders(built_site, "dashboard", "timeline canvas")
+    for phrase in [
+        "Settings",
+        "History",
+        "Gender Perception Spectrum",
+        "Voice Detail",
+        "Detailed Measurements",
+        "Measurement warnings",
+    ]:
+        assert phrase in html, f"Dashboard page should cover {phrase!r}."
+
+
 def test_coherence_reference_page(built_site: dict[str, str]) -> None:
     html = built_site["coherence"]
     _assert_page_renders(built_site, "coherence", "percentile")
