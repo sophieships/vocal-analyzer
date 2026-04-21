@@ -84,14 +84,20 @@ def test_nav_slugs_are_unique() -> None:
     assert not duplicates, f"Duplicate nav slugs: {sorted(duplicates)}"
 
 
-@pytest.mark.parametrize("category", ["getting-started", "reference", "explanation", "how-to", "further-reading"])
+_ALLOWED_CATEGORIES = (
+    "getting-started",
+    "reference",
+    "explanation",
+    "how-to",
+    "further-reading",
+)
+
+
+@pytest.mark.parametrize("category", _ALLOWED_CATEGORIES)
 def test_known_categories_allowed(category: str) -> None:
     """The style guide enumerates these five categories — reject typos."""
     nav = _load_nav()
     referenced = {section["category"] for section in nav["sections"]}
-    # All referenced categories must be in the known set; the parametrize
-    # just asserts the set is spelled consistently across this test.
-    allowed = {"getting-started", "reference", "explanation", "how-to", "further-reading"}
-    unknown = referenced - allowed
+    unknown = referenced - set(_ALLOWED_CATEGORIES)
     assert not unknown, f"Unknown categories in _nav.yml: {unknown}"
     _ = category  # silence unused-param warning; the parametrize pins allowed set
