@@ -100,10 +100,10 @@ VOCAL_EXTRAS=web,transcribe-openai docker compose build
 ```
 
 The `transcribe` extra installs `faster-whisper` (CTranslate2) — the
-default backend. It produces a ~638 MB image on both amd64 and arm64
-and does not drag in `torch` / `nvidia-*` / `triton`. The
-`transcribe-openai` extra installs the legacy `openai-whisper` + `torch`
-stack for users who need to stay on it; that image is ~1.6 GB.
+default backend. It produces a ~1.0 GB image on macOS arm64 and does
+not drag in `torch` / `nvidia-*` / `triton`. The `transcribe-openai`
+extra installs the legacy `openai-whisper` + `torch` stack for users
+who need to stay on it; that image is ~1.6 GB.
 
 ### Whisper model download
 

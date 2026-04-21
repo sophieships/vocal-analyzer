@@ -5,10 +5,10 @@
 ### Transcription backend
 - **Breaking**: Default transcription backend is now `faster-whisper`
   (was `openai-whisper`). The default Docker image shrinks from
-  ~1.62 GB to ~638 MB; warm transcription on a 5-minute voice fixture
-  is 1.38x faster at `base` model with <1% word-error divergence and
-  zero millisecond median timestamp drift vs the openai reference
-  (#127, #128). To stay on openai-whisper: set
+  ~1.62 GB to ~1.02 GB (~37%) on macOS arm64; warm transcription on a
+  5-minute voice fixture is 1.38x faster at `base` model with <1%
+  word-error divergence and zero millisecond median timestamp drift vs
+  the openai reference (#127, #128). To stay on openai-whisper: set
   `VOCAL_WHISPER_BACKEND=openai-whisper` and install the renamed extra
   with `uv sync --extra transcribe-openai`.
 - **Breaking**: Renamed whisper extras. `transcribe-faster` is now
