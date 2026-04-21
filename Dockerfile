@@ -47,7 +47,7 @@ ARG EXTRAS=web
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
-    && case ",$EXTRAS," in *,transcribe,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
+    && case ",$EXTRAS," in *,transcribe,*|*,transcribe-openai,*) apt-get install -y --no-install-recommends ffmpeg ;; esac \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 10001 vocal \
@@ -63,6 +63,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     XDG_DATA_HOME=/data \
     XDG_CONFIG_HOME=/config \
     XDG_CACHE_HOME=/cache \
+    HF_HOME=/cache/huggingface \
     VOCAL_ANALYZER_MODEL_CACHE=/cache/vocal-analyzer/models
 
 WORKDIR /app

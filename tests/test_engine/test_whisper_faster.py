@@ -54,7 +54,7 @@ def test_require_faster_whisper_raises_when_not_installed():
 
     with (
         patch("builtins.__import__", side_effect=_broken_import),
-        pytest.raises(WhisperNotAvailableError, match="transcribe-faster"),
+        pytest.raises(WhisperNotAvailableError, match="faster-whisper is not installed"),
     ):
         _require_faster_whisper()
 

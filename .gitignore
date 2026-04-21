@@ -71,3 +71,6 @@ benchmarks/perf/fixtures/*.aiff
 
 # Committed spike evaluation artifacts
 !spikes/**/*.json
+
+# Committed spike fixtures (short public-domain audio, used by CI)
+!spikes/fixtures/*.wav

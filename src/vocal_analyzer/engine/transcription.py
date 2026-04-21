@@ -1,17 +1,17 @@
 """Whisper-based audio transcription with word-level timestamps.
 
-The default backend is ``openai-whisper``; ``faster-whisper`` is
-available as an evaluation backend selected via the ``backend`` kwarg
-or the ``VOCAL_WHISPER_BACKEND`` environment variable. Both backends
-return the same :class:`TranscriptResult` shape.
+The default backend is ``faster-whisper``; ``openai-whisper`` remains
+available as a legacy backend selected via the ``backend`` kwarg or the
+``VOCAL_WHISPER_BACKEND`` environment variable. Both backends return
+the same :class:`TranscriptResult` shape.
 
 Install the default backend with::
 
     uv sync --extra transcribe
 
-Or the evaluation backend::
+Or the legacy openai-whisper backend with::
 
-    uv sync --extra transcribe-faster
+    uv sync --extra transcribe-openai
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ DEFAULT_MODEL: Final[WhisperModelName] = "small"
 
 TranscriptionBackend = Literal["openai-whisper", "faster-whisper"]
 SUPPORTED_BACKENDS: Final[tuple[TranscriptionBackend, ...]] = get_args(TranscriptionBackend)
-DEFAULT_BACKEND: Final[TranscriptionBackend] = "openai-whisper"
+DEFAULT_BACKEND: Final[TranscriptionBackend] = "faster-whisper"
 
 _BACKEND_ENV_VAR = "VOCAL_WHISPER_BACKEND"
 
@@ -85,9 +85,9 @@ def transcribe_audio(
             The ``base`` model (74M params) is recommended — it provides
             accurate word-level timestamps for clear speech recordings
             while keeping download size reasonable (~150 MB).
-        backend: ``"openai-whisper"`` (default) or ``"faster-whisper"``.
+        backend: ``"faster-whisper"`` (default) or ``"openai-whisper"``.
             When ``None``, honors the ``VOCAL_WHISPER_BACKEND`` environment
-            variable and otherwise defaults to ``openai-whisper``.
+            variable and otherwise defaults to ``faster-whisper``.
     """
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(

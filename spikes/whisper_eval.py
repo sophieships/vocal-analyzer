@@ -16,7 +16,7 @@ Invocation::
 
 Both extras must be installed first::
 
-    uv sync --extra transcribe --extra transcribe-faster
+    uv sync --extra transcribe --extra transcribe-openai
 """
 
 from __future__ import annotations

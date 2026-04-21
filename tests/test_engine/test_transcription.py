@@ -67,7 +67,9 @@ def test_transcribe_extracts_word_segments():
     with patch(
         "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
     ):
-        result = transcribe_audio(Path("test.wav"), model_name="base")
+        result = transcribe_audio(
+            Path("test.wav"), model_name="base", backend="openai-whisper"
+        )
 
     assert result.full_text == "hello world"
     assert len(result.segments) == 2
@@ -94,7 +96,9 @@ def test_transcribe_handles_empty_segments():
     with patch(
         "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
     ):
-        result = transcribe_audio(Path("silence.wav"), model_name="tiny")
+        result = transcribe_audio(
+            Path("silence.wav"), model_name="tiny", backend="openai-whisper"
+        )
 
     assert result.full_text == ""
     assert result.segments == []
@@ -121,7 +125,7 @@ def test_transcribe_raises_payload_error_when_word_keys_missing():
         ),
         pytest.raises(TranscriptionPayloadError, match="missing required key"),
     ):
-        transcribe_audio(Path("test.wav"), model_name="base")
+        transcribe_audio(Path("test.wav"), model_name="base", backend="openai-whisper")
 
 
 def test_transcribe_handles_multiple_segments():
@@ -142,7 +146,9 @@ def test_transcribe_handles_multiple_segments():
     with patch(
         "vocal_analyzer.engine._whisper_openai._require_whisper", return_value=mock_whisper
     ):
-        result = transcribe_audio(Path("test.wav"), model_name="small")
+        result = transcribe_audio(
+            Path("test.wav"), model_name="small", backend="openai-whisper"
+        )
 
     assert len(result.segments) == 3
     assert result.segments[2].text == "three"
