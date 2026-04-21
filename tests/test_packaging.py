@@ -15,16 +15,16 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
     caches, artifacts, private-local data, perf fixtures, audio payloads, and
     benchmark markdown filler."""
     dist_dir = tmp_path / "dist"
-    subprocess.run(
+    result = subprocess.run(
         ["uv", "build", "--wheel", "--out-dir", str(dist_dir)],
         cwd=REPO_ROOT,
-        check=True,
         capture_output=True,
         text=True,
     )
+    assert result.returncode == 0, f"uv build failed:\n{result.stderr}"
 
     wheels = sorted(dist_dir.glob("vocal_analyzer-*.whl"))
-    assert len(wheels) == 1
+    assert len(wheels) == 1, f"expected exactly one wheel, found: {wheels}"
 
     with ZipFile(wheels[0]) as wheel:
         names = set(wheel.namelist())
@@ -53,8 +53,17 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
         "benchmarks/private_local/",
         "benchmarks/perf/fixtures/",
     )
-    for name in names:
-        assert not name.startswith(excluded_prefixes)
-        assert not (name.startswith("benchmarks/") and Path(name).suffix.lower() in AUDIO_SUFFIXES)
-        assert not (name.startswith("benchmarks/") and name.endswith(".md"))
-        assert not name.endswith(("/.gitignore", "/.gitkeep"))
+    prefix_offenders = [n for n in names if n.startswith(excluded_prefixes)]
+    assert not prefix_offenders, f"excluded-prefix paths leaked into wheel: {prefix_offenders}"
+
+    audio_offenders = [
+        n for n in names
+        if n.startswith("benchmarks/") and Path(n).suffix.lower() in AUDIO_SUFFIXES
+    ]
+    assert not audio_offenders, f"audio payloads leaked into wheel: {audio_offenders}"
+
+    md_offenders = [n for n in names if n.startswith("benchmarks/") and n.endswith(".md")]
+    assert not md_offenders, f"benchmark markdown leaked into wheel: {md_offenders}"
+
+    git_offenders = [n for n in names if n.endswith(("/.gitignore", "/.gitkeep"))]
+    assert not git_offenders, f"git placeholder files leaked into wheel: {git_offenders}"
