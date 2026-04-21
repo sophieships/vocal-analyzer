@@ -161,6 +161,27 @@ def test_first_analysis_page(built_site: dict[str, str]) -> None:
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
+def test_formants_reference_page_matches_band_constants(built_site: dict[str, str]) -> None:
+    from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES
+
+    html = built_site["formants"]
+    for value in (
+        FORMANT_DISPERSION_RANGES.masculine.low,
+        FORMANT_DISPERSION_RANGES.masculine.high,
+        FORMANT_DISPERSION_RANGES.androgynous.low,
+        FORMANT_DISPERSION_RANGES.androgynous.high,
+        FORMANT_DISPERSION_RANGES.feminine.low,
+        FORMANT_DISPERSION_RANGES.feminine.high,
+    ):
+        assert f"{value:g}" in html, (
+            f"Formants page should render dispersion band value {value!r}."
+        )
+    for phrase in ["Reby", "Fitch", "Hillenbrand", "Pisanski", "Burg"]:
+        assert phrase in html, f"Formants page should reference {phrase!r}."
+    # Whole-recording continuity note is load-bearing for the whole docs site.
+    assert "benchmark-continuity" in html or "continuity" in html
+
+
 def test_pitch_reference_page_matches_band_constants(built_site: dict[str, str]) -> None:
     """Rendered pitch bands must equal the PITCH_RANGES constants."""
     from vocal_analyzer.models.ranges import PITCH_RANGES
