@@ -124,3 +124,38 @@ def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
             f"Page {slug!r} has {h1_count} <h1> elements — every page must have "
             "exactly one."
         )
+
+
+# ── Per-page rendering assertions ─────────────────────────────────────
+# Each content commit adds a handful of assertions here so the commit is
+# independently green. The assertions cover: (1) the page renders, (2)
+# its expected title/heading phrase is present, (3) at least one of its
+# internal links targets a real nav entry.
+
+
+def _assert_page_renders(built_site: dict[str, str], slug: str, phrase: str) -> None:
+    assert slug in built_site, f"Expected {slug!r} in built site."
+    html = built_site[slug]
+    assert phrase in html, (
+        f"Expected phrase {phrase!r} in rendered {slug!r} page."
+    )
+
+
+def test_index_page(built_site: dict[str, str]) -> None:
+    _assert_page_renders(built_site, "index", "Vocal Analyzer Docs")
+    assert "/docs/what-is-vocal-analyzer" in built_site["index"]
+
+
+def test_what_is_vocal_analyzer_page(built_site: dict[str, str]) -> None:
+    _assert_page_renders(built_site, "what-is-vocal-analyzer", "Who it is for")
+    assert "/docs/recording-tips" in built_site["what-is-vocal-analyzer"]
+
+
+def test_recording_tips_page(built_site: dict[str, str]) -> None:
+    _assert_page_renders(built_site, "recording-tips", "Sample rate")
+    assert "16 kHz" in built_site["recording-tips"]
+
+
+def test_first_analysis_page(built_site: dict[str, str]) -> None:
+    _assert_page_renders(built_site, "first-analysis", "scan the dashboard")
+    assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
