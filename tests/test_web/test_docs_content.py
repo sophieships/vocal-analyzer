@@ -159,3 +159,26 @@ def test_recording_tips_page(built_site: dict[str, str]) -> None:
 def test_first_analysis_page(built_site: dict[str, str]) -> None:
     _assert_page_renders(built_site, "first-analysis", "scan the dashboard")
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
+
+
+def test_interpreting_your_first_result_page(built_site: dict[str, str]) -> None:
+    html = built_site["interpreting-your-first-result"]
+    # Narrative touches every tile the reader sees on the dashboard.
+    for phrase in [
+        "pitch spectrum bar",
+        "formant dispersion",
+        "Voice Quality",
+        "HNR",
+        "Sibilant",
+        "Coherence",
+        "measurement warning",
+        "References",
+    ]:
+        assert phrase in html, (
+            f"Narrative walkthrough missing expected phrase: {phrase!r}"
+        )
+    # Forward links into reference pages resolve to real pages.
+    for slug in ["pitch", "formants", "voice-quality", "hnr", "sibilants", "coherence"]:
+        assert f"/docs/{slug}" in html, (
+            f"Narrative walkthrough missing forward link: /docs/{slug}"
+        )
