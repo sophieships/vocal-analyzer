@@ -77,6 +77,21 @@ body {
 
 .upload-btn:hover { border-color: var(--accent); }
 
+.header-docs-link {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  text-decoration: none;
+  padding: 0.35rem 0.55rem;
+  border-radius: 6px;
+  transition: color 0.2s, background 0.2s;
+}
+
+.header-docs-link:hover,
+.header-docs-link:focus {
+  color: var(--accent);
+  background: var(--card-alt);
+}
+
 .status-text {
   font-size: 0.8rem;
   color: var(--text-2);

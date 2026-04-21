@@ -154,6 +154,19 @@ def test_layout_consumes_app_design_tokens(built_site: dict[str, str]) -> None:
     assert "Menlo" in html
 
 
+def test_docs_header_has_back_to_app_link(built_site: dict[str, str]) -> None:
+    html = built_site["index"]
+    assert 'href="/"' in html and "Back to app" in html
+
+
+def test_app_header_has_docs_link() -> None:
+    index_html = (
+        REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "index.html"
+    ).read_text()
+    assert 'id="header-docs-link"' in index_html
+    assert 'href="/docs/"' in index_html
+
+
 def test_layout_collapses_sidebar_at_narrow_widths(built_site: dict[str, str]) -> None:
     """CSS media query must collapse the sidebar at <=900px."""
     html = built_site["index"]
