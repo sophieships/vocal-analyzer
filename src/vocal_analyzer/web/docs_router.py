@@ -64,8 +64,12 @@ def _serve_slug(slug: str) -> Response:
 
 
 @docs_router.get("/docs", include_in_schema=False)
-def docs_index_redirect() -> Response:
-    """Serve the docs landing page at both ``/docs`` and ``/docs/``."""
+def docs_index_bare() -> Response:
+    """Serve the landing page directly for ``/docs`` (no trailing slash).
+
+    Registered as its own route rather than relying on a 307 redirect so
+    clients that don't follow redirects still reach the index page.
+    """
     return _serve_slug("index")
 
 

@@ -381,10 +381,10 @@ function buildSummary(result) {
 }
 
 /**
- * In-memory cache of /api/docs-links. Populated lazily on first
- * buildSummary() call and reused for the lifetime of the page. A
- * single fetch per session is plenty — the map is small and static
- * per server boot.
+ * In-memory cache of /api/docs-links. Populated by ``_fetchDocsLinks``
+ * (primed at boot from app.js) and reused for the lifetime of the page.
+ * ``buildSummary`` only reads this cache. A single fetch per session is
+ * plenty — the map is small and static per server boot.
  */
 let _docsLinksCache = null;
 let _docsLinksInFlight = null;
