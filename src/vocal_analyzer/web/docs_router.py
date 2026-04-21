@@ -55,8 +55,6 @@ def _serve_slug(slug: str) -> Response:
         return JSONResponse({"error": "Unknown docs page"}, status_code=404)
 
     if not DOCS_BUILD_DIR.exists():
-        # Build hasn't run — ship the placeholder so CI without `make docs`
-        # still boots and the dev sees a clear next-step message.
         return HTMLResponse(_PLACEHOLDER_HTML)
 
     html_path = DOCS_BUILD_DIR / f"{slug}.html"

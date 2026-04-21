@@ -65,7 +65,6 @@ _RAW: Final[dict[str, str]] = {
 
 
 METRIC_DOCS: Final[MappingProxyType[str, str]] = MappingProxyType(_RAW)
-"""Read-only mapping of metric key → ``<slug>[#<anchor>]``."""
 
 
 def docs_href(metric_key: str) -> str | None:

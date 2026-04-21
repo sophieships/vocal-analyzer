@@ -38,8 +38,6 @@ except ImportError as exc:  # pragma: no cover
     )
     raise SystemExit(1) from exc
 
-# Imported here so band constants live next to the build step — any code
-# change to models/ranges.py shows up the next time make docs runs.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,

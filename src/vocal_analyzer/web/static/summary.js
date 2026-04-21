@@ -103,11 +103,9 @@ let _tileTooltipCounter = 0;
  * or focus. The tooltip uses ``aria-describedby`` so screen readers can
  * announce the description text the same way sighted users see it.
  *
- * A metric whose ``docsUrl`` is populated (commit 21 wires this from
- * ``/api/docs-links``) also gets a "Learn more →" link that carries the
- * reader into the relevant reference page. Absent ``docsUrl`` the slot
- * is simply omitted — the link is purely additive and never a required
- * dependency for the tile to render.
+ * When a metric carries ``docsUrl`` the tile also gets a "Learn more →"
+ * link; absent ``docsUrl`` the slot is omitted so the link is purely
+ * additive and never required for the tile to render.
  */
 function renderTileGrid(container, metrics) {
   if (!container) return;
@@ -367,17 +365,11 @@ function buildSummary(result) {
     if (bar) barNodes.push(bar);
   }
 
-  // replaceChildren accepts a varargs list of Nodes; this fully clears
-  // the previous render and reattaches the new bar elements without
-  // touching innerHTML. Pre-#52 this was `innerHTML = bars.join('')`
-  // with each bar built via template literal interpolation.
-  // Decorate the secondary tiles with their docs URLs if the
-  // /api/docs-links cache is populated. Boot-time fetch in app.js
-  // primes the cache before the first analysis finishes; if it
-  // hasn't arrived yet the tiles simply render without the
-  // "Learn more →" link and pick it up on the next analysis.
-  // ``typeof`` guards let the test harness extract buildSummary in
-  // isolation without needing to stub the cache globals.
+  // Decorate the secondary tiles with their docs URLs when the
+  // /api/docs-links cache is populated. The ``typeof`` guard lets the
+  // test harness extract buildSummary without stubbing cache globals;
+  // if the boot-time fetch hasn't resolved yet, tiles render without
+  // the "Learn more →" link and pick it up on the next analysis.
   if (typeof _docsLinksCache !== 'undefined' && _docsLinksCache) {
     applyDocsLinks(metrics, _docsLinksCache);
   }

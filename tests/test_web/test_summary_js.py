@@ -647,9 +647,9 @@ def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal
 def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> None:
     """The "Learn more" slot appears when a tile carries ``docsUrl``.
 
-    Commit 21 wires ``docsUrl`` from ``/api/docs-links``. This commit
-    ships the slot itself so the wiring has something to land against;
-    absent ``docsUrl`` the tile must render as before without the link.
+    When ``docsUrl`` is present on a secondary metric the tile renders a
+    link to the corresponding docs page; absent ``docsUrl`` the tile
+    must render as before without the link.
     """
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
