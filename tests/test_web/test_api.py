@@ -326,6 +326,7 @@ def _seed_job(
     result: dict | None = None,
     error: str | None = None,
     completed_at: float | None = None,
+    last_heartbeat: float | None = None,
 ) -> None:
     path = audio_path or (api._upload_dir / f"{job_id}_{filename}")
     with api._jobs_lock:
@@ -337,6 +338,7 @@ def _seed_job(
             "result": result,
             "error": error,
             "completed_at": completed_at,
+            "last_heartbeat": last_heartbeat,
         }
 
 
@@ -1496,6 +1498,96 @@ def test_expire_jobs_ignores_unlink_errors(client, monkeypatch):
 
     with api._jobs_lock:
         assert "locked1" not in api._jobs
+
+
+# ── Watchdog ──────────────────────────────────────────────────
+
+
+def test_watchdog_marks_stuck_job_as_error(client):
+    """A non-terminal job with a stale heartbeat flips to ``error``."""
+    _seed_job("stuck1", status="analyzing", last_heartbeat=100.0)
+
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+
+    snapshot = api._get_job_snapshot("stuck1")
+    assert snapshot is not None
+    assert snapshot["status"] == "error"
+    assert "stuck" in (snapshot["error"] or "").lower()
+    assert snapshot["completed_at"] is not None
+
+
+def test_watchdog_leaves_progressing_job_alone(client):
+    """A fresh heartbeat keeps the job in its in-progress state."""
+    _seed_job("fresh1", status="transcribing", last_heartbeat=1000.0)
+
+    api._watchdog_check(now=1000.0 + api.WATCHDOG_TIMEOUT_SECONDS - 1)
+
+    snapshot = api._get_job_snapshot("fresh1")
+    assert snapshot is not None
+    assert snapshot["status"] == "transcribing"
+    assert snapshot["error"] is None
+
+
+def test_watchdog_skips_terminal_jobs(client):
+    """Already-finished jobs are never re-marked, even with stale heartbeats."""
+    _seed_job(
+        "done1",
+        status="done",
+        last_heartbeat=0.0,
+        completed_at=0.0,
+        result={"ok": True},
+    )
+
+    api._watchdog_check(now=api.WATCHDOG_TIMEOUT_SECONDS * 10)
+
+    snapshot = api._get_job_snapshot("done1")
+    assert snapshot is not None
+    assert snapshot["status"] == "done"
+    assert snapshot["error"] is None
+
+
+def test_watchdog_skips_jobs_without_heartbeat(client):
+    """Jobs missing ``last_heartbeat`` must not be flipped (legacy/safe default)."""
+    _seed_job("legacy1", status="analyzing", last_heartbeat=None)
+
+    api._watchdog_check(now=api.WATCHDOG_TIMEOUT_SECONDS * 10)
+
+    snapshot = api._get_job_snapshot("legacy1")
+    assert snapshot is not None
+    assert snapshot["status"] == "analyzing"
+
+
+def test_update_job_bumps_heartbeat(client):
+    """Every ``_update_job`` call refreshes ``last_heartbeat``."""
+    _seed_job("bump1", status="analyzing", last_heartbeat=100.0)
+
+    api._update_job("bump1", progress="Extracting pitch...")
+
+    snapshot = api._get_job_snapshot("bump1")
+    assert snapshot is not None
+    assert snapshot["last_heartbeat"] > 100.0
+
+
+def test_update_job_honors_explicit_heartbeat(client):
+    """Callers that pass ``last_heartbeat=`` win over the auto-bump default."""
+    _seed_job("bump2", status="analyzing", last_heartbeat=100.0)
+
+    api._update_job("bump2", progress="simulated freeze", last_heartbeat=50.0)
+
+    snapshot = api._get_job_snapshot("bump2")
+    assert snapshot is not None
+    assert snapshot["last_heartbeat"] == 50.0
+
+
+def test_expire_jobs_invokes_watchdog(client):
+    """``_expire_jobs`` must run the watchdog sweep so polling drives it."""
+    _seed_job("integration1", status="analyzing", last_heartbeat=100.0)
+
+    api._expire_jobs(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+
+    snapshot = api._get_job_snapshot("integration1")
+    assert snapshot is not None
+    assert snapshot["status"] == "error"
 
 
 # ── Session persistence + load endpoints ──────────────────────
