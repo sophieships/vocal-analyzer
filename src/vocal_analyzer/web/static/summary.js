@@ -102,6 +102,12 @@ let _tileTooltipCounter = 0;
  * label, formatted value, and an info icon that reveals a tooltip on hover
  * or focus. The tooltip uses ``aria-describedby`` so screen readers can
  * announce the description text the same way sighted users see it.
+ *
+ * A metric whose ``docsUrl`` is populated (commit 21 wires this from
+ * ``/api/docs-links``) also gets a "Learn more →" link that carries the
+ * reader into the relevant reference page. Absent ``docsUrl`` the slot
+ * is simply omitted — the link is purely additive and never a required
+ * dependency for the tile to render.
  */
 function renderTileGrid(container, metrics) {
   if (!container) return;
@@ -147,6 +153,15 @@ function renderTileGrid(container, metrics) {
       tooltip.className = 'metric-tile-tooltip';
       tooltip.textContent = metric.tooltip;
       tile.appendChild(tooltip);
+    }
+
+    if (metric.docsUrl) {
+      const learn = document.createElement('a');
+      learn.className = 'metric-tile-docs-link';
+      learn.href = metric.docsUrl;
+      learn.textContent = 'Learn more \u2192';
+      learn.setAttribute('aria-label', `Learn more about ${metric.label}`);
+      tile.appendChild(learn);
     }
 
     container.appendChild(tile);

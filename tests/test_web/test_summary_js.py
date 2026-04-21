@@ -644,6 +644,107 @@ def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> None:
+    """The "Learn more" slot appears when a tile carries ``docsUrl``.
+
+    Commit 21 wires ``docsUrl`` from ``/api/docs-links``. This commit
+    ships the slot itself so the wiring has something to land against;
+    absent ``docsUrl`` the tile must render as before without the link.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
+
+    script = textwrap.dedent(
+        f"""
+        let _tileTooltipCounter = 0;
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag, className: '', id: '', role: '', type: '', href: '',
+            children: [], textContent: '', attributes: {{}},
+            setAttribute(name, value) {{ this.attributes[name] = value; }},
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{ return makeNode(tag); }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        const metrics = [
+          {{
+            key: 'hnr_db',
+            label: 'HNR',
+            category: 'secondary',
+            value: 20.0,
+            unit: 'dB',
+            formatted_value: '20.0 dB',
+            classification: '',
+            tooltip: '',
+            extras: {{}},
+            docsUrl: '/docs/hnr',
+          }},
+          {{
+            key: 'pitch_expressiveness',
+            label: 'Pitch Expressiveness',
+            category: 'secondary',
+            value: 3.0,
+            unit: 'ST',
+            formatted_value: '3.0 ST',
+            classification: '',
+            tooltip: '',
+            extras: {{}},
+            // No docsUrl -> no "Learn more" link.
+          }},
+        ];
+
+        renderTileGrid(container, metrics);
+
+        function summarize(node) {{
+          return {{
+            tag: node.tag, className: node.className, href: node.href,
+            text: node.textContent, children: node.children.map(summarize),
+          }};
+        }}
+
+        console.log(JSON.stringify({{
+          tiles: container.children.map(summarize),
+        }}));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True,
+    )
+    output = json.loads(completed.stdout.strip())
+    tiles = output["tiles"]
+    assert len(tiles) == 2
+
+    # First tile (HNR) has the docs link.
+    hnr_children = tiles[0]["children"]
+    docs_links = [c for c in hnr_children if c["className"] == "metric-tile-docs-link"]
+    assert len(docs_links) == 1
+    assert docs_links[0]["href"] == "/docs/hnr"
+    assert "Learn more" in docs_links[0]["text"]
+
+    # Second tile (Pitch Expressiveness) has no docs link.
+    pe_children = tiles[1]["children"]
+    pe_links = [c for c in pe_children if c["className"] == "metric-tile-docs-link"]
+    assert pe_links == [], "Tile without docsUrl must not render a docs link."
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_build_summary_accepts_empty_metrics_array() -> None:
     """Empty `metrics` is a valid 'no data this recording' state.
 
