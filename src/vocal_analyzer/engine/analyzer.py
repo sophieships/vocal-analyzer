@@ -261,9 +261,11 @@ def _build_metric_evidence(
         ``sibilant_analysis_disabled`` (method off),
         ``sample_rate_below_16khz`` (gated), ``no_sibilant_detected``
         (ran but nothing found), ``transcript_unavailable`` (word_gated
-        selected without a transcript), or
+        selected without a transcript),
         ``no_sibilant_words_in_transcript`` (transcript present but no
-        qualifying words).
+        qualifying words), or ``no_sibilant_frames_in_words``
+        (qualifying words present but the spectral detector rejected
+        every frame inside them).
       - speaker_similarity: present values top out at 'moderate' with a
         ``descriptive_cue`` reason so the UI cannot mis-frame a
         user-reference cosine as speaker verification. Missing values
@@ -375,6 +377,11 @@ def _build_metric_evidence(
     ):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_words_in_transcript")
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
+        "no_frames_detected"
+    ):
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("no_sibilant_frames_in_words")
     elif not has_sibilants:
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_detected")

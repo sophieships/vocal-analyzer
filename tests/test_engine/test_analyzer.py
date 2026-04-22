@@ -521,17 +521,21 @@ def test_build_metric_evidence_word_gated_flags_no_sibilant_words() -> None:
     assert evidence["sibilants"].reasons == ("no_sibilant_words_in_transcript",)
 
 
-def test_build_metric_evidence_word_gated_flags_no_frames_as_generic_miss() -> None:
+def test_build_metric_evidence_word_gated_flags_no_frames_in_words() -> None:
+    """Qualifying words matched, but every frame inside them was rejected.
+
+    Distinct from the energy path's generic ``no_sibilant_detected`` so
+    the UI can tell a user that the gate *did* find s/z words — the
+    spectral detector just rejected every frame inside them.
+    """
     evidence = _evidence(
         sibilant_method="word_gated",
         has_sibilants=False,
         sibilant_word_gated_reason="no_frames_detected",
     )
 
-    # Transcript words qualified but spectral found nothing — same as
-    # the energy path's "ran but nothing found".
     assert evidence["sibilants"].confidence == "unavailable"
-    assert evidence["sibilants"].reasons == ("no_sibilant_detected",)
+    assert evidence["sibilants"].reasons == ("no_sibilant_frames_in_words",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
