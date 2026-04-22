@@ -13,11 +13,12 @@ in the voice-training literature as a perceptually gendered cue. Vocal
 Analyzer reports a set of sibilant-spectrum summaries when the
 heuristic detector finds enough fricative-like energy in the recording.
 
-> **Caveat:** The sibilant detector is a **heuristic**, not phone-
-> level segmentation. Confidence on sibilant tiles is capped at
-> **moderate** even in ideal recording conditions because the
-> detector cannot distinguish `/s/` from similar high-frequency
-> fricatives (`/ʃ/`, noise bursts, some affricates) reliably.
+> **Default caveat:** With the default **energy** detector, confidence
+> on sibilant tiles is capped at **moderate** because it cannot
+> distinguish `/s/` from similar high-frequency fricatives (`/ʃ/`,
+> noise bursts, some affricates) reliably. Switching to the optional
+> **word-gated** method (see below) uses the Whisper transcript to
+> raise that cap to **high** when the two signals agree.
 
 ## Reported values
 
@@ -73,15 +74,42 @@ confidence framing of the detector, a band overlay would imply
 more precision than the measurement actually has. Sibilants are
 reported as descriptive cues only.
 
-## Turning sibilant analysis off
+## Choosing a sibilant method
 
-The sidebar **Sibilant analysis** setting accepts two values:
+The sidebar **Sibilant analysis** setting accepts three values:
 
-- **Energy heuristic** (default) — runs the detector and reports the
-  four tiles when enough sibilant-like segments are found.
+- **Energy heuristic** (default) — runs the high-frequency detector
+  over the whole recording and reports the four tiles when enough
+  sibilant-like segments are found. Confidence caps at **moderate**.
+- **Word-gated** — runs the same spectral detector but only inside
+  transcript words whose orthography suggests `/s/` or `/z/`. Requires
+  transcription to be enabled (the web UI runs Whisper automatically;
+  the CLI needs the `transcribe` extra and a `--sibilant-method
+  word_gated` flag). When both signals agree on a segment, the tile
+  confidence unlocks to **high** with a `word_gated` reason. If
+  transcription is unavailable, the sibilant tiles show
+  `transcript_unavailable`; if no transcript words contain `s` or
+  `z`, they show `no_sibilant_words_in_transcript`.
 - **Off** — skips the detector entirely. Useful for recordings where
   the high-frequency spectrum is dominated by noise or music and the
   detector produces misleading values.
+
+### Word-gated trade-offs
+
+The orthographic filter is intentionally narrow: it accepts words
+containing `s` or `z` and rejects anything containing the `sh`
+digraph (English `/ʃ/`). This leaves a few honest edge cases:
+
+- **False positive**: words like "measure" (`/ʒ/`) match on `s` and
+  are scanned. The spectral detector still has to agree for the
+  segment to contribute, which bounds the damage but does not
+  eliminate it.
+- **False negative**: soft `c` ("city" → `/s/`) and silent letters
+  ("island") are skipped. The whole-recording **energy** method
+  remains the right choice if you care about every fricative.
+
+If either trade-off matters for your use case, stick with the default
+**energy** method.
 
 ## Caveats
 
