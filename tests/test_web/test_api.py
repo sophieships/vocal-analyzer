@@ -1311,6 +1311,33 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     assert "uv sync --extra transcribe" in payload["transcript_status"]["message"]
 
 
+def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client):
+    """The word_gated install hint must cover both transcription failure paths.
+
+    A user who requested word_gated hitting the optional-dep ImportError
+    branch should get the same method-aware install hint as the
+    WhisperNotAvailableError branch — the root cause is identical.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError(
+                    "No module named 'faster_whisper'", name="faster_whisper"
+                ),
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/result/{resp.json()['job_id']}").json()
+    message = payload["transcript_status"]["message"]
+    assert payload["transcript_status"]["state"] == "unavailable"
+    assert "word-gated" in message
+    assert "uv sync --extra transcribe" in message
+
+
 def test_upload_classifies_first_party_importerror_as_error(client):
     """ImportError on a non-whitelisted module must NOT be mis-labelled as 'install me'.
 

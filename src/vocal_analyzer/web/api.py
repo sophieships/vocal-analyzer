@@ -497,13 +497,22 @@ def _run_analysis(
                     failed_module,
                     job_id,
                 )
-                transcript_status = {
-                    "state": "unavailable",
-                    "message": (
+                if config.sibilant_method == "word_gated":
+                    message = (
+                        "Transcription unavailable, so the word-gated sibilant "
+                        "analysis cannot run. An optional dependency could "
+                        "not be imported. Install with: "
+                        "uv sync --extra transcribe"
+                    )
+                else:
+                    message = (
                         "Transcription unavailable: an optional dependency "
                         "could not be imported. Install with: "
                         "uv sync --extra transcribe"
-                    ),
+                    )
+                transcript_status = {
+                    "state": "unavailable",
+                    "message": message,
                 }
             else:
                 logger.exception(
