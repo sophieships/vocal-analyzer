@@ -2472,6 +2472,126 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
     )
 
 
+def test_upload_surfaces_segment_formants_failure_distinct_status(client):
+    """A post-analysis segment-formants crash must not poison the dashboard.
+
+    extract_segment_formants runs in Phase B (after analyze_sound) and
+    is guarded by its own try/except. A crash should surface a distinct
+    transcript_status message so the user understands the transcript is
+    unavailable for segment-level reasons (not the whisper stage
+    itself), while the primary analysis still lands.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=SimpleNamespace(
+                    full_text="sass",
+                    segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+                    model_name="base",
+                    vowel_formants=[],
+                    to_dict=lambda: {
+                        "full_text": "sass",
+                        "segments": [{"text": "sass", "start": 0.0, "end": 0.3}],
+                        "model_name": "base",
+                        "vowel_formants": [],
+                    },
+                ),
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                side_effect=RuntimeError("formant shape mismatch"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert payload["transcript_status"] == {
+        "state": "error",
+        "message": (
+            "Segment-level formants failed, so these results do not "
+            "include transcript data."
+        ),
+    }
+    # Primary analysis still landed.
+    assert payload["analysis"] is not None
+
+
+def test_rerun_session_word_gated_transcribes_before_analyze(client):
+    """Rerun inherits the Phase A/B reorder.
+
+    A regression that short-circuits transcription on the rerun path
+    would silently downgrade word_gated to transcript_unavailable, and
+    the existing rerun test only checks the config field — not that
+    segments actually flow into analyze_sound.
+    """
+    _upload_with_analysis(client)
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+        captured["sibilant_method"] = config.sibilant_method
+        captured["segments_text"] = [
+            seg.text for seg in (transcript_segments or [])
+        ]
+        return _FakeAnalysisResult().with_word_gated_sibilants()
+
+    stub_transcript = SimpleNamespace(
+        full_text="sass",
+        segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+        model_name="base",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "sass",
+            "segments": [{"text": "sass", "start": 0.0, "end": 0.3}],
+            "model_name": "base",
+            "vowel_formants": [],
+        },
+    )
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"sibilant_method": "word_gated"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["sibilant_method"] == "word_gated"
+    assert captured["segments_text"] == ["sass"]
+
+
 def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(client):
     """When LTAS is missing but voice_quality is otherwise present, the
     voice_quality evidence reasons include the ltas_unavailable token
