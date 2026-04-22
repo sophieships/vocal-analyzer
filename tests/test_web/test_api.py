@@ -1143,6 +1143,34 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
     assert payload["timeline"]["word_segments"] == []
 
 
+def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client):
+    """If a user explicitly picked word_gated, silent degradation isn't enough.
+
+    The CLI fails fast with an install hint; the web path can't fail
+    fast because the rest of the analysis is still useful, but the
+    transcript_status message has to tell the user how to unlock the
+    method they asked for.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert payload["transcript_status"]["state"] == "unavailable"
+    message = payload["transcript_status"]["message"]
+    assert "word-gated" in message
+    assert "uv sync --extra transcribe" in message
+
+
 def test_upload_marks_transcription_exception_without_failing_job(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)

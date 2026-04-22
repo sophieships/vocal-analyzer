@@ -479,10 +479,15 @@ def _run_analysis(
             transcript = transcribe_audio(audio_path, model_name=effective_model)
         except WhisperNotAvailableError:
             logger.info("Skipping transcription because Whisper is unavailable.")
-            transcript_status = {
-                "state": "unavailable",
-                "message": "Transcription unavailable for this recording.",
-            }
+            if config.sibilant_method == "word_gated":
+                message = (
+                    "Transcription unavailable, so the word-gated sibilant "
+                    "analysis cannot run. Install with: "
+                    "uv sync --extra transcribe"
+                )
+            else:
+                message = "Transcription unavailable for this recording."
+            transcript_status = {"state": "unavailable", "message": message}
         except ImportError as exc:
             failed_module = (exc.name or "").split(".", 1)[0]
             if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
