@@ -16,8 +16,14 @@ from vocal_analyzer.engine.analyzer import (
     SibilantAnalysisMethod,
     SpeakerSimilarityMethod,
     analyze_file,
+    analyze_sound,
 )
-from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, UnusableAudioError
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+    load_audio,
+)
 from vocal_analyzer.engine.formants import FormantAnalysisMode
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 from vocal_analyzer.summaries.interpreter import generate_summary
@@ -102,7 +108,12 @@ def analyze(
         SibilantAnalysisMethod,
         typer.Option(
             "--sibilant-method",
-            help="Sibilant analysis method: energy or off.",
+            help=(
+                "Sibilant analysis method: energy (default heuristic), "
+                "word_gated (runs the heuristic only inside transcript "
+                "words whose orthography suggests /s/ or /z/; requires "
+                "the transcribe extra), or off."
+            ),
         ),
     ] = "energy",
     speaker_reference: Annotated[
@@ -160,7 +171,41 @@ def analyze(
             speaker_similarity_method=resolved_similarity_method,
             speaker_reference_name=speaker_reference,
         )
-        result = analyze_file(audio_file, config=config)
+        if sibilant_method == "word_gated":
+            # Transcribe first so the analyzer's word_gated path has
+            # segments to gate on. A missing transcribe extra fails fast
+            # here with a clear install hint rather than silently
+            # degrading to the energy path.
+            try:
+                from vocal_analyzer.engine.transcription import (
+                    WhisperNotAvailableError,
+                    transcribe_audio,
+                )
+            except ImportError as exc:
+                console.print(
+                    "[red]Error:[/red] --sibilant-method word_gated requires the "
+                    "transcribe extra. Install it with: "
+                    "[bold]uv sync --extra transcribe[/bold]"
+                )
+                raise typer.Exit(1) from exc
+            try:
+                transcript = transcribe_audio(audio_file)
+            except WhisperNotAvailableError as exc:
+                console.print(
+                    "[red]Error:[/red] --sibilant-method word_gated requires "
+                    "faster-whisper. Install it with: "
+                    "[bold]uv sync --extra transcribe[/bold]"
+                )
+                raise typer.Exit(1) from exc
+            sound = load_audio(audio_file)
+            result = analyze_sound(
+                sound,
+                config=config,
+                file_path=str(audio_file),
+                transcript_segments=transcript.segments,
+            )
+        else:
+            result = analyze_file(audio_file, config=config)
     except AudioLoadError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None

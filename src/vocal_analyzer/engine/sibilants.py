@@ -1,22 +1,27 @@
 """Heuristic sibilant-like fricative detection and spectral moments.
 
-This module deliberately avoids phone-recognition dependencies. The detector is
-an energy/ZCR heuristic for /s/-like high-frequency frication; it is useful as a
-descriptive cue, not as phone-level forced alignment.
+This module deliberately avoids phone-recognition dependencies. The default
+detector is an energy/ZCR heuristic for /s/-like high-frequency frication.
+A word-gated variant runs the same spectral detector inside transcript
+word windows whose orthography suggests /s/ or /z/ — a cheap way to raise
+confidence above the heuristic's moderate cap when transcription is
+available.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
-from typing import Final
+from typing import Final, Literal, NamedTuple
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.voicing import is_near_voiced_time
-from vocal_analyzer.models.results import SibilantResult
+from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
+from vocal_analyzer.models.transcription import TranscriptSegment
 
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
 FRAME_DURATION_S: Final[float] = 0.025
@@ -253,12 +258,12 @@ def _segment_median(segment: _SibilantSegment, attr: str) -> float:
     return float(np.median([getattr(frame, attr) for frame in segment.frames]))
 
 
-def extract_sibilant_moments(
-    sound: parselmouth.Sound,
-    voiced_info: VoicedFrameInfo,
+def _aggregate_sibilant_segments(
+    segments: list[_SibilantSegment],
+    *,
+    method: SibilantMethodName,
 ) -> SibilantResult | None:
-    """Return aggregate heuristic sibilant-like fricative moments."""
-    segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
+    """Aggregate per-segment spectral moments into a ``SibilantResult``."""
     if not segments:
         return None
 
@@ -297,5 +302,80 @@ def extract_sibilant_moments(
         kurtosis=round(kurtosis, 3),
         segment_count=len(segments),
         total_duration_s=round(total_duration_s, 3),
-        method="energy",
+        method=method,
     )
+
+
+def extract_sibilant_moments(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+) -> SibilantResult | None:
+    """Return aggregate heuristic sibilant-like fricative moments."""
+    segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
+    return _aggregate_sibilant_segments(segments, method="energy")
+
+
+# When a transcript is available, we raise confidence above the
+# heuristic's moderate cap by running the same spectral detector only
+# inside words whose orthography suggests an /s/ or /z/ phone. This is
+# a cheaper stand-in for phone-level forced alignment, not a replacement.
+
+_SIBILANT_LETTERS: Final[frozenset[str]] = frozenset("sz")
+_PALATAL_DIGRAPH: Final[str] = "sh"
+
+WordGatedReason = Literal[
+    "ok",
+    "no_sibilant_words",
+    "no_frames_detected",
+    "transcript_unavailable",
+]
+
+
+class WordGatedSibilantOutcome(NamedTuple):
+    """Result plus a reason hint so the analyzer can map to evidence codes."""
+
+    result: SibilantResult | None
+    reason: WordGatedReason
+
+
+def _is_sibilant_word(text: str) -> bool:
+    """Return True when *text*'s orthography suggests /s/ or /z/.
+
+    Narrow on purpose: accepts alphabetic words containing ``s`` or ``z``
+    and rejects any word containing ``sh`` (conservatively covering
+    English /ʃ/, including edge cases like "mishap"). Known false
+    positives include words like "measure" (/ʒ/); known false negatives
+    include soft ``c`` ("city" → /s/). The word-gated pipeline tolerates
+    both because the spectral detector must still agree for a frame to
+    contribute.
+    """
+    cleaned = "".join(ch for ch in text.lower() if ch.isalpha())
+    if not cleaned or _PALATAL_DIGRAPH in cleaned:
+        return False
+    return any(ch in _SIBILANT_LETTERS for ch in cleaned)
+
+
+def extract_sibilant_moments_word_gated(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    word_intervals: Sequence[TranscriptSegment],
+) -> WordGatedSibilantOutcome:
+    """Return sibilant moments computed only within candidate-word windows."""
+    windows = [
+        (segment.start, segment.end)
+        for segment in word_intervals
+        if segment.end > segment.start and _is_sibilant_word(segment.text)
+    ]
+    if not windows:
+        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+
+    candidates = _detect_candidate_frames(sound, voiced_info)
+    in_window = [
+        frame for frame in candidates
+        if any(start <= frame.center_time <= end for start, end in windows)
+    ]
+    segments = _form_sibilant_segments(in_window)
+    result = _aggregate_sibilant_segments(segments, method="word_gated")
+    if result is None:
+        return WordGatedSibilantOutcome(None, "no_frames_detected")
+    return WordGatedSibilantOutcome(result, "ok")

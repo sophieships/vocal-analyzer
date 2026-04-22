@@ -54,6 +54,68 @@ def test_analyze_command_rejects_unknown_sibilant_method(monkeypatch) -> None:
     assert "bogus" in result.output
 
 
+def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from vocal_analyzer.engine import transcription as transcription_module
+
+    captured: dict = {}
+
+    transcript = SimpleNamespace(
+        segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+    )
+
+    def fake_transcribe(path, model_name="small"):
+        captured["transcribe_called"] = True
+        return transcript
+
+    def fake_load_audio(_path):
+        captured["load_audio_called"] = True
+        return object()
+
+    def fake_analyze_sound(_sound, *, config, file_path, transcript_segments=None):
+        captured["sibilant_method"] = config.sibilant_method
+        captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr(transcription_module, "transcribe_audio", fake_transcribe)
+    monkeypatch.setattr(analyze_cmd, "load_audio", fake_load_audio)
+    monkeypatch.setattr(analyze_cmd, "analyze_sound", fake_analyze_sound)
+
+    runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "word_gated"])
+
+    assert captured["transcribe_called"] is True
+    assert captured["load_audio_called"] is True
+    assert captured["sibilant_method"] == "word_gated"
+    assert captured["segments_text"] == ["sass"]
+
+
+def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
+    monkeypatch,
+) -> None:
+    from vocal_analyzer.engine import transcription as transcription_module
+    from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+
+    def raise_missing(path, model_name="small"):
+        raise WhisperNotAvailableError("not installed")
+
+    monkeypatch.setattr(transcription_module, "transcribe_audio", raise_missing)
+
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("analyze_sound must not run when whisper is missing")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_sound", should_not_run)
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--sibilant-method", "word_gated"],
+    )
+
+    assert result.exit_code != 0
+    # Rich wraps the hint mid-line at narrow widths; match on the
+    # distinctive tail so the test is resilient to terminal width.
+    assert "--extra transcribe" in result.output.replace("\n", " ")
+
+
 def test_analyze_command_default_speaker_similarity_is_off(monkeypatch) -> None:
     captured = {}
 

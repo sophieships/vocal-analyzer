@@ -138,6 +138,22 @@ class _FakeAnalysisResult:
         )
         return self
 
+    def with_word_gated_sibilants(self) -> _FakeAnalysisResult:
+        """Attach a word_gated SibilantResult + high-confidence evidence."""
+        self._result.sibilants = SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+            method="word_gated",
+        )
+        self._result.metric_evidence["sibilants"] = MetricEvidence(
+            confidence="high", reasons=["word_gated"]
+        )
+        return self
+
     def with_per_vowel_data(self) -> _FakeAnalysisResult:
         """Return self after attaching synthetic per-vowel segments + summaries."""
         self._result.formants.per_vowel = PerVowelFormantAnalysis(
@@ -243,10 +259,15 @@ def _upload(
     filename: str = "voice.wav",
     content: bytes = b"RIFF....WAVE",
     content_type: str = "audio/wav",
+    sibilant_method: str | None = None,
 ):
+    data: dict[str, str] = {}
+    if sibilant_method is not None:
+        data["sibilant_method"] = sibilant_method
     return client.post(
         "/api/upload",
         files={"file": (filename, BytesIO(content), content_type)},
+        data=data or None,
     )
 
 
@@ -346,7 +367,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     """Settings overrides reach AnalysisConfig via the upload route."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["pitch_floor"] = config.pitch_floor
         captured["pitch_ceiling"] = config.pitch_ceiling
         captured["formant_mode"] = config.formant_mode
@@ -609,7 +630,7 @@ def test_upload_rejects_unparseable_boolean_setting(client):
 def test_upload_accepts_speaker_similarity_fields(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -654,7 +675,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
 def test_upload_speaker_reference_alone_implies_cosine(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         return _FakeAnalysisResult()
 
@@ -726,7 +747,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     # stays off and reference stays None.
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -1122,6 +1143,34 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
     assert payload["timeline"]["word_segments"] == []
 
 
+def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client):
+    """If a user explicitly picked word_gated, silent degradation isn't enough.
+
+    The CLI fails fast with an install hint; the web path can't fail
+    fast because the rest of the analysis is still useful, but the
+    transcript_status message has to tell the user how to unlock the
+    method they asked for.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=WhisperNotAvailableError("not installed"),
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert payload["transcript_status"]["state"] == "unavailable"
+    message = payload["transcript_status"]["message"]
+    assert "word-gated" in message
+    assert "uv sync --extra transcribe" in message
+
+
 def test_upload_marks_transcription_exception_without_failing_job(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -1157,6 +1206,11 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     path. If it does fire, it must be distinguishable from a Whisper crash
     so the operator can diagnose the analyzer bug rather than chasing a
     red herring in the transcription pipeline. See PR #85 review, Critical #1.
+
+    Since the transcribe-before-analyze refactor, the guard fires in
+    Phase B (segment-formants attachment) rather than wrapping the
+    whisper call; the distinct error message and log record are the
+    operator-facing contract.
     """
     broken_result = _FakeAnalysisResult()
     broken_result._result.voiced_times = None  # simulate rehydrated result
@@ -1177,9 +1231,25 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
         )
-        # Transcription path must NOT be entered at all — the guard fires first.
+        # Transcription succeeds; the landmine is independent and must
+        # still surface with its distinct message.
+        stub_transcript = SimpleNamespace(
+            full_text="",
+            segments=[],
+            model_name="base",
+            vowel_formants=[],
+            to_dict=lambda: {
+                "full_text": "",
+                "segments": [],
+                "model_name": "base",
+                "vowel_formants": [],
+            },
+        )
         transcribe_mock = stack.enter_context(
-            patch("vocal_analyzer.engine.transcription.transcribe_audio")
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
         )
         with caplog.at_level("ERROR"):
             resp = _upload(client)
@@ -1200,10 +1270,10 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
             "persists, re-record the audio."
         ),
     }
-    # The guard must fire BEFORE transcribe_audio is called — otherwise the
-    # failure would look like a Whisper crash.
-    transcribe_mock.assert_not_called()
-    # The distinct log message must be present so operators can grep for it.
+    # Transcription legitimately runs first under the new architecture,
+    # but the landmine still surfaces with a distinct log record so
+    # operators can grep for it.
+    transcribe_mock.assert_called_once()
     assert any(
         "Rehydration landmine hit" in record.message for record in caplog.records
     ), "expected distinct 'Rehydration landmine hit' error log"
@@ -1239,6 +1309,33 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     assert payload["transcript"] is None
     assert payload["transcript_status"]["state"] == "unavailable"
     assert "uv sync --extra transcribe" in payload["transcript_status"]["message"]
+
+
+def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client):
+    """The word_gated install hint must cover both transcription failure paths.
+
+    A user who requested word_gated hitting the optional-dep ImportError
+    branch should get the same method-aware install hint as the
+    WhisperNotAvailableError branch — the root cause is identical.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                side_effect=ImportError(
+                    "No module named 'faster_whisper'", name="faster_whisper"
+                ),
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/result/{resp.json()['job_id']}").json()
+    message = payload["transcript_status"]["message"]
+    assert payload["transcript_status"]["state"] == "unavailable"
+    assert "word-gated" in message
+    assert "uv sync --extra transcribe" in message
 
 
 def test_upload_classifies_first_party_importerror_as_error(client):
@@ -2039,7 +2136,7 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
     """End-to-end: a goal_profile form value must reach analyze_sound's config."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2081,7 +2178,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2122,7 +2219,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
 
@@ -2163,7 +2260,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -2298,6 +2395,85 @@ def test_upload_payload_carries_sibilant_fields(client):
     }
 
 
+def test_upload_payload_carries_word_gated_sibilant_fields(client):
+    """A word_gated analysis surfaces method=word_gated and high confidence."""
+    fake_result = _FakeAnalysisResult().with_word_gated_sibilants()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    sibilants_payload = payload["analysis"]["sibilants"]
+    assert sibilants_payload["method"] == "word_gated"
+    cog_metric = next(m for m in payload["metrics"] if m["key"] == "sibilant_cog")
+    assert cog_metric["extras"]["confidence"] == "high"
+    assert cog_metric["extras"]["confidence_reasons"] == ["word_gated"]
+    assert payload["metric_evidence"]["sibilants"] == {
+        "confidence": "high",
+        "reasons": ["word_gated"],
+    }
+
+
+def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
+    """When sibilant_method=word_gated, transcribe runs before analyze
+    and the segments flow through to analyze_sound."""
+    from types import SimpleNamespace
+
+    captured: dict = {}
+
+    stub_transcript = SimpleNamespace(
+        full_text="sass cat",
+        segments=[
+            SimpleNamespace(text="sass", start=0.0, end=0.3),
+            SimpleNamespace(text="cat", start=0.4, end=0.6),
+        ],
+        model_name="base",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "sass cat",
+            "segments": [
+                {"text": "sass", "start": 0.0, "end": 0.3},
+                {"text": "cat", "start": 0.4, "end": 0.6},
+            ],
+            "model_name": "base",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+        captured["sibilant_method"] = config.sibilant_method
+        captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
+        return _FakeAnalysisResult().with_word_gated_sibilants()
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    assert captured["sibilant_method"] == "word_gated"
+    assert captured["segments_text"] == ["sass", "cat"]
+
+
 def test_upload_payload_omits_sibilant_fields_when_absent(client):
     """Absent sibilants should not create empty dashboard placeholders."""
     fake_result = _FakeAnalysisResult()
@@ -2321,6 +2497,126 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
             "sibilant_kurtosis",
         }
     )
+
+
+def test_upload_surfaces_segment_formants_failure_distinct_status(client):
+    """A post-analysis segment-formants crash must not poison the dashboard.
+
+    extract_segment_formants runs in Phase B (after analyze_sound) and
+    is guarded by its own try/except. A crash should surface a distinct
+    transcript_status message so the user understands the transcript is
+    unavailable for segment-level reasons (not the whisper stage
+    itself), while the primary analysis still lands.
+    """
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=SimpleNamespace(
+                    full_text="sass",
+                    segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+                    model_name="base",
+                    vowel_formants=[],
+                    to_dict=lambda: {
+                        "full_text": "sass",
+                        "segments": [{"text": "sass", "start": 0.0, "end": 0.3}],
+                        "model_name": "base",
+                        "vowel_formants": [],
+                    },
+                ),
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                side_effect=RuntimeError("formant shape mismatch"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    assert payload["transcript_status"] == {
+        "state": "error",
+        "message": (
+            "Segment-level formants failed, so these results do not "
+            "include transcript data."
+        ),
+    }
+    # Primary analysis still landed.
+    assert payload["analysis"] is not None
+
+
+def test_rerun_session_word_gated_transcribes_before_analyze(client):
+    """Rerun inherits the Phase A/B reorder.
+
+    A regression that short-circuits transcription on the rerun path
+    would silently downgrade word_gated to transcript_unavailable, and
+    the existing rerun test only checks the config field — not that
+    segments actually flow into analyze_sound.
+    """
+    _upload_with_analysis(client)
+    sessions = client.get("/api/sessions").json()
+    session_id = sessions[0]["id"]
+
+    captured: dict[str, object] = {}
+
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+        captured["sibilant_method"] = config.sibilant_method
+        captured["segments_text"] = [
+            seg.text for seg in (transcript_segments or [])
+        ]
+        return _FakeAnalysisResult().with_word_gated_sibilants()
+
+    stub_transcript = SimpleNamespace(
+        full_text="sass",
+        segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+        model_name="base",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "sass",
+            "segments": [{"text": "sass", "start": 0.0, "end": 0.3}],
+            "model_name": "base",
+            "vowel_formants": [],
+        },
+    )
+
+    with ExitStack() as stack:
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = client.post(
+            f"/api/sessions/{session_id}/rerun",
+            data={"sibilant_method": "word_gated"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["sibilant_method"] == "word_gated"
+    assert captured["segments_text"] == ["sass"]
 
 
 def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(client):

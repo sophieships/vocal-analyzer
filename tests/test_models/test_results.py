@@ -138,7 +138,8 @@ def test_metric_evidence_coerces_list_reasons_to_tuple():
     assert evidence.reasons == ("low_snr",)
 
 
-def test_sibilant_result_round_trip() -> None:
+@pytest.mark.parametrize("method", ["energy", "word_gated"])
+def test_sibilant_result_round_trip(method: str) -> None:
     original = SibilantResult(
         center_of_gravity_hz=7234.5,
         spread_hz=918.2,
@@ -146,6 +147,7 @@ def test_sibilant_result_round_trip() -> None:
         kurtosis=2.84,
         segment_count=4,
         total_duration_s=0.32,
+        method=method,  # type: ignore[arg-type]
     )
 
     data = original.to_dict()
@@ -156,7 +158,7 @@ def test_sibilant_result_round_trip() -> None:
         "kurtosis": 2.84,
         "segment_count": 4,
         "total_duration_s": 0.32,
-        "method": "energy",
+        "method": method,
     }
     assert SibilantResult.from_dict(data) == original
 

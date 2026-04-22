@@ -134,6 +134,20 @@ function renderTileGrid(container, metrics) {
     value.textContent = metric.formatted_value || '';
     tile.appendChild(value);
 
+    // Confidence chip. The metric registry omits ``confidence`` from
+    // ``extras`` when a metric is at full ``high`` with no reasons, so an
+    // absent chip reads as "no notable caveats" to the user.
+    const extras = metric.extras || {};
+    if (extras.confidence) {
+      const chip = document.createElement('span');
+      chip.className =
+        'metric-tile-confidence '
+        + `metric-tile-confidence-${extras.confidence}`;
+      chip.textContent = extras.confidence;
+      chip.setAttribute('aria-label', `Confidence: ${extras.confidence}`);
+      tile.appendChild(chip);
+    }
+
     if (metric.tooltip) {
       const tooltipId = `tile-tip-${++_tileTooltipCounter}`;
 
@@ -160,6 +174,16 @@ function renderTileGrid(container, metrics) {
       learn.textContent = 'Learn more \u2192';
       learn.setAttribute('aria-label', `Learn more about ${metric.label}`);
       tile.appendChild(learn);
+    }
+
+    // Method footer: only rendered when ``extras.method`` is set;
+    // metrics without a user-visible method choice omit it entirely.
+    if (extras.method) {
+      const methodFooter = document.createElement('div');
+      methodFooter.className = 'metric-tile-method';
+      const methodLabel = String(extras.method).replace(/_/g, '-');
+      methodFooter.textContent = `Method: ${methodLabel}`;
+      tile.appendChild(methodFooter);
     }
 
     container.appendChild(tile);

@@ -454,12 +454,102 @@ def _run_analysis(
             return
 
         sound = load_audio(audio_path)
-
-        if not _update_job(job_id, progress="Extracting pitch, formants, HNR..."):
-            return
         if config is None:
             config = AnalysisConfig()
-        result = analyze_sound(sound, config=config, file_path=str(audio_path))
+
+        # Transcribe before analysis so the word_gated sibilant path can
+        # consume the segments. Segment-level formants still run after
+        # analysis because they need voiced_times + the auto-selected
+        # formant ceiling that the analyzer produces.
+        transcript = None
+        transcript_status = None
+        try:
+            if not _update_job(
+                job_id,
+                status="transcribing",
+                progress="Transcribing with Whisper...",
+            ):
+                return
+            from vocal_analyzer.engine.transcription import (
+                WhisperNotAvailableError,
+                transcribe_audio,
+            )
+
+            effective_model = whisper_model or load_config().whisper_model
+            transcript = transcribe_audio(audio_path, model_name=effective_model)
+        except WhisperNotAvailableError:
+            logger.info("Skipping transcription because Whisper is unavailable.")
+            if config.sibilant_method == "word_gated":
+                message = (
+                    "Transcription unavailable, so the word-gated sibilant "
+                    "analysis cannot run. Install with: "
+                    "uv sync --extra transcribe"
+                )
+            else:
+                message = "Transcription unavailable for this recording."
+            transcript_status = {"state": "unavailable", "message": message}
+        except ImportError as exc:
+            failed_module = (exc.name or "").split(".", 1)[0]
+            if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
+                logger.exception(
+                    "Skipping transcription because optional dependency %r "
+                    "could not be imported (job %s).",
+                    failed_module,
+                    job_id,
+                )
+                if config.sibilant_method == "word_gated":
+                    message = (
+                        "Transcription unavailable, so the word-gated sibilant "
+                        "analysis cannot run. An optional dependency could "
+                        "not be imported. Install with: "
+                        "uv sync --extra transcribe"
+                    )
+                else:
+                    message = (
+                        "Transcription unavailable: an optional dependency "
+                        "could not be imported. Install with: "
+                        "uv sync --extra transcribe"
+                    )
+                transcript_status = {
+                    "state": "unavailable",
+                    "message": message,
+                }
+            else:
+                logger.exception(
+                    "Transcription failed during web analysis for job %s "
+                    "due to non-optional ImportError (module=%r).",
+                    job_id,
+                    failed_module,
+                )
+                transcript_status = {
+                    "state": "error",
+                    "message": (
+                        "Transcription failed, so these results do not "
+                        "include transcript data."
+                    ),
+                }
+        except Exception:
+            logger.exception("Transcription failed during web analysis for job %s.", job_id)
+            transcript_status = {
+                "state": "error",
+                "message": (
+                    "Transcription failed, so these results do not "
+                    "include transcript data."
+                ),
+            }
+
+        if not _update_job(
+            job_id,
+            status="analyzing",
+            progress="Extracting pitch, formants, HNR...",
+        ):
+            return
+        result = analyze_sound(
+            sound,
+            config=config,
+            file_path=str(audio_path),
+            transcript_segments=transcript.segments if transcript is not None else None,
+        )
         analysis_payload = result.to_dict()
         selected_formant_ceiling = result.formants.formant_ceiling_hz
         pitch_median = result.pitch.median
@@ -484,119 +574,62 @@ def _run_analysis(
             pitch_median_hz=pitch_median,
         )
 
-        # Try transcription if whisper is available
+        # Attach segment-level formants + timeline word segments now
+        # that analysis is done. Guarded by the voiced_times
+        # rehydration-landmine check (#83) because extract_segment_formants
+        # dereferences it directly.
         transcript_data = None
-        transcript_status = None
-        # Rehydration landmine guard (issue #83): result.voiced_times is the
-        # live sidecar from the just-completed analysis. It is intentionally
-        # not serialized (see models/results.py), so any future caller that
-        # rehydrates an AnalysisResult and reaches this path would get None.
-        # During live analysis this should *never* be None — if it is, the
-        # analyzer has a bug, and we want to fail loudly with a distinct
-        # status rather than letting it look like a generic Whisper error.
-        if result.voiced_times is None:
-            logger.error(
-                "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
-                "sidecar is missing on a live analysis result. This indicates a bug "
-                "in the analyzer pipeline — voiced_times should always be populated "
-                "by extract_pitch during fresh analysis.",
-                job_id,
-            )
-            transcript_status = {
-                "state": "error",
-                "message": (
-                    "Internal error: analysis state is incomplete (voiced_times "
-                    "sidecar missing). Please retry the analysis; if the problem "
-                    "persists, re-record the audio."
-                ),
-            }
-        else:
-            try:
-                if not _update_job(
+        if transcript is not None:
+            if result.voiced_times is None:
+                logger.error(
+                    "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
+                    "sidecar is missing on a live analysis result. This indicates a "
+                    "bug in the analyzer pipeline — voiced_times should always be "
+                    "populated by extract_pitch during fresh analysis.",
                     job_id,
-                    status="transcribing",
-                    progress="Transcribing with Whisper...",
-                ):
-                    return
-                from vocal_analyzer.engine.transcription import (
-                    WhisperNotAvailableError,
-                    transcribe_audio,
                 )
-                from vocal_analyzer.engine.vowel_formants import extract_segment_formants
-                from vocal_analyzer.models.timeline import WordSegment
-
-                effective_model = whisper_model or load_config().whisper_model
-                transcript = transcribe_audio(audio_path, model_name=effective_model)
-                vowel_formants = extract_segment_formants(
-                    sound,
-                    transcript.segments,
-                    result.voiced_times,
-                    max_formant=selected_formant_ceiling,
-                    pitch_median_hz=pitch_median,
-                )
-                transcript.vowel_formants = vowel_formants
-                transcript_data = transcript.to_dict()
-
-                # Populate timeline word segments from transcript
-                timeline.word_segments = [
-                    WordSegment(text=seg.text, start=seg.start, end=seg.end)
-                    for seg in transcript.segments
-                ]
-            except WhisperNotAvailableError:
-                logger.info("Skipping transcription because Whisper is unavailable.")
                 transcript_status = {
-                    "state": "unavailable",
-                    "message": "Transcription unavailable for this recording.",
+                    "state": "error",
+                    "message": (
+                        "Internal error: analysis state is incomplete "
+                        "(voiced_times sidecar missing). Please retry the "
+                        "analysis; if the problem persists, re-record the audio."
+                    ),
                 }
-            except ImportError as exc:
-                # A non-Whisper ImportError reaching this block almost always
-                # means a transitive optional dependency is missing (e.g.
-                # ctranslate2). Surface whitelisted optional deps under the
-                # same "unavailable" status as WhisperNotAvailableError so
-                # the dashboard can show the install hint. See PR #89
-                # second-review Important #2: a first-party import breakage
-                # (vowel_formants or models.timeline) must NOT be mis-
-                # labelled as "install me" — re-classify those as a
-                # generic error so the user sees the real failure mode.
-                failed_module = (exc.name or "").split(".", 1)[0]
-                if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
-                    logger.exception(
-                        "Skipping transcription because optional dependency %r "
-                        "could not be imported (job %s).",
-                        failed_module,
-                        job_id,
+            else:
+                try:
+                    from vocal_analyzer.engine.vowel_formants import (
+                        extract_segment_formants,
                     )
-                    transcript_status = {
-                        "state": "unavailable",
-                        "message": (
-                            "Transcription unavailable: an optional dependency "
-                            "could not be imported. Install with: "
-                            "uv sync --extra transcribe"
-                        ),
-                    }
-                else:
+                    from vocal_analyzer.models.timeline import WordSegment
+
+                    vowel_formants = extract_segment_formants(
+                        sound,
+                        transcript.segments,
+                        result.voiced_times,
+                        max_formant=selected_formant_ceiling,
+                        pitch_median_hz=pitch_median,
+                    )
+                    transcript.vowel_formants = vowel_formants
+                    transcript_data = transcript.to_dict()
+
+                    timeline.word_segments = [
+                        WordSegment(text=seg.text, start=seg.start, end=seg.end)
+                        for seg in transcript.segments
+                    ]
+                except Exception:
                     logger.exception(
-                        "Transcription failed during web analysis for job %s "
-                        "due to non-optional ImportError (module=%r).",
+                        "Segment-formant extraction failed during web analysis "
+                        "for job %s.",
                         job_id,
-                        failed_module,
                     )
                     transcript_status = {
                         "state": "error",
                         "message": (
-                            "Transcription failed, so these results do not "
-                            "include transcript data."
+                            "Segment-level formants failed, so these results do "
+                            "not include transcript data."
                         ),
                     }
-            except Exception:
-                logger.exception("Transcription failed during web analysis for job %s.", job_id)
-                transcript_status = {
-                    "state": "error",
-                    "message": (
-                        "Transcription failed, so these results do not "
-                        "include transcript data."
-                    ),
-                }
 
         # Build the canonical metric displays + a data-only summary paragraph.
         metric_displays = build_metric_displays(result)
