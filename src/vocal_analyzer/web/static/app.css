@@ -609,6 +609,38 @@ body {
   border-bottom-color: var(--accent);
 }
 
+.metric-tile-confidence {
+  align-self: flex-start;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+}
+
+.metric-tile-confidence-high {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.metric-tile-confidence-moderate {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.metric-tile-method {
+  font-size: 0.72rem;
+  color: var(--text-2);
+  font-style: italic;
+  padding-right: 1.5rem;
+}
+
 /* ── Empty state ────────────────────────────────────── */
 
 .empty-state {

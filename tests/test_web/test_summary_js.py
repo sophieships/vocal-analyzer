@@ -372,6 +372,188 @@ def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
+    """Extras-carrying tiles must surface confidence and method to the user.
+
+    Before this, ``extras.confidence`` and ``extras.method`` were
+    serialized over the wire but silently dropped by the tile renderer,
+    so switching sibilant methods changed the numbers with no visible
+    signal that the method or confidence changed.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
+    counter_decl = "let _tileTooltipCounter = 0;\n"
+
+    script = textwrap.dedent(
+        f"""
+        {counter_decl}
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            role: '',
+            children: [],
+            textContent: '',
+            attributes: {{}},
+            type: '',
+            setAttribute(name, value) {{ this.attributes[name] = value; }},
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{ return makeNode(tag); }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        const metrics = [
+          {{
+            key: 'sibilant_cog',
+            label: 'Sibilant CoG',
+            category: 'secondary',
+            value: 5356,
+            unit: 'Hz',
+            formatted_value: '5356 Hz',
+            classification: '',
+            tooltip: 'High-frequency fricative center',
+            extras: {{
+              method: 'word_gated',
+              confidence: 'high',
+              confidence_reasons: ['word_gated'],
+            }},
+          }},
+        ];
+
+        renderTileGrid(container, metrics);
+
+        function summarize(node) {{
+          return {{
+            tag: node.tag,
+            className: node.className,
+            attributes: node.attributes,
+            text: node.textContent,
+            children: node.children.map(summarize),
+          }};
+        }}
+
+        console.log(JSON.stringify(summarize(container.children[0])));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    tile = json.loads(completed.stdout.strip())
+
+    chip = next(
+        c for c in tile["children"]
+        if c["className"].startswith("metric-tile-confidence")
+    )
+    assert "metric-tile-confidence-high" in chip["className"]
+    assert chip["text"] == "high"
+    assert chip["attributes"]["aria-label"] == "Confidence: high"
+
+    method_footer = next(
+        c for c in tile["children"] if c["className"] == "metric-tile-method"
+    )
+    assert method_footer["text"] == "Method: word-gated"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> None:
+    """Tiles without extras must not sprout empty chips or footers.
+
+    The registry intentionally leaves ``confidence`` out of extras when a
+    metric sits at full ``high`` with no caveats; the chip must only
+    appear when extras opt in to it.
+    """
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
+    counter_decl = "let _tileTooltipCounter = 0;\n"
+
+    script = textwrap.dedent(
+        f"""
+        {counter_decl}
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            role: '',
+            children: [],
+            textContent: '',
+            attributes: {{}},
+            type: '',
+            setAttribute(name, value) {{ this.attributes[name] = value; }},
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const document = {{
+          createElement(tag) {{ return makeNode(tag); }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        renderTileGrid(container, [
+          {{
+            key: 'hnr_db',
+            label: 'HNR',
+            category: 'secondary',
+            value: 22,
+            unit: 'dB',
+            formatted_value: '22.0 dB',
+            classification: '',
+            tooltip: 't',
+            extras: {{}},
+          }},
+        ]);
+
+        const tile = container.children[0];
+        const classNames = tile.children.map((c) => c.className);
+        console.log(JSON.stringify(classNames));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    class_names = json.loads(completed.stdout.strip())
+    assert not any(c.startswith("metric-tile-confidence") for c in class_names)
+    assert "metric-tile-method" not in class_names
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> None:
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
