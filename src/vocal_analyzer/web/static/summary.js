@@ -176,8 +176,8 @@ function renderTileGrid(container, metrics) {
       tile.appendChild(learn);
     }
 
-    // Method footer. Today only sibilant tiles set ``extras.method``;
-    // absent on every other tile.
+    // Method footer: only rendered when ``extras.method`` is set;
+    // metrics without a user-visible method choice omit it entirely.
     if (extras.method) {
       const methodFooter = document.createElement('div');
       methodFooter.className = 'metric-tile-method';

@@ -315,14 +315,10 @@ def extract_sibilant_moments(
     return _aggregate_sibilant_segments(segments, method="energy")
 
 
-# ── Word-gated path ────────────────────────────────────────────────────
-#
-# When a transcript is available, we can raise confidence above the
+# When a transcript is available, we raise confidence above the
 # heuristic's moderate cap by running the same spectral detector only
 # inside words whose orthography suggests an /s/ or /z/ phone. This is
-# a cheaper stand-in for phone-level forced alignment — not a
-# replacement — and it ships in phase 1 of #131. Phase 2 (ONNX
-# wav2vec2-phoneme) is tracked separately.
+# a cheaper stand-in for phone-level forced alignment, not a replacement.
 
 _SIBILANT_LETTERS: Final[frozenset[str]] = frozenset("sz")
 _PALATAL_DIGRAPH: Final[str] = "sh"
@@ -346,10 +342,11 @@ def _is_sibilant_word(text: str) -> bool:
     """Return True when *text*'s orthography suggests /s/ or /z/.
 
     Narrow on purpose: accepts alphabetic words containing ``s`` or ``z``
-    and excludes the ``sh`` digraph (English /ʃ/). Known false positives
-    include words like "measure" (/ʒ/); known false negatives include
-    soft ``c`` ("city" → /s/). The word-gated pipeline tolerates both
-    because the spectral detector must still agree for a frame to
+    and rejects any word containing ``sh`` (conservatively covering
+    English /ʃ/, including edge cases like "mishap"). Known false
+    positives include words like "measure" (/ʒ/); known false negatives
+    include soft ``c`` ("city" → /s/). The word-gated pipeline tolerates
+    both because the spectral detector must still agree for a frame to
     contribute.
     """
     cleaned = "".join(ch for ch in text.lower() if ch.isalpha())

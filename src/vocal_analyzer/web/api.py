@@ -457,10 +457,10 @@ def _run_analysis(
         if config is None:
             config = AnalysisConfig()
 
-        # Phase A: transcribe first so the analyzer's word_gated sibilant
-        # path can consume the segments. The segment-formants step still
-        # runs after analysis because it needs voiced_times + the
-        # auto-selected formant ceiling, which the analyzer produces.
+        # Transcribe before analysis so the word_gated sibilant path can
+        # consume the segments. Segment-level formants still run after
+        # analysis because they need voiced_times + the auto-selected
+        # formant ceiling that the analyzer produces.
         transcript = None
         transcript_status = None
         try:
@@ -565,8 +565,8 @@ def _run_analysis(
             pitch_median_hz=pitch_median,
         )
 
-        # Phase B: attach segment-level formants + timeline word segments
-        # now that analysis is done. Guarded by the same voiced_times
+        # Attach segment-level formants + timeline word segments now
+        # that analysis is done. Guarded by the voiced_times
         # rehydration-landmine check (#83) because extract_segment_formants
         # dereferences it directly.
         transcript_data = None

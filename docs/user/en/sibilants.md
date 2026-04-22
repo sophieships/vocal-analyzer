@@ -97,8 +97,10 @@ The sidebar **Sibilant analysis** setting accepts three values:
 ### Word-gated trade-offs
 
 The orthographic filter is intentionally narrow: it accepts words
-containing `s` or `z` and rejects anything containing the `sh`
-digraph (English `/ʃ/`). This leaves a few honest edge cases:
+containing `s` or `z` and rejects anything containing `sh`
+(conservatively covering English `/ʃ/`, including cases like
+"mishap" where the `s` and `h` happen to sit across a syllable
+boundary). This leaves a few honest edge cases:
 
 - **False positive**: words like "measure" (`/ʒ/`) match on `s` and
   are scanned. The spectral detector still has to agree for the
