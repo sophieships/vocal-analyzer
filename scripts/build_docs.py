@@ -1,0 +1,288 @@
+"""Build the user-facing docs site from Markdown into pre-rendered HTML.
+
+Walks ``docs/user/en/*.md`` and emits ``docs/user/build/en/*.html`` plus a
+``manifest.json`` of slug → title. The FastAPI ``/docs`` route serves the
+built HTML verbatim so no markdown parser runs in the request hot path.
+
+Band constants from :mod:`vocal_analyzer.models.ranges` are injected into
+pages as template variables so reference values never drift from Python
+to Markdown. The sidebar is rendered from ``docs/user/en/_nav.yml``.
+
+Run via ``make docs`` (which invokes ``uv run python scripts/build_docs.py``).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+try:
+    import mistune
+except ImportError as exc:  # pragma: no cover - surfaced at `make docs` time
+    sys.stderr.write(
+        "mistune is required to build docs. Install the docs dependency group:\n"
+        "    uv sync --group docs\n"
+    )
+    raise SystemExit(1) from exc
+
+try:
+    import yaml
+except ImportError as exc:  # pragma: no cover
+    sys.stderr.write(
+        "PyYAML is required to build docs. Install the docs dependency group:\n"
+        "    uv sync --group docs\n"
+    )
+    raise SystemExit(1) from exc
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from vocal_analyzer.models.ranges import (
+    FORMANT_DISPERSION_RANGES,
+    PITCH_RANGES,
+    SPECTRAL_TILT_RANGES,
+)
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SOURCE_ROOT = REPO_ROOT / "docs" / "user" / "en"
+BUILD_ROOT = REPO_ROOT / "docs" / "user" / "build" / "en"
+LAYOUT_PATH = REPO_ROOT / "docs" / "user" / "layout.html"
+NAV_PATH = SOURCE_ROOT / "_nav.yml"
+
+_FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n(.*)", re.DOTALL)
+_TEMPLATE_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
+
+
+@dataclass(frozen=True)
+class DocPage:
+    slug: str
+    title: str
+    category: str
+    body_html: str
+
+
+def _parse_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
+    match = _FRONTMATTER_RE.match(text)
+    if not match:
+        raise SystemExit(
+            f"{source}: missing required frontmatter block "
+            "(title, slug, category)."
+        )
+    header, body = match.group(1), match.group(2)
+    metadata: dict[str, str] = {}
+    for line in header.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if ":" not in line:
+            raise SystemExit(
+                f"{source}: malformed frontmatter line: {line!r}"
+            )
+        key, _, value = line.partition(":")
+        metadata[key.strip()] = value.strip()
+    required = {"title", "slug", "category"}
+    missing = required - metadata.keys()
+    if missing:
+        raise SystemExit(
+            f"{source}: frontmatter is missing required keys: "
+            f"{sorted(missing)}"
+        )
+    return metadata, body
+
+
+def _band_variables() -> dict[str, str]:
+    """Flatten the band constants into scalar template variables.
+
+    Docs templates reference values like ``{{ pitch_masculine_low }}`` so
+    the literal "90 Hz" appears once, in Python, and never again as a
+    hand-maintained number in Markdown.
+    """
+
+    def _emit(prefix: str, ranges) -> dict[str, str]:
+        return {
+            f"{prefix}_masculine_low": f"{ranges.masculine.low:g}",
+            f"{prefix}_masculine_high": f"{ranges.masculine.high:g}",
+            f"{prefix}_androgynous_low": f"{ranges.androgynous.low:g}",
+            f"{prefix}_androgynous_high": f"{ranges.androgynous.high:g}",
+            f"{prefix}_feminine_low": f"{ranges.feminine.low:g}",
+            f"{prefix}_feminine_high": f"{ranges.feminine.high:g}",
+            f"{prefix}_unit": ranges.unit,
+        }
+
+    vars_: dict[str, str] = {}
+    vars_.update(_emit("pitch", PITCH_RANGES))
+    vars_.update(_emit("formant_dispersion", FORMANT_DISPERSION_RANGES))
+    vars_.update(_emit("spectral_tilt", SPECTRAL_TILT_RANGES))
+    return vars_
+
+
+def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
+    """Replace ``{{ name }}`` placeholders with ``variables[name]``.
+
+    Unknown placeholders fail loudly rather than silently rendering the
+    literal braces — that would produce confused-looking published pages
+    with raw template syntax on them.
+    """
+    def repl(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in variables:
+            raise SystemExit(
+                f"{source}: template variable {{{{ {name} }}}} has no "
+                "defined value. Check the build_docs variable set."
+            )
+        return variables[name]
+
+    return _TEMPLATE_VAR_RE.sub(repl, text)
+
+
+def _render_page(source: Path, markdown: mistune.Markdown, band_vars: dict[str, str]) -> DocPage:
+    raw = source.read_text(encoding="utf-8")
+    metadata, body = _parse_frontmatter(raw, source)
+    # Variable substitution happens before Markdown rendering so bands can
+    # land inside tables and inline text alike without needing the HTML
+    # renderer to know about them.
+    body = _substitute(body, band_vars, source)
+    body_html = markdown(body)
+    return DocPage(
+        slug=metadata["slug"],
+        title=metadata["title"],
+        category=metadata["category"],
+        body_html=body_html,
+    )
+
+
+def _load_nav() -> list[dict]:
+    if not NAV_PATH.is_file():
+        raise SystemExit(f"Sidebar manifest {NAV_PATH} is missing.")
+    data = yaml.safe_load(NAV_PATH.read_text(encoding="utf-8"))
+    sections = data.get("sections") if isinstance(data, dict) else None
+    if not sections:
+        raise SystemExit(f"{NAV_PATH}: no 'sections' list found.")
+    return sections
+
+
+def _render_sidebar(sections: list[dict], manifest: dict[str, str], active_slug: str) -> str:
+    """Render the sidebar HTML for one page.
+
+    ``active_slug`` is passed so the current page gets an ``is-active``
+    class that the CSS uses for the highlight. Title strings come from
+    the manifest (which in turn comes from page frontmatter) so the
+    sidebar never duplicates the title source of truth.
+    """
+    lines: list[str] = []
+    for section in sections:
+        lines.append(f'      <h2>{_escape(section["label"])}</h2>')
+        lines.append("      <ul>")
+        for slug in section.get("pages", []):
+            title = manifest.get(slug, slug)
+            active = ' class="is-active"' if slug == active_slug else ""
+            lines.append(
+                f'        <li><a href="/docs/{_escape(slug)}"{active}>'
+                f"{_escape(title)}</a></li>"
+            )
+        lines.append("      </ul>")
+    return "\n".join(lines)
+
+
+def _escape(text: str) -> str:
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def _iter_sources(root: Path) -> Iterable[Path]:
+    for path in sorted(root.glob("*.md")):
+        if path.name.startswith("_"):
+            continue
+        yield path
+
+
+def build(
+    source_root: Path = SOURCE_ROOT,
+    build_root: Path = BUILD_ROOT,
+    layout_path: Path = LAYOUT_PATH,
+    nav_path: Path = NAV_PATH,
+) -> dict[str, str]:
+    """Render every ``*.md`` under ``source_root`` into ``build_root``."""
+    if not source_root.exists():
+        raise SystemExit(
+            f"Docs source directory {source_root} does not exist."
+        )
+
+    build_root.mkdir(parents=True, exist_ok=True)
+
+    # Clear previously built files so deletions propagate.
+    for stale in build_root.glob("*.html"):
+        stale.unlink()
+
+    markdown = mistune.create_markdown(
+        plugins=["strikethrough", "table", "url", "footnotes"],
+        escape=False,
+    )
+    band_vars = _band_variables()
+
+    # Two-pass build: render each page's body + collect titles, then emit
+    # the final HTML with the sidebar so the active-page highlight is
+    # accurate. A one-pass build would force the sidebar to fall back to
+    # slug text for cross-referenced pages.
+    pages: list[DocPage] = []
+    for source in _iter_sources(source_root):
+        pages.append(_render_page(source, markdown, band_vars))
+
+    manifest: dict[str, str] = {}
+    for page in pages:
+        if page.slug in manifest:
+            raise SystemExit(f"Duplicate slug {page.slug!r}.")
+        manifest[page.slug] = page.title
+
+    sections = _load_nav() if nav_path.exists() else []
+    layout = layout_path.read_text(encoding="utf-8") if layout_path.is_file() else None
+
+    for page in pages:
+        sidebar_html = _render_sidebar(sections, manifest, page.slug)
+        html = _render_with_layout(layout, page, sidebar_html)
+        (build_root / f"{page.slug}.html").write_text(html, encoding="utf-8")
+
+    (build_root / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def _render_with_layout(layout: str | None, page: DocPage, sidebar_html: str) -> str:
+    if layout is None:
+        # Fallback: keeps builds working if the layout file is removed.
+        title = _escape(page.title)
+        return (
+            "<!DOCTYPE html>\n"
+            '<html lang="en"><head><meta charset="UTF-8">'
+            f"<title>{title}</title></head>"
+            f'<body><main class="docs-content">{page.body_html}</main></body></html>\n'
+        )
+    variables = {
+        "title": page.title,
+        "slug": page.slug,
+        "category": page.category,
+        "body_html": page.body_html,
+        "sidebar_html": sidebar_html,
+    }
+
+    def repl(match: re.Match[str]) -> str:
+        name = match.group(1)
+        return variables.get(name, match.group(0))
+
+    return _TEMPLATE_VAR_RE.sub(repl, layout)
+
+
+def main() -> None:
+    manifest = build()
+    print(f"Built {len(manifest)} docs page(s) into {BUILD_ROOT}.")
+
+
+if __name__ == "__main__":
+    main()

@@ -7,6 +7,13 @@ Architect starter pack:
 - Start with [ARCHITECTURE_QUICKSTART.md](ARCHITECTURE_QUICKSTART.md) for the 5-minute view.
 - Use [architecture-map.html](architecture-map.html) for an interactive systems map.
 - Use this document when you need the fuller component, data, and benchmark detail.
+- The **user-facing** docs site under `docs/user/en/*.md` is served
+  inline by the FastAPI app at `/docs/*`. The Markdown is rendered
+  at build time via `scripts/build_docs.py` (wired to `make docs`).
+  The drift seam between metrics and user docs is
+  `src/vocal_analyzer/web/docs_registry.py`; the matching test
+  (`tests/test_web/test_docs_registry.py`) fails CI if a new metric
+  ships without a docs pointer.
 
 Diagram design rule:
 

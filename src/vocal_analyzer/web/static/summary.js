@@ -102,6 +102,10 @@ let _tileTooltipCounter = 0;
  * label, formatted value, and an info icon that reveals a tooltip on hover
  * or focus. The tooltip uses ``aria-describedby`` so screen readers can
  * announce the description text the same way sighted users see it.
+ *
+ * When a metric carries ``docsUrl`` the tile also gets a "Learn more →"
+ * link; absent ``docsUrl`` the slot is omitted so the link is purely
+ * additive and never required for the tile to render.
  */
 function renderTileGrid(container, metrics) {
   if (!container) return;
@@ -147,6 +151,15 @@ function renderTileGrid(container, metrics) {
       tooltip.className = 'metric-tile-tooltip';
       tooltip.textContent = metric.tooltip;
       tile.appendChild(tooltip);
+    }
+
+    if (metric.docsUrl) {
+      const learn = document.createElement('a');
+      learn.className = 'metric-tile-docs-link';
+      learn.href = metric.docsUrl;
+      learn.textContent = 'Learn more \u2192';
+      learn.setAttribute('aria-label', `Learn more about ${metric.label}`);
+      tile.appendChild(learn);
     }
 
     container.appendChild(tile);
@@ -339,6 +352,7 @@ function buildSummary(result) {
     }
   }
 
+
   const barNodes = [];
 
   for (const target of PRIMARY_METRIC_TARGETS) {
@@ -351,14 +365,69 @@ function buildSummary(result) {
     if (bar) barNodes.push(bar);
   }
 
-  // replaceChildren accepts a varargs list of Nodes; this fully clears
-  // the previous render and reattaches the new bar elements without
-  // touching innerHTML. Pre-#52 this was `innerHTML = bars.join('')`
-  // with each bar built via template literal interpolation.
+  // Decorate the secondary tiles with their docs URLs when the
+  // /api/docs-links cache is populated. The ``typeof`` guard lets the
+  // test harness extract buildSummary without stubbing cache globals;
+  // if the boot-time fetch hasn't resolved yet, tiles render without
+  // the "Learn more →" link and pick it up on the next analysis.
+  if (typeof _docsLinksCache !== 'undefined' && _docsLinksCache) {
+    applyDocsLinks(metrics, _docsLinksCache);
+  }
+
   document.getElementById('spectrum-bars').replaceChildren(...barNodes);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
   renderVowelCharts(result);
   renderDetailList(document.getElementById('detail-measurements'), metrics);
 }
 
+/**
+ * In-memory cache of /api/docs-links. Populated by ``_fetchDocsLinks``
+ * (primed at boot from app.js) and reused for the lifetime of the page.
+ * ``buildSummary`` only reads this cache. A single fetch per session is
+ * plenty — the map is small and static per server boot.
+ */
+let _docsLinksCache = null;
+let _docsLinksInFlight = null;
+
+async function _fetchDocsLinks() {
+  if (_docsLinksCache !== null) return _docsLinksCache;
+  if (_docsLinksInFlight) return _docsLinksInFlight;
+  _docsLinksInFlight = fetch('/api/docs-links')
+    .then((res) => {
+      if (!res.ok) {
+        console.warn('/api/docs-links returned non-OK status:', res.status);
+        return {};
+      }
+      return res.json();
+    })
+    .catch((err) => {
+      console.warn('/api/docs-links fetch failed:', err);
+      return {};
+    })
+    .then((map) => {
+      _docsLinksCache = map || {};
+      _docsLinksInFlight = null;
+      return _docsLinksCache;
+    });
+  return _docsLinksInFlight;
+}
+
+/** Decorate registry metrics in place with their docs URLs.
+ *
+ * Mutates the metric objects so the existing renderTileGrid slot
+ * picks them up without a signature change. Metrics without a
+ * registry pointer (warnings, some legacy keys) simply carry no
+ * docsUrl and the slot stays hidden.
+ */
+function applyDocsLinks(metrics, docsLinks) {
+  if (!Array.isArray(metrics) || !docsLinks) return;
+  for (const metric of metrics) {
+    if (!metric || !metric.key) continue;
+    const url = docsLinks[metric.key];
+    if (url) metric.docsUrl = url;
+  }
+}
+
 window.buildSummary = buildSummary;
+window._fetchDocsLinks = _fetchDocsLinks;
+window._applyDocsLinks = applyDocsLinks;

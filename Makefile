@@ -68,6 +68,10 @@ lint: ## Lint src/, tests/, benchmarks/
 bench: ## Run the benchmark harness (takes 5-10 min)
 	uv run python -m benchmarks.run
 
+.PHONY: docs
+docs: ## Build the user-facing docs site from Markdown
+	uv run --group docs python scripts/build_docs.py
+
 ## Help
 
 .PHONY: help

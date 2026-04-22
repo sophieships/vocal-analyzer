@@ -65,6 +65,20 @@ After `make sync`:
 make dev-serve
 ```
 
+## User documentation
+
+The web UI serves a full, offline-first docs site at `/docs/` — after
+`make up` or `make dev-serve`, open
+<http://127.0.0.1:8642/docs/> for the
+tutorial, per-metric reference pages, and methodology / FAQ /
+troubleshooting. The Markdown sources live under `docs/user/en/` and
+are rendered to HTML at build time via `make docs` (pre-commit
+validates freshness).
+
+Every metric tile on the dashboard carries a "Learn more →" link into
+the matching reference page, so users can get from a surprising
+number to the explanation in one click.
+
 ## Usage
 
 ### Analyze a recording

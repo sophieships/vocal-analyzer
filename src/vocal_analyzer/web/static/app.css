@@ -77,6 +77,21 @@ body {
 
 .upload-btn:hover { border-color: var(--accent); }
 
+.header-docs-link {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  text-decoration: none;
+  padding: 0.35rem 0.55rem;
+  border-radius: 6px;
+  transition: color 0.2s, background 0.2s;
+}
+
+.header-docs-link:hover,
+.header-docs-link:focus {
+  color: var(--accent);
+  background: var(--card-alt);
+}
+
 .status-text {
   font-size: 0.8rem;
   color: var(--text-2);
@@ -576,6 +591,22 @@ body {
 .metric-tile:hover .metric-tile-tooltip {
   opacity: 1;
   transform: translateY(0);
+}
+
+.metric-tile-docs-link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--text-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.metric-tile-docs-link:hover,
+.metric-tile-docs-link:focus-visible {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* ── Empty state ────────────────────────────────────── */

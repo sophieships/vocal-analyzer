@@ -191,6 +191,15 @@
 
   initSpeakerReferenceOptions();
 
+  // Prime the /api/docs-links cache on boot so the "Learn more →"
+  // links on metric tiles appear as soon as the first analysis
+  // finishes, without a second flash re-render after the first one.
+  // The fetch is best-effort — if it fails, tiles just omit the
+  // link and the dashboard still renders fine.
+  if (typeof window._fetchDocsLinks === 'function') {
+    window._fetchDocsLinks();
+  }
+
   function appendSettingsToFormData(formData) {
     if (!settingsForm) return;
     for (const element of settingsForm.elements) {

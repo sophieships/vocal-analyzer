@@ -51,7 +51,7 @@ exclude = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 markers = [
     "regression: local benchmark regression suite",
 ]
@@ -70,8 +70,13 @@ dev = [
     "python-multipart>=0.0.9",
     "pytest>=9.0.2",
     "pytest-cov>=6.0",
+    "PyYAML>=6.0",
     "ruff>=0.15.8",
     "uvicorn>=0.34.0",
+]
+docs = [
+    "mistune>=3.0",
+    "PyYAML>=6.0",
 ]
 
 [tool.coverage.run]

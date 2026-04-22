@@ -1,0 +1,100 @@
+---
+title: Speaker similarity
+slug: speaker-similarity
+category: reference
+---
+
+# Speaker similarity
+
+The optional **Speaker Similarity** tile reports a cosine similarity
+between the speaker embedding of the current recording and the
+embedding of an **enrolled reference** you set up earlier. It is a
+progress-tracking cue — "how close does this recording sound to the
+reference, according to a neural speaker-embedding model?" — not
+speaker verification, not a judgement of the voice, and not a
+substitute for the acoustic measures on the rest of the dashboard.
+
+> **Caveat:** Speaker-similarity confidence is capped at **moderate**
+> even in ideal conditions. Embedding models are sensitive to room
+> acoustics, mic, and prosody; a cosine-similarity swing of ±0.05
+> between two takes of the same sentence is normal.
+
+## Setting up a reference
+
+Enrolling a reference is a deliberate **CLI action**, not a web
+action:
+
+```
+uv run vocal-analyzer enroll --name <my-target> <reference.wav>
+```
+
+The web UI shows enrolled references in the sidebar's **Speaker
+reference** selector when any exist. If no references are enrolled,
+the selector stays hidden and the tile does not render.
+
+See `docs/neural/wespeaker.md` in the repository for the full
+enrollment workflow and the supported embedding models.
+
+## What the value means
+
+The cosine similarity is a number between −1 and 1:
+
+- **1.0** = identical embedding (extremely rare, essentially
+  impossible across two separate recordings).
+- **~0.7–0.85** = typical high-similarity range for two recordings of
+  the same voice saying different things.
+- **~0.4–0.7** = moderate similarity — some embedding-model features
+  overlap, some don't.
+- **Below ~0.4** = dissimilar. The embedding model thinks these are
+  probably different voices *or* the recording conditions are too
+  different to compare reliably.
+
+These ranges are model- and corpus-dependent. Use the value as a
+**relative tracking cue** — "is this recording closer to the
+reference than my last one?" — rather than as an absolute match
+score.
+
+## Why it is not speaker verification
+
+Speaker verification systems decide whether two recordings are from
+the same speaker. They are calibrated for security use cases — low
+false-accept rates, low false-reject rates, against adversarial
+inputs. Vocal Analyzer's similarity tile:
+
+- **Does not make a decision.** It reports the raw cosine and leaves
+  interpretation to you.
+- **Does not calibrate against attack types.** A recorded reference
+  played back at the mic will compare highly even though that is a
+  different situation from actually matching the reference speaker.
+- **Is not robust to channel effects.** A reference recorded on one
+  mic and a new recording on another mic will score noticeably lower
+  than two recordings from the same mic, regardless of how similar
+  the voices are.
+
+## Supported backend
+
+The similarity pipeline uses the WeSpeaker ResNet34 model (via
+ONNX Runtime) by default. The neural backend is loaded on first use;
+if the model is unavailable the similarity tile degrades to
+*unavailable* with a clear reason code.
+
+## Caveats
+
+- **Room and mic.** Enroll and compare under similar conditions.
+  Large environmental changes shift the embedding even for the same
+  speaker.
+- **Short references.** An enrolled reference shorter than a few
+  seconds of voiced speech is unreliable; longer references give
+  more stable embeddings.
+- **Do not infer identity.** A high similarity score is not evidence
+  that two recordings are legally or identity-linked. The tool is
+  for voice-training progress tracking, not forensic use.
+
+## References
+
+- Wang, H., Liang, C., Wang, S., Chen, Z., Zhang, B., Xiang, X., Deng,
+  Y., & Qian, Y. (2023). WeSpeaker: A research and production oriented
+  speaker embedding learning toolkit. *ICASSP 2023*.
+- Snyder, D., Garcia-Romero, D., Sell, G., Povey, D., & Khudanpur, S.
+  (2018). X-vectors: Robust DNN embeddings for speaker recognition.
+  *ICASSP 2018*.
