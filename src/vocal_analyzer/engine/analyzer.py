@@ -218,8 +218,7 @@ def _build_metric_evidence(
     sibilant_method: SibilantAnalysisMethod = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
-    sibilant_word_gated_reason: WordGatedReason | Literal["transcript_unavailable"]
-    | None = None,
+    sibilant_word_gated_reason: WordGatedReason | None = None,
     coherence: F0TiltCoherence | None = None,
     has_speaker_similarity: bool = False,
     speaker_similarity_reason: str | None = None,
@@ -632,9 +631,7 @@ def analyze_sound(
                 spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
             )
     sibilants = None
-    sibilant_word_gated_reason: (
-        WordGatedReason | Literal["transcript_unavailable"] | None
-    ) = None
+    sibilant_word_gated_reason: WordGatedReason | None = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         if config.sibilant_method == "energy":
             sibilants = extract_sibilant_moments(sound, voiced_info)
@@ -642,11 +639,11 @@ def analyze_sound(
             if transcript_segments is None:
                 sibilant_word_gated_reason = "transcript_unavailable"
             else:
-                sibilants, sibilant_word_gated_reason = (
-                    extract_sibilant_moments_word_gated(
-                        sound, voiced_info, transcript_segments,
-                    )
+                outcome = extract_sibilant_moments_word_gated(
+                    sound, voiced_info, transcript_segments,
                 )
+                sibilants = outcome.result
+                sibilant_word_gated_reason = outcome.reason
     speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
         sound, audio_info.sample_rate, config,
     )

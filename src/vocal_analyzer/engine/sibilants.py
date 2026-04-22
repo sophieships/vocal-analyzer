@@ -327,7 +327,12 @@ def extract_sibilant_moments(
 _SIBILANT_LETTERS: Final[frozenset[str]] = frozenset("sz")
 _PALATAL_DIGRAPH: Final[str] = "sh"
 
-WordGatedReason = Literal["ok", "no_sibilant_words", "no_frames_detected"]
+WordGatedReason = Literal[
+    "ok",
+    "no_sibilant_words",
+    "no_frames_detected",
+    "transcript_unavailable",
+]
 
 
 class WordGatedSibilantOutcome(NamedTuple):
