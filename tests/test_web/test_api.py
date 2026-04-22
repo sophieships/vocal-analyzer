@@ -346,7 +346,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     """Settings overrides reach AnalysisConfig via the upload route."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["pitch_floor"] = config.pitch_floor
         captured["pitch_ceiling"] = config.pitch_ceiling
         captured["formant_mode"] = config.formant_mode
@@ -609,7 +609,7 @@ def test_upload_rejects_unparseable_boolean_setting(client):
 def test_upload_accepts_speaker_similarity_fields(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -654,7 +654,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
 def test_upload_speaker_reference_alone_implies_cosine(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         return _FakeAnalysisResult()
 
@@ -726,7 +726,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     # stays off and reference stays None.
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -1157,6 +1157,11 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     path. If it does fire, it must be distinguishable from a Whisper crash
     so the operator can diagnose the analyzer bug rather than chasing a
     red herring in the transcription pipeline. See PR #85 review, Critical #1.
+
+    Since the transcribe-before-analyze refactor, the guard fires in
+    Phase B (segment-formants attachment) rather than wrapping the
+    whisper call; the distinct error message and log record are the
+    operator-facing contract.
     """
     broken_result = _FakeAnalysisResult()
     broken_result._result.voiced_times = None  # simulate rehydrated result
@@ -1177,9 +1182,25 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
         )
-        # Transcription path must NOT be entered at all — the guard fires first.
+        # Transcription succeeds; the landmine is independent and must
+        # still surface with its distinct message.
+        stub_transcript = SimpleNamespace(
+            full_text="",
+            segments=[],
+            model_name="base",
+            vowel_formants=[],
+            to_dict=lambda: {
+                "full_text": "",
+                "segments": [],
+                "model_name": "base",
+                "vowel_formants": [],
+            },
+        )
         transcribe_mock = stack.enter_context(
-            patch("vocal_analyzer.engine.transcription.transcribe_audio")
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
         )
         with caplog.at_level("ERROR"):
             resp = _upload(client)
@@ -1200,10 +1221,10 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
             "persists, re-record the audio."
         ),
     }
-    # The guard must fire BEFORE transcribe_audio is called — otherwise the
-    # failure would look like a Whisper crash.
-    transcribe_mock.assert_not_called()
-    # The distinct log message must be present so operators can grep for it.
+    # Transcription legitimately runs first under the new architecture,
+    # but the landmine still surfaces with a distinct log record so
+    # operators can grep for it.
+    transcribe_mock.assert_called_once()
     assert any(
         "Rehydration landmine hit" in record.message for record in caplog.records
     ), "expected distinct 'Rehydration landmine hit' error log"
@@ -2039,7 +2060,7 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
     """End-to-end: a goal_profile form value must reach analyze_sound's config."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2081,7 +2102,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2122,7 +2143,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
 
@@ -2163,7 +2184,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path):
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
