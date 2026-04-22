@@ -138,6 +138,22 @@ class _FakeAnalysisResult:
         )
         return self
 
+    def with_word_gated_sibilants(self) -> _FakeAnalysisResult:
+        """Attach a word_gated SibilantResult + high-confidence evidence."""
+        self._result.sibilants = SibilantResult(
+            center_of_gravity_hz=7234.5,
+            spread_hz=918.2,
+            skewness=0.31,
+            kurtosis=2.84,
+            segment_count=4,
+            total_duration_s=0.32,
+            method="word_gated",
+        )
+        self._result.metric_evidence["sibilants"] = MetricEvidence(
+            confidence="high", reasons=["word_gated"]
+        )
+        return self
+
     def with_per_vowel_data(self) -> _FakeAnalysisResult:
         """Return self after attaching synthetic per-vowel segments + summaries."""
         self._result.formants.per_vowel = PerVowelFormantAnalysis(
@@ -243,10 +259,15 @@ def _upload(
     filename: str = "voice.wav",
     content: bytes = b"RIFF....WAVE",
     content_type: str = "audio/wav",
+    sibilant_method: str | None = None,
 ):
+    data: dict[str, str] = {}
+    if sibilant_method is not None:
+        data["sibilant_method"] = sibilant_method
     return client.post(
         "/api/upload",
         files={"file": (filename, BytesIO(content), content_type)},
+        data=data or None,
     )
 
 
@@ -2317,6 +2338,85 @@ def test_upload_payload_carries_sibilant_fields(client):
         "confidence": "moderate",
         "reasons": ["heuristic_detector"],
     }
+
+
+def test_upload_payload_carries_word_gated_sibilant_fields(client):
+    """A word_gated analysis surfaces method=word_gated and high confidence."""
+    fake_result = _FakeAnalysisResult().with_word_gated_sibilants()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/result/{job_id}").json()
+
+    sibilants_payload = payload["analysis"]["sibilants"]
+    assert sibilants_payload["method"] == "word_gated"
+    cog_metric = next(m for m in payload["metrics"] if m["key"] == "sibilant_cog")
+    assert cog_metric["extras"]["confidence"] == "high"
+    assert cog_metric["extras"]["confidence_reasons"] == ["word_gated"]
+    assert payload["metric_evidence"]["sibilants"] == {
+        "confidence": "high",
+        "reasons": ["word_gated"],
+    }
+
+
+def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
+    """When sibilant_method=word_gated, transcribe runs before analyze
+    and the segments flow through to analyze_sound."""
+    from types import SimpleNamespace
+
+    captured: dict = {}
+
+    stub_transcript = SimpleNamespace(
+        full_text="sass cat",
+        segments=[
+            SimpleNamespace(text="sass", start=0.0, end=0.3),
+            SimpleNamespace(text="cat", start=0.4, end=0.6),
+        ],
+        model_name="base",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "sass cat",
+            "segments": [
+                {"text": "sass", "start": 0.0, "end": 0.3},
+                {"text": "cat", "start": 0.4, "end": 0.6},
+            ],
+            "model_name": "base",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+        captured["sibilant_method"] = config.sibilant_method
+        captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
+        return _FakeAnalysisResult().with_word_gated_sibilants()
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=stub_transcript,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = _upload(client, sibilant_method="word_gated")
+
+    assert resp.status_code == 200
+    assert captured["sibilant_method"] == "word_gated"
+    assert captured["segments_text"] == ["sass", "cat"]
 
 
 def test_upload_payload_omits_sibilant_fields_when_absent(client):
