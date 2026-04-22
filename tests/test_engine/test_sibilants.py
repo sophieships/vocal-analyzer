@@ -11,9 +11,12 @@ from vocal_analyzer.engine.sibilants import (
     _CandidateFrame,
     _detect_candidate_frames,
     _form_sibilant_segments,
+    _is_sibilant_word,
     _spectral_center_of_gravity,
     extract_sibilant_moments,
+    extract_sibilant_moments_word_gated,
 )
+from vocal_analyzer.models.transcription import TranscriptSegment
 
 
 def _sound(samples: np.ndarray, sample_rate: int = 44_100) -> parselmouth.Sound:
@@ -294,3 +297,79 @@ def test_spectral_center_of_gravity_returns_none_for_zero_variance() -> None:
     power = np.array([1.0])
 
     assert _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0) is None
+
+
+# ── Word-gated path ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["kiss", "Zone", "has", "cats", "Ms.", " snakes ", "measure"],
+)
+def test_is_sibilant_word_accepts_s_and_z_words(text: str) -> None:
+    assert _is_sibilant_word(text) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["cat", "ship", "push", "city", "", "   ", "!!!", "shh"],
+)
+def test_is_sibilant_word_rejects_non_sibilant_or_palatal(text: str) -> None:
+    assert _is_sibilant_word(text) is False
+
+
+def _seg(text: str, start: float, end: float) -> TranscriptSegment:
+    return TranscriptSegment(text=text, start=start, end=end)
+
+
+def test_extract_sibilant_moments_word_gated_inside_matching_window() -> None:
+    sound = _sound(_tone(6_500.0))
+    word_intervals = [_seg("kiss", 0.05, 0.25)]
+
+    outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "ok"
+    assert outcome.result is not None
+    assert outcome.result.method == "word_gated"
+    assert outcome.result.segment_count >= 1
+
+
+def test_extract_sibilant_moments_word_gated_returns_no_sibilant_words() -> None:
+    sound = _sound(_tone(6_500.0))
+    word_intervals = [_seg("cat", 0.0, 0.3), _seg("ship", 0.0, 0.3)]
+
+    outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "no_sibilant_words"
+    assert outcome.result is None
+
+
+def test_extract_sibilant_moments_word_gated_returns_no_frames_when_off_band() -> None:
+    sound = _sound(_tone(2_500.0))
+    word_intervals = [_seg("sass", 0.0, 0.3)]
+
+    outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "no_frames_detected"
+    assert outcome.result is None
+
+
+def test_extract_sibilant_moments_word_gated_excludes_frames_outside_window() -> None:
+    sound = _sound(_tone(6_500.0))
+    # All sibilant energy is in the first 0.3 s; window covers a later range.
+    word_intervals = [_seg("snake", 0.5, 0.9)]
+
+    outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "no_frames_detected"
+    assert outcome.result is None
+
+
+def test_extract_sibilant_moments_word_gated_rejects_zero_length_segments() -> None:
+    sound = _sound(_tone(6_500.0))
+    word_intervals = [_seg("sass", 0.1, 0.1)]
+
+    outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "no_sibilant_words"
+    assert outcome.result is None
