@@ -34,7 +34,11 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
 from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
-from vocal_analyzer.engine.sibilants import extract_sibilant_moments
+from vocal_analyzer.engine.sibilants import (
+    WordGatedReason,
+    extract_sibilant_moments,
+    extract_sibilant_moments_word_gated,
+)
 from vocal_analyzer.engine.voice_quality import (
     HIGH_F0_SUPPRESSION_HZ,
     extract_corrected_voice_quality,
@@ -53,6 +57,7 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     SpeakerSimilarityResult,
 )
+from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
@@ -67,10 +72,11 @@ logger = logging.getLogger(__name__)
 # helper imports this constant to keep its "skipped" placeholder copy in sync
 # with what the analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
-SibilantAnalysisMethod: TypeAlias = Literal["off", "energy"]
+SibilantAnalysisMethod: TypeAlias = Literal["off", "energy", "word_gated"]
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
+    "word_gated",
 )
 SpeakerSimilarityMethod: TypeAlias = Literal["off", "cosine"]
 VALID_SPEAKER_SIMILARITY_METHODS: Final[tuple[SpeakerSimilarityMethod, ...]] = (
@@ -212,6 +218,8 @@ def _build_metric_evidence(
     sibilant_method: SibilantAnalysisMethod = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
+    sibilant_word_gated_reason: WordGatedReason | Literal["transcript_unavailable"]
+    | None = None,
     coherence: F0TiltCoherence | None = None,
     has_speaker_similarity: bool = False,
     speaker_similarity_reason: str | None = None,
@@ -244,11 +252,18 @@ def _build_metric_evidence(
         not a gate on the primary H1-H2 / CPPS verdict.
       - sibilants: the energy detector is descriptive and heuristic, so
         available values top out at 'moderate' with a
-        ``heuristic_detector`` reason. Low SNR or fewer than 3 segments
-        lowers that to 'low'. Missing values are unavailable with a
-        reason distinguishing ``sibilant_analysis_disabled`` (method
-        off), ``sample_rate_below_16khz`` (gated), and
-        ``no_sibilant_detected`` (ran but nothing found).
+        ``heuristic_detector`` reason. The optional word_gated detector
+        runs the same spectral pipeline inside transcript words whose
+        orthography suggests /s/ or /z/; agreement of both signals
+        unlocks 'high' with a ``word_gated`` reason. Low SNR or fewer
+        than 3 segments lowers either path to 'low'. Missing values are
+        unavailable with a reason distinguishing
+        ``sibilant_analysis_disabled`` (method off),
+        ``sample_rate_below_16khz`` (gated), ``no_sibilant_detected``
+        (ran but nothing found), ``transcript_unavailable`` (word_gated
+        selected without a transcript), or
+        ``no_sibilant_words_in_transcript`` (transcript present but no
+        qualifying words).
       - speaker_similarity: present values top out at 'moderate' with a
         ``descriptive_cue`` reason so the UI cannot mis-frame a
         user-reference cosine as speaker verification. Missing values
@@ -350,12 +365,26 @@ def _build_metric_evidence(
     elif low_sample_rate:
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("sample_rate_below_16khz")
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
+        "transcript_unavailable"
+    ):
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("transcript_unavailable")
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
+        "no_sibilant_words"
+    ):
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("no_sibilant_words_in_transcript")
     elif not has_sibilants:
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_detected")
     else:
-        sibilant_confidence = "moderate"
-        sibilant_reasons.append("heuristic_detector")
+        if sibilant_method == "word_gated":
+            sibilant_confidence = "high"
+            sibilant_reasons.append("word_gated")
+        else:
+            sibilant_confidence = "moderate"
+            sibilant_reasons.append("heuristic_detector")
         if low_snr:
             sibilant_confidence = "low"
             sibilant_reasons.append("low_snr")
@@ -518,11 +547,19 @@ def analyze_sound(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
     file_path: str = "<unknown>",
+    *,
+    transcript_segments: list[TranscriptSegment] | None = None,
 ) -> AnalysisResult:
     """Run full analysis on an already-loaded Sound object.
 
     This is the core analysis function — no file I/O, just computation.
     Useful for testing and programmatic use.
+
+    ``transcript_segments`` are consumed only when
+    ``config.sibilant_method == "word_gated"``; other methods ignore
+    them. When ``"word_gated"`` is selected without transcript
+    segments, the sibilant result is unavailable with a
+    ``transcript_unavailable`` reason.
     """
     config = config or AnalysisConfig()
 
@@ -588,11 +625,21 @@ def analyze_sound(
                 spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
             )
     sibilants = None
-    if (
-        config.sibilant_method == "energy"
-        and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
-    ):
-        sibilants = extract_sibilant_moments(sound, voiced_info)
+    sibilant_word_gated_reason: (
+        WordGatedReason | Literal["transcript_unavailable"] | None
+    ) = None
+    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
+        if config.sibilant_method == "energy":
+            sibilants = extract_sibilant_moments(sound, voiced_info)
+        elif config.sibilant_method == "word_gated":
+            if transcript_segments is None:
+                sibilant_word_gated_reason = "transcript_unavailable"
+            else:
+                sibilants, sibilant_word_gated_reason = (
+                    extract_sibilant_moments_word_gated(
+                        sound, voiced_info, transcript_segments,
+                    )
+                )
     speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
         sound, audio_info.sample_rate, config,
     )
@@ -637,6 +684,7 @@ def analyze_sound(
         sibilant_segment_count=(
             sibilants.segment_count if sibilants is not None else None
         ),
+        sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=f0_tilt_coherence,
         has_speaker_similarity=speaker_similarity is not None,
         speaker_similarity_reason=speaker_similarity_reason,

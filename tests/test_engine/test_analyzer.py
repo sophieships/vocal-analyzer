@@ -40,7 +40,7 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.timestamp  # should be set
 
 
-@pytest.mark.parametrize("method", ["energy", "off"])
+@pytest.mark.parametrize("method", ["energy", "off", "word_gated"])
 def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
     assert AnalysisConfig(sibilant_method=method).sibilant_method == method
 
@@ -202,6 +202,7 @@ def _evidence(
     sibilant_method: str = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
+    sibilant_word_gated_reason: str | None = None,
     coherence: object | None = None,
     has_speaker_similarity: bool = False,
     speaker_similarity_reason: str | None = None,
@@ -222,6 +223,7 @@ def _evidence(
         sibilant_method=sibilant_method,
         has_sibilants=has_sibilants,
         sibilant_segment_count=sibilant_segment_count,
+        sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=coherence,
         has_speaker_similarity=has_speaker_similarity,
         speaker_similarity_reason=speaker_similarity_reason,
@@ -333,6 +335,71 @@ def test_analyze_sound_skips_sibilants_when_method_off(
     assert result.sibilants is None
 
 
+def test_analyze_sound_word_gated_dispatches_when_transcript_present(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
+    from vocal_analyzer.models.transcription import TranscriptSegment
+
+    captured: dict = {}
+
+    def fake_word_gated(sound, voiced_info, word_intervals):
+        captured["words"] = [seg.text for seg in word_intervals]
+        return WordGatedSibilantOutcome(
+            result=SibilantResult(
+                center_of_gravity_hz=7200.0,
+                spread_hz=900.0,
+                skewness=0.1,
+                kurtosis=2.5,
+                segment_count=4,
+                total_duration_s=0.3,
+                method="word_gated",
+            ),
+            reason="ok",
+        )
+
+    monkeypatch.setattr(
+        analyzer_module, "extract_sibilant_moments_word_gated", fake_word_gated,
+    )
+
+    segments = [
+        TranscriptSegment(text="sass", start=0.1, end=0.3),
+        TranscriptSegment(text="cat", start=0.4, end=0.6),
+    ]
+    result = analyze_sound(
+        sine_200hz,
+        config=AnalysisConfig(sibilant_method="word_gated"),
+        transcript_segments=segments,
+    )
+
+    assert captured["words"] == ["sass", "cat"]
+    assert result.sibilants is not None
+    assert result.sibilants.method == "word_gated"
+    assert result.metric_evidence["sibilants"].confidence == "high"
+    assert result.metric_evidence["sibilants"].reasons == ("word_gated",)
+
+
+def test_analyze_sound_word_gated_without_transcript_is_unavailable(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("word-gated extractor should not run without transcript")
+
+    monkeypatch.setattr(
+        analyzer_module, "extract_sibilant_moments_word_gated", should_not_run,
+    )
+
+    result = analyze_sound(
+        sine_200hz, config=AnalysisConfig(sibilant_method="word_gated"),
+    )
+
+    assert result.sibilants is None
+    assert result.metric_evidence["sibilants"].confidence == "unavailable"
+    assert result.metric_evidence["sibilants"].reasons == ("transcript_unavailable",)
+
+
 def test_analyze_sound_skips_sibilants_below_sample_rate_guard(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -393,6 +460,78 @@ def test_build_metric_evidence_sibilants_moderate_for_normal_heuristic() -> None
 
     assert evidence["sibilants"].confidence == "moderate"
     assert evidence["sibilants"].reasons == ("heuristic_detector",)
+
+
+def test_build_metric_evidence_sibilants_high_for_word_gated_agreement() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=True,
+        sibilant_segment_count=4,
+        sibilant_word_gated_reason="ok",
+    )
+
+    assert evidence["sibilants"].confidence == "high"
+    assert evidence["sibilants"].reasons == ("word_gated",)
+
+
+def test_build_metric_evidence_word_gated_low_when_low_snr() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        estimated_snr_db=20.0,
+        has_sibilants=True,
+        sibilant_segment_count=4,
+        sibilant_word_gated_reason="ok",
+    )
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == ("word_gated", "low_snr")
+
+
+def test_build_metric_evidence_word_gated_low_when_low_coverage() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=True,
+        sibilant_segment_count=2,
+        sibilant_word_gated_reason="ok",
+    )
+
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["sibilants"].reasons == ("word_gated", "sibilant_low_coverage")
+
+
+def test_build_metric_evidence_word_gated_flags_missing_transcript() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=False,
+        sibilant_word_gated_reason="transcript_unavailable",
+    )
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("transcript_unavailable",)
+
+
+def test_build_metric_evidence_word_gated_flags_no_sibilant_words() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=False,
+        sibilant_word_gated_reason="no_sibilant_words",
+    )
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_words_in_transcript",)
+
+
+def test_build_metric_evidence_word_gated_flags_no_frames_as_generic_miss() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=False,
+        sibilant_word_gated_reason="no_frames_detected",
+    )
+
+    # Transcript words qualified but spectral found nothing — same as
+    # the energy path's "ran but nothing found".
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_detected",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:
