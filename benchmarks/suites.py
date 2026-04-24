@@ -29,6 +29,11 @@ PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "emov-sam-neutral-0001",
     "thorsten-4dd341",
     "control-mp3-cmu-slt-a0001",
+    "control-low-sr-cmu-clb-a0010",
+    "control-noise-cmu-rms-a0010",
+    "control-clipped-ravdess-actor01-neutral",
+    "control-short-cmu-slt-a0030",
+    "control-boundary-cmu-bdl-a0001-165hz",
 )
 
 
@@ -117,7 +122,11 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         )
 
     entry_ids = {entry.entry_id for entry in manifest.entries}
-    requested_public_entries = set(PUBLIC_SMOKE_ENTRY_IDS) - {"control-mp3-cmu-slt-a0001"}
+    requested_public_entries = {
+        entry_id
+        for entry_id in PUBLIC_SMOKE_ENTRY_IDS
+        if not entry_id.startswith("control-")
+    }
     missing_entries = requested_public_entries - entry_ids
     if missing_entries:
         missing = ", ".join(sorted(missing_entries))
