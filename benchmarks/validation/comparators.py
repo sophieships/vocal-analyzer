@@ -10,9 +10,12 @@ alongside our own measurements and let ``compare_to_baseline`` emit
 
 from __future__ import annotations
 
+import logging
 from math import isfinite
 from pathlib import Path
 from typing import Literal, TypedDict
+
+logger = logging.getLogger(__name__)
 
 ComparatorStatus = Literal["ok", "skipped", "error"]
 ComparatorName = Literal["pyin"]
@@ -39,6 +42,30 @@ def _ok(comparator: ComparatorName, values: dict[str, float]) -> ComparatorResul
     return {"comparator": comparator, "status": "ok", "reason": None, "values": values}
 
 
+def _load_error_types() -> tuple[type[BaseException], ...]:
+    """Return the concrete exception types ``librosa.load`` can raise."""
+    errors: tuple[type[BaseException], ...] = (FileNotFoundError, OSError, ValueError)
+    try:
+        import soundfile
+    except ImportError:
+        return errors
+    libsnd_error = getattr(soundfile, "LibsndfileError", None)
+    if isinstance(libsnd_error, type) and issubclass(libsnd_error, BaseException):
+        errors = (*errors, libsnd_error)
+    return errors
+
+
+def _pyin_error_types() -> tuple[type[BaseException], ...]:
+    """Return the concrete exception types ``librosa.pyin`` can raise."""
+    errors: tuple[type[BaseException], ...] = (ValueError, RuntimeError)
+    try:
+        from librosa.util.exceptions import ParameterError
+    except ImportError:
+        return errors
+    errors = (*errors, ParameterError)
+    return errors
+
+
 def pyin_pitch(audio_path: Path) -> ComparatorResult:
     """Return pYIN pitch summary values or a structured skip result."""
     try:
@@ -50,14 +77,17 @@ def pyin_pitch(audio_path: Path) -> ComparatorResult:
     if not audio_path.exists():
         return _error("pyin", f"audio_missing: {audio_path}")
 
+    load_errors = _load_error_types()
     try:
         samples, sample_rate = librosa.load(str(audio_path), sr=None, mono=True)
-    except Exception as exc:
-        return _error("pyin", f"load_failed: {exc}")
+    except load_errors as exc:
+        logger.exception("librosa.load failed for %s", audio_path)
+        return _error("pyin", f"load_failed: {type(exc).__name__}: {exc}")
 
     if samples.size == 0:
         return _error("pyin", "empty_audio")
 
+    pyin_errors = _pyin_error_types()
     try:
         f0, _voiced_flag, _voiced_prob = librosa.pyin(
             samples,
@@ -65,8 +95,9 @@ def pyin_pitch(audio_path: Path) -> ComparatorResult:
             fmin=float(librosa.note_to_hz("C2")),
             fmax=float(librosa.note_to_hz("C7")),
         )
-    except Exception as exc:
-        return _error("pyin", f"pyin_failed: {exc}")
+    except pyin_errors as exc:
+        logger.exception("librosa.pyin failed for %s", audio_path)
+        return _error("pyin", f"pyin_failed: {type(exc).__name__}: {exc}")
 
     voiced_values = f0[np.isfinite(f0)]
     if voiced_values.size == 0:

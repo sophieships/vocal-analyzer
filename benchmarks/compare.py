@@ -263,19 +263,41 @@ def _comparator_delta_findings(
 ) -> list[ComparisonFinding]:
     """Emit comparator_delta findings for each mapped metric beyond tolerance.
 
-    Expected shape: ``{"comparator": <name>, "values": {<metric_path>: <float>}}``.
-    Missing or malformed metadata is silently skipped — this is an opt-in lane.
+    Expected shape is ``ComparatorResult``: ``comparator`` (str), optional
+    ``status`` (only ``"ok"`` is consumed; absent defaults to ok), and
+    ``values`` (mapping of metric_path -> float). Non-ok or malformed
+    metadata is skipped; misconfigurations log at DEBUG so they stay
+    discoverable without failing default runs.
     """
+    if comparator_metadata is None:
+        return []
     if not isinstance(comparator_metadata, Mapping):
+        logger.debug(
+            "comparator_metadata for %s is not a mapping: %r",
+            row["entry_id"],
+            comparator_metadata,
+        )
+        return []
+    status = comparator_metadata.get("status", "ok")
+    if status != "ok":
         return []
     comparator_name = comparator_metadata.get("comparator")
     values = comparator_metadata.get("values")
     if not isinstance(comparator_name, str) or not isinstance(values, Mapping):
+        logger.debug(
+            "comparator_metadata for %s missing 'comparator' or 'values': %r",
+            row["entry_id"],
+            comparator_metadata,
+        )
         return []
 
     findings: list[ComparisonFinding] = []
     for metric_path_raw, reported in values.items():
         if not isinstance(metric_path_raw, str):
+            continue
+        # Reject bools explicitly — they pass isinstance(_, int) but a True/False
+        # in a numeric comparator field is almost always a misconfiguration.
+        if isinstance(reported, bool):
             continue
         if not isinstance(reported, (int, float)) or not isfinite(float(reported)):
             continue
