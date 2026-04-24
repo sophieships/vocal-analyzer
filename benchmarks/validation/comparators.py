@@ -40,13 +40,7 @@ def _ok(comparator: ComparatorName, values: dict[str, float]) -> ComparatorResul
 
 
 def pyin_pitch(audio_path: Path) -> ComparatorResult:
-    """Return pYIN pitch summary values or a structured skip result.
-
-    The pYIN implementation ships with ``librosa``, which is guarded behind the
-    ``validation-comparators`` optional extra. When the dependency is absent
-    the function returns ``status="skipped"`` with ``reason="dep_missing"``
-    rather than raising ``ImportError``. Callers can treat that as a no-op.
-    """
+    """Return pYIN pitch summary values or a structured skip result."""
     try:
         import librosa
         import numpy as np

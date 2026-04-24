@@ -328,12 +328,9 @@ def test_smoke_compare_fails_on_injected_metric_drift(
 ) -> None:
     """Regression guard: the CI smoke-compare path must catch metric drift.
 
-    Mirrors the chain that `.github/workflows/benchmark-smoke.yml` runs for
-    every PR: smoke subset -> compare_to_baseline with subset="smoke". The
-    pitch.mean tolerance is 5 Hz absolute + 1% relative, so mutating the
+    The pitch.mean tolerance is 5 Hz absolute + 1% relative, so mutating the
     measured value from 120 -> 140 (delta = 20) must surface as a
-    metric_delta failure with the correct metric path and must not silently
-    pass because of the subset semantics added in commit 6.
+    metric_delta failure with the correct metric path.
     """
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")

@@ -4,13 +4,6 @@ A bless commit shifts a pile of JSON and gives reviewers no fast way to see
 what actually changed. This module produces a deterministic Markdown digest
 showing per-metric shifts, classification flips, and entry-level appearances
 so a reviewer can approve (or reject) a bless without diffing raw results.
-
-Invocation::
-
-    python -m benchmarks.baseline_delta <from-baseline> <to-baseline> [--out PATH]
-
-The ``from`` / ``to`` arguments are baseline *names* (e.g. ``public-seed-v15``);
-the module resolves them through ``benchmarks.suites.baseline_root``.
 """
 
 from __future__ import annotations
