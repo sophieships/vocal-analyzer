@@ -41,6 +41,28 @@ def test_pyin_pitch_reports_error_when_audio_missing(monkeypatch: pytest.MonkeyP
     assert "audio_missing" in result["reason"]
 
 
+def test_pyin_pitch_error_reason_includes_exception_type(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A narrowed librosa failure must stamp the exception class into reason."""
+    librosa = pytest.importorskip("librosa")
+
+    audio_path = tmp_path / "fake.wav"
+    audio_path.write_bytes(b"")  # exists, so the early audio_missing guard is skipped
+
+    def _raise_value_error(*_args: object, **_kwargs: object) -> tuple[object, int]:
+        raise ValueError("synthetic decode failure")
+
+    monkeypatch.setattr(librosa, "load", _raise_value_error)
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "error"
+    assert result["reason"] is not None
+    assert result["reason"].startswith("load_failed: ValueError:")
+
+
 def test_pyin_pitch_returns_median_when_librosa_available(tmp_path: Path) -> None:
     librosa = pytest.importorskip("librosa")
     numpy = pytest.importorskip("numpy")

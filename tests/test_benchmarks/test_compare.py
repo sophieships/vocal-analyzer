@@ -477,6 +477,7 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
         ({"comparator": "pyin"}, "missing_values"),
         ({"comparator": 7, "values": {"pitch.median": 120.0}}, "non_string_comparator"),
         ({"comparator": "pyin", "values": "not a mapping"}, "non_mapping_values"),
+        ({"comparator": "pyin", "values": {"pitch.median": True}}, "bool_reported_value"),
     ],
 )
 def test_compare_to_baseline_skips_every_malformed_comparator_shape(
