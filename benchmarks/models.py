@@ -12,6 +12,7 @@ from vocal_analyzer.models.results import PreferredMetricName, VowelClassName
 ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
+Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
 ComparisonMismatchReason = Literal[
     "missing_in_second_run",
     "payload_mismatch",
@@ -84,6 +85,12 @@ class CorpusEntryMetadata(TypedDict):
     relation_group: str | None
     relation_role: str | None
     license_note: str | None
+    stage: NotRequired[str | None]
+    speaker_profile_id: NotRequired[str | None]
+    recording_conditions: NotRequired[dict[str, object] | None]
+    expected_values: NotRequired[dict[str, object] | None]
+    reference_source: NotRequired[dict[str, object] | None]
+    comparator_metadata: NotRequired[dict[str, object] | None]
 
 
 class DerivedControlMetadata(TypedDict):
@@ -360,6 +367,18 @@ class NewClassificationFinding(TypedDict):
     actual: str
 
 
+class GoldStandardDeviationFinding(TypedDict):
+    """A measured value diverged from a row-level external reference."""
+
+    entry_id: str
+    kind: Literal["gold_standard_deviation"]
+    metric: str
+    expected: float
+    actual: float
+    delta: float
+    allowed: float
+
+
 ComparisonFinding: TypeAlias = (
     MetricDeltaFinding
     | ClassificationFlipFinding
@@ -370,6 +389,7 @@ ComparisonFinding: TypeAlias = (
     | MissingInRunFinding
     | MissingMetricFinding
     | NewClassificationFinding
+    | GoldStandardDeviationFinding
 )
 
 
@@ -378,6 +398,7 @@ class ComparisonSummary(TypedDict):
 
     failure_count: int
     warning_count: int
+    info_count: NotRequired[int]
 
 
 class ComparisonResult(TypedDict):
@@ -388,6 +409,7 @@ class ComparisonResult(TypedDict):
     total_files: int
     failures: list[ComparisonFinding]
     warnings: list[ComparisonFinding]
+    info: NotRequired[list[ComparisonFinding]]
     passed: bool
     summary: ComparisonSummary
 
@@ -432,6 +454,9 @@ class ArchiveSpec:
     expected_digest: str | None = None
     digest_algorithm: str = "sha256"
     note: str | None = None
+    license_spdx: str | None = None
+    commercial_use: bool | None = None
+    redistribution: Redistribution | None = None
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -446,6 +471,16 @@ class ArchiveSpec:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a digest algorithm")
         if self.expected_digest == "":
             raise ValueError(f"ArchiveSpec '{self.key}' cannot use an empty expected_digest")
+        if self.redistribution is not None and self.redistribution not in {
+            "free",
+            "attribution",
+            "non_commercial",
+            "by_request",
+        }:
+            raise ValueError(
+                f"ArchiveSpec '{self.key}' uses unsupported redistribution "
+                f"'{self.redistribution}'"
+            )
 
 
 @dataclass(frozen=True)
@@ -464,6 +499,12 @@ class CorpusEntry:
     relation_group: str | None = None
     relation_role: str | None = None
     license_note: str | None = None
+    stage: Literal["pre", "mid", "post"] | None = None
+    speaker_profile_id: str | None = None
+    recording_conditions: dict[str, object] | None = None
+    expected_values: dict[str, object] | None = None
+    reference_source: dict[str, object] | None = None
+    comparator_metadata: dict[str, object] | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -488,6 +529,21 @@ class CorpusEntry:
                 f"CorpusEntry '{self.entry_id}' must define relation_group "
                 "and relation_role together"
             )
+        if self.stage is not None and self.stage not in {"pre", "mid", "post"}:
+            raise ValueError(
+                f"CorpusEntry '{self.entry_id}' uses unsupported stage '{self.stage}'"
+            )
+        for field_name in (
+            "recording_conditions",
+            "expected_values",
+            "reference_source",
+            "comparator_metadata",
+        ):
+            value = getattr(self, field_name)
+            if value is not None and not isinstance(value, dict):
+                raise ValueError(
+                    f"CorpusEntry '{self.entry_id}' field {field_name} must be an object"
+                )
 
     @property
     def normalized_name(self) -> str:
@@ -502,6 +558,7 @@ class SuiteManifest:
     version: str
     archives: Mapping[str, ArchiveSpec]
     entries: tuple[CorpusEntry, ...]
+    metric_tolerances: Mapping[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -518,6 +575,7 @@ class SuiteManifest:
                 )
         object.__setattr__(self, "archives", MappingProxyType(archives))
         object.__setattr__(self, "entries", tuple(self.entries))
+        object.__setattr__(self, "metric_tolerances", MappingProxyType(dict(self.metric_tolerances)))
 
         archive_keys = set(archives)
         seen_entry_ids: set[str] = set()
@@ -545,4 +603,5 @@ class SuiteManifest:
             "version": self.version,
             "archives": {key: asdict(value) for key, value in self.archives.items()},
             "entries": [asdict(entry) for entry in self.entries],
+            "metric_tolerances": dict(self.metric_tolerances),
         }

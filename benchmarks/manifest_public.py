@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
 CMU_ARCTIC_TLS_MIRROR = (
@@ -124,6 +126,99 @@ ARCHIVES: dict[str, ArchiveSpec] = {
             "downloaded clips persist row-level provenance sidecars."
         ),
     ),
+}
+
+ARCHIVE_LICENSES: dict[str, dict[str, object]] = {
+    "cmu_bdl": {
+        "license_spdx": "LicenseRef-CMU-ARCTIC",
+        "commercial_use": True,
+        "redistribution": "free",
+    },
+    "cmu_clb": {
+        "license_spdx": "LicenseRef-CMU-ARCTIC",
+        "commercial_use": True,
+        "redistribution": "free",
+    },
+    "cmu_rms": {
+        "license_spdx": "LicenseRef-CMU-ARCTIC",
+        "commercial_use": True,
+        "redistribution": "free",
+    },
+    "cmu_slt": {
+        "license_spdx": "LicenseRef-CMU-ARCTIC",
+        "commercial_use": True,
+        "redistribution": "free",
+    },
+    "ravdess_speech": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_bea_neutral": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_bea_amused": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_bea_anger": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_jenie_neutral": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_jenie_amused": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_jenie_anger": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_sam_neutral": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_sam_amused": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_sam_anger": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_josh_neutral": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "emov_josh_amused": {
+        "license_spdx": "CC-BY-NC-SA-4.0",
+        "commercial_use": False,
+        "redistribution": "non_commercial",
+    },
+    "thorsten_2021_02": {
+        "license_spdx": "CC0-1.0",
+        "commercial_use": True,
+        "redistribution": "free",
+    },
+}
+
+ARCHIVES = {
+    key: replace(spec, **ARCHIVE_LICENSES[key])
+    for key, spec in ARCHIVES.items()
 }
 
 

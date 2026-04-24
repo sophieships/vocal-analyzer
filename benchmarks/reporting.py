@@ -109,11 +109,14 @@ def render_summary_markdown(
 ) -> str:
     """Render a readable benchmark run summary."""
     failures = failures or []
+    from benchmarks.suites import suite_lane
+
     lines = [
         "# Benchmark Run",
         "",
         f"- Timestamp: {metadata['timestamp']}",
         f"- Suite: {metadata['suite']}",
+        f"- Lane: {suite_lane(metadata['suite'])}",
         f"- Git SHA: {metadata['git']['sha']}",
         f"- Branch: {metadata['git']['branch']}",
         f"- Dirty worktree: {metadata['git']['dirty']}",

@@ -1,0 +1,48 @@
+"""Render the public benchmark corpus license matrix."""
+
+from __future__ import annotations
+
+from benchmarks.manifest_public import ARCHIVES as PUBLIC_SEED_ARCHIVES
+from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
+
+
+def render_license_matrix() -> str:
+    """Return a Markdown table of public benchmark archive license metadata."""
+    rows: list[tuple[str, str, str, bool | None, str | None]] = []
+    for suite_name, archives in (
+        ("public-seed", PUBLIC_SEED_ARCHIVES),
+        ("sustained-vowel", SUSTAINED_VOWEL_ARCHIVES),
+    ):
+        for key, spec in sorted(archives.items()):
+            rows.append(
+                (
+                    suite_name,
+                    key,
+                    spec.license_spdx or "unknown",
+                    spec.commercial_use,
+                    spec.redistribution,
+                )
+            )
+
+    lines = [
+        "# Corpus License Matrix",
+        "",
+        "| Suite | Archive | License | Commercial use | Redistribution |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for suite_name, key, license_spdx, commercial_use, redistribution in rows:
+        commercial = "unknown" if commercial_use is None else str(commercial_use).lower()
+        lines.append(
+            f"| `{suite_name}` | `{key}` | `{license_spdx}` | "
+            f"{commercial} | `{redistribution or 'unknown'}` |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    print(render_license_matrix(), end="")
+
+
+if __name__ == "__main__":
+    main()
