@@ -256,6 +256,54 @@ def _flatten_expected_values(payload: object, prefix: str = "") -> dict[str, flo
     return flattened
 
 
+def _comparator_delta_findings(
+    row: BenchmarkResultRow,
+    comparator_metadata: object,
+    tolerances: Mapping[str, object],
+) -> list[ComparisonFinding]:
+    """Emit comparator_delta findings for each mapped metric beyond tolerance.
+
+    Expected shape: ``{"comparator": <name>, "values": {<metric_path>: <float>}}``.
+    Missing or malformed metadata is silently skipped — this is an opt-in lane.
+    """
+    if not isinstance(comparator_metadata, Mapping):
+        return []
+    comparator_name = comparator_metadata.get("comparator")
+    values = comparator_metadata.get("values")
+    if not isinstance(comparator_name, str) or not isinstance(values, Mapping):
+        return []
+
+    findings: list[ComparisonFinding] = []
+    for metric_path_raw, reported in values.items():
+        if not isinstance(metric_path_raw, str):
+            continue
+        if not isinstance(reported, (int, float)) or not isfinite(float(reported)):
+            continue
+        if not _has_metric(row, metric_path_raw):
+            continue
+        tolerance = tolerances.get(metric_path_raw)
+        if tolerance is None:
+            continue
+        actual = _get_metric(row, metric_path_raw)
+        expected = float(reported)
+        delta = abs(actual - expected)
+        allowed = _allowed_delta(tolerance, expected)
+        if delta > allowed:
+            findings.append(
+                {
+                    "entry_id": row["entry_id"],
+                    "kind": "comparator_delta",
+                    "metric": metric_path_raw,
+                    "comparator": comparator_name,
+                    "expected": expected,
+                    "actual": actual,
+                    "delta": delta,
+                    "allowed": allowed,
+                }
+            )
+    return findings
+
+
 def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     tags = set(row["metadata"].get("tags", []))
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
@@ -412,6 +460,10 @@ def compare_to_baseline(
                         "allowed": allowed,
                     }
                 )
+
+        comparator_metadata = row.get("metadata", {}).get("comparator_metadata")
+        for finding in _comparator_delta_findings(row, comparator_metadata, tolerances):
+            warnings.append(finding)
 
         for metric_name, current_label in row["classifications"].items():
             baseline_label = baseline_row["classifications"].get(metric_name)

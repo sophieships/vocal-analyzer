@@ -379,6 +379,19 @@ class GoldStandardDeviationFinding(TypedDict):
     allowed: float
 
 
+class ComparatorDeltaFinding(TypedDict):
+    """An independent comparator's reading diverged from ours beyond tolerance."""
+
+    entry_id: str
+    kind: Literal["comparator_delta"]
+    metric: str
+    comparator: str
+    expected: float
+    actual: float
+    delta: float
+    allowed: float
+
+
 ComparisonFinding: TypeAlias = (
     MetricDeltaFinding
     | ClassificationFlipFinding
@@ -390,6 +403,7 @@ ComparisonFinding: TypeAlias = (
     | MissingMetricFinding
     | NewClassificationFinding
     | GoldStandardDeviationFinding
+    | ComparatorDeltaFinding
 )
 
 
