@@ -650,9 +650,102 @@ def test_expected_warning_findings_fire_on_unexpected_reason(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
+    assert result["passed"] is False
     unexpected = [f for f in result["failures"] if f["kind"] == "unexpected_warning_fired"]
     assert len(unexpected) == 1
     assert unexpected[0]["reason_code"] == "low_snr"
+
+
+def test_expected_warning_findings_are_per_row_independent(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Two rows with different expected_warnings must not cross-contaminate."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    row_a = _row("entry-a")
+    row_a["metadata"]["expected_warnings"] = ["sample_rate_low"]
+    row_a["result"]["metric_evidence"] = {
+        "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
+    }
+    # Row B declares a DIFFERENT reason and emits it — should also be clean.
+    row_b = _row("entry-b")
+    row_b["metadata"]["expected_warnings"] = ["low_snr"]
+    row_b["result"]["metric_evidence"] = {
+        "voice_quality": {"confidence": "low", "reasons": ["low_snr"]},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(_row("entry-a")),
+            compare._normalized_result_payload(_row("entry-b")),
+        ],
+    )
+    _write_json(tmp_path / "run" / "results.json", [row_a, row_b])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    warning_findings = [
+        f
+        for f in result["failures"]
+        if f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
+    ]
+    assert warning_findings == [], warning_findings
+
+
+@pytest.mark.parametrize(
+    ("evidence_payload", "label"),
+    [
+        ("not a mapping", "evidence_scalar"),
+        ({"pitch": "not a mapping"}, "entry_scalar"),
+        ({"pitch": {"confidence": "high", "reasons": "not a list"}}, "reasons_scalar"),
+        (
+            {"pitch": {"confidence": "high", "reasons": ["", 42, "real_reason"]}},
+            "reasons_filtered",
+        ),
+    ],
+)
+def test_expected_warning_handles_malformed_metric_evidence(
+    evidence_payload: object,
+    label: str,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Each defensive branch in _collect_metric_evidence_reasons stays closed."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1")
+    current_row["metadata"]["expected_warnings"] = ["real_reason"]
+    current_row["result"]["metric_evidence"] = evidence_payload
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    # The "reasons_filtered" case should find "real_reason" among the reasons
+    # (empty string and non-string filtered out) and produce no findings.
+    # The other malformed shapes contribute no reasons, so "real_reason" is
+    # reported as missing — a single finding, not a crash.
+    findings = [
+        f
+        for f in result["failures"]
+        if f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
+    ]
+    if label == "reasons_filtered":
+        assert findings == [], (label, findings)
+    else:
+        assert len(findings) == 1, (label, findings)
+        assert findings[0]["kind"] == "expected_warning_missing", (label, findings)
+        assert findings[0]["reason_code"] == "real_reason", (label, findings)
 
 
 def test_expected_warning_findings_pass_when_sets_match(

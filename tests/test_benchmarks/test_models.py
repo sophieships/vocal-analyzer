@@ -197,6 +197,22 @@ def test_corpus_entry_accepts_validation_extensions() -> None:
     assert entry.expected_warnings == ("sample_rate_low", "low_snr")
 
 
+def test_corpus_entry_default_expected_warnings_is_empty_tuple() -> None:
+    """The un-opted state: no expected_warnings declared -> empty tuple."""
+    entry = CorpusEntry(
+        entry_id="entry-1",
+        dataset="dataset",
+        archive_key="archive",
+        source_name="sample.wav",
+        speaker_id="speaker-1",
+        language="en",
+        bucket="baseline",
+        expected_stressor="none",
+    )
+
+    assert entry.expected_warnings == ()
+
+
 def test_corpus_entry_rejects_empty_expected_warning() -> None:
     with pytest.raises(ValueError, match="expected_warnings must be non-empty strings"):
         CorpusEntry(
