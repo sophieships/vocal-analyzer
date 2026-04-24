@@ -1,8 +1,39 @@
 # Changelog
 
-## Unreleased
+## v0.1.0
 
-### Validation governance
+### Validation roadmap — audit response
+
+- Register a `gold-standard` benchmark suite skeleton so the harness CLI,
+  lane classifier, and baseline registry can route the lane before any
+  corpus clears primary-source verification.
+- Add the `validation-comparators` optional extra backed by `librosa`, plus
+  a `pyin_pitch` adapter that returns a structured `ComparatorResult` with
+  a skip path when the extra is absent. Comparator outputs feed a new
+  `comparator_delta` warning finding in `compare_to_baseline`.
+- Add `expected_warnings` on `CorpusEntry` plus `expected_warning_missing` /
+  `unexpected_warning_fired` failure findings so sweep and gold-standard
+  rows can gate the warning-ladder invariant end-to-end. Machinery only;
+  no baseline rows wire it yet.
+- Generate Markdown baseline-delta changelogs via
+  `python -m benchmarks.baseline_delta`; retro-generate deltas for
+  `public-seed-v14→v15`, `v15→v16`, and `sustained-vowel-v13→v14`.
+- Document a regression guard for the CI smoke-compare chain: a dedicated
+  injected-drift test proves a mutated metric surfaces as a failure.
+- Resolve primary-source terms for PTDB-TUG (ODbL-1.0), PVQD (CC-BY-4.0),
+  and Saarbrücken Voice Database (CC-BY-4.0) in
+  `benchmarks/validation/CORPUS_SOURCING.md`. Hillenbrand stays blocked;
+  two v0.2 unblock paths documented.
+- Narrow comparator exception handling to concrete librosa failure modes,
+  stamp the exception class into the `reason` string, and `logger.exception`
+  before returning so the `ComparatorResult` stays actionable rather than
+  opaque.
+- Ship the v0.1 release checklist at `docs/release/v0.1-checklist.md` and
+  update the README status block to point at it. The checklist spells out
+  what is externally anchored (nothing, yet), what is continuity-tested,
+  and what remains descriptive-only.
+
+### Validation governance (from earlier v0.1 batches)
 - Reframe package metadata around descriptive acoustic analysis and add
   validation-boundary docs for release claims.
 

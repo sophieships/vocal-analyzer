@@ -256,6 +256,66 @@ def _flatten_expected_values(payload: object, prefix: str = "") -> dict[str, flo
     return flattened
 
 
+def _collect_metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
+    """Return the union of reason codes across every metric_evidence entry.
+
+    metric_evidence lives inside the run result payload (not the normalized
+    stability payload): {metric_name: {"confidence": str, "reasons": list[str]}}.
+    Missing or malformed entries contribute no reasons.
+    """
+    result = row.get("result")
+    if not isinstance(result, Mapping):
+        return set()
+    evidence = result.get("metric_evidence")
+    if not isinstance(evidence, Mapping):
+        return set()
+    reasons: set[str] = set()
+    for entry in evidence.values():
+        if not isinstance(entry, Mapping):
+            continue
+        raw_reasons = entry.get("reasons")
+        if not isinstance(raw_reasons, list):
+            continue
+        reasons.update(r for r in raw_reasons if isinstance(r, str) and r)
+    return reasons
+
+
+def _expected_warning_findings(row: BenchmarkResultRow) -> list[ComparisonFinding]:
+    """Emit expected_warning_missing / unexpected_warning_fired findings.
+
+    A row that declares a non-empty ``expected_warnings`` list opts in. The
+    declared set is the full expected vocabulary for the row: any reason
+    code the analyzer emits that is NOT in the expected set surfaces as
+    unexpected_warning_fired, and any declared reason that was NOT emitted
+    surfaces as expected_warning_missing.
+    """
+    expected_raw = row.get("metadata", {}).get("expected_warnings")
+    if not isinstance(expected_raw, list) or not expected_raw:
+        return []
+    expected = {reason for reason in expected_raw if isinstance(reason, str) and reason}
+    if not expected:
+        return []
+    emitted = _collect_metric_evidence_reasons(row)
+    findings: list[ComparisonFinding] = []
+    for reason_code in sorted(expected - emitted):
+        findings.append(
+            {
+                "entry_id": row["entry_id"],
+                "kind": "expected_warning_missing",
+                "reason_code": reason_code,
+            }
+        )
+    for reason_code in sorted(emitted - expected):
+        findings.append(
+            {
+                "entry_id": row["entry_id"],
+                "kind": "unexpected_warning_fired",
+                "reason_code": reason_code,
+            }
+        )
+    return findings
+
+
 def _comparator_delta_findings(
     row: BenchmarkResultRow,
     comparator_metadata: object,
@@ -486,6 +546,9 @@ def compare_to_baseline(
         comparator_metadata = row.get("metadata", {}).get("comparator_metadata")
         for finding in _comparator_delta_findings(row, comparator_metadata, tolerances):
             warnings.append(finding)
+
+        for finding in _expected_warning_findings(row):
+            failures.append(finding)
 
         for metric_name, current_label in row["classifications"].items():
             baseline_label = baseline_row["classifications"].get(metric_name)

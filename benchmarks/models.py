@@ -91,6 +91,7 @@ class CorpusEntryMetadata(TypedDict):
     expected_values: NotRequired[dict[str, object] | None]
     reference_source: NotRequired[dict[str, object] | None]
     comparator_metadata: NotRequired[dict[str, object] | None]
+    expected_warnings: NotRequired[list[str]]
 
 
 class DerivedControlMetadata(TypedDict):
@@ -392,6 +393,22 @@ class ComparatorDeltaFinding(TypedDict):
     allowed: float
 
 
+class ExpectedWarningMissingFinding(TypedDict):
+    """An entry declared an expected warning the analyzer never fired."""
+
+    entry_id: str
+    kind: Literal["expected_warning_missing"]
+    reason_code: str
+
+
+class UnexpectedWarningFiredFinding(TypedDict):
+    """The analyzer fired a warning not declared in expected_warnings."""
+
+    entry_id: str
+    kind: Literal["unexpected_warning_fired"]
+    reason_code: str
+
+
 ComparisonFinding: TypeAlias = (
     MetricDeltaFinding
     | ClassificationFlipFinding
@@ -404,6 +421,8 @@ ComparisonFinding: TypeAlias = (
     | NewClassificationFinding
     | GoldStandardDeviationFinding
     | ComparatorDeltaFinding
+    | ExpectedWarningMissingFinding
+    | UnexpectedWarningFiredFinding
 )
 
 
@@ -519,6 +538,7 @@ class CorpusEntry:
     expected_values: dict[str, object] | None = None
     reference_source: dict[str, object] | None = None
     comparator_metadata: dict[str, object] | None = None
+    expected_warnings: tuple[str, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -558,6 +578,13 @@ class CorpusEntry:
                 raise ValueError(
                     f"CorpusEntry '{self.entry_id}' field {field_name} must be an object"
                 )
+        object.__setattr__(self, "expected_warnings", tuple(self.expected_warnings))
+        if any(
+            not isinstance(warning, str) or not warning for warning in self.expected_warnings
+        ):
+            raise ValueError(
+                f"CorpusEntry '{self.entry_id}' expected_warnings must be non-empty strings"
+            )
 
     @property
     def normalized_name(self) -> str:
