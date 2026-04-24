@@ -469,6 +469,162 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     )
 
 
+@pytest.mark.parametrize(
+    ("comparator_metadata", "label"),
+    [
+        ("a string, not a mapping", "scalar_instead_of_mapping"),
+        ({"values": {"pitch.median": 120.0}}, "missing_comparator"),
+        ({"comparator": "pyin"}, "missing_values"),
+        ({"comparator": 7, "values": {"pitch.median": 120.0}}, "non_string_comparator"),
+        ({"comparator": "pyin", "values": "not a mapping"}, "non_mapping_values"),
+    ],
+)
+def test_compare_to_baseline_skips_every_malformed_comparator_shape(
+    comparator_metadata: object,
+    label: str,
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = comparator_metadata
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is True, label
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    ), label
+
+
+def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Positive control: reported value within tolerance must not fire."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    # pitch.median tolerance is 5 Hz absolute + 1% relative -> at 150 Hz,
+    # allowed delta is 5 Hz. Reported 148 Hz is within tolerance.
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "values": {"pitch.median": 148.0},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    )
+
+
+def test_compare_to_baseline_skips_non_ok_comparator_status(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A status=skipped/error ComparatorResult must never contribute findings."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "status": "skipped",
+        "reason": "dep_missing",
+        "values": {"pitch.median": 120.0},  # drift value that would otherwise fire
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    )
+
+
+def test_compare_to_baseline_skips_non_finite_comparator_values(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """NaN and infinity in reported values must be ignored, not serialized."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "values": {
+            "pitch.median": float("nan"),
+            "pitch.mean": float("inf"),
+        },
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    )
+
+
+def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A metric path not present on the row is skipped, not emitted as a finding."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "values": {"pitch.does_not_exist": 120.0},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    )
+
+
 def test_manifest_metric_tolerance_overrides_global(
     tmp_path: Path,
     monkeypatch,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import cast
 
@@ -9,6 +10,12 @@ import pytest
 
 from benchmarks import baseline_delta
 from benchmarks.models import BenchmarkResultRow
+
+
+def _write_blessed_baseline(root: Path, baseline_name: str, rows: list[BenchmarkResultRow]) -> None:
+    baseline_dir = root / baseline_name
+    baseline_dir.mkdir(parents=True)
+    (baseline_dir / "results.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n")
 
 
 def _row(
@@ -51,6 +58,14 @@ def _row(
     )
 
 
+def _metric_row(markdown: str, metric_path: str) -> str | None:
+    needle = f"`{metric_path}`"
+    for line in markdown.splitlines():
+        if line.startswith("| " + needle):
+            return line
+    return None
+
+
 def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     rows = [_row("entry-1"), _row("entry-2")]
 
@@ -60,8 +75,15 @@ def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
 
     assert "Entries in common: 2" in output
     assert "_None._" in output  # classification flips section
-    # Shift lines all show zero mean / median / max.
-    assert "+0.00 | +0.00 | 0.00" in output
+    # Parse the pitch.mean row rather than asserting exact whitespace.
+    pitch_mean_row = _metric_row(output, "pitch.mean")
+    assert pitch_mean_row is not None
+    cells = [cell.strip() for cell in pitch_mean_row.strip("|").split("|")]
+    # Cells: metric, count, mean_delta, median_delta, max_abs.
+    assert cells[1] == "2"
+    assert float(cells[2]) == 0.0
+    assert float(cells[3]) == 0.0
+    assert float(cells[4]) == 0.0
 
 
 def test_render_delta_is_deterministic() -> None:
@@ -113,13 +135,55 @@ def test_infer_suite_name_routes_by_prefix() -> None:
         baseline_delta._infer_suite_name("typo-v1")
 
 
-def test_cli_writes_markdown_to_out_path(tmp_path: Path) -> None:
-    out = tmp_path / "delta.md"
+def test_cli_writes_markdown_to_out_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    baselines_root = tmp_path / "baselines"
+    monkeypatch.setattr(
+        baseline_delta,
+        "baseline_root",
+        lambda _suite_name: baselines_root,
+    )
+    _write_blessed_baseline(baselines_root, "public-seed-v1", [_row("entry-1", pitch_mean=120.0)])
+    _write_blessed_baseline(baselines_root, "public-seed-v2", [_row("entry-1", pitch_mean=135.0)])
 
+    out = tmp_path / "delta.md"
     exit_code = baseline_delta.main(
-        ["public-seed-v14", "public-seed-v15", "--out", str(out)]
+        ["public-seed-v1", "public-seed-v2", "--out", str(out)]
     )
 
     assert exit_code == 0
     markdown = out.read_text()
-    assert markdown.startswith("# Baseline delta: `public-seed-v14` → `public-seed-v15`")
+    assert markdown.startswith("# Baseline delta: `public-seed-v1` → `public-seed-v2`")
+    assert "+15.00" in markdown
+
+
+def test_cli_rejects_cross_suite_diff_without_suite_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(baseline_delta, "baseline_root", lambda _suite_name: tmp_path)
+
+    with pytest.raises(ValueError, match="Cannot diff baselines across suites"):
+        baseline_delta.main(["public-seed-v1", "sustained-vowel-v8"])
+
+
+def test_cli_explicit_suite_override_permits_mismatched_names(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    baselines_root = tmp_path / "baselines"
+    monkeypatch.setattr(
+        baseline_delta,
+        "baseline_root",
+        lambda _suite_name: baselines_root,
+    )
+    _write_blessed_baseline(baselines_root, "custom-a", [_row("entry-1")])
+    _write_blessed_baseline(baselines_root, "custom-b", [_row("entry-1")])
+
+    exit_code = baseline_delta.main(
+        ["custom-a", "custom-b", "--suite", "public-seed", "--out", str(tmp_path / "d.md")]
+    )
+
+    assert exit_code == 0
