@@ -1,0 +1,32 @@
+{
+  "name": "private-local",
+  "version": "v1",
+  "protocol": "v1",
+  "archives": {
+    "session_pack": {
+      "key": "session_pack",
+      "url": "file:///absolute/path/to/private-session-pack.zip",
+      "format": "zip"
+    }
+  },
+  "entries": [
+    {
+      "entry_id": "speaker-001-pre-neutral",
+      "dataset": "private_holdout",
+      "archive_key": "session_pack",
+      "source_name": "speaker-001-pre-neutral.wav",
+      "speaker_id": "speaker-001",
+      "language": "en",
+      "bucket": "holdout",
+      "expected_stressor": "real user-like neutral speech",
+      "tags": ["neutral", "read_speech"],
+      "stage": "pre",
+      "speaker_profile_id": "speaker-001",
+      "recording_conditions": {
+        "microphone": "same headset",
+        "room": "quiet room",
+        "distance_cm": 20
+      }
+    }
+  ]
+}
