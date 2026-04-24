@@ -54,7 +54,7 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
 
 
 def test_latest_blessed_baseline_reads_registry() -> None:
-    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v15"
+    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v16"
     assert suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v14"
 
 

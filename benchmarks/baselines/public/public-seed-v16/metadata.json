@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "environment": {
+    "machine": "mac.lan",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "feat/v1.0-control-sweeps",
+    "dirty": false,
+    "sha": "c78833b6db3ec08ecee103be588368eab254e38f",
+    "short_sha": "c78833b"
+  },
+  "subset": "all",
+  "suite": "public-seed",
+  "timestamp": "2026-04-24T06:47:10.471550+00:00"
+}
