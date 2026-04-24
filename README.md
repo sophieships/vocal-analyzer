@@ -7,9 +7,15 @@ A command-line voice analysis tool for tracking pitch, resonance, and voice-qual
 
 Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
-> **Status:** Under active development. Validation claims are tracked in
-> [docs/validation.md](docs/validation.md), with known limits in
-> [docs/known-limits.md](docs/known-limits.md). Not yet ready for general use.
+> **Status:** v0.1 closes out the validation-roadmap audit response and
+> ships the supporting plumbing (gold-standard suite skeleton, external
+> comparator adapter, subset-aware required CI, baseline-delta changelog).
+> It does **not** yet make externally anchored claims. The current
+> boundary is in [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
+> evidence tiers are in [docs/validation.md](docs/validation.md) and known
+> limits are in [docs/known-limits.md](docs/known-limits.md). More
+> confirmatory work (external pitch / formant / voice-quality anchors,
+> perceptual correlation, diversity sweeps) is needed before v1.0.
 
 ## Features
 
