@@ -54,13 +54,17 @@ def _serve_slug(slug: str) -> Response:
     if not _is_safe_slug(slug):
         return JSONResponse({"error": "Unknown docs page"}, status_code=404)
 
-    if not DOCS_BUILD_DIR.exists():
+    html_path = DOCS_BUILD_DIR / f"{slug}.html"
+    if html_path.is_file():
+        return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+    # On a fresh checkout the build output doesn't exist yet. Show a hint
+    # for the landing page only — unknown slugs must still 404 so typos
+    # and crawlers don't all resolve to the same placeholder page.
+    if slug == "index" and not DOCS_BUILD_DIR.exists():
         return HTMLResponse(_PLACEHOLDER_HTML)
 
-    html_path = DOCS_BUILD_DIR / f"{slug}.html"
-    if not html_path.is_file():
-        return JSONResponse({"error": "Unknown docs page"}, status_code=404)
-    return HTMLResponse(html_path.read_text(encoding="utf-8"))
+    return JSONResponse({"error": "Unknown docs page"}, status_code=404)
 
 
 @docs_router.get("/docs", include_in_schema=False)
