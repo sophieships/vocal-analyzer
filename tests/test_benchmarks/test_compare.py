@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from benchmarks import compare
+from benchmarks.models import SuiteManifest
+from benchmarks.tolerances import MetricTolerance
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -285,6 +287,95 @@ def test_compare_to_baseline_skips_optional_null_metrics(
 
     assert result["passed"] is True
     assert result["summary"] == {"failure_count": 0, "warning_count": 0}
+
+
+def test_compare_to_baseline_demotes_missing_subset_rows_to_info(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(_row("entry-1")),
+            compare._normalized_result_payload(_row("entry-2")),
+        ],
+    )
+    _write_json(tmp_path / "run" / "results.json", [_row("entry-1")])
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "public-seed-v1",
+        subset="smoke",
+    )
+
+    assert result["passed"] is True
+    assert result["warnings"] == []
+    assert result["info"] == [{"entry_id": "entry-2", "kind": "missing_in_current_run"}]
+    assert result["summary"] == {
+        "failure_count": 0,
+        "warning_count": 0,
+        "info_count": 1,
+    }
+
+
+def test_compare_to_baseline_checks_expected_values(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["expected_values"] = {"pitch": {"median": 118.0}}
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert any(
+        finding["kind"] == "gold_standard_deviation"
+        and finding["metric"] == "pitch.median"
+        for finding in result["failures"]
+    )
+
+
+def test_manifest_metric_tolerance_overrides_global(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(
+        compare,
+        "get_suite_manifest",
+        lambda _suite_name: SuiteManifest(
+            name="public-seed",
+            version="v1",
+            archives={},
+            entries=(),
+            metric_tolerances={"pitch.mean": MetricTolerance(absolute=20.0)},
+        ),
+    )
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [_row("entry-1", pitch_mean=135.0)])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is True
 
 
 def test_relation_checks_emits_expected_failures_and_warnings() -> None:

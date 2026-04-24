@@ -6,6 +6,7 @@ from typing import get_args
 import pytest
 
 from benchmarks.controls import DerivedControl
+from benchmarks.manifest_public import ARCHIVES as PUBLIC_ARCHIVES
 from benchmarks.models import (
     VALID_ARCHIVE_FORMATS,
     VALID_CONTROL_FORMATS,
@@ -103,6 +104,29 @@ def test_archive_spec_rejects_invalid_format() -> None:
         )
 
 
+def test_archive_spec_accepts_optional_license_metadata() -> None:
+    spec = ArchiveSpec(
+        key="archive",
+        url="https://example.test/archive.zip",
+        format="zip",
+        license_spdx="CC-BY-4.0",
+        commercial_use=True,
+        redistribution="attribution",
+    )
+
+    assert spec.license_spdx == "CC-BY-4.0"
+    assert spec.commercial_use is True
+    assert spec.redistribution == "attribution"
+
+
+def test_public_archives_declare_license_metadata() -> None:
+    assert PUBLIC_ARCHIVES
+    for spec in PUBLIC_ARCHIVES.values():
+        assert spec.license_spdx is not None
+        assert spec.commercial_use is not None
+        assert spec.redistribution is not None
+
+
 def test_suite_manifest_rejects_duplicate_entry_ids() -> None:
     with pytest.raises(ValueError, match="duplicate entry_id"):
         SuiteManifest(
@@ -147,6 +171,28 @@ def test_corpus_entry_rejects_non_string_tag() -> None:
             expected_stressor="none",
             tags=("ok", 1),  # type: ignore[arg-type]
         )
+
+
+def test_corpus_entry_accepts_validation_extensions() -> None:
+    entry = CorpusEntry(
+        entry_id="entry-1",
+        dataset="dataset",
+        archive_key="archive",
+        source_name="sample.wav",
+        speaker_id="speaker-1",
+        language="en",
+        bucket="baseline",
+        expected_stressor="none",
+        stage="mid",
+        speaker_profile_id="speaker-1",
+        recording_conditions={"room": "quiet"},
+        expected_values={"pitch": {"median": 120.0}},
+        reference_source={"kind": "published_reference"},
+        comparator_metadata={"method": "pyin"},
+    )
+
+    assert entry.stage == "mid"
+    assert entry.expected_values == {"pitch": {"median": 120.0}}
 
 
 def test_derived_control_rejects_invalid_format() -> None:
@@ -284,4 +330,4 @@ class TestComparisonFindingVariants:
         from benchmarks.models import ComparisonFinding
 
         variant_types = get_args(ComparisonFinding)
-        assert len(variant_types) == 9
+        assert len(variant_types) == 10

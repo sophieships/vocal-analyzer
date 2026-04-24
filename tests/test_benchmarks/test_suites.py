@@ -53,6 +53,34 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
     ]
 
 
+def test_latest_blessed_baseline_reads_registry() -> None:
+    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v15"
+    assert suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v14"
+
+
+def test_unblessed_suite_returns_none() -> None:
+    assert suites.latest_blessed_baseline("public-open") is None
+
+
+def test_suite_lane_classification() -> None:
+    assert suites.suite_lane("public-seed") == "public-extended"
+    assert suites.suite_lane("public-open") == "public-open"
+    assert suites.suite_lane("sustained-vowel") == "public-open"
+    assert suites.suite_lane("private-local") == "private-local"
+
+
+def test_public_open_contains_only_permissive_archives() -> None:
+    manifest = suites.get_suite_manifest("public-open")
+
+    assert manifest.entries
+    assert {entry.archive_key for entry in manifest.entries} <= set(manifest.archives)
+    assert all(spec.commercial_use is True for spec in manifest.archives.values())
+    assert all(
+        spec.redistribution in {"free", "attribution"}
+        for spec in manifest.archives.values()
+    )
+
+
 def test_manifest_for_subset_rejects_smoke_for_non_public_suite() -> None:
     with pytest.raises(
         ValueError,
@@ -80,6 +108,39 @@ def test_load_private_manifest_reads_suite_manifest(monkeypatch, tmp_path: Path)
     assert manifest.version == "v1"
     assert manifest.archive("session_pack").format == "zip"
     assert [entry.entry_id for entry in manifest.entries] == ["speaker-001-neutral"]
+
+
+def test_load_private_manifest_reads_protocol_v1_example() -> None:
+    manifest = manifest_private_local.load_manifest(
+        Path("benchmarks/private_local/manifest.example.json")
+    )
+
+    assert manifest.entries[0].stage == "pre"
+    assert manifest.entries[0].speaker_profile_id == "speaker-001"
+    assert manifest.entries[0].recording_conditions == {
+        "distance_cm": 20,
+        "microphone": "same headset",
+        "room": "quiet room",
+    }
+
+
+def test_load_private_manifest_protocol_v1_requires_stage(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    private_dir = tmp_path / "private_local"
+    manifest_path = private_dir / "manifest.json"
+    monkeypatch.setattr(manifest_private_local, "PRIVATE_LOCAL_DIR", private_dir)
+    _write_private_manifest(manifest_path)
+
+    payload = json.loads(manifest_path.read_text())
+    payload["protocol"] = "v1"
+    payload["entries"][0]["speaker_profile_id"] = "speaker-001"
+    payload["entries"][0]["recording_conditions"] = {"room": "quiet"}
+    manifest_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+    with pytest.raises(ValueError, match="missing required field\\(s\\): stage"):
+        manifest_private_local.load_manifest()
 
 
 def test_load_private_manifest_rejects_invalid_archive_format(

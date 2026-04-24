@@ -54,11 +54,28 @@ def load_manifest(path: Path | None = None) -> SuiteManifest:
         )
 
     entries: list[CorpusEntry] = []
+    protocol = payload.get("protocol")
+    if protocol is not None and protocol != "v1":
+        raise ValueError(
+            f"Private-local manifest {manifest_file} uses unsupported protocol {protocol!r}."
+        )
     for item in entries_payload:
         if not isinstance(item, dict):
             raise ValueError(
                 f"Private-local manifest {manifest_file} contains a non-object corpus entry."
             )
+        if protocol == "v1":
+            missing = [
+                field
+                for field in ("stage", "speaker_profile_id", "recording_conditions")
+                if item.get(field) in (None, "")
+            ]
+            if missing:
+                missing_text = ", ".join(missing)
+                raise ValueError(
+                    f"Private-local protocol v1 entry {item.get('entry_id', '<unknown>')!r} "
+                    f"is missing required field(s): {missing_text}"
+                )
         entries.append(CorpusEntry(**item))
 
     name = payload.get("name") or "private-local"

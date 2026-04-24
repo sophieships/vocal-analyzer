@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
 ARCHIVES: dict[str, ArchiveSpec] = {
@@ -18,6 +20,16 @@ ARCHIVES: dict[str, ArchiveSpec] = {
             "(5 vowels x male/female, CC-BY 4.0)."
         ),
     ),
+}
+
+ARCHIVES = {
+    key: replace(
+        spec,
+        license_spdx="CC-BY-4.0",
+        commercial_use=True,
+        redistribution="attribution",
+    )
+    for key, spec in ARCHIVES.items()
 }
 
 

@@ -9,8 +9,9 @@ import pytest
 
 from benchmarks.compare import baseline_dir, compare_to_baseline
 from benchmarks.run import run_suite
+from benchmarks.suites import latest_blessed_baseline
 
-BASELINE_NAME = "sustained-vowel-v8"
+BASELINE_NAME = latest_blessed_baseline("sustained-vowel")
 
 pytestmark = pytest.mark.regression
 
@@ -22,6 +23,8 @@ def _require_enabled() -> None:
 
 
 def _require_baseline() -> None:
+    if BASELINE_NAME is None:
+        pytest.skip("No blessed sustained-vowel baseline is configured.")
     if baseline_dir(BASELINE_NAME, "sustained-vowel").exists():
         return
     pytest.skip(f"Baseline {BASELINE_NAME!r} has not been generated yet.")
@@ -32,6 +35,7 @@ def test_sustained_vowel_suite_matches_blessed_baseline() -> None:
     _require_baseline()
 
     run_dir = run_suite("sustained-vowel")
+    assert BASELINE_NAME is not None
     comparison = compare_to_baseline(
         run_dir,
         BASELINE_NAME,

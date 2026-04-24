@@ -1,0 +1,22 @@
+# Corpus License Matrix
+
+| Suite | Archive | License | Commercial use | Redistribution |
+| --- | --- | --- | --- | --- |
+| `public-seed` | `cmu_bdl` | `LicenseRef-CMU-ARCTIC` | true | `free` |
+| `public-seed` | `cmu_clb` | `LicenseRef-CMU-ARCTIC` | true | `free` |
+| `public-seed` | `cmu_rms` | `LicenseRef-CMU-ARCTIC` | true | `free` |
+| `public-seed` | `cmu_slt` | `LicenseRef-CMU-ARCTIC` | true | `free` |
+| `public-seed` | `emov_bea_amused` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_bea_anger` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_bea_neutral` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_jenie_amused` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_jenie_anger` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_jenie_neutral` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_josh_amused` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_josh_neutral` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_sam_amused` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_sam_anger` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `emov_sam_neutral` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `ravdess_speech` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
+| `public-seed` | `thorsten_2021_02` | `CC0-1.0` | true | `free` |
+| `sustained-vowel` | `spaa_vowels` | `CC-BY-4.0` | true | `attribution` |

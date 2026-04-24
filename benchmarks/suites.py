@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Literal
 
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
+from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
 from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
 from benchmarks.models import SuiteManifest
-from benchmarks.paths import PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
+from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
 
-SUITE_NAMES: tuple[str, ...] = ("public-seed", "sustained-vowel", "private-local")
+Lane = Literal["public-open", "public-extended", "private-local"]
+
+REGISTRY_PATH = BASELINES_DIR / "registry.json"
+SUITE_NAMES: tuple[str, ...] = (
+    "public-seed",
+    "public-open",
+    "sustained-vowel",
+    "private-local",
+)
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke")
 PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "cmu-bdl-a0001",
@@ -36,9 +47,28 @@ def history_suite_name(suite_name: str, subset: str) -> str:
     return suite_name if subset == "all" else f"{suite_name}:{subset}"
 
 
+def latest_blessed_baseline(suite_name: str) -> str | None:
+    """Return the registry-pinned blessed baseline for a suite, if present."""
+    if suite_name not in SUITE_NAMES:
+        raise ValueError(f"Unsupported benchmark suite: {suite_name}")
+    if not REGISTRY_PATH.exists():
+        return None
+    payload = json.loads(REGISTRY_PATH.read_text())
+    if not isinstance(payload, dict):
+        raise ValueError(f"Baseline registry {REGISTRY_PATH} must contain a JSON object.")
+    value = payload.get(suite_name)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value:
+        raise ValueError(
+            f"Baseline registry {REGISTRY_PATH} value for {suite_name!r} must be a string."
+        )
+    return value
+
+
 def baseline_root(suite_name: str) -> Path:
     """Return the committed or local-only baseline root for one suite."""
-    if suite_name in {"public-seed", "sustained-vowel"}:
+    if suite_name in {"public-seed", "public-open", "sustained-vowel"}:
         return PUBLIC_BASELINES_DIR
     if suite_name == "private-local":
         return PRIVATE_LOCAL_DIR / "baselines"
@@ -49,11 +79,29 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
     """Resolve one named benchmark suite."""
     if suite_name == "public-seed":
         return PUBLIC_SEED_MANIFEST
+    if suite_name == "public-open":
+        return PUBLIC_OPEN_MANIFEST
     if suite_name == "sustained-vowel":
         return SUSTAINED_VOWEL_MANIFEST
     if suite_name == "private-local":
         return load_private_local_manifest()
     raise ValueError(f"Unsupported benchmark suite: {suite_name}")
+
+
+def suite_lane(suite_name: str) -> Lane:
+    """Classify a suite by the most restrictive archive license it uses."""
+    if suite_name == "private-local":
+        return "private-local"
+    manifest = get_suite_manifest(suite_name)
+    for spec in manifest.archives.values():
+        if (
+            spec.license_spdx is None
+            or spec.commercial_use is not True
+            or spec.redistribution not in {"free", "attribution"}
+            or spec.license_spdx == "CC-BY-NC-SA-4.0"
+        ):
+            return "public-extended"
+    return "public-open"
 
 
 def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
@@ -83,4 +131,5 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         version=manifest.version,
         archives=manifest.archives,
         entries=filtered_entries,
+        metric_tolerances=manifest.metric_tolerances,
     )

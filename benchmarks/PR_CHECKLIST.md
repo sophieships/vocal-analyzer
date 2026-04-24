@@ -11,14 +11,17 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 
 ## Commands Run
 
-- `uv run pytest`
+- Hosted benchmark smoke (automatic on PR): `uv run python -m benchmarks.run --suite public-seed --subset smoke --json`
+- Hosted smoke compare (automatic on PR): `uv run python -m benchmarks.compare against-baseline <run_dir> <registry-baseline> --subset smoke --exit-nonzero-on-fail`
+- Local unit suite: `uv run pytest -q`
+- Local lint: `ruff check src tests benchmarks`
+- Local heavy regression gate: `VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression`
 - `uv run python -m benchmarks.download`
 - `uv run python -m benchmarks.normalize`
 - `uv run python -m benchmarks.controls`
 - `uv run python -m benchmarks.run`
 - `uv run python -m benchmarks.compare stability`
 - `uv run python -m benchmarks.compare against-baseline <run_dir> <baseline_name>`
-- `VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression`
 
 ## Artifact Review
 

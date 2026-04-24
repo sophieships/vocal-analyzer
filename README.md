@@ -7,7 +7,9 @@ A command-line voice analysis tool for tracking pitch, resonance, and voice-qual
 
 Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
-> **Status:** Under active development. Not yet ready for general use.
+> **Status:** Under active development. Validation claims are tracked in
+> [docs/validation.md](docs/validation.md), with known limits in
+> [docs/known-limits.md](docs/known-limits.md). Not yet ready for general use.
 
 ## Features
 
