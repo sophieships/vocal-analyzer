@@ -66,7 +66,17 @@ def test_suite_lane_classification() -> None:
     assert suites.suite_lane("public-seed") == "public-extended"
     assert suites.suite_lane("public-open") == "public-open"
     assert suites.suite_lane("sustained-vowel") == "public-open"
+    assert suites.suite_lane("gold-standard") == "gold-standard"
     assert suites.suite_lane("private-local") == "private-local"
+
+
+def test_gold_standard_manifest_is_empty_skeleton() -> None:
+    manifest = suites.get_suite_manifest("gold-standard")
+
+    assert manifest.name == "gold-standard"
+    assert manifest.entries == ()
+    assert dict(manifest.archives) == {}
+    assert suites.latest_blessed_baseline("gold-standard") is None
 
 
 def test_public_open_contains_only_permissive_archives() -> None:

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
+from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
@@ -13,13 +14,14 @@ from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
 
-Lane = Literal["public-open", "public-extended", "private-local"]
+Lane = Literal["public-open", "public-extended", "gold-standard", "private-local"]
 
 REGISTRY_PATH = BASELINES_DIR / "registry.json"
 SUITE_NAMES: tuple[str, ...] = (
     "public-seed",
     "public-open",
     "sustained-vowel",
+    "gold-standard",
     "private-local",
 )
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke")
@@ -73,7 +75,7 @@ def latest_blessed_baseline(suite_name: str) -> str | None:
 
 def baseline_root(suite_name: str) -> Path:
     """Return the committed or local-only baseline root for one suite."""
-    if suite_name in {"public-seed", "public-open", "sustained-vowel"}:
+    if suite_name in {"public-seed", "public-open", "sustained-vowel", "gold-standard"}:
         return PUBLIC_BASELINES_DIR
     if suite_name == "private-local":
         return PRIVATE_LOCAL_DIR / "baselines"
@@ -88,6 +90,8 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return PUBLIC_OPEN_MANIFEST
     if suite_name == "sustained-vowel":
         return SUSTAINED_VOWEL_MANIFEST
+    if suite_name == "gold-standard":
+        return GOLD_STANDARD_MANIFEST
     if suite_name == "private-local":
         return load_private_local_manifest()
     raise ValueError(f"Unsupported benchmark suite: {suite_name}")
@@ -97,6 +101,8 @@ def suite_lane(suite_name: str) -> Lane:
     """Classify a suite by the most restrictive archive license it uses."""
     if suite_name == "private-local":
         return "private-local"
+    if suite_name == "gold-standard":
+        return "gold-standard"
     manifest = get_suite_manifest(suite_name)
     for spec in manifest.archives.values():
         if (
