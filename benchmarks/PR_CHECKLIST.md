@@ -35,6 +35,9 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 - If the PR blesses a new baseline, explain why the previous baseline is no longer correct.
 - Confirm baseline changes are isolated in a dedicated commit when possible.
 - Confirm baseline artifacts are only under `benchmarks/baselines/public/`.
+- Generate a delta summary for every blessing and commit it under
+  `benchmarks/baselines/deltas/`:
+  `uv run python -m benchmarks.baseline_delta <from-baseline> <to-baseline> --out benchmarks/baselines/deltas/<from>-to-<to>.md`
 
 ## Risk Review
 
