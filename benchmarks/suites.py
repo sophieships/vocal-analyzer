@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
+from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
 from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR

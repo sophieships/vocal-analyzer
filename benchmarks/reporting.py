@@ -111,12 +111,17 @@ def render_summary_markdown(
     failures = failures or []
     from benchmarks.suites import suite_lane
 
+    try:
+        lane = suite_lane(metadata["suite"])
+    except ValueError:
+        lane = "unknown"
+
     lines = [
         "# Benchmark Run",
         "",
         f"- Timestamp: {metadata['timestamp']}",
         f"- Suite: {metadata['suite']}",
-        f"- Lane: {suite_lane(metadata['suite'])}",
+        f"- Lane: {lane}",
         f"- Git SHA: {metadata['git']['sha']}",
         f"- Branch: {metadata['git']['branch']}",
         f"- Dirty worktree: {metadata['git']['dirty']}",

@@ -575,7 +575,11 @@ class SuiteManifest:
                 )
         object.__setattr__(self, "archives", MappingProxyType(archives))
         object.__setattr__(self, "entries", tuple(self.entries))
-        object.__setattr__(self, "metric_tolerances", MappingProxyType(dict(self.metric_tolerances)))
+        object.__setattr__(
+            self,
+            "metric_tolerances",
+            MappingProxyType(dict(self.metric_tolerances)),
+        )
 
         archive_keys = set(archives)
         seen_entry_ids: set[str] = set()

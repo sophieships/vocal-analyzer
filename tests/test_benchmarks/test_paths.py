@@ -43,8 +43,8 @@ def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
         name="suite",
         version="v1",
         archives=manifest.archives,
-        entries=manifest.entries
-        + (
+        entries=(
+            *manifest.entries,
             CorpusEntry(
                 entry_id="entry-2",
                 dataset="dataset",
