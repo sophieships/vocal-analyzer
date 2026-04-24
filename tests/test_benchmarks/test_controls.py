@@ -85,8 +85,42 @@ def test_generate_controls_uses_table_driven_builder(monkeypatch, tmp_path: Path
 
 def test_controls_for_subset_smoke_returns_only_ci_control() -> None:
     assert [control.control_id for control in controls.controls_for_subset("smoke")] == [
-        "control-mp3-cmu-slt-a0001"
+        "control-mp3-cmu-slt-a0001",
+        "control-low-sr-cmu-clb-a0010",
+        "control-noise-cmu-rms-a0010",
+        "control-clipped-ravdess-actor01-neutral",
+        "control-short-cmu-slt-a0030",
+        "control-boundary-cmu-bdl-a0001-165hz",
     ]
+
+
+def test_sweep_expansion_is_deterministic_and_unique() -> None:
+    control_ids = [control.control_id for control in controls.DERIVED_CONTROLS]
+
+    assert control_ids == [
+        control.control_id
+        for sweep in controls.CONTROL_SWEEPS
+        for control in sweep.controls
+    ]
+    assert len(control_ids) == len(set(control_ids))
+
+
+def test_smoke_subset_covers_each_sweep_family() -> None:
+    smoke_ids = {control.control_id for control in controls.controls_for_subset("smoke")}
+    covered_families = {
+        sweep.sweep_id
+        for sweep in controls.CONTROL_SWEEPS
+        if smoke_ids & {control.control_id for control in sweep.controls}
+    }
+
+    assert {
+        "mp3-bitrate",
+        "sample-rate",
+        "background-noise",
+        "clipping",
+        "short-clip",
+        "pitch-boundary",
+    } <= covered_families
 
 
 def test_controls_main_exits_cleanly_for_missing_ffmpeg(monkeypatch) -> None:

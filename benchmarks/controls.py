@@ -53,65 +53,240 @@ class DerivedControl:
             )
 
 
-DERIVED_CONTROLS: tuple[DerivedControl, ...] = (
-    DerivedControl(
-        control_id="control-mp3-cmu-slt-a0001",
-        base_entry_id="cmu-slt-a0001",
-        output_name="control-mp3-cmu-slt-a0001.mp3",
-        format="mp3",
-        description="Lossy MP3 transcode compatibility check.",
+@dataclass(frozen=True)
+class ControlSweep:
+    """A deterministic family of related derived controls."""
+
+    sweep_id: str
+    parameter_name: str
+    controls: tuple[DerivedControl, ...]
+
+    def __post_init__(self) -> None:
+        if not self.sweep_id:
+            raise ValueError("ControlSweep.sweep_id must be non-empty")
+        if not self.parameter_name:
+            raise ValueError("ControlSweep.parameter_name must be non-empty")
+        if not self.controls:
+            raise ValueError(f"ControlSweep '{self.sweep_id}' must define controls")
+
+
+CONTROL_SWEEPS: tuple[ControlSweep, ...] = (
+    ControlSweep(
+        sweep_id="mp3-bitrate",
+        parameter_name="bitrate_kbps",
+        controls=(
+            DerivedControl(
+                control_id="control-mp3-cmu-slt-a0001",
+                base_entry_id="cmu-slt-a0001",
+                output_name="control-mp3-cmu-slt-a0001.mp3",
+                format="mp3",
+                description="Lossy MP3 transcode compatibility check.",
+            ),
+            DerivedControl(
+                control_id="control-mp3-32k-cmu-slt-a0001",
+                base_entry_id="cmu-slt-a0001",
+                output_name="control-mp3-32k-cmu-slt-a0001.mp3",
+                format="mp3",
+                description="Low-bitrate 32 kbps MP3 transcode stress test.",
+            ),
+            DerivedControl(
+                control_id="control-mp3-64k-cmu-slt-a0001",
+                base_entry_id="cmu-slt-a0001",
+                output_name="control-mp3-64k-cmu-slt-a0001.mp3",
+                format="mp3",
+                description="Mid-bitrate 64 kbps MP3 transcode stress test.",
+            ),
+            DerivedControl(
+                control_id="control-mp3-128k-cmu-slt-a0001",
+                base_entry_id="cmu-slt-a0001",
+                output_name="control-mp3-128k-cmu-slt-a0001.mp3",
+                format="mp3",
+                description="Higher-bitrate 128 kbps MP3 transcode stress test.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-stereo-cmu-bdl-a0010",
-        base_entry_id="cmu-bdl-a0010",
-        output_name="control-stereo-cmu-bdl-a0010.wav",
-        format="wav",
-        description="Stereo input compatibility check.",
+    ControlSweep(
+        sweep_id="sample-rate",
+        parameter_name="sample_rate_hz",
+        controls=(
+            DerivedControl(
+                control_id="control-low-sr-cmu-clb-a0010",
+                base_entry_id="cmu-clb-a0010",
+                output_name="control-low-sr-cmu-clb-a0010.wav",
+                format="wav",
+                description="Telephone-quality 8 kHz input.",
+            ),
+            DerivedControl(
+                control_id="control-16khz-cmu-clb-a0010",
+                base_entry_id="cmu-clb-a0010",
+                output_name="control-16khz-cmu-clb-a0010.wav",
+                format="wav",
+                description="Narrowband 16 kHz input.",
+            ),
+            DerivedControl(
+                control_id="control-22khz-cmu-clb-a0010",
+                base_entry_id="cmu-clb-a0010",
+                output_name="control-22khz-cmu-clb-a0010.wav",
+                format="wav",
+                description="Mid-rate 22.05 kHz input.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-low-sr-cmu-clb-a0010",
-        base_entry_id="cmu-clb-a0010",
-        output_name="control-low-sr-cmu-clb-a0010.wav",
-        format="wav",
-        description="Telephone-quality 8 kHz input.",
+    ControlSweep(
+        sweep_id="background-noise",
+        parameter_name="noise_sigma",
+        controls=(
+            DerivedControl(
+                control_id="control-noise-cmu-rms-a0010",
+                base_entry_id="cmu-rms-a0010",
+                output_name="control-noise-cmu-rms-a0010.wav",
+                format="wav",
+                description="Mild deterministic background noise.",
+            ),
+            DerivedControl(
+                control_id="control-noise-medium-cmu-rms-a0010",
+                base_entry_id="cmu-rms-a0010",
+                output_name="control-noise-medium-cmu-rms-a0010.wav",
+                format="wav",
+                description="Medium deterministic background noise.",
+            ),
+            DerivedControl(
+                control_id="control-noise-heavy-cmu-rms-a0010",
+                base_entry_id="cmu-rms-a0010",
+                output_name="control-noise-heavy-cmu-rms-a0010.wav",
+                format="wav",
+                description="Heavy deterministic background noise.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-noise-cmu-rms-a0010",
-        base_entry_id="cmu-rms-a0010",
-        output_name="control-noise-cmu-rms-a0010.wav",
-        format="wav",
-        description="Mild deterministic background noise.",
+    ControlSweep(
+        sweep_id="clipping",
+        parameter_name="clip_threshold",
+        controls=(
+            DerivedControl(
+                control_id="control-clipped-ravdess-actor01-neutral",
+                base_entry_id="ravdess-actor01-neutral",
+                output_name="control-clipped-ravdess-actor01-neutral.wav",
+                format="wav",
+                description="Mild clipping stress test.",
+            ),
+            DerivedControl(
+                control_id="control-clipped-hard-ravdess-actor01-neutral",
+                base_entry_id="ravdess-actor01-neutral",
+                output_name="control-clipped-hard-ravdess-actor01-neutral.wav",
+                format="wav",
+                description="Hard clipping stress test.",
+            ),
+            DerivedControl(
+                control_id="control-clipped-soft-ravdess-actor01-neutral",
+                base_entry_id="ravdess-actor01-neutral",
+                output_name="control-clipped-soft-ravdess-actor01-neutral.wav",
+                format="wav",
+                description="Soft clipping stress test.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-clipped-ravdess-actor01-neutral",
-        base_entry_id="ravdess-actor01-neutral",
-        output_name="control-clipped-ravdess-actor01-neutral.wav",
-        format="wav",
-        description="Mild clipping stress test.",
+    ControlSweep(
+        sweep_id="short-clip",
+        parameter_name="duration_seconds",
+        controls=(
+            DerivedControl(
+                control_id="control-short-cmu-slt-a0030",
+                base_entry_id="cmu-slt-a0030",
+                output_name="control-short-cmu-slt-a0030.wav",
+                format="wav",
+                description="Short-but-valid clip trimmed to up to 1.5 seconds.",
+            ),
+            DerivedControl(
+                control_id="control-short-100s-cmu-slt-a0030",
+                base_entry_id="cmu-slt-a0030",
+                output_name="control-short-100s-cmu-slt-a0030.wav",
+                format="wav",
+                description="Very short clip trimmed to up to 1.0 seconds.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-short-cmu-slt-a0030",
-        base_entry_id="cmu-slt-a0030",
-        output_name="control-short-cmu-slt-a0030.wav",
-        format="wav",
-        description="Short-but-valid clip trimmed to up to 1.5 seconds.",
+    ControlSweep(
+        sweep_id="pitch-boundary",
+        parameter_name="pitch_shift_ratio",
+        controls=(
+            DerivedControl(
+                control_id="control-boundary-cmu-bdl-a0001-165hz",
+                base_entry_id="cmu-bdl-a0001",
+                output_name="control-boundary-cmu-bdl-a0001-165hz.wav",
+                format="wav",
+                description="Pitch-shifted toward the androgynous range.",
+            ),
+            DerivedControl(
+                control_id="control-boundary-cmu-slt-a0001-170hz",
+                base_entry_id="cmu-slt-a0001",
+                output_name="control-boundary-cmu-slt-a0001-170hz.wav",
+                format="wav",
+                description="Pitch-shifted downward toward the androgynous range.",
+            ),
+        ),
     ),
-    DerivedControl(
-        control_id="control-boundary-cmu-bdl-a0001-165hz",
-        base_entry_id="cmu-bdl-a0001",
-        output_name="control-boundary-cmu-bdl-a0001-165hz.wav",
-        format="wav",
-        description="Pitch-shifted toward the androgynous range.",
-    ),
-    DerivedControl(
-        control_id="control-boundary-cmu-slt-a0001-170hz",
-        base_entry_id="cmu-slt-a0001",
-        output_name="control-boundary-cmu-slt-a0001-170hz.wav",
-        format="wav",
-        description="Pitch-shifted downward toward the androgynous range.",
+    ControlSweep(
+        sweep_id="channel-layout",
+        parameter_name="channels",
+        controls=(
+            DerivedControl(
+                control_id="control-stereo-cmu-bdl-a0010",
+                base_entry_id="cmu-bdl-a0010",
+                output_name="control-stereo-cmu-bdl-a0010.wav",
+                format="wav",
+                description="Stereo input compatibility check.",
+            ),
+        ),
     ),
 )
 
+DERIVED_CONTROLS: tuple[DerivedControl, ...] = tuple(
+    control for sweep in CONTROL_SWEEPS for control in sweep.controls
+)
+
+_SMOKE_CONTROL_IDS = frozenset(
+    {
+        "control-mp3-cmu-slt-a0001",
+        "control-low-sr-cmu-clb-a0010",
+        "control-noise-cmu-rms-a0010",
+        "control-clipped-ravdess-actor01-neutral",
+        "control-short-cmu-slt-a0030",
+        "control-boundary-cmu-bdl-a0001-165hz",
+    }
+)
+
+_LEGACY_CONTROL_IDS = frozenset(
+    {
+        "control-mp3-cmu-slt-a0001",
+        "control-stereo-cmu-bdl-a0010",
+        "control-low-sr-cmu-clb-a0010",
+        "control-noise-cmu-rms-a0010",
+        "control-clipped-ravdess-actor01-neutral",
+        "control-short-cmu-slt-a0030",
+        "control-boundary-cmu-bdl-a0001-165hz",
+        "control-boundary-cmu-slt-a0001-170hz",
+    }
+)
+
+_NEW_SWEEP_CONTROLS: tuple[DerivedControl, ...] = tuple(
+    control for control in DERIVED_CONTROLS if control.control_id not in _LEGACY_CONTROL_IDS
+)
+
+_CONTROL_IDS_BY_SWEEP = {
+    sweep.sweep_id: frozenset(control.control_id for control in sweep.controls)
+    for sweep in CONTROL_SWEEPS
+}
+
+_DUPLICATE_CONTROL_IDS = {
+    control_id
+    for control_id in (control.control_id for control in DERIVED_CONTROLS)
+    if [control.control_id for control in DERIVED_CONTROLS].count(control_id) > 1
+}
+
+if _DUPLICATE_CONTROL_IDS:
+    duplicates = ", ".join(sorted(_DUPLICATE_CONTROL_IDS))
+    raise ValueError(f"Duplicate derived control ids: {duplicates}")
 
 def controls_dir() -> Path:
     """Return the directory that stores derived-control source files."""
@@ -153,8 +328,22 @@ def _require_ffmpeg() -> str:
 
 
 def _mp3_transcode(input_path: Path, output_path: Path) -> None:
+    _mp3_transcode_with_bitrate(input_path, output_path, bitrate_kbps=None)
+
+
+def _mp3_transcode_with_bitrate(
+    input_path: Path,
+    output_path: Path,
+    *,
+    bitrate_kbps: int | None,
+) -> None:
     ffmpeg = _require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    codec_options = (
+        ["-qscale:a", "4"]
+        if bitrate_kbps is None
+        else ["-b:a", f"{bitrate_kbps}k"]
+    )
     result = subprocess.run(
         [
             ffmpeg,
@@ -165,8 +354,7 @@ def _mp3_transcode(input_path: Path, output_path: Path) -> None:
             str(input_path),
             "-codec:a",
             "libmp3lame",
-            "-qscale:a",
-            "4",
+            *codec_options,
             str(output_path),
         ],
         capture_output=True,
@@ -211,29 +399,55 @@ def _stereo_variant(input_path: Path, output_path: Path) -> None:
 
 
 def _low_sr_variant(input_path: Path, output_path: Path) -> None:
-    sound = parselmouth.Sound(str(input_path)).resample(8_000, 50)
+    _sample_rate_variant(input_path, output_path, sample_rate=8_000)
+
+
+def _sample_rate_variant(input_path: Path, output_path: Path, *, sample_rate: int) -> None:
+    sound = parselmouth.Sound(str(input_path)).resample(sample_rate, 50)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     sound.save(str(output_path), parselmouth.SoundFileFormat.WAV)
 
 
 def _noise_variant(input_path: Path, output_path: Path) -> None:
+    _noise_variant_with_sigma(input_path, output_path, sigma=0.01)
+
+
+def _noise_variant_with_sigma(input_path: Path, output_path: Path, *, sigma: float) -> None:
     sound = parselmouth.Sound(str(input_path))
     samples = sound.values.copy()
     rng = np.random.default_rng(RNG_SEED)
-    noise = rng.normal(0.0, 0.01, size=samples.shape)
+    noise = rng.normal(0.0, sigma, size=samples.shape)
     mixed = np.clip(samples + noise, -1.0, 1.0)
     _save_wav(mixed, int(sound.sampling_frequency), output_path)
 
 
 def _clipped_variant(input_path: Path, output_path: Path) -> None:
+    _clipped_variant_with_threshold(input_path, output_path, threshold=0.8)
+
+
+def _clipped_variant_with_threshold(
+    input_path: Path,
+    output_path: Path,
+    *,
+    threshold: float,
+) -> None:
     sound = parselmouth.Sound(str(input_path))
-    clipped = np.clip(sound.values * 1.35, -0.8, 0.8)
+    clipped = np.clip(sound.values * 1.35, -threshold, threshold)
     _save_wav(clipped, int(sound.sampling_frequency), output_path)
 
 
 def _short_variant(input_path: Path, output_path: Path) -> None:
+    _short_variant_with_duration(input_path, output_path, duration=1.5)
+
+
+def _short_variant_with_duration(
+    input_path: Path,
+    output_path: Path,
+    *,
+    duration: float,
+) -> None:
     sound = parselmouth.Sound(str(input_path))
-    duration_seconds = min(1.5, sound.get_total_duration())
+    duration_seconds = min(duration, sound.get_total_duration())
     clipped = sound.extract_part(
         from_time=0.0,
         to_time=duration_seconds,
@@ -247,11 +461,39 @@ def _short_variant(input_path: Path, output_path: Path) -> None:
 # and mapping entries instead of another branch in a long conditional chain.
 CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
     "control-mp3-cmu-slt-a0001": _mp3_transcode,
+    "control-mp3-32k-cmu-slt-a0001": partial(
+        _mp3_transcode_with_bitrate,
+        bitrate_kbps=32,
+    ),
+    "control-mp3-64k-cmu-slt-a0001": partial(
+        _mp3_transcode_with_bitrate,
+        bitrate_kbps=64,
+    ),
+    "control-mp3-128k-cmu-slt-a0001": partial(
+        _mp3_transcode_with_bitrate,
+        bitrate_kbps=128,
+    ),
     "control-stereo-cmu-bdl-a0010": _stereo_variant,
     "control-low-sr-cmu-clb-a0010": _low_sr_variant,
+    "control-16khz-cmu-clb-a0010": partial(_sample_rate_variant, sample_rate=16_000),
+    "control-22khz-cmu-clb-a0010": partial(_sample_rate_variant, sample_rate=22_050),
     "control-noise-cmu-rms-a0010": _noise_variant,
+    "control-noise-medium-cmu-rms-a0010": partial(_noise_variant_with_sigma, sigma=0.03),
+    "control-noise-heavy-cmu-rms-a0010": partial(_noise_variant_with_sigma, sigma=0.06),
     "control-clipped-ravdess-actor01-neutral": _clipped_variant,
+    "control-clipped-hard-ravdess-actor01-neutral": partial(
+        _clipped_variant_with_threshold,
+        threshold=0.6,
+    ),
+    "control-clipped-soft-ravdess-actor01-neutral": partial(
+        _clipped_variant_with_threshold,
+        threshold=0.95,
+    ),
     "control-short-cmu-slt-a0030": _short_variant,
+    "control-short-100s-cmu-slt-a0030": partial(
+        _short_variant_with_duration,
+        duration=1.0,
+    ),
     # These ratios intentionally straddle the masculine/androgynous boundary so
     # the controls stay useful as classification drift detectors.
     "control-boundary-cmu-bdl-a0001-165hz": partial(_pitch_shift, ratio=1.375),
