@@ -362,4 +362,4 @@ class TestComparisonFindingVariants:
         from benchmarks.models import ComparisonFinding
 
         variant_types = get_args(ComparisonFinding)
-        assert len(variant_types) == 11
+        assert len(variant_types) == 13

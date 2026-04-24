@@ -598,6 +598,121 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     )
 
 
+def test_expected_warning_findings_fire_on_missing_reason(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A declared expected warning that the analyzer never fired -> failure."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1")
+    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
+    current_row["result"]["metric_evidence"] = {
+        "pitch": {"confidence": "high", "reasons": []},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is False
+    matching = [f for f in result["failures"] if f["kind"] == "expected_warning_missing"]
+    assert len(matching) == 1
+    assert matching[0]["reason_code"] == "sample_rate_low"
+
+
+def test_expected_warning_findings_fire_on_unexpected_reason(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """An analyzer-emitted reason not in expected_warnings -> failure."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1")
+    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
+    current_row["result"]["metric_evidence"] = {
+        "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low", "low_snr"]},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    unexpected = [f for f in result["failures"] if f["kind"] == "unexpected_warning_fired"]
+    assert len(unexpected) == 1
+    assert unexpected[0]["reason_code"] == "low_snr"
+
+
+def test_expected_warning_findings_pass_when_sets_match(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Positive control: declared and emitted warning sets match -> no findings."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1")
+    current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
+    current_row["result"]["metric_evidence"] = {
+        "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
+        for f in result["failures"]
+    )
+
+
+def test_expected_warning_lane_inactive_without_declared_list(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Rows that don't opt into the lane must never surface these findings."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1")
+    # No expected_warnings declared; the analyzer emitted a reason.
+    current_row["result"]["metric_evidence"] = {
+        "resonance": {"confidence": "moderate", "reasons": ["low_snr"]},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1"))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        f["kind"] in {"expected_warning_missing", "unexpected_warning_fired"}
+        for f in result["failures"]
+    )
+
+
 def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     tmp_path: Path,
     monkeypatch,

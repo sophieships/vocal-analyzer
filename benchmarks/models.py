@@ -393,6 +393,22 @@ class ComparatorDeltaFinding(TypedDict):
     allowed: float
 
 
+class ExpectedWarningMissingFinding(TypedDict):
+    """An entry declared an expected warning the analyzer never fired."""
+
+    entry_id: str
+    kind: Literal["expected_warning_missing"]
+    reason_code: str
+
+
+class UnexpectedWarningFiredFinding(TypedDict):
+    """The analyzer fired a warning not declared in expected_warnings."""
+
+    entry_id: str
+    kind: Literal["unexpected_warning_fired"]
+    reason_code: str
+
+
 ComparisonFinding: TypeAlias = (
     MetricDeltaFinding
     | ClassificationFlipFinding
@@ -405,6 +421,8 @@ ComparisonFinding: TypeAlias = (
     | NewClassificationFinding
     | GoldStandardDeviationFinding
     | ComparatorDeltaFinding
+    | ExpectedWarningMissingFinding
+    | UnexpectedWarningFiredFinding
 )
 
 
