@@ -189,10 +189,42 @@ def test_corpus_entry_accepts_validation_extensions() -> None:
         expected_values={"pitch": {"median": 120.0}},
         reference_source={"kind": "published_reference"},
         comparator_metadata={"method": "pyin"},
+        expected_warnings=("sample_rate_low", "low_snr"),
     )
 
     assert entry.stage == "mid"
     assert entry.expected_values == {"pitch": {"median": 120.0}}
+    assert entry.expected_warnings == ("sample_rate_low", "low_snr")
+
+
+def test_corpus_entry_rejects_empty_expected_warning() -> None:
+    with pytest.raises(ValueError, match="expected_warnings must be non-empty strings"):
+        CorpusEntry(
+            entry_id="entry-1",
+            dataset="dataset",
+            archive_key="archive",
+            source_name="sample.wav",
+            speaker_id="speaker-1",
+            language="en",
+            bucket="baseline",
+            expected_stressor="none",
+            expected_warnings=("",),
+        )
+
+
+def test_corpus_entry_rejects_non_string_expected_warning() -> None:
+    with pytest.raises(ValueError, match="expected_warnings must be non-empty strings"):
+        CorpusEntry(
+            entry_id="entry-1",
+            dataset="dataset",
+            archive_key="archive",
+            source_name="sample.wav",
+            speaker_id="speaker-1",
+            language="en",
+            bucket="baseline",
+            expected_stressor="none",
+            expected_warnings=("ok", 1),  # type: ignore[arg-type]
+        )
 
 
 def test_derived_control_rejects_invalid_format() -> None:
