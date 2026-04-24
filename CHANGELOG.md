@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Validation governance
+- Reframe package metadata around descriptive acoustic analysis and add
+  validation-boundary docs for release claims.
+
 ### User-facing documentation site
 - New `/docs/*` surface served inline by the FastAPI web app:
   offline-first, renders pre-built HTML from `docs/user/en/*.md`

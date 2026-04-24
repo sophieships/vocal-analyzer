@@ -1,7 +1,7 @@
 [project]
 name = "vocal-analyzer"
 version = "0.1.0"
-description = "Voice feminization analysis tool — maps acoustic metrics to gender perception ranges"
+description = "Descriptive acoustic voice-analysis CLI for pitch, resonance, and voice-quality tracking"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
