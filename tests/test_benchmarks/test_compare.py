@@ -322,6 +322,72 @@ def test_compare_to_baseline_demotes_missing_subset_rows_to_info(
     }
 
 
+def test_smoke_compare_fails_on_injected_metric_drift(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Regression guard: the CI smoke-compare path must catch metric drift.
+
+    Mirrors the chain that `.github/workflows/benchmark-smoke.yml` runs for
+    every PR: smoke subset -> compare_to_baseline with subset="smoke". The
+    pitch.mean tolerance is 5 Hz absolute + 1% relative, so mutating the
+    measured value from 120 -> 140 (delta = 20) must surface as a
+    metric_delta failure with the correct metric path and must not silently
+    pass because of the subset semantics added in commit 6.
+    """
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+    )
+    _write_json(
+        tmp_path / "run" / "results.json",
+        [_row("entry-1", pitch_mean=140.0)],
+    )
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "public-seed-v1",
+        subset="smoke",
+    )
+
+    assert result["passed"] is False
+    metric_deltas = [f for f in result["failures"] if f["kind"] == "metric_delta"]
+    assert any(f["metric"] == "pitch.mean" for f in metric_deltas), metric_deltas
+    assert all(f["entry_id"] == "entry-1" for f in metric_deltas)
+
+
+def test_smoke_compare_passes_cleanly_when_metrics_match(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Positive control for the injected-drift test: unchanged inputs pass."""
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+    )
+    _write_json(
+        tmp_path / "run" / "results.json",
+        [_row("entry-1", pitch_mean=120.0)],
+    )
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "public-seed-v1",
+        subset="smoke",
+    )
+
+    assert result["passed"] is True
+    assert result["failures"] == []
+
+
 def test_compare_to_baseline_checks_expected_values(
     tmp_path: Path,
     monkeypatch,
