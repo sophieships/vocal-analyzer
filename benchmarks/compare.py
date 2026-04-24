@@ -27,7 +27,13 @@ from benchmarks.models import (
 )
 from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
-from benchmarks.suites import baseline_root, history_suite_name, subset_choices, suite_choices
+from benchmarks.suites import (
+    baseline_root,
+    get_suite_manifest,
+    history_suite_name,
+    subset_choices,
+    suite_choices,
+)
 from benchmarks.tolerances import METRIC_TOLERANCES
 
 logger = logging.getLogger(__name__)
@@ -225,6 +231,31 @@ def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
     return value is not None
 
 
+def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+    manifest = get_suite_manifest(suite_name)
+    return METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+
+
+def _allowed_delta(tolerance: object, expected: float) -> float:
+    allowed_delta = getattr(tolerance, "allowed_delta", None)
+    if not callable(allowed_delta):
+        raise ValueError(f"Invalid metric tolerance for expected value {expected!r}")
+    return float(allowed_delta(expected))
+
+
+def _flatten_expected_values(payload: object, prefix: str = "") -> dict[str, float]:
+    if not isinstance(payload, Mapping):
+        return {}
+    flattened: dict[str, float] = {}
+    for key, value in payload.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, Mapping):
+            flattened.update(_flatten_expected_values(value, path))
+        elif isinstance(value, (int, float)) and isfinite(float(value)):
+            flattened[path] = float(value)
+    return flattened
+
+
 def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     tags = set(row["metadata"].get("tags", []))
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
@@ -282,6 +313,7 @@ def compare_to_baseline(
     baseline_name: str,
     *,
     suite_name: str | None = None,
+    subset: str = "all",
 ) -> ComparisonResult:
     """Compare one run bundle against a blessed baseline."""
     resolved_suite = _suite_from_run_dir(run_dir, suite_name)
@@ -313,6 +345,8 @@ def compare_to_baseline(
     }
     failures: list[ComparisonFinding] = []
     warnings: list[ComparisonFinding] = []
+    info: list[ComparisonFinding] = []
+    tolerances = _comparison_tolerances(resolved_suite)
 
     for row in current_rows:
         baseline_row = baseline_index.get(row["entry_id"])
@@ -320,7 +354,7 @@ def compare_to_baseline(
             warnings.append({"entry_id": row["entry_id"], "kind": "missing_baseline"})
             continue
 
-        for metric_path, tolerance in METRIC_TOLERANCES.items():
+        for metric_path, tolerance in tolerances.items():
             if not _has_metric(baseline_row, metric_path):
                 continue
             if not _has_metric(row, metric_path):
@@ -335,12 +369,42 @@ def compare_to_baseline(
             expected = _get_metric(baseline_row, metric_path)
             actual = _get_metric(row, metric_path)
             delta = abs(actual - expected)
-            allowed = tolerance.allowed_delta(expected)
+            allowed = _allowed_delta(tolerance, expected)
             if delta > allowed:
                 failures.append(
                     {
                         "entry_id": row["entry_id"],
                         "kind": "metric_delta",
+                        "metric": metric_path,
+                        "expected": expected,
+                        "actual": actual,
+                        "delta": delta,
+                        "allowed": allowed,
+                    }
+                )
+
+        expected_values = row.get("metadata", {}).get("expected_values")
+        for metric_path, expected in _flatten_expected_values(expected_values).items():
+            if not _has_metric(row, metric_path):
+                failures.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "missing_metric",
+                        "metric": metric_path,
+                    }
+                )
+                continue
+            tolerance = tolerances.get(metric_path)
+            if tolerance is None:
+                continue
+            actual = _get_metric(row, metric_path)
+            delta = abs(actual - expected)
+            allowed = _allowed_delta(tolerance, expected)
+            if delta > allowed:
+                failures.append(
+                    {
+                        "entry_id": row["entry_id"],
+                        "kind": "gold_standard_deviation",
                         "metric": metric_path,
                         "expected": expected,
                         "actual": actual,
@@ -390,9 +454,14 @@ def compare_to_baseline(
                     }
                 )
             else:
-                warnings.append(
-                    {"entry_id": baseline_row["entry_id"], "kind": "missing_in_current_run"}
-                )
+                finding: ComparisonFinding = {
+                    "entry_id": baseline_row["entry_id"],
+                    "kind": "missing_in_current_run",
+                }
+                if subset == "all":
+                    warnings.append(finding)
+                else:
+                    info.append(finding)
 
     relation_findings = relation_checks(current_rows)
     failures.extend(finding for finding in relation_findings if finding["severity"] == "fail")
@@ -401,7 +470,9 @@ def compare_to_baseline(
         "failure_count": len(failures),
         "warning_count": len(warnings),
     }
-    return {
+    if info:
+        summary["info_count"] = len(info)
+    result: ComparisonResult = {
         "baseline_name": baseline_name,
         "run_dir": str(run_dir),
         "total_files": len(current_rows) + len(run_failure_index),
@@ -410,6 +481,9 @@ def compare_to_baseline(
         "passed": not failures,
         "summary": summary,
     }
+    if info:
+        result["info"] = info
+    return result
 
 
 def relation_checks(
@@ -607,6 +681,17 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Benchmark suite that owns the target baseline; infer from run metadata when omitted.",
     )
+    compare.add_argument(
+        "--subset",
+        choices=subset_choices(),
+        default="all",
+        help="Subset semantics for comparing partial runs against full baselines.",
+    )
+    compare.add_argument(
+        "--exit-nonzero-on-fail",
+        action="store_true",
+        help="Exit with status 1 when the comparison reports failures.",
+    )
 
     return parser.parse_args()
 
@@ -634,6 +719,7 @@ def main() -> None:
                 Path(args.run_dir),
                 args.baseline_name,
                 suite_name=args.suite,
+                subset=getattr(args, "subset", "all"),
             )
             write_path = Path(args.run_dir) / "comparison.json"
             write_path.write_text(json.dumps(result, indent=2) + "\n")
@@ -659,6 +745,8 @@ def main() -> None:
                 )
             )
             print(json.dumps(result, indent=2))
+            if getattr(args, "exit_nonzero_on_fail", False) and not result["passed"]:
+                raise SystemExit(1)
             return
 
         raise ValueError(f"Unsupported command: {args.command}")

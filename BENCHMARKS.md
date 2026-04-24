@@ -8,9 +8,10 @@ plus an append-only history log.
 ## Layout
 
 - `benchmarks/manifest_public.py`: public-seed corpus definition
+- `benchmarks/manifest_public_open.py`: strictly permissive public-open suite
 - `benchmarks/manifest_sustained_vowel.py`: sustained-vowel anchor suite
 - `benchmarks/manifest_private_local.py`: private-local manifest loader
-- `benchmarks/suites.py`: suite registry, subset filtering, and baseline roots
+- `benchmarks/suites.py`: suite registry, lane classification, subset filtering, and baseline roots
 - `benchmarks/download.py`: archive download and raw-file extraction
 - `benchmarks/normalize.py`: mono 44.1 kHz normalization for benchmark suite files
 - `benchmarks/controls.py`: deterministic derived controls
@@ -37,6 +38,7 @@ Local-only private baselines:
 ## Suites
 
 - `public-seed`: whole-recording continuity suite plus derived edge controls
+- `public-open`: CMU ARCTIC + Thorsten rows whose archive metadata permits commercial use and redistribution
 - `sustained-vowel`: 10 sustained-vowel anchors for formant-focused checks
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
@@ -109,6 +111,18 @@ uv run python -m benchmarks.compare against-baseline \
   --suite public-seed
 ```
 
+For hosted smoke runs, compare the subset against the registry-pinned full
+baseline and demote missing full-suite rows to informational findings:
+
+```bash
+uv run python -m benchmarks.compare against-baseline \
+  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
+  "$(jq -r '.["public-seed"]' benchmarks/baselines/registry.json)" \
+  --suite public-seed \
+  --subset smoke \
+  --exit-nonzero-on-fail
+```
+
 ```bash
 uv run python -m benchmarks.compare against-baseline \
   benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
@@ -127,6 +141,13 @@ Run the opt-in pytest wrappers:
 ```bash
 VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression
 ```
+
+## Local Heavy Runs vs. Hosted Smoke
+
+`VOCAL_ANALYZER_RUN_REGRESSION=1` is only for local heavy runs: it enables the
+pytest wrappers that run full suites and may download corpora. Hosted CI does
+not use that environment variable. CI runs the `public-seed` smoke subset and
+compares it against the registry-pinned blessed baseline.
 
 ## Artifact Contents
 
@@ -151,6 +172,8 @@ directory.
 ## Baseline Policy
 
 - Public baselines are committed under `benchmarks/baselines/public/`.
+- `benchmarks/baselines/registry.json` is the authoritative pointer to the
+  current blessed baseline for each suite.
 - Private-local baselines stay under `benchmarks/private_local/baselines/`.
 - Raw downloads, normalized audio, derived controls, and local history are not
   committed.

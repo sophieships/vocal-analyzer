@@ -32,5 +32,31 @@ jobs:
       - name: Install dependencies
         run: uv sync --dev
 
-      - name: Run benchmark smoke subset
-        run: uv run python -m benchmarks.run --suite public-seed --subset smoke --json
+      - name: Compute benchmark cache keys
+        run: |
+          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
+
+      - name: Cache corpus archives
+        uses: actions/cache@v4
+        with:
+          path: |
+            benchmarks/.cache/downloads
+            benchmarks/.cache/corpus
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}
+
+      - name: Cache normalized corpus
+        uses: actions/cache@v4
+        with:
+          path: benchmarks/.cache/normalized
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}
+
+      - name: Run smoke subset
+        run: uv run python -m benchmarks.run --suite public-seed --subset smoke --json > run.json
+
+      - name: Extract run directory
+        run: echo "RUN_DIR=$(jq -r .run_dir run.json)" >> "$GITHUB_ENV"
+
+      - name: Compare to blessed baseline
+        run: |
+          uv run python -m benchmarks.compare against-baseline "$RUN_DIR" "$(jq -r '."public-seed"' benchmarks/baselines/registry.json)" --subset smoke --exit-nonzero-on-fail
