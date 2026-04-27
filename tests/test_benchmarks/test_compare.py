@@ -537,11 +537,23 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     )
 
 
+@pytest.mark.parametrize(
+    "status_field",
+    [
+        pytest.param({"status": "skipped"}, id="skipped"),
+        pytest.param({"status": "error"}, id="error"),
+        pytest.param({"status": "unknown_future_status"}, id="unrecognized"),
+        pytest.param({}, id="missing"),
+    ],
+)
 def test_compare_to_baseline_skips_non_ok_comparator_status(
     tmp_path: Path,
     monkeypatch,
+    status_field: dict[str, str],
 ) -> None:
-    """A status=skipped/error ComparatorResult must never contribute findings."""
+    """Anything other than status="ok" — including missing status — must
+    never contribute comparator_delta findings, even with drift values
+    present that would otherwise fire."""
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
@@ -549,9 +561,9 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
-        "status": "skipped",
         "reason": "dep_missing",
         "values": {"pitch.median": 120.0},  # drift value that would otherwise fire
+        **status_field,
     }
 
     _write_json(

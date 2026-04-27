@@ -323,11 +323,11 @@ def _comparator_delta_findings(
 ) -> list[ComparisonFinding]:
     """Emit comparator_delta findings for each mapped metric beyond tolerance.
 
-    Expected shape is ``ComparatorResult``: ``comparator`` (str), optional
-    ``status`` (only ``"ok"`` is consumed; absent defaults to ok), and
-    ``values`` (mapping of metric_path -> float). Non-ok or malformed
-    metadata is skipped; misconfigurations log at DEBUG so they stay
-    discoverable without failing default runs.
+    Expected shape is ``ComparatorResult``: ``comparator`` (str), required
+    ``status`` (only ``"ok"`` contributes findings), and ``values`` (mapping
+    of metric_path -> float). Anything else — non-ok status, missing status,
+    or otherwise malformed metadata — is skipped; misconfigurations log at
+    DEBUG so they stay discoverable without failing default runs.
     """
     if comparator_metadata is None:
         return []
@@ -338,7 +338,7 @@ def _comparator_delta_findings(
             comparator_metadata,
         )
         return []
-    status = comparator_metadata.get("status", "ok")
+    status = comparator_metadata.get("status")
     if status != "ok":
         return []
     comparator_name = comparator_metadata.get("comparator")
