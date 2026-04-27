@@ -66,6 +66,37 @@ def _metric_row(markdown: str, metric_path: str) -> str | None:
     return None
 
 
+def test_get_metric_returns_none_for_missing_key() -> None:
+    row = _row("entry-1")
+    assert baseline_delta._get_metric(row, "pitch.does_not_exist") is None
+
+
+def test_get_metric_returns_none_for_non_dict_midway() -> None:
+    row = _row("entry-1")
+    # `pitch.mean` is a float, not a dict — walking past it must short-circuit.
+    assert baseline_delta._get_metric(row, "pitch.mean.further") is None
+
+
+def test_get_metric_returns_none_for_non_numeric_leaf() -> None:
+    row = cast(BenchmarkResultRow, dict(_row("entry-1")))
+    row["result"] = {"pitch": {"label": "androgynous"}}
+    assert baseline_delta._get_metric(row, "pitch.label") is None
+
+
+def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
+    """If either row lacks the metric, that metric must drop out of the
+    shift table — not silently contribute a zero or fabricate a value."""
+    full_row = _row("entry-1", pitch_mean=120.0)
+    sparse_row = cast(BenchmarkResultRow, dict(_row("entry-1")))
+    sparse_row["result"] = {"pitch": {"median": 118.0}}  # no "mean" key
+
+    output = baseline_delta.render_delta(
+        [full_row], [sparse_row], from_name="v1", to_name="v2"
+    )
+
+    assert _metric_row(output, "pitch.mean") is None
+
+
 def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     rows = [_row("entry-1"), _row("entry-2")]
 
