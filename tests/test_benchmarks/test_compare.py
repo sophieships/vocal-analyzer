@@ -422,6 +422,7 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.median": 120.0},
     }
 
@@ -442,6 +443,11 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     assert matching[0]["metric"] == "pitch.median"
     assert matching[0]["expected"] == 120.0
     assert matching[0]["actual"] == 150.0
+    # delta and allowed must reflect the actual computation, not a placeholder
+    # (a regression that wrote `delta: expected` would pass without these).
+    assert matching[0]["delta"] == pytest.approx(30.0)
+    assert matching[0]["allowed"] > 0
+    assert matching[0]["delta"] > matching[0]["allowed"]
 
 
 def test_compare_to_baseline_ignores_malformed_comparator_metadata(
@@ -521,6 +527,7 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     # allowed delta is 5 Hz. Reported 148 Hz is within tolerance.
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.median": 148.0},
     }
 
@@ -537,11 +544,23 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     )
 
 
+@pytest.mark.parametrize(
+    "status_field",
+    [
+        pytest.param({"status": "skipped"}, id="skipped"),
+        pytest.param({"status": "error"}, id="error"),
+        pytest.param({"status": "unknown_future_status"}, id="unrecognized"),
+        pytest.param({}, id="missing"),
+    ],
+)
 def test_compare_to_baseline_skips_non_ok_comparator_status(
     tmp_path: Path,
     monkeypatch,
+    status_field: dict[str, str],
 ) -> None:
-    """A status=skipped/error ComparatorResult must never contribute findings."""
+    """Anything other than status="ok" — including missing status — must
+    never contribute comparator_delta findings, even with drift values
+    present that would otherwise fire."""
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
@@ -549,9 +568,9 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
-        "status": "skipped",
         "reason": "dep_missing",
         "values": {"pitch.median": 120.0},  # drift value that would otherwise fire
+        **status_field,
     }
 
     _write_json(
@@ -579,6 +598,7 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {
             "pitch.median": float("nan"),
             "pitch.mean": float("inf"),
@@ -818,6 +838,7 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.does_not_exist": 120.0},
     }
 

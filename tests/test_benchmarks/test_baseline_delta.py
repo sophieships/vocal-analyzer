@@ -66,6 +66,52 @@ def _metric_row(markdown: str, metric_path: str) -> str | None:
     return None
 
 
+def _row_cells(line: str) -> list[str]:
+    """Split a Markdown table row into trimmed cell text."""
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def _classification_flip_row(
+    markdown: str, entry_id: str, metric_name: str
+) -> str | None:
+    needle_prefix = f"| `{entry_id}` | `{metric_name}` |"
+    for line in markdown.splitlines():
+        if line.startswith(needle_prefix):
+            return line
+    return None
+
+
+def test_get_metric_returns_none_for_missing_key() -> None:
+    row = _row("entry-1")
+    assert baseline_delta._get_metric(row, "pitch.does_not_exist") is None
+
+
+def test_get_metric_returns_none_for_non_dict_midway() -> None:
+    row = _row("entry-1")
+    # `pitch.mean` is a float, not a dict — walking past it must short-circuit.
+    assert baseline_delta._get_metric(row, "pitch.mean.further") is None
+
+
+def test_get_metric_returns_none_for_non_numeric_leaf() -> None:
+    row = cast(BenchmarkResultRow, dict(_row("entry-1")))
+    row["result"] = {"pitch": {"label": "androgynous"}}
+    assert baseline_delta._get_metric(row, "pitch.label") is None
+
+
+def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
+    """If either row lacks the metric, that metric must drop out of the
+    shift table — not silently contribute a zero or fabricate a value."""
+    full_row = _row("entry-1", pitch_mean=120.0)
+    sparse_row = cast(BenchmarkResultRow, dict(_row("entry-1")))
+    sparse_row["result"] = {"pitch": {"median": 118.0}}  # no "mean" key
+
+    output = baseline_delta.render_delta(
+        [full_row], [sparse_row], from_name="v1", to_name="v2"
+    )
+
+    assert _metric_row(output, "pitch.mean") is None
+
+
 def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     rows = [_row("entry-1"), _row("entry-2")]
 
@@ -78,7 +124,7 @@ def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     # Parse the pitch.mean row rather than asserting exact whitespace.
     pitch_mean_row = _metric_row(output, "pitch.mean")
     assert pitch_mean_row is not None
-    cells = [cell.strip() for cell in pitch_mean_row.strip("|").split("|")]
+    cells = _row_cells(pitch_mean_row)
     # Cells: metric, count, mean_delta, median_delta, max_abs.
     assert cells[1] == "2"
     assert float(cells[2]) == 0.0
@@ -108,9 +154,19 @@ def test_render_delta_reports_metric_shift_and_classification_flip() -> None:
         from_rows, to_rows, from_name="v1", to_name="v2"
     )
 
-    assert "`pitch.mean`" in output
-    assert "+20.00" in output
-    assert "androgynous | feminine" in output
+    pitch_mean_row = _metric_row(output, "pitch.mean")
+    assert pitch_mean_row is not None
+    cells = _row_cells(pitch_mean_row)
+    assert cells[1] == "1"  # count
+    assert float(cells[2]) == pytest.approx(20.0)  # mean delta
+    assert float(cells[3]) == pytest.approx(20.0)  # median delta
+    assert float(cells[4]) == pytest.approx(20.0)  # max abs
+
+    flip_row = _classification_flip_row(output, "entry-1", "pitch")
+    assert flip_row is not None
+    flip_cells = _row_cells(flip_row)
+    assert flip_cells[2] == "androgynous"
+    assert flip_cells[3] == "feminine"
 
 
 def test_render_delta_lists_entry_set_differences() -> None:
@@ -165,8 +221,41 @@ def test_cli_rejects_cross_suite_diff_without_suite_override(
 ) -> None:
     monkeypatch.setattr(baseline_delta, "baseline_root", lambda _suite_name: tmp_path)
 
-    with pytest.raises(ValueError, match="Cannot diff baselines across suites"):
+    with pytest.raises(SystemExit, match="Cannot diff baselines across suites"):
         baseline_delta.main(["public-seed-v1", "sustained-vowel-v8"])
+
+
+def test_cli_reports_clean_error_for_missing_baseline_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing results.json must surface as SystemExit with the path,
+    not a raw FileNotFoundError traceback."""
+    monkeypatch.setattr(baseline_delta, "baseline_root", lambda _suite_name: tmp_path)
+
+    with pytest.raises(SystemExit, match=r"results\.json"):
+        baseline_delta.main(["public-seed-v1", "public-seed-v2"])
+
+
+def test_cli_rejects_malformed_baseline_payload_shape(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A baseline file containing a non-list JSON payload must produce a
+    SystemExit naming the file, not an obscure downstream KeyError."""
+    baselines_root = tmp_path / "baselines"
+    monkeypatch.setattr(
+        baseline_delta,
+        "baseline_root",
+        lambda _suite_name: baselines_root,
+    )
+    for name in ("public-seed-v1", "public-seed-v2"):
+        baseline_dir = baselines_root / name
+        baseline_dir.mkdir(parents=True)
+        (baseline_dir / "results.json").write_text('{"not": "a list"}')
+
+    with pytest.raises(SystemExit, match="must be a JSON list"):
+        baseline_delta.main(["public-seed-v1", "public-seed-v2"])
 
 
 def test_cli_explicit_suite_override_permits_mismatched_names(
