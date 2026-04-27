@@ -165,8 +165,41 @@ def test_cli_rejects_cross_suite_diff_without_suite_override(
 ) -> None:
     monkeypatch.setattr(baseline_delta, "baseline_root", lambda _suite_name: tmp_path)
 
-    with pytest.raises(ValueError, match="Cannot diff baselines across suites"):
+    with pytest.raises(SystemExit, match="Cannot diff baselines across suites"):
         baseline_delta.main(["public-seed-v1", "sustained-vowel-v8"])
+
+
+def test_cli_reports_clean_error_for_missing_baseline_file(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing results.json must surface as SystemExit with the path,
+    not a raw FileNotFoundError traceback."""
+    monkeypatch.setattr(baseline_delta, "baseline_root", lambda _suite_name: tmp_path)
+
+    with pytest.raises(SystemExit, match=r"results\.json"):
+        baseline_delta.main(["public-seed-v1", "public-seed-v2"])
+
+
+def test_cli_rejects_malformed_baseline_payload_shape(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A baseline file containing a non-list JSON payload must produce a
+    SystemExit naming the file, not an obscure downstream KeyError."""
+    baselines_root = tmp_path / "baselines"
+    monkeypatch.setattr(
+        baseline_delta,
+        "baseline_root",
+        lambda _suite_name: baselines_root,
+    )
+    for name in ("public-seed-v1", "public-seed-v2"):
+        baseline_dir = baselines_root / name
+        baseline_dir.mkdir(parents=True)
+        (baseline_dir / "results.json").write_text('{"not": "a list"}')
+
+    with pytest.raises(SystemExit, match="must be a JSON list"):
+        baseline_delta.main(["public-seed-v1", "public-seed-v2"])
 
 
 def test_cli_explicit_suite_override_permits_mismatched_names(

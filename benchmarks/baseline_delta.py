@@ -28,7 +28,12 @@ def _baseline_results_path(baseline_name: str, suite_name: str) -> Path:
 
 
 def _read_results(path: Path) -> list[BenchmarkResultRow]:
-    return cast(list[BenchmarkResultRow], json.loads(path.read_text()))
+    payload = json.loads(path.read_text())
+    if not isinstance(payload, list):
+        raise ValueError(
+            f"Baseline results at {path} must be a JSON list, got {type(payload).__name__}."
+        )
+    return cast(list[BenchmarkResultRow], payload)
 
 
 def _get_metric(row: BenchmarkResultRow, path: str) -> float | None:
@@ -212,21 +217,24 @@ def _parse_args(argv: Iterable[str]) -> argparse.Namespace:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    args = _parse_args(sys.argv[1:] if argv is None else argv)
-    from_suite = args.suite or _infer_suite_name(args.from_baseline)
-    to_suite = args.suite or _infer_suite_name(args.to_baseline)
-    if from_suite != to_suite:
-        raise ValueError(
-            f"Cannot diff baselines across suites: {from_suite} vs {to_suite}. "
-            "Pass --suite to force one."
-        )
-    markdown = generate(args.from_baseline, args.to_baseline, suite_name=from_suite)
-    if args.out is None:
-        sys.stdout.write(markdown)
-    else:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(markdown)
-    return 0
+    try:
+        args = _parse_args(sys.argv[1:] if argv is None else argv)
+        from_suite = args.suite or _infer_suite_name(args.from_baseline)
+        to_suite = args.suite or _infer_suite_name(args.to_baseline)
+        if from_suite != to_suite:
+            raise ValueError(
+                f"Cannot diff baselines across suites: {from_suite} vs {to_suite}. "
+                "Pass --suite to force one."
+            )
+        markdown = generate(args.from_baseline, args.to_baseline, suite_name=from_suite)
+        if args.out is None:
+            sys.stdout.write(markdown)
+        else:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(markdown)
+        return 0
+    except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":
