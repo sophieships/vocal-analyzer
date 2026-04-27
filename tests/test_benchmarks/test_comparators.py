@@ -41,26 +41,128 @@ def test_pyin_pitch_reports_error_when_audio_missing(monkeypatch: pytest.MonkeyP
     assert "audio_missing" in result["reason"]
 
 
-def test_pyin_pitch_error_reason_includes_exception_type(
+@pytest.mark.parametrize(
+    "exc_class",
+    [
+        pytest.param(ValueError, id="ValueError"),
+        pytest.param(FileNotFoundError, id="FileNotFoundError"),
+        pytest.param(OSError, id="OSError"),
+    ],
+)
+def test_pyin_pitch_load_failure_stamps_exception_type(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    exc_class: type[BaseException],
 ) -> None:
-    """A narrowed librosa failure must stamp the exception class into reason."""
+    """Each narrowed librosa.load exception type must stamp its class name
+    into the reason field."""
     librosa = pytest.importorskip("librosa")
 
     audio_path = tmp_path / "fake.wav"
-    audio_path.write_bytes(b"")  # exists, so the early audio_missing guard is skipped
+    audio_path.write_bytes(b"")
 
-    def _raise_value_error(*_args: object, **_kwargs: object) -> tuple[object, int]:
-        raise ValueError("synthetic decode failure")
+    def _raise(*_args: object, **_kwargs: object) -> tuple[object, int]:
+        raise exc_class("synthetic decode failure")
 
-    monkeypatch.setattr(librosa, "load", _raise_value_error)
+    monkeypatch.setattr(librosa, "load", _raise)
 
     result = comparators.pyin_pitch(audio_path)
 
     assert result["status"] == "error"
     assert result["reason"] is not None
-    assert result["reason"].startswith("load_failed: ValueError:")
+    assert result["reason"].startswith(f"load_failed: {exc_class.__name__}:")
+
+
+@pytest.mark.parametrize(
+    "exc_class",
+    [
+        pytest.param(ValueError, id="ValueError"),
+        pytest.param(RuntimeError, id="RuntimeError"),
+    ],
+)
+def test_pyin_pitch_pyin_failure_stamps_exception_type(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    exc_class: type[BaseException],
+) -> None:
+    """Each narrowed librosa.pyin exception type must stamp its class name
+    into the reason field — the pyin failure path is distinct from load."""
+    librosa = pytest.importorskip("librosa")
+    numpy = pytest.importorskip("numpy")
+
+    audio_path = tmp_path / "fake.wav"
+    audio_path.write_bytes(b"")
+
+    def _fake_load(*_args: object, **_kwargs: object) -> tuple[object, int]:
+        return numpy.zeros(2048, dtype="float32"), 22_050
+
+    def _raise(*_args: object, **_kwargs: object) -> tuple[object, object, object]:
+        raise exc_class("synthetic pyin failure")
+
+    monkeypatch.setattr(librosa, "load", _fake_load)
+    monkeypatch.setattr(librosa, "pyin", _raise)
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "error"
+    assert result["reason"] is not None
+    assert result["reason"].startswith(f"pyin_failed: {exc_class.__name__}:")
+
+
+def test_pyin_pitch_reports_error_for_empty_audio(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A zero-sample librosa.load result must surface as status=error,
+    not bubble through to pyin and explode there."""
+    librosa = pytest.importorskip("librosa")
+    numpy = pytest.importorskip("numpy")
+
+    audio_path = tmp_path / "empty.wav"
+    audio_path.write_bytes(b"")
+
+    monkeypatch.setattr(
+        librosa,
+        "load",
+        lambda *_a, **_kw: (numpy.zeros(0, dtype="float32"), 22_050),
+    )
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "error"
+    assert result["reason"] == "empty_audio"
+
+
+def test_pyin_pitch_reports_ok_with_nan_median_for_all_unvoiced(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """An all-unvoiced clip (pyin returns all-NaN f0) must return ok with
+    NaN median and 0.0 percentage_voiced — not an error. A future
+    isfinite-pre-check that flipped this to error would silently turn
+    legitimate unvoiced gold-standard rows into spurious findings."""
+    librosa = pytest.importorskip("librosa")
+    numpy = pytest.importorskip("numpy")
+    from math import isnan
+
+    audio_path = tmp_path / "unvoiced.wav"
+    audio_path.write_bytes(b"")
+
+    samples = numpy.zeros(4096, dtype="float32")
+    monkeypatch.setattr(librosa, "load", lambda *_a, **_kw: (samples, 22_050))
+
+    nan_array = numpy.full(64, numpy.nan)
+    monkeypatch.setattr(
+        librosa,
+        "pyin",
+        lambda *_a, **_kw: (nan_array, nan_array, nan_array),
+    )
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "ok"
+    assert isnan(result["values"]["median_hz"])
+    assert result["values"]["percentage_voiced"] == 0.0
 
 
 def test_pyin_pitch_returns_median_when_librosa_available(tmp_path: Path) -> None:
