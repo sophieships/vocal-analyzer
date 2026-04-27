@@ -422,6 +422,7 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.median": 120.0},
     }
 
@@ -442,6 +443,11 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     assert matching[0]["metric"] == "pitch.median"
     assert matching[0]["expected"] == 120.0
     assert matching[0]["actual"] == 150.0
+    # delta and allowed must reflect the actual computation, not a placeholder
+    # (a regression that wrote `delta: expected` would pass without these).
+    assert matching[0]["delta"] == pytest.approx(30.0)
+    assert matching[0]["allowed"] > 0
+    assert matching[0]["delta"] > matching[0]["allowed"]
 
 
 def test_compare_to_baseline_ignores_malformed_comparator_metadata(
@@ -521,6 +527,7 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     # allowed delta is 5 Hz. Reported 148 Hz is within tolerance.
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.median": 148.0},
     }
 
@@ -591,6 +598,7 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {
             "pitch.median": float("nan"),
             "pitch.mean": float("inf"),
@@ -830,6 +838,7 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     current_row = _row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
+        "status": "ok",
         "values": {"pitch.does_not_exist": 120.0},
     }
 
