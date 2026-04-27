@@ -66,6 +66,21 @@ def _metric_row(markdown: str, metric_path: str) -> str | None:
     return None
 
 
+def _row_cells(line: str) -> list[str]:
+    """Split a Markdown table row into trimmed cell text."""
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
+def _classification_flip_row(
+    markdown: str, entry_id: str, metric_name: str
+) -> str | None:
+    needle_prefix = f"| `{entry_id}` | `{metric_name}` |"
+    for line in markdown.splitlines():
+        if line.startswith(needle_prefix):
+            return line
+    return None
+
+
 def test_get_metric_returns_none_for_missing_key() -> None:
     row = _row("entry-1")
     assert baseline_delta._get_metric(row, "pitch.does_not_exist") is None
@@ -109,7 +124,7 @@ def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     # Parse the pitch.mean row rather than asserting exact whitespace.
     pitch_mean_row = _metric_row(output, "pitch.mean")
     assert pitch_mean_row is not None
-    cells = [cell.strip() for cell in pitch_mean_row.strip("|").split("|")]
+    cells = _row_cells(pitch_mean_row)
     # Cells: metric, count, mean_delta, median_delta, max_abs.
     assert cells[1] == "2"
     assert float(cells[2]) == 0.0
@@ -139,9 +154,19 @@ def test_render_delta_reports_metric_shift_and_classification_flip() -> None:
         from_rows, to_rows, from_name="v1", to_name="v2"
     )
 
-    assert "`pitch.mean`" in output
-    assert "+20.00" in output
-    assert "androgynous | feminine" in output
+    pitch_mean_row = _metric_row(output, "pitch.mean")
+    assert pitch_mean_row is not None
+    cells = _row_cells(pitch_mean_row)
+    assert cells[1] == "1"  # count
+    assert float(cells[2]) == pytest.approx(20.0)  # mean delta
+    assert float(cells[3]) == pytest.approx(20.0)  # median delta
+    assert float(cells[4]) == pytest.approx(20.0)  # max abs
+
+    flip_row = _classification_flip_row(output, "entry-1", "pitch")
+    assert flip_row is not None
+    flip_cells = _row_cells(flip_row)
+    assert flip_cells[2] == "androgynous"
+    assert flip_cells[3] == "feminine"
 
 
 def test_render_delta_lists_entry_set_differences() -> None:
