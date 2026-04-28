@@ -272,8 +272,11 @@ def _build_metric_evidence(
         blocked the pipeline: ``speaker_similarity_disabled``,
         ``no_reference``, ``sample_rate_below_16khz``,
         ``onnxruntime_not_available``, ``model_not_downloaded``,
-        ``model_integrity_mismatch``, ``audio_too_short``, or
-        ``embedding_model_mismatch``.
+        ``enrollment_not_found``, ``enrollment_malformed``,
+        ``embedding_model_mismatch``, ``model_integrity_mismatch``,
+        ``audio_too_short``, ``embedding_unusable``, or
+        ``inference_failed``. See
+        :func:`_try_compute_speaker_similarity` for the gate order.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = (
