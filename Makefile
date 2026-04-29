@@ -73,11 +73,12 @@ bench: ## Run the benchmark harness (takes 5-10 min)
 
 .PHONY: bench-smoke
 bench-smoke: ## Run hosted-style public benchmark smoke and baseline compare
-	@tmp=$$(mktemp); \
-	trap 'rm -f "$$tmp"' EXIT; \
-	uv run python -m benchmarks.run --suite public-seed --subset smoke --json > "$$tmp"; \
-	run_dir=$$(jq -r .run_dir "$$tmp"); \
-	baseline=$$(jq -r '."public-seed"' benchmarks/baselines/registry.json); \
+	@command -v jq >/dev/null 2>&1 || { echo "bench-smoke requires jq"; exit 1; }
+	@tmp=$$(mktemp) && \
+	trap 'rm -f "$$tmp"' EXIT && \
+	uv run python -m benchmarks.run --suite public-seed --subset smoke --json > "$$tmp" && \
+	run_dir=$$(jq -er .run_dir "$$tmp") && \
+	baseline=$$(jq -er '."public-seed"' benchmarks/baselines/registry.json) && \
 	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite public-seed --subset smoke --exit-nonzero-on-fail
 
 .PHONY: docs
