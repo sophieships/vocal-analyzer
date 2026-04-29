@@ -39,4 +39,17 @@ if [ -n "$docs_changed" ]; then
     fi
 fi
 
+lint_changed=$(echo "$changed_paths" | grep -E "^(src/|tests/|benchmarks/|scripts/|\.github/workflows/|pyproject\.toml$|Makefile$)" || true)
+
+if [ -n "$lint_changed" ]; then
+    echo "Python/workflow files changed — running Ruff..."
+    if output=$(cd "$PROJECT_ROOT" && make lint 2>&1); then
+        echo "Ruff passed"
+    else
+        echo "Ruff failed:"
+        echo "$output"
+        exit 1
+    fi
+fi
+
 exit 0

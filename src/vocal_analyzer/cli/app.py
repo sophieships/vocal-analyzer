@@ -6,7 +6,7 @@ from vocal_analyzer.cli.analyze_cmd import analyze
 
 app = typer.Typer(
     name="vocal-analyzer",
-    help="Analyze voice recordings for feminization progress.",
+    help="Analyze voice recordings for descriptive acoustic tracking.",
     no_args_is_help=True,
 )
 

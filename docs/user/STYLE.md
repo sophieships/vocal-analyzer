@@ -95,6 +95,9 @@ mirrors the English tree exactly.
 File names use kebab case and match the slug (`first-analysis.md`
 serves at `/docs/first-analysis`).
 
+Edit Markdown sources under `docs/user/en/` and rebuild with `make docs`.
+`docs/user/build/` is generated output and should not be edited directly.
+
 ## Internal links
 
 Link to other pages by slug: `[pitch reference](/docs/pitch)`. Anchors

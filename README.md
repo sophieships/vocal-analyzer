@@ -192,6 +192,8 @@ For a **system architecture** overview, see:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram-rich reference
 - [docs/architecture-map.html](docs/architecture-map.html) for an interactive visual map
 
+For contributor and agent workflows, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```bash
 # Run tests
 uv run pytest -q
