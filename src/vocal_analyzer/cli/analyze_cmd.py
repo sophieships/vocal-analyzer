@@ -140,7 +140,7 @@ def analyze(
         ),
     ] = None,
 ) -> None:
-    """Analyze a voice recording and show where you fall on the gender perception spectrum."""
+    """Analyze a voice recording and report descriptive acoustic cues."""
     if output is not None and output_format not in ("md", "html"):
         console.print("[red]Error:[/red] --output is only supported with --format md or html")
         raise typer.Exit(1)

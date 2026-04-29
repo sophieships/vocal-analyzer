@@ -11,6 +11,22 @@ from vocal_analyzer.engine.audio import UnusableAudioError
 runner = CliRunner()
 
 
+def test_top_level_help_uses_descriptive_language() -> None:
+    result = runner.invoke(app, ["--help"])
+
+    assert result.exit_code == 0
+    assert "Analyze voice recordings for descriptive acoustic tracking." in result.output
+    assert "feminization progress" not in result.output
+
+
+def test_analyze_help_uses_descriptive_language() -> None:
+    result = runner.invoke(app, ["analyze", "--help"])
+
+    assert result.exit_code == 0
+    assert "Analyze a voice recording and report descriptive acoustic cues." in result.output
+    assert "gender perception spectrum" not in result.output
+
+
 def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
     captured_config = {}
 
