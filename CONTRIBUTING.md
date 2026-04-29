@@ -27,7 +27,7 @@ installs the `web`, `transcribe`, and `neural` extras together.
 | User docs source | `make docs` and docs tests under `tests/test_web/` | `make verify` |
 | Benchmark runner, manifests, tolerances, or baselines | Targeted `tests/test_benchmarks/*`; see `BENCHMARKS.md` | `make verify`, plus benchmark compare workflow when metrics drift |
 | Transcription or neural optional paths | Matching engine/CLI/API tests; install relevant extras through `make sync` when exercising live paths | `make verify` |
-| Packaging, Makefile, CI, or hooks | `make help`, `bash -n .githooks/pre-commit scripts/sync_agents.sh` | `make verify` |
+| Packaging, Makefile, CI, or hooks | `make help` and `bash -n .githooks/pre-commit scripts/sync_agents.sh` (syntax-only smoke) | `make verify` |
 
 Full benchmark suites are not part of the default gate. Use `make bench-smoke`
 for the hosted-style public smoke check, and use the full commands in
@@ -77,8 +77,8 @@ and benchmarks. Per-vowel analysis is additive.
 
 - Use `uv run`, Makefile targets, or the `uv run ...` form wrapped by the
   Makefile. Do not use bare `python` or `pytest`.
-- Canonical verification is `make verify`, which runs the hook check, Ruff, and
-  the pytest suite.
+- Canonical verification is `make verify`, which warns if repo hooks are not
+  enabled and then runs Ruff and the pytest suite.
 - Ruff is the only static checker today. There is no mypy or Pyright gate, so
   focused tests are important for dataclass plumbing and typed dictionaries.
 - Keep commits small and scoped. Existing commit prefixes include `fix(...)`,
@@ -86,4 +86,6 @@ and benchmarks. Per-vowel analysis is additive.
 - Keep user-facing language descriptive, never clinical or prescriptive. See
   `docs/user/STYLE.md` for user-doc wording rules.
 - Enable hooks once per clone with `make hooks`; the hook keeps `AGENTS.md` in
-  sync with `CLAUDE.md` and validates changed user docs.
+  sync with `CLAUDE.md`, validates changed user docs, and runs Ruff when
+  staged paths under `src/`, `tests/`, `benchmarks/`, `scripts/`,
+  `.github/workflows/`, `pyproject.toml`, or `Makefile` change.
