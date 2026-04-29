@@ -109,6 +109,6 @@ For reference, the bar the rejected extractors missed:
 
 For each PR:
 - [ ] `uv run pytest -q` passes
-- [ ] `ruff check src tests benchmarks` passes
+- [ ] `uv run ruff check src tests benchmarks` passes
 - [ ] Benchmark baselines blessed (when applicable)
 - [ ] PR review via `/pr-review-toolkit:review-pr` with no outstanding findings
