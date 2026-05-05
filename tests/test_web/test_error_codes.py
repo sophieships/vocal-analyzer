@@ -16,10 +16,11 @@ from pathlib import Path
 
 from vocal_analyzer.web import errors
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_MODULES = [
-    Path("src/vocal_analyzer/web/api.py"),
-    Path("src/vocal_analyzer/web/app.py"),
-    Path("src/vocal_analyzer/web/benchmark_api.py"),
+    REPO_ROOT / "src/vocal_analyzer/web/api.py",
+    REPO_ROOT / "src/vocal_analyzer/web/app.py",
+    REPO_ROOT / "src/vocal_analyzer/web/benchmark_api.py",
 ]
 
 # Every CODE_* name exported from web.errors is a known-good slug.
@@ -29,6 +30,14 @@ KNOWN_CODE_NAMES = {
 
 
 def _api_error_call_sites(tree: ast.AST) -> list[ast.Call]:
+    """Collect every ``ApiError(...)`` call site in a parsed module.
+
+    Limitation: only matches the bare-name form. ``errors.ApiError(...)``
+    (an ``ast.Attribute`` callee) is silently ignored. Every current
+    call site uses the bare-name form via ``from ... import ApiError``;
+    if a future module adopts attribute-style access, extend this
+    matcher to cover ``ast.Attribute`` whose ``attr == 'ApiError'``.
+    """
     sites: list[ast.Call] = []
     for node in ast.walk(tree):
         if (

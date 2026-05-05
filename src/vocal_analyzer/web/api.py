@@ -80,6 +80,7 @@ from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
     api_error_response,
+    format_pydantic_message,
 )
 
 router = APIRouter()
@@ -133,8 +134,6 @@ _WIRE_FIELD_ALIASES: dict[str, str] = {
 
 def _format_validation_error(exc: ValidationError) -> str:
     """Render a Pydantic ValidationError as a one-line 422 message."""
-    from vocal_analyzer.web.errors import format_pydantic_message
-
     return format_pydantic_message(exc.errors(), aliases=_WIRE_FIELD_ALIASES)
 
 
