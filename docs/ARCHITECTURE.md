@@ -221,6 +221,58 @@ Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-fri
 
 ---
 
+## 7a. API contract guarantees (Phase 0 of the v1 API plan)
+
+The web routes under `web/api.py` and `web/benchmark_api.py` honour
+two cross-cutting contracts as of issue #152. Both predate the URL
+namespace change planned for Phase 1 — they apply to today's
+`/api/*` paths and will carry into `/api/v1/*` unchanged.
+
+**Stored-blob schema versioning.** Every `web_result.json` (under
+`sessions/<id>/`) and every row in `history.json` carries a
+top-level `schema_version` field. The current value is `"1"`.
+Reads tolerate legacy blobs missing the field — they are treated as
+`"1"` in memory and rewritten with the field on the next save. The
+field is the migration handle for future shape changes; never
+remove it. The constants live in
+`storage/web_sessions.py:SCHEMA_VERSION` and
+`models/session.py:SCHEMA_VERSION`.
+
+**Structured error envelope.** Every 4xx/5xx response goes through
+`web/errors.py:api_error_response` and follows this shape:
+
+```json
+{
+  "code":    "validation_failed",
+  "message": "pitch_floor: Input should be greater than or equal to 40",
+  "error":   "pitch_floor: Input should be greater than or equal to 40",
+  "details": { "errors": [ ... ] }
+}
+```
+
+`code` is a stable machine-readable slug from the `CODE_*`
+constants in `web/errors.py`. `message` is the human-readable
+text. `error` is a temporary alias of `message` for backwards
+compatibility with pre-v1 dashboards; it is scheduled for removal
+in Phase 6 of the v1 API plan once the dashboard reads `message`
+exclusively. `details` is optional and carries error-code-specific
+context (e.g. the offending `metric` for `unknown_metric`).
+
+FastAPI-driven validation failures (e.g. from `Query(ge=, le=)`)
+go through the same envelope via the
+`RequestValidationError` handler registered in
+`web/app.py:create_app`. There is no longer a path that produces
+the bare `{"detail": [...]}` shape.
+
+**Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings`
+is the single contract for sidebar form fields. Both
+`POST /api/upload` and `POST /api/sessions/{id}/rerun` consume it.
+Field-level rules (range checks, enum validation, slug
+sanitisation, the "blank string means use default" semantic)
+live there — not in the route handlers.
+
+---
+
 ## 8. CLI capability flows (semi-stable)
 
 This section is more stable than a file-level flowchart, but still
