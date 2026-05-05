@@ -40,6 +40,18 @@ def test_pitch_floor_out_of_range():
         AnalysisSettings(pitch_floor=10_000)
 
 
+def test_pitch_ceiling_out_of_range():
+    with pytest.raises(ValidationError):
+        AnalysisSettings(pitch_ceiling=50)  # below MIN
+    with pytest.raises(ValidationError):
+        AnalysisSettings(pitch_ceiling=10_000)  # above MAX
+
+
+def test_unknown_speaker_similarity_method_rejected():
+    with pytest.raises(ValidationError):
+        AnalysisSettings(speaker_similarity_method="bogus")
+
+
 def test_pitch_ceiling_must_exceed_floor():
     with pytest.raises(ValidationError):
         AnalysisSettings(pitch_floor=300, pitch_ceiling=200)

@@ -175,6 +175,74 @@ def test_benchmark_run_not_found_returns_envelope():
     assert body["code"] == CODE_RUN_NOT_FOUND
 
 
+def test_benchmark_history_unreadable_returns_envelope(monkeypatch):
+    """Failure inside ``benchmarks.history.read_history`` surfaces as a
+    ``benchmark_history_unreadable`` 500 with the structured envelope.
+    """
+    import benchmarks.history as bench_history
+    from vocal_analyzer.web.errors import CODE_BENCHMARK_HISTORY_UNREADABLE
+
+    def raise_oserror() -> object:
+        raise OSError("disk read failed")
+
+    monkeypatch.setattr(bench_history, "read_history", raise_oserror)
+    client = _client()
+    resp = client.get("/api/benchmarks/history")
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == CODE_BENCHMARK_HISTORY_UNREADABLE
+
+
+def test_benchmark_run_corrupt_returns_envelope(tmp_path, monkeypatch):
+    """A run dir whose ``metadata.json`` is unparsable surfaces as a
+    ``benchmark_run_corrupt`` 500.
+    """
+    from vocal_analyzer.web import benchmark_api as bench_api
+    from vocal_analyzer.web.errors import CODE_BENCHMARK_RUN_CORRUPT
+
+    run_id = "20240101T000000Z-abc1234"
+    runs_dir = tmp_path / "runs"
+    (runs_dir / run_id).mkdir(parents=True)
+    (runs_dir / run_id / "metadata.json").write_text("{not valid json")
+    monkeypatch.setattr(bench_api, "RUNS_DIR", runs_dir)
+
+    client = _client()
+    resp = client.get(f"/api/benchmarks/runs/{run_id}")
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == CODE_BENCHMARK_RUN_CORRUPT
+    assert body["details"]["artifact"] == "metadata.json"
+
+
+def test_audio_not_found_for_live_job_returns_envelope(tmp_path):
+    """When a live job's audio file disappears under the executor,
+    ``GET /api/audio/{id}`` returns a structured ``audio_not_found``."""
+    import time
+
+    from vocal_analyzer.web import api as api_module
+    from vocal_analyzer.web.errors import CODE_AUDIO_NOT_FOUND
+
+    job_id = "audio-gone"
+    api_module._jobs[job_id] = {
+        "status": "done",
+        "progress": "Done",
+        "filename": "x.wav",
+        "audio_path": str(tmp_path / "missing.wav"),  # never created
+        "result": {},
+        "error": None,
+        "completed_at": time.time(),
+        "last_heartbeat": time.time(),
+    }
+    try:
+        client = _client()
+        resp = client.get(f"/api/audio/{job_id}")
+        assert resp.status_code == 404
+        body = resp.json()
+        assert body["code"] == CODE_AUDIO_NOT_FOUND
+    finally:
+        api_module._jobs.pop(job_id, None)
+
+
 def test_result_409_carries_status_in_details(tmp_path):
     """job_not_complete returns the current status in details."""
     import time
