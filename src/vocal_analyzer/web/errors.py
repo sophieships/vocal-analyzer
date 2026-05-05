@@ -23,6 +23,62 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
+_PYDANTIC_VALUE_ERROR_PREFIX = "Value error, "
+
+
+def format_pydantic_message(
+    errors: list[dict[str, Any]],
+    *,
+    aliases: dict[str, str] | None = None,
+) -> str:
+    """Render a Pydantic error list as a one-line human-readable message.
+
+    Shared between the hand-rolled ``_format_validation_error`` in
+    ``web.api`` and the FastAPI exception handler in ``web.app`` so
+    they produce the same wire text. Strips the ``"Value error, "``
+    prefix Pydantic emits for custom-validator failures and applies
+    optional field-name aliases for fields whose wire name differs
+    from their internal name (e.g. ``whisper_model`` → ``model``).
+    """
+    aliases = aliases or {}
+    parts: list[str] = []
+    for err in errors:
+        loc_parts = [str(p) for p in err.get("loc", ()) if p not in ("__root__", "body")]
+        loc = ".".join(aliases.get(p, p) for p in loc_parts)
+        msg = err.get("msg", "invalid")
+        if err.get("type") == "value_error" and msg.startswith(
+            _PYDANTIC_VALUE_ERROR_PREFIX,
+        ):
+            msg = msg[len(_PYDANTIC_VALUE_ERROR_PREFIX):]
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join(parts)
+
+
+def scrub_pydantic_errors(
+    errors: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Strip non-JSON-serializable fields from a Pydantic error list.
+
+    ``ValidationError.errors()`` includes the original ``ValueError``
+    instance under ``ctx.error`` for custom-validator failures.
+    JSONResponse cannot serialize that — leaving it in ``details``
+    crashes the exception handler with an opaque 500. Returns a list
+    of dicts where every value is JSON-safe.
+    """
+    out: list[dict[str, Any]] = []
+    for err in errors:
+        scrubbed: dict[str, Any] = {
+            k: v for k, v in err.items() if k != "ctx"
+        }
+        ctx = err.get("ctx")
+        if isinstance(ctx, dict):
+            scrubbed["ctx"] = {
+                k: str(v) if isinstance(v, BaseException) else v
+                for k, v in ctx.items()
+            }
+        out.append(scrubbed)
+    return out
+
 
 @dataclass(frozen=True)
 class ApiError:

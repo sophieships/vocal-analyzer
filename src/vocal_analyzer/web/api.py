@@ -133,18 +133,9 @@ _WIRE_FIELD_ALIASES: dict[str, str] = {
 
 def _format_validation_error(exc: ValidationError) -> str:
     """Render a Pydantic ValidationError as a one-line 422 message."""
-    parts: list[str] = []
-    for err in exc.errors():
-        loc_parts = [str(p) for p in err.get("loc", ()) if p != "__root__"]
-        loc = ".".join(_WIRE_FIELD_ALIASES.get(p, p) for p in loc_parts)
-        msg = err.get("msg", "invalid")
-        # Pydantic prefixes custom-validator messages with "Value error, ";
-        # strip it so the wire message matches the validator's wording.
-        prefix = "Value error, "
-        if msg.startswith(prefix):
-            msg = msg[len(prefix):]
-        parts.append(f"{loc}: {msg}" if loc else msg)
-    return "; ".join(parts)
+    from vocal_analyzer.web.errors import format_pydantic_message
+
+    return format_pydantic_message(exc.errors(), aliases=_WIRE_FIELD_ALIASES)
 
 
 def _settings_from_form(

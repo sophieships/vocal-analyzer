@@ -6,6 +6,7 @@ import json
 from io import BytesIO
 
 from fastapi.testclient import TestClient
+from pydantic import BaseModel, field_validator
 
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.errors import (
@@ -24,6 +25,20 @@ from vocal_analyzer.web.errors import (
 
 def _client() -> TestClient:
     return TestClient(create_app())
+
+
+# Module-level so ``from __future__ import annotations`` doesn't stringify
+# the type — FastAPI relies on ``get_type_hints`` to recognize this as a
+# request-body parameter, and that needs the class in module scope.
+class _CustomValidatorBody(BaseModel):
+    x: int
+
+    @field_validator("x")
+    @classmethod
+    def _check(cls, v: int) -> int:
+        if v < 10:
+            raise ValueError("too small")
+        return v
 
 
 # ── ApiError unit tests ─────────────────────────────────────────────
@@ -190,21 +205,84 @@ def test_result_409_carries_status_in_details(tmp_path):
         api_module._jobs.pop(job_id, None)
 
 
-def test_upload_too_large_envelope():
-    """The 413 path also returns the structured shape."""
+def test_validation_handler_serializes_when_custom_validator_raises():
+    """A route that uses a Pydantic body model with a custom validator
+    must not crash the exception handler. Pydantic puts the original
+    ``ValueError`` inside ``ctx.error`` of every error entry; that
+    object is not JSON-serializable. Confirms scrub_pydantic_errors
+    removes it before JSONResponse runs.
+    """
+    from fastapi import FastAPI
+    from fastapi.exceptions import RequestValidationError
+
+    from vocal_analyzer.web.app import _validation_exception_handler
+
+    inner = FastAPI()
+    inner.add_exception_handler(
+        RequestValidationError, _validation_exception_handler,
+    )
+
+    @inner.post("/echo")
+    async def echo(body: _CustomValidatorBody) -> dict[str, int]:
+        return {"x": body.x}
+
+    client = TestClient(inner)
+    resp = client.post("/echo", json={"x": 1})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == CODE_VALIDATION_FAILED
+    # Custom-validator wording surfaces, prefix stripped:
+    assert "too small" in body["message"]
+    # ctx.error scrubbed to a JSON-safe string, not raw ValueError:
+    raw_ctx = body["details"]["errors"][0].get("ctx", {})
+    assert isinstance(raw_ctx.get("error"), str)
+
+
+def test_format_validation_error_joins_multiple_errors():
+    """Multi-field failures concatenate with '; '."""
     client = _client()
-    big_payload = b"\x00" * (1024 * 1024)  # 1 MB chunk
-    # Build an oversized stream by concatenating many copies.
-    # The handler enforces 500 MB; we don't actually need that much
-    # data — TestClient streams the multipart in one shot, so any
-    # size > limit hits the same code path. We send a sentinel just
-    # large enough to trigger if the limit were lowered.
-    # Asserting on the code is what matters; this is a smoke test.
     resp = client.post(
         "/api/upload",
-        files={"file": ("voice.wav", BytesIO(big_payload), "audio/wav")},
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"pitch_floor": "10", "formant_mode": "diagonal"},
     )
-    # Either the upload succeeds (no validation hit at this size) or
-    # falls through to 400/422 — but if it 413s, the code must match.
-    if resp.status_code == 413:
-        assert resp.json()["code"] == CODE_UPLOAD_TOO_LARGE
+    assert resp.status_code == 422
+    body = resp.json()
+    assert "pitch_floor" in body["message"]
+    assert "formant_mode" in body["message"]
+    assert "; " in body["message"]
+
+
+def test_format_validation_error_uses_wire_field_name_for_model():
+    """422 message references the multipart name ('model'), not the
+    DTO's internal 'whisper_model'."""
+    client = _client()
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"model": "huge"},
+    )
+    assert resp.status_code == 422
+    body = resp.json()
+    assert "model:" in body["message"]
+    assert "whisper_model" not in body["message"]
+
+
+def test_upload_too_large_envelope(monkeypatch):
+    """The 413 path returns the structured shape.
+
+    Monkeypatches the limit down so the test actually exercises the
+    branch instead of hoping a 500 MB upload fits in the test client.
+    """
+    from vocal_analyzer.web import api as api_module
+
+    monkeypatch.setattr(api_module, "UPLOAD_SIZE_LIMIT_BYTES", 1024)
+    client = _client()
+    payload = b"\x00" * 4096  # 4 KB > 1 KB limit
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("voice.wav", BytesIO(payload), "audio/wav")},
+    )
+    assert resp.status_code == 413
+    body = resp.json()
+    assert body["code"] == CODE_UPLOAD_TOO_LARGE

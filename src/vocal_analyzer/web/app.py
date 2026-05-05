@@ -15,6 +15,8 @@ from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
     api_error_response,
+    format_pydantic_message,
+    scrub_pydantic_errors,
 )
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -31,20 +33,22 @@ async def _validation_exception_handler(
     ``{"detail": [...]}`` shape, while every hand-written 422 in
     ``web.api`` / ``web.benchmark_api`` uses the structured envelope.
     The override unifies both paths so clients have one shape to
-    handle.
+    handle. ``message`` joins all errors the same way the in-route
+    helper does; ``details["errors"]`` carries the full scrubbed list.
     """
     del request  # unused
     errors = exc.errors()
-    primary = errors[0] if errors else {}
-    loc_parts = [str(p) for p in primary.get("loc", ()) if p != "body"]
-    field = ".".join(loc_parts) or "request"
-    msg = primary.get("msg", "validation failed")
     return api_error_response(
         ApiError(
             code=CODE_VALIDATION_FAILED,
-            message=f"{field}: {msg}" if loc_parts else msg,
+            # ``format_pydantic_message`` is shared with web.api so the
+            # text is identical regardless of which 422 path fires.
+            message=format_pydantic_message(errors) or "validation failed",
             status=422,
-            details={"errors": errors},
+            # ``scrub_pydantic_errors`` strips ``ctx.error`` instances
+            # (raw ``ValueError`` objects from custom validators) which
+            # would otherwise crash JSONResponse.
+            details={"errors": scrub_pydantic_errors(errors)},
         ),
     )
 
