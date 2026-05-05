@@ -60,6 +60,20 @@ from vocal_analyzer.visualizations.vowel_charts import (
 )
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.errors import (
+    CODE_AUDIO_NOT_FOUND,
+    CODE_AUDIO_SAVE_FAILED,
+    CODE_JOB_NOT_COMPLETE,
+    CODE_JOB_NOT_FOUND,
+    CODE_NO_FILE_PROVIDED,
+    CODE_SESSION_DELETE_FAILED,
+    CODE_SESSION_NOT_FOUND,
+    CODE_SESSION_READ_FAILED,
+    CODE_UPLOAD_TOO_LARGE,
+    CODE_VALIDATION_FAILED,
+    ApiError,
+    api_error_response,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -641,7 +655,13 @@ async def upload_audio(
     """
     _expire_jobs()
     if not file.filename:
-        return JSONResponse({"error": "No file provided"}, status_code=400)
+        return api_error_response(
+            ApiError(
+                code=CODE_NO_FILE_PROVIDED,
+                message="No file provided",
+                status=400,
+            ),
+        )
 
     try:
         settings = _settings_from_form(
@@ -664,7 +684,13 @@ async def upload_audio(
             default=user_config.whisper_model,
         )
     except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=422)
+        return api_error_response(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=str(exc),
+                status=422,
+            ),
+        )
 
     job_id = str(uuid.uuid4())[:8]
     filename = Path(file.filename).name
@@ -683,18 +709,24 @@ async def upload_audio(
     except OSError:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
         _safe_unlink(audio_path)
-        return JSONResponse(
-            {"error": "Failed to save uploaded audio."},
-            status_code=500,
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to save uploaded audio.",
+                status=500,
+            ),
         )
     finally:
         await file.close()
 
     if upload_too_large:
         _safe_unlink(audio_path)
-        return JSONResponse(
-            {"error": "Upload exceeds 500 MB limit"},
-            status_code=413,
+        return api_error_response(
+            ApiError(
+                code=CODE_UPLOAD_TOO_LARGE,
+                message="Upload exceeds 500 MB limit",
+                status=413,
+            ),
         )
 
     with _jobs_lock:
@@ -784,11 +816,24 @@ async def get_profiles() -> JSONResponse:
 
 @router.get("/status/{job_id}")
 async def get_status(job_id: str) -> JSONResponse:
-    """Poll analysis job status."""
+    """Poll analysis job status.
+
+    Note: the ``error`` field on this response is the worker's terminal
+    error string, not the structured-envelope ``error`` alias. The two
+    have lived under the same key since v0.x and are kept distinct for
+    now; Phase 1 cleans this up by moving the snapshot into a typed
+    JobSummary DTO.
+    """
     _expire_jobs()
     job = _get_job_snapshot(job_id)
     if not job:
-        return JSONResponse({"error": "Job not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_FOUND,
+                message="Job not found",
+                status=404,
+            ),
+        )
 
     return JSONResponse({
         "status": job["status"],
@@ -804,12 +849,22 @@ async def get_result(job_id: str) -> JSONResponse:
     _expire_jobs()
     job = _get_job_snapshot(job_id)
     if not job:
-        return JSONResponse({"error": "Job not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_FOUND,
+                message="Job not found",
+                status=404,
+            ),
+        )
 
     if job["status"] != "done":
-        return JSONResponse(
-            {"error": f"Job not complete (status: {job['status']})"},
-            status_code=409,
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_COMPLETE,
+                message=f"Job not complete (status: {job['status']})",
+                status=409,
+                details={"status": job["status"]},
+            ),
         )
 
     return JSONResponse(job["result"])
@@ -823,11 +878,23 @@ async def get_audio(job_id: str):
     _expire_jobs()
     job = _get_job_snapshot(job_id)
     if not job:
-        return JSONResponse({"error": "Job not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_FOUND,
+                message="Job not found",
+                status=404,
+            ),
+        )
 
     audio_path = Path(job["audio_path"])
     if not audio_path.exists():
-        return JSONResponse({"error": "Audio file not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_NOT_FOUND,
+                message="Audio file not found",
+                status=404,
+            ),
+        )
 
     media_type = mimetypes.guess_type(job["filename"])[0] or "application/octet-stream"
     return FileResponse(audio_path, media_type=media_type, filename=job["filename"])
@@ -844,9 +911,12 @@ async def list_sessions() -> JSONResponse:
         web_ids = web_sessions.list_web_session_ids()
     except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
         logger.exception("Failed to load saved sessions.")
-        return JSONResponse(
-            {"error": f"Failed to load saved sessions: {exc}"},
-            status_code=500,
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_READ_FAILED,
+                message=f"Failed to load saved sessions: {exc}",
+                status=500,
+            ),
         )
     web_only = [s for s in sessions if s.id in web_ids][:50]
     return JSONResponse([
@@ -868,17 +938,30 @@ async def get_session(session_id: str) -> JSONResponse:
         session = storage.get_session(session_id)
     except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
         logger.exception("Failed to read session %s.", session_id)
-        return JSONResponse(
-            {"error": f"Failed to read session data: {exc}"},
-            status_code=500,
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_READ_FAILED,
+                message=f"Failed to read session data: {exc}",
+                status=500,
+            ),
         )
     if session is None:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_NOT_FOUND,
+                message="Session not found",
+                status=404,
+            ),
+        )
 
     blob = web_sessions.read_web_result(session.id)
     if blob is None:
-        return JSONResponse(
-            {"error": "Session result data not found"}, status_code=404,
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_NOT_FOUND,
+                message="Session result data not found",
+                status=404,
+            ),
         )
 
     return JSONResponse({
@@ -900,16 +983,31 @@ async def get_session_audio(session_id: str):
         session = storage.get_session(session_id)
     except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
         logger.exception("Failed to read session %s.", session_id)
-        return JSONResponse(
-            {"error": f"Failed to read session data: {exc}"},
-            status_code=500,
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_READ_FAILED,
+                message=f"Failed to read session data: {exc}",
+                status=500,
+            ),
         )
     if session is None:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_NOT_FOUND,
+                message="Session not found",
+                status=404,
+            ),
+        )
 
     audio = web_sessions.audio_path_for(session.id)
     if audio is None or not audio.exists():
-        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_NOT_FOUND,
+                message="Session audio not found",
+                status=404,
+            ),
+        )
 
     filename = Path(session.file_path).name if session.file_path else audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
@@ -954,16 +1052,34 @@ async def rerun_session(
             default=user_config.whisper_model,
         )
     except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=422)
+        return api_error_response(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=str(exc),
+                status=422,
+            ),
+        )
 
     storage = JsonStorage()
     session = storage.get_session(session_id)
     if session is None:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_NOT_FOUND,
+                message="Session not found",
+                status=404,
+            ),
+        )
 
     source_audio = web_sessions.audio_path_for(session.id)
     if source_audio is None or not source_audio.exists():
-        return JSONResponse({"error": "Session audio not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_NOT_FOUND,
+                message="Session audio not found",
+                status=404,
+            ),
+        )
 
     job_id = str(uuid.uuid4())[:8]
     original_filename = Path(session.file_path).name if session.file_path else source_audio.name
@@ -993,15 +1109,24 @@ async def delete_session(session_id: str):
     storage = JsonStorage()
     session = storage.get_session(session_id)
     if session is None:
-        return JSONResponse({"error": "Session not found"}, status_code=404)
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_NOT_FOUND,
+                message="Session not found",
+                status=404,
+            ),
+        )
 
     try:
         web_sessions.delete_web_session_dir(session.id)
     except OSError:
         logger.exception("Failed to remove session directory for %s.", session.id)
-        return JSONResponse(
-            {"error": "Failed to delete session files."},
-            status_code=500,
+        return api_error_response(
+            ApiError(
+                code=CODE_SESSION_DELETE_FAILED,
+                message="Failed to delete session files.",
+                status=500,
+            ),
         )
     storage.delete_session(session.id)
     return Response(status_code=204)
