@@ -19,12 +19,11 @@ from typing import Any
 
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.analyzer import (
-    VALID_SIBILANT_ANALYSIS_METHODS,
-    VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
     AnalysisResult,
     analyze_sound,
@@ -40,7 +39,6 @@ from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
-    validate_profile_key,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -49,7 +47,7 @@ from vocal_analyzer.models.ranges import (
 )
 from vocal_analyzer.models.session import Session
 from vocal_analyzer.storage import web_sessions
-from vocal_analyzer.storage.enrollments import list_enrollments, sanitize_name
+from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
@@ -61,6 +59,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_space_svg,
 )
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -103,115 +102,64 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
 
-ALLOWED_FORMANT_MODES = {"whole", "per_vowel", "both"}
-PITCH_FLOOR_RANGE = (40.0, 600.0)
-PITCH_CEILING_RANGE = (100.0, 1200.0)
+_WIRE_FIELD_ALIASES: dict[str, str] = {
+    # AnalysisSettings uses ``whisper_model`` internally; the multipart
+    # field name on the wire is ``model``. Translate so 422 messages
+    # reference the form field the client actually sent.
+    "whisper_model": "model",
+}
 
 
-def _parse_optional_bool(raw: str | None) -> bool | None:
-    """Parse a multipart bool form field. ``None`` means "use default"."""
-    if raw is None:
-        return None
-    normalized = raw.strip().lower()
-    if normalized in {"1", "true", "yes", "on"}:
-        return True
-    if normalized in {"0", "false", "no", "off"}:
-        return False
-    raise ValueError(f"Invalid boolean value: {raw!r}")
+def _format_validation_error(exc: ValidationError) -> str:
+    """Render a Pydantic ValidationError as a one-line 422 message."""
+    parts: list[str] = []
+    for err in exc.errors():
+        loc_parts = [str(p) for p in err.get("loc", ()) if p != "__root__"]
+        loc = ".".join(_WIRE_FIELD_ALIASES.get(p, p) for p in loc_parts)
+        msg = err.get("msg", "invalid")
+        # Pydantic prefixes custom-validator messages with "Value error, ";
+        # strip it so the wire message matches the validator's wording.
+        prefix = "Value error, "
+        if msg.startswith(prefix):
+            msg = msg[len(prefix):]
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join(parts)
 
 
-def _build_analysis_config_from_form(
+def _settings_from_form(
     *,
     pitch_floor: float | None,
     pitch_ceiling: float | None,
     formant_mode: str | None,
     adaptive_pitch: str | None,
     optimize_formant_ceiling: str | None,
-    goal_profile: str | None = None,
-    sibilant_method: str | None = None,
-    speaker_similarity_method: str | None = None,
-    speaker_reference: str | None = None,
-) -> AnalysisConfig:
-    """Construct an AnalysisConfig from optional sidebar form overrides.
+    model: str | None,
+    goal_profile: str | None,
+    sibilant_method: str | None,
+    speaker_similarity_method: str | None,
+    speaker_reference: str | None,
+) -> AnalysisSettings:
+    """Build an AnalysisSettings from sidebar form fields.
 
-    Each field falls back to the dataclass default when omitted, so the
-    upload endpoint stays compatible with clients that don't send any
-    settings (the legacy upload form). Invalid values raise ValueError so
-    the route can return a 422.
+    ValidationError is normalised to ValueError so the existing 422
+    error envelope (``{"error": "..."}``) stays unchanged. The
+    structured envelope arrives in a follow-up commit.
     """
-    resolved_profile = _resolve_goal_profile(goal_profile)
-    config = AnalysisConfig(goal_profile=resolved_profile)
-
-    if pitch_floor is not None:
-        if not (PITCH_FLOOR_RANGE[0] <= pitch_floor <= PITCH_FLOOR_RANGE[1]):
-            raise ValueError(
-                f"pitch_floor must be between {PITCH_FLOOR_RANGE[0]:.0f} "
-                f"and {PITCH_FLOOR_RANGE[1]:.0f} Hz"
-            )
-        config.pitch_floor = pitch_floor
-    if pitch_ceiling is not None:
-        if not (PITCH_CEILING_RANGE[0] <= pitch_ceiling <= PITCH_CEILING_RANGE[1]):
-            raise ValueError(
-                f"pitch_ceiling must be between {PITCH_CEILING_RANGE[0]:.0f} "
-                f"and {PITCH_CEILING_RANGE[1]:.0f} Hz"
-            )
-        config.pitch_ceiling = pitch_ceiling
-    if config.pitch_ceiling <= config.pitch_floor:
-        raise ValueError("pitch_ceiling must be greater than pitch_floor")
-
-    if formant_mode is not None:
-        if formant_mode not in ALLOWED_FORMANT_MODES:
-            raise ValueError(
-                "formant_mode must be one of: "
-                + ", ".join(sorted(ALLOWED_FORMANT_MODES))
-            )
-        config.formant_mode = formant_mode  # type: ignore[assignment]
-
-    adaptive_pitch_value = _parse_optional_bool(adaptive_pitch)
-    if adaptive_pitch_value is not None:
-        config.adaptive_pitch = adaptive_pitch_value
-
-    optimize_value = _parse_optional_bool(optimize_formant_ceiling)
-    if optimize_value is not None:
-        config.optimize_formant_ceiling = optimize_value
-
-    if sibilant_method is not None:
-        if sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
-            raise ValueError(
-                "sibilant_method must be one of: "
-                + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS)
-            )
-        config.sibilant_method = sibilant_method
-
-    if speaker_reference is not None:
-        trimmed = speaker_reference.strip()
-        if trimmed:
-            # Run the same sanitisation the CLI hits via __post_init__.
-            # Mutating the field after construction skips the dataclass
-            # hook, so a bad name would otherwise bypass validation and
-            # only surface later as enrollment_malformed — a misleading
-            # reason code for what is really a name-validation error.
-            try:
-                sanitize_name(trimmed)
-            except ValueError as exc:
-                raise ValueError(
-                    f"speaker_reference invalid: {exc}"
-                ) from exc
-            config.speaker_reference_name = trimmed
-
-    if speaker_similarity_method is not None:
-        if speaker_similarity_method not in VALID_SPEAKER_SIMILARITY_METHODS:
-            raise ValueError(
-                "speaker_similarity_method must be one of: "
-                + ", ".join(VALID_SPEAKER_SIMILARITY_METHODS)
-            )
-        config.speaker_similarity_method = speaker_similarity_method
-    elif config.speaker_reference_name is not None:
-        # Matches the CLI default: supplying a reference implies cosine
-        # unless the client explicitly overrode the method.
-        config.speaker_similarity_method = "cosine"
-
-    return config
+    try:
+        return AnalysisSettings(
+            pitch_floor=pitch_floor,
+            pitch_ceiling=pitch_ceiling,
+            formant_mode=formant_mode,
+            adaptive_pitch=adaptive_pitch,
+            optimize_formant_ceiling=optimize_formant_ceiling,
+            whisper_model=model,
+            goal_profile=goal_profile,
+            sibilant_method=sibilant_method,
+            speaker_similarity_method=speaker_similarity_method,
+            speaker_reference=speaker_reference,
+        )
+    except ValidationError as exc:
+        raise ValueError(_format_validation_error(exc)) from exc
 
 
 def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
@@ -379,37 +327,6 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
 
 
 atexit.register(shutdown_resources)
-
-
-def _resolve_whisper_model(raw: str | None) -> str:
-    """Validate a request-supplied model name, falling back to user config.
-
-    A blank/missing field defers to the persisted user preference. An
-    explicitly supplied value must be one of ``SUPPORTED_MODELS`` so we can
-    fail fast with a 422 instead of silently swapping in something else.
-    """
-    if raw is None or raw.strip() == "":
-        return load_config().whisper_model
-    value = raw.strip()
-    if value not in SUPPORTED_MODELS:
-        raise ValueError(
-            f"Unsupported whisper model {value!r}. "
-            f"Choose from: {', '.join(SUPPORTED_MODELS)}"
-        )
-    return value
-
-
-def _resolve_goal_profile(raw: str | None) -> str:
-    """Validate a request-supplied goal profile, falling back to user config.
-
-    Mirrors ``_resolve_whisper_model``: a blank/missing field defers to the
-    persisted user preference so the dashboard honors a CLI-set default
-    when the form omits the value. An explicit value must be a known
-    built-in profile.
-    """
-    if raw is None or raw.strip() == "":
-        return load_config().goal_profile
-    return validate_profile_key(raw.strip())
 
 
 def _persist_web_session(
@@ -727,18 +644,25 @@ async def upload_audio(
         return JSONResponse({"error": "No file provided"}, status_code=400)
 
     try:
-        config = _build_analysis_config_from_form(
+        settings = _settings_from_form(
             pitch_floor=pitch_floor,
             pitch_ceiling=pitch_ceiling,
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
+            model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
-        whisper_model = _resolve_whisper_model(model)
+        user_config = load_config()
+        config = settings.to_analysis_config(
+            default_goal_profile=user_config.goal_profile,
+        )
+        whisper_model = settings.resolved_whisper_model(
+            default=user_config.whisper_model,
+        )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=422)
 
@@ -1010,18 +934,25 @@ async def rerun_session(
     _expire_jobs()
 
     try:
-        config = _build_analysis_config_from_form(
+        settings = _settings_from_form(
             pitch_floor=pitch_floor,
             pitch_ceiling=pitch_ceiling,
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
+            model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
-        whisper_model = _resolve_whisper_model(model)
+        user_config = load_config()
+        config = settings.to_analysis_config(
+            default_goal_profile=user_config.goal_profile,
+        )
+        whisper_model = settings.resolved_whisper_model(
+            default=user_config.whisper_model,
+        )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=422)
 

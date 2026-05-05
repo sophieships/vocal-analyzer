@@ -2031,53 +2031,30 @@ def test_upload_rejects_unknown_goal_profile(client):
     assert "bogus" in resp.json()["error"]
 
 
-def test_build_analysis_config_from_form_passes_goal_profile():
-    """Helper directly builds an AnalysisConfig honoring the form value."""
-    config = api._build_analysis_config_from_form(
-        pitch_floor=None,
-        pitch_ceiling=None,
-        formant_mode=None,
-        adaptive_pitch=None,
-        optimize_formant_ceiling=None,
-        goal_profile="androgynous_reference",
-    )
+def test_settings_passes_goal_profile_to_analysis_config():
+    """AnalysisSettings honours an explicit goal_profile value."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+
+    settings = AnalysisSettings(goal_profile="androgynous_reference")
+    config = settings.to_analysis_config(default_goal_profile="feminine_reference")
     assert config.goal_profile == "androgynous_reference"
 
 
-def test_build_analysis_config_from_form_uses_persisted_profile_when_omitted():
-    """When the form omits goal_profile, the helper must fall back to UserConfig."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_falls_back_to_persisted_profile_when_omitted():
+    """When the form omits goal_profile, the persisted default applies."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="masculine_reference"),
-    ):
-        config = api._build_analysis_config_from_form(
-            pitch_floor=None,
-            pitch_ceiling=None,
-            formant_mode=None,
-            adaptive_pitch=None,
-            optimize_formant_ceiling=None,
-        )
+    settings = AnalysisSettings()
+    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
     assert config.goal_profile == "masculine_reference"
 
 
-def test_build_analysis_config_from_form_form_value_overrides_persisted_profile():
-    """An explicit form value must beat the persisted UserConfig default."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_explicit_profile_overrides_persisted_default():
+    """An explicit form value beats the persisted default."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="masculine_reference"),
-    ):
-        config = api._build_analysis_config_from_form(
-            pitch_floor=None,
-            pitch_ceiling=None,
-            formant_mode=None,
-            adaptive_pitch=None,
-            optimize_formant_ceiling=None,
-            goal_profile="androgynous_reference",
-        )
+    settings = AnalysisSettings(goal_profile="androgynous_reference")
+    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
     assert config.goal_profile == "androgynous_reference"
 
 
@@ -2313,16 +2290,13 @@ def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
     assert "speaker_similarity_method" in resp.json()["error"]
 
 
-def test_resolve_goal_profile_treats_blank_as_omitted():
-    """Mirrors _resolve_whisper_model: empty string falls back to user config."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_blank_goal_profile_treated_as_omitted():
+    """Whitespace-only goal_profile falls back to the persisted default."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="androgynous_reference"),
-    ):
-        resolved = api._resolve_goal_profile("   ")
-    assert resolved == "androgynous_reference"
+    settings = AnalysisSettings(goal_profile="   ")
+    config = settings.to_analysis_config(default_goal_profile="androgynous_reference")
+    assert config.goal_profile == "androgynous_reference"
 
 
 # ── LTAS payload tests ────────────────────────────────────────────────
