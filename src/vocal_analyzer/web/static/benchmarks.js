@@ -86,7 +86,11 @@ var BenchmarkDashboard = (function () {
     return fetch(url).then(function (resp) {
       if (!resp.ok) {
         return resp.json().catch(function () { return {}; }).then(function (body) {
-          throw new Error(body.error || 'Request failed (' + resp.status + ')');
+          // v1 API returns {code,message,error,details}; pre-v1 returns
+          // {error}. Prefer the new field, fall back to legacy.
+          throw new Error(
+            body.message || body.error || 'Request failed (' + resp.status + ')'
+          );
         });
       }
       return resp.json();
