@@ -17,6 +17,13 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SESSIONS_ROOT = Path(user_data_dir("vocal-analyzer")) / "sessions"
 
+# Stored-blob schema version. Bumped when the on-disk shape changes in a way
+# that requires migration. The current value is the contract for new writes;
+# `read_web_result` injects this value when reading legacy blobs that predate
+# the field, so the rest of the app sees a uniform shape.
+SCHEMA_VERSION = "1"
+_LEGACY_VERSION_LOGGED: set[str] = set()
+
 
 def sessions_root(root: Path | None = None) -> Path:
     return root or DEFAULT_SESSIONS_ROOT
@@ -44,6 +51,8 @@ def write_web_session(
     dest_dir = session_dir(session_id, root=root)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
+    blob_to_write = {"schema_version": SCHEMA_VERSION, **web_result}
+
     try:
         ext = Path(original_filename).suffix or ".wav"
         audio_dest = dest_dir / f"audio{ext}"
@@ -51,7 +60,7 @@ def write_web_session(
 
         blob_path = dest_dir / "web_result.json"
         tmp = blob_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(web_result))
+        tmp.write_text(json.dumps(blob_to_write))
         os.replace(tmp, blob_path)
     except Exception:
         shutil.rmtree(dest_dir, ignore_errors=True)
@@ -67,10 +76,21 @@ def read_web_result(
     if not blob.exists():
         return None
     try:
-        return json.loads(blob.read_text())
+        data = json.loads(blob.read_text())
     except (json.JSONDecodeError, OSError):
         logger.exception("Corrupt or unreadable web_result.json for session %s.", session_id)
         return None
+    if isinstance(data, dict) and "schema_version" not in data:
+        if session_id not in _LEGACY_VERSION_LOGGED:
+            logger.info(
+                "Migrating in-memory: web_result.json for session %s lacks "
+                "schema_version; treating as %s.",
+                session_id,
+                SCHEMA_VERSION,
+            )
+            _LEGACY_VERSION_LOGGED.add(session_id)
+        data["schema_version"] = SCHEMA_VERSION
+    return data
 
 
 def audio_path_for(session_id: str, *, root: Path | None = None) -> Path | None:

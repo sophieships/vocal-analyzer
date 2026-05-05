@@ -185,6 +185,38 @@ def test_atomic_write_leaves_no_tmp_file(tmp_path: Path):
     assert storage.path.exists()
 
 
+def test_save_writes_schema_version(tmp_path: Path):
+    import json
+
+    from vocal_analyzer.models.session import SCHEMA_VERSION
+
+    storage = JsonStorage(path=tmp_path / "history.json")
+    storage.save_session(_make_session("versioned"))
+
+    raw = json.loads(storage.path.read_text())
+    assert len(raw) == 1
+    assert raw[0]["schema_version"] == SCHEMA_VERSION
+
+
+def test_load_tolerates_legacy_row_without_schema_version(tmp_path: Path):
+    """Existing history.json rows predate schema_version; reads must work."""
+    import json
+
+    storage = JsonStorage(path=tmp_path / "history.json")
+    session = _make_session("legacy")
+    storage.save_session(session)
+
+    # Strip the field as if the file came from an earlier version.
+    raw = json.loads(storage.path.read_text())
+    for row in raw:
+        row.pop("schema_version", None)
+    storage.path.write_text(json.dumps(raw))
+
+    sessions = storage.list_sessions()
+    assert len(sessions) == 1
+    assert sessions[0].label == "legacy"
+
+
 def test_atomic_write_preserves_data_on_replace_failure(
     tmp_path: Path, monkeypatch,
 ):

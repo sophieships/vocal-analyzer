@@ -204,3 +204,34 @@ def test_read_web_result_handles_corrupt_json(tmp_path: Path):
 
     result = read_web_result("corrupt-sess", root=root)
     assert result is None
+
+
+def test_write_includes_schema_version(tmp_path: Path):
+    from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION
+
+    root = tmp_path / "sessions"
+    audio = _dummy_audio(tmp_path)
+    write_web_session("v-test", audio, "x.wav", _dummy_blob(), root=root)
+
+    blob = read_web_result("v-test", root=root)
+    assert blob is not None
+    assert blob["schema_version"] == SCHEMA_VERSION
+
+
+def test_read_tolerates_legacy_blob_without_version(tmp_path: Path):
+    """Pre-existing blobs predate schema_version; reads must inject it."""
+    import json
+
+    from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION
+
+    root = tmp_path / "sessions"
+    d = root / "legacy"
+    d.mkdir(parents=True)
+    legacy_blob = {"analysis": {"pitch": {}}, "metrics": []}
+    (d / "web_result.json").write_text(json.dumps(legacy_blob))
+
+    blob = read_web_result("legacy", root=root)
+    assert blob is not None
+    assert blob["schema_version"] == SCHEMA_VERSION
+    # Original keys preserved
+    assert blob["analysis"]["pitch"] == {}
