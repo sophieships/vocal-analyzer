@@ -957,15 +957,26 @@ def test_sessions_endpoint_excludes_cli_only_sessions(client):
 
 
 def test_sessions_endpoint_handles_corrupt_history(client):
-    """Corrupt session history should return a safe JSON error."""
+    """Corrupt session history should return a safe JSON error.
+
+    Uses JSONDecodeError as the realistic failure mode for a malformed
+    history.json. KeyError/TypeError used to be caught here too, but
+    they more often signal refactor bugs in the storage layer than real
+    data corruption — letting them propagate makes refactor breakage
+    visible instead of disguising it as "history file is bad".
+    """
+    import json as _json
+
     with patch(
         "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-        side_effect=KeyError("bad session payload"),
+        side_effect=_json.JSONDecodeError("bad", "doc", 0),
     ):
         resp = client.get("/api/sessions")
 
     assert resp.status_code == 500
-    assert "Failed to load saved sessions" in resp.json()["error"]
+    body = resp.json()
+    assert body["code"] == "session_read_failed"
+    assert "Failed to load saved sessions" in body["message"]
 
 
 def test_static_index(client):
@@ -1921,6 +1932,36 @@ def test_delete_session_not_found(client):
     assert resp.status_code == 404
 
 
+def test_delete_session_removes_history_row_even_when_rmtree_fails(
+    client, monkeypatch,
+):
+    """If filesystem cleanup fails, the history row must still go away.
+
+    Otherwise the user is stuck with a 'ghost' session that shows up in
+    the list and can't be loaded — the worst possible UX. The trade is
+    a possibly-orphaned directory that retention will eventually evict.
+    """
+    _upload_with_analysis(client)
+    sessions = client.get("/api/sessions").json()
+    assert len(sessions) == 1
+    session_id = sessions[0]["id"]
+
+    import vocal_analyzer.storage.web_sessions as _ws
+
+    def failing_rmtree(*args, **kwargs):
+        raise OSError("simulated permission denied")
+
+    monkeypatch.setattr(_ws, "delete_web_session_dir", failing_rmtree)
+
+    resp = client.delete(f"/api/sessions/{session_id}")
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == "session_delete_failed"
+
+    # History row must be gone despite the rmtree failure.
+    assert client.get("/api/sessions").json() == []
+
+
 def test_persist_failure_does_not_break_analysis(client, tmp_path, monkeypatch):
     """A disk-full or permission error during persist must not fail the analysis."""
     import vocal_analyzer.storage.web_sessions as _ws
@@ -2031,53 +2072,30 @@ def test_upload_rejects_unknown_goal_profile(client):
     assert "bogus" in resp.json()["error"]
 
 
-def test_build_analysis_config_from_form_passes_goal_profile():
-    """Helper directly builds an AnalysisConfig honoring the form value."""
-    config = api._build_analysis_config_from_form(
-        pitch_floor=None,
-        pitch_ceiling=None,
-        formant_mode=None,
-        adaptive_pitch=None,
-        optimize_formant_ceiling=None,
-        goal_profile="androgynous_reference",
-    )
+def test_settings_passes_goal_profile_to_analysis_config():
+    """AnalysisSettings honours an explicit goal_profile value."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+
+    settings = AnalysisSettings(goal_profile="androgynous_reference")
+    config = settings.to_analysis_config(default_goal_profile="feminine_reference")
     assert config.goal_profile == "androgynous_reference"
 
 
-def test_build_analysis_config_from_form_uses_persisted_profile_when_omitted():
-    """When the form omits goal_profile, the helper must fall back to UserConfig."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_falls_back_to_persisted_profile_when_omitted():
+    """When the form omits goal_profile, the persisted default applies."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="masculine_reference"),
-    ):
-        config = api._build_analysis_config_from_form(
-            pitch_floor=None,
-            pitch_ceiling=None,
-            formant_mode=None,
-            adaptive_pitch=None,
-            optimize_formant_ceiling=None,
-        )
+    settings = AnalysisSettings()
+    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
     assert config.goal_profile == "masculine_reference"
 
 
-def test_build_analysis_config_from_form_form_value_overrides_persisted_profile():
-    """An explicit form value must beat the persisted UserConfig default."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_explicit_profile_overrides_persisted_default():
+    """An explicit form value beats the persisted default."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="masculine_reference"),
-    ):
-        config = api._build_analysis_config_from_form(
-            pitch_floor=None,
-            pitch_ceiling=None,
-            formant_mode=None,
-            adaptive_pitch=None,
-            optimize_formant_ceiling=None,
-            goal_profile="androgynous_reference",
-        )
+    settings = AnalysisSettings(goal_profile="androgynous_reference")
+    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
     assert config.goal_profile == "androgynous_reference"
 
 
@@ -2313,16 +2331,13 @@ def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
     assert "speaker_similarity_method" in resp.json()["error"]
 
 
-def test_resolve_goal_profile_treats_blank_as_omitted():
-    """Mirrors _resolve_whisper_model: empty string falls back to user config."""
-    from vocal_analyzer.cli.config import UserConfig
+def test_settings_blank_goal_profile_treated_as_omitted():
+    """Whitespace-only goal_profile falls back to the persisted default."""
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="androgynous_reference"),
-    ):
-        resolved = api._resolve_goal_profile("   ")
-    assert resolved == "androgynous_reference"
+    settings = AnalysisSettings(goal_profile="   ")
+    config = settings.to_analysis_config(default_goal_profile="androgynous_reference")
+    assert config.goal_profile == "androgynous_reference"
 
 
 # ── LTAS payload tests ────────────────────────────────────────────────

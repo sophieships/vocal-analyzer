@@ -6,6 +6,17 @@
 (function() {
   'use strict';
 
+  // ── API error envelope ──────────────────────────────
+  // Read `message` first; fall back to `error` so a dashboard
+  // talking to an older server still produces a sensible string.
+  // `data.detail` is FastAPI's default validation shape — kept as a
+  // last-resort fallback in case any 422 path is ever served outside
+  // the structured-envelope handler.
+  function readApiError(data, fallback) {
+    if (!data) return fallback;
+    return data.message || data.error || data.detail || fallback;
+  }
+
   // DOM elements
   const uploadBtn = document.getElementById('upload-btn');
   const emptyUploadBtn = document.getElementById('empty-upload-btn');
@@ -241,7 +252,7 @@
       setStatus('Loading session...');
       const resp = await fetch('/api/sessions/' + sessionId);
       data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Failed to load session.');
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load session.'));
     } catch (err) {
       setStatus('Failed to load session: ' + err.message, true);
       return;
@@ -276,8 +287,8 @@
         body: formData,
       });
       const data = await resp.json();
-      if (!resp.ok || data.error) {
-        setStatus(data.error || 'Re-run failed.', true);
+      if (!resp.ok) {
+        setStatus(readApiError(data, 'Re-run failed.'), true);
         showLoading(false);
         return;
       }
@@ -363,8 +374,8 @@
     try {
       const resp = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await resp.json();
-      if (!resp.ok || data.error || data.detail) {
-        setStatus(data.error || data.detail || 'Upload failed.', true);
+      if (!resp.ok) {
+        setStatus(readApiError(data, 'Upload failed.'), true);
         showLoading(false);
         return;
       }
@@ -399,7 +410,7 @@
       const resp = await fetch(`/api/status/${jobId}`);
       const data = await resp.json();
       if (!resp.ok) {
-        stopPolling(data.error || 'Failed to check analysis status.', true);
+        stopPolling(readApiError(data, 'Failed to check analysis status.'), true);
         return;
       }
       pollState.consecutiveErrors = 0;
@@ -409,6 +420,9 @@
         stopPolling(data.filename + ' — done', false);
         await loadResults(jobId);
       } else if (data.status === 'error') {
+        // The `error` key on /api/status/{id} is the worker's terminal
+        // error string, which lives under the same key as the envelope
+        // alias by historical accident. Do not collapse them.
         stopPolling(data.error || 'Analysis failed', true);
       } else {
         setStatus(data.progress || data.status);
@@ -502,7 +516,7 @@
     try {
       const resp = await fetch(`/api/result/${jobId}`);
       result = await resp.json();
-      if (!resp.ok) throw new Error(result.error || 'Failed to fetch analysis results.');
+      if (!resp.ok) throw new Error(readApiError(result, 'Failed to fetch analysis results.'));
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to fetch analysis results: ' + err.message, true);

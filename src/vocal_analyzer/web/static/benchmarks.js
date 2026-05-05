@@ -86,7 +86,12 @@ var BenchmarkDashboard = (function () {
     return fetch(url).then(function (resp) {
       if (!resp.ok) {
         return resp.json().catch(function () { return {}; }).then(function (body) {
-          throw new Error(body.error || 'Request failed (' + resp.status + ')');
+          // Prefer ``message`` from the structured envelope; fall back
+          // to ``error`` so an older server still produces a sensible
+          // string.
+          throw new Error(
+            body.message || body.error || 'Request failed (' + resp.status + ')'
+          );
         });
       }
       return resp.json();

@@ -221,6 +221,65 @@ Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-fri
 
 ---
 
+## 7a. API contract guarantees
+
+The web routes under `web/api.py` and `web/benchmark_api.py` honour
+three cross-cutting contracts that apply to all `/api/*` paths.
+
+**Stored-blob schema versioning.** Every `web_result.json` (under
+`sessions/<id>/`) and every row in `history.json` carries a
+top-level `schema_version` field. The current value is `"1"`.
+Reads tolerate legacy blobs missing the field — they are treated as
+`"1"` in memory; future writes of the same record stamp the field
+explicitly. A blob carrying a *different* explicit value raises
+`UnsupportedSchemaVersionError`, which the route handlers map to a
+`CODE_SCHEMA_UNSUPPORTED` 500 with `details.found` and
+`details.expected`. The constants live in
+`storage/web_sessions.py:SCHEMA_VERSION` and
+`models/session.py:SCHEMA_VERSION`.
+
+**Structured error envelope.** Every 4xx/5xx response goes through
+`web/errors.py:api_error_response` and follows this shape:
+
+```json
+{
+  "code":    "validation_failed",
+  "message": "pitch_floor: Input should be greater than or equal to 40",
+  "error":   "pitch_floor: Input should be greater than or equal to 40",
+  "details": { "errors": [ ... ] }
+}
+```
+
+`code` is a stable machine-readable slug from the `CODE_*`
+constants in `web/errors.py`; an AST-based test
+(`tests/test_web/test_error_codes.py`) enforces that every
+`ApiError(code=...)` call site uses one of those names. `message`
+is the human-readable text. `error` duplicates `message` for
+clients that read `data.error`. `details` is optional and carries
+error-code-specific context (e.g. the offending `metric` for
+`unknown_metric`).
+
+FastAPI-driven validation failures (e.g. from `Query(ge=, le=)`)
+go through the same envelope via the
+`RequestValidationError` handler registered in
+`web/app.py:create_app`. There is no path that produces the bare
+`{"detail": [...]}` shape. Both 422 paths share
+`web/errors.py:format_pydantic_message` for prefix stripping and
+field-name aliasing, and `scrub_pydantic_errors` to strip the
+non-JSON-serializable `ctx.error` (a raw `ValueError`) from
+custom-validator failures.
+
+**Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings`
+is the single contract for sidebar form fields. Both
+`POST /api/upload` and `POST /api/sessions/{id}/rerun` consume it.
+Field-level rules (range checks, enum validation, slug
+sanitisation, the "blank string means use default" semantic)
+live there — not in the route handlers. The model is
+`frozen=True` so post-construction mutation cannot bypass the
+validators.
+
+---
+
 ## 8. CLI capability flows (semi-stable)
 
 This section is more stable than a file-level flowchart, but still
