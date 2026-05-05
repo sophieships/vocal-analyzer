@@ -46,9 +46,15 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.session import Session
+from vocal_analyzer.models.session import (
+    UnsupportedSchemaVersionError as SessionSchemaError,
+)
 from vocal_analyzer.storage import web_sessions
 from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.json_storage import JsonStorage
+from vocal_analyzer.storage.web_sessions import (
+    UnsupportedSchemaVersionError as WebSessionSchemaError,
+)
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
@@ -66,6 +72,7 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_NOT_COMPLETE,
     CODE_JOB_NOT_FOUND,
     CODE_NO_FILE_PROVIDED,
+    CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_NOT_FOUND,
     CODE_SESSION_READ_FAILED,
@@ -909,12 +916,22 @@ async def list_sessions() -> JSONResponse:
         storage = JsonStorage()
         sessions = storage.list_sessions()
         web_ids = web_sessions.list_web_session_ids()
-    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+    except SessionSchemaError as exc:
+        logger.exception("history.json carries an unsupported schema_version.")
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="Saved sessions use a newer storage format than this build supports.",
+                status=500,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (json.JSONDecodeError, OSError):
         logger.exception("Failed to load saved sessions.")
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_READ_FAILED,
-                message=f"Failed to load saved sessions: {exc}",
+                message="Failed to load saved sessions.",
                 status=500,
             ),
         )
@@ -936,12 +953,22 @@ async def get_session(session_id: str) -> JSONResponse:
     try:
         storage = JsonStorage()
         session = storage.get_session(session_id)
-    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+    except SessionSchemaError as exc:
+        logger.exception("history.json carries an unsupported schema_version.")
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This session uses a newer storage format than this build supports.",
+                status=500,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (json.JSONDecodeError, OSError):
         logger.exception("Failed to read session %s.", session_id)
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_READ_FAILED,
-                message=f"Failed to read session data: {exc}",
+                message="Failed to read session data.",
                 status=500,
             ),
         )
@@ -954,7 +981,18 @@ async def get_session(session_id: str) -> JSONResponse:
             ),
         )
 
-    blob = web_sessions.read_web_result(session.id)
+    try:
+        blob = web_sessions.read_web_result(session.id)
+    except WebSessionSchemaError as exc:
+        logger.exception("web_result.json carries an unsupported schema_version.")
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This session uses a newer storage format than this build supports.",
+                status=500,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
     if blob is None:
         return api_error_response(
             ApiError(
@@ -981,12 +1019,22 @@ async def get_session_audio(session_id: str):
     try:
         storage = JsonStorage()
         session = storage.get_session(session_id)
-    except (json.JSONDecodeError, KeyError, OSError, TypeError) as exc:
+    except SessionSchemaError as exc:
+        logger.exception("history.json carries an unsupported schema_version.")
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This session uses a newer storage format than this build supports.",
+                status=500,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (json.JSONDecodeError, OSError):
         logger.exception("Failed to read session %s.", session_id)
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_READ_FAILED,
-                message=f"Failed to read session data: {exc}",
+                message="Failed to read session data.",
                 status=500,
             ),
         )
@@ -1105,7 +1153,14 @@ async def rerun_session(
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str):
-    """Remove a saved session and its persisted audio/result files."""
+    """Remove a saved session and its persisted audio/result files.
+
+    The history-row delete runs first so the user-visible "session
+    exists" signal disappears even if filesystem cleanup fails. A
+    leftover ``sessions/<id>/`` directory becomes a known orphan
+    (eventually pruned by retention) instead of a ghost session that
+    keeps showing up in the list and refuses to load.
+    """
     storage = JsonStorage()
     session = storage.get_session(session_id)
     if session is None:
@@ -1117,16 +1172,25 @@ async def delete_session(session_id: str):
             ),
         )
 
+    storage.delete_session(session.id)
     try:
         web_sessions.delete_web_session_dir(session.id)
     except OSError:
-        logger.exception("Failed to remove session directory for %s.", session.id)
+        # The history row is already gone, so the user sees the session
+        # disappear from the list. Log loudly so the orphan directory
+        # is observable; surface the failure to the client so it can
+        # show "session deleted, but disk cleanup failed" if it wants.
+        logger.exception(
+            "Removed history row for %s but failed to remove session "
+            "directory; will be reaped by retention.",
+            session.id,
+        )
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
-                message="Failed to delete session files.",
+                message="Session record removed but on-disk artifacts "
+                "could not be cleaned; they will be evicted by retention.",
                 status=500,
             ),
         )
-    storage.delete_session(session.id)
     return Response(status_code=204)

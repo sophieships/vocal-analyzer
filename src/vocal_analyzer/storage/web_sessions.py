@@ -17,12 +17,24 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SESSIONS_ROOT = Path(user_data_dir("vocal-analyzer")) / "sessions"
 
-# Stored-blob schema version. Bumped when the on-disk shape changes in a way
-# that requires migration. The current value is the contract for new writes;
-# `read_web_result` injects this value when reading legacy blobs that predate
-# the field, so the rest of the app sees a uniform shape.
+# Stored-blob schema version. Bumped when the on-disk shape changes in a
+# way that requires migration. New writes carry this value; reads inject
+# it when encountering legacy blobs that predate the field. A blob with
+# a *different* explicit value is treated as unsupported (see
+# UnsupportedSchemaVersionError).
 SCHEMA_VERSION = "1"
-_LEGACY_VERSION_LOGGED: set[str] = set()
+_legacy_version_logged = False  # log once per process, not per session id
+
+
+class UnsupportedSchemaVersionError(Exception):
+    """A persisted blob carries a schema_version this code does not understand."""
+
+    def __init__(self, found: str, expected: str) -> None:
+        super().__init__(
+            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+        )
+        self.found = found
+        self.expected = expected
 
 
 def sessions_root(root: Path | None = None) -> Path:
@@ -51,7 +63,9 @@ def write_web_session(
     dest_dir = session_dir(session_id, root=root)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
-    blob_to_write = {"schema_version": SCHEMA_VERSION, **web_result}
+    # Explicit second-position spread so this module — not the caller —
+    # owns the schema_version stamp. A caller-supplied value is dropped.
+    blob_to_write = {**web_result, "schema_version": SCHEMA_VERSION}
 
     try:
         ext = Path(original_filename).suffix or ".wav"
@@ -80,16 +94,27 @@ def read_web_result(
     except (json.JSONDecodeError, OSError):
         logger.exception("Corrupt or unreadable web_result.json for session %s.", session_id)
         return None
-    if isinstance(data, dict) and "schema_version" not in data:
-        if session_id not in _LEGACY_VERSION_LOGGED:
+    if not isinstance(data, dict):
+        logger.error(
+            "web_result.json for session %s is not a dict; treating as missing.",
+            session_id,
+        )
+        return None
+    found = data.get("schema_version")
+    if found is None:
+        global _legacy_version_logged
+        if not _legacy_version_logged:
             logger.info(
-                "Migrating in-memory: web_result.json for session %s lacks "
-                "schema_version; treating as %s.",
-                session_id,
+                "Encountered legacy web_result.json without schema_version "
+                "(first such read this process); treating as %s.",
                 SCHEMA_VERSION,
             )
-            _LEGACY_VERSION_LOGGED.add(session_id)
+            _legacy_version_logged = True
         data["schema_version"] = SCHEMA_VERSION
+    elif found != SCHEMA_VERSION:
+        # A future-version blob loaded by an older client is the scenario
+        # schema_version exists to detect. Refuse to silently coerce.
+        raise UnsupportedSchemaVersionError(found=found, expected=SCHEMA_VERSION)
     return data
 
 

@@ -72,9 +72,9 @@ CODE_RUN_NOT_FOUND = "run_not_found"
 CODE_UNKNOWN_METRIC = "unknown_metric"
 
 # 5xx
-CODE_INTERNAL_ERROR = "internal_error"
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
 CODE_SESSION_READ_FAILED = "session_read_failed"
 CODE_SESSION_DELETE_FAILED = "session_delete_failed"
+CODE_SCHEMA_UNSUPPORTED = "schema_unsupported"
 CODE_BENCHMARK_HISTORY_UNREADABLE = "benchmark_history_unreadable"
 CODE_BENCHMARK_RUN_CORRUPT = "benchmark_run_corrupt"

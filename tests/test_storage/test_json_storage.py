@@ -217,6 +217,28 @@ def test_load_tolerates_legacy_row_without_schema_version(tmp_path: Path):
     assert sessions[0].label == "legacy"
 
 
+def test_load_rejects_unsupported_schema_version(tmp_path: Path):
+    """A history.json row with a future schema_version must raise."""
+    import json
+
+    import pytest
+
+    from vocal_analyzer.models.session import UnsupportedSchemaVersionError
+
+    storage = JsonStorage(path=tmp_path / "history.json")
+    session = _make_session("future")
+    storage.save_session(session)
+
+    raw = json.loads(storage.path.read_text())
+    for row in raw:
+        row["schema_version"] = "99"
+    storage.path.write_text(json.dumps(raw))
+
+    with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
+        storage.list_sessions()
+    assert exc_info.value.found == "99"
+
+
 def test_atomic_write_preserves_data_on_replace_failure(
     tmp_path: Path, monkeypatch,
 ):

@@ -13,9 +13,21 @@ logger = logging.getLogger(__name__)
 
 # Bumped when the on-disk shape of history.json rows changes in a way that
 # requires migration. New writes carry this value; legacy rows without the
-# field are read as if they carried the same value.
+# field are read as if they carried it. A row with a *different* explicit
+# value is rejected via UnsupportedSchemaVersionError.
 SCHEMA_VERSION = "1"
-_LEGACY_VERSION_LOGGED: set[str] = set()
+_legacy_version_logged = False  # log once per process
+
+
+class UnsupportedSchemaVersionError(Exception):
+    """A history.json row carries a schema_version this code does not understand."""
+
+    def __init__(self, found: str, expected: str) -> None:
+        super().__init__(
+            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+        )
+        self.found = found
+        self.expected = expected
 
 
 @dataclass
@@ -54,16 +66,21 @@ class Session:
 
     @classmethod
     def from_dict(cls, data: dict) -> Session:
-        if "schema_version" not in data:
-            session_id = data.get("id", "<unknown>")
-            if session_id not in _LEGACY_VERSION_LOGGED:
+        found = data.get("schema_version")
+        if found is None:
+            global _legacy_version_logged
+            if not _legacy_version_logged:
                 logger.info(
-                    "Migrating in-memory: history.json row for session %s "
-                    "lacks schema_version; treating as %s.",
-                    session_id,
+                    "Encountered legacy history.json row without "
+                    "schema_version (first such read this process); "
+                    "treating as %s.",
                     SCHEMA_VERSION,
                 )
-                _LEGACY_VERSION_LOGGED.add(session_id)
+                _legacy_version_logged = True
+        elif found != SCHEMA_VERSION:
+            raise UnsupportedSchemaVersionError(
+                found=found, expected=SCHEMA_VERSION,
+            )
         return cls(
             id=data["id"],
             timestamp=data["timestamp"],

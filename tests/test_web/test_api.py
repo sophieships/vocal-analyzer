@@ -957,15 +957,26 @@ def test_sessions_endpoint_excludes_cli_only_sessions(client):
 
 
 def test_sessions_endpoint_handles_corrupt_history(client):
-    """Corrupt session history should return a safe JSON error."""
+    """Corrupt session history should return a safe JSON error.
+
+    Uses JSONDecodeError as the realistic failure mode for a malformed
+    history.json. KeyError/TypeError used to be caught here too, but
+    they more often signal refactor bugs in the storage layer than real
+    data corruption — letting them propagate makes refactor breakage
+    visible instead of disguising it as "history file is bad".
+    """
+    import json as _json
+
     with patch(
         "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-        side_effect=KeyError("bad session payload"),
+        side_effect=_json.JSONDecodeError("bad", "doc", 0),
     ):
         resp = client.get("/api/sessions")
 
     assert resp.status_code == 500
-    assert "Failed to load saved sessions" in resp.json()["error"]
+    body = resp.json()
+    assert body["code"] == "session_read_failed"
+    assert "Failed to load saved sessions" in body["message"]
 
 
 def test_static_index(client):
@@ -1919,6 +1930,36 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
 def test_delete_session_not_found(client):
     resp = client.delete("/api/sessions/nonexistent-id-12345")
     assert resp.status_code == 404
+
+
+def test_delete_session_removes_history_row_even_when_rmtree_fails(
+    client, monkeypatch,
+):
+    """If filesystem cleanup fails, the history row must still go away.
+
+    Otherwise the user is stuck with a 'ghost' session that shows up in
+    the list and can't be loaded — the worst possible UX. The trade is
+    a possibly-orphaned directory that retention will eventually evict.
+    """
+    _upload_with_analysis(client)
+    sessions = client.get("/api/sessions").json()
+    assert len(sessions) == 1
+    session_id = sessions[0]["id"]
+
+    import vocal_analyzer.storage.web_sessions as _ws
+
+    def failing_rmtree(*args, **kwargs):
+        raise OSError("simulated permission denied")
+
+    monkeypatch.setattr(_ws, "delete_web_session_dir", failing_rmtree)
+
+    resp = client.delete(f"/api/sessions/{session_id}")
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == "session_delete_failed"
+
+    # History row must be gone despite the rmtree failure.
+    assert client.get("/api/sessions").json() == []
 
 
 def test_persist_failure_does_not_break_analysis(client, tmp_path, monkeypatch):

@@ -235,3 +235,40 @@ def test_read_tolerates_legacy_blob_without_version(tmp_path: Path):
     assert blob["schema_version"] == SCHEMA_VERSION
     # Original keys preserved
     assert blob["analysis"]["pitch"] == {}
+
+
+def test_read_rejects_unsupported_schema_version(tmp_path: Path):
+    """A future schema_version must surface as an explicit error."""
+    import json
+
+    import pytest
+
+    from vocal_analyzer.storage.web_sessions import (
+        UnsupportedSchemaVersionError,
+    )
+
+    root = tmp_path / "sessions"
+    d = root / "future"
+    d.mkdir(parents=True)
+    future_blob = {"schema_version": "99", "analysis": {}}
+    (d / "web_result.json").write_text(json.dumps(future_blob))
+
+    with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
+        read_web_result("future", root=root)
+    assert exc_info.value.found == "99"
+
+
+def test_write_drops_caller_supplied_schema_version(tmp_path: Path):
+    """Storage owns the schema_version stamp; caller-supplied values lose."""
+    from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION
+
+    root = tmp_path / "sessions"
+    audio = _dummy_audio(tmp_path)
+    write_web_session(
+        "wins-test", audio, "x.wav",
+        {"schema_version": "999", "analysis": {}},  # caller tries to forge
+        root=root,
+    )
+    blob = read_web_result("wins-test", root=root)
+    assert blob is not None
+    assert blob["schema_version"] == SCHEMA_VERSION
