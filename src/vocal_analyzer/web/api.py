@@ -153,9 +153,9 @@ def _settings_from_form(
 ) -> AnalysisSettings:
     """Build an AnalysisSettings from sidebar form fields.
 
-    ValidationError is normalised to ValueError so the existing 422
-    error envelope (``{"error": "..."}``) stays unchanged. The
-    structured envelope arrives in a follow-up commit.
+    ``ValidationError`` is normalised to ``ValueError`` so the route
+    handler can convert it into a ``CODE_VALIDATION_FAILED`` envelope
+    without leaking pydantic internals into the wire format.
     """
     try:
         return AnalysisSettings(
@@ -817,10 +817,8 @@ async def get_status(job_id: str) -> JSONResponse:
     """Poll analysis job status.
 
     Note: the ``error`` field on this response is the worker's terminal
-    error string, not the structured-envelope ``error`` alias. The two
-    have lived under the same key since v0.x and are kept distinct for
-    now; Phase 1 cleans this up by moving the snapshot into a typed
-    JobSummary DTO.
+    error string, not the structured-envelope ``error`` alias. They
+    share a key by historical accident; do not collapse them.
     """
     _expire_jobs()
     job = _get_job_snapshot(job_id)

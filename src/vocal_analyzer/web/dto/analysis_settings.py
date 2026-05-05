@@ -1,10 +1,7 @@
-"""Validated DTO for analysis settings sent from the dashboard sidebar.
+"""Validated DTO for the dashboard sidebar form.
 
-Replaces the hand-rolled ``_build_analysis_config_from_form`` /
-``_parse_optional_bool`` / ``_resolve_whisper_model`` helpers in
-``web.api``. Two upload-style endpoints (``POST /api/upload`` and
-``POST /api/sessions/{id}/rerun``) consume this model so their per-field
-parsing logic stays in one place.
+Consumed by ``POST /api/upload`` and ``POST /api/sessions/{id}/rerun``
+to translate multipart form fields into an ``AnalysisConfig``.
 
 Multipart form fields arrive as strings, so the bool fields accept the
 common truthy/falsy spellings via a pre-validator. Empty strings on
@@ -201,9 +198,9 @@ class AnalysisSettings(BaseModel):
         if self.pitch_ceiling is not None:
             config.pitch_ceiling = self.pitch_ceiling
         if config.pitch_ceiling <= config.pitch_floor:
-            # Only reachable when one side came from the dataclass default
-            # and the other from the form; the model_validator above has
-            # already covered the both-set case.
+            # Catches the case where one side defaulted from the
+            # dataclass and the other came from the form, producing
+            # an inverted window the model_validator could not see.
             raise ValueError(
                 "pitch_ceiling must be greater than pitch_floor",
             )

@@ -7,11 +7,11 @@
   'use strict';
 
   // ── API error envelope ──────────────────────────────
-  // Phase 0 of the v1 API plan introduced a structured envelope:
-  //   { code, message, error /* legacy alias */, details }
-  // Read `message` first; fall back to the legacy `error` field so a
-  // mid-deploy server still produces a sensible string. The fallback
-  // is dropped in Phase 6 once the legacy field is gone server-side.
+  // Read `message` first; fall back to `error` so a dashboard
+  // talking to an older server still produces a sensible string.
+  // `data.detail` is FastAPI's default validation shape — kept as a
+  // last-resort fallback in case any 422 path is ever served outside
+  // the structured-envelope handler.
   function readApiError(data, fallback) {
     if (!data) return fallback;
     return data.message || data.error || data.detail || fallback;
@@ -287,7 +287,7 @@
         body: formData,
       });
       const data = await resp.json();
-      if (!resp.ok || data.error || data.message) {
+      if (!resp.ok) {
         setStatus(readApiError(data, 'Re-run failed.'), true);
         showLoading(false);
         return;
@@ -374,7 +374,7 @@
     try {
       const resp = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await resp.json();
-      if (!resp.ok || data.error || data.message || data.detail) {
+      if (!resp.ok) {
         setStatus(readApiError(data, 'Upload failed.'), true);
         showLoading(false);
         return;
@@ -420,9 +420,9 @@
         stopPolling(data.filename + ' — done', false);
         await loadResults(jobId);
       } else if (data.status === 'error') {
-        // status payload's `error` field is the worker's terminal error
-        // string (different from the structured envelope's `error` alias);
-        // keep direct access here so we don't accidentally read message.
+        // The `error` key on /api/status/{id} is the worker's terminal
+        // error string, which lives under the same key as the envelope
+        // alias by historical accident. Do not collapse them.
         stopPolling(data.error || 'Analysis failed', true);
       } else {
         setStatus(data.progress || data.status);

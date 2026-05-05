@@ -10,10 +10,8 @@ carries a fixed shape:
       "details": { ... }                // optional, error-code-specific
     }
 
-The ``error`` field duplicates ``message`` for backwards compatibility
-with pre-v1 dashboards that read ``data.error``. It is scheduled for
-removal in Phase 6 of the v1 API plan, after one minor release in
-which the dashboard reads ``message`` first.
+The ``error`` field duplicates ``message`` for clients that read
+``data.error``. It can be removed once no live dashboard reads it.
 """
 
 from __future__ import annotations
@@ -98,7 +96,7 @@ class ApiError:
         payload: dict[str, Any] = {
             "code": self.code,
             "message": self.message,
-            # Legacy alias — see module docstring.
+            # Duplicated for clients that read ``data.error``.
             "error": self.message,
         }
         if self.details is not None:
@@ -112,9 +110,6 @@ def api_error_response(err: ApiError) -> JSONResponse:
 
 
 # ── Stable error-code constants ───────────────────────────────────────
-# Keep this list small and meaningful. New routes should reuse an
-# existing code where the meaning matches; only add a new constant when
-# clients genuinely need to distinguish the failure mode.
 
 # 4xx
 CODE_NO_FILE_PROVIDED = "no_file_provided"

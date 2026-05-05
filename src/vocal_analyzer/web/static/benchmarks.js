@@ -86,8 +86,9 @@ var BenchmarkDashboard = (function () {
     return fetch(url).then(function (resp) {
       if (!resp.ok) {
         return resp.json().catch(function () { return {}; }).then(function (body) {
-          // v1 API returns {code,message,error,details}; pre-v1 returns
-          // {error}. Prefer the new field, fall back to legacy.
+          // Prefer ``message`` from the structured envelope; fall back
+          // to ``error`` so an older server still produces a sensible
+          // string.
           throw new Error(
             body.message || body.error || 'Request failed (' + resp.status + ')'
           );
