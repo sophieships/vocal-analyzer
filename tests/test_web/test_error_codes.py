@@ -1,0 +1,84 @@
+"""Allowlist regression for ApiError(code=...) call sites.
+
+The ``code`` field on ``ApiError`` is documented as a stable
+machine-readable slug. The type system can't enforce that today —
+``code: str`` accepts anything — so this test walks the AST of the
+web modules and asserts every ``ApiError(code=X)`` call site uses one
+of the ``CODE_*`` names exported from ``vocal_analyzer.web.errors``.
+A typo, a renamed constant, or a future inline-string call site fails
+this test.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+from vocal_analyzer.web import errors
+
+WEB_MODULES = [
+    Path("src/vocal_analyzer/web/api.py"),
+    Path("src/vocal_analyzer/web/app.py"),
+    Path("src/vocal_analyzer/web/benchmark_api.py"),
+]
+
+# Every CODE_* name exported from web.errors is a known-good slug.
+KNOWN_CODE_NAMES = {
+    name for name in dir(errors) if name.startswith("CODE_")
+}
+
+
+def _api_error_call_sites(tree: ast.AST) -> list[ast.Call]:
+    sites: list[ast.Call] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "ApiError"
+        ):
+            sites.append(node)
+    return sites
+
+
+def test_every_apierror_uses_known_code_constant() -> None:
+    assert KNOWN_CODE_NAMES, "no CODE_* exports found in web.errors"
+
+    failures: list[str] = []
+    for module_path in WEB_MODULES:
+        source = module_path.read_text()
+        tree = ast.parse(source, filename=str(module_path))
+        for call in _api_error_call_sites(tree):
+            code_arg = next(
+                (kw.value for kw in call.keywords if kw.arg == "code"),
+                None,
+            )
+            location = f"{module_path}:{call.lineno}"
+            if code_arg is None:
+                failures.append(
+                    f"{location}: ApiError(...) without explicit code= keyword",
+                )
+                continue
+            if isinstance(code_arg, ast.Name):
+                if code_arg.id not in KNOWN_CODE_NAMES:
+                    failures.append(
+                        f"{location}: ApiError(code={code_arg.id}) is not a "
+                        f"known CODE_* constant from web.errors",
+                    )
+            elif isinstance(code_arg, ast.Constant) and isinstance(
+                code_arg.value, str,
+            ):
+                failures.append(
+                    f"{location}: ApiError(code={code_arg.value!r}) uses an "
+                    f"inline string literal — must use a CODE_* constant",
+                )
+            else:
+                # Any other expression (function call, attribute access, etc.)
+                # is unexpected for now and worth flagging for review.
+                failures.append(
+                    f"{location}: ApiError(code=...) uses an unsupported "
+                    f"expression form ({type(code_arg).__name__})",
+                )
+
+    assert not failures, "ApiError code allowlist violations:\n" + "\n".join(
+        failures,
+    )

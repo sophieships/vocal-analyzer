@@ -114,6 +114,13 @@ def test_extra_fields_rejected():
         AnalysisSettings(unknown_field="x")
 
 
+def test_settings_are_frozen_after_construction():
+    """Post-construction mutation must not bypass the validators."""
+    settings = AnalysisSettings(pitch_floor=80)
+    with pytest.raises(ValidationError):
+        settings.pitch_floor = 9999  # type: ignore[misc]
+
+
 def test_full_round_trip_through_to_analysis_config():
     settings = AnalysisSettings(
         pitch_floor=80,

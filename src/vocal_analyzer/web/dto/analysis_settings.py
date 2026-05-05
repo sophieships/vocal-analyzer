@@ -72,7 +72,12 @@ class AnalysisSettings(BaseModel):
     preference; use the user-config default or the dataclass default".
     """
 
-    model_config = ConfigDict(extra="forbid")
+    # ``frozen=True`` prevents post-construction mutation: every value
+    # has been validated by Pydantic at construction, and assigning a
+    # new value via ``settings.pitch_floor = 9999`` would silently
+    # bypass the bounds check. The DTO is request-scoped and never
+    # mutated after construction in production code.
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     pitch_floor: Annotated[
         float | None,
