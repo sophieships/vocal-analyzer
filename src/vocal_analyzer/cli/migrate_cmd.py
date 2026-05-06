@@ -144,6 +144,7 @@ def migrate_storage(
         except Exception as exc:
             if backups:
                 _restore_job_db_files(backups)
+                backups = []
             errors.append(f"jobs.db: {exc}")
             store = None
         indexed_ids: set[str] = set()

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from vocal_analyzer.cli import migrate_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.migrate_cmd import WEB_SCHEMA_VERSION, migrate_storage
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
@@ -115,6 +116,32 @@ def test_rebuild_index_preserves_existing_job_blobs(tmp_path: Path) -> None:
     assert summary.errors == ()
     assert summary.jobs_indexed == 1
     assert JobStore(tmp_path).get("post-migration") is not None
+
+
+def test_rebuild_index_restores_db_when_store_init_fails(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text("[]")
+    db_path = tmp_path / "jobs.db"
+    db_path.write_bytes(b"old-db")
+
+    def _fail_store(_root):
+        raise OSError("cannot open db")
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _fail_store)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors
+    assert db_path.read_bytes() == b"old-db"
+    assert not (tmp_path / "jobs.db.bak").exists()
 
 
 def test_migrate_command_is_registered() -> None:
