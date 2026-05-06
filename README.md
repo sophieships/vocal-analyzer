@@ -8,8 +8,9 @@ A command-line voice analysis tool for tracking pitch, resonance, and voice-qual
 Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
 > **Status:** v0.1 closes out the validation-roadmap audit response and
-> ships the supporting plumbing (gold-standard suite skeleton, external
-> comparator adapter, subset-aware required CI, baseline-delta changelog).
+> ships the supporting plumbing (gold-standard suite skeleton,
+> external-comparator scaffolding with no corpus wired yet,
+> subset-aware required CI, baseline-delta changelog).
 > It does **not** yet make externally anchored claims. The current
 > boundary is in [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
 > evidence tiers are in [docs/validation.md](docs/validation.md) and known
@@ -191,6 +192,7 @@ For a **system architecture** overview, see:
 - [docs/ARCHITECTURE_QUICKSTART.md](docs/ARCHITECTURE_QUICKSTART.md) for the fast onboarding view
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram-rich reference
 - [docs/architecture-map.html](docs/architecture-map.html) for an interactive visual map
+- [docs/api/README.md](docs/api/README.md) for the committed `/api/v1` contract
 
 For contributor and agent workflows, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

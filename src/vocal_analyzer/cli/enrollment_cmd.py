@@ -29,9 +29,19 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
     compute_speaker_embedding,
 )
 from vocal_analyzer.storage.enrollments import (
+    Enrollment,
     list_enrollments,
+    load_enrollment,
     save_enrollment,
 )
+
+
+class NeuralUnavailableError(RuntimeError):
+    """Speaker enrollment needs the optional neural runtime."""
+
+
+class EnrollmentModelMissingError(FileNotFoundError):
+    """The configured speaker-embedding model file is absent."""
 
 
 def _compute_source_sha256(path: Path) -> str:
@@ -40,6 +50,44 @@ def _compute_source_sha256(path: Path) -> str:
         while chunk := fh.read(1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def enroll_from_audio(
+    audio_file: Path,
+    *,
+    name: str,
+    model_path: Path | None = None,
+) -> Enrollment:
+    """Compute and persist a speaker reference enrollment from an audio file."""
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    resolved_model_path = model_path or resolve_model_path(
+        manifest.name, manifest.version, manifest.filename,
+    )
+
+    if not neural.is_available():
+        raise NeuralUnavailableError(
+            "onnxruntime is not installed. Install the neural extra with: "
+            "uv sync --extra neural"
+        )
+    if not resolved_model_path.exists():
+        raise EnrollmentModelMissingError(
+            f"Model file not found at {resolved_model_path}. "
+            "See docs/neural/wespeaker.md for the download command."
+        )
+
+    sound = load_audio(audio_file)
+    embedding, model_name, model_version = compute_speaker_embedding(
+        sound, manifest, resolved_model_path,
+    )
+    save_enrollment(
+        name=name,
+        embedding=tuple(float(v) for v in embedding),
+        embedding_model_name=model_name,
+        embedding_model_version=model_version,
+        source_path=str(audio_file.resolve()),
+        source_sha256=_compute_source_sha256(audio_file),
+    )
+    return load_enrollment(name)
 
 
 def enroll_reference(
@@ -70,34 +118,17 @@ def enroll_reference(
     ] = None,
 ) -> None:
     """Enroll an audio recording as a named reference embedding."""
-    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
-    resolved_model_path = model_path or resolve_model_path(
-        manifest.name, manifest.version, manifest.filename,
-    )
-
-    if not neural.is_available():
-        console.print(
-            "[red]Error:[/red] onnxruntime is not installed. "
-            "Install the neural extra with: [bold]uv sync --extra neural[/bold]"
-        )
-        raise typer.Exit(1)
-    if not resolved_model_path.exists():
-        console.print(
-            f"[red]Error:[/red] Model file not found at {resolved_model_path}. "
-            "See docs/neural/wespeaker.md for the download command."
-        )
-        raise typer.Exit(1)
-
     try:
-        sound = load_audio(audio_file)
+        enrollment = enroll_from_audio(audio_file, name=name, model_path=model_path)
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
-
-    try:
-        embedding, model_name, model_version = compute_speaker_embedding(
-            sound, manifest, resolved_model_path,
-        )
+    except NeuralUnavailableError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    except EnrollmentModelMissingError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
     except neural.OnnxRuntimeNotAvailableError as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
@@ -111,22 +142,9 @@ def enroll_reference(
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
 
-    try:
-        written_path = save_enrollment(
-            name=name,
-            embedding=tuple(float(v) for v in embedding),
-            embedding_model_name=model_name,
-            embedding_model_version=model_version,
-            source_path=str(audio_file.resolve()),
-            source_sha256=_compute_source_sha256(audio_file),
-        )
-    except ValueError as exc:
-        console.print(f"[red]Error:[/red] {exc}")
-        raise typer.Exit(1) from exc
-
     console.print(
         f"[green]Enrolled[/green] reference "
-        f"[bold]{name}[/bold] -> {written_path}"
+        f"[bold]{name}[/bold] -> {enrollment.name}"
     )
     console.print(
         "This is a descriptive tracking cue against your own reference, "

@@ -104,6 +104,10 @@ def _build_result_row(
     metric_count: int,
     summary: str,
 ) -> BenchmarkResultRow:
+    metadata_payload = dict(metadata)
+    expected_warnings = metadata_payload.get("expected_warnings")
+    if isinstance(expected_warnings, frozenset):
+        metadata_payload["expected_warnings"] = sorted(expected_warnings)
     return {
         "entry_id": entry_id,
         "dataset": dataset,
@@ -112,7 +116,7 @@ def _build_result_row(
         "source_kind": source_kind,
         "analysis_path": str(path),
         "analysis_modes": result["formants"].get("available_modes", []),
-        "metadata": dict(metadata),
+        "metadata": metadata_payload,
         "result": result,
         "classifications": _classifications(result),
         "summary": summary,

@@ -194,11 +194,11 @@ def test_corpus_entry_accepts_validation_extensions() -> None:
 
     assert entry.stage == "mid"
     assert entry.expected_values == {"pitch": {"median": 120.0}}
-    assert entry.expected_warnings == ("sample_rate_low", "low_snr")
+    assert entry.expected_warnings == frozenset({"sample_rate_low", "low_snr"})
 
 
-def test_corpus_entry_default_expected_warnings_is_empty_tuple() -> None:
-    """The un-opted state: no expected_warnings declared -> empty tuple."""
+def test_corpus_entry_default_expected_warnings_is_empty_frozenset() -> None:
+    """The un-opted state: no expected_warnings declared -> empty frozenset."""
     entry = CorpusEntry(
         entry_id="entry-1",
         dataset="dataset",
@@ -210,7 +210,7 @@ def test_corpus_entry_default_expected_warnings_is_empty_tuple() -> None:
         expected_stressor="none",
     )
 
-    assert entry.expected_warnings == ()
+    assert entry.expected_warnings == frozenset()
 
 
 def test_corpus_entry_rejects_empty_expected_warning() -> None:
@@ -374,8 +374,20 @@ class TestComparisonFindingVariants:
         }
         assert finding["kind"] == "new_classification"
 
+    def test_comparator_skipped_finding(self) -> None:
+        from benchmarks.models import ComparatorSkippedFinding
+
+        finding: ComparatorSkippedFinding = {
+            "entry_id": "e1",
+            "kind": "comparator_skipped",
+            "reason": "non_ok_status",
+            "comparator": "pyin",
+            "status": "skipped",
+        }
+        assert finding["kind"] == "comparator_skipped"
+
     def test_union_covers_all_variants(self) -> None:
         from benchmarks.models import ComparisonFinding
 
         variant_types = get_args(ComparisonFinding)
-        assert len(variant_types) == 13
+        assert len(variant_types) == 14

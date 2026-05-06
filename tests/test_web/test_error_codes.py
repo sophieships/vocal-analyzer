@@ -31,22 +31,31 @@ KNOWN_CODE_NAMES = {
 
 def _api_error_call_sites(tree: ast.AST) -> list[ast.Call]:
     """Collect every ``ApiError(...)`` call site in a parsed module.
-
-    Limitation: only matches the bare-name form. ``errors.ApiError(...)``
-    (an ``ast.Attribute`` callee) is silently ignored. Every current
-    call site uses the bare-name form via ``from ... import ApiError``;
-    if a future module adopts attribute-style access, extend this
-    matcher to cover ``ast.Attribute`` whose ``attr == 'ApiError'``.
     """
     sites: list[ast.Call] = []
     for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
         if (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "ApiError"
+            (isinstance(node.func, ast.Name) and node.func.id == "ApiError")
+            or (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "ApiError"
+            )
         ):
             sites.append(node)
     return sites
+
+
+def test_api_error_call_site_matcher_handles_attribute_callees() -> None:
+    tree = ast.parse(
+        "from vocal_analyzer.web import errors\n"
+        "errors.ApiError(code='not_a_constant', message='bad', status=500)\n"
+    )
+
+    sites = _api_error_call_sites(tree)
+
+    assert len(sites) == 1
 
 
 def test_every_apierror_uses_known_code_constant() -> None:

@@ -27,10 +27,10 @@ Diagram design rule:
 
 | Aspect | Choice |
 |--------|--------|
-| **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
+| **Product shape** | Single-user CLI plus local FastAPI dashboard; no hosted network service |
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt, plus NumPy-only sibilant heuristics |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
-| **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
+| **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package; installed with the wheel for dashboard imports while generated/private benchmark payloads stay excluded |
 
 Non-goals today: multi-tenant storage, cloud sync, real-time streaming analysis, or clinical certification.
@@ -51,7 +51,7 @@ flowchart LR
     User([User / clinician / self-tracker])
     CLI[vocal-analyzer CLI]
     FS[(Audio files WAV/MP3)]
-    History[(history.json user data dir)]
+    History[(jobs.db + jobs/ user data dir)]
     PraatLib[[Praat via Parselmouth]]
 
     User --> CLI
@@ -74,7 +74,7 @@ flowchart TB
         Models[Domain models and ranges]
         Summaries[Summary interpreter]
         Display[Rich terminal + JSON/Markdown/HTML renderers]
-        Storage[JSON session storage]
+    Storage[SQLite job index + JSON sidecars]
 
         Typer --> Engine
         Typer --> Summaries
@@ -88,7 +88,7 @@ flowchart TB
     end
 
     Audio[(Audio files)]
-    Disk[(history.json)]
+    Disk[(jobs.db + jobs/<id>/)]
 
     Engine --> Audio
     Storage --> Disk
@@ -102,9 +102,9 @@ flowchart TB
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `enroll-reference`, `list-references`), Rich/JSON/Markdown/HTML output |
 | `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality (`extract_hnr`, `extract_corrected_voice_quality`), and heuristic sibilant moments (`engine.sibilants`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
-| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult`, formant substructures, `Session`; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
+| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult` and formant substructures; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
-| `vocal_analyzer.storage` | **`JsonStorage`** — list/get/save sessions in one JSON array file |
+| `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars |
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
 
@@ -130,8 +130,7 @@ flowchart BT
     voiceq[engine.harmonicity / engine.voice_quality]
     sibilants[engine.sibilants]
     interpreter[summaries.interpreter]
-    json_st[storage.json_storage]
-    session[models.session]
+    jobs[storage.jobs]
     results[models.results]
     ranges[models.ranges]
 
@@ -141,16 +140,15 @@ flowchart BT
     analyze_cmd --> analyzer
     analyze_cmd --> interpreter
     history_cmd --> display
-    history_cmd --> json_st
-    analyze_cmd --> json_st
+    history_cmd --> jobs
+    analyze_cmd --> jobs
     display --> interpreter
     display --> results
     display --> ranges
     interpreter --> results
     interpreter --> ranges
     interpreter --> vowel_seg
-    json_st --> session
-    session --> results
+    jobs --> results
     analyzer --> audio
     analyzer --> pitch
     analyzer --> formants
@@ -205,7 +203,7 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
-    Session ||--|| AnalysisResult : embeds
+    Job ||--o| AnalysisResult : result
     AnalysisResult ||--|| AudioInfo : has
     AnalysisResult ||--|| PitchResult : has
     AnalysisResult ||--|| FormantResult : has
@@ -217,7 +215,7 @@ erDiagram
     PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
 ```
 
-Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-friendly structures for `history.json`. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`), and legacy sessions may omit newer descriptive fields such as `std_dev_semitones`, `formant_dispersion_hz`, `vtl_cm`, `spectral_tilt`, and `sibilants`.
+Serialization: `AnalysisResult.to_dict()` produces JSON-friendly analysis payloads. Durable web and CLI runs are stored as `JobStore` records with a SQLite index plus JSON sidecars. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`) for older result payloads.
 
 ---
 
@@ -226,17 +224,13 @@ Serialization: `Session.to_dict()` / `AnalysisResult.to_dict()` produce JSON-fri
 The web routes under `web/api.py` and `web/benchmark_api.py` honour
 three cross-cutting contracts that apply to all `/api/*` paths.
 
-**Stored-blob schema versioning.** Every `web_result.json` (under
-`sessions/<id>/`) and every row in `history.json` carries a
-top-level `schema_version` field. The current value is `"1"`.
-Reads tolerate legacy blobs missing the field — they are treated as
-`"1"` in memory; future writes of the same record stamp the field
-explicitly. A blob carrying a *different* explicit value raises
-`UnsupportedSchemaVersionError`, which the route handlers map to a
-`CODE_SCHEMA_UNSUPPORTED` 500 with `details.found` and
-`details.expected`. The constants live in
-`storage/web_sessions.py:SCHEMA_VERSION` and
-`models/session.py:SCHEMA_VERSION`.
+**Stored-blob schema versioning.** Every durable job blob under
+`jobs/<id>/job.json` and every sidecar `result.json` carries a top-level
+`schema_version` field. The current value is `"2"`. A blob carrying any
+other value raises `UnsupportedSchemaVersionError`, which the route
+handlers map to `CODE_SCHEMA_UNSUPPORTED` with `details.found` and
+`details.expected`. Legacy `history.json` and `sessions/<id>/web_result.json`
+trees are consumed only by `vocal-analyzer migrate`.
 
 **Structured error envelope.** Every 4xx/5xx response goes through
 `web/errors.py:api_error_response` and follows this shape:
@@ -271,7 +265,7 @@ custom-validator failures.
 
 **Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings`
 is the single contract for sidebar form fields. Both
-`POST /api/upload` and `POST /api/sessions/{id}/rerun` consume it.
+`POST /api/v1/jobs` and `POST /api/v1/sessions/{id}/jobs` consume it.
 Field-level rules (range checks, enum validation, slug
 sanitisation, the "blank string means use default" semantic)
 live there — not in the route handlers. The model is
@@ -382,7 +376,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 | `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, and spectrum analysis |
 | `typer` | CLI parsing and command composition |
 | `rich` | Terminal formatting, tables, spectrum-style UI |
-| `platformdirs` | OS-appropriate `user_data_dir` for `history.json` and `user_cache_dir` for neural model files |
+| `platformdirs` | OS-appropriate `user_data_dir` for `jobs.db`/`jobs/` and `user_cache_dir` for neural model files |
 | `numpy` | Transitive / used in engine numeric paths |
 | `onnxruntime` (optional, `[neural]`) | Tier-3 neural model inference; never imported at package load; deferred to `is_available()` / `load_inference_session()` call sites |
 
@@ -394,8 +388,8 @@ Keep this section updated when the runtime stack or packaging contract changes.
 
 | Concern | Notes |
 |---------|--------|
-| **Portability** | CLI only; no server port or DB |
-| **Privacy** | All data local; history path is standard user data dir |
+| **Portability** | CLI plus optional local dashboard; SQLite is embedded and file-backed |
+| **Privacy** | All data local; job history path is standard user data dir |
 | **Testability** | `analyze_sound` avoids file I/O; engine tests use `Sound` objects |
 | **Performance** | Batch benchmarks are offline developer workflow; no SLA defined for interactive CLI |
 | **Extensibility** | New output formats hook in `cli/display.py`; new storage implements patterns in `storage/`; new metrics extend `engine/` + `models/results.py` + `ranges` + `interpreter` |
@@ -426,7 +420,7 @@ These rules are the most important architectural constraints to keep in mind whe
 | Per-vowel formants are additive, not a replacement baseline | The project can improve precision without breaking historical comparability |
 | Benchmark comparisons normalize away raw `vowel_segments` and `vowel_summaries` | Stability checks focus on aggregate metrics instead of inherently noisy segment-level detail |
 | `benchmarks/` is a sibling subsystem with a narrow wheel payload | Dashboard imports and public baseline JSON work after install; generated/private/audio payloads stay out of the wheel |
-| Product persistence is local JSON under `platformdirs` | The deployed product stays privacy-preserving and operationally simple |
+| Product persistence is local `JobStore` data under `platformdirs` | The local CLI/dashboard stays privacy-preserving and operationally simple |
 
 ## 15. Change impact matrix
 
@@ -437,7 +431,7 @@ When an architect is assessing a proposal, this table shows the usual blast radi
 | Pitch extraction logic | `engine/pitch.py`, `models/results.py`, `models/ranges.py`, `summaries/interpreter.py`, tests | `formants` depends on `VoicedFrameInfo` produced by pitch extraction |
 | Formant methodology | `engine/formants.py`, `engine/vowel_segments.py`, `models/results.py`, `cli/display.py`, benchmark tests | Whole-recording remains the continuity baseline even when `per_vowel` changes |
 | User-facing metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py`, tests | Benchmarks also derive classifications from the same range definitions |
-| Session/history behavior | `models/session.py`, `storage/json_storage.py`, `cli/history_cmd.py`, storage tests | `history` and `compare` assume local JSON-backed session retrieval |
+| Session/history behavior | `storage/jobs.py`, `cli/history_cmd.py`, web API tests | `history`, `compare`, and dashboard sessions all read completed analyze jobs |
 | CLI contract or output shape | `cli/app.py`, `cli/analyze_cmd.py`, `cli/history_cmd.py`, `cli/display.py`, CLI tests | Markdown/JSON/rich output modes share the same `AnalysisResult` payload |
 | Benchmark corpus composition | `benchmarks/manifest_public.py`, `download.py`, `normalize.py`, `controls.py`, regression docs | Public baselines and relation checks may need recalibration |
 | Benchmark pass/fail policy | `benchmarks/tolerances.py`, `benchmarks/compare.py`, baseline bundles, regression tests | Re-blessing baselines should happen in a dedicated reviewable change |
@@ -453,7 +447,7 @@ present tree. Update them when the code layout changes.
 | Core orchestration | `src/vocal_analyzer/engine/analyzer.py` | Defines the canonical analysis pipeline |
 | Data contract | `src/vocal_analyzer/models/results.py` | Central serialization and compatibility boundary |
 | Interpretation policy | `src/vocal_analyzer/summaries/interpreter.py` | Explains how raw metrics become user guidance |
-| Persistence boundary | `src/vocal_analyzer/storage/json_storage.py` | Defines all durable product-state behavior |
+| Persistence boundary | `src/vocal_analyzer/storage/jobs.py` | Defines all durable job and session behavior |
 | Regression harness | `benchmarks/run.py` and `benchmarks/compare.py` | Captures how the team evaluates change safety |
 | Corpus policy | `benchmarks/manifest_public.py` | Encodes the benchmark suite's intentional coverage |
 

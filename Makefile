@@ -85,6 +85,10 @@ bench-smoke: ## Run hosted-style public benchmark smoke and baseline compare
 docs: ## Build the user-facing docs site from Markdown
 	uv run --group docs python scripts/build_docs.py
 
+.PHONY: openapi
+openapi: ## Regenerate the committed OpenAPI schema
+	uv run python scripts/dump_openapi.py docs/api/openapi.json
+
 .PHONY: hooks
 hooks: ## Enable repo git hooks for this clone
 	git config core.hooksPath .githooks

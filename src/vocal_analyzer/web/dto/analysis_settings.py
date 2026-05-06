@@ -1,6 +1,6 @@
 """Validated DTO for the dashboard sidebar form.
 
-Consumed by ``POST /api/upload`` and ``POST /api/sessions/{id}/rerun``
+Consumed by ``POST /api/v1/jobs`` and ``POST /api/v1/sessions/{id}/jobs``
 to translate multipart form fields into an ``AnalysisConfig``.
 
 Multipart form fields arrive as strings, so the bool fields accept the
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
@@ -23,6 +23,7 @@ from vocal_analyzer.engine.analyzer import (
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
 from vocal_analyzer.storage.enrollments import sanitize_name
+from vocal_analyzer.web.dto._base import BaseDTO
 
 PITCH_FLOOR_MIN = 40.0
 PITCH_FLOOR_MAX = 600.0
@@ -62,7 +63,7 @@ def _strip_to_none(raw: object) -> object:
     return raw
 
 
-class AnalysisSettings(BaseModel):
+class AnalysisSettings(BaseDTO):
     """Sidebar form values, before they're merged with persisted defaults.
 
     Every field is optional. ``None`` means "the client did not specify a
@@ -91,7 +92,7 @@ class AnalysisSettings(BaseModel):
     sibilant_method: str | None = None
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
-    whisper_model: str | None = None
+    whisper_model: str | None = Field(default=None, validation_alias="model")
 
     @field_validator(
         "adaptive_pitch", "optimize_formant_ceiling", mode="before",

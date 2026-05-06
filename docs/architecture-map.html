@@ -953,8 +953,8 @@
         <div class="tag-row">
           <span class="tag stable">interactive visualizations</span>
           <span class="tag snapshot">current anchors labeled</span>
-          <span class="tag">single-process CLI</span>
-          <span class="tag">local JSON persistence</span>
+          <span class="tag">CLI + local dashboard</span>
+          <span class="tag">local JobStore persistence</span>
           <span class="tag">Parselmouth / Praat</span>
           <span class="tag">D3-powered diagrams</span>
         </div>
@@ -964,11 +964,11 @@
         <div class="stat-grid">
           <div class="stat">
             <span class="mini-label">Runtime</span>
-            <strong>CLI only</strong>
+            <strong>CLI + local dashboard</strong>
           </div>
           <div class="stat">
             <span class="mini-label">Persistence</span>
-            <strong>Local JSON</strong>
+            <strong>Local JobStore</strong>
           </div>
           <div class="stat">
             <span class="mini-label">Core seam</span>
@@ -1215,8 +1215,8 @@
          d:"Maps each metric through ranges.classify() \u2192 structured Insight with value, classification, explanation, suggestion."},
         {id:"di",label:"display.render_*()",sub:"cli/display.py",cx:400,cy:570,w:178,h:52,c:"gold",
          d:"Rich terminal tables with spectrum bars, JSON export, or Markdown output. All formats consume the same AnalysisResult."},
-        {id:"st",label:"JsonStorage",sub:"optional persistence",cx:660,cy:570,w:178,h:52,c:"red",
-         d:"Appends Session (id + timestamp + label + result) to local JSON under the OS user-data directory."},
+        {id:"st",label:"JobStore",sub:"durable jobs",cx:660,cy:570,w:178,h:52,c:"red",
+         d:"Persists completed analyze jobs in jobs.db plus job.json, result.json, and audio sidecars."},
       ];
 
       var edges = [
@@ -1424,7 +1424,7 @@
     (function () {
       var mode = "both";
       var treeData = [
-        {t:"Session",p:"session",f:["id: uuid","timestamp: datetime","label: str | None","file_path: str"],kids:[
+        {t:"Job",p:"job",f:["id: str","kind: analyze","status: queued|transcribing|analyzing|done|error","label: str | None","result_path: str | None"],kids:[
           {t:"AnalysisResult",p:"result",f:["timestamp: str (ISO)","spectral_tilt: dB | None (legacy alias of voice_quality.raw_h1_h2_db)"],kids:[
             {t:"AudioInfo",p:"audio_info",f:["duration_seconds: float","sample_rate: int","num_channels: int","file_path: str"]},
             {t:"PitchResult",p:"pitch",f:["mean: Hz","median: Hz","min: Hz","max: Hz","std_dev: Hz","std_dev_semitones: ST | None","range: Hz","percentage_voiced: 0.0\u20131.0"]},
@@ -1593,23 +1593,22 @@
         {id:"app",pkg:"cli"},{id:"analyze_cmd",pkg:"cli"},{id:"history_cmd",pkg:"cli"},{id:"display",pkg:"cli"},
         {id:"analyzer",pkg:"engine"},{id:"audio",pkg:"engine"},{id:"pitch",pkg:"engine"},{id:"formants",pkg:"engine"},
         {id:"vowel_seg",pkg:"engine"},{id:"harmonicity",pkg:"engine"},
-        {id:"results",pkg:"models"},{id:"ranges",pkg:"models"},{id:"session",pkg:"models"},
+        {id:"results",pkg:"models"},{id:"ranges",pkg:"models"},
         {id:"interpreter",pkg:"summaries"},
-        {id:"json_storage",pkg:"storage"},
+        {id:"jobs",pkg:"storage"},
         {id:"bm_run",pkg:"benchmarks"},{id:"bm_compare",pkg:"benchmarks"},{id:"bm_manifest",pkg:"benchmarks"},
       ];
 
       var depEdges = [
         {s:"app",t:"analyze_cmd"},{s:"app",t:"history_cmd"},
-        {s:"analyze_cmd",t:"analyzer"},{s:"analyze_cmd",t:"interpreter"},{s:"analyze_cmd",t:"display"},{s:"analyze_cmd",t:"json_storage"},
-        {s:"history_cmd",t:"json_storage"},{s:"history_cmd",t:"display"},
+        {s:"analyze_cmd",t:"analyzer"},{s:"analyze_cmd",t:"interpreter"},{s:"analyze_cmd",t:"display"},{s:"analyze_cmd",t:"jobs"},
+        {s:"history_cmd",t:"jobs"},{s:"history_cmd",t:"display"},
         {s:"display",t:"results"},{s:"display",t:"ranges"},
         {s:"analyzer",t:"audio"},{s:"analyzer",t:"pitch"},{s:"analyzer",t:"formants"},{s:"analyzer",t:"harmonicity"},{s:"analyzer",t:"ranges"},
         {s:"formants",t:"vowel_seg"},
         {s:"pitch",t:"results"},{s:"formants",t:"results"},{s:"harmonicity",t:"results"},{s:"audio",t:"results"},
         {s:"interpreter",t:"ranges"},{s:"interpreter",t:"results"},{s:"interpreter",t:"vowel_seg"},
-        {s:"json_storage",t:"session"},{s:"json_storage",t:"results"},
-        {s:"session",t:"results"},
+        {s:"jobs",t:"results"},
         {s:"bm_run",t:"analyzer"},{s:"bm_run",t:"interpreter"},{s:"bm_run",t:"bm_manifest"},
         {s:"bm_compare",t:"results"},
       ];
@@ -1628,10 +1627,10 @@
       var scenarios = [
         {title:"Pitch or formant changes",desc:"Touches engine math, result shapes, interpretation, display, tests.",nodes:["pitch","formants","vowel_seg","results","interpreter","display","bm_compare"]},
         {title:"Range or summary policy",desc:"Classification rules shared between user guidance and benchmarks.",nodes:["ranges","interpreter","display","bm_run"]},
-        {title:"History model changes",desc:"Session storage is a durable compatibility boundary.",nodes:["session","json_storage","history_cmd","results"]},
+        {title:"History model changes",desc:"Job storage is the durable history and dashboard boundary.",nodes:["jobs","history_cmd","results"]},
         {title:"New commands or formats",desc:"CLI is shallow, but every output must stay aligned across modes.",nodes:["app","analyze_cmd","history_cmd","display"]},
         {title:"Benchmark policy shifts",desc:"Changes alter what counts as a safe refactor.",nodes:["bm_manifest","bm_run","bm_compare","ranges"]},
-        {title:"Formant mode semantics",desc:"whole-recording stays the continuity baseline. Breaking this ripples through history and comparisons.",nodes:["formants","vowel_seg","results","analyzer","json_storage","bm_compare","interpreter"]},
+        {title:"Formant mode semantics",desc:"whole-recording stays the continuity baseline. Breaking this ripples through history and comparisons.",nodes:["formants","vowel_seg","results","analyzer","jobs","bm_compare","interpreter"]},
       ];
 
       /* Build sidebar */

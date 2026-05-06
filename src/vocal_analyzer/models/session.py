@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from vocal_analyzer.models.results import AnalysisResult
 
-logger = logging.getLogger(__name__)
-
 # Bumped when the on-disk shape of history.json rows changes in a way that
-# requires migration. New writes carry this value; legacy rows without the
-# field are read as if they carried it. A row with a *different* explicit
-# value is rejected via UnsupportedSchemaVersionError.
-SCHEMA_VERSION = "1"
-_legacy_version_logged = False  # log once per process
+# requires migration. Reads hard-fail on any other version; run
+# `vocal-analyzer migrate` to upgrade local developer data.
+SCHEMA_VERSION = "2"
 
 
 class UnsupportedSchemaVersionError(Exception):
@@ -24,7 +19,8 @@ class UnsupportedSchemaVersionError(Exception):
 
     def __init__(self, found: str, expected: str) -> None:
         super().__init__(
-            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+            f"Unsupported schema_version {found!r}; this build understands "
+            f"{expected!r}. Run `vocal-analyzer migrate` to upgrade stored sessions.",
         )
         self.found = found
         self.expected = expected
@@ -67,19 +63,9 @@ class Session:
     @classmethod
     def from_dict(cls, data: dict) -> Session:
         found = data.get("schema_version")
-        if found is None:
-            global _legacy_version_logged
-            if not _legacy_version_logged:
-                logger.info(
-                    "Encountered legacy history.json row without "
-                    "schema_version (first such read this process); "
-                    "treating as %s.",
-                    SCHEMA_VERSION,
-                )
-                _legacy_version_logged = True
-        elif found != SCHEMA_VERSION:
+        if found != SCHEMA_VERSION:
             raise UnsupportedSchemaVersionError(
-                found=found, expected=SCHEMA_VERSION,
+                found=str(found), expected=SCHEMA_VERSION,
             )
         return cls(
             id=data["id"],

@@ -105,7 +105,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
 
         // Simulate a format-not-supported error (MediaError.code === 4).
         // The fake error uses a plain object shape matching browser MediaError.
-        const loadPromise = controller.load('/api/audio/fake', 99999);
+        const loadPromise = controller.load('/api/v1/jobs/fake/audio', 99999);
 
         // Set the error BEFORE firing the event — this is what the browser
         // does for real media failures.
@@ -158,3 +158,83 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
         "Expected load() to be called at least twice (initial load + "
         "teardown abort). Got {}".format(result["loadCallsAfterError"])
     )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_audio_load_resolves_on_loadedmetadata_without_waiting_for_canplay() -> None:
+    """Metadata is enough for duration/seeking; canplay can lag on long WAVs."""
+    source = AUDIO_JS_PATH.read_text()
+    class_source = _extract_class_source(source, "AudioController")
+
+    script = textwrap.dedent(
+        f"""
+        global.requestAnimationFrame = () => 0;
+        global.cancelAnimationFrame = () => {{}};
+
+        class FakeAudio {{
+          constructor() {{
+            this._listeners = {{}};
+            this.error = null;
+            this.duration = 347.5;
+            this.currentTime = 0;
+            this.playbackRate = 1;
+            this.src = '';
+            this.crossOrigin = null;
+          }}
+          addEventListener(name, fn) {{
+            (this._listeners[name] ||= []).push(fn);
+          }}
+          removeEventListener(name, fn) {{
+            const arr = this._listeners[name] || [];
+            const idx = arr.indexOf(fn);
+            if (idx >= 0) arr.splice(idx, 1);
+          }}
+          removeAttribute(name) {{
+            if (name === 'src') this.src = '';
+          }}
+          load() {{}}
+          async play() {{ return undefined; }}
+          pause() {{}}
+          fire(event) {{
+            for (const fn of this._listeners[event] || []) fn();
+          }}
+        }}
+
+        global.Audio = FakeAudio;
+
+        {class_source}
+
+        const controller = new AudioController();
+        const fake = controller._audio;
+        const loadPromise = controller.load('/api/v1/jobs/fake/audio', 99999);
+        fake.fire('loadedmetadata');
+
+        loadPromise.then(
+          () => {{
+            console.log(JSON.stringify({{
+              resolved: true,
+              duration: controller.duration,
+              canplayListeners: (fake._listeners.canplay || []).length,
+            }}));
+          }},
+          (err) => {{
+            console.log(JSON.stringify({{
+              resolved: false,
+              message: err.message,
+            }}));
+          }},
+        );
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    result = json.loads(completed.stdout.strip())
+
+    assert result["resolved"] is True
+    assert result["duration"] == 347.5
+    assert result["canplayListeners"] == 0

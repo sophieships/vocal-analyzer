@@ -1,5 +1,5 @@
 /**
- * Benchmark dashboard controller — fetches data from /api/benchmarks
+ * Benchmark dashboard controller — fetches data from /api/v1/benchmarks
  * and renders charts/tables using BenchCharts helpers.
  */
 
@@ -127,7 +127,7 @@ var BenchmarkDashboard = (function () {
 
   function loadHistory() {
     var suite = _suiteFilter ? _suiteFilter.value : '';
-    var url = '/api/benchmarks/history?limit=200';
+    var url = window.apiClient.benchmarkHistory();
     if (suite) url += '&suite=' + encodeURIComponent(suite);
 
     fetchJSON(url)
@@ -197,7 +197,7 @@ var BenchmarkDashboard = (function () {
     var detailPanel = document.getElementById('bench-run-detail');
     if (!detailPanel) return;
 
-    fetchJSON('/api/benchmarks/runs/' + runId)
+    fetchJSON(window.apiClient.benchmarkRun(runId))
       .then(function (data) {
         detailPanel.hidden = false;
 
@@ -269,7 +269,7 @@ var BenchmarkDashboard = (function () {
   }
 
   function loadRunResults(runId) {
-    fetchJSON('/api/benchmarks/runs/' + runId + '/results')
+    fetchJSON(window.apiClient.benchmarkRunResults(runId))
       .then(function (data) {
         _latestRunResults = data.results || [];
         var hasBaseline = data.has_baseline;
@@ -325,7 +325,7 @@ var BenchmarkDashboard = (function () {
   // ── Performance ─────────────────────────────────────
 
   function loadPerfHistory() {
-    fetchJSON('/api/benchmarks/perf/history?limit=50')
+    fetchJSON(window.apiClient.benchmarkPerfHistory())
       .then(function (data) {
         var records = data.records || [];
         var emptyEl = document.getElementById('bench-perf-empty');
@@ -354,7 +354,7 @@ var BenchmarkDashboard = (function () {
   // ── Drill-down ──────────────────────────────────────
 
   function loadTolerances() {
-    fetchJSON('/api/benchmarks/tolerances')
+    fetchJSON(window.apiClient.benchmarkTolerances())
       .then(function (data) {
         _tolerances = data.tolerances || {};
         populateMetricSelect();
@@ -436,7 +436,7 @@ var BenchmarkDashboard = (function () {
     if (_historyRecords.length) {
       var latest = _historyRecords[_historyRecords.length - 1];
       if (latest.run_id) {
-        fetchJSON('/api/benchmarks/runs/' + latest.run_id + '/results')
+        fetchJSON(window.apiClient.benchmarkRunResults(latest.run_id))
           .then(function (data) {
             _latestRunResults = data.results || [];
             populateEntrySelect();
@@ -470,8 +470,7 @@ var BenchmarkDashboard = (function () {
       return;
     }
 
-    var url = '/api/benchmarks/compare?metric=' + encodeURIComponent(metric.value) +
-      '&run_ids=' + encodeURIComponent(runIds.join(',')) +
+    var url = window.apiClient.benchmarkCompare(metric.value, runIds) +
       '&entry_id=' + encodeURIComponent(entry.value);
 
     fetchJSON(url)

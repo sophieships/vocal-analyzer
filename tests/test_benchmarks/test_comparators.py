@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import builtins
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,14 +14,7 @@ def test_pyin_pitch_reports_skipped_when_librosa_missing(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    real_import = builtins.__import__
-
-    def _blocked_import(name: str, *args: object, **kwargs: object) -> object:
-        if name == "librosa":
-            raise ImportError("librosa not installed")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", _blocked_import)
+    monkeypatch.setitem(sys.modules, "librosa", None)
 
     result = comparators.pyin_pitch(tmp_path / "nonexistent.wav")
 
@@ -46,7 +39,7 @@ def test_pyin_pitch_reports_error_when_audio_missing(monkeypatch: pytest.MonkeyP
     [
         pytest.param(ValueError, id="ValueError"),
         pytest.param(FileNotFoundError, id="FileNotFoundError"),
-        pytest.param(OSError, id="OSError"),
+        pytest.param(IsADirectoryError, id="IsADirectoryError"),
     ],
 )
 def test_pyin_pitch_load_failure_stamps_exception_type(
@@ -73,11 +66,35 @@ def test_pyin_pitch_load_failure_stamps_exception_type(
     assert result["reason"].startswith(f"load_failed: {exc_class.__name__}:")
 
 
+def test_pyin_pitch_load_failure_catches_libsndfile_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    librosa = pytest.importorskip("librosa")
+    soundfile = pytest.importorskip("soundfile")
+    libsnd_error = getattr(soundfile, "LibsndfileError", None)
+    if not isinstance(libsnd_error, type):
+        pytest.skip("soundfile has no LibsndfileError")
+
+    audio_path = tmp_path / "fake.wav"
+    audio_path.write_bytes(b"")
+
+    def _raise(*_args: object, **_kwargs: object) -> tuple[object, int]:
+        raise libsnd_error(1, prefix="synthetic libsndfile failure: ")
+
+    monkeypatch.setattr(librosa, "load", _raise)
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "error"
+    assert result["reason"] is not None
+    assert result["reason"].startswith("load_failed: LibsndfileError:")
+
+
 @pytest.mark.parametrize(
     "exc_class",
     [
         pytest.param(ValueError, id="ValueError"),
-        pytest.param(RuntimeError, id="RuntimeError"),
     ],
 )
 def test_pyin_pitch_pyin_failure_stamps_exception_type(
@@ -107,6 +124,34 @@ def test_pyin_pitch_pyin_failure_stamps_exception_type(
     assert result["status"] == "error"
     assert result["reason"] is not None
     assert result["reason"].startswith(f"pyin_failed: {exc_class.__name__}:")
+
+
+def test_pyin_pitch_pyin_failure_catches_parameter_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    librosa = pytest.importorskip("librosa")
+    numpy = pytest.importorskip("numpy")
+    exceptions = pytest.importorskip("librosa.util.exceptions")
+    parameter_error = exceptions.ParameterError
+
+    audio_path = tmp_path / "fake.wav"
+    audio_path.write_bytes(b"")
+
+    def _fake_load(*_args: object, **_kwargs: object) -> tuple[object, int]:
+        return numpy.zeros(2048, dtype="float32"), 22_050
+
+    def _raise(*_args: object, **_kwargs: object) -> tuple[object, object, object]:
+        raise parameter_error("synthetic parameter failure")
+
+    monkeypatch.setattr(librosa, "load", _fake_load)
+    monkeypatch.setattr(librosa, "pyin", _raise)
+
+    result = comparators.pyin_pitch(audio_path)
+
+    assert result["status"] == "error"
+    assert result["reason"] is not None
+    assert result["reason"].startswith("pyin_failed: ParameterError:")
 
 
 def test_pyin_pitch_reports_error_for_empty_audio(

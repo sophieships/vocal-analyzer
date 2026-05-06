@@ -42,6 +42,8 @@ def _get_metric(row: BenchmarkResultRow, path: str) -> float | None:
         if not isinstance(value, dict) or part not in value:
             return None
         value = value[part]
+    if isinstance(value, bool):
+        return None
     if isinstance(value, (int, float)):
         return float(value)
     return None

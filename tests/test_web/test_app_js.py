@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
+API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -55,37 +56,62 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["detailMeasurementsText"] == "Summary unavailable: summary boom"
 
 
-def test_settings_form_persists_per_field_to_local_storage() -> None:
-    """Each settings field maps to its own localStorage key."""
+def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 
-    prefix_match = re.search(
-        r"SETTINGS_STORAGE_PREFIX\s*=\s*'([^']+)'", source
-    )
-    assert prefix_match, "SETTINGS_STORAGE_PREFIX constant not found in app.js"
-    assert prefix_match.group(1) == "vocal-analyzer.settings."
-
-    # Restore-on-load and per-field write helpers must be present.
-    assert "restoreSettingsFormFromStorage" in source
-    assert "persistSettingsField" in source
+    assert "SETTINGS_STORAGE_PREFIX" not in source
+    assert "restoreSettingsFormFromStorage" not in source
+    assert "persistSettingsField" not in source
+    assert "window.apiClient.getConfig()" in source
+    assert "method: 'PUT'" in source
     # The upload path must thread settings into the FormData.
     assert "appendSettingsToFormData(formData)" in source
 
 
 def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
-    """The dashboard ships a model dropdown seeded from /api/config."""
+    """The dashboard ships a model dropdown seeded from /api/v1/config."""
     index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
     app_js = APP_JS_PATH.read_text()
+    api_client_js = API_CLIENT_JS_PATH.read_text()
 
     # The select element must exist with name="model" so the existing
     # appendSettingsToFormData helper threads it into the upload payload.
     assert 'id="settings-whisper-model"' in index_html
     assert 'name="model"' in index_html
 
-    # The init helper must fetch /api/config and populate options.
+    # The init helper must fetch /api/v1/config and populate options.
     assert "initWhisperModelOptions" in app_js
-    assert "/api/config" in app_js
+    assert "window.apiClient.getConfig()" in app_js
+    assert "getConfig: () => url('/config')" in api_client_js
+    assert "settings-save-defaults" in index_html
     assert "supported_models" in app_js
+
+
+def test_reference_management_panel_is_wired_to_api_client() -> None:
+    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
+    app_js = APP_JS_PATH.read_text()
+    api_client_js = API_CLIENT_JS_PATH.read_text()
+
+    assert 'id="reference-form"' in index_html
+    assert 'id="reference-list"' in index_html
+    assert "window.apiClient.createReference()" in app_js
+    assert "window.apiClient.deleteReference(name)" in app_js
+    assert "createReference: () => url('/references')" in api_client_js
+
+
+def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "new EventSource(window.apiClient.getJobEvents(jobId))" in app_js
+    assert "function pollStatus" not in app_js
+    assert "POLL_INTERVAL_MS" not in app_js
+
+
+def test_eventsource_transport_error_does_not_stop_job() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "if (!event.data)" in app_js
+    assert "Connection interrupted. Reconnecting..." in app_js
 
 
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
@@ -124,6 +150,26 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
         "Summary unavailable: summary boom Transcription unavailable for this recording."
     ]
     assert result["transcriptClearCalls"] == 1
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
+    result = _run_load_results_scenario(
+        {
+            "audioLoadRejects": True,
+            "audioLoadMessage": "Audio loading timed out.",
+            "buildSummaryThrows": False,
+            "transcriptStatusMessage": None,
+            "transcript": None,
+        }
+    )
+
+    assert result["mainContentHidden"] is False
+    assert result["timelineHidden"] is False
+    assert result["historyRefreshCalls"] == 1
+    assert result["statusMessages"] == [
+        "Failed to load audio: Audio loading timed out."
+    ]
 
 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
@@ -199,6 +245,13 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
 
+        const window = {{
+          apiClient: {{
+            getJob(jobId) {{ return '/api/v1/jobs/' + jobId; }},
+            getJobAudio(jobId) {{ return '/api/v1/jobs/' + jobId + '/audio'; }},
+            getJobEvents(jobId) {{ return '/api/v1/jobs/' + jobId + '/events'; }},
+          }},
+        }};
         const playerBar = elements['player-bar'];
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
@@ -216,6 +269,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         const audio = {{
           load() {{
+            if (config.audioLoadRejects) {{
+              return Promise.reject(new Error(config.audioLoadMessage));
+            }}
             return Promise.resolve();
           }},
         }};
@@ -226,7 +282,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }}
         }}
 
-        const history = {{ refresh() {{}} }};
+        const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         function updateTimeDisplay() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
@@ -239,16 +295,18 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           return {{
             ok: true,
             async json() {{
-              return {{
+            return {{
+              result: {{
                 timeline: {{}},
                 ranges: {{}},
                 transcript: config.transcript,
                 transcript_status: config.transcriptStatusMessage
                   ? {{ message: config.transcriptStatusMessage }}
                   : null,
-              }};
-            }},
-          }};
+              }},
+            }};
+          }},
+        }};
         }}
 
         globalThis.document = document;
@@ -263,6 +321,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
+            historyRefreshCalls: history.refreshCalls,
             spectrumBarsText: elements['spectrum-bars'].textContent,
             secondaryMetricsText: elements['secondary-metrics'].textContent,
             detailMeasurementsText: elements['detail-measurements'].textContent,

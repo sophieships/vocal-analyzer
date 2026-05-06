@@ -6,7 +6,7 @@ Reading rule: treat the diagrams and maps in this doc set as **concept-first**. 
 
 ## 30-second summary
 
-`vocal-analyzer` is a **single-process Python CLI** for offline voice analysis. It loads a local audio file, extracts acoustic metrics via **Parselmouth/Praat**, maps those metrics into research-derived perception ranges, renders user-facing output, and optionally stores the session in a local JSON history file.
+`vocal-analyzer` is a **local-first Python CLI plus FastAPI dashboard** for offline voice analysis. It loads a local audio file, extracts acoustic metrics via **Parselmouth/Praat**, maps those metrics into research-derived perception ranges, renders user-facing output, and stores web jobs plus saved CLI analyses in a local SQLite index with JSON/audio sidecars.
 
 The repository has two major halves:
 
@@ -23,7 +23,7 @@ flowchart LR
     Engine --> Result[AnalysisResult]
     Result --> Summary[Plain-English interpretation]
     Result --> Display[Rich / JSON / Markdown output]
-    Result --> Storage[Local JSON session history]
+    Result --> Storage[Local JobStore jobs and sessions]
     Engine --> Bench[Benchmark harness reuses engine]
 ```
 
@@ -35,9 +35,9 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 |------|------------------|----------------|
 | `src/vocal_analyzer/cli/` | Typer commands and renderers | The entire user-facing surface area |
 | `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, voice quality, orchestration | Core computation and the main extension seam |
-| `src/vocal_analyzer/models/` | `AnalysisResult`, `Session`, metric ranges | Serialization contract and policy boundary |
+| `src/vocal_analyzer/models/` | `AnalysisResult` and metric ranges | Analysis serialization contract and policy boundary |
 | `src/vocal_analyzer/summaries/` | Insight generation and plain-English summary text | Converts analysis into coaching guidance |
-| `src/vocal_analyzer/storage/` | JSON file persistence | Only durable product state |
+| `src/vocal_analyzer/storage/` | SQLite job index plus JSON sidecars | Durable local product state |
 | `benchmarks/` | Corpus manifests, normalization, controls, runs, comparisons | Regression safety net and baseline management |
 | `tests/` | Unit/integration/regression coverage | Mirrors the major runtime and benchmark modules |
 | `docs/` | Architecture material | Entry point for human reviewers and maintainers |
@@ -52,11 +52,11 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 6. The engine returns one `AnalysisResult`.
 7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
 8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
-9. `storage/json_storage.py` optionally appends a `Session` to local history.
+9. `storage/jobs.py` optionally persists a completed analyze job to local history.
 
 ## What is architecturally special here
 
-- The repo is deliberately **not** a service. There is no API server, queue, or database.
+- The repo stays local-first. The web UI uses FastAPI and a local SQLite job index, but there is no hosted multi-user service.
 - `analyze_sound()` is the clean computation seam and should stay reusable and test-friendly.
 - The formant pipeline has **two modes**:
   - whole-recording: historical continuity baseline
@@ -75,7 +75,7 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
   from an installed environment.
 - Generated benchmark caches, artifacts, private-local data, perf fixtures,
   and audio payloads stay outside the packaged wheel.
-- Product state is local-only JSON under `platformdirs.user_data_dir("vocal-analyzer")`.
+- Product state is local-only under `platformdirs.user_data_dir("vocal-analyzer")`, with `jobs.db`, `jobs/<id>/job.json`, `result.json`, and audio artifacts.
 - The benchmark harness emits structured artifacts under `benchmarks/.artifacts/` and committed baselines under `benchmarks/baselines/public/`.
 
 ## Change review checklist
@@ -84,7 +84,7 @@ If you are reviewing a design or PR, ask these questions first:
 
 1. Does it preserve the `analyze_sound()` computation boundary?
 2. Does it keep whole-recording formants as the continuity baseline when both formant modes exist?
-3. Will it change the serialized `AnalysisResult` or `Session` shape?
+3. Will it change the serialized `AnalysisResult` or durable `JobStore` shape?
 4. Does it require updating range classification or summary text?
 5. Will it invalidate benchmark baselines, tolerances, or normalization assumptions?
 6. Does it add user-visible output that should appear in rich, JSON, and Markdown modes?

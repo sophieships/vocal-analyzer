@@ -358,7 +358,7 @@ function buildSummary(result) {
   //
   // Historically the most common cause was a stale dev server running
   // code from before the metric registry array (built from
-  // `metric_displays` in api.py) was added to /api/result. The thrown
+  // `metric_displays` in api.py) was added to /api/v1/jobs/{id}. The thrown
   // message stays generic so it ages well past that specific incident
   // — anything that drops or renames the field hits the same path.
   if (!Array.isArray(result.metrics)) {
@@ -390,7 +390,7 @@ function buildSummary(result) {
   }
 
   // Decorate the secondary tiles with their docs URLs when the
-  // /api/docs-links cache is populated. The ``typeof`` guard lets the
+  // /api/v1/docs-links cache is populated. The ``typeof`` guard lets the
   // test harness extract buildSummary without stubbing cache globals;
   // if the boot-time fetch hasn't resolved yet, tiles render without
   // the "Learn more →" link and pick it up on the next analysis.
@@ -405,7 +405,7 @@ function buildSummary(result) {
 }
 
 /**
- * In-memory cache of /api/docs-links. Populated by ``_fetchDocsLinks``
+ * In-memory cache of /api/v1/docs-links. Populated by ``_fetchDocsLinks``
  * (primed at boot from app.js) and reused for the lifetime of the page.
  * ``buildSummary`` only reads this cache. A single fetch per session is
  * plenty — the map is small and static per server boot.
@@ -416,16 +416,16 @@ let _docsLinksInFlight = null;
 async function _fetchDocsLinks() {
   if (_docsLinksCache !== null) return _docsLinksCache;
   if (_docsLinksInFlight) return _docsLinksInFlight;
-  _docsLinksInFlight = fetch('/api/docs-links')
+  _docsLinksInFlight = fetch(window.apiClient.getDocsLinks())
     .then((res) => {
       if (!res.ok) {
-        console.warn('/api/docs-links returned non-OK status:', res.status);
+        console.warn('/api/v1/docs-links returned non-OK status:', res.status);
         return {};
       }
       return res.json();
     })
     .catch((err) => {
-      console.warn('/api/docs-links fetch failed:', err);
+      console.warn('/api/v1/docs-links fetch failed:', err);
       return {};
     })
     .then((map) => {

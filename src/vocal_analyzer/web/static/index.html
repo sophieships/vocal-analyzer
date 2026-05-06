@@ -97,7 +97,7 @@
               </span>
               <select id="settings-speaker-reference" name="speaker_reference">
                 <option value="">Off</option>
-                <!-- Options populated from /api/speaker-references on paint. -->
+                <!-- Options populated from /api/v1/references on paint. -->
               </select>
             </label>
             <label class="settings-checkbox">
@@ -119,10 +119,30 @@
             <label class="settings-field">
               <span class="settings-label">Whisper model</span>
               <select id="settings-whisper-model" name="model">
-                <!-- Options are populated from /api/config on first paint. -->
+                <!-- Options are populated from /api/v1/config on first paint. -->
               </select>
             </label>
+            <button type="button" class="settings-action" id="settings-save-defaults" disabled>
+              Save defaults
+            </button>
           </form>
+        </section>
+
+        <section class="sidebar-section" id="sidebar-references">
+          <h2 class="sidebar-section-title">Speaker references</h2>
+          <ul class="reference-list" id="reference-list"></ul>
+          <form class="reference-form" id="reference-form">
+            <label class="settings-field">
+              <span class="settings-label">Name</span>
+              <input id="reference-name" name="name" type="text" maxlength="64" autocomplete="off">
+            </label>
+            <label class="settings-field">
+              <span class="settings-label">Audio</span>
+              <input id="reference-file" name="file" type="file" accept="audio/*">
+            </label>
+            <button type="submit" class="settings-action">Enroll</button>
+          </form>
+          <p class="sidebar-placeholder" id="reference-status"></p>
         </section>
 
         <section class="sidebar-section" id="sidebar-history">
@@ -326,6 +346,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="api-client.js"></script>
   <script src="bench-charts.js"></script>
   <script src="benchmarks.js"></script>
   <script src="audio.js"></script>

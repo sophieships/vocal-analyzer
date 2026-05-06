@@ -156,16 +156,16 @@ def test_build_docs_round_trip(tmp_path: Path) -> None:
 
 
 def test_docs_links_endpoint_returns_registry(client: TestClient) -> None:
-    """/api/docs-links must surface every entry in METRIC_DOCS."""
+    """/api/v1/docs-links must surface every entry in METRIC_DOCS."""
     from vocal_analyzer.web.docs_registry import METRIC_DOCS
 
-    response = client.get("/api/docs-links")
+    response = client.get("/api/v1/docs-links")
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, dict)
     for key, ref in METRIC_DOCS.items():
         assert body.get(key) == f"/docs/{ref}", (
-            f"/api/docs-links should map {key!r} to /docs/{ref}"
+            f"/api/v1/docs-links should map {key!r} to /docs/{ref}"
         )
 
 

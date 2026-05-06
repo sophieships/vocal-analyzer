@@ -26,23 +26,18 @@ _PYDANTIC_VALUE_ERROR_PREFIX = "Value error, "
 
 def format_pydantic_message(
     errors: list[dict[str, Any]],
-    *,
-    aliases: dict[str, str] | None = None,
 ) -> str:
     """Render a Pydantic error list as a one-line human-readable message.
 
     Shared between the hand-rolled ``_format_validation_error`` in
     ``web.api`` and the FastAPI exception handler in ``web.app`` so
     they produce the same wire text. Strips the ``"Value error, "``
-    prefix Pydantic emits for custom-validator failures and applies
-    optional field-name aliases for fields whose wire name differs
-    from their internal name (e.g. ``whisper_model`` → ``model``).
+    prefix Pydantic emits for custom-validator failures.
     """
-    aliases = aliases or {}
     parts: list[str] = []
     for err in errors:
         loc_parts = [str(p) for p in err.get("loc", ()) if p not in ("__root__", "body")]
-        loc = ".".join(aliases.get(p, p) for p in loc_parts)
+        loc = ".".join(loc_parts)
         msg = err.get("msg", "invalid")
         if err.get("type") == "value_error" and msg.startswith(
             _PYDANTIC_VALUE_ERROR_PREFIX,
@@ -121,6 +116,10 @@ CODE_AUDIO_NOT_FOUND = "audio_not_found"
 CODE_SESSION_NOT_FOUND = "session_not_found"
 CODE_RUN_NOT_FOUND = "run_not_found"
 CODE_UNKNOWN_METRIC = "unknown_metric"
+CODE_REFERENCE_EXISTS = "reference_exists"
+CODE_REFERENCE_NOT_FOUND = "reference_not_found"
+CODE_INVALID_NAME = "invalid_name"
+CODE_CONFIG_VALIDATION = "config_validation"
 
 # 5xx
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
@@ -129,3 +128,4 @@ CODE_SESSION_DELETE_FAILED = "session_delete_failed"
 CODE_SCHEMA_UNSUPPORTED = "schema_unsupported"
 CODE_BENCHMARK_HISTORY_UNREADABLE = "benchmark_history_unreadable"
 CODE_BENCHMARK_RUN_CORRUPT = "benchmark_run_corrupt"
+CODE_NEURAL_UNAVAILABLE = "neural_unavailable"

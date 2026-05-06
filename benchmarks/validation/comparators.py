@@ -17,17 +17,37 @@ from typing import Literal, TypedDict
 
 logger = logging.getLogger(__name__)
 
-ComparatorStatus = Literal["ok", "skipped", "error"]
 ComparatorName = Literal["pyin"]
 
 
-class ComparatorResult(TypedDict):
-    """One external extractor's reading for a single audio file."""
+class OkResult(TypedDict):
+    """Successful external extractor reading for a single audio file."""
 
     comparator: ComparatorName
-    status: ComparatorStatus
-    reason: str | None
+    status: Literal["ok"]
+    reason: None
     values: dict[str, float]
+
+
+class SkippedResult(TypedDict):
+    """External extractor did not run because an optional prerequisite is absent."""
+
+    comparator: ComparatorName
+    status: Literal["skipped"]
+    reason: str
+    values: dict[str, float]
+
+
+class ErrorResult(TypedDict):
+    """External extractor ran but could not produce usable values."""
+
+    comparator: ComparatorName
+    status: Literal["error"]
+    reason: str
+    values: dict[str, float]
+
+
+ComparatorResult = OkResult | SkippedResult | ErrorResult
 
 
 def _skipped(comparator: ComparatorName, reason: str) -> ComparatorResult:
@@ -44,7 +64,11 @@ def _ok(comparator: ComparatorName, values: dict[str, float]) -> ComparatorResul
 
 def _load_error_types() -> tuple[type[BaseException], ...]:
     """Return the concrete exception types ``librosa.load`` can raise."""
-    errors: tuple[type[BaseException], ...] = (FileNotFoundError, OSError, ValueError)
+    errors: tuple[type[BaseException], ...] = (
+        FileNotFoundError,
+        IsADirectoryError,
+        ValueError,
+    )
     try:
         import soundfile
     except ImportError:
@@ -57,7 +81,7 @@ def _load_error_types() -> tuple[type[BaseException], ...]:
 
 def _pyin_error_types() -> tuple[type[BaseException], ...]:
     """Return the concrete exception types ``librosa.pyin`` can raise."""
-    errors: tuple[type[BaseException], ...] = (ValueError, RuntimeError)
+    errors: tuple[type[BaseException], ...] = (ValueError,)
     try:
         from librosa.util.exceptions import ParameterError
     except ImportError:

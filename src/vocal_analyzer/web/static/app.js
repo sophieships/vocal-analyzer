@@ -75,55 +75,17 @@
     });
   }
 
-  // ── Settings form persistence ───────────────────────
-  // Each settings field is mirrored to localStorage so the user's
-  // analysis preferences survive reloads. The form is read inside
-  // handleFile() to populate the upload FormData.
+  // ── Settings form ───────────────────────────────────
+  // Analysis defaults come from the shared server config. localStorage is
+  // reserved for UI-only state such as the sidebar collapse flag.
 
   const settingsForm = document.getElementById('settings-form');
-  const SETTINGS_STORAGE_PREFIX = 'vocal-analyzer.settings.';
-
-  function settingsKey(field) {
-    return SETTINGS_STORAGE_PREFIX + field;
-  }
-
-  function restoreSettingsFormFromStorage() {
-    if (!settingsForm) return;
-    for (const element of settingsForm.elements) {
-      if (!element.name) continue;
-      const stored = safeStorageGet(settingsKey(element.name));
-      if (stored === null) continue;
-      if (element.type === 'checkbox') {
-        element.checked = stored === '1';
-      } else {
-        element.value = stored;
-      }
-    }
-  }
-
-  function persistSettingsField(element) {
-    if (!element.name) return;
-    if (element.type === 'checkbox') {
-      safeStorageSet(settingsKey(element.name), element.checked ? '1' : '0');
-    } else {
-      safeStorageSet(settingsKey(element.name), element.value);
-    }
-  }
-
-  if (settingsForm) {
-    restoreSettingsFormFromStorage();
-    settingsForm.addEventListener('change', (event) => {
-      if (event.target && event.target.name) {
-        persistSettingsField(event.target);
-      }
-    });
-  }
+  const saveDefaultsBtn = document.getElementById('settings-save-defaults');
+  let persistedConfig = null;
 
   // ── Whisper model selector ──────────────────────────
   // Populate the dropdown with the supported model list and the user's
-  // saved default from /api/config. A previously persisted localStorage
-  // selection wins so the user's last choice is restored on reload even
-  // if /api/config returns a different default.
+  // saved default from /api/v1/config.
 
   const modelSelect = document.getElementById('settings-whisper-model');
 
@@ -131,13 +93,14 @@
     if (!modelSelect) return;
     let payload;
     try {
-      const resp = await fetch('/api/config');
-      if (!resp.ok) return;
+      const resp = await fetch(window.apiClient.getConfig());
+      if (!resp.ok) {
+        setStatus('Failed to load defaults.', true);
+        return;
+      }
       payload = await resp.json();
     } catch (_err) {
-      // The dropdown stays empty if the endpoint is unavailable; the
-      // backend still falls back to the persisted CLI default for the
-      // analysis run.
+      setStatus('Failed to load defaults.', true);
       return;
     }
 
@@ -145,6 +108,7 @@
       ? payload.supported_models
       : [];
     const defaultModel = payload.whisper_model || models[0] || '';
+    persistedConfig = payload;
 
     modelSelect.replaceChildren();
     for (const name of models) {
@@ -154,19 +118,44 @@
       modelSelect.appendChild(option);
     }
 
-    const stored = safeStorageGet(settingsKey('model'));
-    const initialValue = stored && models.includes(stored) ? stored : defaultModel;
-    if (initialValue) modelSelect.value = initialValue;
+    if (defaultModel) modelSelect.value = defaultModel;
+    updateSaveDefaultsState();
   }
 
   initWhisperModelOptions();
 
-  // ── Speaker-reference selector ──────────────────────
-  // Populate the dropdown from /api/speaker-references. Enrollment is a
-  // CLI-only action in v1 — this UI only surfaces names the user has
-  // already enrolled, framing similarity as a descriptive tracking cue
-  // rather than speaker verification. The field stays hidden if the
-  // user has no enrollments or the endpoint is unreachable.
+  function updateSaveDefaultsState() {
+    if (!saveDefaultsBtn || !modelSelect || !persistedConfig) return;
+    saveDefaultsBtn.disabled = modelSelect.value === persistedConfig.whisper_model;
+  }
+
+  if (settingsForm) {
+    settingsForm.addEventListener('change', updateSaveDefaultsState);
+  }
+
+  if (saveDefaultsBtn) {
+    saveDefaultsBtn.addEventListener('click', async () => {
+      if (!modelSelect) return;
+      saveDefaultsBtn.disabled = true;
+      try {
+        const resp = await fetch(window.apiClient.getConfig(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ whisper_model: modelSelect.value }),
+        });
+        const payload = await resp.json();
+        if (!resp.ok) throw new Error(readApiError(payload, 'Failed to save defaults.'));
+        persistedConfig = payload;
+        updateSaveDefaultsState();
+        setStatus('Defaults saved.');
+      } catch (err) {
+        setStatus('Failed to save defaults: ' + err.message, true);
+        updateSaveDefaultsState();
+      }
+    });
+  }
+
+  // ── Speaker references ──────────────────────────────
 
   const speakerRefField = document.getElementById(
     'settings-speaker-reference-field',
@@ -174,35 +163,118 @@
   const speakerRefSelect = document.getElementById(
     'settings-speaker-reference',
   );
+  const referenceList = document.getElementById('reference-list');
+  const referenceForm = document.getElementById('reference-form');
+  const referenceName = document.getElementById('reference-name');
+  const referenceFile = document.getElementById('reference-file');
+  const referenceStatus = document.getElementById('reference-status');
 
-  async function initSpeakerReferenceOptions() {
-    if (!speakerRefField || !speakerRefSelect) return;
+  function setReferenceStatus(message, isError) {
+    if (!referenceStatus) return;
+    referenceStatus.textContent = message || '';
+    referenceStatus.style.color = isError ? 'var(--error)' : 'var(--text-dim)';
+  }
+
+  function renderReferences(references) {
+    if (speakerRefSelect) {
+      speakerRefSelect.replaceChildren();
+      const off = document.createElement('option');
+      off.value = '';
+      off.textContent = 'Off';
+      speakerRefSelect.appendChild(off);
+    }
+    if (referenceList) referenceList.replaceChildren();
+
+    for (const ref of references) {
+      if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
+      if (speakerRefSelect) {
+        const option = document.createElement('option');
+        option.value = ref.name;
+        option.textContent = ref.name;
+        speakerRefSelect.appendChild(option);
+      }
+      if (referenceList) {
+        const item = document.createElement('li');
+        item.className = 'reference-item';
+        const name = document.createElement('span');
+        name.textContent = ref.name;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'history-action-delete';
+        del.textContent = 'Delete';
+        del.addEventListener('click', () => deleteReference(ref.name));
+        item.append(name, del);
+        referenceList.appendChild(item);
+      }
+    }
+    if (speakerRefField) speakerRefField.hidden = references.length === 0;
+    if (references.length === 0) setReferenceStatus('No references enrolled.');
+  }
+
+  async function refreshReferences() {
     let payload;
     try {
-      const resp = await fetch('/api/speaker-references');
-      if (!resp.ok) return;
+      const resp = await fetch(window.apiClient.listReferences());
+      if (!resp.ok) {
+        setReferenceStatus('References unavailable.', true);
+        return;
+      }
       payload = await resp.json();
     } catch (_err) {
+      setReferenceStatus('References unavailable.', true);
       return;
     }
     const references = Array.isArray(payload.references)
       ? payload.references
       : [];
-    if (references.length === 0) return;
-
-    for (const ref of references) {
-      if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
-      const option = document.createElement('option');
-      option.value = ref.name;
-      option.textContent = ref.name;
-      speakerRefSelect.appendChild(option);
-    }
-    speakerRefField.hidden = false;
+    renderReferences(references);
   }
 
-  initSpeakerReferenceOptions();
+  async function deleteReference(name) {
+    try {
+      const resp = await fetch(window.apiClient.deleteReference(name), {
+        method: 'DELETE',
+      });
+      if (!resp.ok) {
+        const payload = await resp.json();
+        throw new Error(readApiError(payload, 'Failed to delete reference.'));
+      }
+      setReferenceStatus('Reference deleted.');
+      await refreshReferences();
+    } catch (err) {
+      setReferenceStatus(err.message, true);
+    }
+  }
 
-  // Prime the /api/docs-links cache on boot so the "Learn more →"
+  if (referenceForm) {
+    referenceForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!referenceName || !referenceFile || !referenceFile.files.length) {
+        setReferenceStatus('Choose a name and audio file.', true);
+        return;
+      }
+      const formData = new FormData();
+      formData.append('name', referenceName.value);
+      formData.append('file', referenceFile.files[0]);
+      try {
+        const resp = await fetch(window.apiClient.createReference(), {
+          method: 'POST',
+          body: formData,
+        });
+        const payload = await resp.json();
+        if (!resp.ok) throw new Error(readApiError(payload, 'Failed to enroll reference.'));
+        referenceForm.reset();
+        setReferenceStatus('Reference enrolled.');
+        await refreshReferences();
+      } catch (err) {
+        setReferenceStatus(err.message, true);
+      }
+    });
+  }
+
+  refreshReferences();
+
+  // Prime the /api/v1/docs-links cache on boot so the "Learn more →"
   // links on metric tiles appear as soon as the first analysis
   // finishes, without a second flash re-render after the first one.
   // The fetch is best-effort — if it fails, tiles just omit the
@@ -227,12 +299,9 @@
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
   const transcript = new SyncTranscript(document.getElementById('transcript-card'));
-  const POLL_INTERVAL_MS = 1000;
-  const POLL_ERROR_RETRY_LIMIT = 3;
-
   let currentJobId = null;
   let currentSessionId = null;
-  let pollGeneration = 0;
+  let eventGeneration = 0;
 
   // ── History sidebar ────────────────────────────────
 
@@ -247,42 +316,57 @@
   );
 
   async function loadSession(sessionId) {
+    await loadJob(sessionId, { session: true });
+  }
+
+  async function loadJob(jobId, options) {
     let data;
     try {
-      setStatus('Loading session...');
-      const resp = await fetch('/api/sessions/' + sessionId);
+      setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
+      const resp = await fetch(
+        options && options.session
+          ? window.apiClient.getSession(jobId)
+          : window.apiClient.getJob(jobId)
+      );
       data = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load session.'));
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load result.'));
     } catch (err) {
-      setStatus('Failed to load session: ' + err.message, true);
+      setStatus('Failed to load result: ' + err.message, true);
       return;
     }
+
+    const result = data.result;
+    if (!result) {
+      setStatus('Analysis is not complete yet.', true);
+      return;
+    }
+
+    currentJobId = jobId;
+    currentSessionId = options && options.session ? jobId : null;
+    eventGeneration += 1;
+    setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    await renderResultPayload(result);
 
     try {
-      await audio.load('/api/sessions/' + sessionId + '/audio');
+      await audio.load(window.apiClient.getJobAudio(jobId));
+      updateTimeDisplay();
     } catch (err) {
-      setStatus('Failed to load session audio: ' + err.message, true);
-      return;
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load audio: ' + err.message, true);
     }
-
-    currentJobId = null;
-    currentSessionId = sessionId;
-    pollGeneration += 1;
-    setStatus(data.filename + ' — loaded from history');
-    await renderResultPayload(data.result);
   }
 
   async function rerunSession(sessionId) {
     setStatus('Re-running analysis...');
     showLoading(true);
     hideResults();
-    pollGeneration += 1;
+    eventGeneration += 1;
 
     const formData = new FormData();
     appendSettingsToFormData(formData);
 
     try {
-      const resp = await fetch('/api/sessions/' + sessionId + '/rerun', {
+      const resp = await fetch(window.apiClient.rerunSession(sessionId), {
         method: 'POST',
         body: formData,
       });
@@ -295,10 +379,7 @@
 
       currentJobId = data.job_id;
       currentSessionId = null;
-      pollStatus(data.job_id, {
-        consecutiveErrors: 0,
-        generation: pollGeneration,
-      });
+      subscribeToJob(data.job_id, { generation: eventGeneration });
     } catch (err) {
       setStatus('Re-run failed: ' + err.message, true);
       showLoading(false);
@@ -309,7 +390,7 @@
     if (!window.confirm('Delete this session?')) return;
 
     try {
-      const resp = await fetch('/api/sessions/' + sessionId, { method: 'DELETE' });
+      const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
       if (!resp.ok && resp.status !== 404) {
         setStatus('Failed to delete session.', true);
         return;
@@ -365,14 +446,14 @@
     setStatus('Uploading...');
     showLoading(true);
     hideResults();
-    pollGeneration += 1;
+    eventGeneration += 1;
 
     const formData = new FormData();
     formData.append('file', file);
     appendSettingsToFormData(formData);
 
     try {
-      const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+      const resp = await fetch(window.apiClient.uploadAnalysis(), { method: 'POST', body: formData });
       const data = await resp.json();
       if (!resp.ok) {
         setStatus(readApiError(data, 'Upload failed.'), true);
@@ -381,69 +462,61 @@
       }
 
       currentJobId = data.job_id;
-      pollStatus(data.job_id, {
-        consecutiveErrors: 0,
-        generation: pollGeneration,
-      });
+      subscribeToJob(data.job_id, { generation: eventGeneration });
     } catch (err) {
       setStatus('Upload failed: ' + err.message, true);
       showLoading(false);
     }
   }
 
-  // ── Status polling ──────────────────────────────────
+  // ── Job events ──────────────────────────────────────
 
-  function isPollCurrent(jobId, pollState) {
-    return currentJobId === jobId && pollState.generation === pollGeneration;
+  function isEventCurrent(jobId, eventState) {
+    return currentJobId === jobId && eventState.generation === eventGeneration;
   }
 
-  function stopPolling(message, isError) {
+  function stopJobEvents(message, isError) {
     currentJobId = null;
     setStatus(message, isError);
     showLoading(false);
   }
 
-  async function pollStatus(jobId, pollState) {
-    if (!isPollCurrent(jobId, pollState)) return;
+  function subscribeToJob(jobId, eventState) {
+    if (!isEventCurrent(jobId, eventState)) return;
+    const source = new EventSource(window.apiClient.getJobEvents(jobId));
 
-    try {
-      const resp = await fetch(`/api/status/${jobId}`);
-      const data = await resp.json();
-      if (!resp.ok) {
-        stopPolling(readApiError(data, 'Failed to check analysis status.'), true);
+    function onProgress(event) {
+      if (!isEventCurrent(jobId, eventState)) {
+        source.close();
         return;
       }
-      pollState.consecutiveErrors = 0;
-      if (!isPollCurrent(jobId, pollState)) return;
-
-      if (data.status === 'done') {
-        stopPolling(data.filename + ' — done', false);
-        await loadResults(jobId);
-      } else if (data.status === 'error') {
-        // The `error` key on /api/status/{id} is the worker's terminal
-        // error string, which lives under the same key as the envelope
-        // alias by historical accident. Do not collapse them.
-        stopPolling(data.error || 'Analysis failed', true);
-      } else {
-        setStatus(data.progress || data.status);
-        setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
-      }
-    } catch (err) {
-      if (!isPollCurrent(jobId, pollState)) return;
-      pollState.consecutiveErrors += 1;
-      if (pollState.consecutiveErrors > POLL_ERROR_RETRY_LIMIT) {
-        stopPolling(
-          'Connection lost while checking analysis status. Please try again.',
-          true
-        );
-        return;
-      }
-      setStatus(
-        `Connection issue, retrying (${pollState.consecutiveErrors}/${POLL_ERROR_RETRY_LIMIT})...`,
-        true
-      );
-      setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
+      const data = JSON.parse(event.data);
+      setStatus(data.message || data.phase || 'Analyzing...');
     }
+
+    source.addEventListener('snapshot', onProgress);
+    source.addEventListener('progress', onProgress);
+    source.addEventListener('done', async () => {
+      source.close();
+      if (!isEventCurrent(jobId, eventState)) return;
+      stopJobEvents('Analysis done', false);
+      await loadResults(jobId);
+    });
+    source.addEventListener('error', (event) => {
+      if (!isEventCurrent(jobId, eventState)) return;
+      if (!event.data) {
+        setStatus('Connection interrupted. Reconnecting...');
+        return;
+      }
+      source.close();
+      let message = 'Analysis failed';
+      try {
+        message = readApiError(JSON.parse(event.data), message);
+      } catch (_err) {
+        message = 'Analysis failed';
+      }
+      stopJobEvents(message, true);
+    });
   }
 
   // ── Results loading ─────────────────────────────────
@@ -512,27 +585,28 @@
   }
 
   async function loadResults(jobId) {
-    let result;
+    let data;
     try {
-      const resp = await fetch(`/api/result/${jobId}`);
-      result = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(result, 'Failed to fetch analysis results.'));
+      const resp = await fetch(window.apiClient.getJob(jobId));
+      data = await resp.json();
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to fetch analysis results.'));
+      if (!data.result) throw new Error('Analysis is not complete yet.');
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to fetch analysis results: ' + err.message, true);
       return;
     }
 
+    await renderResultPayload(data.result);
+    history.refresh();
+
     try {
-      await audio.load(`/api/audio/${jobId}`);
+      await audio.load(window.apiClient.getJobAudio(jobId));
+      updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to load audio: ' + err.message, true);
-      return;
     }
-
-    await renderResultPayload(result);
-    history.refresh();
   }
 
   // ── Player controls ─────────────────────────────────

@@ -63,3 +63,12 @@ def _register_enrollment_commands() -> None:
 
 
 _register_enrollment_commands()
+
+
+def _register_migrate_command() -> None:
+    from vocal_analyzer.cli.migrate_cmd import migrate
+
+    app.command(name="migrate")(migrate)
+
+
+_register_migrate_command()

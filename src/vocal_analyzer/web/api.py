@@ -6,26 +6,30 @@ import atexit
 import json
 import logging
 import mimetypes
+import queue
 import shutil
 import tempfile
-import time
 import uuid
 from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from fastapi import APIRouter, Form, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import Response
 
-from vocal_analyzer.cli.config import load_config
+from vocal_analyzer.cli.config import load_config, persist_config_update
+from vocal_analyzer.cli.enrollment_cmd import (
+    EnrollmentModelMissingError,
+    NeuralUnavailableError,
+    enroll_from_audio,
+)
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
-    AnalysisResult,
     analyze_sound,
 )
 from vocal_analyzer.engine.audio import (
@@ -45,16 +49,13 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
-from vocal_analyzer.models.session import Session
-from vocal_analyzer.models.session import (
-    UnsupportedSchemaVersionError as SessionSchemaError,
+from vocal_analyzer.storage.enrollments import (
+    delete_enrollment,
+    list_enrollments,
+    sanitize_name,
 )
-from vocal_analyzer.storage import web_sessions
-from vocal_analyzer.storage.enrollments import list_enrollments
-from vocal_analyzer.storage.json_storage import JsonStorage
-from vocal_analyzer.storage.web_sessions import (
-    UnsupportedSchemaVersionError as WebSessionSchemaError,
-)
+from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
@@ -66,12 +67,19 @@ from vocal_analyzer.visualizations.vowel_charts import (
 )
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
+from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
     CODE_AUDIO_SAVE_FAILED,
+    CODE_CONFIG_VALIDATION,
+    CODE_INVALID_NAME,
     CODE_JOB_NOT_COMPLETE,
     CODE_JOB_NOT_FOUND,
+    CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_REFERENCE_EXISTS,
+    CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_NOT_FOUND,
@@ -82,18 +90,17 @@ from vocal_analyzer.web.errors import (
     api_error_response,
     format_pydantic_message,
 )
+from vocal_analyzer.web.events import JobEvent, JobEventBus
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-# In-memory job store — sufficient for single-user local use.
-_jobs: dict[str, dict[str, Any]] = {}
-_jobs_lock = Lock()
 _executor = ThreadPoolExecutor(max_workers=2)
+_event_bus = JobEventBus()
+_job_store: JobStore | None = None
 _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
-JOB_TTL_SECONDS = 60 * 60
 # Conservative to accommodate slow transcription of long recordings on
 # limited CPU. Heartbeat auto-refreshes on every `_update_job` call, so
 # the effective ceiling is whatever the longest silent stretch inside a
@@ -124,17 +131,9 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
 
-_WIRE_FIELD_ALIASES: dict[str, str] = {
-    # AnalysisSettings uses ``whisper_model`` internally; the multipart
-    # field name on the wire is ``model``. Translate so 422 messages
-    # reference the form field the client actually sent.
-    "whisper_model": "model",
-}
-
-
 def _format_validation_error(exc: ValidationError) -> str:
     """Render a Pydantic ValidationError as a one-line 422 message."""
-    return format_pydantic_message(exc.errors(), aliases=_WIRE_FIELD_ALIASES)
+    return format_pydantic_message(exc.errors())
 
 
 def _settings_from_form(
@@ -163,7 +162,7 @@ def _settings_from_form(
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
-            whisper_model=model,
+            model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             speaker_similarity_method=speaker_similarity_method,
@@ -186,36 +185,127 @@ def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) -> None:
     """Record a terminal job state and completion timestamp."""
-    _update_job(
-        job_id,
-        status=status,
-        error=error,
-        completed_at=time.time(),
-    )
+    fields: dict[str, Any] = {"status": status, "error": error}
+    if status == "done":
+        job = _get_job_store().get(job_id)
+        if job is not None and job.label is None:
+            fields["label"] = job.filename or job.id
+    _update_job(job_id, **fields)
+
+
+def _job_to_snapshot(job: Job) -> dict[str, Any]:
+    error_message = None
+    if job.error:
+        error_message = job.error.get("message") or job.error.get("error")
+    return {
+        "status": job.status,
+        "progress": job.message or job.phase,
+        "filename": job.filename,
+        "audio_path": job.audio_path,
+        "result": job.result,
+        "error": error_message,
+        "label": job.label,
+        "timestamp": job.created_at,
+        "phase": job.phase,
+    }
+
+
+def _job_event_payload(job: Job | dict[str, Any]) -> dict[str, Any]:
+    snapshot = _job_to_snapshot(job) if isinstance(job, Job) else job
+    status = str(snapshot.get("status") or "queued")
+    fractions = {
+        "queued": 0.0,
+        "transcribing": 0.35,
+        "analyzing": 0.7,
+        "done": 1.0,
+        "error": 1.0,
+    }
+    return {
+        "phase": status,
+        "fraction": fractions.get(status, 0.0),
+        "message": snapshot.get("progress") or status,
+        "filename": snapshot.get("filename"),
+    }
+
+
+def _publish_job_update(job_id: str, job: Job) -> None:
+    status = job.status
+    if status == "done":
+        _event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
+    elif status == "error":
+        _event_bus.publish(
+            job_id,
+            JobEvent(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": (job.error or {}).get("message") or "Analysis failed",
+                },
+            ),
+        )
+    else:
+        _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+
+
+def _get_job_store() -> JobStore:
+    global _job_store
+    if _job_store is None:
+        _job_store = JobStore()
+    return _job_store
 
 
 def _update_job(job_id: str, **fields: Any) -> bool:
-    """Atomically update a job record if it still exists.
+    """Atomically update a durable job record if it still exists."""
+    store_fields: dict[str, Any] = {}
+    if "status" in fields:
+        store_fields["status"] = fields["status"]
+        store_fields.setdefault("phase", fields["status"])
+    if "phase" in fields:
+        store_fields["phase"] = fields["phase"]
+    if "progress" in fields:
+        store_fields["message"] = fields["progress"]
+    if "message" in fields:
+        store_fields["message"] = fields["message"]
+    if "result" in fields:
+        store_fields["result"] = fields["result"]
+    if "label" in fields:
+        store_fields["label"] = fields["label"]
+    if "error" in fields:
+        error = fields["error"]
+        store_fields["error"] = (
+            {"code": CODE_JOB_NOT_COMPLETE, "message": error}
+            if isinstance(error, str)
+            else error
+        )
 
-    Every call bumps ``last_heartbeat`` unless the caller supplies one
-    explicitly — any mutation is evidence the worker is making progress,
-    which is what the watchdog relies on. Tests that need to simulate a
-    frozen worker can pass ``last_heartbeat=<old>`` to opt out.
-    """
-    with _jobs_lock:
-        job = _jobs.get(job_id)
-        if job is None:
-            return False
-        fields.setdefault("last_heartbeat", time.time())
-        job.update(fields)
-        return True
+    try:
+        updated = _get_job_store().update(job_id, **store_fields)
+    except JobSchemaError:
+        raise
+    except Exception as exc:
+        logger.exception("Failed to update job %s.", job_id)
+        message = f"Failed to persist job state: {exc!r}"
+        _event_bus.publish(
+            job_id,
+            JobEvent(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": message,
+                },
+            ),
+        )
+        raise RuntimeError(message) from exc
+    if updated is None:
+        return False
+    _publish_job_update(job_id, updated)
+    return True
 
 
 def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
-    """Return a shallow copy of one job for consistent route reads."""
-    with _jobs_lock:
-        job = _jobs.get(job_id)
-        return None if job is None else job.copy()
+    """Return a route-friendly copy of one durable job."""
+    job = _get_job_store().get(job_id)
+    return None if job is None else _job_to_snapshot(job)
 
 
 def _watchdog_check(now: float | None = None) -> None:
@@ -228,31 +318,26 @@ def _watchdog_check(now: float | None = None) -> None:
     Holding the lock across the write is cheap — the work is a dict
     mutation.
     """
-    current_time = now if now is not None else time.time()
-    cutoff = current_time - WATCHDOG_TIMEOUT_SECONDS
+    current_time = (
+        datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
+    )
+    cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
+    active, _ = _get_job_store().list(kind="analyze", limit=10_000)
     flipped_job_ids: list[str] = []
-
-    with _jobs_lock:
-        for job_id, job in _jobs.items():
-            if job.get("status") in TERMINAL_JOB_STATUSES:
-                continue
-            last_heartbeat = job.get("last_heartbeat")
-            if last_heartbeat is None:
-                # Every creation path sets this. Missing it means a new
-                # path was added that forgot to — shout so it doesn't
-                # silently disable the watchdog for that job.
-                logger.warning(
-                    "Watchdog: job %s has no last_heartbeat; skipping "
-                    "(likely a creation path missing the field).",
-                    job_id,
-                )
-                continue
-            if last_heartbeat <= cutoff:
-                job["status"] = "error"
-                job["error"] = WATCHDOG_STUCK_ERROR_MESSAGE
-                job["completed_at"] = current_time
-                job["last_heartbeat"] = current_time
-                flipped_job_ids.append(job_id)
+    for job in active:
+        if job.status in TERMINAL_JOB_STATUSES:
+            continue
+        try:
+            updated_at = datetime.fromisoformat(job.updated_at)
+        except ValueError:
+            logger.warning("Watchdog: job %s has invalid updated_at.", job.id)
+            continue
+        if updated_at <= cutoff and _update_job(
+            job.id,
+            status="error",
+            error=WATCHDOG_STUCK_ERROR_MESSAGE,
+        ):
+            flipped_job_ids.append(job.id)
 
     for job_id in flipped_job_ids:
         logger.error(
@@ -263,41 +348,30 @@ def _watchdog_check(now: float | None = None) -> None:
 
 
 def _expire_jobs(now: float | None = None) -> None:
-    """Remove old terminal jobs and their uploaded audio files."""
+    """Run lightweight maintenance for durable jobs."""
     _watchdog_check(now=now)
 
-    cutoff = (now if now is not None else time.time()) - JOB_TTL_SECONDS
-    expired_paths: list[Path] = []
 
-    with _jobs_lock:
-        expired_job_ids = [
-            job_id
-            for job_id, job in _jobs.items()
-            if job.get("status") in TERMINAL_JOB_STATUSES
-            and (job.get("completed_at") or 0) <= cutoff
-        ]
-        for job_id in expired_job_ids:
-            job = _jobs.pop(job_id)
-            audio_path = job.get("audio_path")
-            if audio_path:
-                expired_paths.append(Path(audio_path))
-
-    _safe_unlink_paths(expired_paths)
+def reconcile_abandoned_jobs() -> None:
+    """Mark in-progress jobs from a previous process as errored on startup."""
+    try:
+        jobs, _ = _get_job_store().list(kind="analyze", limit=10_000)
+    except Exception:
+        logger.exception("Failed to reconcile abandoned jobs on startup.")
+        return
+    for job in jobs:
+        if job.status in TERMINAL_JOB_STATUSES:
+            continue
+        _update_job(
+            job.id,
+            status="error",
+            error="Process restarted before analysis completed.",
+        )
 
 
 def shutdown_resources() -> None:
     """Clean up executor threads and temporary upload artifacts."""
     _executor.shutdown(wait=False, cancel_futures=True)
-
-    with _jobs_lock:
-        audio_paths = [
-            Path(job["audio_path"])
-            for job in _jobs.values()
-            if job.get("audio_path")
-        ]
-        _jobs.clear()
-
-    _safe_unlink_paths(audio_paths)
 
     if _upload_dir.exists():
         for leftover_path in _upload_dir.iterdir():
@@ -338,30 +412,6 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
 
 
 atexit.register(shutdown_resources)
-
-
-def _persist_web_session(
-    result: AnalysisResult,
-    web_result_blob: dict[str, Any],
-    audio_path: Path,
-    original_filename: str,
-) -> str | None:
-    """Best-effort persist of a completed web analysis as a durable session."""
-    try:
-        session = Session.from_result(result)
-        session.file_path = original_filename
-
-        web_sessions.write_web_session(
-            session.id, audio_path, original_filename, web_result_blob,
-        )
-        storage = JsonStorage()
-        storage.save_session(session)
-        web_sessions.enforce_retention(storage, max_web_sessions=50)
-        logger.info("Persisted web session %s for %s.", session.id[:8], original_filename)
-        return session.id
-    except Exception:
-        logger.exception("Failed to persist web session (non-fatal).")
-        return None
 
 
 def _run_analysis(
@@ -594,15 +644,6 @@ def _run_analysis(
             return
         _mark_job_terminal(job_id, status="done")
 
-        job_snapshot = _get_job_snapshot(job_id)
-        if job_snapshot:
-            _persist_web_session(
-                result,
-                web_result_blob,
-                audio_path,
-                job_snapshot.get("filename", audio_path.name),
-            )
-
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
         _mark_job_terminal(job_id, status="error", error=str(e))
     except Exception as e:
@@ -629,7 +670,7 @@ async def get_docs_links() -> JSONResponse:
     )
 
 
-@router.post("/upload")
+@router.post("/jobs")
 async def upload_audio(
     file: UploadFile,
     pitch_floor: float | None = Form(default=None),
@@ -650,7 +691,6 @@ async def upload_audio(
     dataclass defaults so legacy clients (and the existing test fixtures)
     continue to work without sending any settings.
     """
-    _expire_jobs()
     if not file.filename:
         return api_error_response(
             ApiError(
@@ -691,7 +731,9 @@ async def upload_audio(
 
     job_id = str(uuid.uuid4())[:8]
     filename = Path(file.filename).name
-    audio_path = _upload_dir / f"{job_id}_{filename}"
+    store = _get_job_store()
+    audio_path = store.artifact_path(job_id, filename)
+    audio_path.parent.mkdir(parents=True, exist_ok=True)
     bytes_written = 0
     upload_too_large = False
 
@@ -726,17 +768,14 @@ async def upload_audio(
             ),
         )
 
-    with _jobs_lock:
-        _jobs[job_id] = {
-            "status": "queued",
-            "progress": "Queued for analysis",
-            "filename": filename,
-            "audio_path": str(audio_path),
-            "result": None,
-            "error": None,
-            "completed_at": None,
-            "last_heartbeat": time.time(),
-        }
+    store.create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(audio_path),
+            filename=filename,
+        )
+    )
 
     _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
 
@@ -752,13 +791,36 @@ async def get_config() -> JSONResponse:
     the dropdown stays in sync with whatever the CLI just wrote.
     """
     config = load_config()
-    return JSONResponse(
-        {
-            "whisper_model": config.whisper_model,
-            "supported_models": list(SUPPORTED_MODELS),
-            "goal_profile": config.goal_profile,
-        }
+    view = AppConfigView(
+        whisper_model=config.whisper_model,
+        supported_models=tuple(SUPPORTED_MODELS),
+        goal_profile=config.goal_profile,
     )
+    return JSONResponse(view.model_dump(mode="json"))
+
+
+@router.put("/config")
+async def update_config(update: ConfigUpdate) -> JSONResponse:
+    """Persist user defaults shared by the CLI and dashboard."""
+    try:
+        config = persist_config_update(
+            whisper_model=update.whisper_model,
+            goal_profile=update.goal_profile,
+        )
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_CONFIG_VALIDATION,
+                message=str(exc),
+                status=422,
+            ),
+        )
+    view = AppConfigView(
+        whisper_model=config.whisper_model,
+        supported_models=tuple(SUPPORTED_MODELS),
+        goal_profile=config.goal_profile,
+    )
+    return JSONResponse(view.model_dump(mode="json"))
 
 
 @router.get("/speaker-references")
@@ -770,20 +832,112 @@ async def get_speaker_references() -> JSONResponse:
     stays a deliberate CLI action. An empty list means the selector
     stays hidden in the UI.
     """
-    entries = list_enrollments()
-    return JSONResponse(
-        {
-            "references": [
-                {
-                    "name": e.name,
-                    "embedding_model_name": e.embedding_model_name,
-                    "embedding_model_version": e.embedding_model_version,
-                    "created_at": e.created_at,
-                }
-                for e in entries
-            ],
-        }
+    return await list_references()
+
+
+@router.get("/references")
+async def list_references() -> JSONResponse:
+    """List enrolled speaker references."""
+    payload = ReferenceList(
+        references=tuple(
+            ReferenceView.from_enrollment(enrollment)
+            for enrollment in list_enrollments()
+        ),
     )
+    return JSONResponse(payload.model_dump(mode="json"))
+
+
+@router.post("/references")
+async def create_reference(
+    file: UploadFile,
+    name: str = Form(...),
+) -> JSONResponse:
+    """Create a speaker reference enrollment from uploaded audio."""
+    try:
+        normalized_name = sanitize_name(name)
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    if any(enrollment.name == normalized_name for enrollment in list_enrollments()):
+        return api_error_response(
+            ApiError(
+                code=CODE_REFERENCE_EXISTS,
+                message=f"Reference {normalized_name!r} already exists.",
+                status=409,
+            ),
+        )
+
+    filename = Path(file.filename or "reference.wav").name
+    audio_path = _upload_dir / f"reference_{uuid.uuid4().hex}_{filename}"
+    try:
+        with audio_path.open("wb") as handle:
+            async for chunk in _iter_upload_chunks(file):
+                handle.write(chunk)
+    except OSError:
+        logger.exception("Failed to save uploaded reference audio.")
+        _safe_unlink(audio_path)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to save uploaded audio.",
+                status=500,
+            ),
+        )
+    finally:
+        await file.close()
+
+    try:
+        enrollment = enroll_from_audio(audio_path, name=normalized_name)
+    except NeuralUnavailableError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_NEURAL_UNAVAILABLE,
+                message=str(exc),
+                status=503,
+                details={"install_hint": "uv sync --extra neural"},
+            ),
+        )
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    except (EnrollmentModelMissingError, FileNotFoundError) as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_NEURAL_UNAVAILABLE,
+                message=str(exc),
+                status=503,
+                details={"install_hint": "uv sync --extra neural"},
+            ),
+        )
+    finally:
+        _safe_unlink(audio_path)
+
+    return JSONResponse(
+        ReferenceView.from_enrollment(enrollment).model_dump(mode="json"),
+        status_code=201,
+    )
+
+
+@router.delete("/references/{name}")
+async def delete_reference(name: str):
+    """Delete a speaker reference enrollment."""
+    try:
+        normalized_name = sanitize_name(name)
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    if not delete_enrollment(normalized_name):
+        return api_error_response(
+            ApiError(
+                code=CODE_REFERENCE_NOT_FOUND,
+                message="Reference not found",
+                status=404,
+            ),
+        )
+    return Response(status_code=204)
 
 
 @router.get("/profiles")
@@ -811,17 +965,57 @@ async def get_profiles() -> JSONResponse:
     })
 
 
-@router.get("/status/{job_id}")
-async def get_status(job_id: str) -> JSONResponse:
-    """Poll analysis job status.
-
-    Note: the ``error`` field on this response is the worker's terminal
-    error string, not the structured-envelope ``error`` alias. They
-    share a key by historical accident; do not collapse them.
-    """
+@router.get("/jobs/{job_id}")
+async def get_job(job_id: str) -> JSONResponse:
+    """Return one durable job resource."""
     _expire_jobs()
-    job = _get_job_snapshot(job_id)
-    if not job:
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    if job is None:
+        return api_error_response(
+            ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
+        )
+
+    payload: dict[str, Any] = {
+        "id": job.id,
+        "kind": job.kind,
+        "status": job.status,
+        "phase": job.phase,
+        "progress": job.message,
+        "filename": job.filename,
+        "label": job.label,
+        "timestamp": job.created_at,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+        "input": job.input,
+        "error": job.error,
+    }
+    if job.status == "done":
+        payload["result"] = job.result
+        if job.result:
+            payload.update(job.result)
+    return JSONResponse(payload)
+
+
+def _format_sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+@router.get("/jobs/{job_id}/events")
+async def job_events(job_id: str):
+    """Stream job progress events to the dashboard via Server-Sent Events."""
+    _expire_jobs()
+    job = _get_job_store().get(job_id)
+    if job is None:
         return api_error_response(
             ApiError(
                 code=CODE_JOB_NOT_FOUND,
@@ -830,49 +1024,86 @@ async def get_status(job_id: str) -> JSONResponse:
             ),
         )
 
-    return JSONResponse({
-        "status": job["status"],
-        "progress": job["progress"],
-        "filename": job["filename"],
-        "error": job.get("error"),
-    })
+    def _iter_events():
+        subscriber = _event_bus.subscribe(job_id)
+        try:
+            latest = _get_job_store().get(job_id)
+            if latest is None:
+                yield _format_sse(
+                    "error",
+                    {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                )
+                return
+            yield _format_sse("snapshot", _job_event_payload(latest))
+            if latest.status == "done":
+                yield _format_sse("done", {"job_id": job_id})
+                return
+            if latest.status == "error":
+                yield _format_sse(
+                    "error",
+                    {
+                        "code": CODE_JOB_NOT_COMPLETE,
+                        "message": (
+                            (latest.error or {}).get("message") or "Analysis failed"
+                        ),
+                    },
+                )
+                return
+
+            while True:
+                try:
+                    event = subscriber.get(timeout=15)
+                except queue.Empty:
+                    latest = _get_job_store().get(job_id)
+                    if latest is None:
+                        yield _format_sse(
+                            "error",
+                            {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                        )
+                        return
+                    if latest.status == "done":
+                        yield _format_sse("done", {"job_id": job_id})
+                        return
+                    if latest.status == "error":
+                        yield _format_sse(
+                            "error",
+                            {
+                                "code": CODE_JOB_NOT_COMPLETE,
+                                "message": (
+                                    (latest.error or {}).get("message")
+                                    or "Analysis failed"
+                                ),
+                            },
+                        )
+                        return
+                    yield ": keepalive\n\n"
+                    continue
+                yield _format_sse(event.type, event.data)
+                if event.type in {"done", "error"}:
+                    return
+        except Exception:
+            logger.exception("Job event stream failed for %s.", job_id)
+            yield _format_sse(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": "Job event stream failed.",
+                },
+            )
+        finally:
+            _event_bus.unsubscribe(job_id, subscriber)
+
+    return StreamingResponse(_iter_events(), media_type="text/event-stream")
 
 
-@router.get("/result/{job_id}")
-async def get_result(job_id: str) -> JSONResponse:
-    """Get full analysis results for a completed job."""
-    _expire_jobs()
-    job = _get_job_snapshot(job_id)
-    if not job:
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
-
-    if job["status"] != "done":
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_COMPLETE,
-                message=f"Job not complete (status: {job['status']})",
-                status=409,
-                details={"status": job["status"]},
-            ),
-        )
-
-    return JSONResponse(job["result"])
-
-
-@router.get("/audio/{job_id}")
+@router.get("/jobs/{job_id}/audio")
 async def get_audio(job_id: str):
     """Serve the uploaded audio file back for playback."""
     from fastapi.responses import FileResponse
 
     _expire_jobs()
-    job = _get_job_snapshot(job_id)
-    if not job:
+    job = _get_job_store().get(job_id)
+    if job is None:
         return api_error_response(
             ApiError(
                 code=CODE_JOB_NOT_FOUND,
@@ -881,8 +1112,8 @@ async def get_audio(job_id: str):
             ),
         )
 
-    audio_path = Path(job["audio_path"])
-    if not audio_path.exists():
+    audio_path = None if job.audio_path is None else Path(job.audio_path)
+    if audio_path is None or not audio_path.exists():
         return api_error_response(
             ApiError(
                 code=CODE_AUDIO_NOT_FOUND,
@@ -891,31 +1122,38 @@ async def get_audio(job_id: str):
             ),
         )
 
-    media_type = mimetypes.guess_type(job["filename"])[0] or "application/octet-stream"
-    return FileResponse(audio_path, media_type=media_type, filename=job["filename"])
+    filename = job.filename or audio_path.name
+    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return FileResponse(audio_path, media_type=media_type, filename=filename)
 
 
 @router.get("/sessions")
-async def list_sessions() -> JSONResponse:
-    """List saved analysis sessions."""
+async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
+    """List saved analysis sessions as a view over completed analyze jobs."""
     _expire_jobs()
-
+    limit = max(1, min(limit, 200))
     try:
-        storage = JsonStorage()
-        sessions = storage.list_sessions()
-        web_ids = web_sessions.list_web_session_ids()
-    except SessionSchemaError as exc:
-        logger.exception("history.json carries an unsupported schema_version.")
+        jobs, next_cursor = _get_job_store().list(
+            kind="analyze",
+            status="done",
+            label_set=True,
+            limit=limit,
+            cursor=cursor,
+        )
+    except JobSchemaError as exc:
         return api_error_response(
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
-                message="Saved sessions use a newer storage format than this build supports.",
-                status=500,
+                message=(
+                    "Saved sessions use an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
                 details={"found": exc.found, "expected": exc.expected},
             ),
         )
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to load saved sessions.")
+    except (ValueError, OSError, json.JSONDecodeError):
+        logger.exception("Failed to load saved sessions from JobStore.")
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_READ_FAILED,
@@ -923,31 +1161,34 @@ async def list_sessions() -> JSONResponse:
                 status=500,
             ),
         )
-    web_only = [s for s in sessions if s.id in web_ids][:50]
-    return JSONResponse([
-        {
-            "id": s.id,
-            "label": s.label,
-            "timestamp": s.timestamp,
-            "filename": Path(s.file_path).name if s.file_path else None,
-        }
-        for s in web_only
-    ])
+    return JSONResponse({
+        "items": [
+            {
+                "id": job.id,
+                "label": job.label,
+                "timestamp": job.created_at,
+                "filename": job.filename,
+            }
+            for job in jobs
+        ],
+        "next_cursor": next_cursor,
+    })
 
 
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
-    """Return the full stored web result blob for a past session."""
+    """Return one completed analyze job through the session view."""
     try:
-        storage = JsonStorage()
-        session = storage.get_session(session_id)
-    except SessionSchemaError as exc:
-        logger.exception("history.json carries an unsupported schema_version.")
+        job = _get_job_store().get(session_id)
+    except JobSchemaError as exc:
         return api_error_response(
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
-                message="This session uses a newer storage format than this build supports.",
-                status=500,
+                message=(
+                    "This session uses an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
                 details={"found": exc.found, "expected": exc.expected},
             ),
         )
@@ -960,7 +1201,7 @@ async def get_session(session_id: str) -> JSONResponse:
                 status=500,
             ),
         )
-    if session is None:
+    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_NOT_FOUND,
@@ -969,33 +1210,12 @@ async def get_session(session_id: str) -> JSONResponse:
             ),
         )
 
-    try:
-        blob = web_sessions.read_web_result(session.id)
-    except WebSessionSchemaError as exc:
-        logger.exception("web_result.json carries an unsupported schema_version.")
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This session uses a newer storage format than this build supports.",
-                status=500,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    if blob is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session result data not found",
-                status=404,
-            ),
-        )
-
     return JSONResponse({
-        "id": session.id,
-        "label": session.label,
-        "timestamp": session.timestamp,
-        "filename": Path(session.file_path).name if session.file_path else None,
-        "result": blob,
+        "id": job.id,
+        "label": job.label,
+        "timestamp": job.created_at,
+        "filename": job.filename,
+        "result": job.result,
     })
 
 
@@ -1005,15 +1225,16 @@ async def get_session_audio(session_id: str):
     from fastapi.responses import FileResponse
 
     try:
-        storage = JsonStorage()
-        session = storage.get_session(session_id)
-    except SessionSchemaError as exc:
-        logger.exception("history.json carries an unsupported schema_version.")
+        job = _get_job_store().get(session_id)
+    except JobSchemaError as exc:
         return api_error_response(
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
-                message="This session uses a newer storage format than this build supports.",
-                status=500,
+                message=(
+                    "This session uses an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
                 details={"found": exc.found, "expected": exc.expected},
             ),
         )
@@ -1026,7 +1247,7 @@ async def get_session_audio(session_id: str):
                 status=500,
             ),
         )
-    if session is None:
+    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_NOT_FOUND,
@@ -1035,7 +1256,7 @@ async def get_session_audio(session_id: str):
             ),
         )
 
-    audio = web_sessions.audio_path_for(session.id)
+    audio = Path(job.audio_path) if job.audio_path else None
     if audio is None or not audio.exists():
         return api_error_response(
             ApiError(
@@ -1045,12 +1266,12 @@ async def get_session_audio(session_id: str):
             ),
         )
 
-    filename = Path(session.file_path).name if session.file_path else audio.name
+    filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     return FileResponse(audio, media_type=media_type, filename=filename)
 
 
-@router.post("/sessions/{session_id}/rerun")
+@router.post("/sessions/{session_id}/jobs")
 async def rerun_session(
     session_id: str,
     pitch_floor: float | None = Form(default=None),
@@ -1065,8 +1286,6 @@ async def rerun_session(
     speaker_reference: str | None = Form(default=None),
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
-    _expire_jobs()
-
     try:
         settings = _settings_from_form(
             pitch_floor=pitch_floor,
@@ -1096,9 +1315,13 @@ async def rerun_session(
             ),
         )
 
-    storage = JsonStorage()
-    session = storage.get_session(session_id)
-    if session is None:
+    session = _get_job_store().get(session_id)
+    if (
+        session is None
+        or session.kind != "analyze"
+        or session.status != "done"
+        or session.label is None
+    ):
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_NOT_FOUND,
@@ -1107,7 +1330,7 @@ async def rerun_session(
             ),
         )
 
-    source_audio = web_sessions.audio_path_for(session.id)
+    source_audio = Path(session.audio_path) if session.audio_path else None
     if source_audio is None or not source_audio.exists():
         return api_error_response(
             ApiError(
@@ -1118,21 +1341,41 @@ async def rerun_session(
         )
 
     job_id = str(uuid.uuid4())[:8]
-    original_filename = Path(session.file_path).name if session.file_path else source_audio.name
-    rerun_audio = _upload_dir / f"{job_id}_{original_filename}"
-    shutil.copy2(source_audio, rerun_audio)
+    original_filename = session.filename or source_audio.name
+    store = _get_job_store()
+    rerun_audio = store.artifact_path(job_id, original_filename)
+    rerun_audio.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.copy2(source_audio, rerun_audio)
+    except OSError:
+        logger.exception("Failed to copy session audio for rerun %s.", session_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to prepare session audio for re-analysis.",
+                status=500,
+            ),
+        )
 
-    with _jobs_lock:
-        _jobs[job_id] = {
-            "status": "queued",
-            "progress": "Queued for re-analysis",
-            "filename": original_filename,
-            "audio_path": str(rerun_audio),
-            "result": None,
-            "error": None,
-            "completed_at": None,
-            "last_heartbeat": time.time(),
-        }
+    try:
+        store.create(
+            Job.new(
+                id=job_id,
+                input=settings.model_dump(mode="json", exclude_none=True),
+                audio_path=str(rerun_audio),
+                filename=original_filename,
+            )
+        )
+    except Exception:
+        _safe_unlink(rerun_audio)
+        logger.exception("Failed to persist rerun job for session %s.", session_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to create re-analysis job.",
+                status=500,
+            ),
+        )
 
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
 
@@ -1141,17 +1384,14 @@ async def rerun_session(
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str):
-    """Remove a saved session and its persisted audio/result files.
-
-    The history-row delete runs first so the user-visible "session
-    exists" signal disappears even if filesystem cleanup fails. A
-    leftover ``sessions/<id>/`` directory becomes a known orphan
-    (eventually pruned by retention) instead of a ghost session that
-    keeps showing up in the list and refuses to load.
-    """
-    storage = JsonStorage()
-    session = storage.get_session(session_id)
-    if session is None:
+    """Remove a saved session job and its persisted artifacts."""
+    session = _get_job_store().get(session_id)
+    if (
+        session is None
+        or session.kind != "analyze"
+        or session.status != "done"
+        or session.label is None
+    ):
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_NOT_FOUND,
@@ -1160,17 +1400,11 @@ async def delete_session(session_id: str):
             ),
         )
 
-    storage.delete_session(session.id)
     try:
-        web_sessions.delete_web_session_dir(session.id)
+        _get_job_store().delete(session.id)
     except OSError:
-        # The history row is already gone, so the user sees the session
-        # disappear from the list. Log loudly so the orphan directory
-        # is observable; surface the failure to the client so it can
-        # show "session deleted, but disk cleanup failed" if it wants.
         logger.exception(
-            "Removed history row for %s but failed to remove session "
-            "directory; will be reaped by retention.",
+            "Removed job row for %s but failed to remove session artifacts.",
             session.id,
         )
         return api_error_response(

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 
@@ -473,6 +474,13 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     assert not any(
         finding["kind"] == "comparator_delta" for finding in result["warnings"]
     )
+    assert result["info"] == [
+        {
+            "entry_id": "entry-1",
+            "kind": "comparator_skipped",
+            "reason": "missing_status",
+        }
+    ]
 
 
 @pytest.mark.parametrize(
@@ -510,6 +518,9 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     assert result["passed"] is True, label
     assert not any(
         finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    ), label
+    assert any(
+        finding["kind"] == "comparator_skipped" for finding in result.get("info", [])
     ), label
 
 
@@ -584,6 +595,9 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     assert not any(
         finding["kind"] == "comparator_delta" for finding in result["warnings"]
     )
+    skipped = [finding for finding in result["info"] if finding["kind"] == "comparator_skipped"]
+    assert skipped
+    assert skipped[0]["comparator"] == "pyin"
 
 
 def test_compare_to_baseline_skips_non_finite_comparator_values(
@@ -853,6 +867,73 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     assert not any(
         finding["kind"] == "comparator_delta" for finding in result["warnings"]
     )
+
+
+def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    monkeypatch.setattr(
+        compare,
+        "get_suite_manifest",
+        lambda _suite_name: SuiteManifest(
+            name="public-seed",
+            version="v1",
+            archives={},
+            entries=(),
+            metric_tolerances={},
+        ),
+    )
+    monkeypatch.setattr(compare, "METRIC_TOLERANCES", {})
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "status": "ok",
+        "values": {"pitch.median": 120.0},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert not any(
+        finding["kind"] == "comparator_delta" for finding in result["warnings"]
+    )
+
+
+def test_compare_to_baseline_logs_missing_comparator_status(
+    tmp_path: Path,
+    monkeypatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "values": {"pitch.median": 120.0},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    with caplog.at_level(logging.DEBUG, logger="benchmarks.compare"):
+        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert "non-ok or missing status" in caplog.text
 
 
 def test_manifest_metric_tolerance_overrides_global(

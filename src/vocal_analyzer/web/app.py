@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
-from vocal_analyzer.web.api import router
+from vocal_analyzer.web.api import reconcile_abandoned_jobs, router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
@@ -59,8 +59,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(
         RequestValidationError, _validation_exception_handler,
     )
-    app.include_router(router, prefix="/api")
-    app.include_router(benchmark_router, prefix="/api/benchmarks")
+    app.include_router(router, prefix="/api/v1")
+    app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
+
+    app.router.on_startup.append(reconcile_abandoned_jobs)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

@@ -39,6 +39,25 @@ if [ -n "$docs_changed" ]; then
     fi
 fi
 
+openapi_changed=$(echo "$changed_paths" | grep -E "^(src/vocal_analyzer/web/|scripts/dump_openapi\.py$|docs/api/openapi\.json$|Makefile$)" || true)
+
+if [ -n "$openapi_changed" ]; then
+    echo "API sources changed — checking OpenAPI artifact..."
+    tmp_openapi=$(mktemp)
+    trap 'rm -f "$tmp_openapi"' EXIT
+    if ! output=$(cd "$PROJECT_ROOT" && uv run python scripts/dump_openapi.py "$tmp_openapi" 2>&1); then
+        echo "OpenAPI generation failed:"
+        echo "$output"
+        exit 1
+    fi
+    if ! diff_output=$(diff -u "$PROJECT_ROOT/docs/api/openapi.json" "$tmp_openapi" 2>&1); then
+        echo "OpenAPI drift — run 'make openapi' and commit the result."
+        echo "$diff_output"
+        exit 1
+    fi
+    echo "OpenAPI artifact is current"
+fi
+
 lint_changed=$(echo "$changed_paths" | grep -E "^(src/|tests/|benchmarks/|scripts/|\.github/workflows/|pyproject\.toml$|Makefile$)" || true)
 
 if [ -n "$lint_changed" ]; then
