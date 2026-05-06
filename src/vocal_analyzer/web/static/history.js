@@ -21,6 +21,7 @@ class HistorySidebar {
         const resp = await fetch(window.apiClient.listSessions(cursor));
         if (!resp.ok) {
           console.warn('History refresh failed:', resp.status, resp.statusText);
+          this._showUnavailable();
           return;
         }
         const payload = await resp.json();
@@ -31,15 +32,24 @@ class HistorySidebar {
       this._sessions = sessions;
     } catch (err) {
       console.warn('History refresh error:', err);
+      this._showUnavailable();
       return;
     }
     this._render();
+  }
+
+  _showUnavailable() {
+    this._sessions = [];
+    this._listEl.hidden = true;
+    this._emptyEl.hidden = false;
+    this._emptyEl.textContent = 'History unavailable.';
   }
 
   _render() {
     if (!this._sessions.length) {
       this._listEl.hidden = true;
       this._emptyEl.hidden = false;
+      this._emptyEl.textContent = 'No sessions yet.';
       return;
     }
 

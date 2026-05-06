@@ -2018,6 +2018,26 @@ def test_rerun_session_not_found(client):
     assert resp.status_code == 404
 
 
+def test_rerun_session_copy_failure_returns_envelope(client, monkeypatch):
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    def _fail_copy(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(api.shutil, "copy2", _fail_copy)
+
+    resp = client.post(
+        f"/api/v1/sessions/{session_id}/jobs",
+        data={"pitch_ceiling": "800"},
+    )
+
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == "audio_save_failed"
+    assert "prepare session audio" in body["message"]
+
+
 def test_rerun_session_invalid_settings(client):
     """Invalid settings should return 422 before touching the session."""
     _upload_with_analysis(client)

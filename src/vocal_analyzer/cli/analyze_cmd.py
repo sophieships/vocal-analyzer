@@ -240,7 +240,12 @@ def analyze(
     # Save to history unless --no-save
     if not no_save:
         try:
+            import sqlite3
+
             from vocal_analyzer.storage.jobs import Job, JobStore
+            from vocal_analyzer.storage.jobs import (
+                UnsupportedSchemaVersionError as JobSchemaError,
+            )
 
             storage = JobStore()
             filename = Path(result.audio_info.file_path).name
@@ -260,5 +265,5 @@ def analyze(
                 f"[dim]Session saved (id: {session.id[:8]}). "
                 f"Run 'vocal-analyzer history' to view past sessions.[/dim]"
             )
-        except (OSError, json.JSONDecodeError) as e:
+        except (OSError, json.JSONDecodeError, sqlite3.DatabaseError, JobSchemaError) as e:
             console.print(f"[yellow]Warning:[/yellow] Failed to save session: {e}")

@@ -282,9 +282,19 @@ def _update_job(job_id: str, **fields: Any) -> bool:
         updated = _get_job_store().update(job_id, **store_fields)
     except JobSchemaError:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to update job %s.", job_id)
-        return False
+        _event_bus.publish(
+            job_id,
+            JobEvent(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": "Failed to persist job state.",
+                },
+            ),
+        )
+        raise RuntimeError(f"Failed to update job {job_id}") from exc
     if updated is None:
         return False
     _publish_job_update(job_id, updated)
@@ -997,31 +1007,71 @@ async def job_events(job_id: str):
         )
 
     def _iter_events():
-        yield _format_sse("snapshot", _job_event_payload(job))
-        if job.status == "done":
-            yield _format_sse("done", {"job_id": job_id})
-            return
-        if job.status == "error":
-            yield _format_sse(
-                "error",
-                {
-                    "code": CODE_JOB_NOT_COMPLETE,
-                    "message": (job.error or {}).get("message") or "Analysis failed",
-                },
-            )
-            return
-
         subscriber = _event_bus.subscribe(job_id)
         try:
+            latest = _get_job_store().get(job_id)
+            if latest is None:
+                yield _format_sse(
+                    "error",
+                    {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                )
+                return
+            yield _format_sse("snapshot", _job_event_payload(latest))
+            if latest.status == "done":
+                yield _format_sse("done", {"job_id": job_id})
+                return
+            if latest.status == "error":
+                yield _format_sse(
+                    "error",
+                    {
+                        "code": CODE_JOB_NOT_COMPLETE,
+                        "message": (
+                            (latest.error or {}).get("message") or "Analysis failed"
+                        ),
+                    },
+                )
+                return
+
             while True:
                 try:
                     event = subscriber.get(timeout=15)
                 except queue.Empty:
+                    latest = _get_job_store().get(job_id)
+                    if latest is None:
+                        yield _format_sse(
+                            "error",
+                            {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                        )
+                        return
+                    if latest.status == "done":
+                        yield _format_sse("done", {"job_id": job_id})
+                        return
+                    if latest.status == "error":
+                        yield _format_sse(
+                            "error",
+                            {
+                                "code": CODE_JOB_NOT_COMPLETE,
+                                "message": (
+                                    (latest.error or {}).get("message")
+                                    or "Analysis failed"
+                                ),
+                            },
+                        )
+                        return
                     yield ": keepalive\n\n"
                     continue
                 yield _format_sse(event.type, event.data)
                 if event.type in {"done", "error"}:
                     return
+        except Exception:
+            logger.exception("Job event stream failed for %s.", job_id)
+            yield _format_sse(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": "Job event stream failed.",
+                },
+            )
         finally:
             _event_bus.unsubscribe(job_id, subscriber)
 
@@ -1277,16 +1327,37 @@ async def rerun_session(
     store = _get_job_store()
     rerun_audio = store.artifact_path(job_id, original_filename)
     rerun_audio.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source_audio, rerun_audio)
-
-    store.create(
-        Job.new(
-            id=job_id,
-            input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=str(rerun_audio),
-            filename=original_filename,
+    try:
+        shutil.copy2(source_audio, rerun_audio)
+    except OSError:
+        logger.exception("Failed to copy session audio for rerun %s.", session_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to prepare session audio for re-analysis.",
+                status=500,
+            ),
         )
-    )
+
+    try:
+        store.create(
+            Job.new(
+                id=job_id,
+                input=settings.model_dump(mode="json", exclude_none=True),
+                audio_path=str(rerun_audio),
+                filename=original_filename,
+            )
+        )
+    except Exception:
+        _safe_unlink(rerun_audio)
+        logger.exception("Failed to persist rerun job for session %s.", session_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to create re-analysis job.",
+                status=500,
+            ),
+        )
 
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
 

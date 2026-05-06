@@ -94,12 +94,13 @@
     let payload;
     try {
       const resp = await fetch(window.apiClient.getConfig());
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        setStatus('Failed to load defaults.', true);
+        return;
+      }
       payload = await resp.json();
     } catch (_err) {
-      // The dropdown stays empty if the endpoint is unavailable; the
-      // backend still falls back to the persisted CLI default for the
-      // analysis run.
+      setStatus('Failed to load defaults.', true);
       return;
     }
 
@@ -214,9 +215,13 @@
     let payload;
     try {
       const resp = await fetch(window.apiClient.listReferences());
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        setReferenceStatus('References unavailable.', true);
+        return;
+      }
       payload = await resp.json();
     } catch (_err) {
+      setReferenceStatus('References unavailable.', true);
       return;
     }
     const references = Array.isArray(payload.references)
@@ -498,15 +503,17 @@
       await loadResults(jobId);
     });
     source.addEventListener('error', (event) => {
-      source.close();
       if (!isEventCurrent(jobId, eventState)) return;
+      if (!event.data) {
+        setStatus('Connection interrupted. Reconnecting...');
+        return;
+      }
+      source.close();
       let message = 'Analysis failed';
-      if (event.data) {
-        try {
-          message = readApiError(JSON.parse(event.data), message);
-        } catch (_err) {
-          message = 'Analysis failed';
-        }
+      try {
+        message = readApiError(JSON.parse(event.data), message);
+      } catch (_err) {
+        message = 'Analysis failed';
       }
       stopJobEvents(message, true);
     });

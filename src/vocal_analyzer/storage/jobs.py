@@ -231,7 +231,7 @@ class JobStore:
         if job.result is not None:
             result_path = "result.json"
             result_tmp = (job_dir / result_path).with_suffix(".json.tmp")
-            result_payload = {"schema_version": SCHEMA_VERSION, **job.result}
+            result_payload = {**job.result, "schema_version": SCHEMA_VERSION}
             result_tmp.write_text(
                 json.dumps(result_payload, indent=2, sort_keys=True),
             )

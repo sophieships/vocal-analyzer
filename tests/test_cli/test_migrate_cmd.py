@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.migrate_cmd import WEB_SCHEMA_VERSION, migrate_storage
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
-from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.jobs import Job, JobStore
 
 runner = CliRunner()
 
@@ -81,6 +81,40 @@ def test_migrate_storage_dry_run_does_not_write(tmp_path: Path) -> None:
     assert summary.history_upgraded == 1
     assert json.loads(history_path.read_text())[0]["schema_version"] == "1"
     assert not (tmp_path / "jobs.db").exists()
+
+
+def test_migrate_storage_reports_corrupt_history(tmp_path: Path) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text("{not json")
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+    )
+
+    assert summary.errors
+    assert str(history_path) in summary.errors[0]
+
+
+def test_rebuild_index_preserves_existing_job_blobs(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(
+        Job.new(id="post-migration", filename="voice.wav", label="voice.wav")
+        .with_updates(status="done", phase="done", result={"analysis": {"pitch": {}}})
+    )
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert summary.jobs_indexed == 1
+    assert JobStore(tmp_path).get("post-migration") is not None
 
 
 def test_migrate_command_is_registered() -> None:

@@ -52,11 +52,11 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 6. The engine returns one `AnalysisResult`.
 7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
 8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
-9. `storage/json_storage.py` optionally appends a `Session` to local history.
+9. `storage/jobs.py` optionally persists a completed analyze job to local history.
 
 ## What is architecturally special here
 
-- The repo is deliberately **not** a service. There is no API server, queue, or database.
+- The repo stays local-first. The web UI uses FastAPI and a local SQLite job index, but there is no hosted multi-user service.
 - `analyze_sound()` is the clean computation seam and should stay reusable and test-friendly.
 - The formant pipeline has **two modes**:
   - whole-recording: historical continuity baseline

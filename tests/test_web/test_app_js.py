@@ -107,6 +107,13 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     assert "POLL_INTERVAL_MS" not in app_js
 
 
+def test_eventsource_transport_error_does_not_stop_job() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "if (!event.data)" in app_js
+    assert "Connection interrupted. Reconnecting..." in app_js
+
+
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     """The collapse helper should write '1' to localStorage when collapsing."""
     source = APP_JS_PATH.read_text()
