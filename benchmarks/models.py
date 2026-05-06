@@ -91,7 +91,7 @@ class CorpusEntryMetadata(TypedDict):
     expected_values: NotRequired[dict[str, object] | None]
     reference_source: NotRequired[dict[str, object] | None]
     comparator_metadata: NotRequired[dict[str, object] | None]
-    expected_warnings: NotRequired[list[str]]
+    expected_warnings: NotRequired[frozenset[str]]
 
 
 class DerivedControlMetadata(TypedDict):
@@ -115,9 +115,9 @@ class AudioInfoPayload(TypedDict):
     num_channels: int
     file_path: str
     recording_date: str | None
-    # SNR is an optional informational field added in #74. Stripped
-    # from exact-stability comparisons because the percentile-based
-    # estimator is sensitive to per-frame quantization noise.
+    # SNR is optional informational metadata. It is stripped from
+    # exact-stability comparisons because the percentile-based estimator is
+    # sensitive to per-frame quantization noise.
     estimated_snr_db: NotRequired[float]
 
 
@@ -393,6 +393,16 @@ class ComparatorDeltaFinding(TypedDict):
     allowed: float
 
 
+class ComparatorSkippedFinding(TypedDict):
+    """An independent comparator result was present but could not be compared."""
+
+    entry_id: str
+    kind: Literal["comparator_skipped"]
+    reason: str
+    comparator: NotRequired[str]
+    status: NotRequired[str]
+
+
 class ExpectedWarningMissingFinding(TypedDict):
     """An entry declared an expected warning the analyzer never fired."""
 
@@ -421,9 +431,199 @@ ComparisonFinding: TypeAlias = (
     | NewClassificationFinding
     | GoldStandardDeviationFinding
     | ComparatorDeltaFinding
+    | ComparatorSkippedFinding
     | ExpectedWarningMissingFinding
     | UnexpectedWarningFiredFinding
 )
+
+
+def metric_delta_finding(
+    *,
+    entry_id: str,
+    metric: str,
+    expected: float,
+    actual: float,
+    delta: float,
+    allowed: float,
+) -> MetricDeltaFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "metric_delta",
+        "metric": metric,
+        "expected": expected,
+        "actual": actual,
+        "delta": delta,
+        "allowed": allowed,
+    }
+
+
+def classification_flip_finding(
+    *,
+    entry_id: str,
+    metric: str,
+    expected: str,
+    actual: str,
+) -> ClassificationFlipFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "classification_flip",
+        "metric": metric,
+        "expected": expected,
+        "actual": actual,
+    }
+
+
+def run_failure_finding(
+    *,
+    entry_id: str,
+    error_type: str,
+    error: str,
+) -> RunFailureFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "run_failure",
+        "error_type": error_type,
+        "error": error,
+    }
+
+
+def relation_finding(
+    *,
+    severity: Literal["fail", "warn"],
+    group: str,
+    message: str,
+) -> RelationFinding:
+    return {
+        "severity": severity,
+        "kind": "relation",
+        "group": group,
+        "message": message,
+    }
+
+
+def relation_skipped_finding(
+    *,
+    severity: Literal["fail", "warn"],
+    group: str,
+    message: str,
+) -> RelationSkippedFinding:
+    return {
+        "severity": severity,
+        "kind": "relation_skipped",
+        "group": group,
+        "message": message,
+    }
+
+
+def missing_baseline_finding(*, entry_id: str) -> MissingBaselineFinding:
+    return {"entry_id": entry_id, "kind": "missing_baseline"}
+
+
+def missing_in_run_finding(*, entry_id: str) -> MissingInRunFinding:
+    return {"entry_id": entry_id, "kind": "missing_in_current_run"}
+
+
+def missing_metric_finding(*, entry_id: str, metric: str) -> MissingMetricFinding:
+    return {"entry_id": entry_id, "kind": "missing_metric", "metric": metric}
+
+
+def new_classification_finding(
+    *,
+    entry_id: str,
+    metric: str,
+    actual: str,
+) -> NewClassificationFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "new_classification",
+        "metric": metric,
+        "actual": actual,
+    }
+
+
+def gold_standard_deviation_finding(
+    *,
+    entry_id: str,
+    metric: str,
+    expected: float,
+    actual: float,
+    delta: float,
+    allowed: float,
+) -> GoldStandardDeviationFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "gold_standard_deviation",
+        "metric": metric,
+        "expected": expected,
+        "actual": actual,
+        "delta": delta,
+        "allowed": allowed,
+    }
+
+
+def comparator_delta_finding(
+    *,
+    entry_id: str,
+    metric: str,
+    comparator: str,
+    expected: float,
+    actual: float,
+    delta: float,
+    allowed: float,
+) -> ComparatorDeltaFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "comparator_delta",
+        "metric": metric,
+        "comparator": comparator,
+        "expected": expected,
+        "actual": actual,
+        "delta": delta,
+        "allowed": allowed,
+    }
+
+
+def comparator_skipped_finding(
+    *,
+    entry_id: str,
+    reason: str,
+    comparator: str | None = None,
+    status: str | None = None,
+) -> ComparatorSkippedFinding:
+    finding: ComparatorSkippedFinding = {
+        "entry_id": entry_id,
+        "kind": "comparator_skipped",
+        "reason": reason,
+    }
+    if comparator is not None:
+        finding["comparator"] = comparator
+    if status is not None:
+        finding["status"] = status
+    return finding
+
+
+def expected_warning_missing_finding(
+    *,
+    entry_id: str,
+    reason_code: str,
+) -> ExpectedWarningMissingFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "expected_warning_missing",
+        "reason_code": reason_code,
+    }
+
+
+def unexpected_warning_fired_finding(
+    *,
+    entry_id: str,
+    reason_code: str,
+) -> UnexpectedWarningFiredFinding:
+    return {
+        "entry_id": entry_id,
+        "kind": "unexpected_warning_fired",
+        "reason_code": reason_code,
+    }
 
 
 class ComparisonSummary(TypedDict):
@@ -538,7 +738,7 @@ class CorpusEntry:
     expected_values: dict[str, object] | None = None
     reference_source: dict[str, object] | None = None
     comparator_metadata: dict[str, object] | None = None
-    expected_warnings: tuple[str, ...] = field(default_factory=tuple)
+    expected_warnings: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -578,7 +778,7 @@ class CorpusEntry:
                 raise ValueError(
                     f"CorpusEntry '{self.entry_id}' field {field_name} must be an object"
                 )
-        object.__setattr__(self, "expected_warnings", tuple(self.expected_warnings))
+        object.__setattr__(self, "expected_warnings", frozenset(self.expected_warnings))
         if any(
             not isinstance(warning, str) or not warning for warning in self.expected_warnings
         ):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 from pathlib import Path
 from typing import cast
 
@@ -24,6 +25,7 @@ def _row(
     pitch_mean: float = 120.0,
     pitch_median: float = 118.0,
     pitch_label: str = "androgynous",
+    result: dict[str, object] | None = None,
 ) -> BenchmarkResultRow:
     return cast(
         BenchmarkResultRow,
@@ -43,7 +45,9 @@ def _row(
             "classifications": {"pitch": pitch_label},
             "summary": "",
             "insight_count": 0,
-            "result": {
+            "result": result
+            if result is not None
+            else {
                 "pitch": {
                     "mean": pitch_mean,
                     "median": pitch_median,
@@ -93,17 +97,20 @@ def test_get_metric_returns_none_for_non_dict_midway() -> None:
 
 
 def test_get_metric_returns_none_for_non_numeric_leaf() -> None:
-    row = cast(BenchmarkResultRow, dict(_row("entry-1")))
-    row["result"] = {"pitch": {"label": "androgynous"}}
+    row = _row("entry-1", result={"pitch": {"label": "androgynous"}})
     assert baseline_delta._get_metric(row, "pitch.label") is None
+
+
+def test_get_metric_returns_none_for_bool_leaf() -> None:
+    row = _row("entry-1", result={"pitch": {"mean": True}})
+    assert baseline_delta._get_metric(row, "pitch.mean") is None
 
 
 def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
     """If either row lacks the metric, that metric must drop out of the
     shift table — not silently contribute a zero or fabricate a value."""
     full_row = _row("entry-1", pitch_mean=120.0)
-    sparse_row = cast(BenchmarkResultRow, dict(_row("entry-1")))
-    sparse_row["result"] = {"pitch": {"median": 118.0}}  # no "mean" key
+    sparse_row = _row("entry-1", result={"pitch": {"median": 118.0}})  # no "mean" key
 
     output = baseline_delta.render_delta(
         [full_row], [sparse_row], from_name="v1", to_name="v2"
@@ -133,12 +140,22 @@ def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
 
 
 def test_render_delta_is_deterministic() -> None:
-    from_rows = [_row("entry-1", pitch_mean=120.0)]
-    to_rows = [_row("entry-1", pitch_mean=135.0)]
+    from_rows = [
+        _row("entry-1", pitch_mean=120.0),
+        _row("entry-2", pitch_mean=110.0),
+        _row("entry-3", pitch_mean=130.0),
+    ]
+    to_rows = [
+        _row("entry-1", pitch_mean=135.0),
+        _row("entry-2", pitch_mean=112.0),
+        _row("entry-3", pitch_mean=131.0),
+    ]
 
     first = baseline_delta.render_delta(
         from_rows, to_rows, from_name="v1", to_name="v2"
     )
+    random.Random(1234).shuffle(from_rows)
+    random.Random(5678).shuffle(to_rows)
     second = baseline_delta.render_delta(
         from_rows, to_rows, from_name="v1", to_name="v2"
     )

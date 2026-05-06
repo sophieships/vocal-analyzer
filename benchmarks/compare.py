@@ -24,6 +24,20 @@ from benchmarks.models import (
     RelationSkippedFinding,
     RunMetadata,
     StabilityResult,
+    classification_flip_finding,
+    comparator_delta_finding,
+    comparator_skipped_finding,
+    expected_warning_missing_finding,
+    gold_standard_deviation_finding,
+    metric_delta_finding,
+    missing_baseline_finding,
+    missing_in_run_finding,
+    missing_metric_finding,
+    new_classification_finding,
+    relation_finding,
+    relation_skipped_finding,
+    run_failure_finding,
+    unexpected_warning_fired_finding,
 )
 from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
@@ -259,8 +273,8 @@ def _flatten_expected_values(payload: object, prefix: str = "") -> dict[str, flo
 def _collect_metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
     """Return the union of reason codes across every metric_evidence entry.
 
-    metric_evidence lives inside the run result payload (not the normalized
-    stability payload): {metric_name: {"confidence": str, "reasons": list[str]}}.
+    Read from ``row["result"]``, not the normalized payload:
+    ``_normalized_result_payload`` strips ``metric_evidence``.
     Missing or malformed entries contribute no reasons.
     """
     result = row.get("result")
@@ -290,7 +304,7 @@ def _expected_warning_findings(row: BenchmarkResultRow) -> list[ComparisonFindin
     surfaces as expected_warning_missing.
     """
     expected_raw = row.get("metadata", {}).get("expected_warnings")
-    if not isinstance(expected_raw, list) or not expected_raw:
+    if not isinstance(expected_raw, (frozenset, list, set, tuple)) or not expected_raw:
         return []
     expected = {reason for reason in expected_raw if isinstance(reason, str) and reason}
     if not expected:
@@ -299,19 +313,17 @@ def _expected_warning_findings(row: BenchmarkResultRow) -> list[ComparisonFindin
     findings: list[ComparisonFinding] = []
     for reason_code in sorted(expected - emitted):
         findings.append(
-            {
-                "entry_id": row["entry_id"],
-                "kind": "expected_warning_missing",
-                "reason_code": reason_code,
-            }
+            expected_warning_missing_finding(
+                entry_id=row["entry_id"],
+                reason_code=reason_code,
+            )
         )
     for reason_code in sorted(emitted - expected):
         findings.append(
-            {
-                "entry_id": row["entry_id"],
-                "kind": "unexpected_warning_fired",
-                "reason_code": reason_code,
-            }
+            unexpected_warning_fired_finding(
+                entry_id=row["entry_id"],
+                reason_code=reason_code,
+            )
         )
     return findings
 
@@ -323,11 +335,11 @@ def _comparator_delta_findings(
 ) -> list[ComparisonFinding]:
     """Emit comparator_delta findings for each mapped metric beyond tolerance.
 
-    Expected shape is ``ComparatorResult``: ``comparator`` (str), required
-    ``status`` (only ``"ok"`` contributes findings), and ``values`` (mapping
-    of metric_path -> float). Anything else — non-ok status, missing status,
-    or otherwise malformed metadata — is skipped; misconfigurations log at
-    DEBUG so they stay discoverable without failing default runs.
+    Expected shape is ``ComparatorResult``: ``comparator`` (str), ``status``
+    (only ``"ok"`` contributes delta findings), and ``values`` (mapping of
+    metric_path -> float). Non-ok status, missing status, missing/malformed
+    ``comparator`` or ``values``, and otherwise malformed metadata emit
+    ``comparator_skipped`` info findings and log at DEBUG.
     """
     if comparator_metadata is None:
         return []
@@ -337,10 +349,28 @@ def _comparator_delta_findings(
             row["entry_id"],
             comparator_metadata,
         )
-        return []
+        return [
+            comparator_skipped_finding(
+                entry_id=row["entry_id"],
+                reason="malformed_metadata",
+            )
+        ]
     status = comparator_metadata.get("status")
     if status != "ok":
-        return []
+        comparator_name = comparator_metadata.get("comparator")
+        logger.debug(
+            "comparator_metadata for %s has non-ok or missing status: %r",
+            row["entry_id"],
+            comparator_metadata,
+        )
+        return [
+            comparator_skipped_finding(
+                entry_id=row["entry_id"],
+                reason="non_ok_status" if isinstance(status, str) else "missing_status",
+                comparator=comparator_name if isinstance(comparator_name, str) else None,
+                status=status if isinstance(status, str) else None,
+            )
+        ]
     comparator_name = comparator_metadata.get("comparator")
     values = comparator_metadata.get("values")
     if not isinstance(comparator_name, str) or not isinstance(values, Mapping):
@@ -349,7 +379,13 @@ def _comparator_delta_findings(
             row["entry_id"],
             comparator_metadata,
         )
-        return []
+        return [
+            comparator_skipped_finding(
+                entry_id=row["entry_id"],
+                reason="malformed_result",
+                comparator=comparator_name if isinstance(comparator_name, str) else None,
+            )
+        ]
 
     findings: list[ComparisonFinding] = []
     for metric_path_raw, reported in values.items():
@@ -372,16 +408,15 @@ def _comparator_delta_findings(
         allowed = _allowed_delta(tolerance, expected)
         if delta > allowed:
             findings.append(
-                {
-                    "entry_id": row["entry_id"],
-                    "kind": "comparator_delta",
-                    "metric": metric_path_raw,
-                    "comparator": comparator_name,
-                    "expected": expected,
-                    "actual": actual,
-                    "delta": delta,
-                    "allowed": allowed,
-                }
+                comparator_delta_finding(
+                    entry_id=row["entry_id"],
+                    metric=metric_path_raw,
+                    comparator=comparator_name,
+                    expected=expected,
+                    actual=actual,
+                    delta=delta,
+                    allowed=allowed,
+                )
             )
     return findings
 
@@ -418,23 +453,17 @@ def _pitch_variability_relation_finding(
             comparison_unit,
             neutral_unit,
         )
-        return {
-            "severity": "warn",
-            "kind": "relation_skipped",
-            "group": group,
-            "message": (
+        return relation_skipped_finding(
+            severity="warn",
+            group=group,
+            message=(
                 "skipped "
                 f"{comparison_label} vs neutral pitch variability check because entries use "
                 f"mixed units ({comparison_unit} vs {neutral_unit})"
             ),
-        }
+        )
     if comparison_value <= neutral_value:
-        return {
-            "severity": severity,
-            "kind": "relation",
-            "group": group,
-            "message": message,
-        }
+        return relation_finding(severity=severity, group=group, message=message)
     return None
 
 
@@ -481,7 +510,7 @@ def compare_to_baseline(
     for row in current_rows:
         baseline_row = baseline_index.get(row["entry_id"])
         if baseline_row is None:
-            warnings.append({"entry_id": row["entry_id"], "kind": "missing_baseline"})
+            warnings.append(missing_baseline_finding(entry_id=row["entry_id"]))
             continue
 
         for metric_path, tolerance in tolerances.items():
@@ -489,11 +518,10 @@ def compare_to_baseline(
                 continue
             if not _has_metric(row, metric_path):
                 failures.append(
-                    {
-                        "entry_id": row["entry_id"],
-                        "kind": "missing_metric",
-                        "metric": metric_path,
-                    }
+                    missing_metric_finding(
+                        entry_id=row["entry_id"],
+                        metric=metric_path,
+                    )
                 )
                 continue
             expected = _get_metric(baseline_row, metric_path)
@@ -502,26 +530,24 @@ def compare_to_baseline(
             allowed = _allowed_delta(tolerance, expected)
             if delta > allowed:
                 failures.append(
-                    {
-                        "entry_id": row["entry_id"],
-                        "kind": "metric_delta",
-                        "metric": metric_path,
-                        "expected": expected,
-                        "actual": actual,
-                        "delta": delta,
-                        "allowed": allowed,
-                    }
+                    metric_delta_finding(
+                        entry_id=row["entry_id"],
+                        metric=metric_path,
+                        expected=expected,
+                        actual=actual,
+                        delta=delta,
+                        allowed=allowed,
+                    )
                 )
 
         expected_values = row.get("metadata", {}).get("expected_values")
         for metric_path, expected in _flatten_expected_values(expected_values).items():
             if not _has_metric(row, metric_path):
                 failures.append(
-                    {
-                        "entry_id": row["entry_id"],
-                        "kind": "missing_metric",
-                        "metric": metric_path,
-                    }
+                    missing_metric_finding(
+                        entry_id=row["entry_id"],
+                        metric=metric_path,
+                    )
                 )
                 continue
             tolerance = tolerances.get(metric_path)
@@ -532,20 +558,22 @@ def compare_to_baseline(
             allowed = _allowed_delta(tolerance, expected)
             if delta > allowed:
                 failures.append(
-                    {
-                        "entry_id": row["entry_id"],
-                        "kind": "gold_standard_deviation",
-                        "metric": metric_path,
-                        "expected": expected,
-                        "actual": actual,
-                        "delta": delta,
-                        "allowed": allowed,
-                    }
+                    gold_standard_deviation_finding(
+                        entry_id=row["entry_id"],
+                        metric=metric_path,
+                        expected=expected,
+                        actual=actual,
+                        delta=delta,
+                        allowed=allowed,
+                    )
                 )
 
         comparator_metadata = row.get("metadata", {}).get("comparator_metadata")
         for finding in _comparator_delta_findings(row, comparator_metadata, tolerances):
-            warnings.append(finding)
+            if finding["kind"] == "comparator_skipped":
+                info.append(finding)
+            else:
+                warnings.append(finding)
 
         for finding in _expected_warning_findings(row):
             failures.append(finding)
@@ -556,25 +584,23 @@ def compare_to_baseline(
                 if metric_name.endswith("_per_vowel"):
                     continue
                 warnings.append(
-                    {
-                        "entry_id": row["entry_id"],
-                        "kind": "new_classification",
-                        "metric": metric_name,
-                        "actual": current_label,
-                    }
+                    new_classification_finding(
+                        entry_id=row["entry_id"],
+                        metric=metric_name,
+                        actual=current_label,
+                    )
                 )
                 continue
             if current_label == baseline_label:
                 continue
             target = failures if _anchor_flip_severity(row) == "fail" else warnings
             target.append(
-                {
-                    "entry_id": row["entry_id"],
-                    "kind": "classification_flip",
-                    "metric": metric_name,
-                    "expected": baseline_label,
-                    "actual": current_label,
-                }
+                classification_flip_finding(
+                    entry_id=row["entry_id"],
+                    metric=metric_name,
+                    expected=baseline_label,
+                    actual=current_label,
+                )
             )
 
     current_entry_ids = {row["entry_id"] for row in current_rows}
@@ -583,18 +609,14 @@ def compare_to_baseline(
             run_failure = run_failure_index.get(baseline_row["entry_id"])
             if run_failure is not None:
                 failures.append(
-                    {
-                        "entry_id": baseline_row["entry_id"],
-                        "kind": "run_failure",
-                        "error_type": run_failure.get("error_type", "Error"),
-                        "error": run_failure.get("error", "<no-message>"),
-                    }
+                    run_failure_finding(
+                        entry_id=baseline_row["entry_id"],
+                        error_type=run_failure.get("error_type", "Error"),
+                        error=run_failure.get("error", "<no-message>"),
+                    )
                 )
             else:
-                finding: ComparisonFinding = {
-                    "entry_id": baseline_row["entry_id"],
-                    "kind": "missing_in_current_run",
-                }
+                finding = missing_in_run_finding(entry_id=baseline_row["entry_id"])
                 if subset == "all":
                     warnings.append(finding)
                 else:
@@ -701,26 +723,24 @@ def relation_checks(
             medians = [_get_metric(row, "pitch.median") for row in all_rows]
             if medians and max(medians) - min(medians) > 35.0:
                 findings.append(
-                    {
-                        "severity": "warn",
-                        "kind": "relation",
-                        "group": group,
-                        "message": "same-speaker neutral prompts drifted more than expected",
-                    }
+                    relation_finding(
+                        severity="warn",
+                        group=group,
+                        message="same-speaker neutral prompts drifted more than expected",
+                    )
                 )
         elif group == "thorsten-neutral-length":
             all_rows = [row for role_rows in items.values() for row in role_rows]
             pitch_classes = {row["classifications"]["pitch"] for row in all_rows}
             if len(pitch_classes) > 1:
                 findings.append(
-                    {
-                        "severity": "warn",
-                        "kind": "relation",
-                        "group": group,
-                        "message": (
+                    relation_finding(
+                        severity="warn",
+                        group=group,
+                        message=(
                             "Thorsten neutral clips changed pitch classification across lengths"
                         ),
-                    }
+                    )
                 )
         elif group.startswith("sustained-vowel-"):
             a_row = items.get("a", [None])[0]
@@ -732,45 +752,41 @@ def relation_checks(
                 _get_metric(a_row, "formants.f1_median") <= _get_metric(i_row, "formants.f1_median")
             ):
                 findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": "sustained /a/ should keep a higher F1 than sustained /i/",
-                    }
+                    relation_finding(
+                        severity="fail",
+                        group=group,
+                        message="sustained /a/ should keep a higher F1 than sustained /i/",
+                    )
                 )
             if a_row and u_row and (
                 _get_metric(a_row, "formants.f1_median") <= _get_metric(u_row, "formants.f1_median")
             ):
                 findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": "sustained /a/ should keep a higher F1 than sustained /u/",
-                    }
+                    relation_finding(
+                        severity="fail",
+                        group=group,
+                        message="sustained /a/ should keep a higher F1 than sustained /u/",
+                    )
                 )
             if i_row and o_row and (
                 _get_metric(i_row, "formants.f2_median") <= _get_metric(o_row, "formants.f2_median")
             ):
                 findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": "front vowel /i/ should keep a higher F2 than back vowel /o/",
-                    }
+                    relation_finding(
+                        severity="fail",
+                        group=group,
+                        message="front vowel /i/ should keep a higher F2 than back vowel /o/",
+                    )
                 )
             if e_row and u_row and (
                 _get_metric(e_row, "formants.f2_median") <= _get_metric(u_row, "formants.f2_median")
             ):
                 findings.append(
-                    {
-                        "severity": "fail",
-                        "kind": "relation",
-                        "group": group,
-                        "message": "front vowel /e/ should keep a higher F2 than back vowel /u/",
-                    }
+                    relation_finding(
+                        severity="fail",
+                        group=group,
+                        message="front vowel /e/ should keep a higher F2 than back vowel /u/",
+                    )
                 )
 
     return findings
