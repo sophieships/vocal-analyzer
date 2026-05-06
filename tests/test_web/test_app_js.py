@@ -99,6 +99,14 @@ def test_reference_management_panel_is_wired_to_api_client() -> None:
     assert "createReference: () => url('/references')" in api_client_js
 
 
+def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "new EventSource(window.apiClient.getJobEvents(jobId))" in app_js
+    assert "function pollStatus" not in app_js
+    assert "POLL_INTERVAL_MS" not in app_js
+
+
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     """The collapse helper should write '1' to localStorage when collapsing."""
     source = APP_JS_PATH.read_text()
@@ -234,6 +242,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           apiClient: {{
             getJobResult(jobId) {{ return '/api/v1/result/' + jobId; }},
             getJobAudio(jobId) {{ return '/api/v1/audio/' + jobId; }},
+            getJobEvents(jobId) {{ return '/api/v1/jobs/' + jobId + '/events'; }},
           }},
         }};
         const playerBar = elements['player-bar'];

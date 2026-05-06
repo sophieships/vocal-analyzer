@@ -20,6 +20,7 @@
     deleteReference: (name) => url('/references/' + encodeURIComponent(name)),
     getDocsLinks: () => url('/docs-links'),
     getJobStatus: (jobId) => url('/status/' + jobId),
+    getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJobResult: (jobId) => url('/result/' + jobId),
     getJobAudio: (jobId) => url('/audio/' + jobId),
     listSessions: () => url('/sessions'),

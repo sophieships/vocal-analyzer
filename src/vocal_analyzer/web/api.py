@@ -6,6 +6,7 @@ import atexit
 import json
 import logging
 import mimetypes
+import queue
 import shutil
 import tempfile
 import time
@@ -18,7 +19,7 @@ from threading import Lock
 from typing import Any
 
 from fastapi import APIRouter, Form, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import Response
 
@@ -98,6 +99,7 @@ from vocal_analyzer.web.errors import (
     api_error_response,
     format_pydantic_message,
 )
+from vocal_analyzer.web.events import JobEvent, JobEventBus
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -106,6 +108,7 @@ logger = logging.getLogger(__name__)
 _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = Lock()
 _executor = ThreadPoolExecutor(max_workers=2)
+_event_bus = JobEventBus()
 _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
@@ -202,6 +205,42 @@ def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) ->
     )
 
 
+def _job_event_payload(job: dict[str, Any]) -> dict[str, Any]:
+    status = str(job.get("status") or "queued")
+    fractions = {
+        "queued": 0.0,
+        "transcribing": 0.35,
+        "analyzing": 0.7,
+        "done": 1.0,
+        "error": 1.0,
+    }
+    return {
+        "phase": status,
+        "fraction": fractions.get(status, 0.0),
+        "message": job.get("progress") or status,
+        "filename": job.get("filename"),
+    }
+
+
+def _publish_job_update(job_id: str, job: dict[str, Any]) -> None:
+    status = job.get("status")
+    if status == "done":
+        _event_bus.publish(job_id, JobEvent("done", {"job_id": job_id}))
+    elif status == "error":
+        _event_bus.publish(
+            job_id,
+            JobEvent(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": job.get("error") or "Analysis failed",
+                },
+            ),
+        )
+    else:
+        _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
+
+
 def _update_job(job_id: str, **fields: Any) -> bool:
     """Atomically update a job record if it still exists.
 
@@ -216,7 +255,9 @@ def _update_job(job_id: str, **fields: Any) -> bool:
             return False
         fields.setdefault("last_heartbeat", time.time())
         job.update(fields)
-        return True
+        snapshot = job.copy()
+    _publish_job_update(job_id, snapshot)
+    return True
 
 
 def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
@@ -959,6 +1000,56 @@ async def get_status(job_id: str) -> JSONResponse:
         "filename": job["filename"],
         "error": job.get("error"),
     })
+
+
+def _format_sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+@router.get("/jobs/{job_id}/events")
+async def job_events(job_id: str):
+    """Stream job progress events to the dashboard via Server-Sent Events."""
+    _expire_jobs()
+    job = _get_job_snapshot(job_id)
+    if not job:
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_FOUND,
+                message="Job not found",
+                status=404,
+            ),
+        )
+
+    def _iter_events():
+        yield _format_sse("snapshot", _job_event_payload(job))
+        if job.get("status") == "done":
+            yield _format_sse("done", {"job_id": job_id})
+            return
+        if job.get("status") == "error":
+            yield _format_sse(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": job.get("error") or "Analysis failed",
+                },
+            )
+            return
+
+        subscriber = _event_bus.subscribe(job_id)
+        try:
+            while True:
+                try:
+                    event = subscriber.get(timeout=15)
+                except queue.Empty:
+                    yield ": keepalive\n\n"
+                    continue
+                yield _format_sse(event.type, event.data)
+                if event.type in {"done", "error"}:
+                    return
+        finally:
+            _event_bus.unsubscribe(job_id, subscriber)
+
+    return StreamingResponse(_iter_events(), media_type="text/event-stream")
 
 
 @router.get("/result/{job_id}")

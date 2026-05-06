@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import ExitStack
 from io import BytesIO
 from pathlib import Path
@@ -1010,6 +1011,22 @@ def test_status_unknown_job(client):
     resp = client.get("/api/v1/status/nonexistent")
     assert resp.status_code == 404
     assert resp.json()["error"] == "Job not found"
+
+
+def test_job_events_for_done_job_terminates(client):
+    _seed_job(
+        "done123",
+        status="done",
+        result={"ok": True},
+        completed_at=time.time(),
+    )
+
+    with client.stream("GET", "/api/v1/jobs/done123/events") as resp:
+        lines = list(resp.iter_lines())
+
+    assert resp.status_code == 200
+    assert "event: snapshot" in lines
+    assert "event: done" in lines
 
 
 def test_result_unknown_job(client):

@@ -294,12 +294,9 @@
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
   const transcript = new SyncTranscript(document.getElementById('transcript-card'));
-  const POLL_INTERVAL_MS = 1000;
-  const POLL_ERROR_RETRY_LIMIT = 3;
-
   let currentJobId = null;
   let currentSessionId = null;
-  let pollGeneration = 0;
+  let eventGeneration = 0;
 
   // ── History sidebar ────────────────────────────────
 
@@ -334,7 +331,7 @@
 
     currentJobId = null;
     currentSessionId = sessionId;
-    pollGeneration += 1;
+    eventGeneration += 1;
     setStatus(data.filename + ' — loaded from history');
     await renderResultPayload(data.result);
   }
@@ -343,7 +340,7 @@
     setStatus('Re-running analysis...');
     showLoading(true);
     hideResults();
-    pollGeneration += 1;
+    eventGeneration += 1;
 
     const formData = new FormData();
     appendSettingsToFormData(formData);
@@ -362,10 +359,7 @@
 
       currentJobId = data.job_id;
       currentSessionId = null;
-      pollStatus(data.job_id, {
-        consecutiveErrors: 0,
-        generation: pollGeneration,
-      });
+      subscribeToJob(data.job_id, { generation: eventGeneration });
     } catch (err) {
       setStatus('Re-run failed: ' + err.message, true);
       showLoading(false);
@@ -432,7 +426,7 @@
     setStatus('Uploading...');
     showLoading(true);
     hideResults();
-    pollGeneration += 1;
+    eventGeneration += 1;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -448,69 +442,59 @@
       }
 
       currentJobId = data.job_id;
-      pollStatus(data.job_id, {
-        consecutiveErrors: 0,
-        generation: pollGeneration,
-      });
+      subscribeToJob(data.job_id, { generation: eventGeneration });
     } catch (err) {
       setStatus('Upload failed: ' + err.message, true);
       showLoading(false);
     }
   }
 
-  // ── Status polling ──────────────────────────────────
+  // ── Job events ──────────────────────────────────────
 
-  function isPollCurrent(jobId, pollState) {
-    return currentJobId === jobId && pollState.generation === pollGeneration;
+  function isEventCurrent(jobId, eventState) {
+    return currentJobId === jobId && eventState.generation === eventGeneration;
   }
 
-  function stopPolling(message, isError) {
+  function stopJobEvents(message, isError) {
     currentJobId = null;
     setStatus(message, isError);
     showLoading(false);
   }
 
-  async function pollStatus(jobId, pollState) {
-    if (!isPollCurrent(jobId, pollState)) return;
+  function subscribeToJob(jobId, eventState) {
+    if (!isEventCurrent(jobId, eventState)) return;
+    const source = new EventSource(window.apiClient.getJobEvents(jobId));
 
-    try {
-      const resp = await fetch(window.apiClient.getJobStatus(jobId));
-      const data = await resp.json();
-      if (!resp.ok) {
-        stopPolling(readApiError(data, 'Failed to check analysis status.'), true);
+    function onProgress(event) {
+      if (!isEventCurrent(jobId, eventState)) {
+        source.close();
         return;
       }
-      pollState.consecutiveErrors = 0;
-      if (!isPollCurrent(jobId, pollState)) return;
-
-      if (data.status === 'done') {
-        stopPolling(data.filename + ' — done', false);
-        await loadResults(jobId);
-      } else if (data.status === 'error') {
-        // The `error` key on /api/v1/status/{id} is the worker's terminal
-        // error string, which lives under the same key as the envelope
-        // alias by historical accident. Do not collapse them.
-        stopPolling(data.error || 'Analysis failed', true);
-      } else {
-        setStatus(data.progress || data.status);
-        setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
-      }
-    } catch (err) {
-      if (!isPollCurrent(jobId, pollState)) return;
-      pollState.consecutiveErrors += 1;
-      if (pollState.consecutiveErrors > POLL_ERROR_RETRY_LIMIT) {
-        stopPolling(
-          'Connection lost while checking analysis status. Please try again.',
-          true
-        );
-        return;
-      }
-      setStatus(
-        `Connection issue, retrying (${pollState.consecutiveErrors}/${POLL_ERROR_RETRY_LIMIT})...`,
-        true
-      );
-      setTimeout(() => pollStatus(jobId, pollState), POLL_INTERVAL_MS);
+      const data = JSON.parse(event.data);
+      setStatus(data.message || data.phase || 'Analyzing...');
     }
+
+    source.addEventListener('snapshot', onProgress);
+    source.addEventListener('progress', onProgress);
+    source.addEventListener('done', async () => {
+      source.close();
+      if (!isEventCurrent(jobId, eventState)) return;
+      stopJobEvents('Analysis done', false);
+      await loadResults(jobId);
+    });
+    source.addEventListener('error', (event) => {
+      source.close();
+      if (!isEventCurrent(jobId, eventState)) return;
+      let message = 'Analysis failed';
+      if (event.data) {
+        try {
+          message = readApiError(JSON.parse(event.data), message);
+        } catch (_err) {
+          message = 'Analysis failed';
+        }
+      }
+      stopJobEvents(message, true);
+    });
   }
 
   // ── Results loading ─────────────────────────────────
