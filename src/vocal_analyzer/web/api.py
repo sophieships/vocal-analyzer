@@ -22,7 +22,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.responses import Response
 
-from vocal_analyzer.cli.config import load_config
+from vocal_analyzer.cli.config import load_config, persist_config_update
+from vocal_analyzer.cli.enrollment_cmd import (
+    EnrollmentModelMissingError,
+    NeuralUnavailableError,
+    enroll_from_audio,
+)
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     AnalysisResult,
@@ -50,7 +55,11 @@ from vocal_analyzer.models.session import (
     UnsupportedSchemaVersionError as SessionSchemaError,
 )
 from vocal_analyzer.storage import web_sessions
-from vocal_analyzer.storage.enrollments import list_enrollments
+from vocal_analyzer.storage.enrollments import (
+    delete_enrollment,
+    list_enrollments,
+    sanitize_name,
+)
 from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.storage.web_sessions import (
     UnsupportedSchemaVersionError as WebSessionSchemaError,
@@ -66,12 +75,19 @@ from vocal_analyzer.visualizations.vowel_charts import (
 )
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
+from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
     CODE_AUDIO_SAVE_FAILED,
+    CODE_CONFIG_VALIDATION,
+    CODE_INVALID_NAME,
     CODE_JOB_NOT_COMPLETE,
     CODE_JOB_NOT_FOUND,
+    CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_REFERENCE_EXISTS,
+    CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_NOT_FOUND,
@@ -744,13 +760,36 @@ async def get_config() -> JSONResponse:
     the dropdown stays in sync with whatever the CLI just wrote.
     """
     config = load_config()
-    return JSONResponse(
-        {
-            "whisper_model": config.whisper_model,
-            "supported_models": list(SUPPORTED_MODELS),
-            "goal_profile": config.goal_profile,
-        }
+    view = AppConfigView(
+        whisper_model=config.whisper_model,
+        supported_models=tuple(SUPPORTED_MODELS),
+        goal_profile=config.goal_profile,
     )
+    return JSONResponse(view.model_dump(mode="json"))
+
+
+@router.put("/config")
+async def update_config(update: ConfigUpdate) -> JSONResponse:
+    """Persist user defaults shared by the CLI and dashboard."""
+    try:
+        config = persist_config_update(
+            whisper_model=update.whisper_model,
+            goal_profile=update.goal_profile,
+        )
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_CONFIG_VALIDATION,
+                message=str(exc),
+                status=422,
+            ),
+        )
+    view = AppConfigView(
+        whisper_model=config.whisper_model,
+        supported_models=tuple(SUPPORTED_MODELS),
+        goal_profile=config.goal_profile,
+    )
+    return JSONResponse(view.model_dump(mode="json"))
 
 
 @router.get("/speaker-references")
@@ -762,20 +801,112 @@ async def get_speaker_references() -> JSONResponse:
     stays a deliberate CLI action. An empty list means the selector
     stays hidden in the UI.
     """
-    entries = list_enrollments()
-    return JSONResponse(
-        {
-            "references": [
-                {
-                    "name": e.name,
-                    "embedding_model_name": e.embedding_model_name,
-                    "embedding_model_version": e.embedding_model_version,
-                    "created_at": e.created_at,
-                }
-                for e in entries
-            ],
-        }
+    return await list_references()
+
+
+@router.get("/references")
+async def list_references() -> JSONResponse:
+    """List enrolled speaker references."""
+    payload = ReferenceList(
+        references=tuple(
+            ReferenceView.from_enrollment(enrollment)
+            for enrollment in list_enrollments()
+        ),
     )
+    return JSONResponse(payload.model_dump(mode="json"))
+
+
+@router.post("/references")
+async def create_reference(
+    file: UploadFile,
+    name: str = Form(...),
+) -> JSONResponse:
+    """Create a speaker reference enrollment from uploaded audio."""
+    try:
+        normalized_name = sanitize_name(name)
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    if any(enrollment.name == normalized_name for enrollment in list_enrollments()):
+        return api_error_response(
+            ApiError(
+                code=CODE_REFERENCE_EXISTS,
+                message=f"Reference {normalized_name!r} already exists.",
+                status=409,
+            ),
+        )
+
+    filename = Path(file.filename or "reference.wav").name
+    audio_path = _upload_dir / f"reference_{uuid.uuid4().hex}_{filename}"
+    try:
+        with audio_path.open("wb") as handle:
+            async for chunk in _iter_upload_chunks(file):
+                handle.write(chunk)
+    except OSError:
+        logger.exception("Failed to save uploaded reference audio.")
+        _safe_unlink(audio_path)
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to save uploaded audio.",
+                status=500,
+            ),
+        )
+    finally:
+        await file.close()
+
+    try:
+        enrollment = enroll_from_audio(audio_path, name=normalized_name)
+    except NeuralUnavailableError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_NEURAL_UNAVAILABLE,
+                message=str(exc),
+                status=503,
+                details={"install_hint": "uv sync --extra neural"},
+            ),
+        )
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    except (EnrollmentModelMissingError, FileNotFoundError) as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_NEURAL_UNAVAILABLE,
+                message=str(exc),
+                status=503,
+                details={"install_hint": "uv sync --extra neural"},
+            ),
+        )
+    finally:
+        _safe_unlink(audio_path)
+
+    return JSONResponse(
+        ReferenceView.from_enrollment(enrollment).model_dump(mode="json"),
+        status_code=201,
+    )
+
+
+@router.delete("/references/{name}")
+async def delete_reference(name: str):
+    """Delete a speaker reference enrollment."""
+    try:
+        normalized_name = sanitize_name(name)
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        )
+    if not delete_enrollment(normalized_name):
+        return api_error_response(
+            ApiError(
+                code=CODE_REFERENCE_NOT_FOUND,
+                message="Reference not found",
+                status=404,
+            ),
+        )
+    return Response(status_code=204)
 
 
 @router.get("/profiles")

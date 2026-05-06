@@ -202,6 +202,19 @@ def load_enrollment(
     return Enrollment.from_dict(data)
 
 
+def delete_enrollment(
+    name: str,
+    *,
+    directory: Path | None = None,
+) -> bool:
+    """Delete an enrollment by name, returning whether a file was removed."""
+    path = _enrollment_path(name, directory=directory)
+    if not path.exists():
+        return False
+    path.unlink()
+    return True
+
+
 def list_enrollments(directory: Path | None = None) -> list[Enrollment]:
     """Return all enrollments sorted most-recently-created first.
 

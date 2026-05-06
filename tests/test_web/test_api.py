@@ -582,6 +582,35 @@ def test_config_endpoint_returns_user_preferences(client):
     assert "small" in payload["supported_models"]
 
 
+def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
+    from vocal_analyzer.cli.config import load_config
+
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"goal_profile": "masculine_reference"})
+
+    assert resp.status_code == 200
+    assert resp.json()["goal_profile"] == "masculine_reference"
+    assert load_config(config_path).goal_profile == "masculine_reference"
+
+
+def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"whisper_model": "huge"})
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "config_validation"
+
+
 def test_upload_rejects_pitch_floor_outside_valid_range(client):
     resp = client.post(
         "/api/v1/upload",
@@ -835,6 +864,139 @@ def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
     assert "created_at" in ref
     # Embedding data must not leak out of the API; only metadata is exposed.
     assert "embedding" not in ref
+
+
+def test_references_endpoint_returns_metadata(client, monkeypatch):
+    from vocal_analyzer.storage.enrollments import Enrollment
+
+    monkeypatch.setattr(
+        "vocal_analyzer.web.api.list_enrollments",
+        lambda: [
+            Enrollment(
+                name="my_target",
+                embedding=(0.1, 0.2),
+                embedding_model_name="wespeaker_voxceleb_resnet34",
+                embedding_model_version="LM",
+                source_path="/a.wav",
+                source_sha256="sha",
+                created_at="2026-04-18T00:00:00+00:00",
+            ),
+        ],
+    )
+
+    resp = client.get("/api/v1/references")
+
+    assert resp.status_code == 200
+    assert resp.json()["references"][0]["name"] == "my_target"
+
+
+def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
+    from vocal_analyzer.storage.enrollments import Enrollment
+
+    captured: dict[str, object] = {}
+
+    def fake_enroll(path, *, name, model_path=None):
+        captured["path_exists"] = path.exists()
+        captured["name"] = name
+        captured["model_path"] = model_path
+        return Enrollment(
+            name=name,
+            embedding=(0.1, 0.2),
+            embedding_model_name="wespeaker",
+            embedding_model_version="v1",
+            source_path=str(path),
+            source_sha256="abc",
+            created_at="2026-01-01T00:00:00+00:00",
+        )
+
+    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
+    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 201
+    assert resp.json()["name"] == "baseline"
+    assert captured == {"path_exists": True, "name": "baseline", "model_path": None}
+
+
+def test_create_reference_rejects_duplicate(client, monkeypatch):
+    from vocal_analyzer.storage.enrollments import Enrollment
+
+    monkeypatch.setattr(
+        api,
+        "list_enrollments",
+        lambda: [
+            Enrollment(
+                name="baseline",
+                embedding=(0.1, 0.2),
+                embedding_model_name="wespeaker",
+                embedding_model_version="v1",
+                source_path="/tmp/a.wav",
+                source_sha256="abc",
+                created_at="2026-01-01T00:00:00+00:00",
+            )
+        ],
+    )
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "reference_exists"
+
+
+def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
+    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+
+    def fake_enroll(*_args, **_kwargs):
+        raise api.NeuralUnavailableError("onnxruntime is not installed")
+
+    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["code"] == "neural_unavailable"
+    assert body["details"]["install_hint"] == "uv sync --extra neural"
+
+
+def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
+    import vocal_analyzer.storage.enrollments as enrollments_module
+    from vocal_analyzer.storage.enrollments import save_enrollment
+
+    monkeypatch.setattr(enrollments_module, "enrollment_dir", lambda: tmp_path)
+    save_enrollment(
+        name="baseline",
+        embedding=(0.1, 0.2),
+        embedding_model_name="wespeaker",
+        embedding_model_version="v1",
+        source_path="/tmp/a.wav",
+        source_sha256="abc",
+    )
+
+    resp = client.delete("/api/v1/references/baseline")
+
+    assert resp.status_code == 204
+    assert not (tmp_path / "baseline.json").exists()
+
+
+def test_delete_reference_reports_missing(client):
+    resp = client.delete("/api/v1/references/missing")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "reference_not_found"
 
 
 def test_upload_no_file(client):

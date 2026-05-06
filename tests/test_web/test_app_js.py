@@ -56,19 +56,14 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["detailMeasurementsText"] == "Summary unavailable: summary boom"
 
 
-def test_settings_form_persists_per_field_to_local_storage() -> None:
-    """Each settings field maps to its own localStorage key."""
+def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 
-    prefix_match = re.search(
-        r"SETTINGS_STORAGE_PREFIX\s*=\s*'([^']+)'", source
-    )
-    assert prefix_match, "SETTINGS_STORAGE_PREFIX constant not found in app.js"
-    assert prefix_match.group(1) == "vocal-analyzer.settings."
-
-    # Restore-on-load and per-field write helpers must be present.
-    assert "restoreSettingsFormFromStorage" in source
-    assert "persistSettingsField" in source
+    assert "SETTINGS_STORAGE_PREFIX" not in source
+    assert "restoreSettingsFormFromStorage" not in source
+    assert "persistSettingsField" not in source
+    assert "window.apiClient.getConfig()" in source
+    assert "method: 'PUT'" in source
     # The upload path must thread settings into the FormData.
     assert "appendSettingsToFormData(formData)" in source
 
@@ -88,7 +83,20 @@ def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
     assert "initWhisperModelOptions" in app_js
     assert "window.apiClient.getConfig()" in app_js
     assert "getConfig: () => url('/config')" in api_client_js
+    assert "settings-save-defaults" in index_html
     assert "supported_models" in app_js
+
+
+def test_reference_management_panel_is_wired_to_api_client() -> None:
+    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
+    app_js = APP_JS_PATH.read_text()
+    api_client_js = API_CLIENT_JS_PATH.read_text()
+
+    assert 'id="reference-form"' in index_html
+    assert 'id="reference-list"' in index_html
+    assert "window.apiClient.createReference()" in app_js
+    assert "window.apiClient.deleteReference(name)" in app_js
+    assert "createReference: () => url('/references')" in api_client_js
 
 
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:

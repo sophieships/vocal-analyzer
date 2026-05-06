@@ -371,7 +371,9 @@ body {
 }
 
 .settings-form input[type="number"],
-.settings-form select {
+.settings-form select,
+.reference-form input[type="text"],
+.reference-form input[type="file"] {
   background: var(--card-alt);
   color: var(--text);
   border: 1px solid var(--border);
@@ -383,9 +385,49 @@ body {
 }
 
 .settings-form input[type="number"]:focus,
-.settings-form select:focus {
+.settings-form select:focus,
+.reference-form input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.settings-action {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card-alt);
+  color: var(--text);
+  padding: 0.42rem 0.6rem;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.settings-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.reference-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.reference-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reference-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
 }
 
 .settings-checkbox {

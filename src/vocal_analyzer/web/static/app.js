@@ -75,55 +75,17 @@
     });
   }
 
-  // ── Settings form persistence ───────────────────────
-  // Each settings field is mirrored to localStorage so the user's
-  // analysis preferences survive reloads. The form is read inside
-  // handleFile() to populate the upload FormData.
+  // ── Settings form ───────────────────────────────────
+  // Analysis defaults come from the shared server config. localStorage is
+  // reserved for UI-only state such as the sidebar collapse flag.
 
   const settingsForm = document.getElementById('settings-form');
-  const SETTINGS_STORAGE_PREFIX = 'vocal-analyzer.settings.';
-
-  function settingsKey(field) {
-    return SETTINGS_STORAGE_PREFIX + field;
-  }
-
-  function restoreSettingsFormFromStorage() {
-    if (!settingsForm) return;
-    for (const element of settingsForm.elements) {
-      if (!element.name) continue;
-      const stored = safeStorageGet(settingsKey(element.name));
-      if (stored === null) continue;
-      if (element.type === 'checkbox') {
-        element.checked = stored === '1';
-      } else {
-        element.value = stored;
-      }
-    }
-  }
-
-  function persistSettingsField(element) {
-    if (!element.name) return;
-    if (element.type === 'checkbox') {
-      safeStorageSet(settingsKey(element.name), element.checked ? '1' : '0');
-    } else {
-      safeStorageSet(settingsKey(element.name), element.value);
-    }
-  }
-
-  if (settingsForm) {
-    restoreSettingsFormFromStorage();
-    settingsForm.addEventListener('change', (event) => {
-      if (event.target && event.target.name) {
-        persistSettingsField(event.target);
-      }
-    });
-  }
+  const saveDefaultsBtn = document.getElementById('settings-save-defaults');
+  let persistedConfig = null;
 
   // ── Whisper model selector ──────────────────────────
   // Populate the dropdown with the supported model list and the user's
-  // saved default from /api/v1/config. A previously persisted localStorage
-  // selection wins so the user's last choice is restored on reload even
-  // if /api/v1/config returns a different default.
+  // saved default from /api/v1/config.
 
   const modelSelect = document.getElementById('settings-whisper-model');
 
@@ -145,6 +107,7 @@
       ? payload.supported_models
       : [];
     const defaultModel = payload.whisper_model || models[0] || '';
+    persistedConfig = payload;
 
     modelSelect.replaceChildren();
     for (const name of models) {
@@ -154,19 +117,44 @@
       modelSelect.appendChild(option);
     }
 
-    const stored = safeStorageGet(settingsKey('model'));
-    const initialValue = stored && models.includes(stored) ? stored : defaultModel;
-    if (initialValue) modelSelect.value = initialValue;
+    if (defaultModel) modelSelect.value = defaultModel;
+    updateSaveDefaultsState();
   }
 
   initWhisperModelOptions();
 
-  // ── Speaker-reference selector ──────────────────────
-  // Populate the dropdown from /api/v1/speaker-references. Enrollment is a
-  // CLI-only action in v1 — this UI only surfaces names the user has
-  // already enrolled, framing similarity as a descriptive tracking cue
-  // rather than speaker verification. The field stays hidden if the
-  // user has no enrollments or the endpoint is unreachable.
+  function updateSaveDefaultsState() {
+    if (!saveDefaultsBtn || !modelSelect || !persistedConfig) return;
+    saveDefaultsBtn.disabled = modelSelect.value === persistedConfig.whisper_model;
+  }
+
+  if (settingsForm) {
+    settingsForm.addEventListener('change', updateSaveDefaultsState);
+  }
+
+  if (saveDefaultsBtn) {
+    saveDefaultsBtn.addEventListener('click', async () => {
+      if (!modelSelect) return;
+      saveDefaultsBtn.disabled = true;
+      try {
+        const resp = await fetch(window.apiClient.getConfig(), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ whisper_model: modelSelect.value }),
+        });
+        const payload = await resp.json();
+        if (!resp.ok) throw new Error(readApiError(payload, 'Failed to save defaults.'));
+        persistedConfig = payload;
+        updateSaveDefaultsState();
+        setStatus('Defaults saved.');
+      } catch (err) {
+        setStatus('Failed to save defaults: ' + err.message, true);
+        updateSaveDefaultsState();
+      }
+    });
+  }
+
+  // ── Speaker references ──────────────────────────────
 
   const speakerRefField = document.getElementById(
     'settings-speaker-reference-field',
@@ -174,9 +162,55 @@
   const speakerRefSelect = document.getElementById(
     'settings-speaker-reference',
   );
+  const referenceList = document.getElementById('reference-list');
+  const referenceForm = document.getElementById('reference-form');
+  const referenceName = document.getElementById('reference-name');
+  const referenceFile = document.getElementById('reference-file');
+  const referenceStatus = document.getElementById('reference-status');
 
-  async function initSpeakerReferenceOptions() {
-    if (!speakerRefField || !speakerRefSelect) return;
+  function setReferenceStatus(message, isError) {
+    if (!referenceStatus) return;
+    referenceStatus.textContent = message || '';
+    referenceStatus.style.color = isError ? 'var(--error)' : 'var(--text-dim)';
+  }
+
+  function renderReferences(references) {
+    if (speakerRefSelect) {
+      speakerRefSelect.replaceChildren();
+      const off = document.createElement('option');
+      off.value = '';
+      off.textContent = 'Off';
+      speakerRefSelect.appendChild(off);
+    }
+    if (referenceList) referenceList.replaceChildren();
+
+    for (const ref of references) {
+      if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
+      if (speakerRefSelect) {
+        const option = document.createElement('option');
+        option.value = ref.name;
+        option.textContent = ref.name;
+        speakerRefSelect.appendChild(option);
+      }
+      if (referenceList) {
+        const item = document.createElement('li');
+        item.className = 'reference-item';
+        const name = document.createElement('span');
+        name.textContent = ref.name;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'history-action-delete';
+        del.textContent = 'Delete';
+        del.addEventListener('click', () => deleteReference(ref.name));
+        item.append(name, del);
+        referenceList.appendChild(item);
+      }
+    }
+    if (speakerRefField) speakerRefField.hidden = references.length === 0;
+    if (references.length === 0) setReferenceStatus('No references enrolled.');
+  }
+
+  async function refreshReferences() {
     let payload;
     try {
       const resp = await fetch(window.apiClient.listReferences());
@@ -188,19 +222,52 @@
     const references = Array.isArray(payload.references)
       ? payload.references
       : [];
-    if (references.length === 0) return;
-
-    for (const ref of references) {
-      if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
-      const option = document.createElement('option');
-      option.value = ref.name;
-      option.textContent = ref.name;
-      speakerRefSelect.appendChild(option);
-    }
-    speakerRefField.hidden = false;
+    renderReferences(references);
   }
 
-  initSpeakerReferenceOptions();
+  async function deleteReference(name) {
+    try {
+      const resp = await fetch(window.apiClient.deleteReference(name), {
+        method: 'DELETE',
+      });
+      if (!resp.ok) {
+        const payload = await resp.json();
+        throw new Error(readApiError(payload, 'Failed to delete reference.'));
+      }
+      setReferenceStatus('Reference deleted.');
+      await refreshReferences();
+    } catch (err) {
+      setReferenceStatus(err.message, true);
+    }
+  }
+
+  if (referenceForm) {
+    referenceForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!referenceName || !referenceFile || !referenceFile.files.length) {
+        setReferenceStatus('Choose a name and audio file.', true);
+        return;
+      }
+      const formData = new FormData();
+      formData.append('name', referenceName.value);
+      formData.append('file', referenceFile.files[0]);
+      try {
+        const resp = await fetch(window.apiClient.createReference(), {
+          method: 'POST',
+          body: formData,
+        });
+        const payload = await resp.json();
+        if (!resp.ok) throw new Error(readApiError(payload, 'Failed to enroll reference.'));
+        referenceForm.reset();
+        setReferenceStatus('Reference enrolled.');
+        await refreshReferences();
+      } catch (err) {
+        setReferenceStatus(err.message, true);
+      }
+    });
+  }
+
+  refreshReferences();
 
   // Prime the /api/v1/docs-links cache on boot so the "Learn more →"
   // links on metric tiles appear as soon as the first analysis

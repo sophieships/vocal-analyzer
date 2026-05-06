@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "Body_create_reference_api_v1_references_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "name"
+        ],
+        "title": "Body_create_reference_api_v1_references_post",
+        "type": "object"
+      },
       "Body_rerun_session_api_v1_sessions__session_id__rerun_post": {
         "properties": {
           "adaptive_pitch": {
@@ -239,6 +258,35 @@
           "file"
         ],
         "title": "Body_upload_audio_api_v1_upload_post",
+        "type": "object"
+      },
+      "ConfigUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "goal_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Profile"
+          },
+          "whisper_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whisper Model"
+          }
+        },
+        "title": "ConfigUpdate",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -663,6 +711,41 @@
           }
         },
         "summary": "Get Config"
+      },
+      "put": {
+        "description": "Persist user defaults shared by the CLI and dashboard.",
+        "operationId": "update_config_api_v1_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Config"
       }
     },
     "/api/v1/docs-links": {
@@ -719,6 +802,96 @@
           }
         },
         "summary": "Get Profiles"
+      }
+    },
+    "/api/v1/references": {
+      "get": {
+        "description": "List enrolled speaker references.",
+        "operationId": "list_references_api_v1_references_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List References"
+      },
+      "post": {
+        "description": "Create a speaker reference enrollment from uploaded audio.",
+        "operationId": "create_reference_api_v1_references_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_reference_api_v1_references_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Reference"
+      }
+    },
+    "/api/v1/references/{name}": {
+      "delete": {
+        "description": "Delete a speaker reference enrollment.",
+        "operationId": "delete_reference_api_v1_references__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Reference"
       }
     },
     "/api/v1/result/{job_id}": {
