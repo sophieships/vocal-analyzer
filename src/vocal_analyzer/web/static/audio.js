@@ -27,14 +27,14 @@ class AudioController {
     });
   }
 
-  /** Load audio from a URL (e.g. /api/audio/{jobId}). */
+  /** Load audio metadata from a URL (e.g. /api/audio/{jobId}). */
   load(url, timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
       let settled = false;
       let timeoutId = null;
 
       const cleanup = () => {
-        this._audio.removeEventListener('canplay', onReady);
+        this._audio.removeEventListener('loadedmetadata', onReady);
         this._audio.removeEventListener('error', onError);
         if (timeoutId !== null) clearTimeout(timeoutId);
       };
@@ -79,7 +79,7 @@ class AudioController {
         finish(() => {
           // Same teardown as onError but with a timeout-specific
           // message so the user/log can distinguish "load failed
-          // immediately" from "load stalled past 10s".
+          // immediately" from "metadata load stalled past 10s".
           this._audio.removeAttribute('src');
           this._audio.load();
           reject(new Error('Audio loading timed out.'));
@@ -89,7 +89,7 @@ class AudioController {
       this.pause();
       this._audio.src = url;
       this._audio.load();
-      this._audio.addEventListener('canplay', onReady, { once: true });
+      this._audio.addEventListener('loadedmetadata', onReady, { once: true });
       this._audio.addEventListener('error', onError, { once: true });
       timeoutId = setTimeout(onTimeout, timeoutMs);
     });

@@ -126,6 +126,26 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
     assert result["transcriptClearCalls"] == 1
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
+    result = _run_load_results_scenario(
+        {
+            "audioLoadRejects": True,
+            "audioLoadMessage": "Audio loading timed out.",
+            "buildSummaryThrows": False,
+            "transcriptStatusMessage": None,
+            "transcript": None,
+        }
+    )
+
+    assert result["mainContentHidden"] is False
+    assert result["timelineHidden"] is False
+    assert result["historyRefreshCalls"] == 1
+    assert result["statusMessages"] == [
+        "Failed to load audio: Audio loading timed out."
+    ]
+
+
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = APP_JS_PATH.read_text()
     helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
@@ -216,6 +236,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         const audio = {{
           load() {{
+            if (config.audioLoadRejects) {{
+              return Promise.reject(new Error(config.audioLoadMessage));
+            }}
             return Promise.resolve();
           }},
         }};
@@ -226,7 +249,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }}
         }}
 
-        const history = {{ refresh() {{}} }};
+        const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         function updateTimeDisplay() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
@@ -263,6 +286,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
+            historyRefreshCalls: history.refreshCalls,
             spectrumBarsText: elements['spectrum-bars'].textContent,
             secondaryMetricsText: elements['secondary-metrics'].textContent,
             detailMeasurementsText: elements['detail-measurements'].textContent,

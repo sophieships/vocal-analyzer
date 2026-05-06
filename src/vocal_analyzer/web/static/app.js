@@ -523,16 +523,16 @@
       return;
     }
 
+    await renderResultPayload(result);
+    history.refresh();
+
     try {
       await audio.load(`/api/audio/${jobId}`);
+      updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to load audio: ' + err.message, true);
-      return;
     }
-
-    await renderResultPayload(result);
-    history.refresh();
   }
 
   // ── Player controls ─────────────────────────────────
