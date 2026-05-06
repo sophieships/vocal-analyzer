@@ -388,8 +388,8 @@ Keep this section updated when the runtime stack or packaging contract changes.
 
 | Concern | Notes |
 |---------|--------|
-| **Portability** | CLI only; no server port or DB |
-| **Privacy** | All data local; history path is standard user data dir |
+| **Portability** | CLI plus optional local dashboard; SQLite is embedded and file-backed |
+| **Privacy** | All data local; job history path is standard user data dir |
 | **Testability** | `analyze_sound` avoids file I/O; engine tests use `Sound` objects |
 | **Performance** | Batch benchmarks are offline developer workflow; no SLA defined for interactive CLI |
 | **Extensibility** | New output formats hook in `cli/display.py`; new storage implements patterns in `storage/`; new metrics extend `engine/` + `models/results.py` + `ranges` + `interpreter` |
@@ -420,7 +420,7 @@ These rules are the most important architectural constraints to keep in mind whe
 | Per-vowel formants are additive, not a replacement baseline | The project can improve precision without breaking historical comparability |
 | Benchmark comparisons normalize away raw `vowel_segments` and `vowel_summaries` | Stability checks focus on aggregate metrics instead of inherently noisy segment-level detail |
 | `benchmarks/` is a sibling subsystem with a narrow wheel payload | Dashboard imports and public baseline JSON work after install; generated/private/audio payloads stay out of the wheel |
-| Product persistence is local JSON under `platformdirs` | The deployed product stays privacy-preserving and operationally simple |
+| Product persistence is local `JobStore` data under `platformdirs` | The local CLI/dashboard stays privacy-preserving and operationally simple |
 
 ## 15. Change impact matrix
 
