@@ -1424,7 +1424,7 @@
     (function () {
       var mode = "both";
       var treeData = [
-        {t:"Session",p:"session",f:["id: uuid","timestamp: datetime","label: str | None","file_path: str"],kids:[
+        {t:"Job",p:"job",f:["id: str","kind: analyze","status: queued|transcribing|analyzing|done|error","label: str | None","result_path: str | None"],kids:[
           {t:"AnalysisResult",p:"result",f:["timestamp: str (ISO)","spectral_tilt: dB | None (legacy alias of voice_quality.raw_h1_h2_db)"],kids:[
             {t:"AudioInfo",p:"audio_info",f:["duration_seconds: float","sample_rate: int","num_channels: int","file_path: str"]},
             {t:"PitchResult",p:"pitch",f:["mean: Hz","median: Hz","min: Hz","max: Hz","std_dev: Hz","std_dev_semitones: ST | None","range: Hz","percentage_voiced: 0.0\u20131.0"]},
@@ -1609,7 +1609,6 @@
         {s:"pitch",t:"results"},{s:"formants",t:"results"},{s:"harmonicity",t:"results"},{s:"audio",t:"results"},
         {s:"interpreter",t:"ranges"},{s:"interpreter",t:"results"},{s:"interpreter",t:"vowel_seg"},
         {s:"jobs",t:"results"},
-        {s:"session",t:"results"},
         {s:"bm_run",t:"analyzer"},{s:"bm_run",t:"interpreter"},{s:"bm_run",t:"bm_manifest"},
         {s:"bm_compare",t:"results"},
       ];
@@ -1628,7 +1627,7 @@
       var scenarios = [
         {title:"Pitch or formant changes",desc:"Touches engine math, result shapes, interpretation, display, tests.",nodes:["pitch","formants","vowel_seg","results","interpreter","display","bm_compare"]},
         {title:"Range or summary policy",desc:"Classification rules shared between user guidance and benchmarks.",nodes:["ranges","interpreter","display","bm_run"]},
-        {title:"History model changes",desc:"Job storage is the durable history and dashboard boundary.",nodes:["session","jobs","history_cmd","results"]},
+        {title:"History model changes",desc:"Job storage is the durable history and dashboard boundary.",nodes:["jobs","history_cmd","results"]},
         {title:"New commands or formats",desc:"CLI is shallow, but every output must stay aligned across modes.",nodes:["app","analyze_cmd","history_cmd","display"]},
         {title:"Benchmark policy shifts",desc:"Changes alter what counts as a safe refactor.",nodes:["bm_manifest","bm_run","bm_compare","ranges"]},
         {title:"Formant mode semantics",desc:"whole-recording stays the continuity baseline. Breaking this ripples through history and comparisons.",nodes:["formants","vowel_seg","results","analyzer","jobs","bm_compare","interpreter"]},
