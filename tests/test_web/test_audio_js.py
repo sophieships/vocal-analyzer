@@ -105,7 +105,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
 
         // Simulate a format-not-supported error (MediaError.code === 4).
         // The fake error uses a plain object shape matching browser MediaError.
-        const loadPromise = controller.load('/api/v1/audio/fake', 99999);
+        const loadPromise = controller.load('/api/v1/jobs/fake/audio', 99999);
 
         // Set the error BEFORE firing the event — this is what the browser
         // does for real media failures.
@@ -206,7 +206,7 @@ def test_audio_load_resolves_on_loadedmetadata_without_waiting_for_canplay() -> 
 
         const controller = new AudioController();
         const fake = controller._audio;
-        const loadPromise = controller.load('/api/v1/audio/fake', 99999);
+        const loadPromise = controller.load('/api/v1/jobs/fake/audio', 99999);
         fake.fire('loadedmetadata');
 
         loadPromise.then(

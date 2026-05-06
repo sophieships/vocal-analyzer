@@ -6,10 +6,9 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
-from vocal_analyzer.cli.migrate_cmd import migrate_storage
+from vocal_analyzer.cli.migrate_cmd import WEB_SCHEMA_VERSION, migrate_storage
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION as WEB_SCHEMA_VERSION
 
 runner = CliRunner()
 
@@ -65,7 +64,7 @@ def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) ->
     job = JobStore(tmp_path).get("session-1")
     assert job is not None
     assert job.status == "done"
-    assert job.result == {"schema_version": WEB_SCHEMA_VERSION, "analysis": {"pitch": {}}}
+    assert job.result == {"analysis": {"pitch": {}}}
 
 
 def test_migrate_storage_dry_run_does_not_write(tmp_path: Path) -> None:

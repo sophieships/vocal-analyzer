@@ -20,7 +20,7 @@
         "title": "Body_create_reference_api_v1_references_post",
         "type": "object"
       },
-      "Body_rerun_session_api_v1_sessions__session_id__rerun_post": {
+      "Body_rerun_session_api_v1_sessions__session_id__jobs_post": {
         "properties": {
           "adaptive_pitch": {
             "anyOf": [
@@ -133,10 +133,10 @@
             "title": "Speaker Similarity Method"
           }
         },
-        "title": "Body_rerun_session_api_v1_sessions__session_id__rerun_post",
+        "title": "Body_rerun_session_api_v1_sessions__session_id__jobs_post",
         "type": "object"
       },
-      "Body_upload_audio_api_v1_upload_post": {
+      "Body_upload_audio_api_v1_jobs_post": {
         "properties": {
           "adaptive_pitch": {
             "anyOf": [
@@ -257,7 +257,7 @@
         "required": [
           "file"
         ],
-        "title": "Body_upload_audio_api_v1_upload_post",
+        "title": "Body_upload_audio_api_v1_jobs_post",
         "type": "object"
       },
       "ConfigUpdate": {
@@ -350,44 +350,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/v1/audio/{job_id}": {
-      "get": {
-        "description": "Serve the uploaded audio file back for playback.",
-        "operationId": "get_audio_api_v1_audio__job_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "title": "Job Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Audio"
-      }
-    },
     "/api/v1/benchmarks/compare": {
       "get": {
         "description": "Compare a metric across multiple runs for drill-down charts.",
@@ -787,6 +749,119 @@
         "summary": "Health"
       }
     },
+    "/api/v1/jobs": {
+      "post": {
+        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields and\nflow into ``AnalysisConfig`` overrides. Omitted fields keep their\ndataclass defaults so legacy clients (and the existing test fixtures)\ncontinue to work without sending any settings.",
+        "operationId": "upload_audio_api_v1_jobs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_audio_api_v1_jobs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Audio"
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "description": "Return one durable job resource.",
+        "operationId": "get_job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job"
+      }
+    },
+    "/api/v1/jobs/{job_id}/audio": {
+      "get": {
+        "description": "Serve the uploaded audio file back for playback.",
+        "operationId": "get_audio_api_v1_jobs__job_id__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Audio"
+      }
+    },
     "/api/v1/jobs/{job_id}/events": {
       "get": {
         "description": "Stream job progress events to the dashboard via Server-Sent Events.",
@@ -932,18 +1007,35 @@
         "summary": "Delete Reference"
       }
     },
-    "/api/v1/result/{job_id}": {
+    "/api/v1/sessions": {
       "get": {
-        "description": "Get full analysis results for a completed job.",
-        "operationId": "get_result_api_v1_result__job_id__get",
+        "description": "List saved analysis sessions as a view over completed analyze jobs.",
+        "operationId": "list_sessions_api_v1_sessions_get",
         "parameters": [
           {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
+            "in": "query",
+            "name": "limit",
+            "required": false,
             "schema": {
-              "title": "Job Id",
-              "type": "string"
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -967,29 +1059,12 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get Result"
-      }
-    },
-    "/api/v1/sessions": {
-      "get": {
-        "description": "List saved analysis sessions.",
-        "operationId": "list_sessions_api_v1_sessions_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
         "summary": "List Sessions"
       }
     },
     "/api/v1/sessions/{session_id}": {
       "delete": {
-        "description": "Remove a saved session and its persisted audio/result files.\n\nThe history-row delete runs first so the user-visible \"session\nexists\" signal disappears even if filesystem cleanup fails. A\nleftover ``sessions/<id>/`` directory becomes a known orphan\n(eventually pruned by retention) instead of a ghost session that\nkeeps showing up in the list and refuses to load.",
+        "description": "Remove a saved session job and its persisted artifacts.",
         "operationId": "delete_session_api_v1_sessions__session_id__delete",
         "parameters": [
           {
@@ -1025,7 +1100,7 @@
         "summary": "Delete Session"
       },
       "get": {
-        "description": "Return the full stored web result blob for a past session.",
+        "description": "Return one completed analyze job through the session view.",
         "operationId": "get_session_api_v1_sessions__session_id__get",
         "parameters": [
           {
@@ -1099,10 +1174,10 @@
         "summary": "Get Session Audio"
       }
     },
-    "/api/v1/sessions/{session_id}/rerun": {
+    "/api/v1/sessions/{session_id}/jobs": {
       "post": {
         "description": "Re-run analysis on a stored session's audio with new settings.",
-        "operationId": "rerun_session_api_v1_sessions__session_id__rerun_post",
+        "operationId": "rerun_session_api_v1_sessions__session_id__jobs_post",
         "parameters": [
           {
             "in": "path",
@@ -1118,7 +1193,7 @@
           "content": {
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/Body_rerun_session_api_v1_sessions__session_id__rerun_post"
+                "$ref": "#/components/schemas/Body_rerun_session_api_v1_sessions__session_id__jobs_post"
               }
             }
           }
@@ -1161,81 +1236,6 @@
           }
         },
         "summary": "Get Speaker References"
-      }
-    },
-    "/api/v1/status/{job_id}": {
-      "get": {
-        "description": "Poll analysis job status.\n\nNote: the ``error`` field on this response is the worker's terminal\nerror string, not the structured-envelope ``error`` alias. They\nshare a key by historical accident; do not collapse them.",
-        "operationId": "get_status_api_v1_status__job_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "title": "Job Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Status"
-      }
-    },
-    "/api/v1/upload": {
-      "post": {
-        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields and\nflow into ``AnalysisConfig`` overrides. Omitted fields keep their\ndataclass defaults so legacy clients (and the existing test fixtures)\ncontinue to work without sending any settings.",
-        "operationId": "upload_audio_api_v1_upload_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_audio_api_v1_upload_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Upload Audio"
       }
     }
   }

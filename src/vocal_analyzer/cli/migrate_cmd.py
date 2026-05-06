@@ -7,13 +7,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import typer
+from platformdirs import user_data_dir
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
-from vocal_analyzer.storage import web_sessions
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.storage.json_storage import DEFAULT_FILE
-from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION as WEB_SCHEMA_VERSION
+
+WEB_SCHEMA_VERSION = "2"
+DEFAULT_DATA_DIR = Path(user_data_dir("vocal-analyzer"))
+DEFAULT_FILE = DEFAULT_DATA_DIR / "history.json"
+DEFAULT_SESSIONS_ROOT = DEFAULT_DATA_DIR / "sessions"
 
 
 @dataclass(frozen=True)
@@ -33,10 +36,20 @@ def _read_history(path: Path) -> list[dict]:
     return [dict(row) for row in payload if isinstance(row, dict)]
 
 
+def _audio_path_for(session_id: str, *, root: Path) -> Path | None:
+    session_dir = root / session_id
+    if not session_dir.is_dir():
+        return None
+    for child in session_dir.iterdir():
+        if child.name.startswith("audio") and child.is_file():
+            return child
+    return None
+
+
 def migrate_storage(
     *,
     history_path: Path = DEFAULT_FILE,
-    sessions_root: Path = web_sessions.DEFAULT_SESSIONS_ROOT,
+    sessions_root: Path = DEFAULT_SESSIONS_ROOT,
     jobs_root: Path | None = None,
     dry_run: bool = False,
     rebuild_index: bool = False,
@@ -102,7 +115,7 @@ def migrate_storage(
             web_result_path = sessions_root / session_id / "web_result.json"
             if web_result_path.exists():
                 result = json.loads(web_result_path.read_text())
-            audio = web_sessions.audio_path_for(session_id, root=sessions_root)
+            audio = _audio_path_for(session_id, root=sessions_root)
             job = Job.new(
                 id=session_id,
                 input={},

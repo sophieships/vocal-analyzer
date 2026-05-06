@@ -15,12 +15,20 @@ class HistorySidebar {
 
   async refresh() {
     try {
-      const resp = await fetch(window.apiClient.listSessions());
-      if (!resp.ok) {
-        console.warn('History refresh failed:', resp.status, resp.statusText);
-        return;
-      }
-      this._sessions = await resp.json();
+      const sessions = [];
+      let cursor = null;
+      do {
+        const resp = await fetch(window.apiClient.listSessions(cursor));
+        if (!resp.ok) {
+          console.warn('History refresh failed:', resp.status, resp.statusText);
+          return;
+        }
+        const payload = await resp.json();
+        const items = Array.isArray(payload) ? payload : payload.items;
+        sessions.push(...(items || []));
+        cursor = Array.isArray(payload) ? null : payload.next_cursor;
+      } while (cursor);
+      this._sessions = sessions;
     } catch (err) {
       console.warn('History refresh error:', err);
       return;

@@ -240,8 +240,8 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const window = {{
           apiClient: {{
-            getJobResult(jobId) {{ return '/api/v1/result/' + jobId; }},
-            getJobAudio(jobId) {{ return '/api/v1/audio/' + jobId; }},
+            getJob(jobId) {{ return '/api/v1/jobs/' + jobId; }},
+            getJobAudio(jobId) {{ return '/api/v1/jobs/' + jobId + '/audio'; }},
             getJobEvents(jobId) {{ return '/api/v1/jobs/' + jobId + '/events'; }},
           }},
         }};
@@ -288,16 +288,18 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           return {{
             ok: true,
             async json() {{
-              return {{
+            return {{
+              result: {{
                 timeline: {{}},
                 ranges: {{}},
                 transcript: config.transcript,
                 transcript_status: config.transcriptStatusMessage
                   ? {{ message: config.transcriptStatusMessage }}
                   : null,
-              }};
-            }},
-          }};
+              }},
+            }};
+          }},
+        }};
         }}
 
         globalThis.document = document;

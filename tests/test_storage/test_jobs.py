@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,12 @@ def test_job_store_create_update_get_and_delete(tmp_path: Path) -> None:
     assert updated is not None
     assert updated.status == "done"
     assert store.get(job.id).result == {"analysis": {"pitch": {"median": 120.0}}}
+    job_payload = json.loads((tmp_path / "jobs" / job.id / "job.json").read_text())
+    result_payload = json.loads((tmp_path / "jobs" / job.id / "result.json").read_text())
+    assert job_payload["result_path"] == "result.json"
+    assert "result" not in job_payload
+    assert result_payload["schema_version"] == "2"
+    assert result_payload["analysis"]["pitch"]["median"] == 120.0
 
     assert store.delete(job.id) is True
     assert store.get(job.id) is None

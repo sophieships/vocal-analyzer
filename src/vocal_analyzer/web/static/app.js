@@ -311,29 +311,44 @@
   );
 
   async function loadSession(sessionId) {
+    await loadJob(sessionId, { session: true });
+  }
+
+  async function loadJob(jobId, options) {
     let data;
     try {
-      setStatus('Loading session...');
-      const resp = await fetch(window.apiClient.getSession(sessionId));
+      setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
+      const resp = await fetch(
+        options && options.session
+          ? window.apiClient.getSession(jobId)
+          : window.apiClient.getJob(jobId)
+      );
       data = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load session.'));
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load result.'));
     } catch (err) {
-      setStatus('Failed to load session: ' + err.message, true);
+      setStatus('Failed to load result: ' + err.message, true);
       return;
     }
+
+    const result = data.result;
+    if (!result) {
+      setStatus('Analysis is not complete yet.', true);
+      return;
+    }
+
+    currentJobId = jobId;
+    currentSessionId = options && options.session ? jobId : null;
+    eventGeneration += 1;
+    setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    await renderResultPayload(result);
 
     try {
-      await audio.load(window.apiClient.getSessionAudio(sessionId));
+      await audio.load(window.apiClient.getJobAudio(jobId));
+      updateTimeDisplay();
     } catch (err) {
-      setStatus('Failed to load session audio: ' + err.message, true);
-      return;
+      playBtn.innerHTML = '&#9654;';
+      setStatus('Failed to load audio: ' + err.message, true);
     }
-
-    currentJobId = null;
-    currentSessionId = sessionId;
-    eventGeneration += 1;
-    setStatus(data.filename + ' — loaded from history');
-    await renderResultPayload(data.result);
   }
 
   async function rerunSession(sessionId) {
@@ -563,18 +578,19 @@
   }
 
   async function loadResults(jobId) {
-    let result;
+    let data;
     try {
-      const resp = await fetch(window.apiClient.getJobResult(jobId));
-      result = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(result, 'Failed to fetch analysis results.'));
+      const resp = await fetch(window.apiClient.getJob(jobId));
+      data = await resp.json();
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to fetch analysis results.'));
+      if (!data.result) throw new Error('Analysis is not complete yet.');
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to fetch analysis results: ' + err.message, true);
       return;
     }
 
-    await renderResultPayload(result);
+    await renderResultPayload(data.result);
     history.refresh();
 
     try {

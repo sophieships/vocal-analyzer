@@ -240,12 +240,22 @@ def analyze(
     # Save to history unless --no-save
     if not no_save:
         try:
-            from vocal_analyzer.models.session import Session
-            from vocal_analyzer.storage.json_storage import JsonStorage
+            from vocal_analyzer.storage.jobs import Job, JobStore
 
-            session = Session.from_result(result, label=label)
-            storage = JsonStorage()
-            storage.save_session(session)
+            storage = JobStore()
+            filename = Path(result.audio_info.file_path).name
+            session = Job.new(
+                input={},
+                audio_path=result.audio_info.file_path,
+                filename=filename,
+                label=label or filename,
+            ).with_updates(
+                status="done",
+                phase="done",
+                message="Complete",
+                result={"analysis": result.to_dict()},
+            )
+            storage.create(session)
             console.print(
                 f"[dim]Session saved (id: {session.id[:8]}). "
                 f"Run 'vocal-analyzer history' to view past sessions.[/dim]"

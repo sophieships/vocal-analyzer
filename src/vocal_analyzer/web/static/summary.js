@@ -358,7 +358,7 @@ function buildSummary(result) {
   //
   // Historically the most common cause was a stale dev server running
   // code from before the metric registry array (built from
-  // `metric_displays` in api.py) was added to /api/v1/result. The thrown
+  // `metric_displays` in api.py) was added to /api/v1/jobs/{id}. The thrown
   // message stays generic so it ages well past that specific incident
   // — anything that drops or renames the field hits the same path.
   if (!Array.isArray(result.metrics)) {

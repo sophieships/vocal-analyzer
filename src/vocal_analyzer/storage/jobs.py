@@ -13,6 +13,7 @@ import shutil
 import sqlite3
 import threading
 import uuid
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -40,6 +41,19 @@ class UnsupportedSchemaVersionError(Exception):
         self.expected = expected
 
 
+def encode_cursor(created_at: str, job_id: str) -> str:
+    """Encode a stable value cursor for descending job lists."""
+    token = f"{created_at}|{job_id}".encode()
+    return urlsafe_b64encode(token).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[str, str]:
+    """Decode a cursor produced by :func:`encode_cursor`."""
+    padded = cursor + ("=" * (-len(cursor) % 4))
+    created_at, job_id = urlsafe_b64decode(padded.encode()).decode().split("|", 1)
+    return created_at, job_id
+
+
 @dataclass(frozen=True)
 class Job:
     id: str
@@ -51,6 +65,7 @@ class Job:
     updated_at: str
     input: dict[str, Any]
     result: dict[str, Any] | None = None
+    result_path: str | None = None
     error: dict[str, Any] | None = None
     audio_path: str | None = None
     label: str | None = None
@@ -98,7 +113,7 @@ class Job:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "input": self.input,
-            "result": self.result,
+            "result_path": self.result_path,
             "error": self.error,
             "audio_path": self.audio_path,
             "label": self.label,
@@ -121,7 +136,8 @@ class Job:
             created_at=str(data["created_at"]),
             updated_at=str(data["updated_at"]),
             input=dict(data.get("input") or {}),
-            result=data.get("result"),
+            result=None,
+            result_path=data.get("result_path"),
             error=data.get("error"),
             audio_path=data.get("audio_path"),
             label=data.get("label"),
@@ -200,11 +216,33 @@ class JobStore:
     def _job_path(self, job_id: str) -> Path:
         return self._job_dir(job_id) / "job.json"
 
+    def artifact_path(self, job_id: str, filename: str) -> Path:
+        """Return the durable audio sidecar path for a job."""
+        suffix = Path(filename).suffix or ".audio"
+        return self._job_dir(job_id) / f"audio{suffix}"
+
+    def _result_path(self, job: Job) -> Path:
+        return self._job_dir(job.id) / (job.result_path or "result.json")
+
     def _write_blob(self, job: Job) -> None:
         job_dir = self._job_dir(job.id)
         job_dir.mkdir(parents=True, exist_ok=True)
+        job_to_write = job
+        if job.result is not None:
+            result_path = "result.json"
+            result_tmp = (job_dir / result_path).with_suffix(".json.tmp")
+            result_payload = {"schema_version": SCHEMA_VERSION, **job.result}
+            result_tmp.write_text(
+                json.dumps(result_payload, indent=2, sort_keys=True),
+            )
+            os.replace(result_tmp, job_dir / result_path)
+            job_to_write = job.with_updates(
+                result=None,
+                result_path=result_path,
+                updated_at=job.updated_at,
+            )
         tmp = self._job_path(job.id).with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(job.to_dict(), indent=2, sort_keys=True))
+        tmp.write_text(json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True))
         os.replace(tmp, self._job_path(job.id))
 
     def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
@@ -262,7 +300,16 @@ class JobStore:
         path = self._job_path(job_id)
         if not path.exists():
             return None
-        return Job.from_dict(json.loads(path.read_text()))
+        job = Job.from_dict(json.loads(path.read_text()))
+        if job.result_path is None:
+            return job
+        result_payload = json.loads(self._result_path(job).read_text())
+        found = result_payload.pop("schema_version", None)
+        if found != SCHEMA_VERSION:
+            raise UnsupportedSchemaVersionError(
+                found=str(found), expected=SCHEMA_VERSION,
+            )
+        return job.with_updates(result=result_payload, updated_at=job.updated_at)
 
     def list(
         self,
@@ -286,7 +333,7 @@ class JobStore:
         elif label_set is False:
             clauses.append("label IS NULL")
         if cursor:
-            created_at, job_id = cursor.split("|", 1)
+            created_at, job_id = decode_cursor(cursor)
             clauses.append("(created_at, id) < (?, ?)")
             params.extend([created_at, job_id])
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
@@ -303,7 +350,7 @@ class JobStore:
         next_cursor = None
         if len(rows) > limit and jobs:
             last = jobs[-1]
-            next_cursor = f"{last.created_at}|{last.id}"
+            next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
 
     def delete(self, job_id: str) -> bool:

@@ -8,7 +8,32 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import HistoryRow, console, render_comparison, render_history
-from vocal_analyzer.storage.json_storage import JsonStorage
+from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.storage.jobs import Job, JobStore
+
+
+def _analysis_from_job(job: Job) -> AnalysisResult:
+    if not job.result or "analysis" not in job.result:
+        raise ValueError(f"Session {job.id} has no analysis result.")
+    return AnalysisResult.from_dict(job.result["analysis"])
+
+
+def _list_sessions(store: JobStore, *, limit: int) -> list[Job]:
+    jobs, _ = store.list(
+        kind="analyze",
+        status="done",
+        label_set=True,
+        limit=limit,
+    )
+    return jobs
+
+
+def _get_session(store: JobStore, session_id: str) -> Job | None:
+    if job := store.get(session_id):
+        return job
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10_000)
+    matches = [job for job in jobs if job.id.startswith(session_id)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def history(
@@ -18,8 +43,8 @@ def history(
     ] = 10,
 ) -> None:
     """Show history of past analysis sessions."""
-    storage = JsonStorage()
-    sessions = storage.list_sessions(limit=limit)
+    storage = JobStore()
+    sessions = _list_sessions(storage, limit=limit)
 
     if not sessions:
         console.print(
@@ -29,14 +54,15 @@ def history(
 
     rows: list[HistoryRow] = []
     for s in sessions:
-        date_str = s.timestamp[:10]  # ISO date portion
+        result = _analysis_from_job(s)
+        date_str = s.created_at[:10]  # ISO date portion
         rows.append({
             "date": date_str,
-            "label": s.label or "—",
-            "pitch_median": s.result.pitch.median,
-            "formant_dispersion_hz": s.result.formants.formant_dispersion_hz,
-            "spectral_tilt": s.result.spectral_tilt,
-            "hnr": s.result.harmonicity.mean_hnr_db,
+            "label": s.label or s.filename or "—",
+            "pitch_median": result.pitch.median,
+            "formant_dispersion_hz": result.formants.formant_dispersion_hz,
+            "spectral_tilt": result.spectral_tilt,
+            "hnr": result.harmonicity.mean_hnr_db,
         })
 
     render_history(rows)
@@ -53,12 +79,12 @@ def compare(
     ] = 2,
 ) -> None:
     """Compare two analysis sessions side by side."""
-    storage = JsonStorage()
+    storage = JobStore()
 
     if session_ids and len(session_ids) >= 2:
         # Compare by ID
-        session_a = storage.get_session(session_ids[0])
-        session_b = storage.get_session(session_ids[1])
+        session_a = _get_session(storage, session_ids[0])
+        session_b = _get_session(storage, session_ids[1])
         if not session_a:
             console.print(f"[red]Session not found:[/red] {session_ids[0]}")
             raise typer.Exit(1)
@@ -84,7 +110,7 @@ def compare(
         return
     else:
         # Compare last N sessions
-        sessions = storage.get_latest(n=last)
+        sessions = _list_sessions(storage, limit=last)
         if len(sessions) < 2:
             console.print(
                 "[dim]Need at least 2 sessions to compare. "
@@ -95,6 +121,11 @@ def compare(
         session_a = sessions[-1]
         session_b = sessions[0]
 
-    label_a = session_a.label or session_a.timestamp[:10]
-    label_b = session_b.label or session_b.timestamp[:10]
-    render_comparison(label_a, session_a.result, label_b, session_b.result)
+    label_a = session_a.label or session_a.created_at[:10]
+    label_b = session_b.label or session_b.created_at[:10]
+    render_comparison(
+        label_a,
+        _analysis_from_job(session_a),
+        label_b,
+        _analysis_from_job(session_b),
+    )

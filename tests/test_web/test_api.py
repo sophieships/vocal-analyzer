@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from contextlib import ExitStack
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,8 +30,7 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.storage import json_storage, web_sessions
-from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
@@ -233,21 +233,19 @@ def _run_inline_allow_error(fn, *args, **kwargs):
 def client(tmp_path, monkeypatch):
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
+    store = JobStore(tmp_path / "jobstore")
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
-    monkeypatch.setattr(api, "_jobs", {})
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobstore"))
-    monkeypatch.setattr(json_storage, "DEFAULT_FILE", tmp_path / "history.json")
-    monkeypatch.setattr(web_sessions, "DEFAULT_SESSIONS_ROOT", tmp_path / "sessions")
+    monkeypatch.setattr(api, "_job_store", store)
 
     def _run_inline_strict(fn, *args, **kwargs):
         fn(*args, **kwargs)
         job_id = args[0] if args else None
         if job_id is not None:
-            with api._jobs_lock:
-                job = api._jobs.get(job_id)
-            if job and job.get("status") == "error":
-                raise AssertionError(f"Inline analysis failed during test: {job['error']}")
+            job = api._get_job_store().get(job_id)
+            if job and job.status == "error":
+                message = (job.error or {}).get("message")
+                raise AssertionError(f"Inline analysis failed during test: {message}")
         return SimpleNamespace(result=lambda: None)
 
     monkeypatch.setattr(api._executor, "submit", _run_inline_strict)
@@ -268,7 +266,7 @@ def _upload(
     if sibilant_method is not None:
         data["sibilant_method"] = sibilant_method
     return client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
         data=data or None,
     )
@@ -352,18 +350,35 @@ def _seed_job(
     completed_at: float | None = None,
     last_heartbeat: float | None = None,
 ) -> None:
-    path = audio_path or (api._upload_dir / f"{job_id}_{filename}")
-    with api._jobs_lock:
-        api._jobs[job_id] = {
-            "status": status,
-            "progress": status.capitalize(),
-            "filename": filename,
-            "audio_path": str(path),
-            "result": result,
-            "error": error,
-            "completed_at": completed_at,
-            "last_heartbeat": last_heartbeat,
-        }
+    path = audio_path or api._get_job_store().artifact_path(job_id, filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_bytes(b"RIFF")
+    created_at = datetime.fromtimestamp(
+        last_heartbeat if last_heartbeat is not None else time.time(),
+        tz=UTC,
+    ).isoformat()
+    job = Job.new(id=job_id, input={}, audio_path=str(path), filename=filename)
+    job = job.with_updates(
+        status=status,
+        phase=status,
+        message=status.capitalize(),
+        result=result,
+        error=(
+            {"code": "job_not_complete", "message": error}
+            if error is not None
+            else None
+        ),
+        label=filename if status == "done" else None,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    api._get_job_store().create(job)
+
+
+def _session_items(client: TestClient) -> list[dict]:
+    payload = client.get("/api/v1/sessions").json()
+    return payload["items"]
 
 
 def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client):
@@ -399,7 +414,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={
                 "pitch_floor": "60",
@@ -424,7 +439,7 @@ def test_upload_persists_job_record_on_creation(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         )
 
@@ -487,7 +502,7 @@ def test_upload_forwards_explicit_model_to_transcription(client):
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={"model": "tiny"},
         )
@@ -554,7 +569,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         )
 
@@ -565,7 +580,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
 def test_upload_rejects_unsupported_model(client):
     """An unrecognized `model` value should return a 422 with a clear error."""
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"model": "huge"},
     )
@@ -633,7 +648,7 @@ def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
 
 def test_upload_rejects_pitch_floor_outside_valid_range(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"pitch_floor": "10"},
     )
@@ -643,7 +658,7 @@ def test_upload_rejects_pitch_floor_outside_valid_range(client):
 
 def test_upload_rejects_pitch_ceiling_below_floor(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"pitch_floor": "200", "pitch_ceiling": "150"},
     )
@@ -653,7 +668,7 @@ def test_upload_rejects_pitch_ceiling_below_floor(client):
 
 def test_upload_rejects_unknown_formant_mode(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"formant_mode": "diagonal"},
     )
@@ -663,7 +678,7 @@ def test_upload_rejects_unknown_formant_mode(client):
 
 def test_upload_rejects_unknown_sibilant_method(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"sibilant_method": "allosaurus"},
     )
@@ -673,7 +688,7 @@ def test_upload_rejects_unknown_sibilant_method(client):
 
 def test_upload_rejects_unparseable_boolean_setting(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"adaptive_pitch": "maybe"},
     )
@@ -715,7 +730,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={"speaker_reference": "my_target"},
         )
@@ -759,7 +774,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={
                 "speaker_reference": "my_target",
@@ -774,7 +789,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
 
 def test_upload_rejects_unknown_speaker_similarity_method(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"speaker_similarity_method": "maybe"},
     )
@@ -787,7 +802,7 @@ def test_upload_rejects_unsanitisable_speaker_reference(client):
     # rejected at form-parse time, not silently bypassed to show up
     # later as enrollment_malformed (a misleading reason for a typo).
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"speaker_reference": "Bad Name!"},
     )
@@ -833,7 +848,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
         )
 
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={"speaker_reference": "   "},
         )
@@ -1021,13 +1036,13 @@ def test_delete_reference_reports_missing(client):
 
 def test_upload_no_file(client):
     """Upload with no file should return 422 (validation error)."""
-    resp = client.post("/api/v1/upload")
+    resp = client.post("/api/v1/jobs")
     assert resp.status_code == 422
 
 
 def test_status_unknown_job(client):
     """Querying a non-existent job should return 404."""
-    resp = client.get("/api/v1/status/nonexistent")
+    resp = client.get("/api/v1/jobs/nonexistent")
     assert resp.status_code == 404
     assert resp.json()["error"] == "Job not found"
 
@@ -1050,23 +1065,24 @@ def test_job_events_for_done_job_terminates(client):
 
 def test_result_unknown_job(client):
     """Querying results for a non-existent job should return 404."""
-    resp = client.get("/api/v1/result/nonexistent")
+    resp = client.get("/api/v1/jobs/nonexistent")
     assert resp.status_code == 404
 
 
 def test_result_returns_409_until_job_finishes(client):
-    """Incomplete jobs should not expose partial results."""
+    """Incomplete jobs are visible, but do not expose a result payload."""
     _seed_job("queued123", status="queued", result=None)
 
-    resp = client.get("/api/v1/result/queued123")
+    resp = client.get("/api/v1/jobs/queued123")
 
-    assert resp.status_code == 409
-    assert "queued" in resp.json()["error"]
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "queued"
+    assert "result" not in resp.json()
 
 
 def test_audio_unknown_job(client):
     """Requesting audio for a non-existent job should return 404."""
-    resp = client.get("/api/v1/audio/nonexistent")
+    resp = client.get("/api/v1/jobs/nonexistent/audio")
     assert resp.status_code == 404
 
 
@@ -1081,100 +1097,53 @@ def test_audio_missing_file_returns_404(client):
         completed_at=10**12,
     )
 
-    resp = client.get("/api/v1/audio/missing1")
+    missing_path.unlink(missing_ok=True)
+    resp = client.get("/api/v1/jobs/missing1/audio")
 
     assert resp.status_code == 404
     assert resp.json()["error"] == "Audio file not found"
 
 
 def test_sessions_endpoint(client):
-    """Sessions endpoint should return saved sessions."""
-    sessions = [
-        SimpleNamespace(
-            id="session-1",
-            label="Morning",
-            timestamp="2026-04-02T10:00:00Z",
-            file_path="voice.wav",
-            result=SimpleNamespace(audio_info=SimpleNamespace(file_path="voice.wav")),
-        )
-    ]
-
-    with (
-        patch(
-            "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-            return_value=sessions,
-        ),
-        patch(
-            "vocal_analyzer.storage.web_sessions.list_web_session_ids",
-            return_value={"session-1"},
-        ),
-    ):
-        resp = client.get("/api/v1/sessions")
+    """Sessions endpoint should return completed labeled analysis jobs."""
+    _seed_job(
+        "session-1",
+        status="done",
+        filename="voice.wav",
+        result={"analysis": {"pitch": {}}},
+        last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
+    )
+    resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
-    assert resp.json() == [
+    assert resp.json()["items"] == [
         {
             "id": "session-1",
-            "label": "Morning",
-            "timestamp": "2026-04-02T10:00:00Z",
+            "label": "voice.wav",
+            "timestamp": "2026-04-02T10:00:00+00:00",
             "filename": "voice.wav",
         }
     ]
 
 
-def test_sessions_endpoint_excludes_cli_only_sessions(client):
-    """CLI-only sessions (no web_result.json directory) should not appear in the list."""
-    sessions = [
-        SimpleNamespace(
-            id="web-session",
-            label="Web",
-            timestamp="2026-04-02T10:00:00Z",
-            file_path="web.wav",
-            result=SimpleNamespace(audio_info=SimpleNamespace(file_path="web.wav")),
-        ),
-        SimpleNamespace(
-            id="cli-session",
-            label="CLI",
-            timestamp="2026-04-02T09:00:00Z",
-            file_path="cli.wav",
-            result=SimpleNamespace(audio_info=SimpleNamespace(file_path="cli.wav")),
-        ),
-    ]
-
-    with (
-        patch(
-            "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-            return_value=sessions,
-        ),
-        patch(
-            "vocal_analyzer.storage.web_sessions.list_web_session_ids",
-            return_value={"web-session"},
-        ),
-    ):
-        resp = client.get("/api/v1/sessions")
+def test_sessions_endpoint_excludes_unlabeled_jobs(client):
+    """Only completed saved jobs appear in the session view."""
+    _seed_job("saved", status="done", filename="saved.wav", result={"ok": True})
+    job = api._get_job_store().get("saved")
+    assert job is not None
+    api._get_job_store().update("saved", label=None)
+    _seed_job("web-session", status="done", filename="web.wav", result={"ok": True})
+    resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
-    data = resp.json()
+    data = resp.json()["items"]
     assert len(data) == 1
     assert data[0]["id"] == "web-session"
 
 
-def test_sessions_endpoint_handles_corrupt_history(client):
-    """Corrupt session history should return a safe JSON error.
-
-    Uses JSONDecodeError as the realistic failure mode for a malformed
-    history.json. KeyError/TypeError used to be caught here too, but
-    they more often signal refactor bugs in the storage layer than real
-    data corruption — letting them propagate makes refactor breakage
-    visible instead of disguising it as "history file is bad".
-    """
-    import json as _json
-
-    with patch(
-        "vocal_analyzer.storage.json_storage.JsonStorage.list_sessions",
-        side_effect=_json.JSONDecodeError("bad", "doc", 0),
-    ):
-        resp = client.get("/api/v1/sessions")
+def test_sessions_endpoint_handles_bad_cursor(client):
+    """Bad pagination cursors should return a safe JSON error."""
+    resp = client.get("/api/v1/sessions?cursor=not-valid")
 
     assert resp.status_code == 500
     body = resp.json()
@@ -1207,12 +1176,12 @@ def test_upload_happy_path_returns_completed_result(client):
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    status_resp = client.get(f"/api/v1/status/{job_id}")
+    status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.status_code == 200
     assert status_resp.json()["status"] == "done"
     assert status_resp.json()["filename"] == "voice.wav"
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
     payload = result_resp.json()
     assert set(payload["ranges"]) == {"pitch", "formant_dispersion"}
@@ -1294,7 +1263,7 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     # Both vowel chart SVGs should be non-empty server-rendered strings
     # mirroring the standalone HTML report.
@@ -1326,7 +1295,7 @@ def test_upload_preserves_null_gated_timeline_formant_spans(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     assert payload["timeline"]["formant_tracks"][1] == [0.2, None, None, None]
 
@@ -1345,7 +1314,7 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     payload = result_resp.json()
 
     assert result_resp.status_code == 200
@@ -1377,7 +1346,7 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     assert payload["transcript_status"]["state"] == "unavailable"
     message = payload["transcript_status"]["message"]
@@ -1399,7 +1368,7 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     payload = result_resp.json()
 
     assert result_resp.status_code == 200
@@ -1471,7 +1440,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     payload = result_resp.json()
 
     assert result_resp.status_code == 200
@@ -1516,7 +1485,7 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     payload = result_resp.json()
 
     assert result_resp.status_code == 200
@@ -1545,7 +1514,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
         resp = _upload(client, sibilant_method="word_gated")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/result/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
     message = payload["transcript_status"]["message"]
     assert payload["transcript_status"]["state"] == "unavailable"
     assert "word-gated" in message
@@ -1581,7 +1550,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     payload = result_resp.json()
 
     assert result_resp.status_code == 200
@@ -1600,15 +1569,13 @@ def test_upload_classifies_first_party_importerror_as_error(client):
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
-    monkeypatch.setattr(api, "_jobs", {})
     _seed_job("evicted1", audio_path=audio_path)
 
     original_update_job = api._update_job
 
     def _evicting_update_job(job_id: str, **fields):
         if fields.get("progress") == "Building timeline data...":
-            with api._jobs_lock:
-                api._jobs.pop(job_id, None)
+            api._get_job_store().delete(job_id)
             return False
         return original_update_job(job_id, **fields)
 
@@ -1618,8 +1585,7 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
         _enter_analysis_patches(stack, include_transcript=False)
         api._run_analysis("evicted1", audio_path)
 
-    with api._jobs_lock:
-        assert "evicted1" not in api._jobs
+    assert api._get_job_store().get("evicted1") is None
 
 
 def test_upload_sanitizes_filename(client):
@@ -1629,12 +1595,13 @@ def test_upload_sanitizes_filename(client):
         resp = _upload(client, filename="../../evil.wav")
 
     job_id = resp.json()["job_id"]
-    status_resp = client.get(f"/api/v1/status/{job_id}")
+    status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.json()["filename"] == "evil.wav"
 
-    with api._jobs_lock:
-        audio_path = api._jobs[job_id]["audio_path"]
-    assert audio_path.startswith(str(api._upload_dir))
+    job = api._get_job_store().get(job_id)
+    assert job is not None
+    audio_path = job.audio_path or ""
+    assert audio_path.startswith(str(api._get_job_store().jobs_dir))
     assert ".." not in audio_path
 
 
@@ -1743,12 +1710,12 @@ def test_analysis_failure_sets_error_status(client, monkeypatch):
         upload_resp = _upload(client)
 
     job_id = upload_resp.json()["job_id"]
-    status_resp = client.get(f"/api/v1/status/{job_id}")
+    status_resp = client.get(f"/api/v1/jobs/{job_id}")
 
     assert upload_resp.status_code == 200
     assert status_resp.status_code == 200
     assert status_resp.json()["status"] == "error"
-    assert status_resp.json()["error"] == "bad audio"
+    assert status_resp.json()["error"]["message"] == "bad audio"
 
 
 def test_audio_endpoint_uses_guessed_mime_type(client):
@@ -1763,15 +1730,16 @@ def test_audio_endpoint_uses_guessed_mime_type(client):
         )
 
     job_id = upload_resp.json()["job_id"]
-    audio_resp = client.get(f"/api/v1/audio/{job_id}")
+    audio_resp = client.get(f"/api/v1/jobs/{job_id}/audio")
 
     assert audio_resp.status_code == 200
     assert audio_resp.headers["content-type"].startswith("audio/mpeg")
 
 
-def test_expire_jobs_removes_stale_jobs_and_files(client):
-    """Expired terminal jobs should be evicted along with their temp files."""
-    audio_path = api._upload_dir / "expired.wav"
+def test_expire_jobs_preserves_completed_durable_jobs(client):
+    """Completed jobs persist instead of expiring from process memory."""
+    audio_path = api._get_job_store().artifact_path("expired1", "expired.wav")
+    audio_path.parent.mkdir(parents=True, exist_ok=True)
     audio_path.write_bytes(b"audio")
     _seed_job(
         "expired1",
@@ -1781,34 +1749,10 @@ def test_expire_jobs_removes_stale_jobs_and_files(client):
         completed_at=10.0,
     )
 
-    api._expire_jobs(now=10.0 + api.JOB_TTL_SECONDS + 1)
+    api._expire_jobs(now=10.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
 
-    with api._jobs_lock:
-        assert "expired1" not in api._jobs
-    assert not audio_path.exists()
-
-
-def test_expire_jobs_ignores_unlink_errors(client, monkeypatch):
-    """Cleanup failures should not crash request-time expiration."""
-    audio_path = api._upload_dir / "locked.wav"
-    audio_path.write_bytes(b"audio")
-    _seed_job(
-        "locked1",
-        status="done",
-        audio_path=audio_path,
-        result={"ok": True},
-        completed_at=10.0,
-    )
-
-    def _locked_unlink(self, *args, **kwargs):
-        raise PermissionError("locked by scanner")
-
-    monkeypatch.setattr(api.Path, "unlink", _locked_unlink, raising=False)
-
-    api._expire_jobs(now=10.0 + api.JOB_TTL_SECONDS + 1)
-
-    with api._jobs_lock:
-        assert "locked1" not in api._jobs
+    assert api._get_job_store().get("expired1") is not None
+    assert audio_path.exists()
 
 
 # ── Watchdog ──────────────────────────────────────────────────
@@ -1825,8 +1769,6 @@ def test_watchdog_marks_stuck_job_as_error(client):
     assert snapshot is not None
     assert snapshot["status"] == "error"
     assert snapshot["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
-    assert snapshot["completed_at"] == now
-    assert snapshot["last_heartbeat"] == now
 
 
 def test_watchdog_leaves_progressing_job_alone(client):
@@ -1859,37 +1801,17 @@ def test_watchdog_skips_terminal_jobs(client):
     assert snapshot["error"] is None
 
 
-def test_watchdog_skips_jobs_without_heartbeat(client):
-    """Jobs missing ``last_heartbeat`` must not be flipped (legacy/safe default)."""
-    _seed_job("legacy1", status="analyzing", last_heartbeat=None)
-
-    api._watchdog_check(now=api.WATCHDOG_TIMEOUT_SECONDS * 10)
-
-    snapshot = api._get_job_snapshot("legacy1")
-    assert snapshot is not None
-    assert snapshot["status"] == "analyzing"
-
-
-def test_update_job_bumps_heartbeat(client):
-    """Every ``_update_job`` call refreshes ``last_heartbeat``."""
+def test_update_job_bumps_updated_at(client):
+    """Every ``_update_job`` call refreshes the durable updated_at heartbeat."""
     _seed_job("bump1", status="analyzing", last_heartbeat=100.0)
+    before = api._get_job_store().get("bump1")
+    assert before is not None
 
     api._update_job("bump1", progress="Extracting pitch...")
 
-    snapshot = api._get_job_snapshot("bump1")
-    assert snapshot is not None
-    assert snapshot["last_heartbeat"] > 100.0
-
-
-def test_update_job_honors_explicit_heartbeat(client):
-    """Callers that pass ``last_heartbeat=`` win over the auto-bump default."""
-    _seed_job("bump2", status="analyzing", last_heartbeat=100.0)
-
-    api._update_job("bump2", progress="simulated freeze", last_heartbeat=50.0)
-
-    snapshot = api._get_job_snapshot("bump2")
-    assert snapshot is not None
-    assert snapshot["last_heartbeat"] == 50.0
+    after = api._get_job_store().get("bump1")
+    assert after is not None
+    assert after.updated_at > before.updated_at
 
 
 def test_expire_jobs_invokes_watchdog(client):
@@ -1904,20 +1826,16 @@ def test_expire_jobs_invokes_watchdog(client):
 
 
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
-    """A stuck job is surfaced through the real `/api/v1/status/{job_id}` path."""
+    """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
-    monkeypatch.setattr(
-        api.time,
-        "time",
-        lambda: 100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1,
-    )
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
 
-    resp = client.get("/api/v1/status/http_stuck")
+    resp = client.get("/api/v1/jobs/http_stuck")
 
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "error"
-    assert body["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
+    assert body["error"]["message"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
 
 
 @pytest.mark.parametrize(
@@ -1997,19 +1915,20 @@ def _upload_with_analysis(client):
 
 
 def test_upload_persists_session(client, tmp_path):
-    """A completed upload should write a durable session to history.json."""
+    """A completed upload should write a durable JobStore session."""
     _upload_with_analysis(client)
 
     sessions_resp = client.get("/api/v1/sessions")
     assert sessions_resp.status_code == 200
-    sessions = sessions_resp.json()
+    sessions = sessions_resp.json()["items"]
     assert len(sessions) == 1
     assert sessions[0]["filename"] == "voice.wav"
 
     session_id = sessions[0]["id"]
-    session_dir = tmp_path / "sessions" / session_id
+    session_dir = api._get_job_store().jobs_dir / session_id
     assert session_dir.exists()
-    assert (session_dir / "web_result.json").exists()
+    assert (session_dir / "job.json").exists()
+    assert (session_dir / "result.json").exists()
     assert any(f.name.startswith("audio") for f in session_dir.iterdir())
 
 
@@ -2017,7 +1936,7 @@ def test_get_session_returns_full_blob(client):
     """GET /api/v1/sessions/{id} should return the persisted web result blob."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     resp = client.get(f"/api/v1/sessions/{session_id}")
@@ -2036,7 +1955,7 @@ def test_get_session_audio_returns_file(client, tmp_path):
     """GET /api/v1/sessions/{id}/audio should serve the stored audio bytes."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     resp = client.get(f"/api/v1/sessions/{session_id}/audio")
@@ -2058,7 +1977,7 @@ def test_rerun_session_creates_new_session(client):
     """Re-running a session should create a second session from the same audio."""
     _upload_with_analysis(client)
 
-    sessions_before = client.get("/api/v1/sessions").json()
+    sessions_before = _session_items(client)
     assert len(sessions_before) == 1
     original_id = sessions_before[0]["id"]
 
@@ -2074,17 +1993,17 @@ def test_rerun_session_creates_new_session(client):
             )
         )
         resp = client.post(
-            f"/api/v1/sessions/{original_id}/rerun",
+            f"/api/v1/sessions/{original_id}/jobs",
             data={"pitch_ceiling": "800"},
         )
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
 
-    status_resp = client.get(f"/api/v1/status/{job_id}")
+    status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.json()["status"] == "done"
 
-    sessions_after = client.get("/api/v1/sessions").json()
+    sessions_after = _session_items(client)
     assert len(sessions_after) == 2
     ids = {s["id"] for s in sessions_after}
     assert original_id in ids
@@ -2093,7 +2012,7 @@ def test_rerun_session_creates_new_session(client):
 
 def test_rerun_session_not_found(client):
     resp = client.post(
-        "/api/v1/sessions/nonexistent-id-12345/rerun",
+        "/api/v1/sessions/nonexistent-id-12345/jobs",
         data={"pitch_ceiling": "800"},
     )
     assert resp.status_code == 404
@@ -2103,11 +2022,11 @@ def test_rerun_session_invalid_settings(client):
     """Invalid settings should return 422 before touching the session."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     resp = client.post(
-        f"/api/v1/sessions/{session_id}/rerun",
+        f"/api/v1/sessions/{session_id}/jobs",
         data={"pitch_ceiling": "50000"},
     )
     assert resp.status_code == 422
@@ -2117,16 +2036,16 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
     """DELETE /api/v1/sessions/{id} should remove the session record and files."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
-    session_dir = tmp_path / "sessions" / session_id
+    session_dir = api._get_job_store().jobs_dir / session_id
     assert session_dir.exists()
 
     resp = client.delete(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 204
 
-    assert client.get("/api/v1/sessions").json() == []
+    assert _session_items(client) == []
     assert not session_dir.exists()
 
 
@@ -2145,77 +2064,66 @@ def test_delete_session_removes_history_row_even_when_rmtree_fails(
     a possibly-orphaned directory that retention will eventually evict.
     """
     _upload_with_analysis(client)
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
 
-    import vocal_analyzer.storage.web_sessions as _ws
+    store = api._get_job_store()
 
-    def failing_rmtree(*args, **kwargs):
+    def failing_delete(job_id: str) -> bool:
+        store._connect().execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+        store._connect().commit()
         raise OSError("simulated permission denied")
 
-    monkeypatch.setattr(_ws, "delete_web_session_dir", failing_rmtree)
+    monkeypatch.setattr(store, "delete", failing_delete)
 
     resp = client.delete(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 500
     body = resp.json()
     assert body["code"] == "session_delete_failed"
 
-    # History row must be gone despite the rmtree failure.
-    assert client.get("/api/v1/sessions").json() == []
+    # The index row must be gone despite the artifact cleanup failure.
+    assert _session_items(client) == []
 
 
-def test_persist_failure_does_not_break_analysis(client, tmp_path, monkeypatch):
-    """A disk-full or permission error during persist must not fail the analysis."""
-    import vocal_analyzer.storage.web_sessions as _ws
-
-    def failing_write(*args, **kwargs):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(_ws, "write_web_session", failing_write)
-
+def test_completed_upload_appears_in_sessions_from_job_store(client):
+    """Completed jobs become sessions through JobStore."""
     job_id = _upload_with_analysis(client)
 
-    status_resp = client.get(f"/api/v1/status/{job_id}")
+    status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.json()["status"] == "done"
 
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
 
-    sessions = client.get("/api/v1/sessions").json()
-    assert len(sessions) == 0
+    sessions = _session_items(client)
+    assert len(sessions) == 1
 
 
 def test_rerun_with_deleted_audio(client, tmp_path):
     """Rerun should 404 when session exists but audio directory was removed."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
-    import shutil as _shutil
-    session_dir = tmp_path / "sessions" / session_id
-    _shutil.rmtree(session_dir)
+    job = api._get_job_store().get(session_id)
+    assert job is not None and job.audio_path is not None
+    Path(job.audio_path).unlink()
 
     resp = client.post(
-        f"/api/v1/sessions/{session_id}/rerun",
+        f"/api/v1/sessions/{session_id}/jobs",
         data={"pitch_ceiling": "800"},
     )
     assert resp.status_code == 404
     assert "audio" in resp.json()["error"].lower()
 
 
-def test_get_session_without_web_blob(client, tmp_path):
-    """A CLI-only session (no web_result.json) should return 404 on GET."""
-    from tests.test_storage.test_json_storage import _make_session
-
-    storage = json_storage.JsonStorage(path=tmp_path / "history.json")
-    s = _make_session("cli-only")
-    storage.save_session(s)
-
-    resp = client.get(f"/api/v1/sessions/{s.id}")
+def test_get_session_requires_job_store_record(client):
+    """Unknown legacy IDs are not served by the JobStore session view."""
+    resp = client.get("/api/v1/sessions/cli-only")
     assert resp.status_code == 404
-    assert "result data not found" in resp.json()["error"]
+    assert resp.json()["error"] == "Session not found"
 
 
 # --- Goal profile -------------------------------------------------------------
@@ -2266,7 +2174,7 @@ def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):
 
 def test_upload_rejects_unknown_goal_profile(client):
     resp = client.post(
-        "/api/v1/upload",
+        "/api/v1/jobs",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"goal_profile": "bogus"},
     )
@@ -2334,13 +2242,13 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
             )
         )
         upload = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         )
 
     assert upload.status_code == 200
     job_id = upload.json()["job_id"]
-    result_resp = client.get(f"/api/v1/result/{job_id}")
+    result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
     blob = result_resp.json()
     # Raw analysis payload carries the coherence record
@@ -2381,7 +2289,7 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
             )
         )
         resp = client.post(
-            "/api/v1/upload",
+            "/api/v1/jobs",
             files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
             data={"goal_profile": "masculine_reference"},
         )
@@ -2394,7 +2302,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
     """End-to-end: rerun's goal_profile form value must reach the new config."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     captured: dict[str, object] = {}
@@ -2423,7 +2331,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
             )
         )
         resp = client.post(
-            f"/api/v1/sessions/{session_id}/rerun",
+            f"/api/v1/sessions/{session_id}/jobs",
             data={"goal_profile": "androgynous_reference"},
         )
 
@@ -2435,7 +2343,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
     """Re-run uses the same advanced sibilant setting as fresh uploads."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     captured: dict[str, object] = {}
@@ -2464,7 +2372,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
             )
         )
         resp = client.post(
-            f"/api/v1/sessions/{session_id}/rerun",
+            f"/api/v1/sessions/{session_id}/jobs",
             data={"sibilant_method": "off"},
         )
 
@@ -2476,7 +2384,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
     """Re-run forwards --speaker-reference / method the same way upload does."""
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     captured: dict[str, object] = {}
@@ -2506,7 +2414,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
             )
         )
         resp = client.post(
-            f"/api/v1/sessions/{session_id}/rerun",
+            f"/api/v1/sessions/{session_id}/jobs",
             data={"speaker_reference": "my_target"},
         )
 
@@ -2519,11 +2427,11 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
 def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
     _upload_with_analysis(client)
 
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     resp = client.post(
-        f"/api/v1/sessions/{session_id}/rerun",
+        f"/api/v1/sessions/{session_id}/jobs",
         data={"speaker_similarity_method": "maybe"},
     )
 
@@ -2559,7 +2467,7 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert voice_quality_payload["alpha_ratio_db"] == -12.4
@@ -2582,7 +2490,7 @@ def test_upload_payload_carries_sibilant_fields(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload == {
@@ -2624,7 +2532,7 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
         resp = _upload(client, sibilant_method="word_gated")
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload["method"] == "word_gated"
@@ -2703,7 +2611,7 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     assert "sibilants" not in payload["analysis"]
     metric_keys = {m["key"] for m in payload["metrics"]}
@@ -2755,7 +2663,7 @@ def test_upload_surfaces_segment_formants_failure_distinct_status(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     assert payload["transcript_status"] == {
         "state": "error",
@@ -2777,7 +2685,7 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
     segments actually flow into analyze_sound.
     """
     _upload_with_analysis(client)
-    sessions = client.get("/api/v1/sessions").json()
+    sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
     captured: dict[str, object] = {}
@@ -2828,7 +2736,7 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
             )
         )
         resp = client.post(
-            f"/api/v1/sessions/{session_id}/rerun",
+            f"/api/v1/sessions/{session_id}/jobs",
             data={"sibilant_method": "word_gated"},
         )
 
@@ -2850,7 +2758,7 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/result/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert "alpha_ratio_db" not in voice_quality_payload

@@ -27,7 +27,7 @@ class AudioController {
     });
   }
 
-  /** Load audio metadata from a URL (e.g. /api/v1/audio/{jobId}). */
+  /** Load audio metadata from a URL (e.g. /api/v1/jobs/{jobId}). */
   load(url, timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
       let settled = false;

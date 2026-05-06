@@ -1,6 +1,6 @@
 """Validated DTO for the dashboard sidebar form.
 
-Consumed by ``POST /api/v1/upload`` and ``POST /api/v1/sessions/{id}/rerun``
+Consumed by ``POST /api/v1/jobs`` and ``POST /api/v1/sessions/{id}/jobs``
 to translate multipart form fields into an ``AnalysisConfig``.
 
 Multipart form fields arrive as strings, so the bool fields accept the
