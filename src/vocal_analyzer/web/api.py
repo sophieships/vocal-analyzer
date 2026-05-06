@@ -61,6 +61,7 @@ from vocal_analyzer.storage.enrollments import (
     list_enrollments,
     sanitize_name,
 )
+from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.json_storage import JsonStorage
 from vocal_analyzer.storage.web_sessions import (
     UnsupportedSchemaVersionError as WebSessionSchemaError,
@@ -109,6 +110,7 @@ _jobs: dict[str, dict[str, Any]] = {}
 _jobs_lock = Lock()
 _executor = ThreadPoolExecutor(max_workers=2)
 _event_bus = JobEventBus()
+_job_store: JobStore | None = None
 _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
 UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
 UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
@@ -241,6 +243,13 @@ def _publish_job_update(job_id: str, job: dict[str, Any]) -> None:
         _event_bus.publish(job_id, JobEvent("progress", _job_event_payload(job)))
 
 
+def _get_job_store() -> JobStore:
+    global _job_store
+    if _job_store is None:
+        _job_store = JobStore()
+    return _job_store
+
+
 def _update_job(job_id: str, **fields: Any) -> bool:
     """Atomically update a job record if it still exists.
 
@@ -256,8 +265,29 @@ def _update_job(job_id: str, **fields: Any) -> bool:
         fields.setdefault("last_heartbeat", time.time())
         job.update(fields)
         snapshot = job.copy()
+    _persist_job_snapshot(job_id, snapshot)
     _publish_job_update(job_id, snapshot)
     return True
+
+
+def _persist_job_snapshot(job_id: str, job: dict[str, Any]) -> None:
+    try:
+        error = (
+            {"code": CODE_JOB_NOT_COMPLETE, "message": job.get("error")}
+            if job.get("error")
+            else None
+        )
+        _get_job_store().update(
+            job_id,
+            status=job.get("status", "queued"),
+            phase=job.get("status", "queued"),
+            message=job.get("progress"),
+            result=job.get("result"),
+            error=error,
+            label=job.get("filename") if job.get("status") == "done" else None,
+        )
+    except Exception:
+        logger.exception("Failed to persist job snapshot for %s.", job_id)
 
 
 def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
@@ -786,6 +816,14 @@ async def upload_audio(
             "completed_at": None,
             "last_heartbeat": time.time(),
         }
+    _get_job_store().create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(audio_path),
+            filename=filename,
+        )
+    )
 
     _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
 
@@ -1347,6 +1385,14 @@ async def rerun_session(
             "completed_at": None,
             "last_heartbeat": time.time(),
         }
+    _get_job_store().create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(rerun_audio),
+            filename=original_filename,
+        )
+    )
 
     _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
 

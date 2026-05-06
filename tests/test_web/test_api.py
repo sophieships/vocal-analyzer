@@ -30,6 +30,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.storage import json_storage, web_sessions
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
@@ -235,6 +236,7 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_jobs", {})
+    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobstore"))
     monkeypatch.setattr(json_storage, "DEFAULT_FILE", tmp_path / "history.json")
     monkeypatch.setattr(web_sessions, "DEFAULT_SESSIONS_ROOT", tmp_path / "sessions")
 
@@ -416,6 +418,23 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["adaptive_pitch"] is False
     assert captured["optimize_formant_ceiling"] is True
     assert captured["sibilant_method"] == "off"
+
+
+def test_upload_persists_job_record_on_creation(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = client.post(
+            "/api/v1/upload",
+            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        )
+
+    assert resp.status_code == 200
+    job_id = resp.json()["job_id"]
+    stored = api._get_job_store().get(job_id)
+    assert stored is not None
+    assert stored.status == "done"
+    assert stored.audio_path is not None
+    assert stored.result is not None
 
 
 def test_upload_forwards_explicit_model_to_transcription(client):

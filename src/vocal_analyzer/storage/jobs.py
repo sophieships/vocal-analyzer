@@ -61,6 +61,7 @@ class Job:
     def new(
         cls,
         *,
+        id: str | None = None,
         kind: JobKind = "analyze",
         input: dict[str, Any] | None = None,
         audio_path: str | None = None,
@@ -69,7 +70,7 @@ class Job:
     ) -> Job:
         now = datetime.now(UTC).isoformat()
         return cls(
-            id=uuid.uuid4().hex[:8],
+            id=id or uuid.uuid4().hex[:8],
             kind=kind,
             status="queued",
             phase="queued",
