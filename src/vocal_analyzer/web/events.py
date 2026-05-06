@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from contextlib import suppress
@@ -9,6 +10,8 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 JobEventType = Literal["snapshot", "progress", "done", "error"]
+SUBSCRIBER_QUEUE_MAXSIZE = 256
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -23,7 +26,7 @@ class JobEventBus:
         self._subscribers: dict[str, list[queue.Queue[JobEvent]]] = {}
 
     def subscribe(self, job_id: str) -> queue.Queue[JobEvent]:
-        subscriber: queue.Queue[JobEvent] = queue.Queue()
+        subscriber: queue.Queue[JobEvent] = queue.Queue(maxsize=SUBSCRIBER_QUEUE_MAXSIZE)
         with self._lock:
             self._subscribers.setdefault(job_id, []).append(subscriber)
         return subscriber
@@ -42,4 +45,8 @@ class JobEventBus:
         with self._lock:
             subscribers = list(self._subscribers.get(job_id, ()))
         for subscriber in subscribers:
-            subscriber.put(event)
+            try:
+                subscriber.put_nowait(event)
+            except queue.Full:
+                logger.warning("Dropping stale SSE subscriber for job %s.", job_id)
+                self.unsubscribe(job_id, subscriber)

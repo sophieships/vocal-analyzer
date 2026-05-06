@@ -1825,6 +1825,17 @@ def test_expire_jobs_invokes_watchdog(client):
     assert snapshot["status"] == "error"
 
 
+def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
+    _seed_job("abandoned1", status="analyzing")
+
+    api.reconcile_abandoned_jobs()
+
+    snapshot = api._get_job_snapshot("abandoned1")
+    assert snapshot is not None
+    assert snapshot["status"] == "error"
+    assert snapshot["error"] == "Process restarted before analysis completed."
+
+
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)

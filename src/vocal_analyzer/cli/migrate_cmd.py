@@ -12,7 +12,6 @@ from platformdirs import user_data_dir
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 
 WEB_SCHEMA_VERSION = "2"
 DEFAULT_DATA_DIR = Path(user_data_dir("vocal-analyzer"))
@@ -40,6 +39,31 @@ def _read_history(path: Path) -> list[dict]:
 def _unlink_job_db_files(root: Path) -> None:
     for suffix in ("", "-wal", "-shm"):
         (root / f"jobs.db{suffix}").unlink(missing_ok=True)
+
+
+def _backup_job_db_files(root: Path) -> list[tuple[Path, Path]]:
+    backups: list[tuple[Path, Path]] = []
+    for suffix in ("", "-wal", "-shm"):
+        path = root / f"jobs.db{suffix}"
+        if not path.exists():
+            continue
+        backup = path.with_name(f"{path.name}.bak")
+        backup.unlink(missing_ok=True)
+        path.replace(backup)
+        backups.append((path, backup))
+    return backups
+
+
+def _restore_job_db_files(backups: list[tuple[Path, Path]]) -> None:
+    _unlink_job_db_files(backups[0][0].parent)
+    for path, backup in backups:
+        if backup.exists():
+            backup.replace(path)
+
+
+def _drop_job_db_backups(backups: list[tuple[Path, Path]]) -> None:
+    for _path, backup in backups:
+        backup.unlink(missing_ok=True)
 
 
 def _audio_path_for(session_id: str, *, root: Path) -> Path | None:
@@ -113,62 +137,70 @@ def migrate_storage(
     jobs_indexed = 0
     if rebuild_index and not dry_run:
         root = jobs_root or history_path.parent
-        _unlink_job_db_files(root)
-        store = JobStore(root)
+        backups = _backup_job_db_files(root)
+        try:
+            _unlink_job_db_files(root)
+            store = JobStore(root)
+        except Exception as exc:
+            if backups:
+                _restore_job_db_files(backups)
+            errors.append(f"jobs.db: {exc}")
+            store = None
         indexed_ids: set[str] = set()
-        for row in history_rows:
-            try:
-                session_id = row.get("id")
-                if not isinstance(session_id, str) or not session_id:
-                    continue
-                result = None
-                web_result_path = sessions_root / session_id / "web_result.json"
-                if web_result_path.exists():
-                    result = json.loads(web_result_path.read_text())
-                audio = _audio_path_for(session_id, root=sessions_root)
-                timestamp = str(row.get("timestamp") or "")
-                job = Job.new(
-                    id=session_id,
-                    input={},
-                    audio_path=str(audio) if audio else None,
-                    filename=Path(row.get("file_path") or "").name or None,
-                    label=(
-                        row.get("label")
-                        or Path(row.get("file_path") or "").name
-                        or session_id
-                    ),
-                ).with_updates(
-                    status="done",
-                    phase="done",
-                    message="Migrated from saved session",
-                    created_at=timestamp,
-                    updated_at=timestamp,
-                    result=result,
-                )
-                store.create(job)
-                indexed_ids.add(job.id)
-                jobs_indexed += 1
-            except (OSError, json.JSONDecodeError, ValueError) as exc:
-                errors.append(f"history row {row.get('id', '<missing>')}: {exc}")
+        if store is not None:
+            for row in history_rows:
+                try:
+                    session_id = row.get("id")
+                    if not isinstance(session_id, str) or not session_id:
+                        continue
+                    result = None
+                    web_result_path = sessions_root / session_id / "web_result.json"
+                    if web_result_path.exists():
+                        result = json.loads(web_result_path.read_text())
+                    audio = _audio_path_for(session_id, root=sessions_root)
+                    timestamp = str(row.get("timestamp") or "")
+                    job = Job.new(
+                        id=session_id,
+                        input={},
+                        audio_path=str(audio) if audio else None,
+                        filename=Path(row.get("file_path") or "").name or None,
+                        label=(
+                            row.get("label")
+                            or Path(row.get("file_path") or "").name
+                            or session_id
+                        ),
+                    ).with_updates(
+                        status="done",
+                        phase="done",
+                        message="Migrated from saved session",
+                        created_at=timestamp,
+                        updated_at=timestamp,
+                        result=result,
+                    )
+                    store.create(job)
+                    indexed_ids.add(job.id)
+                    jobs_indexed += 1
+                except Exception as exc:
+                    errors.append(f"history row {row.get('id', '<missing>')}: {exc}")
 
-        for job_path in sorted((root / "jobs").glob("*/job.json")):
-            job_id = job_path.parent.name
-            if job_id in indexed_ids:
-                continue
-            try:
-                job = store.get(job_id)
-                if job is None:
+            for job_path in sorted((root / "jobs").glob("*/job.json")):
+                job_id = job_path.parent.name
+                if job_id in indexed_ids:
                     continue
-                store.create(job)
-                indexed_ids.add(job_id)
-                jobs_indexed += 1
-            except (
-                OSError,
-                json.JSONDecodeError,
-                KeyError,
-                JobSchemaError,
-            ) as exc:
-                errors.append(f"{job_path}: {exc}")
+                try:
+                    job = store.get(job_id)
+                    if job is None:
+                        continue
+                    store.create(job)
+                    indexed_ids.add(job_id)
+                    jobs_indexed += 1
+                except Exception as exc:
+                    errors.append(f"{job_path}: {exc}")
+        if backups:
+            if errors:
+                _restore_job_db_files(backups)
+            else:
+                _drop_job_db_backups(backups)
 
     return MigrationSummary(
         history_upgraded=history_upgraded,

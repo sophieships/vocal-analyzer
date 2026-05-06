@@ -359,7 +359,9 @@ class JobStore:
                 "DELETE FROM jobs WHERE id = ?",
                 (job_id,),
             ).rowcount
-        shutil.rmtree(self._job_dir(job_id), ignore_errors=True)
+        job_dir = self._job_dir(job_id)
+        if job_dir.exists():
+            shutil.rmtree(job_dir)
         return deleted > 0
 
     def audio_path(self, job_id: str) -> Path | None:

@@ -284,17 +284,18 @@ def _update_job(job_id: str, **fields: Any) -> bool:
         raise
     except Exception as exc:
         logger.exception("Failed to update job %s.", job_id)
+        message = f"Failed to persist job state: {exc!r}"
         _event_bus.publish(
             job_id,
             JobEvent(
                 "error",
                 {
                     "code": CODE_JOB_NOT_COMPLETE,
-                    "message": "Failed to persist job state.",
+                    "message": message,
                 },
             ),
         )
-        raise RuntimeError(f"Failed to update job {job_id}") from exc
+        raise RuntimeError(message) from exc
     if updated is None:
         return False
     _publish_job_update(job_id, updated)
@@ -349,6 +350,23 @@ def _watchdog_check(now: float | None = None) -> None:
 def _expire_jobs(now: float | None = None) -> None:
     """Run lightweight maintenance for durable jobs."""
     _watchdog_check(now=now)
+
+
+def reconcile_abandoned_jobs() -> None:
+    """Mark in-progress jobs from a previous process as errored on startup."""
+    try:
+        jobs, _ = _get_job_store().list(kind="analyze", limit=10_000)
+    except Exception:
+        logger.exception("Failed to reconcile abandoned jobs on startup.")
+        return
+    for job in jobs:
+        if job.status in TERMINAL_JOB_STATUSES:
+            continue
+        _update_job(
+            job.id,
+            status="error",
+            error="Process restarted before analysis completed.",
+        )
 
 
 def shutdown_resources() -> None:
