@@ -121,9 +121,9 @@
 
   // ── Whisper model selector ──────────────────────────
   // Populate the dropdown with the supported model list and the user's
-  // saved default from /api/config. A previously persisted localStorage
+  // saved default from /api/v1/config. A previously persisted localStorage
   // selection wins so the user's last choice is restored on reload even
-  // if /api/config returns a different default.
+  // if /api/v1/config returns a different default.
 
   const modelSelect = document.getElementById('settings-whisper-model');
 
@@ -131,7 +131,7 @@
     if (!modelSelect) return;
     let payload;
     try {
-      const resp = await fetch('/api/config');
+      const resp = await fetch(window.apiClient.getConfig());
       if (!resp.ok) return;
       payload = await resp.json();
     } catch (_err) {
@@ -162,7 +162,7 @@
   initWhisperModelOptions();
 
   // ── Speaker-reference selector ──────────────────────
-  // Populate the dropdown from /api/speaker-references. Enrollment is a
+  // Populate the dropdown from /api/v1/speaker-references. Enrollment is a
   // CLI-only action in v1 — this UI only surfaces names the user has
   // already enrolled, framing similarity as a descriptive tracking cue
   // rather than speaker verification. The field stays hidden if the
@@ -179,7 +179,7 @@
     if (!speakerRefField || !speakerRefSelect) return;
     let payload;
     try {
-      const resp = await fetch('/api/speaker-references');
+      const resp = await fetch(window.apiClient.listReferences());
       if (!resp.ok) return;
       payload = await resp.json();
     } catch (_err) {
@@ -202,7 +202,7 @@
 
   initSpeakerReferenceOptions();
 
-  // Prime the /api/docs-links cache on boot so the "Learn more →"
+  // Prime the /api/v1/docs-links cache on boot so the "Learn more →"
   // links on metric tiles appear as soon as the first analysis
   // finishes, without a second flash re-render after the first one.
   // The fetch is best-effort — if it fails, tiles just omit the
@@ -250,7 +250,7 @@
     let data;
     try {
       setStatus('Loading session...');
-      const resp = await fetch('/api/sessions/' + sessionId);
+      const resp = await fetch(window.apiClient.getSession(sessionId));
       data = await resp.json();
       if (!resp.ok) throw new Error(readApiError(data, 'Failed to load session.'));
     } catch (err) {
@@ -259,7 +259,7 @@
     }
 
     try {
-      await audio.load('/api/sessions/' + sessionId + '/audio');
+      await audio.load(window.apiClient.getSessionAudio(sessionId));
     } catch (err) {
       setStatus('Failed to load session audio: ' + err.message, true);
       return;
@@ -282,7 +282,7 @@
     appendSettingsToFormData(formData);
 
     try {
-      const resp = await fetch('/api/sessions/' + sessionId + '/rerun', {
+      const resp = await fetch(window.apiClient.rerunSession(sessionId), {
         method: 'POST',
         body: formData,
       });
@@ -309,7 +309,7 @@
     if (!window.confirm('Delete this session?')) return;
 
     try {
-      const resp = await fetch('/api/sessions/' + sessionId, { method: 'DELETE' });
+      const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
       if (!resp.ok && resp.status !== 404) {
         setStatus('Failed to delete session.', true);
         return;
@@ -372,7 +372,7 @@
     appendSettingsToFormData(formData);
 
     try {
-      const resp = await fetch('/api/upload', { method: 'POST', body: formData });
+      const resp = await fetch(window.apiClient.uploadAnalysis(), { method: 'POST', body: formData });
       const data = await resp.json();
       if (!resp.ok) {
         setStatus(readApiError(data, 'Upload failed.'), true);
@@ -407,7 +407,7 @@
     if (!isPollCurrent(jobId, pollState)) return;
 
     try {
-      const resp = await fetch(`/api/status/${jobId}`);
+      const resp = await fetch(window.apiClient.getJobStatus(jobId));
       const data = await resp.json();
       if (!resp.ok) {
         stopPolling(readApiError(data, 'Failed to check analysis status.'), true);
@@ -420,7 +420,7 @@
         stopPolling(data.filename + ' — done', false);
         await loadResults(jobId);
       } else if (data.status === 'error') {
-        // The `error` key on /api/status/{id} is the worker's terminal
+        // The `error` key on /api/v1/status/{id} is the worker's terminal
         // error string, which lives under the same key as the envelope
         // alias by historical accident. Do not collapse them.
         stopPolling(data.error || 'Analysis failed', true);
@@ -514,7 +514,7 @@
   async function loadResults(jobId) {
     let result;
     try {
-      const resp = await fetch(`/api/result/${jobId}`);
+      const resp = await fetch(window.apiClient.getJobResult(jobId));
       result = await resp.json();
       if (!resp.ok) throw new Error(readApiError(result, 'Failed to fetch analysis results.'));
     } catch (err) {
@@ -527,7 +527,7 @@
     history.refresh();
 
     try {
-      await audio.load(`/api/audio/${jobId}`);
+      await audio.load(window.apiClient.getJobAudio(jobId));
       updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';

@@ -192,6 +192,7 @@ For a **system architecture** overview, see:
 - [docs/ARCHITECTURE_QUICKSTART.md](docs/ARCHITECTURE_QUICKSTART.md) for the fast onboarding view
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full diagram-rich reference
 - [docs/architecture-map.html](docs/architecture-map.html) for an interactive visual map
+- [docs/api/README.md](docs/api/README.md) for the committed `/api/v1` contract
 
 For contributor and agent workflows, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

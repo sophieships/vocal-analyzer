@@ -59,8 +59,8 @@ def create_app() -> FastAPI:
     app.add_exception_handler(
         RequestValidationError, _validation_exception_handler,
     )
-    app.include_router(router, prefix="/api")
-    app.include_router(benchmark_router, prefix="/api/benchmarks")
+    app.include_router(router, prefix="/api/v1")
+    app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

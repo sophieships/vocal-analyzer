@@ -15,7 +15,7 @@ class HistorySidebar {
 
   async refresh() {
     try {
-      const resp = await fetch('/api/sessions');
+      const resp = await fetch(window.apiClient.listSessions());
       if (!resp.ok) {
         console.warn('History refresh failed:', resp.status, resp.statusText);
         return;

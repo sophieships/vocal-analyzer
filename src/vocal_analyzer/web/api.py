@@ -124,17 +124,9 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
 
-_WIRE_FIELD_ALIASES: dict[str, str] = {
-    # AnalysisSettings uses ``whisper_model`` internally; the multipart
-    # field name on the wire is ``model``. Translate so 422 messages
-    # reference the form field the client actually sent.
-    "whisper_model": "model",
-}
-
-
 def _format_validation_error(exc: ValidationError) -> str:
     """Render a Pydantic ValidationError as a one-line 422 message."""
-    return format_pydantic_message(exc.errors(), aliases=_WIRE_FIELD_ALIASES)
+    return format_pydantic_message(exc.errors())
 
 
 def _settings_from_form(
@@ -163,7 +155,7 @@ def _settings_from_form(
             formant_mode=formant_mode,
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
-            whisper_model=model,
+            model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             speaker_similarity_method=speaker_similarity_method,

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
+API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -73,18 +74,20 @@ def test_settings_form_persists_per_field_to_local_storage() -> None:
 
 
 def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
-    """The dashboard ships a model dropdown seeded from /api/config."""
+    """The dashboard ships a model dropdown seeded from /api/v1/config."""
     index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
     app_js = APP_JS_PATH.read_text()
+    api_client_js = API_CLIENT_JS_PATH.read_text()
 
     # The select element must exist with name="model" so the existing
     # appendSettingsToFormData helper threads it into the upload payload.
     assert 'id="settings-whisper-model"' in index_html
     assert 'name="model"' in index_html
 
-    # The init helper must fetch /api/config and populate options.
+    # The init helper must fetch /api/v1/config and populate options.
     assert "initWhisperModelOptions" in app_js
-    assert "/api/config" in app_js
+    assert "window.apiClient.getConfig()" in app_js
+    assert "getConfig: () => url('/config')" in api_client_js
     assert "supported_models" in app_js
 
 
@@ -219,6 +222,12 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
 
+        const window = {{
+          apiClient: {{
+            getJobResult(jobId) {{ return '/api/v1/result/' + jobId; }},
+            getJobAudio(jobId) {{ return '/api/v1/audio/' + jobId; }},
+          }},
+        }};
         const playerBar = elements['player-bar'];
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];

@@ -97,7 +97,7 @@
               </span>
               <select id="settings-speaker-reference" name="speaker_reference">
                 <option value="">Off</option>
-                <!-- Options populated from /api/speaker-references on paint. -->
+                <!-- Options populated from /api/v1/speaker-references on paint. -->
               </select>
             </label>
             <label class="settings-checkbox">
@@ -119,7 +119,7 @@
             <label class="settings-field">
               <span class="settings-label">Whisper model</span>
               <select id="settings-whisper-model" name="model">
-                <!-- Options are populated from /api/config on first paint. -->
+                <!-- Options are populated from /api/v1/config on first paint. -->
               </select>
             </label>
           </form>
@@ -326,6 +326,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="api-client.js"></script>
   <script src="bench-charts.js"></script>
   <script src="benchmarks.js"></script>
   <script src="audio.js"></script>

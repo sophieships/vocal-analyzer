@@ -266,36 +266,36 @@ class TestNormalizeSuite:
 
 class TestHistoryEndpoint:
     def test_returns_all_records(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history")
+        resp = client.get("/api/v1/benchmarks/history")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 2
         assert len(data["records"]) == 2
 
     def test_suite_filter(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history?suite=public-seed")
+        resp = client.get("/api/v1/benchmarks/history?suite=public-seed")
         data = resp.json()
         assert data["total"] == 1
         assert data["records"][0]["suite"] == "public-seed"
 
     def test_suite_filter_underscore_normalization(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history?suite=public_seed")
+        resp = client.get("/api/v1/benchmarks/history?suite=public_seed")
         data = resp.json()
         assert data["total"] == 1
 
     def test_limit(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history?limit=1")
+        resp = client.get("/api/v1/benchmarks/history?limit=1")
         data = resp.json()
         assert data["total"] == 2
         assert len(data["records"]) == 1
 
     def test_run_id_extracted(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history")
+        resp = client.get("/api/v1/benchmarks/history")
         data = resp.json()
         assert data["records"][0]["run_id"] == RUN_ID
 
     def test_artifact_dir_removed(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/history")
+        resp = client.get("/api/v1/benchmarks/history")
         data = resp.json()
         assert "artifact_dir" not in data["records"][0]
 
@@ -306,7 +306,7 @@ class TestHistoryEndpoint:
         empty_file.write_text("")
         monkeypatch.setattr("benchmarks.history.HISTORY_FILE", empty_file)
         client = TestClient(create_app())
-        resp = client.get("/api/benchmarks/history")
+        resp = client.get("/api/v1/benchmarks/history")
         data = resp.json()
         assert data["total"] == 0
         assert data["records"] == []
@@ -314,21 +314,21 @@ class TestHistoryEndpoint:
 
 class TestPerfHistoryEndpoint:
     def test_returns_records(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/perf/history")
+        resp = client.get("/api/v1/benchmarks/perf/history")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 1
         assert data["records"][0]["run_id"] == "20260402T022159Z-64b1b25"
 
     def test_artifact_dir_removed(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/perf/history")
+        resp = client.get("/api/v1/benchmarks/perf/history")
         data = resp.json()
         assert "artifact_dir" not in data["records"][0]
 
 
 class TestRunDetailEndpoint:
     def test_valid_run(self, client: TestClient) -> None:
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}")
         assert resp.status_code == 200
         data = resp.json()
         assert data["run_id"] == RUN_ID
@@ -337,19 +337,19 @@ class TestRunDetailEndpoint:
         assert data["comparison"] is not None
 
     def test_not_found(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/runs/20260101T000000Z-0000000")
+        resp = client.get("/api/v1/benchmarks/runs/20260101T000000Z-0000000")
         assert resp.status_code == 404
 
     def test_invalid_format(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/runs/invalid-id")
+        resp = client.get("/api/v1/benchmarks/runs/invalid-id")
         assert resp.status_code == 422
 
     def test_path_traversal(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/runs/..%2F..%2Fetc%2Fpasswd")
+        resp = client.get("/api/v1/benchmarks/runs/..%2F..%2Fetc%2Fpasswd")
         assert resp.status_code in (404, 422)
 
     def test_path_traversal_regex(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/runs/20260407T004256Z-cb5372d/../../../etc/passwd")
+        resp = client.get("/api/v1/benchmarks/runs/20260407T004256Z-cb5372d/../../../etc/passwd")
         assert resp.status_code in (404, 422)
 
     def test_comparison_not_run(
@@ -359,14 +359,14 @@ class TestRunDetailEndpoint:
         (run_dir / "comparison.json").write_text(
             json.dumps({"status": "not_run", "summary": ""})
         )
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}")
         data = resp.json()
         assert data["comparison"] is None
 
 
 class TestRunResultsEndpoint:
     def test_returns_results(self, client: TestClient) -> None:
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["results"]) == 1
@@ -377,13 +377,13 @@ class TestRunResultsEndpoint:
 
     def test_entry_filter(self, client: TestClient) -> None:
         resp = client.get(
-            f"/api/benchmarks/runs/{RUN_ID}/results?entry_id=nonexistent"
+            f"/api/v1/benchmarks/runs/{RUN_ID}/results?entry_id=nonexistent"
         )
         data = resp.json()
         assert len(data["results"]) == 0
 
     def test_metric_flattening(self, client: TestClient) -> None:
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
         metrics = resp.json()["results"][0]["metrics"]
         assert metrics["formants.f1_median"] == 450.0
         assert metrics["formants.formant_dispersion_hz"] == 1050.0
@@ -393,7 +393,7 @@ class TestRunResultsEndpoint:
 class TestCompareEndpoint:
     def test_compare_single_run(self, client: TestClient) -> None:
         resp = client.get(
-            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -404,24 +404,24 @@ class TestCompareEndpoint:
 
     def test_invalid_metric(self, client: TestClient) -> None:
         resp = client.get(
-            f"/api/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}"
+            f"/api/v1/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}"
         )
         assert resp.status_code == 422
 
     def test_too_many_runs(self, client: TestClient) -> None:
         ids = ",".join(f"2026040{i}T000000Z-000000{i}" for i in range(11))
-        resp = client.get(f"/api/benchmarks/compare?metric=pitch.median&run_ids={ids}")
+        resp = client.get(f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={ids}")
         assert resp.status_code == 422
 
     def test_invalid_run_id(self, client: TestClient) -> None:
         resp = client.get(
-            "/api/benchmarks/compare?metric=pitch.median&run_ids=bad-id"
+            "/api/v1/benchmarks/compare?metric=pitch.median&run_ids=bad-id"
         )
         assert resp.status_code == 422
 
     def test_compare_two_runs(self, client: TestClient) -> None:
         resp = client.get(
-            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID},{RUN_ID_2}"
+            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID},{RUN_ID_2}"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -434,7 +434,7 @@ class TestCompareEndpoint:
 
     def test_compare_with_entry_filter(self, client: TestClient) -> None:
         resp = client.get(
-            f"/api/benchmarks/compare?metric=pitch.median"
+            f"/api/v1/benchmarks/compare?metric=pitch.median"
             f"&run_ids={RUN_ID},{RUN_ID_2}&entry_id=cmu-bdl-a0001"
         )
         assert resp.status_code == 200
@@ -444,7 +444,7 @@ class TestCompareEndpoint:
 
     def test_compare_run_not_found(self, client: TestClient) -> None:
         resp = client.get(
-            "/api/benchmarks/compare?metric=pitch.median"
+            "/api/v1/benchmarks/compare?metric=pitch.median"
             "&run_ids=20260101T000000Z-0000000"
         )
         assert resp.status_code == 404
@@ -455,7 +455,7 @@ class TestCompareEndpoint:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "metadata.json").write_text("{bad json")
         resp = client.get(
-            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
         )
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
@@ -466,7 +466,7 @@ class TestCompareEndpoint:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{bad json")
         resp = client.get(
-            f"/api/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
+            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
         )
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
@@ -478,7 +478,7 @@ class TestCorruptArtifacts:
     ) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{invalid json")
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
 
@@ -487,7 +487,7 @@ class TestCorruptArtifacts:
     ) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").unlink()
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}")
         assert resp.status_code == 200
         data = resp.json()
         assert data["result_count"] == 0
@@ -498,7 +498,7 @@ class TestCorruptArtifacts:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{bad")
         (run_dir / "failures.json").write_text("{bad")
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}")
         assert resp.status_code == 200
         data = resp.json()
         assert "results.json" in data["corrupt_artifacts"]
@@ -511,7 +511,7 @@ class TestCorruptArtifacts:
     ) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "failures.json").write_text("{bad")
-        resp = client.get(f"/api/benchmarks/runs/{RUN_ID}/results")
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
         assert resp.status_code == 200
         data = resp.json()
         assert data["failures_corrupt"] is True
@@ -520,17 +520,17 @@ class TestCorruptArtifacts:
 
 class TestPerfRunDetailEndpoint:
     def test_valid_run(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/perf/runs/20260402T022159Z-64b1b25")
+        resp = client.get("/api/v1/benchmarks/perf/runs/20260402T022159Z-64b1b25")
         assert resp.status_code == 200
         data = resp.json()
         assert data["run_id"] == "20260402T022159Z-64b1b25"
 
     def test_not_found(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/perf/runs/20260101T000000Z-0000000")
+        resp = client.get("/api/v1/benchmarks/perf/runs/20260101T000000Z-0000000")
         assert resp.status_code == 404
 
     def test_invalid_format(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/perf/runs/invalid")
+        resp = client.get("/api/v1/benchmarks/perf/runs/invalid")
         assert resp.status_code == 422
 
     def test_corrupt_results(
@@ -538,14 +538,14 @@ class TestPerfRunDetailEndpoint:
     ) -> None:
         perf_run_dir = benchmark_tree / "perf" / "runs" / "20260402T022159Z-64b1b25"
         (perf_run_dir / "results.json").write_text("{bad json")
-        resp = client.get("/api/benchmarks/perf/runs/20260402T022159Z-64b1b25")
+        resp = client.get("/api/v1/benchmarks/perf/runs/20260402T022159Z-64b1b25")
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
 
 
 class TestTolerancesEndpoint:
     def test_returns_tolerances(self, client: TestClient) -> None:
-        resp = client.get("/api/benchmarks/tolerances")
+        resp = client.get("/api/v1/benchmarks/tolerances")
         assert resp.status_code == 200
         data = resp.json()
         assert "pitch.median" in data["tolerances"]

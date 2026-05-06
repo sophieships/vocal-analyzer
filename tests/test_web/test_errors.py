@@ -71,7 +71,7 @@ def test_api_error_response_uses_supplied_status():
 
 def test_status_404_returns_structured_envelope():
     client = _client()
-    resp = client.get("/api/status/nonexistent")
+    resp = client.get("/api/v1/status/nonexistent")
     assert resp.status_code == 404
     body = resp.json()
     assert body["code"] == CODE_JOB_NOT_FOUND
@@ -82,7 +82,7 @@ def test_status_404_returns_structured_envelope():
 
 def test_result_404_returns_structured_envelope():
     client = _client()
-    resp = client.get("/api/result/nonexistent")
+    resp = client.get("/api/v1/result/nonexistent")
     assert resp.status_code == 404
     body = resp.json()
     assert body["code"] == CODE_JOB_NOT_FOUND
@@ -90,7 +90,7 @@ def test_result_404_returns_structured_envelope():
 
 def test_session_404_returns_structured_envelope():
     client = _client()
-    resp = client.get("/api/sessions/missing")
+    resp = client.get("/api/v1/sessions/missing")
     assert resp.status_code == 404
     body = resp.json()
     assert body["code"] == CODE_SESSION_NOT_FOUND
@@ -104,7 +104,7 @@ def test_upload_missing_file_field_returns_structured_envelope():
     common case and must follow the same envelope.
     """
     client = _client()
-    resp = client.post("/api/upload")
+    resp = client.post("/api/v1/upload")
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == CODE_VALIDATION_FAILED
@@ -134,7 +134,7 @@ def test_upload_no_file_provided_branch():
 def test_upload_validation_error_returns_structured_envelope():
     client = _client()
     resp = client.post(
-        "/api/upload",
+        "/api/v1/upload",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"pitch_floor": "10"},
     )
@@ -147,7 +147,7 @@ def test_upload_validation_error_returns_structured_envelope():
 def test_fastapi_query_validation_uses_envelope():
     """Pydantic-driven 422s (e.g. Query(ge=1)) must follow the same shape."""
     client = _client()
-    resp = client.get("/api/benchmarks/history?limit=99999")
+    resp = client.get("/api/v1/benchmarks/history?limit=99999")
     assert resp.status_code == 422
     body = resp.json()
     assert body["code"] == CODE_VALIDATION_FAILED
@@ -159,7 +159,7 @@ def test_fastapi_query_validation_uses_envelope():
 def test_benchmark_unknown_metric_returns_envelope():
     client = _client()
     resp = client.get(
-        "/api/benchmarks/compare?metric=does_not_exist&run_ids=20240101T000000Z-abcdef0",
+        "/api/v1/benchmarks/compare?metric=does_not_exist&run_ids=20240101T000000Z-abcdef0",
     )
     assert resp.status_code == 422
     body = resp.json()
@@ -169,7 +169,7 @@ def test_benchmark_unknown_metric_returns_envelope():
 
 def test_benchmark_run_not_found_returns_envelope():
     client = _client()
-    resp = client.get("/api/benchmarks/runs/20240101T000000Z-abcdef0")
+    resp = client.get("/api/v1/benchmarks/runs/20240101T000000Z-abcdef0")
     assert resp.status_code == 404
     body = resp.json()
     assert body["code"] == CODE_RUN_NOT_FOUND
@@ -187,7 +187,7 @@ def test_benchmark_history_unreadable_returns_envelope(monkeypatch):
 
     monkeypatch.setattr(bench_history, "read_history", raise_oserror)
     client = _client()
-    resp = client.get("/api/benchmarks/history")
+    resp = client.get("/api/v1/benchmarks/history")
     assert resp.status_code == 500
     body = resp.json()
     assert body["code"] == CODE_BENCHMARK_HISTORY_UNREADABLE
@@ -207,7 +207,7 @@ def test_benchmark_run_corrupt_returns_envelope(tmp_path, monkeypatch):
     monkeypatch.setattr(bench_api, "RUNS_DIR", runs_dir)
 
     client = _client()
-    resp = client.get(f"/api/benchmarks/runs/{run_id}")
+    resp = client.get(f"/api/v1/benchmarks/runs/{run_id}")
     assert resp.status_code == 500
     body = resp.json()
     assert body["code"] == CODE_BENCHMARK_RUN_CORRUPT
@@ -216,7 +216,7 @@ def test_benchmark_run_corrupt_returns_envelope(tmp_path, monkeypatch):
 
 def test_audio_not_found_for_live_job_returns_envelope(tmp_path):
     """When a live job's audio file disappears under the executor,
-    ``GET /api/audio/{id}`` returns a structured ``audio_not_found``."""
+    ``GET /api/v1/audio/{id}`` returns a structured ``audio_not_found``."""
     import time
 
     from vocal_analyzer.web import api as api_module
@@ -235,7 +235,7 @@ def test_audio_not_found_for_live_job_returns_envelope(tmp_path):
     }
     try:
         client = _client()
-        resp = client.get(f"/api/audio/{job_id}")
+        resp = client.get(f"/api/v1/audio/{job_id}")
         assert resp.status_code == 404
         body = resp.json()
         assert body["code"] == CODE_AUDIO_NOT_FOUND
@@ -264,7 +264,7 @@ def test_result_409_carries_status_in_details(tmp_path):
     }
     try:
         client = _client()
-        resp = client.get(f"/api/result/{job_id}")
+        resp = client.get(f"/api/v1/result/{job_id}")
         assert resp.status_code == 409
         body = resp.json()
         assert body["code"] == CODE_JOB_NOT_COMPLETE
@@ -310,7 +310,7 @@ def test_format_validation_error_joins_multiple_errors():
     """Multi-field failures concatenate with '; '."""
     client = _client()
     resp = client.post(
-        "/api/upload",
+        "/api/v1/upload",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"pitch_floor": "10", "formant_mode": "diagonal"},
     )
@@ -326,7 +326,7 @@ def test_format_validation_error_uses_wire_field_name_for_model():
     DTO's internal 'whisper_model'."""
     client = _client()
     resp = client.post(
-        "/api/upload",
+        "/api/v1/upload",
         files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
         data={"model": "huge"},
     )
@@ -348,7 +348,7 @@ def test_upload_too_large_envelope(monkeypatch):
     client = _client()
     payload = b"\x00" * 4096  # 4 KB > 1 KB limit
     resp = client.post(
-        "/api/upload",
+        "/api/v1/upload",
         files={"file": ("voice.wav", BytesIO(payload), "audio/wav")},
     )
     assert resp.status_code == 413
