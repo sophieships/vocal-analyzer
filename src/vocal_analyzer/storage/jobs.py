@@ -1,0 +1,322 @@
+"""SQLite-indexed durable job storage.
+
+Each thread gets its own SQLite connection. The analysis worker, FastAPI
+request handlers, and future migration commands may all touch the store, and
+SQLite connections should not cross those thread boundaries.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import threading
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from platformdirs import user_data_dir
+
+SCHEMA_VERSION = "1"
+DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
+
+JobKind = Literal["analyze"]
+JobStatus = Literal["queued", "transcribing", "analyzing", "done", "error"]
+
+
+class UnsupportedSchemaVersionError(Exception):
+    """A persisted job carries a schema_version this code cannot read."""
+
+    def __init__(self, found: str, expected: str) -> None:
+        super().__init__(
+            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+        )
+        self.found = found
+        self.expected = expected
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    kind: JobKind
+    status: JobStatus
+    phase: str
+    message: str | None
+    created_at: str
+    updated_at: str
+    input: dict[str, Any]
+    result: dict[str, Any] | None = None
+    error: dict[str, Any] | None = None
+    audio_path: str | None = None
+    label: str | None = None
+    filename: str | None = None
+    schema_version: str = SCHEMA_VERSION
+
+    @classmethod
+    def new(
+        cls,
+        *,
+        kind: JobKind = "analyze",
+        input: dict[str, Any] | None = None,
+        audio_path: str | None = None,
+        filename: str | None = None,
+        label: str | None = None,
+    ) -> Job:
+        now = datetime.now(UTC).isoformat()
+        return cls(
+            id=uuid.uuid4().hex[:8],
+            kind=kind,
+            status="queued",
+            phase="queued",
+            message="Queued for analysis",
+            created_at=now,
+            updated_at=now,
+            input=input or {},
+            audio_path=audio_path,
+            filename=filename,
+            label=label,
+        )
+
+    def with_updates(self, **fields: Any) -> Job:
+        fields.setdefault("updated_at", datetime.now(UTC).isoformat())
+        return replace(self, **fields)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "id": self.id,
+            "kind": self.kind,
+            "status": self.status,
+            "phase": self.phase,
+            "message": self.message,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "input": self.input,
+            "result": self.result,
+            "error": self.error,
+            "audio_path": self.audio_path,
+            "label": self.label,
+            "filename": self.filename,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Job:
+        found = data.get("schema_version")
+        if found != SCHEMA_VERSION:
+            raise UnsupportedSchemaVersionError(
+                found=str(found), expected=SCHEMA_VERSION,
+            )
+        return cls(
+            id=str(data["id"]),
+            kind=data["kind"],
+            status=data["status"],
+            phase=str(data.get("phase") or data["status"]),
+            message=data.get("message"),
+            created_at=str(data["created_at"]),
+            updated_at=str(data["updated_at"]),
+            input=dict(data.get("input") or {}),
+            result=data.get("result"),
+            error=data.get("error"),
+            audio_path=data.get("audio_path"),
+            label=data.get("label"),
+            filename=data.get("filename"),
+            schema_version=str(found),
+        )
+
+
+class JobStore:
+    """SQLite index plus JSON job blobs under ``jobs/<id>/``."""
+
+    def __init__(self, root: Path | None = None) -> None:
+        self.root = root or DEFAULT_ROOT
+        self.jobs_dir = self.root / "jobs"
+        self.db_path = self.root / "jobs.db"
+        self._local = threading.local()
+        self.jobs_dir.mkdir(parents=True, exist_ok=True)
+        self._ensure_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            self.root.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(self.db_path)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute("PRAGMA foreign_keys = ON")
+            self._local.conn = conn
+        return conn
+
+    def _ensure_schema(self) -> None:
+        conn = self._connect()
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS jobs (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                status TEXT NOT NULL,
+                phase TEXT NOT NULL,
+                message TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                label TEXT,
+                audio_path TEXT,
+                filename TEXT,
+                error_code TEXT,
+                schema_version TEXT NOT NULL DEFAULT '1'
+            );
+            CREATE INDEX IF NOT EXISTS idx_jobs_kind_status_created
+                ON jobs (kind, status, created_at DESC, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_jobs_kind_status_label_created
+                ON jobs (kind, status, created_at DESC, id DESC)
+                WHERE label IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS idx_jobs_schema_version
+                ON jobs (schema_version);
+            """
+        )
+        conn.commit()
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN")
+            yield conn
+        except Exception:
+            conn.rollback()
+            raise
+        else:
+            conn.commit()
+
+    def _job_dir(self, job_id: str) -> Path:
+        return self.jobs_dir / job_id
+
+    def _job_path(self, job_id: str) -> Path:
+        return self._job_dir(job_id) / "job.json"
+
+    def _write_blob(self, job: Job) -> None:
+        job_dir = self._job_dir(job.id)
+        job_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self._job_path(job.id).with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(job.to_dict(), indent=2, sort_keys=True))
+        os.replace(tmp, self._job_path(job.id))
+
+    def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
+        conn.execute(
+            """
+            INSERT INTO jobs (
+                id, kind, status, phase, message, created_at, updated_at,
+                label, audio_path, filename, error_code, schema_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                kind=excluded.kind,
+                status=excluded.status,
+                phase=excluded.phase,
+                message=excluded.message,
+                updated_at=excluded.updated_at,
+                label=excluded.label,
+                audio_path=excluded.audio_path,
+                filename=excluded.filename,
+                error_code=excluded.error_code,
+                schema_version=excluded.schema_version
+            """,
+            (
+                job.id,
+                job.kind,
+                job.status,
+                job.phase,
+                job.message,
+                job.created_at,
+                job.updated_at,
+                job.label,
+                job.audio_path,
+                job.filename,
+                (job.error or {}).get("code") if job.error else None,
+                job.schema_version,
+            ),
+        )
+
+    def create(self, job: Job) -> Job:
+        with self._transaction() as conn:
+            self._write_blob(job)
+            self._upsert_row(conn, job)
+        return job
+
+    def update(self, job_id: str, **fields: Any) -> Job | None:
+        current = self.get(job_id)
+        if current is None:
+            return None
+        updated = current.with_updates(**fields)
+        with self._transaction() as conn:
+            self._write_blob(updated)
+            self._upsert_row(conn, updated)
+        return updated
+
+    def get(self, job_id: str) -> Job | None:
+        path = self._job_path(job_id)
+        if not path.exists():
+            return None
+        return Job.from_dict(json.loads(path.read_text()))
+
+    def list(
+        self,
+        *,
+        kind: JobKind | None = None,
+        status: JobStatus | None = None,
+        label_set: bool | None = None,
+        limit: int = 50,
+        cursor: str | None = None,
+    ) -> tuple[list[Job], str | None]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if status is not None:
+            clauses.append("status = ?")
+            params.append(status)
+        if label_set is True:
+            clauses.append("label IS NOT NULL")
+        elif label_set is False:
+            clauses.append("label IS NULL")
+        if cursor:
+            created_at, job_id = cursor.split("|", 1)
+            clauses.append("(created_at, id) < (?, ?)")
+            params.extend([created_at, job_id])
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = self._connect().execute(
+            f"""
+            SELECT id, created_at FROM jobs
+            {where}
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            [*params, limit + 1],
+        ).fetchall()
+        jobs = [job for row in rows[:limit] if (job := self.get(row["id"])) is not None]
+        next_cursor = None
+        if len(rows) > limit and jobs:
+            last = jobs[-1]
+            next_cursor = f"{last.created_at}|{last.id}"
+        return jobs, next_cursor
+
+    def delete(self, job_id: str) -> bool:
+        with self._transaction() as conn:
+            deleted = conn.execute(
+                "DELETE FROM jobs WHERE id = ?",
+                (job_id,),
+            ).rowcount
+        shutil.rmtree(self._job_dir(job_id), ignore_errors=True)
+        return deleted > 0
+
+    def audio_path(self, job_id: str) -> Path | None:
+        job = self.get(job_id)
+        if job is None or job.audio_path is None:
+            return None
+        path = Path(job.audio_path)
+        return path if path.exists() else None
