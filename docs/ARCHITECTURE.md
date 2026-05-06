@@ -27,10 +27,10 @@ Diagram design rule:
 
 | Aspect | Choice |
 |--------|--------|
-| **Product shape** | Single-user CLI (`vocal-analyzer`), no network service |
+| **Product shape** | Single-user CLI plus local FastAPI dashboard; no hosted network service |
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt, plus NumPy-only sibilant heuristics |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
-| **Persistence** | Append-only JSON file under the OS user data directory (`platformdirs`) |
+| **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package; installed with the wheel for dashboard imports while generated/private benchmark payloads stay excluded |
 
 Non-goals today: multi-tenant storage, cloud sync, real-time streaming analysis, or clinical certification.
@@ -203,7 +203,7 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
-    Session ||--|| AnalysisResult : embeds
+    Job ||--o| AnalysisResult : result
     AnalysisResult ||--|| AudioInfo : has
     AnalysisResult ||--|| PitchResult : has
     AnalysisResult ||--|| FormantResult : has
@@ -265,7 +265,7 @@ custom-validator failures.
 
 **Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings`
 is the single contract for sidebar form fields. Both
-`POST /api/upload` and `POST /api/sessions/{id}/rerun` consume it.
+`POST /api/v1/jobs` and `POST /api/v1/sessions/{id}/jobs` consume it.
 Field-level rules (range checks, enum validation, slug
 sanitisation, the "blank string means use default" semantic)
 live there — not in the route handlers. The model is
