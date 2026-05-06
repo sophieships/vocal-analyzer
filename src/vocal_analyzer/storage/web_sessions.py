@@ -18,12 +18,9 @@ logger = logging.getLogger(__name__)
 DEFAULT_SESSIONS_ROOT = Path(user_data_dir("vocal-analyzer")) / "sessions"
 
 # Stored-blob schema version. Bumped when the on-disk shape changes in a
-# way that requires migration. New writes carry this value; reads inject
-# it when encountering legacy blobs that predate the field. A blob with
-# a *different* explicit value is treated as unsupported (see
-# UnsupportedSchemaVersionError).
-SCHEMA_VERSION = "1"
-_legacy_version_logged = False  # log once per process, not per session id
+# way that requires migration. New writes carry this value; reads hard-fail
+# on any other value. Run `vocal-analyzer migrate` to upgrade local data.
+SCHEMA_VERSION = "2"
 
 
 class UnsupportedSchemaVersionError(Exception):
@@ -31,7 +28,8 @@ class UnsupportedSchemaVersionError(Exception):
 
     def __init__(self, found: str, expected: str) -> None:
         super().__init__(
-            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+            f"Unsupported schema_version {found!r}; this build understands "
+            f"{expected!r}. Run `vocal-analyzer migrate` to upgrade stored sessions.",
         )
         self.found = found
         self.expected = expected
@@ -101,20 +99,10 @@ def read_web_result(
         )
         return None
     found = data.get("schema_version")
-    if found is None:
-        global _legacy_version_logged
-        if not _legacy_version_logged:
-            logger.info(
-                "Encountered legacy web_result.json without schema_version "
-                "(first such read this process); treating as %s.",
-                SCHEMA_VERSION,
-            )
-            _legacy_version_logged = True
-        data["schema_version"] = SCHEMA_VERSION
-    elif found != SCHEMA_VERSION:
+    if found != SCHEMA_VERSION:
         # A future-version blob loaded by an older client is the scenario
         # schema_version exists to detect. Refuse to silently coerce.
-        raise UnsupportedSchemaVersionError(found=found, expected=SCHEMA_VERSION)
+        raise UnsupportedSchemaVersionError(found=str(found), expected=SCHEMA_VERSION)
     return data
 
 

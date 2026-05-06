@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 from platformdirs import user_data_dir
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
 
 JobKind = Literal["analyze"]
@@ -169,7 +169,7 @@ class JobStore:
                 audio_path TEXT,
                 filename TEXT,
                 error_code TEXT,
-                schema_version TEXT NOT NULL DEFAULT '1'
+                schema_version TEXT NOT NULL DEFAULT '2'
             );
             CREATE INDEX IF NOT EXISTS idx_jobs_kind_status_created
                 ON jobs (kind, status, created_at DESC, id DESC);

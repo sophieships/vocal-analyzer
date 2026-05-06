@@ -198,9 +198,13 @@ def test_save_writes_schema_version(tmp_path: Path):
     assert raw[0]["schema_version"] == SCHEMA_VERSION
 
 
-def test_load_tolerates_legacy_row_without_schema_version(tmp_path: Path):
-    """Existing history.json rows predate schema_version; reads must work."""
+def test_load_rejects_legacy_row_without_schema_version(tmp_path: Path):
+    """Legacy history rows must be migrated before reads."""
     import json
+
+    import pytest
+
+    from vocal_analyzer.models.session import UnsupportedSchemaVersionError
 
     storage = JsonStorage(path=tmp_path / "history.json")
     session = _make_session("legacy")
@@ -212,9 +216,10 @@ def test_load_tolerates_legacy_row_without_schema_version(tmp_path: Path):
         row.pop("schema_version", None)
     storage.path.write_text(json.dumps(raw))
 
-    sessions = storage.list_sessions()
-    assert len(sessions) == 1
-    assert sessions[0].label == "legacy"
+    with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
+        storage.list_sessions()
+    assert exc_info.value.found == "None"
+    assert "vocal-analyzer migrate" in str(exc_info.value)
 
 
 def test_load_rejects_unsupported_schema_version(tmp_path: Path):

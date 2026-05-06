@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from vocal_analyzer.cli.app import app
+from vocal_analyzer.cli.migrate_cmd import migrate_storage
+from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION as WEB_SCHEMA_VERSION
+
+runner = CliRunner()
+
+
+def _write_legacy_session_tree(tmp_path: Path) -> tuple[Path, Path]:
+    history_path = tmp_path / "history.json"
+    sessions_root = tmp_path / "sessions"
+    session_id = "session-1"
+    history_path.write_text(
+        json.dumps(
+            [
+                {
+                    "schema_version": "1",
+                    "id": session_id,
+                    "timestamp": "2026-01-01T00:00:00+00:00",
+                    "file_path": "/tmp/voice.wav",
+                    "label": "voice",
+                    "result": {},
+                }
+            ]
+        )
+    )
+    session_dir = sessions_root / session_id
+    session_dir.mkdir(parents=True)
+    (session_dir / "web_result.json").write_text(
+        json.dumps({"schema_version": "1", "analysis": {"pitch": {}}})
+    )
+    (session_dir / "audio.wav").write_bytes(b"RIFF")
+    return history_path, sessions_root
+
+
+def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) -> None:
+    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=sessions_root,
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert summary.history_upgraded == 1
+    assert summary.web_results_upgraded == 1
+    assert summary.jobs_indexed == 1
+    assert json.loads(history_path.read_text())[0]["schema_version"] == SESSION_SCHEMA_VERSION
+    assert (
+        json.loads((sessions_root / "session-1" / "web_result.json").read_text())[
+            "schema_version"
+        ]
+        == WEB_SCHEMA_VERSION
+    )
+    job = JobStore(tmp_path).get("session-1")
+    assert job is not None
+    assert job.status == "done"
+    assert job.result == {"schema_version": WEB_SCHEMA_VERSION, "analysis": {"pitch": {}}}
+
+
+def test_migrate_storage_dry_run_does_not_write(tmp_path: Path) -> None:
+    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=sessions_root,
+        jobs_root=tmp_path,
+        dry_run=True,
+        rebuild_index=True,
+    )
+
+    assert summary.history_upgraded == 1
+    assert json.loads(history_path.read_text())[0]["schema_version"] == "1"
+    assert not (tmp_path / "jobs.db").exists()
+
+
+def test_migrate_command_is_registered() -> None:
+    result = runner.invoke(app, ["migrate", "--help"])
+
+    assert result.exit_code == 0
+    assert "Upgrade local storage records" in result.output

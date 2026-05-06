@@ -1,0 +1,146 @@
+"""Storage migration command."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import typer
+
+from vocal_analyzer.cli.display import console
+from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
+from vocal_analyzer.storage import web_sessions
+from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.json_storage import DEFAULT_FILE
+from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION as WEB_SCHEMA_VERSION
+
+
+@dataclass(frozen=True)
+class MigrationSummary:
+    history_upgraded: int = 0
+    web_results_upgraded: int = 0
+    jobs_indexed: int = 0
+    errors: tuple[str, ...] = ()
+
+
+def _read_history(path: Path) -> list[dict]:
+    if not path.exists() or not path.read_text().strip():
+        return []
+    payload = json.loads(path.read_text())
+    if not isinstance(payload, list):
+        raise ValueError(f"{path} must contain a JSON list")
+    return [dict(row) for row in payload if isinstance(row, dict)]
+
+
+def migrate_storage(
+    *,
+    history_path: Path = DEFAULT_FILE,
+    sessions_root: Path = web_sessions.DEFAULT_SESSIONS_ROOT,
+    jobs_root: Path | None = None,
+    dry_run: bool = False,
+    rebuild_index: bool = False,
+) -> MigrationSummary:
+    history_rows = _read_history(history_path)
+    history_upgraded = 0
+    web_results_upgraded = 0
+    errors: list[str] = []
+
+    for row in history_rows:
+        found = row.get("schema_version")
+        if found != SESSION_SCHEMA_VERSION:
+            if found not in (None, "1"):
+                errors.append(
+                    "history row "
+                    f"{row.get('id', '<missing>')} has unsupported "
+                    f"schema_version {found!r}"
+                )
+                continue
+            row["schema_version"] = SESSION_SCHEMA_VERSION
+            history_upgraded += 1
+
+    if history_upgraded and not dry_run:
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = history_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(history_rows, indent=2))
+        tmp.replace(history_path)
+
+    if sessions_root.exists():
+        for path in sessions_root.glob("*/web_result.json"):
+            try:
+                payload = json.loads(path.read_text())
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"{path}: {exc}")
+                continue
+            if not isinstance(payload, dict):
+                errors.append(f"{path}: payload is not an object")
+                continue
+            found = payload.get("schema_version")
+            if found == WEB_SCHEMA_VERSION:
+                continue
+            if found not in (None, "1"):
+                errors.append(f"{path}: unsupported schema_version {found!r}")
+                continue
+            payload["schema_version"] = WEB_SCHEMA_VERSION
+            web_results_upgraded += 1
+            if not dry_run:
+                tmp = path.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(payload, indent=2))
+                tmp.replace(path)
+
+    jobs_indexed = 0
+    if rebuild_index and not dry_run:
+        root = jobs_root or history_path.parent
+        db_path = root / "jobs.db"
+        db_path.unlink(missing_ok=True)
+        store = JobStore(root)
+        for row in history_rows:
+            session_id = row.get("id")
+            if not isinstance(session_id, str) or not session_id:
+                continue
+            result = None
+            web_result_path = sessions_root / session_id / "web_result.json"
+            if web_result_path.exists():
+                result = json.loads(web_result_path.read_text())
+            audio = web_sessions.audio_path_for(session_id, root=sessions_root)
+            job = Job.new(
+                id=session_id,
+                input={},
+                audio_path=str(audio) if audio else None,
+                filename=Path(row.get("file_path") or "").name or None,
+                label=row.get("label") or Path(row.get("file_path") or "").name or session_id,
+            ).with_updates(
+                status="done",
+                phase="done",
+                message="Migrated from saved session",
+                created_at=str(row.get("timestamp") or ""),
+                result=result,
+            )
+            store.create(job)
+            jobs_indexed += 1
+
+    return MigrationSummary(
+        history_upgraded=history_upgraded,
+        web_results_upgraded=web_results_upgraded,
+        jobs_indexed=jobs_indexed,
+        errors=tuple(errors),
+    )
+
+
+def migrate(
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the plan without writing."),
+    rebuild_index: bool = typer.Option(
+        False,
+        "--rebuild-index",
+        help="Rebuild jobs.db from stored session blobs.",
+    ),
+) -> None:
+    """Upgrade local storage records in place."""
+    summary = migrate_storage(dry_run=dry_run, rebuild_index=rebuild_index)
+    console.print(f"history rows upgraded: {summary.history_upgraded}")
+    console.print(f"web result blobs upgraded: {summary.web_results_upgraded}")
+    console.print(f"jobs indexed: {summary.jobs_indexed}")
+    if summary.errors:
+        for error in summary.errors:
+            console.print(f"[red]Error:[/red] {error}")
+        raise typer.Exit(1)

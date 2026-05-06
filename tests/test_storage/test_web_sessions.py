@@ -218,11 +218,13 @@ def test_write_includes_schema_version(tmp_path: Path):
     assert blob["schema_version"] == SCHEMA_VERSION
 
 
-def test_read_tolerates_legacy_blob_without_version(tmp_path: Path):
-    """Pre-existing blobs predate schema_version; reads must inject it."""
+def test_read_rejects_legacy_blob_without_version(tmp_path: Path):
+    """Legacy blobs must be migrated before reads."""
     import json
 
-    from vocal_analyzer.storage.web_sessions import SCHEMA_VERSION
+    import pytest
+
+    from vocal_analyzer.storage.web_sessions import UnsupportedSchemaVersionError
 
     root = tmp_path / "sessions"
     d = root / "legacy"
@@ -230,11 +232,10 @@ def test_read_tolerates_legacy_blob_without_version(tmp_path: Path):
     legacy_blob = {"analysis": {"pitch": {}}, "metrics": []}
     (d / "web_result.json").write_text(json.dumps(legacy_blob))
 
-    blob = read_web_result("legacy", root=root)
-    assert blob is not None
-    assert blob["schema_version"] == SCHEMA_VERSION
-    # Original keys preserved
-    assert blob["analysis"]["pitch"] == {}
+    with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
+        read_web_result("legacy", root=root)
+    assert exc_info.value.found == "None"
+    assert "vocal-analyzer migrate" in str(exc_info.value)
 
 
 def test_read_rejects_unsupported_schema_version(tmp_path: Path):

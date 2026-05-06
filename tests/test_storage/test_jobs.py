@@ -73,7 +73,7 @@ def test_job_store_rejects_unknown_schema_version(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     job = store.create(Job.new(input={}))
     path = tmp_path / "jobs" / job.id / "job.json"
-    payload = path.read_text().replace('"schema_version": "1"', '"schema_version": "99"')
+    payload = path.read_text().replace('"schema_version": "2"', '"schema_version": "99"')
     path.write_text(payload)
 
     with pytest.raises(UnsupportedSchemaVersionError):
