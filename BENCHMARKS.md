@@ -253,8 +253,11 @@ The v0.2 gold-standard suite starts with two PTDB-TUG rows:
 official per-file MIC WAVs and their paired REF `.f0` sidecars instead of the
 full multi-gigabyte archive. Manifest `expected_values` store REF-derived
 `pitch.mean`, `pitch.median`, and `pitch.percentage_voiced`; comparison emits
-`gold_standard_deviation` when the analyzer drifts outside tolerance. This is
-an external acoustic pitch anchor, not a listener or gender-perception claim.
+`gold_standard_deviation` when the analyzer drifts outside the gold-standard
+manifest tolerances. Those tolerances are wider than continuity-baseline
+tolerances because they compare analyzer output to an external acoustic
+reference, not to the same pipeline on a prior commit. This is an external
+acoustic pitch anchor, not a listener or gender-perception claim.
 
 ## Current Scope
 

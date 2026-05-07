@@ -9,6 +9,10 @@ import pytest
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.validation import ptdb_tug
 
+EXPECTED_PITCH_FIXTURE = (
+    Path(__file__).parents[1] / "fixtures" / "ptdb_tug_expected_pitch.fixture"
+)
+
 
 class _Response:
     def __init__(self, payload: bytes, url: str) -> None:
@@ -53,17 +57,22 @@ def test_reference_pitch_values_rejects_malformed_ref_text() -> None:
         ptdb_tug.reference_pitch_values("100.0\nnot-a-number\n")
 
 
-def test_manifest_expected_values_match_reference_parser_constants() -> None:
+def test_manifest_expected_values_match_committed_reference_fixture() -> None:
+    fixture = json.loads(EXPECTED_PITCH_FIXTURE.read_text())
     by_id = {entry.entry_id: entry for entry in GOLD_STANDARD_MANIFEST.entries}
 
-    female_payload = "\n".join(["0.0", "189.0", "190.252983093", "195.0"]) + "\n"
-    parsed = ptdb_tug.reference_pitch_values(female_payload)
+    assert set(by_id) == set(fixture)
+    for entry_id, expected in fixture.items():
+        entry = by_id[entry_id]
 
-    assert by_id["ptdb-tug-f01-si455"].expected_values is not None
-    assert (
-        by_id["ptdb-tug-f01-si455"].expected_values["pitch"]["median"]
-        == parsed["pitch"]["median"]
-    )
+        assert entry.expected_values == expected["expected_values"]
+        assert entry.reference_source is not None
+        assert entry.reference_source["reference_url"] == expected["reference_url"]
+        assert entry.reference_source["reference_sha256"] == expected["reference_sha256"]
+        assert (
+            entry.reference_source["reference_size_bytes"]
+            == expected["reference_size_bytes"]
+        )
 
 
 def test_materialize_entry_downloads_mic_and_reference_sidecar(

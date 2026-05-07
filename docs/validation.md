@@ -36,4 +36,6 @@ Continuity suites use the module-global tolerances in
 `benchmarks/tolerances.py`. Gold-standard rows can also carry
 `metadata.expected_values`; comparison emits `gold_standard_deviation` findings
 when a measured value exceeds the applicable tolerance around that external
-reference.
+reference. Gold-standard suites may override tolerance values in their
+manifest when an external acoustic reference is less repeatable than ordinary
+same-pipeline baseline drift.

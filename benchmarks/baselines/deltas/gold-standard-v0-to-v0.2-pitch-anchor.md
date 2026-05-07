@@ -7,6 +7,9 @@
 - Rows: `ptdb-tug-f01-si455`, `ptdb-tug-m01-sx8`.
 - Expected values: REF `.f0` positive-frame `pitch.mean`, `pitch.median`, and
   `pitch.percentage_voiced`.
+- Tolerances: manifest-level acoustic-reference tolerances are wider than
+  same-pipeline continuity drift tolerances, so first-run findings distinguish
+  external reference deviation from ordinary baseline movement.
 
 ## Baseline Status
 

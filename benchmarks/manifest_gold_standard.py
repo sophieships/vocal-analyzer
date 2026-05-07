@@ -10,6 +10,7 @@ not perceptual validation.
 from __future__ import annotations
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from benchmarks.tolerances import MetricTolerance
 from benchmarks.validation import ptdb_tug
 
 ARCHIVES: dict[str, ArchiveSpec] = {
@@ -34,6 +35,8 @@ PITCH_ANCHORS: tuple[ptdb_tug.PTDBPitchAnchor, ...] = (
         reference_mean_hz=191.3704938327647,
         reference_median_hz=190.252983093,
         reference_voiced_fraction=0.17346938775510204,
+        reference_sha256="03579d40d477b050ee29979d4132a317ed5db9243921c64bb22de9262b317b43",
+        reference_size_bytes=29896,
         tags=("female", "read_speech", "laryngograph_ref"),
     ),
     ptdb_tug.PTDBPitchAnchor(
@@ -42,6 +45,8 @@ PITCH_ANCHORS: tuple[ptdb_tug.PTDBPitchAnchor, ...] = (
         reference_mean_hz=107.38096450546611,
         reference_median_hz=106.683158875,
         reference_voiced_fraction=0.24147339699863574,
+        reference_sha256="0390f995e5a0962b0a286cc4ed698e3a9dc6eb58f89903238cdbe8ade171b39c",
+        reference_size_bytes=28563,
         tags=("male", "read_speech", "laryngograph_ref"),
     ),
 )
@@ -71,5 +76,9 @@ GOLD_STANDARD_MANIFEST = SuiteManifest(
     version="v0.2-pitch-anchor",
     archives=ARCHIVES,
     entries=ENTRIES,
-    metric_tolerances={},
+    metric_tolerances={
+        "pitch.mean": MetricTolerance(absolute=15.0, relative=0.08),
+        "pitch.median": MetricTolerance(absolute=15.0, relative=0.08),
+        "pitch.percentage_voiced": MetricTolerance(absolute=0.25, relative=0.15),
+    },
 )

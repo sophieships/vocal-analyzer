@@ -34,6 +34,8 @@ class PTDBPitchAnchor:
     reference_mean_hz: float
     reference_median_hz: float
     reference_voiced_fraction: float
+    reference_sha256: str
+    reference_size_bytes: int
     tags: tuple[str, ...]
 
 
@@ -161,6 +163,8 @@ def reference_source(anchor: PTDBPitchAnchor) -> dict[str, object]:
         ),
         "audio_url": audio_url(anchor.speaker_id, anchor.utterance_id),
         "reference_url": reference_url(anchor.speaker_id, anchor.utterance_id),
+        "reference_sha256": anchor.reference_sha256,
+        "reference_size_bytes": anchor.reference_size_bytes,
         "expected_values_method": (
             "mean/median over positive REF F0 frames; percentage_voiced is "
             "positive REF frames divided by non-empty REF rows"
