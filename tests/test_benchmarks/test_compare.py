@@ -493,6 +493,57 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     )
 
 
+def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    baseline.mkdir(parents=True)
+    anchor = next(
+        entry
+        for entry in GOLD_STANDARD_MANIFEST.entries
+        if entry.bucket == "external_pitch_anchor"
+    )
+    baseline_row = _row(anchor.entry_id)
+    current_row = _row(anchor.entry_id)
+    current_row["metadata"]["reference_source"] = anchor.reference_source
+    current_row["result"]["pitch_reference"] = {
+        "method": "ptdb_tug_ref_frame_metrics_v1",
+        "time_step_s": 0.01,
+        "gross_pitch_error_threshold": 0.2,
+        "alignment": "center_trim_to_shorter_track",
+        "effective_floor_hz": 75.0,
+        "effective_ceiling_hz": 600.0,
+        "metrics": {
+            "vuv_agreement": 0.5,
+            "gross_pitch_error_rate": 0.0,
+            "fine_pitch_mae_hz": 1.0,
+            "fine_pitch_rmse_hz": 1.0,
+            "fine_pitch_abs_bias_hz": 0.0,
+            "octave_error_rate": 0.0,
+            "missing_rate": 0.0,
+            "false_voiced_rate": 0.0,
+        },
+    }
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "gold-standard-v0",
+        suite_name="gold-standard",
+    )
+
+    assert any(
+        finding["kind"] == "gold_standard_deviation"
+        and finding["metric"] == "pitch_reference.vuv_agreement"
+        for finding in result["failures"]
+    )
+
+
 def test_gold_standard_formant_expected_value_drift_emits_deviation(
     tmp_path: Path,
     monkeypatch,

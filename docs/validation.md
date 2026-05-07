@@ -8,10 +8,13 @@ over time; they are not a validated perceptual prediction model.
 
 ### Externally anchored
 
-- Pitch has a first v0.2 gold-standard acoustic anchor through PTDB-TUG:
-  selected microphone recordings are compared with paired
-  laryngograph-derived REF F0 tracks. This checks pitch extraction against an
-  external acoustic reference; it is not perceptual validation.
+- Pitch has a gold-standard acoustic anchor through PTDB-TUG: selected
+  microphone recordings across female and male speaker partitions are compared
+  with paired laryngograph-derived REF F0 tracks. The checks include
+  REF-derived summary F0 values and frame-level voiced/unvoiced, gross-error,
+  fine-error, octave-error, and missing-rate metrics. This checks pitch
+  extraction against an external acoustic reference; it is not perceptual
+  validation.
 - Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
   Vowels: licensed sustained-vowel recordings carry review-pinned
   whole-recording F1/F2/F3 medians for drift review. These are reproducibility

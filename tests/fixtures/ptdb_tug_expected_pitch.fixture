@@ -1,24 +1,146 @@
 {
+  "ptdb-tug-f01-sa1": {
+    "reference_sha256": "947f6bfcbb38776e7730aca30784aac16d6ec1c06c72803d9985af56181a21ea",
+    "reference_size_bytes": 31605,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F01/ref_F01_sa1.f0",
+    "expected_values": {"pitch": {"mean": 194.5530332315, "median": 192.057136536}}
+  },
   "ptdb-tug-f01-si455": {
     "reference_sha256": "03579d40d477b050ee29979d4132a317ed5db9243921c64bb22de9262b317b43",
     "reference_size_bytes": 29896,
     "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F01/ref_F01_si455.f0",
-    "expected_values": {
-      "pitch": {
-        "mean": 191.3704938327647,
-        "median": 190.252983093
-      }
-    }
+    "expected_values": {"pitch": {"mean": 191.3704938327647, "median": 190.252983093}}
+  },
+  "ptdb-tug-f02-sa2": {
+    "reference_sha256": "d2886a2e92da41b27142389d34de69904bd4633fe69feb361a4152ae638b6ba4",
+    "reference_size_bytes": 27018,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F02/ref_F02_sa2.f0",
+    "expected_values": {"pitch": {"mean": 188.83547660768704, "median": 201.577651978}}
+  },
+  "ptdb-tug-f02-sx48": {
+    "reference_sha256": "137e2c4b2de6c86b2ba2557576ac26f563b0a96a00e9cc19c4cbbae871572775",
+    "reference_size_bytes": 28939,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F02/ref_F02_sx48.f0",
+    "expected_values": {"pitch": {"mean": 223.12606471292565, "median": 228.04017639149998}}
+  },
+  "ptdb-tug-f03-sa1": {
+    "reference_sha256": "a43b638ae98414aee20df5d6bee2ef8bb3b315381e5614c8a3ac017379ebeae9",
+    "reference_size_bytes": 29499,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F03/ref_F03_sa1.f0",
+    "expected_values": {"pitch": {"mean": 206.85322966807001, "median": 205.7442016605}}
+  },
+  "ptdb-tug-f03-si831": {
+    "reference_sha256": "059fee1a87bd5b2f25dbbde17f47a7894dda7d1bf01d213cdde0106a19bd58b3",
+    "reference_size_bytes": 34117,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F03/ref_F03_si831.f0",
+    "expected_values": {"pitch": {"mean": 198.95847513327047, "median": 198.548217773}}
+  },
+  "ptdb-tug-f04-sa2": {
+    "reference_sha256": "fcfe28024543fbb2b7e172f787a74aac9215e8be3c332099cb92f89961cc553b",
+    "reference_size_bytes": 27228,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F04/ref_F04_sa2.f0",
+    "expected_values": {"pitch": {"mean": 177.29009765427517, "median": 178.05619812}}
+  },
+  "ptdb-tug-f04-sx138": {
+    "reference_sha256": "a6453f702c425c2ae2fc095208c298864cdc45562bf42d06fc5dc5be076aeb95",
+    "reference_size_bytes": 28475,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F04/ref_F04_sx138.f0",
+    "expected_values": {"pitch": {"mean": 187.79169317392947, "median": 180.6824646}}
+  },
+  "ptdb-tug-f05-sa1": {
+    "reference_sha256": "8e83eddd7b69dadb61168498dc35914a8b57a5ef9532811e71ab6bab8ebf3474",
+    "reference_size_bytes": 28388,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F05/ref_F05_sa1.f0",
+    "expected_values": {"pitch": {"mean": 204.24630225400645, "median": 200.384414673}}
+  },
+  "ptdb-tug-f05-si1209": {
+    "reference_sha256": "f81b84764304389dac9cb40bbb0db5b858d089110938fa4292c9b26906f28290",
+    "reference_size_bytes": 27363,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F05/ref_F05_si1209.f0",
+    "expected_values": {"pitch": {"mean": 187.36354289808105, "median": 189.4491729735}}
+  },
+  "ptdb-tug-f06-sa2": {
+    "reference_sha256": "e67d678d4ad71b8835fd5d894a9cea1faae7183dcace0edbd79dae7883d7e69e",
+    "reference_size_bytes": 26835,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F06/ref_F06_sa2.f0",
+    "expected_values": {"pitch": {"mean": 160.05120094871128, "median": 176.260398865}}
+  },
+  "ptdb-tug-f06-sx228": {
+    "reference_sha256": "fd6afbcbb53367084ded17ead72ff8af0c32d1581fbbd40bb6932d2b09d8180e",
+    "reference_size_bytes": 24139,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F06/ref_F06_sx228.f0",
+    "expected_values": {"pitch": {"mean": 191.62835372121353, "median": 197.872207642}}
+  },
+  "ptdb-tug-m01-sa1": {
+    "reference_sha256": "58d67bbedc5d870a9fdbb13baca19b6be9adb1201e27f5895e5a699163522bc7",
+    "reference_size_bytes": 31774,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M01/ref_M01_sa1.f0",
+    "expected_values": {"pitch": {"mean": 114.02935492812792, "median": 112.940910339}}
   },
   "ptdb-tug-m01-sx8": {
     "reference_sha256": "0390f995e5a0962b0a286cc4ed698e3a9dc6eb58f89903238cdbe8ade171b39c",
     "reference_size_bytes": 28563,
     "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M01/ref_M01_sx8.f0",
-    "expected_values": {
-      "pitch": {
-        "mean": 107.38096450546611,
-        "median": 106.683158875
-      }
-    }
+    "expected_values": {"pitch": {"mean": 107.38096450546611, "median": 106.683158875}}
+  },
+  "ptdb-tug-m02-sa2": {
+    "reference_sha256": "4e84a59ec7360ddf69c418aa0df0ea3609f7d61b15c22fea0d6ae4bdc638519e",
+    "reference_size_bytes": 24239,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M02/ref_M02_sa2.f0",
+    "expected_values": {"pitch": {"mean": 99.40129965926879, "median": 96.2472610474}}
+  },
+  "ptdb-tug-m02-si642": {
+    "reference_sha256": "6675cebaf5f60f8dfb2cbed010c91b055cf580599f9d0d79c8139d699a7b502a",
+    "reference_size_bytes": 23196,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M02/ref_M02_si642.f0",
+    "expected_values": {"pitch": {"mean": 98.37002292835946, "median": 100.231628418}}
+  },
+  "ptdb-tug-m03-sa1": {
+    "reference_sha256": "c3a14dd8fbb545cba1bb47c23fecf5b560970e38b55274c8e7d7cf4263f5859e",
+    "reference_size_bytes": 30742,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M03/ref_M03_sa1.f0",
+    "expected_values": {"pitch": {"mean": 78.78108570973073, "median": 78.88366699215001}}
+  },
+  "ptdb-tug-m03-sx93": {
+    "reference_sha256": "7aeee962fa1ea07c146d7d62fb05866becc7416fb7f549ae06a057ae1685b762",
+    "reference_size_bytes": 23002,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M03/ref_M03_sx93.f0",
+    "expected_values": {"pitch": {"mean": 83.61783690093657, "median": 83.1485137939}}
+  },
+  "ptdb-tug-m04-sa2": {
+    "reference_sha256": "585a2b7c00c75a7fde5d2ad9f8467a21e57d3fe1e5343641b8153d98fa76089c",
+    "reference_size_bytes": 25548,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M04/ref_M04_sa2.f0",
+    "expected_values": {"pitch": {"mean": 106.62223766051308, "median": 106.947982788}}
+  },
+  "ptdb-tug-m04-si1020": {
+    "reference_sha256": "9daf4681e35ed90b324f64c103787cc75d9b7f640462f404130747b0052fb6d7",
+    "reference_size_bytes": 25694,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M04/ref_M04_si1020.f0",
+    "expected_values": {"pitch": {"mean": 111.55546749340529, "median": 110.7586288455}}
+  },
+  "ptdb-tug-m05-sa1": {
+    "reference_sha256": "a56a0877ee0462acb4b0a869ed7cfa05065210de0def494d54f26cc54bac582b",
+    "reference_size_bytes": 24992,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M05/ref_M05_sa1.f0",
+    "expected_values": {"pitch": {"mean": 127.94722050366616, "median": 127.4044570925}}
+  },
+  "ptdb-tug-m05-sx183": {
+    "reference_sha256": "98e50c97151864244f46b9165acbd0ce645162145b7ce800ac4ab025e0dca9ab",
+    "reference_size_bytes": 22390,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M05/ref_M05_sx183.f0",
+    "expected_values": {"pitch": {"mean": 120.76420557655601, "median": 117.095333099}}
+  },
+  "ptdb-tug-m06-sa2": {
+    "reference_sha256": "0363d9c9ed9939286a30434d883506412c047b3516312cd389e9eba9c1e2a531",
+    "reference_size_bytes": 27138,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M06/ref_M06_sa2.f0",
+    "expected_values": {"pitch": {"mean": 117.8288221660342, "median": 116.831691742}}
+  },
+  "ptdb-tug-m06-si1398": {
+    "reference_sha256": "89dcd693de64b7397d975068ea58b13191f18a44002252de799ffdcb6dc8b515",
+    "reference_size_bytes": 23395,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M06/ref_M06_si1398.f0",
+    "expected_values": {"pitch": {"mean": 120.81471631167625, "median": 116.598571777}}
   }
 }

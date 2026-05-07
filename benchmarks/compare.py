@@ -421,6 +421,76 @@ def _comparator_delta_findings(
     return findings
 
 
+def _reference_pitch_findings(row: BenchmarkResultRow) -> list[ComparisonFinding]:
+    """Emit failures when PTDB-TUG frame-level pitch metrics exceed thresholds."""
+    metadata = row.get("metadata", {})
+    reference_source = metadata.get("reference_source")
+    if not isinstance(reference_source, Mapping):
+        return []
+    thresholds = reference_source.get("frame_metric_thresholds")
+    if not isinstance(thresholds, Mapping):
+        return []
+    result = row.get("result")
+    if not isinstance(result, Mapping):
+        return []
+    pitch_reference = result.get("pitch_reference")
+    if not isinstance(pitch_reference, Mapping):
+        return [
+            missing_metric_finding(
+                entry_id=row["entry_id"],
+                metric="pitch_reference",
+            )
+        ]
+    metrics = pitch_reference.get("metrics")
+    if not isinstance(metrics, Mapping):
+        return [
+            missing_metric_finding(
+                entry_id=row["entry_id"],
+                metric="pitch_reference.metrics",
+            )
+        ]
+
+    findings: list[ComparisonFinding] = []
+    for metric_name, threshold_payload in thresholds.items():
+        if not isinstance(metric_name, str) or not isinstance(threshold_payload, Mapping):
+            continue
+        raw_value = metrics.get(metric_name)
+        if not isinstance(raw_value, (int, float)) or not isfinite(float(raw_value)):
+            findings.append(
+                missing_metric_finding(
+                    entry_id=row["entry_id"],
+                    metric=f"pitch_reference.{metric_name}",
+                )
+            )
+            continue
+        value = float(raw_value)
+        minimum = threshold_payload.get("min")
+        if isinstance(minimum, (int, float)) and value < float(minimum):
+            findings.append(
+                gold_standard_deviation_finding(
+                    entry_id=row["entry_id"],
+                    metric=f"pitch_reference.{metric_name}",
+                    expected=float(minimum),
+                    actual=value,
+                    delta=float(minimum) - value,
+                    allowed=0.0,
+                )
+            )
+        maximum = threshold_payload.get("max")
+        if isinstance(maximum, (int, float)) and value > float(maximum):
+            findings.append(
+                gold_standard_deviation_finding(
+                    entry_id=row["entry_id"],
+                    metric=f"pitch_reference.{metric_name}",
+                    expected=float(maximum),
+                    actual=value,
+                    delta=value - float(maximum),
+                    allowed=0.0,
+                )
+            )
+    return findings
+
+
 def _anchor_flip_severity(row: BenchmarkResultRow) -> str:
     tags = set(row["metadata"].get("tags", []))
     return "fail" if "baseline" in tags or "neutral" in tags else "warn"
@@ -577,6 +647,8 @@ def compare_to_baseline(
 
         for finding in _expected_warning_findings(row):
             failures.append(finding)
+
+        failures.extend(_reference_pitch_findings(row))
 
         for metric_name, current_label in row["classifications"].items():
             baseline_label = baseline_row["classifications"].get(metric_name)

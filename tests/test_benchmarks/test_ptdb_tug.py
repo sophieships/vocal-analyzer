@@ -6,6 +6,7 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
@@ -62,6 +63,33 @@ def test_reference_pitch_values_rejects_malformed_ref_text() -> None:
 def test_reference_pitch_values_rejects_all_unvoiced_ref_text() -> None:
     with pytest.raises(ValueError, match="contains no voiced frames"):
         ptdb_tug.reference_pitch_values("0\n-1\n0.0\n")
+
+
+def test_parse_reference_track_preserves_unvoiced_frames() -> None:
+    assert ptdb_tug.parse_reference_track("0\n100.0\n-1\n120.0\n") == [
+        0.0,
+        100.0,
+        -1.0,
+        120.0,
+    ]
+
+
+def test_pitch_reference_metrics_cover_frame_error_classes() -> None:
+    reference = [0.0, 100.0, 100.0, 100.0, 100.0, 0.0]
+    estimated = np.array([0.0, 100.0, 125.0, 200.0, 0.0, 130.0])
+
+    metrics = ptdb_tug.pitch_reference_metrics(reference, estimated)
+
+    assert metrics["frame_count"] == 6
+    assert metrics["reference_voiced_frames"] == 4
+    assert metrics["estimated_voiced_frames"] == 4
+    assert metrics["mutually_voiced_frames"] == 3
+    assert metrics["vuv_agreement"] == pytest.approx(4 / 6)
+    assert metrics["missing_rate"] == pytest.approx(1 / 4)
+    assert metrics["false_voiced_rate"] == pytest.approx(1 / 2)
+    assert metrics["gross_pitch_error_rate"] == pytest.approx(2 / 3)
+    assert metrics["octave_error_rate"] == pytest.approx(1 / 3)
+    assert metrics["fine_pitch_mae_hz"] == 0.0
 
 
 def test_speaker_partition_rejects_unknown_prefix() -> None:
@@ -121,7 +149,7 @@ def test_materialize_entry_downloads_mic_and_reference_sidecar(
 ) -> None:
     entry = GOLD_STANDARD_MANIFEST.entries[0]
     spec = GOLD_STANDARD_MANIFEST.archive(entry.archive_key)
-    destination = tmp_path / "ptdb-tug-f01-si455.wav"
+    destination = tmp_path / f"{entry.entry_id}.wav"
     audio_payload = b"RIFF fake wav"
     reference_payload = b"0\n190.0\n192.0\n"
     seen_urls: list[str] = []
@@ -152,8 +180,8 @@ def test_materialize_entry_downloads_mic_and_reference_sidecar(
     assert destination.read_bytes() == audio_payload
     assert reference_path.read_bytes() == reference_payload
     assert seen_urls == [
-        ptdb_tug.audio_url("F01", "si455"),
-        ptdb_tug.reference_url("F01", "si455"),
+        ptdb_tug.audio_url("F01", "sa1"),
+        ptdb_tug.reference_url("F01", "sa1"),
     ]
     assert provenance["audio"]["sha256"] == hashlib.sha256(audio_payload).hexdigest()
     assert provenance["reference"]["sha256"] == hashlib.sha256(

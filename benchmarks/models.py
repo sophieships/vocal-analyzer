@@ -140,6 +140,18 @@ class PitchPayload(TypedDict):
     std_dev_semitones: NotRequired[float]
 
 
+class PitchReferencePayload(TypedDict):
+    """Serialized PTDB-TUG REF-vs-analyzer pitch metrics."""
+
+    method: str
+    time_step_s: float
+    gross_pitch_error_threshold: float
+    alignment: str
+    effective_floor_hz: float
+    effective_ceiling_hz: float
+    metrics: dict[str, float | int]
+
+
 class FormantAggregatePayload(TypedDict):
     """Serialized three-formant aggregate payload."""
 
@@ -241,6 +253,7 @@ class AnalysisPayload(TypedDict):
     harmonicity: HarmonicityPayload
     intensity: NotRequired[IntensityPayload]
     voice_quality: NotRequired[VoiceQualityPayload]
+    pitch_reference: NotRequired[PitchReferencePayload]
     spectral_tilt: NotRequired[float]
     timestamp: str
 

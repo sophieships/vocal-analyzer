@@ -19,10 +19,26 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
+import parselmouth
+
 from benchmarks.models import ArchiveSpec, CorpusEntry
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 PTDB_TUG_BASE_URL = "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA"
 PTDB_TUG_LICENSE = "ODbL-1.0"
+REFERENCE_TIME_STEP_S = 0.01
+GROSS_PITCH_ERROR_THRESHOLD = 0.20
+PITCH_REFERENCE_THRESHOLDS: dict[str, dict[str, float]] = {
+    "vuv_agreement": {"min": 0.83},
+    "gross_pitch_error_rate": {"max": 0.32},
+    "fine_pitch_mae_hz": {"max": 8.0},
+    "fine_pitch_rmse_hz": {"max": 10.0},
+    "fine_pitch_abs_bias_hz": {"max": 5.0},
+    "octave_error_rate": {"max": 0.32},
+    "missing_rate": {"max": 0.55},
+    "false_voiced_rate": {"max": 0.15},
+}
 
 
 @dataclass(frozen=True)
@@ -131,6 +147,26 @@ def parse_reference_f0(text: str) -> list[float]:
     return voiced
 
 
+def parse_reference_track(text: str) -> list[float]:
+    """Parse every PTDB-TUG REF frame, preserving unvoiced zeros."""
+    values: list[float] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        token = stripped.split()[0]
+        try:
+            value = float(token)
+        except ValueError as exc:
+            raise ValueError(
+                f"Malformed PTDB-TUG REF F0 value on line {line_number}: {token!r}"
+            ) from exc
+        values.append(value if math.isfinite(value) else 0.0)
+    if not any(value > 0.0 for value in values):
+        raise ValueError("PTDB-TUG REF F0 file contains no voiced frames")
+    return values
+
+
 def reference_pitch_values(text: str) -> dict[str, dict[str, float]]:
     """Return analyzer-shaped expected pitch values from REF F0 text."""
     voiced = parse_reference_f0(text)
@@ -169,13 +205,132 @@ def reference_source(anchor: PTDBPitchAnchor) -> dict[str, object]:
         "reference_sha256": anchor.reference_sha256,
         "reference_size_bytes": anchor.reference_size_bytes,
         "reference_voiced_fraction": anchor.reference_voiced_fraction,
+        "frame_metric_thresholds": PITCH_REFERENCE_THRESHOLDS,
         "expected_values_method": (
             "mean/median over positive REF F0 frames; REF voiced fraction is "
             "recorded as descriptive provenance only"
         ),
+        "frame_metrics_method": (
+            "Praat AC pitch is sampled at the REF 10 ms cadence, center-aligned "
+            "to the REF frame count, and compared against positive REF F0 frames."
+        ),
         "validation_boundary": (
             "External acoustic pitch reference only; not a perceptual validation claim."
         ),
+    }
+
+
+def _center_align(
+    estimated: np.ndarray,
+    reference: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Align REF and analyzer tracks by center-trimming the longer vector."""
+    target = min(len(estimated), len(reference))
+    if target == 0:
+        raise ValueError("Cannot align empty PTDB-TUG pitch tracks")
+
+    def trim(values: np.ndarray) -> np.ndarray:
+        extra = len(values) - target
+        start = extra // 2
+        return values[start : start + target]
+
+    return trim(estimated), trim(reference)
+
+
+def pitch_reference_metrics(
+    reference_values: list[float],
+    estimated_values: np.ndarray,
+) -> dict[str, float | int]:
+    """Return frame-level REF-vs-analyzer pitch evaluation metrics."""
+    estimated, reference = _center_align(
+        np.asarray(estimated_values, dtype=float),
+        np.asarray(reference_values, dtype=float),
+    )
+    ref_voiced = np.isfinite(reference) & (reference > 0.0)
+    est_voiced = np.isfinite(estimated) & (estimated > 0.0)
+    mutually_voiced = ref_voiced & est_voiced
+    total_frames = int(reference.size)
+    ref_voiced_count = int(ref_voiced.sum())
+    est_voiced_count = int(est_voiced.sum())
+    missing_count = int((ref_voiced & ~est_voiced).sum())
+    false_voiced_count = int((~ref_voiced & est_voiced).sum())
+    unvoiced_count = int((~ref_voiced).sum())
+
+    metrics: dict[str, float | int] = {
+        "frame_count": total_frames,
+        "reference_voiced_frames": ref_voiced_count,
+        "estimated_voiced_frames": est_voiced_count,
+        "mutually_voiced_frames": int(mutually_voiced.sum()),
+        "vuv_agreement": round(float(np.mean(ref_voiced == est_voiced)), 6),
+        "missing_rate": round(
+            missing_count / ref_voiced_count if ref_voiced_count else 0.0,
+            6,
+        ),
+        "false_voiced_rate": round(
+            false_voiced_count / unvoiced_count if unvoiced_count else 0.0,
+            6,
+        ),
+    }
+    if not mutually_voiced.any():
+        metrics.update({
+            "gross_pitch_error_rate": 1.0,
+            "fine_pitch_bias_hz": 0.0,
+            "fine_pitch_abs_bias_hz": 0.0,
+            "fine_pitch_mae_hz": 0.0,
+            "fine_pitch_rmse_hz": 0.0,
+            "octave_error_rate": 0.0,
+        })
+        return metrics
+
+    error = estimated[mutually_voiced] - reference[mutually_voiced]
+    relative_error = np.abs(error) / reference[mutually_voiced]
+    gross = relative_error > GROSS_PITCH_ERROR_THRESHOLD
+    ratio = estimated[mutually_voiced] / reference[mutually_voiced]
+    octave = ((ratio >= 1.8) & (ratio <= 2.2)) | ((ratio >= 0.45) & (ratio <= 0.55))
+    fine_error = error[~gross]
+    metrics["gross_pitch_error_rate"] = round(float(np.mean(gross)), 6)
+    metrics["octave_error_rate"] = round(float(np.mean(octave)), 6)
+    if fine_error.size:
+        bias = float(np.mean(fine_error))
+        metrics["fine_pitch_bias_hz"] = round(bias, 6)
+        metrics["fine_pitch_abs_bias_hz"] = round(abs(bias), 6)
+        metrics["fine_pitch_mae_hz"] = round(float(np.mean(np.abs(fine_error))), 6)
+        metrics["fine_pitch_rmse_hz"] = round(
+            float(np.sqrt(np.mean(fine_error * fine_error))),
+            6,
+        )
+    else:
+        metrics.update({
+            "fine_pitch_bias_hz": 0.0,
+            "fine_pitch_abs_bias_hz": 0.0,
+            "fine_pitch_mae_hz": 0.0,
+            "fine_pitch_rmse_hz": 0.0,
+        })
+    return metrics
+
+
+def evaluate_reference_pitch(audio_path: Path) -> dict[str, object]:
+    """Compute frame-level PTDB-TUG REF metrics for one materialized row."""
+    ref_path = reference_sidecar_path(audio_path)
+    if not ref_path.exists():
+        raise FileNotFoundError(f"PTDB-TUG REF sidecar not found: {ref_path}")
+    sound = parselmouth.Sound(str(audio_path))
+    track = extract_pitch_frame_track(
+        sound,
+        time_step=REFERENCE_TIME_STEP_S,
+    )
+    metrics = pitch_reference_metrics(
+        parse_reference_track(ref_path.read_text()),
+        track.frequencies_hz,
+    )
+    return {
+        "method": "ptdb_tug_ref_frame_metrics_v1",
+        "time_step_s": REFERENCE_TIME_STEP_S,
+        "gross_pitch_error_threshold": GROSS_PITCH_ERROR_THRESHOLD,
+        "alignment": "center_trim_to_shorter_track",
+        "effective_floor_hz": track.effective_floor_hz,
+        "effective_ceiling_hz": track.effective_ceiling_hz,
+        "metrics": metrics,
     }
 
 

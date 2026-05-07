@@ -66,6 +66,19 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                 },
                 "result": {
                     "pitch": {"median": 120.0},
+                    "pitch_reference": {
+                        "method": "ptdb_tug_ref_frame_metrics_v1",
+                        "time_step_s": 0.01,
+                        "gross_pitch_error_threshold": 0.2,
+                        "alignment": "center_trim_to_shorter_track",
+                        "effective_floor_hz": 75.0,
+                        "effective_ceiling_hz": 600.0,
+                        "metrics": {
+                            "vuv_agreement": 0.95,
+                            "gross_pitch_error_rate": 0.02,
+                            "fine_pitch_mae_hz": 3.5,
+                        },
+                    },
                     "formants": {
                         "available_modes": ["whole_recording"],
                         "f1_median": 1200.0,
@@ -136,6 +149,10 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["evidence_tiers"]["formants.f1_median"] == "externally anchored"
     assert report["evidence_tiers"]["formants.whole_recording.f1_median"] == "externally anchored"
     assert report["evidence_tiers"]["pitch.median"] == "continuity-tested"
+    assert report["pitch_reference_aggregate"]["fine_pitch_mae_hz"]["n"] == 1
+    assert (
+        report["pitch_reference_aggregate"]["gross_pitch_error_rate"]["mean"] == 0.02
+    )
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
     assert report["corpus_provenance"]
@@ -167,6 +184,7 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "Comparison status: compared" in rendered
     assert "gold_standard_deviation" in rendered
     assert "formants.f1_median" in rendered
+    assert "## Pitch REF Frame Metrics" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered
 

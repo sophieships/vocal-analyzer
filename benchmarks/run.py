@@ -46,6 +46,7 @@ from benchmarks.suites import (
     subset_choices,
     suite_choices,
 )
+from benchmarks.validation import ptdb_tug
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -124,6 +125,21 @@ def _build_result_row(
     }
 
 
+def _attach_reference_metrics(
+    *,
+    result: AnalysisPayload,
+    metadata: BenchmarkEntryMetadata,
+    path: Path,
+) -> None:
+    """Attach benchmark-only external-reference metrics when sidecars exist."""
+    reference_source = metadata.get("reference_source")
+    if not isinstance(reference_source, Mapping):
+        return
+    if reference_source.get("kind") != "laryngograph_f0_track":
+        return
+    result["pitch_reference"] = ptdb_tug.evaluate_reference_pitch(path)
+
+
 def _build_failure_row(
     *,
     entry_id: str,
@@ -163,6 +179,7 @@ def _analyze_target(
     try:
         result_obj = analyze_file(path, config=BENCHMARK_ANALYSIS_CONFIG)
         result = cast(AnalysisPayload, result_obj.to_dict())
+        _attach_reference_metrics(result=result, metadata=metadata, path=path)
         metric_displays = build_metric_displays(result_obj)
         summary = generate_summary(result_obj)
     except MemoryError:

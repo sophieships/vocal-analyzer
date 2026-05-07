@@ -20,12 +20,16 @@ of those default lanes until the terms are captured here.
 | Saarbrücken Voice Database (SVD) | Zenodo mirror https://zenodo.org/records/16874898 — original creators Manfred Pützer (project leader) and William J. Barry at the Institute of Phonetics, Saarland University (the institute itself has since been dissolved); Zenodo record contributed by René Hosch, Essen University Hospital; browse UI at https://stimmdb.coli.uni-saarland.de | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible** via the Zenodo archive. Prefer the Zenodo record for reproducible download; the stimmdb.coli.uni-saarland.de site is a browse interface. |
 | Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (TLS certificate currently broken; data also hosted with-permission at https://github.com/santiagobarreda/hillenbrand_et_al_1995) | **unresolved — no formal license on the primary site; third-party R packages (phonTools, soundgen) redistribute the data under their own GPL terms but that license belongs to the package, not the underlying data** | Unknown | Unknown | **Blocked from the default gold-standard lane.** Two unblock paths: (a) obtain explicit written permission from James Hillenbrand covering redistribution of the audio and table data, or (b) swap in **SpAA-LAB Vowels** or another CC-BY-licensed vowel corpus as the formant anchor after evaluating vowel coverage. |
 
-## Current decisions (as of 2026-04-24)
+## Current decisions (as of 2026-05-07)
 
 - Pitch anchor for gold-standard lanes: **PTDB-TUG** (ODbL-1.0), via
-  download-on-demand. The v0.2 adapter downloads selected official per-file
-  MIC WAVs plus paired REF `.f0` sidecars and compares acoustic pitch summary
-  values only; it is not perceptual validation.
+  download-on-demand. The v0.4 adapter downloads selected official per-file
+  MIC WAVs plus paired REF `.f0` sidecars for 24 rows across six female and
+  six male speakers. It commits REF-derived expected values, SHA256/size
+  identity, source URLs, and aggregate frame-level metrics only; raw MIC/REF
+  files stay in local cache. The REF checks are acoustic F0 extraction checks,
+  not perceptual, listener, gender-classification, clinical, speaker-identity,
+  or outcome validation.
 - Voice-quality cross-check: **PVQD** (CC-BY-4.0), with **SVD** (CC-BY-4.0) as an extended-severity companion.
 - Formant anchor for gold-standard lanes: **SpAA-LAB Vowels** (CC-BY-4.0),
   via the Zenodo archive already used by the sustained-vowel continuity lane.
