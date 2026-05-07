@@ -24,6 +24,9 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 > confirmatory work (natural-speech voice-quality anchors,
 > warning-invariant sweeps, perceptual correlation, diversity sweeps) is
 > needed before v1.0.
+> A reviewer-oriented packet is prepared in
+> [docs/review/acoustic-validation-packet.md](docs/review/acoustic-validation-packet.md);
+> it is a review aid, not evidence of external approval.
 
 ## Features
 
