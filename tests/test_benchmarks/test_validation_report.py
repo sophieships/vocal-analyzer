@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from benchmarks import validation_report
 
 
@@ -11,13 +13,13 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
-def _run_dir(tmp_path: Path) -> Path:
+def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool = True) -> Path:
     run_dir = tmp_path / "run"
     _write_json(
         run_dir / "metadata.json",
         {
             "timestamp": "2026-05-07T10:00:00+00:00",
-            "suite": "gold-standard",
+            "suite": suite,
             "subset": "all",
             "baseline_version": "v0.3-formant-anchor",
             "git": {
@@ -69,8 +71,12 @@ def _run_dir(tmp_path: Path) -> Path:
                         "f1_median": 1200.0,
                         "f2_median": 1389.8,
                         "f3_median": 2771.6,
+                        "whole_recording": {
+                            "f1_median": 1200.0,
+                        },
                     },
                     "harmonicity": {"mean_hnr_db": 12.0},
+                    "speaker_similarity": {"score": 0.81},
                     "timestamp": "2026-05-07T10:00:00+00:00",
                 },
                 "classifications": {},
@@ -80,38 +86,39 @@ def _run_dir(tmp_path: Path) -> Path:
         ],
     )
     _write_json(run_dir / "failures.json", [])
-    _write_json(
-        run_dir / "comparison.json",
-        {
-            "baseline_name": "gold-standard-v0",
-            "run_dir": str(run_dir),
-            "total_files": 1,
-            "failures": [
-                {
-                    "entry_id": "gold-standard-spaa-female-a",
-                    "kind": "gold_standard_deviation",
-                    "metric": "formants.f1_median",
-                    "expected": 1049.1,
-                    "actual": 1200.0,
-                    "delta": 150.9,
-                    "allowed": 80.0,
-                },
-                {
-                    "entry_id": "gold-standard-spaa-female-a",
-                    "kind": "metric_delta",
-                    "metric": "pitch.median",
-                    "expected": 118.0,
-                    "actual": 120.0,
-                    "delta": 2.0,
-                    "allowed": 5.0,
-                },
-            ],
-            "warnings": [],
-            "info": [{"entry_id": "other", "kind": "missing_in_current_run"}],
-            "passed": False,
-            "summary": {"failure_count": 2, "warning_count": 0, "info_count": 1},
-        },
-    )
+    if comparison:
+        _write_json(
+            run_dir / "comparison.json",
+            {
+                "baseline_name": "gold-standard-v0",
+                "run_dir": str(run_dir),
+                "total_files": 1,
+                "failures": [
+                    {
+                        "entry_id": "gold-standard-spaa-female-a",
+                        "kind": "gold_standard_deviation",
+                        "metric": "formants.f1_median",
+                        "expected": 1049.1,
+                        "actual": 1200.0,
+                        "delta": 150.9,
+                        "allowed": 80.0,
+                    },
+                    {
+                        "entry_id": "gold-standard-spaa-female-a",
+                        "kind": "metric_delta",
+                        "metric": "pitch.median",
+                        "expected": 118.0,
+                        "actual": 120.0,
+                        "delta": 2.0,
+                        "allowed": 5.0,
+                    },
+                ],
+                "warnings": [],
+                "info": [{"entry_id": "other", "kind": "missing_in_current_run"}],
+                "passed": False,
+                "summary": {"failure_count": 2, "warning_count": 0, "info_count": 1},
+            },
+        )
     return run_dir
 
 
@@ -126,9 +133,26 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["expected_value_deviations"][0]["kind"] == "gold_standard_deviation"
     assert report["baseline_drift"][0]["kind"] == "metric_delta"
     assert report["evidence_tiers"]["formants.f1_median"] == "externally anchored"
+    assert report["evidence_tiers"]["formants.whole_recording.f1_median"] == "externally anchored"
     assert report["evidence_tiers"]["pitch.median"] == "continuity-tested"
+    assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
     assert report["corpus_provenance"]
+
+
+def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None:
+    report = validation_report.build_validation_report(_run_dir(tmp_path, comparison=False))
+
+    assert report["counts"]["comparison_failures"] == 0
+    assert report["counts"]["comparison_warnings"] == 0
+    assert report["counts"]["comparison_info"] == 0
+    assert report["expected_value_deviations"] == []
+    assert report["baseline_drift"] == []
+
+
+def test_build_validation_report_rejects_unsupported_suite(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="supported benchmark suite"):
+        validation_report.build_validation_report(_run_dir(tmp_path, suite="unknown-suite"))
 
 
 def test_render_validation_report_markdown(tmp_path: Path) -> None:
@@ -151,3 +175,22 @@ def test_write_validation_report_outputs_json_and_markdown(tmp_path: Path) -> No
 
     assert (run_dir / "validation-report.json").exists()
     assert (run_dir / "validation-report.md").exists()
+
+
+def test_main_writes_requested_outputs(tmp_path: Path) -> None:
+    run_dir = _run_dir(tmp_path)
+    json_path = tmp_path / "custom-report.json"
+    markdown_path = tmp_path / "custom-report.md"
+
+    validation_report.main(
+        [
+            str(run_dir),
+            "--json",
+            str(json_path),
+            "--markdown",
+            str(markdown_path),
+        ]
+    )
+
+    assert json.loads(json_path.read_text())["schema_version"] == "validation-report-v1"
+    assert "# Validation Report" in markdown_path.read_text()

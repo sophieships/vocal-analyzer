@@ -83,7 +83,8 @@ def _evidence_tiers(rows: Sequence[BenchmarkResultRow]) -> dict[str, EvidenceTie
     result_paths = _all_result_metric_paths(rows)
     tiered: dict[str, EvidenceTier] = {}
     for metric in sorted(result_paths | set(METRIC_TOLERANCES) | expected_paths):
-        if metric in expected_paths:
+        expected_alias = _expected_metric_alias(metric)
+        if metric in expected_paths or expected_alias in expected_paths:
             tiered[metric] = "externally anchored"
         elif metric in METRIC_TOLERANCES:
             tiered[metric] = "continuity-tested"
@@ -92,6 +93,12 @@ def _evidence_tiers(rows: Sequence[BenchmarkResultRow]) -> dict[str, EvidenceTie
         else:
             tiered[metric] = "descriptive only"
     return tiered
+
+
+def _expected_metric_alias(metric: str) -> str:
+    if metric.startswith("formants.whole_recording."):
+        return metric.replace("formants.whole_recording.", "formants.", 1)
+    return metric
 
 
 def _corpus_provenance(suite_name: str) -> list[dict[str, object]]:
