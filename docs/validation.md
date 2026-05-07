@@ -22,6 +22,11 @@ over time; they are not a validated perceptual prediction model.
   published formant measurements. This is additive to the sustained-vowel
   continuity baseline and is not perception, gender-classification, or clinical
   validation.
+- Project-generated Praat KlattGrid vowels add v0.5 synthetic formant
+  expected-value checks across low/mid/high F0 bands and male-like/female-like
+  formant-interval stressors. These check the acoustic extraction pipeline
+  against known resonances; they are not natural-speech or perceptual
+  validation.
 - The sustained-vowel suite is an acoustic continuity anchor for formant
   behavior, not a listener-outcome claim.
 
@@ -29,6 +34,12 @@ over time; they are not a validated perceptual prediction model.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
+  and HNR move in the expected direction from clean to breathy/rough acoustic
+  variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw
+  H1-H2, H1-A3, alpha ratio, confidence counts, warning counts, and missing
+  rates for those rows. These are seeded-noise smoke checks, not perceptual,
+  pathology, diagnostic, or clinical validation.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 

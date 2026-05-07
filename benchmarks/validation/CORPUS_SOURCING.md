@@ -18,7 +18,10 @@ of those default lanes until the terms are captured here.
 | PTDB-TUG | https://www.spsc.tugraz.at/databases-and-tools/ptdb-tug-pitch-tracking-database-from-graz-university-of-technology.html — ODbL-1.0 (database) plus DbCL-1.0 (contents) per the project page | `ODbL-1.0` | Yes (ODbL §3.1: "These rights explicitly include commercial use, and do not exclude any field of endeavour.") | Attribution + share-alike on publicly redistributed derivative databases (ODbL §4.4) | **Eligible under our reading** that per-entry `expected_values` tables shipped next to code are "Produced Works" (§4.5), not a "Derivative Database" (§4.4(b)). Manifest-side mapping: `license_spdx="ODbL-1.0"`, `commercial_use=True`, `redistribution="attribution"` — the `suite_lane()` classifier has no ODbL-specific branch, so share-alike is enforced by our usage pattern (download-on-demand), not by the classifier. Any future PR that ships a bulk derivative database must release it under ODbL or a compatible license. |
 | PVQD | https://data.mendeley.com/datasets/9dz247gnyb/4 (Walden, St. John's University, Voice Foundation) | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible.** |
 | Saarbrücken Voice Database (SVD) | Zenodo mirror https://zenodo.org/records/16874898 — original creators Manfred Pützer (project leader) and William J. Barry at the Institute of Phonetics, Saarland University (the institute itself has since been dissolved); Zenodo record contributed by René Hosch, Essen University Hospital; browse UI at https://stimmdb.coli.uni-saarland.de | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible** via the Zenodo archive. Prefer the Zenodo record for reproducible download; the stimmdb.coli.uni-saarland.de site is a browse interface. |
+| Stable Vowel Corpus | https://zenodo.org/records/10228174 | `CC-BY-NC-ND-4.0` | No | Non-commercial, no derivatives | **Blocked from the default gold-standard lane.** Private-local review only unless a separate license permits commercial redistribution and derivative fixture use. |
 | Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (TLS certificate currently broken; data also hosted with-permission at https://github.com/santiagobarreda/hillenbrand_et_al_1995) | **unresolved — no formal license on the primary site; third-party R packages (phonTools, soundgen) redistribute the data under their own GPL terms but that license belongs to the package, not the underlying data** | Unknown | Unknown | **Blocked from the default gold-standard lane.** Two unblock paths: (a) obtain explicit written permission from James Hillenbrand covering redistribution of the audio and table data, or (b) swap in **SpAA-LAB Vowels** or another CC-BY-licensed vowel corpus as the formant anchor after evaluating vowel coverage. |
+| VoiceSauce | https://phonetics.ucla.edu/voicesauce/ | methodology/tool reference | N/A | N/A | **Methodology/cross-tool reference only.** Do not add a MATLAB dependency or redistribute VoiceSauce outputs as a public corpus without a separate source-data license. |
+| Project-generated KlattGrid fixtures | `generated://vocal-analyzer/synthetic-formants-v1` from `benchmarks.validation.synthetic_formants` | `MIT` | Yes | Yes | **Gold-standard lane eligible.** Deterministic generated WAVs are materialized on demand; raw generated audio is not committed. Synthetic rows are acoustic pipeline checks only, not natural-speech validation. |
 
 ## Current decisions (as of 2026-05-07)
 
@@ -39,6 +42,18 @@ of those default lanes until the terms are captured here.
   published formant tables. They are additive to the sustained-vowel continuity
   baseline and are not perception, gender-classification, or clinical
   validation.
+- Synthetic formant and voice-quality anchors: **project-generated Praat
+  KlattGrid fixtures** under MIT. The v0.5 gold-standard suite adds 12
+  known-resonance formant rows and 3 seeded-noise voice-quality smoke-check
+  rows. These are reproducible acoustic pipeline checks, not natural-speech,
+  perceptual, listener, gender-classification, diagnostic, pathology, or
+  clinical validation.
+- External voice-quality corpora: **PVQD** and the **SVD Zenodo mirror** are
+  license-clean candidates for later default or extended voice-quality lanes.
+  **Stable Vowel Corpus** remains blocked from public/gold defaults because
+  CC-BY-NC-ND forbids commercial and derivative use. **VoiceSauce** remains a
+  methodology/cross-tool reference with no MATLAB dependency in the benchmark
+  harness.
 
 Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustained_vowel.py`, and any future gold-standard manifest) is the executable source of lane classification; this file is the audit trail for the reasoning.
 

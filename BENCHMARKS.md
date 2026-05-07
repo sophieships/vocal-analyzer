@@ -42,7 +42,8 @@ Local-only private baselines:
 - `public-open`: CMU ARCTIC + Thorsten rows whose archive metadata permits commercial use and redistribution
 - `sustained-vowel`: 10 sustained-vowel anchors for formant-focused checks
 - `gold-standard`: acoustic reference rows with manifest-level expected
-  values; v0.3 includes PTDB-TUG pitch and SpAA-LAB formant anchors
+  values; v0.5 includes PTDB-TUG pitch, SpAA-LAB formant, synthetic
+  KlattGrid formant, and synthetic voice-quality seeded-noise smoke checks
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
 ## Commands
@@ -292,6 +293,33 @@ The `sustained-vowel` suite remains the continuity baseline for history and
 benchmark comparisons. The SpAA-LAB rows do not validate perception, listener
 outcomes, gender classification, or clinical status.
 
+The v0.5 gold-standard suite adds project-generated acoustic fixtures:
+
+- 12 Praat KlattGrid vowels under `synthetic_formants`, crossing low/mid/high
+  F0 bands and male-like/female-like formant intervals for /a/ and /i/.
+  Manifest `expected_values` carry the known KlattGrid F1/F2/F3 targets.
+  Gold-standard formant tolerances are widened to 120 Hz for F1, 180 Hz for
+  F2, and 220 Hz for F3 because Burg LPC estimates shift at high F0 and under
+  ceiling stress even when the synthetic resonances are exact. These overrides
+  are suite-wide, so they also apply to the SpAA-LAB formant rows in the same
+  gold-standard comparison.
+- 3 seeded-noise KlattGrid /a/ rows under `synthetic_voice_quality`.
+  Relation checks require the clean fixture to keep CPPS and HNR above the
+  breathy and rough variants, and the validation report aggregates CPPS, HNR,
+  residual H1*, corrected/raw H1-H2, H1-A3, alpha ratio, confidence counts,
+  warning counts, and missing rates.
+
+These generated rows are acoustic pipeline checks only. They do not replace
+natural-speech validation and do not claim perceptual, listener,
+gender-classification, diagnostic, pathology, or clinical validity.
+
+PVQD and the Zenodo Saarbruecken Voice Database mirror are license-clean
+CC-BY-4.0 candidates for future default or extended voice-quality anchors, but
+they are not downloaded by the v0.5 gold-standard suite. Stable Vowel Corpus
+and Hillenbrand audio remain blocked from default public/gold lanes by license
+or permission constraints. VoiceSauce remains a methodology/cross-tool
+reference, not a MATLAB runtime dependency.
+
 ## Validation Reports
 
 `benchmarks.validation_report` renders benchmark run artifacts into
@@ -308,8 +336,9 @@ clinical validation claims.
   `public-seed-v15` before the latest public-seed re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
-- `gold-standard-v0.4-expanded-pitch-anchor` is the active registry-pinned
-  blessed baseline for selected acoustic pitch and formant expected-value rows.
+- `gold-standard-v0.5-synthetic-formant-vq-anchor` is the active
+  registry-pinned blessed baseline for selected acoustic pitch, formant, and
+  synthetic voice-quality acoustic checks.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for

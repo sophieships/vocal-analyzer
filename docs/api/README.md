@@ -26,8 +26,10 @@ Completed analysis payloads include an `evidence_status` object alongside the
 The tiers are acoustic evidence labels only: `externally anchored`,
 `continuity-tested`, `descriptive only`, and `experimental`.
 For v0.1, `externally anchored` is intentionally narrow: selected acoustic
-pitch checks against PTDB-TUG REF F0 tracks and selected formant
-reproducibility checks on licensed SpAA-LAB sustained vowels. It is not a
+pitch checks against PTDB-TUG REF F0 tracks, selected formant reproducibility
+checks on licensed SpAA-LAB sustained vowels, and project-generated synthetic
+acoustic formant checks. Project-generated seeded-noise voice-quality rows are
+continuity-tested acoustic smoke checks, not external anchors. It is not a
 perceptual, listener, gender-classification, clinical, speaker-identity, or
 outcome-validation claim.
 

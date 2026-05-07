@@ -537,6 +537,26 @@ def _pitch_variability_relation_finding(
     return None
 
 
+def _metric_relation_finding(
+    *,
+    group: str,
+    higher: BenchmarkResultRow,
+    lower: BenchmarkResultRow,
+    metric_path: str,
+    message: str,
+    severity: Literal["fail", "warn"],
+) -> RelationFinding | RelationSkippedFinding | None:
+    if not _has_metric(higher, metric_path) or not _has_metric(lower, metric_path):
+        return relation_skipped_finding(
+            severity="warn",
+            group=group,
+            message=f"skipped {metric_path} relation because a metric is unavailable",
+        )
+    if _get_metric(higher, metric_path) <= _get_metric(lower, metric_path):
+        return relation_finding(severity=severity, group=group, message=message)
+    return None
+
+
 def compare_to_baseline(
     run_dir: Path,
     baseline_name: str,
@@ -787,6 +807,58 @@ def relation_checks(
                     comparison_label="anger",
                     severity="warn",
                     message="anger should usually raise pitch variability above neutral",
+                )
+                if finding is not None:
+                    findings.append(finding)
+        elif group.startswith("synthetic-vq-"):
+            duplicate_roles = [
+                role
+                for role in ("clean", "breathy", "rough")
+                if len(items.get(role, [])) > 1
+            ]
+            if duplicate_roles:
+                findings.append(
+                    relation_skipped_finding(
+                        severity="warn",
+                        group=group,
+                        message=(
+                            "skipped synthetic voice-quality relation because duplicate "
+                            f"role rows were present: {', '.join(sorted(duplicate_roles))}"
+                        ),
+                    )
+                )
+                continue
+            clean = items.get("clean", [None])[0]
+            breathy = items.get("breathy", [None])[0]
+            rough = items.get("rough", [None])[0]
+            for comparison, label in ((breathy, "breathy"), (rough, "rough")):
+                if clean is None or comparison is None:
+                    continue
+                for metric_path in (
+                    "voice_quality.cpps_db",
+                    "harmonicity.mean_hnr_db",
+                ):
+                    finding = _metric_relation_finding(
+                        group=group,
+                        higher=clean,
+                        lower=comparison,
+                        metric_path=metric_path,
+                        severity="fail",
+                        message=(
+                            f"clean synthetic vowel should keep {metric_path} above "
+                            f"{label} seeded-noise variant"
+                        ),
+                    )
+                    if finding is not None:
+                        findings.append(finding)
+            if breathy is not None and rough is not None:
+                finding = _metric_relation_finding(
+                    group=group,
+                    higher=breathy,
+                    lower=rough,
+                    metric_path="voice_quality.cpps_db",
+                    severity="warn",
+                    message="breathy synthetic vowel should keep CPPS above rough variant",
                 )
                 if finding is not None:
                     findings.append(finding)

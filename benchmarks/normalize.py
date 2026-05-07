@@ -12,7 +12,7 @@ from benchmarks.download import materialize_manifest
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import ptdb_tug, synthetic_formants
 
 TARGET_SAMPLE_RATE = 44_100
 TARGET_PEAK = 0.99
@@ -35,6 +35,8 @@ def normalize_entry(
     destination = normalized_path(manifest, entry)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
+        _copy_synthetic_sidecars(raw_path, destination)
     if destination.exists() and not force:
         return destination
 
@@ -50,6 +52,8 @@ def normalize_entry(
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
+        _copy_synthetic_sidecars(raw_path, destination)
     return destination
 
 
@@ -68,6 +72,14 @@ def _copy_ptdb_sidecars(raw_path: Path, normalized: Path) -> None:
     ):
         if source.exists():
             destination.write_bytes(source.read_bytes())
+
+
+def _copy_synthetic_sidecars(raw_path: Path, normalized: Path) -> None:
+    """Keep generated-fixture provenance sidecars beside normalized audio."""
+    normalized.parent.mkdir(parents=True, exist_ok=True)
+    source = synthetic_formants.provenance_path(raw_path)
+    if source.exists():
+        synthetic_formants.provenance_path(normalized).write_bytes(source.read_bytes())
 
 
 def normalize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dict[str, str]:

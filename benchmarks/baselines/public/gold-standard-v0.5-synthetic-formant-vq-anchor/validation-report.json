@@ -1,0 +1,477 @@
+{
+  "baseline_drift": [],
+  "comparison_status": "compared",
+  "corpus_provenance": [
+    {
+      "archive_key": "ptdb_tug_speech_data",
+      "commercial_use": true,
+      "format": "ptdb_tug_http",
+      "license_spdx": "ODbL-1.0",
+      "note": "PTDB-TUG official per-file HTTP tree; downloads selected MIC WAVs and paired REF F0 sidecars on demand.",
+      "redistribution": "attribution",
+      "url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA"
+    },
+    {
+      "archive_key": "spaa_vowels",
+      "commercial_use": true,
+      "format": "zip",
+      "license_spdx": "CC-BY-4.0",
+      "note": "SpAA-LAB sustained-vowel recordings from Zenodo (5 vowels x male/female, CC-BY 4.0).",
+      "redistribution": "attribution",
+      "url": "https://zenodo.org/api/records/17611711/files/SpAA-LAB/Vowels-Recordings-vowels.zip/content"
+    },
+    {
+      "archive_key": "synthetic_formants",
+      "commercial_use": true,
+      "format": "synthetic_formants",
+      "license_spdx": "MIT",
+      "note": "Project-generated Praat KlattGrid vowels and seeded-noise voice-quality fixtures; WAVs are generated deterministically on demand.",
+      "redistribution": "free",
+      "url": "generated://vocal-analyzer/synthetic-formants-v1"
+    }
+  ],
+  "counts": {
+    "comparison_failures": 0,
+    "comparison_info": 0,
+    "comparison_warnings": 0,
+    "result_rows": 49,
+    "run_failures": 0,
+    "summary_failure_count": 0,
+    "summary_info_count": 0,
+    "summary_warning_count": 0
+  },
+  "entry_validation_boundaries": [
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f01-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f01-si455"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f02-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f02-sx48"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f03-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f03-si831"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f04-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f04-sx138"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f05-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f05-si1209"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f06-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-f06-sx228"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m01-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m01-sx8"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m02-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m02-si642"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m03-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m03-sx93"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m04-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m04-si1020"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m05-sa1"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m05-sx183"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m06-sa2"
+    },
+    {
+      "boundary": "External acoustic pitch reference only; not a perceptual validation claim.",
+      "entry_id": "ptdb-tug-m06-si1398"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-female-a"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-female-e"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-female-i"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-female-o"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-female-u"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-male-a"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-male-e"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-male-i"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-male-o"
+    },
+    {
+      "boundary": "Licensed acoustic formant reproducibility anchor only; not perceptual, listener, gender-classification, or clinical validation.",
+      "entry_id": "gold-standard-spaa-male-u"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-low_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-low_f0-i"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-mid_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-mid_f0-i"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-high_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-male_like-high_f0-i"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-low_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-low_f0-i"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-mid_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-mid_f0-i"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-high_f0-a"
+    },
+    {
+      "boundary": "Project-generated synthetic acoustic formant fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-formant-female_like-high_f0-i"
+    },
+    {
+      "boundary": "Project-generated acoustic voice-quality seeded-noise fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-vq-clean-a"
+    },
+    {
+      "boundary": "Project-generated acoustic voice-quality seeded-noise fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-vq-breathy-a"
+    },
+    {
+      "boundary": "Project-generated acoustic voice-quality seeded-noise fixture only; not natural-speech validation and not perceptual, listener, gender-classification, diagnostic, pathology, clinical, speaker-identity, or outcome validation.",
+      "entry_id": "synthetic-vq-rough-a"
+    }
+  ],
+  "evidence_tiers": {
+    "audio_info.duration_seconds": "descriptive only",
+    "audio_info.estimated_snr_db": "descriptive only",
+    "audio_info.num_channels": "descriptive only",
+    "audio_info.sample_rate": "descriptive only",
+    "f0_tilt_coherence.score": "descriptive only",
+    "formants.f1_median": "externally anchored",
+    "formants.f2_median": "externally anchored",
+    "formants.f3_median": "externally anchored",
+    "formants.f4_median": "continuity-tested",
+    "formants.formant_ceiling_hz": "continuity-tested",
+    "formants.formant_dispersion_hz": "continuity-tested",
+    "formants.num_voiced_frames": "descriptive only",
+    "formants.per_vowel.aggregate.f1_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f2_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f3_median": "continuity-tested",
+    "formants.per_vowel.evidence.mean_stability": "descriptive only",
+    "formants.per_vowel.evidence.segment_count": "descriptive only",
+    "formants.per_vowel.evidence.vowel_class_count": "descriptive only",
+    "formants.vtl_cm": "continuity-tested",
+    "formants.whole_recording.f1_median": "externally anchored",
+    "formants.whole_recording.f2_median": "externally anchored",
+    "formants.whole_recording.f3_median": "externally anchored",
+    "formants.whole_recording.f4_median": "descriptive only",
+    "formants.whole_recording.formant_ceiling_hz": "descriptive only",
+    "formants.whole_recording.formant_dispersion_hz": "descriptive only",
+    "formants.whole_recording.num_voiced_frames": "descriptive only",
+    "formants.whole_recording.vtl_cm": "descriptive only",
+    "harmonicity.mean_hnr_db": "continuity-tested",
+    "intensity.mean_db": "continuity-tested",
+    "pitch.effective_ceiling_hz": "descriptive only",
+    "pitch.effective_floor_hz": "descriptive only",
+    "pitch.iqr_hz": "descriptive only",
+    "pitch.max": "continuity-tested",
+    "pitch.mean": "externally anchored",
+    "pitch.median": "externally anchored",
+    "pitch.min": "continuity-tested",
+    "pitch.p25_hz": "descriptive only",
+    "pitch.p5_hz": "descriptive only",
+    "pitch.p75_hz": "descriptive only",
+    "pitch.p95_hz": "descriptive only",
+    "pitch.percentage_voiced": "continuity-tested",
+    "pitch.pitch_dynamism_quotient": "descriptive only",
+    "pitch.range": "continuity-tested",
+    "pitch.std_dev": "continuity-tested",
+    "pitch.std_dev_semitones": "continuity-tested",
+    "pitch_reference.effective_ceiling_hz": "descriptive only",
+    "pitch_reference.effective_floor_hz": "descriptive only",
+    "pitch_reference.gross_pitch_error_threshold": "descriptive only",
+    "pitch_reference.metrics.estimated_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.false_voiced_rate": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_abs_bias_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_bias_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_mae_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_rmse_hz": "descriptive only",
+    "pitch_reference.metrics.frame_count": "descriptive only",
+    "pitch_reference.metrics.gross_pitch_error_rate": "descriptive only",
+    "pitch_reference.metrics.missing_rate": "descriptive only",
+    "pitch_reference.metrics.mutually_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.octave_error_rate": "descriptive only",
+    "pitch_reference.metrics.reference_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.vuv_agreement": "descriptive only",
+    "pitch_reference.time_step_s": "descriptive only",
+    "sibilants.center_of_gravity_hz": "continuity-tested",
+    "sibilants.kurtosis": "continuity-tested",
+    "sibilants.segment_count": "descriptive only",
+    "sibilants.skewness": "continuity-tested",
+    "sibilants.spread_hz": "continuity-tested",
+    "sibilants.total_duration_s": "descriptive only",
+    "spectral_tilt": "descriptive only",
+    "voice_quality.alpha_ratio_db": "descriptive only",
+    "voice_quality.corrected_h1_h2_db": "continuity-tested",
+    "voice_quality.cpps_db": "continuity-tested",
+    "voice_quality.h1_a3_db": "continuity-tested",
+    "voice_quality.hammarberg_index_db": "descriptive only",
+    "voice_quality.raw_h1_h2_db": "continuity-tested",
+    "voice_quality.residual_h1_db": "continuity-tested",
+    "voice_quality.spectral_slope_db_per_oct": "descriptive only"
+  },
+  "expected_value_deviations": [],
+  "license_lane": "gold-standard",
+  "pitch_reference_aggregate": {
+    "estimated_voiced_frames": {
+      "max": 314.0,
+      "mean": 169.75,
+      "n": 24
+    },
+    "false_voiced_rate": {
+      "max": 0.134441,
+      "mean": 0.041783,
+      "n": 24
+    },
+    "fine_pitch_abs_bias_hz": {
+      "max": 3.421855,
+      "mean": 0.798771,
+      "n": 24
+    },
+    "fine_pitch_bias_hz": {
+      "max": 0.494966,
+      "mean": -0.659911,
+      "n": 24
+    },
+    "fine_pitch_mae_hz": {
+      "max": 5.311953,
+      "mean": 3.263888,
+      "n": 24
+    },
+    "fine_pitch_rmse_hz": {
+      "max": 7.455049,
+      "mean": 4.715154,
+      "n": 24
+    },
+    "frame_count": {
+      "max": 910.0,
+      "mean": 727.166667,
+      "n": 24
+    },
+    "gross_pitch_error_rate": {
+      "max": 0.289017,
+      "mean": 0.020279,
+      "n": 24
+    },
+    "missing_rate": {
+      "max": 0.5,
+      "mean": 0.136431,
+      "n": 24
+    },
+    "mutually_voiced_frames": {
+      "max": 260.0,
+      "mean": 145.75,
+      "n": 24
+    },
+    "octave_error_rate": {
+      "max": 0.289017,
+      "mean": 0.019197,
+      "n": 24
+    },
+    "reference_voiced_frames": {
+      "max": 281.0,
+      "mean": 168.041667,
+      "n": 24
+    },
+    "vuv_agreement": {
+      "max": 0.967883,
+      "mean": 0.936699,
+      "n": 24
+    }
+  },
+  "run_dir": "benchmarks/.artifacts/runs/20260507T210940Z-1cc9619",
+  "run_metadata": {
+    "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260507T210940Z-1cc9619",
+    "baseline_version": "v0.5-synthetic-formant-vq-anchor",
+    "environment": {
+      "machine": "mac.lan",
+      "parselmouth_version": "0.4.7",
+      "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+      "python_version": "3.14.2"
+    },
+    "git": {
+      "branch": "feat/synthetic-formant-vq-validation",
+      "dirty": true,
+      "sha": "1cc9619a19889ba4aac3727f83a8c6f4f6068192",
+      "short_sha": "1cc9619"
+    },
+    "subset": "all",
+    "suite": "gold-standard",
+    "timestamp": "2026-05-07T21:09:40.880707+00:00"
+  },
+  "schema_version": "validation-report-v1",
+  "suite": "gold-standard",
+  "validation_boundary": "Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, or clinical validation.",
+  "voice_quality_aggregate": {
+    "confidence_counts": {
+      "high": 3
+    },
+    "metrics": {
+      "harmonicity.mean_hnr_db": {
+        "max": 72.6,
+        "mean": 38.466667,
+        "min": 17.2,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.alpha_ratio_db": {
+        "max": -7.04,
+        "mean": -7.056667,
+        "min": -7.07,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.corrected_h1_h2_db": {
+        "max": 1.32,
+        "mean": 1.316667,
+        "min": 1.31,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.cpps_db": {
+        "max": 23.35,
+        "mean": 19.173333,
+        "min": 15.67,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.h1_a3_db": {
+        "max": 8.68,
+        "mean": 7.253333,
+        "min": 6.21,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.raw_h1_h2_db": {
+        "max": 1.32,
+        "mean": 1.316667,
+        "min": 1.31,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      },
+      "voice_quality.residual_h1_db": {
+        "max": 0.0,
+        "mean": -0.003333,
+        "min": -0.01,
+        "missing_count": 0,
+        "missing_rate": 0.0,
+        "n": 3
+      }
+    },
+    "row_count": 3,
+    "warning_counts": {}
+  }
+}

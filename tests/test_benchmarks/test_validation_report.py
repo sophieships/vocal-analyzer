@@ -95,6 +95,49 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                 "classifications": {},
                 "summary": "summary",
                 "insight_count": 3,
+            },
+            {
+                "entry_id": "synthetic-vq-clean-a",
+                "dataset": "synthetic_voice_quality",
+                "bucket": "synthetic_voice_quality_anchor",
+                "speaker_id": "synthetic-vq",
+                "source_kind": "public",
+                "analysis_path": "/tmp/vq.wav",
+                "analysis_modes": ["whole_recording"],
+                "metadata": {
+                    "tags": ["gold_standard", "voice_quality_anchor", "synthetic"],
+                    "reference_source": {
+                        "validation_boundary": (
+                            "Project-generated acoustic voice-quality seeded-noise "
+                            "fixture only; not perceptual or clinical validation."
+                        )
+                    },
+                },
+                "result": {
+                    "pitch": {"median": 120.0},
+                    "formants": {
+                        "available_modes": ["whole_recording"],
+                        "f1_median": 800.0,
+                        "f2_median": 1200.0,
+                        "f3_median": 2300.0,
+                    },
+                    "harmonicity": {"mean_hnr_db": 72.6},
+                    "voice_quality": {
+                        "cpps_db": 23.35,
+                        "residual_h1_db": 0.0,
+                        "corrected_h1_h2_db": -0.4,
+                        "raw_h1_h2_db": 1.32,
+                        "h1_a3_db": -8.0,
+                        "alpha_ratio_db": -7.07,
+                    },
+                    "metric_evidence": {
+                        "voice_quality": {"confidence": "high", "reasons": []}
+                    },
+                    "timestamp": "2026-05-07T10:00:00+00:00",
+                },
+                "classifications": {},
+                "summary": "summary",
+                "insight_count": 3,
             }
         ],
     )
@@ -156,6 +199,18 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
     assert report["corpus_provenance"]
+    assert report["voice_quality_aggregate"]["row_count"] == 1
+    assert (
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.cpps_db"]["mean"]
+        == 23.35
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.h1_a3_db"][
+            "missing_rate"
+        ]
+        == 0.0
+    )
+    assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
 
 
 def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None:
@@ -167,6 +222,17 @@ def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None
     assert report["counts"]["comparison_info"] == 0
     assert report["expected_value_deviations"] == []
     assert report["baseline_drift"] == []
+
+
+def test_voice_quality_aggregate_empty_without_anchor_rows(tmp_path: Path) -> None:
+    run_dir = _run_dir(tmp_path)
+    rows = json.loads((run_dir / "results.json").read_text())
+    rows = [row for row in rows if row["dataset"] != "synthetic_voice_quality"]
+    _write_json(run_dir / "results.json", rows)
+
+    report = validation_report.build_validation_report(run_dir)
+
+    assert report["voice_quality_aggregate"] == {}
 
 
 def test_build_validation_report_rejects_unsupported_suite(tmp_path: Path) -> None:
@@ -185,6 +251,8 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "gold_standard_deviation" in rendered
     assert "formants.f1_median" in rendered
     assert "## Pitch REF Frame Metrics" in rendered
+    assert "## Voice-Quality Acoustic Metrics" in rendered
+    assert "voice_quality.cpps_db" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered
 

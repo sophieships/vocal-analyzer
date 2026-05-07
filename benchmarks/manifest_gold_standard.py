@@ -1,11 +1,13 @@
 """External-reference benchmark suite.
 
 The gold-standard suite carries rows with ``expected_values`` backed by
-licensed or externally sourced acoustic references. PTDB-TUG anchors acoustic
-pitch against paired laryngograph-derived REF F0 tracks. SpAA-LAB anchors
-licensed sustained vowel formants against review-pinned acoustic benchmark
-references. These are acoustic reproducibility anchors, not perceptual
-validation.
+licensed, externally sourced, or project-generated acoustic references.
+PTDB-TUG anchors acoustic pitch against paired laryngograph-derived REF F0
+tracks. SpAA-LAB anchors licensed sustained vowel formants against
+review-pinned acoustic benchmark references. Synthetic KlattGrid vowels add
+known-resonance formant checks across F0/ceiling stressors, and seeded-noise
+KlattGrid variants add acoustic voice-quality smoke checks. These are
+acoustic reproducibility anchors, not perceptual validation.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from __future__ import annotations
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.tolerances import MetricTolerance
-from benchmarks.validation import ptdb_tug, spaa_vowels
+from benchmarks.validation import ptdb_tug, spaa_vowels, synthetic_formants
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "ptdb_tug_speech_data": ArchiveSpec(
@@ -29,6 +31,18 @@ ARCHIVES: dict[str, ArchiveSpec] = {
         ),
     ),
     "spaa_vowels": SUSTAINED_VOWEL_ARCHIVES["spaa_vowels"],
+    "synthetic_formants": ArchiveSpec(
+        key="synthetic_formants",
+        url=synthetic_formants.SYNTHETIC_FORMANT_SOURCE_URL,
+        format="synthetic_formants",
+        license_spdx=synthetic_formants.SYNTHETIC_FORMANT_LICENSE,
+        commercial_use=True,
+        redistribution="free",
+        note=(
+            "Project-generated Praat KlattGrid vowels and seeded-noise voice-quality "
+            "fixtures; WAVs are generated deterministically on demand."
+        ),
+    ),
 }
 
 PITCH_ANCHORS: tuple[ptdb_tug.PTDBPitchAnchor, ...] = (
@@ -318,21 +332,76 @@ def _formant_entry(anchor: spaa_vowels.SpAAFormantAnchor) -> CorpusEntry:
     )
 
 
+def _synthetic_formant_entry(anchor: synthetic_formants.SyntheticFormantAnchor) -> CorpusEntry:
+    return CorpusEntry(
+        entry_id=anchor.entry_id,
+        dataset="synthetic_formants",
+        archive_key="synthetic_formants",
+        source_name=f"{anchor.entry_id}.wav",
+        speaker_id=anchor.profile,
+        language="und",
+        bucket="synthetic_formant_anchor",
+        expected_stressor="known KlattGrid formant targets across F0 and ceiling stressors",
+        tags=("gold_standard", "formant_anchor", "synthetic", *anchor.tags),
+        license_note="Project-generated fixture under MIT",
+        expected_values=synthetic_formants.expected_values(anchor),
+        reference_source=synthetic_formants.reference_source(anchor),
+    )
+
+
+def _synthetic_voice_quality_entry(
+    anchor: synthetic_formants.SyntheticVoiceQualityAnchor,
+) -> CorpusEntry:
+    return CorpusEntry(
+        entry_id=anchor.entry_id,
+        dataset="synthetic_voice_quality",
+        archive_key="synthetic_formants",
+        source_name=f"{anchor.entry_id}.wav",
+        speaker_id="synthetic-vq",
+        language="und",
+        bucket="synthetic_voice_quality_anchor",
+        expected_stressor="seeded acoustic noise stressor for voice-quality metrics",
+        tags=("gold_standard", "voice_quality_anchor", "synthetic", *anchor.tags),
+        relation_group="synthetic-vq-a-noise",
+        relation_role=anchor.relation_role,
+        license_note="Project-generated fixture under MIT",
+        reference_source=synthetic_formants.voice_quality_reference_source(anchor),
+    )
+
+
 PITCH_ENTRIES: tuple[CorpusEntry, ...] = tuple(
     _pitch_entry(anchor) for anchor in PITCH_ANCHORS
 )
 FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
     _formant_entry(anchor) for anchor in spaa_vowels.FORMANT_ANCHORS
 )
-ENTRIES: tuple[CorpusEntry, ...] = (*PITCH_ENTRIES, *FORMANT_ENTRIES)
+SYNTHETIC_FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
+    _synthetic_formant_entry(anchor) for anchor in synthetic_formants.FORMANT_ANCHORS
+)
+SYNTHETIC_VOICE_QUALITY_ENTRIES: tuple[CorpusEntry, ...] = tuple(
+    _synthetic_voice_quality_entry(anchor)
+    for anchor in synthetic_formants.VOICE_QUALITY_ANCHORS
+)
+ENTRIES: tuple[CorpusEntry, ...] = (
+    *PITCH_ENTRIES,
+    *FORMANT_ENTRIES,
+    *SYNTHETIC_FORMANT_ENTRIES,
+    *SYNTHETIC_VOICE_QUALITY_ENTRIES,
+)
 
 GOLD_STANDARD_MANIFEST = SuiteManifest(
     name="gold-standard",
-    version="v0.4-expanded-pitch-anchor",
+    version="v0.5-synthetic-formant-vq-anchor",
     archives=ARCHIVES,
     entries=ENTRIES,
     metric_tolerances={
         "pitch.mean": MetricTolerance(absolute=30.0, relative=0.15),
         "pitch.median": MetricTolerance(absolute=15.0, relative=0.08),
+        # KlattGrid targets are exact at synthesis time, but Burg formant
+        # extraction shifts with high F0 and formant-ceiling stressors. Suite
+        # overrides also apply to the SpAA rows that share this manifest.
+        "formants.f1_median": MetricTolerance(absolute=120.0, relative=0.08),
+        "formants.f2_median": MetricTolerance(absolute=180.0, relative=0.08),
+        "formants.f3_median": MetricTolerance(absolute=220.0, relative=0.08),
     },
 )
