@@ -13,6 +13,8 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 
 - Hosted benchmark smoke (automatic on PR): `uv run python -m benchmarks.run --suite public-seed --subset smoke --json`
 - Hosted smoke compare (automatic on PR): `uv run python -m benchmarks.compare against-baseline <run_dir> <registry-baseline> --subset smoke --exit-nonzero-on-fail`
+- Registry-backed local compare: `make bench-compare SUITE=<suite> BENCH_SUBSET=<all|smoke>`
+- Gold-standard validation compare: `make bench-gold`
 - Local unit suite: `uv run pytest -q`
 - Local lint: `uv run ruff check src tests benchmarks`
 - Local heavy regression gate: `VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression`
@@ -26,7 +28,8 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 ## Artifact Review
 
 - Record the run artifact directory used for review.
-- Confirm `metadata.json`, `results.json`, `comparison.json`, and `summary.md` exist.
+- Confirm `metadata.json`, `results.json`, `comparison.json`, `summary.md`, and
+  `validation-report.md` exist for gold-standard review runs.
 - Confirm `benchmarks/.artifacts/history/history.jsonl` has a row for the reviewed run.
 - Confirm the comparison output is clean or explain each failure/warning.
 

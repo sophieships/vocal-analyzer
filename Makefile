@@ -10,6 +10,8 @@
 DEFAULT_EXTRAS := web,transcribe,neural
 EXTRAS ?= $(or $(VOCAL_EXTRAS),$(DEFAULT_EXTRAS))
 MODEL ?= small
+SUITE ?= public-seed
+BENCH_SUBSET ?= all
 
 ## Docker — recommended path
 
@@ -71,15 +73,26 @@ verify: check-hooks lint test ## Run standard local verification
 bench: ## Run the benchmark harness (takes 5-10 min)
 	uv run python -m benchmarks.run
 
-.PHONY: bench-smoke
-bench-smoke: ## Run hosted-style public benchmark smoke and baseline compare
-	@command -v jq >/dev/null 2>&1 || { echo "bench-smoke requires jq"; exit 1; }
+.PHONY: bench-compare
+bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed)
+	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	uv run python -m benchmarks.run --suite public-seed --subset smoke --json > "$$tmp" && \
+	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --json > "$$tmp" && \
 	run_dir=$$(jq -er .run_dir "$$tmp") && \
-	baseline=$$(jq -er '."public-seed"' benchmarks/baselines/registry.json) && \
-	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite public-seed --subset smoke --exit-nonzero-on-fail
+	baseline=$$(jq -er '."$(SUITE)"' benchmarks/baselines/registry.json) && \
+	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite $(SUITE) --subset $(BENCH_SUBSET) --exit-nonzero-on-fail && \
+	uv run python -m benchmarks.validation_report "$$run_dir"
+
+.PHONY: bench-smoke
+bench-smoke: SUITE=public-seed
+bench-smoke: BENCH_SUBSET=smoke
+bench-smoke: bench-compare ## Run hosted-style public benchmark smoke and baseline compare
+
+.PHONY: bench-gold
+bench-gold: SUITE=gold-standard
+bench-gold: BENCH_SUBSET=all
+bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write validation report
 
 .PHONY: docs
 docs: ## Build the user-facing docs site from Markdown
