@@ -56,7 +56,7 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
 def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.3-formant-anchor"
+        == "gold-standard-v0.4-expanded-pitch-anchor"
     )
     assert suites.latest_blessed_baseline("public-seed") == "public-seed-v16"
     assert suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v14"
@@ -126,7 +126,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert "not a perceptual validation claim" in boundary
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.3-formant-anchor"
+        == "gold-standard-v0.4-expanded-pitch-anchor"
     )
 
 
