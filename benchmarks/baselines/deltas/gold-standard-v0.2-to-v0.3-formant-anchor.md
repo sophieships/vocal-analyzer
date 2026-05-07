@@ -12,11 +12,17 @@
 
 ## Baseline Status
 
-No registry-pinned `gold-standard` baseline is blessed in this change. The
-SpAA-LAB rows are additive to the existing `sustained-vowel` continuity suite:
-whole-recording formants stay the continuity baseline for history and ordinary
-benchmark comparisons, while these rows provide licensed acoustic reference
-metadata for later reviewable gold-standard runs.
+`gold-standard-v0.3-formant-anchor` is now the registry-pinned
+`gold-standard` baseline. It was blessed from a clean `main` run at
+`ddca23fd800fe6794604e3be71626a53f6fac00b` after a clean comparison and
+validation report:
+
+- Run artifact: `benchmarks/.artifacts/runs/20260507T181321Z-ddca23f`
+- Result rows: 12
+- Run failures: 0
+- Comparison failures: 0
+- Comparison warnings: 0
+- Expected-value deviations: 0
 
 ## Boundary
 
