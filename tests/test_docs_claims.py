@@ -26,6 +26,7 @@ def test_claim_copy_has_no_stale_external_anchor_language() -> None:
         "active unblessed manifest version",
         "external anchoring, perceptual correlation",
         "external pitch / formant / voice-quality anchors",
+        "warning-invariant sweeps",
     ]
 
     for phrase in stale_phrases:

@@ -22,7 +22,8 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 > evidence tiers are in [docs/validation.md](docs/validation.md) and known
 > limits are in [docs/known-limits.md](docs/known-limits.md). More
 > confirmatory work (natural-speech voice-quality anchors,
-> warning-invariant sweeps, perceptual correlation, diversity sweeps) is
+> perceptual correlation, diversity sweeps, and broader device/microphone
+> robustness) is
 > needed before v1.0.
 > A reviewer-oriented packet is prepared in
 > [docs/review/acoustic-validation-packet.md](docs/review/acoustic-validation-packet.md);
