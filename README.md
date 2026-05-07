@@ -8,15 +8,19 @@ A command-line voice analysis tool for tracking pitch, resonance, and voice-qual
 Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
 > **Status:** v0.1 closes out the validation-roadmap audit response and
-> ships the supporting plumbing (gold-standard suite skeleton,
-> external-comparator scaffolding with no corpus wired yet,
-> subset-aware required CI, baseline-delta changelog).
-> It does **not** yet make externally anchored claims. The current
-> boundary is in [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
+> ships the supporting benchmark plumbing, required CI smoke coverage,
+> baseline-delta changelog, and a registry-pinned gold-standard acoustic
+> benchmark lane. "Externally anchored" currently means selected acoustic
+> pitch checks against PTDB-TUG REF F0 tracks and selected formant
+> reproducibility checks on licensed SpAA-LAB sustained vowels. It does
+> **not** mean perceptual, listener, gender-classification, clinical,
+> speaker-identity, or outcome validation. The current boundary is in
+> [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
 > evidence tiers are in [docs/validation.md](docs/validation.md) and known
 > limits are in [docs/known-limits.md](docs/known-limits.md). More
-> confirmatory work (external pitch / formant / voice-quality anchors,
-> perceptual correlation, diversity sweeps) is needed before v1.0.
+> confirmatory work (expanded pitch/formant coverage, voice-quality anchors,
+> warning-invariant sweeps, perceptual correlation, diversity sweeps) is
+> needed before v1.0.
 
 ## Features
 

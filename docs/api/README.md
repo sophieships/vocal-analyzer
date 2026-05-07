@@ -25,6 +25,11 @@ Completed analysis payloads include an `evidence_status` object alongside the
 `extras.evidence_status` when the metric maps to a documented evidence tier.
 The tiers are acoustic evidence labels only: `externally anchored`,
 `continuity-tested`, `descriptive only`, and `experimental`.
+For v0.1, `externally anchored` is intentionally narrow: selected acoustic
+pitch checks against PTDB-TUG REF F0 tracks and selected formant
+reproducibility checks on licensed SpAA-LAB sustained vowels. It is not a
+perceptual, listener, gender-classification, clinical, speaker-identity, or
+outcome-validation claim.
 
 `GET /api/v1/evidence-status` returns the static tier catalog and the shared
 validation-boundary text for API clients that want to render the labels before
