@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from benchmarks import validation_report
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def _run_dir(tmp_path: Path) -> Path:
+    run_dir = tmp_path / "run"
+    _write_json(
+        run_dir / "metadata.json",
+        {
+            "timestamp": "2026-05-07T10:00:00+00:00",
+            "suite": "gold-standard",
+            "subset": "all",
+            "baseline_version": "v0.3-formant-anchor",
+            "git": {
+                "sha": "abc123",
+                "short_sha": "abc123",
+                "branch": "feature",
+                "dirty": False,
+            },
+            "environment": {
+                "machine": "test",
+                "platform": "test",
+                "python_version": "3.14",
+                "parselmouth_version": "0.4.7",
+            },
+            "artifact_dir": str(run_dir),
+        },
+    )
+    _write_json(
+        run_dir / "results.json",
+        [
+            {
+                "entry_id": "gold-standard-spaa-female-a",
+                "dataset": "spaa_vowels",
+                "bucket": "external_formant_anchor",
+                "speaker_id": "spaa-female",
+                "source_kind": "public",
+                "analysis_path": "/tmp/a.wav",
+                "analysis_modes": ["whole_recording"],
+                "metadata": {
+                    "expected_values": {
+                        "formants": {
+                            "f1_median": 1049.1,
+                            "f2_median": 1389.8,
+                            "f3_median": 2771.6,
+                        }
+                    },
+                    "reference_source": {
+                        "validation_boundary": (
+                            "Licensed acoustic formant reproducibility anchor only; "
+                            "not perceptual, listener, gender-classification, or "
+                            "clinical validation."
+                        )
+                    },
+                },
+                "result": {
+                    "pitch": {"median": 120.0},
+                    "formants": {
+                        "available_modes": ["whole_recording"],
+                        "f1_median": 1200.0,
+                        "f2_median": 1389.8,
+                        "f3_median": 2771.6,
+                    },
+                    "harmonicity": {"mean_hnr_db": 12.0},
+                    "timestamp": "2026-05-07T10:00:00+00:00",
+                },
+                "classifications": {},
+                "summary": "summary",
+                "insight_count": 3,
+            }
+        ],
+    )
+    _write_json(run_dir / "failures.json", [])
+    _write_json(
+        run_dir / "comparison.json",
+        {
+            "baseline_name": "gold-standard-v0",
+            "run_dir": str(run_dir),
+            "total_files": 1,
+            "failures": [
+                {
+                    "entry_id": "gold-standard-spaa-female-a",
+                    "kind": "gold_standard_deviation",
+                    "metric": "formants.f1_median",
+                    "expected": 1049.1,
+                    "actual": 1200.0,
+                    "delta": 150.9,
+                    "allowed": 80.0,
+                },
+                {
+                    "entry_id": "gold-standard-spaa-female-a",
+                    "kind": "metric_delta",
+                    "metric": "pitch.median",
+                    "expected": 118.0,
+                    "actual": 120.0,
+                    "delta": 2.0,
+                    "allowed": 5.0,
+                },
+            ],
+            "warnings": [],
+            "info": [{"entry_id": "other", "kind": "missing_in_current_run"}],
+            "passed": False,
+            "summary": {"failure_count": 2, "warning_count": 0, "info_count": 1},
+        },
+    )
+    return run_dir
+
+
+def test_build_validation_report_schema(tmp_path: Path) -> None:
+    report = validation_report.build_validation_report(_run_dir(tmp_path))
+
+    assert report["schema_version"] == "validation-report-v1"
+    assert report["suite"] == "gold-standard"
+    assert report["license_lane"] == "gold-standard"
+    assert report["counts"]["comparison_failures"] == 2
+    assert report["counts"]["comparison_info"] == 1
+    assert report["expected_value_deviations"][0]["kind"] == "gold_standard_deviation"
+    assert report["baseline_drift"][0]["kind"] == "metric_delta"
+    assert report["evidence_tiers"]["formants.f1_median"] == "externally anchored"
+    assert report["evidence_tiers"]["pitch.median"] == "continuity-tested"
+    assert "not claim perceptual" in report["validation_boundary"]
+    assert report["corpus_provenance"]
+
+
+def test_render_validation_report_markdown(tmp_path: Path) -> None:
+    report = validation_report.build_validation_report(_run_dir(tmp_path))
+
+    rendered = validation_report.render_markdown(report)
+
+    assert "# Validation Report" in rendered
+    assert "## Corpus Provenance" in rendered
+    assert "gold_standard_deviation" in rendered
+    assert "formants.f1_median" in rendered
+    assert "externally anchored" in rendered
+    assert "not perceptual" in rendered
+
+
+def test_write_validation_report_outputs_json_and_markdown(tmp_path: Path) -> None:
+    run_dir = _run_dir(tmp_path)
+
+    validation_report.write_validation_report(run_dir)
+
+    assert (run_dir / "validation-report.json").exists()
+    assert (run_dir / "validation-report.md").exists()
