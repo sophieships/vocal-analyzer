@@ -81,6 +81,18 @@ def test_fetch_bytes_adds_ptdb_url_context(
         ptdb_tug._fetch_bytes("https://example.test/ref.f0")
 
 
+def test_fetch_bytes_adds_context_to_read_timeouts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_urlopen(request, timeout: float = 30):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(ptdb_tug.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(RuntimeError, match=re.escape("https://example.test/mic.wav")):
+        ptdb_tug._fetch_bytes("https://example.test/mic.wav")
+
+
 def test_manifest_expected_values_match_committed_reference_fixture() -> None:
     fixture = json.loads(EXPECTED_PITCH_FIXTURE.read_text())
     by_id = {entry.entry_id: entry for entry in GOLD_STANDARD_MANIFEST.entries}

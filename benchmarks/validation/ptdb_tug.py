@@ -195,7 +195,7 @@ def _fetch_bytes(url: str) -> tuple[bytes, str, dict[str, object]]:
                 "etag": response.headers.get("ETag"),
                 "last_modified": response.headers.get("Last-Modified"),
             }
-    except urllib.error.URLError as exc:
+    except (TimeoutError, urllib.error.URLError) as exc:
         raise RuntimeError(f"Failed to fetch PTDB-TUG payload from {url}: {exc}") from exc
     return payload, response_url, headers
 
