@@ -700,6 +700,11 @@ body {
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
+.metric-tile-evidence-descriptive-only {
+  color: var(--text-2);
+  border-color: rgba(139, 143, 163, 0.45);
+}
+
 .metric-tile-evidence-experimental {
   color: #9FB7FF;
   border-color: rgba(159, 183, 255, 0.45);
