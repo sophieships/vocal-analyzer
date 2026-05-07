@@ -259,17 +259,26 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 
 ## Gold-Standard Acoustic Anchors
 
-The v0.2 gold-standard suite starts with two PTDB-TUG rows:
-`ptdb-tug-f01-si455` and `ptdb-tug-m01-sx8`. The adapter downloads only those
-official per-file MIC WAVs and their paired REF `.f0` sidecars instead of the
-full multi-gigabyte archive. Manifest `expected_values` store REF-derived
-`pitch.mean` and `pitch.median`; REF voiced fraction is retained as provenance
-only. Comparison emits `gold_standard_deviation` when the analyzer drifts
-outside the gold-standard manifest tolerances. Those tolerances are wider than
-continuity-baseline tolerances because they compare analyzer output to an
-external acoustic reference, not to the same pipeline on a prior commit. This
-is an external acoustic pitch anchor, not a listener or gender-perception
-claim.
+The v0.4 gold-standard suite includes 24 PTDB-TUG rows across six female and
+six male speakers, with two utterances per selected speaker and a mix of
+`sa`, `si`, and `sx` utterance families. The adapter downloads only selected
+official per-file MIC WAVs and paired REF `.f0` sidecars instead of the full
+multi-gigabyte archive. Manifest `expected_values` store REF-derived
+`pitch.mean` and `pitch.median`; REF voiced fraction, REF SHA256, REF byte
+size, source URLs, ODbL/DbCL notices, and frame-metric thresholds are retained
+as provenance.
+
+Gold-standard comparison keeps the existing summary checks and adds
+frame-level REF metrics: voiced/unvoiced agreement, gross pitch error at 20%,
+fine pitch bias/MAE/RMSE, octave error rate, missing-rate, and false-voiced
+rate. The analyzer pitch track is sampled at PTDB-TUG's REF 10 ms cadence and
+center-aligned to the REF frame count before scoring. The summary
+`pitch.mean` tolerance is intentionally wider than `pitch.median` because mean
+F0 is more sensitive to short octave-error regions and voiced-boundary
+mismatches; the frame-level gross/octave metrics carry that evidence directly.
+Thresholds are conservative and describe this benchmark suite's acoustic
+behavior; they are not listener, gender-perception, or clinical validation
+claims.
 
 The v0.3 gold-standard suite adds 10 SpAA-LAB Vowels rows:
 `gold-standard-spaa-female-{a,e,i,o,u}` and
@@ -299,8 +308,8 @@ clinical validation claims.
   `public-seed-v15` before the latest public-seed re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
-- `gold-standard-v0.3-formant-anchor` is the active registry-pinned blessed
-  baseline for selected acoustic pitch and formant expected-value rows.
+- `gold-standard-v0.4-expanded-pitch-anchor` is the active registry-pinned
+  blessed baseline for selected acoustic pitch and formant expected-value rows.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for

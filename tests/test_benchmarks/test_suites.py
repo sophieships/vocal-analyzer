@@ -76,14 +76,23 @@ def test_suite_lane_classification() -> None:
 
 def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     manifest = suites.get_suite_manifest("gold-standard")
+    entries = [entry for entry in manifest.entries if entry.dataset == "ptdb_tug"]
 
     assert manifest.name == "gold-standard"
-    assert manifest.version == "v0.3-formant-anchor"
-    assert [entry.entry_id for entry in manifest.entries[:2]] == [
+    assert manifest.version == "v0.4-expanded-pitch-anchor"
+    assert [entry.entry_id for entry in entries[:2]] == [
+        "ptdb-tug-f01-sa1",
         "ptdb-tug-f01-si455",
-        "ptdb-tug-m01-sx8",
     ]
-    assert len(manifest.entries) == 12
+    assert len(manifest.entries) == 34
+    assert len(entries) == 24
+    assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("F")}) == 6
+    assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("M")}) == 6
+    assert all(
+        sum(1 for entry in entries if entry.speaker_id == speaker_id) == 2
+        for speaker_id in {entry.speaker_id for entry in entries}
+    )
+    assert {"sa", "si", "sx"} <= {tag for entry in entries for tag in entry.tags}
     archive = manifest.archive("ptdb_tug_speech_data")
     assert archive.format == "ptdb_tug_http"
     assert archive.license_spdx == "ODbL-1.0"
@@ -91,7 +100,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     assert archive.redistribution == "attribution"
     assert manifest.metric_tolerances["pitch.median"].allowed_delta(120.0) == 15.0
 
-    for entry in manifest.entries[:2]:
+    for entry in entries:
         assert entry.archive_key == "ptdb_tug_speech_data"
         assert entry.dataset == "ptdb_tug"
         assert entry.bucket == "external_pitch_anchor"
@@ -111,6 +120,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert entry.reference_source["reference_sha256"]
         assert entry.reference_source["reference_size_bytes"]
         assert entry.reference_source["reference_voiced_fraction"]
+        assert entry.reference_source["frame_metric_thresholds"]
         boundary = str(entry.reference_source["validation_boundary"])
         assert "External acoustic pitch reference only" in boundary
         assert "not a perceptual validation claim" in boundary

@@ -141,6 +141,34 @@ def _findings_by_kind(
     return [finding for finding in findings if finding.get("kind") == kind]
 
 
+def _pitch_reference_aggregate(
+    rows: Sequence[BenchmarkResultRow],
+) -> dict[str, dict[str, float | int]]:
+    values_by_metric: dict[str, list[float]] = {}
+    for row in rows:
+        result = row.get("result")
+        if not isinstance(result, Mapping):
+            continue
+        pitch_reference = result.get("pitch_reference")
+        if not isinstance(pitch_reference, Mapping):
+            continue
+        metrics = pitch_reference.get("metrics")
+        if not isinstance(metrics, Mapping):
+            continue
+        for metric_name, value in metrics.items():
+            if isinstance(metric_name, str) and isinstance(value, (int, float)):
+                values_by_metric.setdefault(metric_name, []).append(float(value))
+    return {
+        metric_name: {
+            "n": len(values),
+            "mean": round(sum(values) / len(values), 6),
+            "max": round(max(values), 6),
+        }
+        for metric_name, values in sorted(values_by_metric.items())
+        if values
+    }
+
+
 def build_validation_report(run_dir: Path) -> dict[str, object]:
     """Build a structured validation report payload for one benchmark run."""
     metadata = cast(dict[str, Any], _read_json(run_dir / "metadata.json", {}))
@@ -193,6 +221,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         },
         "expected_value_deviations": expected_deviations,
         "baseline_drift": baseline_drift,
+        "pitch_reference_aggregate": _pitch_reference_aggregate(rows),
         "evidence_tiers": _evidence_tiers(rows),
     }
 
@@ -265,6 +294,18 @@ def render_markdown(report: Mapping[str, object]) -> str:
             lines.append(f"- `{boundary['entry_id']}`: {boundary['boundary']}")
     else:
         lines.append("- None")
+
+    pitch_reference = cast(
+        Mapping[str, Mapping[str, object]],
+        report.get("pitch_reference_aggregate", {}),
+    )
+    if pitch_reference:
+        lines.extend(["", "## Pitch REF Frame Metrics", ""])
+        for metric_name, stats in pitch_reference.items():
+            lines.append(
+                f"- `{metric_name}`: n={stats.get('n')}, "
+                f"mean={stats.get('mean')}, max={stats.get('max')}"
+            )
     lines.append("")
     return "\n".join(lines)
 

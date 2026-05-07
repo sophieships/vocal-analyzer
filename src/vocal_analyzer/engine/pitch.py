@@ -22,6 +22,16 @@ class VoicedFrameInfo:
     total_frames: int
 
 
+@dataclass(frozen=True)
+class PitchFrameTrack:
+    """Frame-level pitch extraction payload."""
+
+    frequencies_hz: np.ndarray
+    times_s: np.ndarray
+    effective_floor_hz: float
+    effective_ceiling_hz: float
+
+
 _DEFAULT_FLOOR = 75.0
 _DEFAULT_CEILING = 600.0
 
@@ -72,6 +82,37 @@ def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
     return (round(float(floor), 1), round(float(ceiling), 1))
 
 
+def extract_pitch_frame_track(
+    sound: parselmouth.Sound,
+    pitch_floor: float = _DEFAULT_FLOOR,
+    pitch_ceiling: float = _DEFAULT_CEILING,
+    adaptive: bool = True,
+    *,
+    time_step: float | None = None,
+) -> PitchFrameTrack:
+    """Extract frame-level F0 values with the same bounds policy as summaries."""
+    effective_floor = pitch_floor
+    effective_ceiling = pitch_ceiling
+
+    if adaptive and pitch_floor == _DEFAULT_FLOOR and pitch_ceiling == _DEFAULT_CEILING:
+        effective_floor, effective_ceiling = _adaptive_pitch_bounds(sound)
+
+    pitch = sound.to_pitch_ac(
+        time_step=time_step,
+        pitch_floor=effective_floor,
+        pitch_ceiling=effective_ceiling,
+        very_accurate=True,
+    )
+    return PitchFrameTrack(
+        frequencies_hz=pitch.selected_array["frequency"],
+        times_s=np.array([
+            pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)
+        ]),
+        effective_floor_hz=effective_floor,
+        effective_ceiling_hz=effective_ceiling,
+    )
+
+
 def extract_pitch(
     sound: parselmouth.Sound,
     pitch_floor: float = _DEFAULT_FLOOR,
@@ -87,20 +128,14 @@ def extract_pitch(
     approach (De Looze & Hirst 2008) narrows the search range to the speaker's
     actual pitch range before the definitive extraction.
     """
-    effective_floor = pitch_floor
-    effective_ceiling = pitch_ceiling
-
-    # Use adaptive bounds when enabled and no explicit overrides were given
-    if adaptive and pitch_floor == _DEFAULT_FLOOR and pitch_ceiling == _DEFAULT_CEILING:
-        effective_floor, effective_ceiling = _adaptive_pitch_bounds(sound)
-
-    pitch = sound.to_pitch_ac(
-        pitch_floor=effective_floor,
-        pitch_ceiling=effective_ceiling,
-        very_accurate=True,
+    track = extract_pitch_frame_track(
+        sound,
+        pitch_floor=pitch_floor,
+        pitch_ceiling=pitch_ceiling,
+        adaptive=adaptive,
     )
 
-    pitch_values = pitch.selected_array["frequency"]
+    pitch_values = track.frequencies_hz
     voiced_mask = pitch_values > 0
     voiced_values = pitch_values[voiced_mask]
 
@@ -115,8 +150,8 @@ def extract_pitch(
                 range=0.0,
                 percentage_voiced=0.0,
                 std_dev_semitones=None,
-                effective_floor_hz=effective_floor,
-                effective_ceiling_hz=effective_ceiling,
+                effective_floor_hz=track.effective_floor_hz,
+                effective_ceiling_hz=track.effective_ceiling_hz,
             ),
             VoicedFrameInfo(
                 voiced_times=np.array([]),
@@ -126,11 +161,7 @@ def extract_pitch(
         )
 
     # Collect timestamps of voiced frames for formant sampling
-    voiced_times = np.array([
-        pitch.get_time_from_frame_number(i + 1)
-        for i, is_voiced in enumerate(voiced_mask)
-        if is_voiced
-    ])
+    voiced_times = track.times_s[voiced_mask]
 
     percentage_voiced = len(voiced_values) / len(pitch_values)
     std_dev_semitones = _std_dev_semitones(voiced_values)
@@ -160,8 +191,8 @@ def extract_pitch(
         range=round(float(np.max(voiced_values) - np.min(voiced_values)), 1),
         percentage_voiced=round(percentage_voiced, 3),
         std_dev_semitones=round(std_dev_semitones, 2),
-        effective_floor_hz=effective_floor,
-        effective_ceiling_hz=effective_ceiling,
+        effective_floor_hz=track.effective_floor_hz,
+        effective_ceiling_hz=track.effective_ceiling_hz,
         p5_hz=round(p5, 1),
         p25_hz=round(p25, 1),
         p75_hz=round(p75, 1),
