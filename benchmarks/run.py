@@ -15,6 +15,7 @@ from typing import TypeVar, cast
 from benchmarks._staging import cleanup_staging_dir, prepare_staging_dir, staging_run_dir
 from benchmarks.controls import (
     DERIVED_CONTROLS,
+    control_metadata,
     control_path,
     controls_for_subset,
     generate_selected_controls,
@@ -273,7 +274,7 @@ def _run_controls(subset: str) -> tuple[list[BenchmarkResultRow], list[Benchmark
         bucket_for=lambda _control: "edge_controls",
         speaker_id_for=lambda control: control.base_entry_id,
         source_kind="derived",
-        metadata_for=lambda control: cast(BenchmarkEntryMetadata, asdict(control)),
+        metadata_for=lambda control: cast(BenchmarkEntryMetadata, control_metadata(control)),
     )
 
 

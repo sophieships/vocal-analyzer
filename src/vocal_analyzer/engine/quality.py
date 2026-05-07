@@ -1,4 +1,4 @@
-"""Recording-quality estimators (SNR, future clipping/saturation checks).
+"""Recording-quality estimators (SNR, clipping/saturation checks).
 
 These metrics inform user-facing warnings only — they never gate any
 analysis. Per the 2026 scientific audit (§8) and Bridge2AI Voice
@@ -18,6 +18,7 @@ from vocal_analyzer.engine.voicing import is_near_voiced_time
 # start to lose discriminative power. Pitch and formants stay reliable
 # below this floor; the warning surfaces only the metrics that don't.
 SNR_WARNING_THRESHOLD_DB = 30.0
+CLIPPING_WARNING_FRACTION = 0.001
 
 # 25 ms frames at 50% hop are the same scale as Praat's intensity
 # analysis — short enough to track per-syllable energy variation, long
@@ -36,6 +37,32 @@ _MIN_FRAMES_PER_POOL = 10
 # arbitrarily large ratios when the unvoiced pool is near digital
 # silence; capping at 80 dB keeps the user-facing number sensible.
 _MAX_SNR_DB = 80.0
+
+
+def estimate_clipping_fraction(sound: parselmouth.Sound) -> float:
+    """Return the fraction of mono samples pinned at the waveform peak.
+
+    The estimate is intentionally simple and deterministic: it looks for a
+    pile-up of adjacent samples at the recording's absolute peak. That catches
+    flat-topped clips without flagging a clean full-scale sine wave just
+    because each cycle has an isolated crest. It is a recording-quality warning
+    cue, not a repair step or a complete clipping detector.
+    """
+    samples = np.asarray(sound.values[0])
+    if samples.size == 0:
+        return 0.0
+    peak = float(np.max(np.abs(samples)))
+    if peak <= 0.0:
+        return 0.0
+    peak_mask = np.isclose(np.abs(samples), peak, atol=1e-8)
+    if not np.any(peak_mask):
+        return 0.0
+    signs = np.sign(samples)
+    adjacent_peak = peak_mask[:-1] & peak_mask[1:] & (signs[:-1] == signs[1:])
+    plateau_mask = np.zeros_like(peak_mask, dtype=bool)
+    plateau_mask[:-1] |= adjacent_peak
+    plateau_mask[1:] |= adjacent_peak
+    return round(float(np.mean(plateau_mask)), 6)
 
 
 def estimate_snr_db(

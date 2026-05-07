@@ -332,8 +332,8 @@ clinical validation claims.
 
 ## Current Scope
 
-- `public-seed-v16` is the active whole-recording continuity baseline (was
-  `public-seed-v15` before the latest public-seed re-blessing).
+- `public-seed-v17` is the active whole-recording continuity baseline (was
+  `public-seed-v16` before the warning-invariant re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
 - `gold-standard-v0.5-synthetic-formant-vq-anchor` is the active
@@ -346,9 +346,9 @@ clinical validation claims.
   `_normalized_result_payload` — both carry fields (mean stability, reasons)
   that shift with segment selection and would otherwise turn every run into
   a regression signal.
-- The low-SNR warning now ranks measurement robustness explicitly: pitch most
-  robust, whole-recording resonance cautionary, voice-quality and HNR most
-  biased. Baselines were re-blessed alongside this change.
+- Recording-stressor controls now carry expected warning reason contracts,
+  including low-SNR, clipping, low-sample-rate, and high-F0 formant-risk
+  invariants. Baselines were re-blessed alongside this change.
 - Relation checks that reason about emotional expressiveness use semitone
   variability when available, with legacy Hz-SD fallback for older rows.
 - Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the

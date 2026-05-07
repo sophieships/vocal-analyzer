@@ -49,6 +49,7 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                 "analysis_path": "/tmp/a.wav",
                 "analysis_modes": ["whole_recording"],
                 "metadata": {
+                    "expected_warnings": ["low_snr"],
                     "expected_values": {
                         "formants": {
                             "f1_median": 1049.1,
@@ -89,6 +90,9 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                         },
                     },
                     "harmonicity": {"mean_hnr_db": 12.0},
+                    "metric_evidence": {
+                        "voice_quality": {"confidence": "low", "reasons": ["low_snr"]}
+                    },
                     "speaker_similarity": {"score": 0.81},
                     "timestamp": "2026-05-07T10:00:00+00:00",
                 },
@@ -211,6 +215,11 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
         == 0.0
     )
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
+    assert report["warning_expectation_summary"]["checked_rows"] == 1
+    assert report["warning_expectation_summary"]["passing_rows"] == 1
+    assert report["warning_expectation_summary"]["expected_reason_counts"] == {
+        "low_snr": 1
+    }
 
 
 def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None:
@@ -252,6 +261,7 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "formants.f1_median" in rendered
     assert "## Pitch REF Frame Metrics" in rendered
     assert "## Voice-Quality Acoustic Metrics" in rendered
+    assert "## Warning Expectations" in rendered
     assert "voice_quality.cpps_db" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered

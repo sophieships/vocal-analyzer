@@ -255,6 +255,67 @@ def _voice_quality_aggregate(
     }
 
 
+def _metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
+    result = row.get("result")
+    if not isinstance(result, Mapping):
+        return set()
+    evidence = result.get("metric_evidence")
+    if not isinstance(evidence, Mapping):
+        return set()
+    reasons: set[str] = set()
+    for payload in evidence.values():
+        if not isinstance(payload, Mapping):
+            continue
+        raw_reasons = payload.get("reasons")
+        if isinstance(raw_reasons, list):
+            reasons.update(reason for reason in raw_reasons if isinstance(reason, str))
+    return reasons
+
+
+def _warning_expectation_summary(
+    rows: Sequence[BenchmarkResultRow],
+) -> dict[str, object]:
+    checked_rows = []
+    reason_counts: dict[str, int] = {}
+    missing_total = 0
+    unexpected_total = 0
+    for row in rows:
+        metadata = row.get("metadata", {})
+        expected_raw = metadata.get("expected_warnings") if isinstance(metadata, Mapping) else None
+        if not isinstance(expected_raw, (list, tuple, set, frozenset)) or not expected_raw:
+            continue
+        expected = {reason for reason in expected_raw if isinstance(reason, str)}
+        emitted = _metric_evidence_reasons(row)
+        missing = sorted(expected - emitted)
+        unexpected = sorted(emitted - expected)
+        for reason in expected:
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+        missing_total += len(missing)
+        unexpected_total += len(unexpected)
+        checked_rows.append(
+            {
+                "entry_id": row["entry_id"],
+                "expected_count": len(expected),
+                "emitted_count": len(emitted),
+                "missing": missing,
+                "unexpected": unexpected,
+            }
+        )
+
+    if not checked_rows:
+        return {}
+    return {
+        "checked_rows": len(checked_rows),
+        "passing_rows": sum(
+            1 for row in checked_rows if not row["missing"] and not row["unexpected"]
+        ),
+        "missing_reason_count": missing_total,
+        "unexpected_reason_count": unexpected_total,
+        "expected_reason_counts": dict(sorted(reason_counts.items())),
+        "rows": checked_rows,
+    }
+
+
 def build_validation_report(run_dir: Path) -> dict[str, object]:
     """Build a structured validation report payload for one benchmark run."""
     metadata = cast(dict[str, Any], _read_json(run_dir / "metadata.json", {}))
@@ -309,6 +370,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "baseline_drift": baseline_drift,
         "pitch_reference_aggregate": _pitch_reference_aggregate(rows),
         "voice_quality_aggregate": _voice_quality_aggregate(rows),
+        "warning_expectation_summary": _warning_expectation_summary(rows),
         "evidence_tiers": _evidence_tiers(rows),
     }
 
@@ -412,6 +474,20 @@ def render_markdown(report: Mapping[str, object]) -> str:
         if warnings:
             rendered = ", ".join(f"{key}={value}" for key, value in warnings.items())
             lines.append(f"- Warnings: {rendered}")
+    warning_summary = cast(Mapping[str, object], report.get("warning_expectation_summary", {}))
+    if warning_summary:
+        lines.extend(["", "## Warning Expectations", ""])
+        lines.append(f"- Checked rows: {warning_summary.get('checked_rows')}")
+        lines.append(f"- Passing rows: {warning_summary.get('passing_rows')}")
+        lines.append(f"- Missing reasons: {warning_summary.get('missing_reason_count')}")
+        lines.append(f"- Unexpected reasons: {warning_summary.get('unexpected_reason_count')}")
+        reason_counts = cast(
+            Mapping[str, object],
+            warning_summary.get("expected_reason_counts", {}),
+        )
+        if reason_counts:
+            rendered = ", ".join(f"{key}={value}" for key, value in reason_counts.items())
+            lines.append(f"- Expected reasons: {rendered}")
     lines.append("")
     return "\n".join(lines)
 

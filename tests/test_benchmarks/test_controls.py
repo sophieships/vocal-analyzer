@@ -91,6 +91,7 @@ def test_controls_for_subset_smoke_returns_only_ci_control() -> None:
         "control-clipped-ravdess-actor01-neutral",
         "control-short-cmu-slt-a0030",
         "control-boundary-cmu-bdl-a0001-165hz",
+        "control-high-f0-cmu-bdl-a0001-220hz",
     ]
 
 
@@ -121,6 +122,59 @@ def test_smoke_subset_covers_each_sweep_family() -> None:
         "short-clip",
         "pitch-boundary",
     } <= covered_families
+
+
+def test_control_metadata_adds_expected_warning_contract() -> None:
+    control = next(
+        control
+        for control in controls.DERIVED_CONTROLS
+        if control.control_id == "control-noise-cmu-rms-a0010"
+    )
+
+    metadata = controls.control_metadata(control)
+
+    assert metadata["expected_warnings"] == frozenset(
+        {
+            "heuristic_detector",
+            "low_snr",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    )
+
+
+def test_control_generator_regenerates_when_sidecar_is_missing(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    calls: list[tuple[Path, Path]] = []
+    control = controls.DerivedControl(
+        control_id="control-mp3-cmu-slt-a0001",
+        base_entry_id="base",
+        output_name="out.wav",
+        format="wav",
+        description="test control",
+    )
+    (tmp_path / "out.wav").write_bytes(b"stale")
+
+    monkeypatch.setattr(controls, "DERIVED_CONTROLS", (control,))
+    monkeypatch.setattr(controls, "ensure_layout", lambda: None)
+    monkeypatch.setattr(
+        controls,
+        "_load_base_audio",
+        lambda base_entry_ids: {"base": tmp_path / "input.wav"},
+    )
+    monkeypatch.setattr(
+        controls,
+        "CONTROL_BUILDERS",
+        {"control-mp3-cmu-slt-a0001": lambda src, dest: calls.append((src, dest))},
+    )
+    monkeypatch.setattr(controls, "controls_dir", lambda: tmp_path)
+
+    controls.generate_controls()
+
+    assert calls == [(tmp_path / "input.wav", tmp_path / "out.wav")]
+    assert controls._control_sidecar_path(control).exists()
 
 
 def test_controls_main_exits_cleanly_for_missing_ffmpeg(monkeypatch) -> None:

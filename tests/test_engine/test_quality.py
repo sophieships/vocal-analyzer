@@ -6,13 +6,31 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.quality import (
+    CLIPPING_WARNING_FRACTION,
     SNR_WARNING_THRESHOLD_DB,
+    estimate_clipping_fraction,
     estimate_snr_db,
 )
 
 
 def _make_sound(samples: np.ndarray, sr: int = 16_000) -> parselmouth.Sound:
     return parselmouth.Sound(samples.astype(np.float64), sampling_frequency=sr)
+
+
+def test_estimate_clipping_fraction_counts_flat_topped_samples() -> None:
+    samples = np.array([0.0, 1.0, 1.0, 1.0, 0.5, -1.0, -1.0, -1.0])
+
+    fraction = estimate_clipping_fraction(_make_sound(samples))
+
+    assert fraction > CLIPPING_WARNING_FRACTION
+
+
+def test_estimate_clipping_fraction_ignores_isolated_full_scale_crests() -> None:
+    samples = np.array([0.0, 1.0, 0.0, -1.0, 0.0, 0.75, 0.0, -0.75])
+
+    fraction = estimate_clipping_fraction(_make_sound(samples))
+
+    assert fraction == 0.0
 
 
 def _voiced_times_for_range(start_s: float, end_s: float, step_s: float = 0.01) -> np.ndarray:
