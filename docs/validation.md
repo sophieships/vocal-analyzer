@@ -34,6 +34,9 @@ over time; they are not a validated perceptual prediction model.
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
+- Recording-stressor controls carry expected warning reason contracts, so
+  validation reports flag missing or unexpected low-SNR, clipping,
+  low-sample-rate, and high-F0 risk cues.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
   variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw

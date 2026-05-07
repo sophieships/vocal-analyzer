@@ -33,7 +33,12 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
 )
 from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.engine.pitch import extract_pitch
-from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB, estimate_snr_db
+from vocal_analyzer.engine.quality import (
+    CLIPPING_WARNING_FRACTION,
+    SNR_WARNING_THRESHOLD_DB,
+    estimate_clipping_fraction,
+    estimate_snr_db,
+)
 from vocal_analyzer.engine.sibilants import (
     WordGatedReason,
     extract_sibilant_moments,
@@ -144,6 +149,7 @@ def _build_measurement_warnings(
     has_voice_quality: bool,
     sample_rate_hz: int,
     estimated_snr_db: float | None = None,
+    clipping_fraction: float = 0.0,
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
     warnings: list[str] = []
@@ -193,6 +199,12 @@ def _build_measurement_warnings(
             "interpret them with added caution under noisy conditions. "
             "Voice-quality and HNR values are the most likely to be biased."
         )
+    if clipping_fraction >= CLIPPING_WARNING_FRACTION:
+        warnings.append(
+            f"Recording appears clipped ({clipping_fraction:.1%} of samples near full scale). "
+            "Pitch may remain usable, but resonance, HNR, and voice-quality cues should be "
+            "treated cautiously."
+        )
     return warnings
 
 
@@ -211,6 +223,7 @@ def _build_metric_evidence(
     f1_median_hz: float | None,
     sample_rate_hz: int,
     estimated_snr_db: float | None,
+    clipping_fraction: float = 0.0,
     has_voice_quality: bool,
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
@@ -282,6 +295,7 @@ def _build_metric_evidence(
     low_snr = (
         estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
     )
+    clipped = clipping_fraction >= CLIPPING_WARNING_FRACTION
 
     pitch_evidence = MetricEvidence(confidence="high")
 
@@ -307,6 +321,9 @@ def _build_metric_evidence(
         if low_snr:
             resonance_confidence = _downgrade(resonance_confidence)
             resonance_reasons.append("low_snr")
+        if clipped:
+            resonance_confidence = _downgrade(resonance_confidence)
+            resonance_reasons.append("clipping_detected")
 
     voice_quality_reasons: list[str] = []
     if low_sample_rate:
@@ -323,6 +340,9 @@ def _build_metric_evidence(
         if low_snr:
             voice_quality_confidence = "low"
             voice_quality_reasons.append("low_snr")
+        if clipped:
+            voice_quality_confidence = "low"
+            voice_quality_reasons.append("clipping_detected")
         if voice_quality_correction_failed:
             voice_quality_confidence = "low"
             voice_quality_reasons.append("correction_failed")
@@ -397,6 +417,9 @@ def _build_metric_evidence(
         if low_snr:
             sibilant_confidence = "low"
             sibilant_reasons.append("low_snr")
+        if clipped:
+            sibilant_confidence = "low"
+            sibilant_reasons.append("clipping_detected")
         if sibilant_segment_count is not None and sibilant_segment_count < 3:
             sibilant_confidence = "low"
             sibilant_reasons.append("sibilant_low_coverage")
@@ -573,6 +596,7 @@ def analyze_sound(
     config = config or AnalysisConfig()
 
     audio_info = validate_audio(sound, Path(file_path))
+    clipping_fraction = estimate_clipping_fraction(sound)
     if config.preprocess:
         sound = preprocess_audio(sound)
     pitch_result, voiced_info = extract_pitch(
@@ -664,6 +688,7 @@ def analyze_sound(
         has_voice_quality=voice_quality is not None,
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
+        clipping_fraction=clipping_fraction,
     )
     f0_tilt_coherence = compute_f0_tilt_coherence(
         pitch_result, voice_quality, get_profile(config.goal_profile)
@@ -673,6 +698,7 @@ def analyze_sound(
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
+        clipping_fraction=clipping_fraction,
         has_voice_quality=voice_quality is not None,
         has_formant_dispersion=(
             formant_result.formant_dispersion_hz is not None

@@ -43,6 +43,7 @@ PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "control-clipped-ravdess-actor01-neutral",
     "control-short-cmu-slt-a0030",
     "control-boundary-cmu-bdl-a0001-165hz",
+    "control-high-f0-cmu-bdl-a0001-220hz",
 )
 
 

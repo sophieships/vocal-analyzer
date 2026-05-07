@@ -27,6 +27,7 @@ from benchmarks.paths import CORPUS_DIR, ensure_layout
 from benchmarks.suites import PUBLIC_SMOKE_ENTRY_IDS
 
 RNG_SEED = 20260330
+CONTROL_GENERATOR_VERSION = "v17-recording-warning-invariants"
 
 
 @dataclass(frozen=True)
@@ -224,6 +225,13 @@ CONTROL_SWEEPS: tuple[ControlSweep, ...] = (
                 format="wav",
                 description="Pitch-shifted downward toward the androgynous range.",
             ),
+            DerivedControl(
+                control_id="control-high-f0-cmu-bdl-a0001-220hz",
+                base_entry_id="cmu-bdl-a0001",
+                output_name="control-high-f0-cmu-bdl-a0001-220hz.wav",
+                format="wav",
+                description="High-F0 pitch-shifted clip that should trigger Burg caution.",
+            ),
         ),
     ),
     ControlSweep(
@@ -253,6 +261,7 @@ _SMOKE_CONTROL_IDS = frozenset(
         "control-clipped-ravdess-actor01-neutral",
         "control-short-cmu-slt-a0030",
         "control-boundary-cmu-bdl-a0001-165hz",
+        "control-high-f0-cmu-bdl-a0001-220hz",
     }
 )
 
@@ -288,6 +297,118 @@ if _DUPLICATE_CONTROL_IDS:
     duplicates = ", ".join(sorted(_DUPLICATE_CONTROL_IDS))
     raise ValueError(f"Duplicate derived control ids: {duplicates}")
 
+CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
+    "control-mp3-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-mp3-32k-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-mp3-64k-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-mp3-128k-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-low-sr-cmu-clb-a0010": frozenset(
+        {"insufficient_data", "sample_rate_below_16khz", "speaker_similarity_disabled"}
+    ),
+    "control-16khz-cmu-clb-a0010": frozenset(
+        {
+            "heuristic_detector",
+            "high_f0_suppression",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-22khz-cmu-clb-a0010": frozenset(
+        {
+            "heuristic_detector",
+            "high_f0_suppression",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-noise-cmu-rms-a0010": frozenset(
+        {
+            "heuristic_detector",
+            "low_snr",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-noise-medium-cmu-rms-a0010": frozenset(
+        {
+            "heuristic_detector",
+            "low_snr",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-noise-heavy-cmu-rms-a0010": frozenset(
+        {"low_snr", "no_sibilant_detected", "speaker_similarity_disabled"}
+    ),
+    "control-clipped-ravdess-actor01-neutral": frozenset(
+        {
+            "clipping_detected",
+            "heuristic_detector",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-clipped-hard-ravdess-actor01-neutral": frozenset(
+        {
+            "clipping_detected",
+            "heuristic_detector",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-clipped-soft-ravdess-actor01-neutral": frozenset(
+        {
+            "clipping_detected",
+            "heuristic_detector",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-short-cmu-slt-a0030": frozenset(
+        {
+            "heuristic_detector",
+            "high_f0_suppression",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-short-100s-cmu-slt-a0030": frozenset(
+        {
+            "heuristic_detector",
+            "high_f0_suppression",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-boundary-cmu-bdl-a0001-165hz": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-boundary-cmu-slt-a0001-170hz": frozenset(
+        {"heuristic_detector", "speaker_similarity_disabled"}
+    ),
+    "control-high-f0-cmu-bdl-a0001-220hz": frozenset(
+        {
+            "heuristic_detector",
+            "high_f0_burg_instability",
+            "high_f0_suppression",
+            "sibilant_low_coverage",
+            "speaker_similarity_disabled",
+        }
+    ),
+    "control-stereo-cmu-bdl-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+}
+
+
 def controls_dir() -> Path:
     """Return the directory that stores derived-control source files."""
     return CORPUS_DIR / PUBLIC_SEED_MANIFEST.name / "derived"
@@ -296,6 +417,47 @@ def controls_dir() -> Path:
 def control_path(control: DerivedControl) -> Path:
     """Return the path for one derived control artifact."""
     return controls_dir() / control.output_name
+
+
+def control_metadata(control: DerivedControl) -> dict[str, object]:
+    """Return benchmark metadata for one derived control."""
+    payload: dict[str, object] = asdict(control)
+    expected_warnings = CONTROL_EXPECTED_WARNINGS.get(control.control_id)
+    if expected_warnings:
+        payload["expected_warnings"] = expected_warnings
+    return payload
+
+
+def _control_sidecar_path(control: DerivedControl) -> Path:
+    return control_path(control).with_suffix(f"{control_path(control).suffix}.control.json")
+
+
+def _control_is_current(control: DerivedControl) -> bool:
+    output_path = control_path(control)
+    sidecar_path = _control_sidecar_path(control)
+    if not output_path.exists() or not sidecar_path.exists():
+        return False
+    try:
+        payload = json.loads(sidecar_path.read_text())
+    except json.JSONDecodeError:
+        return False
+    return payload.get("generator_version") == CONTROL_GENERATOR_VERSION
+
+
+def _write_control_sidecar(control: DerivedControl) -> None:
+    sidecar_path = _control_sidecar_path(control)
+    sidecar_path.write_text(
+        json.dumps(
+            {
+                "control_id": control.control_id,
+                "base_entry_id": control.base_entry_id,
+                "generator_version": CONTROL_GENERATOR_VERSION,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
+    )
 
 
 def _load_base_audio(base_entry_ids: set[str] | None = None) -> dict[str, Path]:
@@ -432,7 +594,11 @@ def _clipped_variant_with_threshold(
     threshold: float,
 ) -> None:
     sound = parselmouth.Sound(str(input_path))
-    clipped = np.clip(sound.values * 1.35, -threshold, threshold)
+    samples = sound.values.copy()
+    peak = float(np.max(np.abs(samples)))
+    if peak > 0:
+        samples = samples / peak
+    clipped = np.clip(samples * 1.35, -threshold, threshold)
     _save_wav(clipped, int(sound.sampling_frequency), output_path)
 
 
@@ -498,6 +664,7 @@ CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
     # the controls stay useful as classification drift detectors.
     "control-boundary-cmu-bdl-a0001-165hz": partial(_pitch_shift, ratio=1.375),
     "control-boundary-cmu-slt-a0001-170hz": partial(_pitch_shift, ratio=0.81),
+    "control-high-f0-cmu-bdl-a0001-220hz": partial(_pitch_shift, ratio=1.83),
 }
 
 
@@ -521,7 +688,7 @@ def generate_selected_controls(
 
     for control in controls:
         output_path = control_path(control)
-        if output_path.exists() and not force:
+        if _control_is_current(control) and not force:
             rows.append(cast(ControlReportRow, asdict(control) | {"path": str(output_path)}))
             continue
 
@@ -530,6 +697,7 @@ def generate_selected_controls(
         if builder is None:
             raise ValueError(f"Unknown control: {control.control_id}")
         builder(input_path, output_path)
+        _write_control_sidecar(control)
 
         rows.append(cast(ControlReportRow, asdict(control) | {"path": str(output_path)}))
 

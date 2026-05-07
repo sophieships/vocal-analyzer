@@ -199,6 +199,7 @@ def _evidence(
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
     voice_quality_ltas_unavailable: bool = False,
+    clipping_fraction: float = 0.0,
     sibilant_method: str = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
@@ -216,6 +217,7 @@ def _evidence(
         f1_median_hz=f1_median_hz,
         sample_rate_hz=sample_rate_hz,
         estimated_snr_db=estimated_snr_db,
+        clipping_fraction=clipping_fraction,
         has_voice_quality=has_voice_quality,
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
@@ -237,6 +239,42 @@ def test_build_metric_evidence_clean_recording_is_high_confidence() -> None:
     assert evidence["resonance"].reasons == ()
     assert evidence["voice_quality"].confidence == "high"
     assert evidence["voice_quality"].reasons == ()
+
+
+def test_build_measurement_warnings_flags_clipping() -> None:
+    at_threshold = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=True,
+        sample_rate_hz=44_100,
+        clipping_fraction=analyzer_module.CLIPPING_WARNING_FRACTION,
+    )
+    below_threshold = analyzer_module._build_measurement_warnings(
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=True,
+        sample_rate_hz=44_100,
+        clipping_fraction=analyzer_module.CLIPPING_WARNING_FRACTION - 0.000001,
+    )
+
+    assert any("appears clipped" in warning for warning in at_threshold)
+    assert not any("appears clipped" in warning for warning in below_threshold)
+
+
+def test_build_metric_evidence_clipping_downgrades_affected_metrics() -> None:
+    evidence = _evidence(
+        clipping_fraction=analyzer_module.CLIPPING_WARNING_FRACTION,
+        has_sibilants=True,
+        sibilant_segment_count=4,
+    )
+
+    assert evidence["pitch"].confidence == "high"
+    assert evidence["resonance"].confidence == "moderate"
+    assert evidence["voice_quality"].confidence == "low"
+    assert evidence["sibilants"].confidence == "low"
+    assert evidence["resonance"].reasons == ("clipping_detected",)
+    assert evidence["voice_quality"].reasons == ("clipping_detected",)
+    assert "clipping_detected" in evidence["sibilants"].reasons
 
 
 def test_build_metric_evidence_low_sample_rate_marks_resonance_unavailable() -> None:
@@ -1415,6 +1453,27 @@ def test_analyze_sound_preprocesses_by_default(sine_200hz: parselmouth.Sound) ->
     assert result.audio_info.sample_rate == 44_100
     # The result should still produce valid pitch data
     assert result.pitch.median > 0
+
+
+def test_analyze_sound_estimates_clipping_before_preprocess(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch,
+) -> None:
+    seen_sample_rates: list[int] = []
+
+    def fake_clipping_fraction(sound: parselmouth.Sound) -> float:
+        seen_sample_rates.append(int(sound.sampling_frequency))
+        return 0.0
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "estimate_clipping_fraction",
+        fake_clipping_fraction,
+    )
+
+    analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert seen_sample_rates == [44_100]
 
 
 def test_analyze_sound_skips_preprocessing_when_disabled(

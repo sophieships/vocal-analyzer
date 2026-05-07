@@ -116,6 +116,7 @@ class DerivedControlMetadata(TypedDict):
     output_name: str
     format: ControlFormat
     description: str
+    expected_warnings: NotRequired[frozenset[str]]
 
 
 BenchmarkEntryMetadata: TypeAlias = CorpusEntryMetadata | DerivedControlMetadata
