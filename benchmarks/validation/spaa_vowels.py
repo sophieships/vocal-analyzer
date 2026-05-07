@@ -15,7 +15,7 @@ REPRODUCTION_COMMAND = (
     "git switch main && git checkout c9c6c068479b93775401e1453e34393ff3598272 "
     "&& "
     "uv run python -m benchmarks.run --suite sustained-vowel --json "
-    "&& uv run python -m benchmarks.compare bless-run <run_dir> sustained-vowel-v14 "
+    "&& uv run python -m benchmarks.compare bless <run_dir> sustained-vowel-v14 "
     "--suite sustained-vowel"
 )
 REPRODUCTION_NOTE = (

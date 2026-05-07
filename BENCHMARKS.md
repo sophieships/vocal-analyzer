@@ -41,8 +41,8 @@ Local-only private baselines:
 - `public-seed`: whole-recording continuity suite plus derived edge controls
 - `public-open`: CMU ARCTIC + Thorsten rows whose archive metadata permits commercial use and redistribution
 - `sustained-vowel`: 10 sustained-vowel anchors for formant-focused checks
-- `gold-standard`: external-reference rows with manifest-level expected
-  values; v0.2 starts with PTDB-TUG pitch anchors against paired REF F0 tracks
+- `gold-standard`: acoustic reference rows with manifest-level expected
+  values; v0.3 includes PTDB-TUG pitch and SpAA-LAB formant anchors
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
 ## Commands

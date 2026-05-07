@@ -145,8 +145,10 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
         assert entry.reference_source["source_git_sha"]
         assert entry.reference_source["source_git_dirty"] is True
         assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
-        assert "benchmarks.run --suite sustained-vowel" in str(
-            entry.reference_source["reproduction_command"]
+        reproduction_command = str(entry.reference_source["reproduction_command"])
+        assert "benchmarks.run --suite sustained-vowel" in reproduction_command
+        assert "benchmarks.compare bless <run_dir> sustained-vowel-v14" in (
+            reproduction_command
         )
         boundary = str(entry.reference_source["validation_boundary"])
         assert "Licensed acoustic formant reproducibility anchor only" in boundary
