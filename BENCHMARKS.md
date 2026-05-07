@@ -180,10 +180,11 @@ directory.
 - Public baselines are committed under `benchmarks/baselines/public/`.
 - `benchmarks/baselines/registry.json` is the authoritative pointer to the
   current blessed baseline for each suite.
-- Gold-standard baselines may be blessed once a reviewable run exists, but the
-  v0.2 PTDB-TUG pitch anchor is useful before blessing because
-  `metadata.expected_values` are checked during baseline comparison. Keep the
-  PTDB-TUG REF F0 comparison framed as acoustic pitch validation only.
+- Gold-standard baselines may be blessed once a reviewable run exists. Before
+  blessing, the v0.2 PTDB-TUG pitch anchor is exercised through manifest,
+  adapter, and comparison tests; after blessing, baseline comparison checks
+  `metadata.expected_values` and emits `gold_standard_deviation` findings. Keep
+  the PTDB-TUG REF F0 comparison framed as acoustic pitch validation only.
 - Private-local baselines stay under `benchmarks/private_local/baselines/`.
 - Raw downloads, normalized audio, derived controls, and local history are not
   committed.
