@@ -493,6 +493,53 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     )
 
 
+def test_gold_standard_formant_expected_value_drift_emits_deviation(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    baseline.mkdir(parents=True)
+    anchor = next(
+        entry
+        for entry in GOLD_STANDARD_MANIFEST.entries
+        if entry.bucket == "external_formant_anchor"
+    )
+    expected_formants = anchor.expected_values["formants"]
+
+    baseline_row = _row(
+        anchor.entry_id,
+        f1=expected_formants["f1_median"],
+        f2=expected_formants["f2_median"],
+        f3=expected_formants["f3_median"],
+    )
+    current_row = _row(
+        anchor.entry_id,
+        f1=expected_formants["f1_median"] + 250.0,
+        f2=expected_formants["f2_median"],
+        f3=expected_formants["f3_median"],
+    )
+    current_row["metadata"]["expected_values"] = anchor.expected_values
+    current_row["metadata"]["reference_source"] = anchor.reference_source
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "gold-standard-v0",
+        suite_name="gold-standard",
+    )
+
+    assert any(
+        finding["kind"] == "gold_standard_deviation"
+        and finding["entry_id"] == anchor.entry_id
+        and finding["metric"] == "formants.f1_median"
+        for finding in result["failures"]
+    )
+
+
 def test_compare_to_baseline_emits_comparator_delta_warning(
     tmp_path: Path,
     monkeypatch,

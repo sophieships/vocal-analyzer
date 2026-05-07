@@ -12,8 +12,13 @@ over time; they are not a validated perceptual prediction model.
   selected microphone recordings are compared with paired
   laryngograph-derived REF F0 tracks. This checks pitch extraction against an
   external acoustic reference; it is not perceptual validation.
-- Formant validation remains planned for v1.0 gold-standard lanes and is still
-  gated on corpus sourcing and license verification.
+- Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
+  Vowels: licensed sustained-vowel recordings carry review-pinned
+  whole-recording F1/F2/F3 medians for drift review. These are reproducibility
+  anchors derived from a reviewed acoustic benchmark run, not independent
+  published formant measurements. This is additive to the sustained-vowel
+  continuity baseline and is not perception, gender-classification, or clinical
+  validation.
 - The sustained-vowel suite is an acoustic continuity anchor for formant
   behavior, not a listener-outcome claim.
 

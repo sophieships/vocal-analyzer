@@ -74,11 +74,12 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     manifest = suites.get_suite_manifest("gold-standard")
 
     assert manifest.name == "gold-standard"
-    assert manifest.version == "v0.2-pitch-anchor"
-    assert [entry.entry_id for entry in manifest.entries] == [
+    assert manifest.version == "v0.3-formant-anchor"
+    assert [entry.entry_id for entry in manifest.entries[:2]] == [
         "ptdb-tug-f01-si455",
         "ptdb-tug-m01-sx8",
     ]
+    assert len(manifest.entries) == 12
     archive = manifest.archive("ptdb_tug_speech_data")
     assert archive.format == "ptdb_tug_http"
     assert archive.license_spdx == "ODbL-1.0"
@@ -86,7 +87,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     assert archive.redistribution == "attribution"
     assert manifest.metric_tolerances["pitch.median"].allowed_delta(120.0) == 15.0
 
-    for entry in manifest.entries:
+    for entry in manifest.entries[:2]:
         assert entry.archive_key == "ptdb_tug_speech_data"
         assert entry.dataset == "ptdb_tug"
         assert entry.bucket == "external_pitch_anchor"
@@ -110,6 +111,50 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert "External acoustic pitch reference only" in boundary
         assert "not a perceptual validation claim" in boundary
     assert suites.latest_blessed_baseline("gold-standard") is None
+
+
+def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
+    manifest = suites.get_suite_manifest("gold-standard")
+    archive = manifest.archive("spaa_vowels")
+    entries = [entry for entry in manifest.entries if entry.dataset == "spaa_vowels"]
+
+    assert archive.format == "zip"
+    assert archive.license_spdx == "CC-BY-4.0"
+    assert archive.commercial_use is True
+    assert archive.redistribution == "attribution"
+    assert len(entries) == 10
+    assert {entry.bucket for entry in entries} == {"external_formant_anchor"}
+    assert {entry.relation_role for entry in entries} == {"a", "e", "i", "o", "u"}
+
+    for entry in entries:
+        assert entry.entry_id.startswith("gold-standard-spaa-")
+        assert entry.license_note == "CC-BY 4.0 via Zenodo"
+        assert {"gold_standard", "formant_anchor", "spaa_vowels"} <= set(entry.tags)
+        assert entry.expected_values is not None
+        assert set(entry.expected_values) == {"formants"}
+        assert set(entry.expected_values["formants"]) == {
+            "f1_median",
+            "f2_median",
+            "f3_median",
+        }
+        assert entry.reference_source is not None
+        assert entry.reference_source["kind"] == "review_pinned_sustained_vowel_formants"
+        assert entry.reference_source["license_spdx"] == "CC-BY-4.0"
+        assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
+        assert entry.reference_source["source_baseline"] == "sustained-vowel-v14"
+        assert entry.reference_source["source_git_sha"]
+        assert entry.reference_source["source_git_dirty"] is True
+        assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
+        reproduction_command = str(entry.reference_source["reproduction_command"])
+        assert "benchmarks.run --suite sustained-vowel" in reproduction_command
+        assert "benchmarks.compare bless <run_dir> sustained-vowel-v14" in (
+            reproduction_command
+        )
+        boundary = str(entry.reference_source["validation_boundary"])
+        assert "Licensed acoustic formant reproducibility anchor only" in boundary
+        assert "not perceptual" in boundary
+        assert "gender-classification" in boundary
+        assert "clinical validation" in boundary
 
 
 def test_public_open_contains_only_permissive_archives() -> None:
