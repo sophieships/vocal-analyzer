@@ -185,7 +185,7 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
 def test_build_validation_report_schema(tmp_path: Path) -> None:
     report = validation_report.build_validation_report(_run_dir(tmp_path))
 
-    assert report["schema_version"] == "validation-report-v1"
+    assert report["schema_version"] == "validation-report-v2"
     assert report["suite"] == "gold-standard"
     assert report["license_lane"] == "gold-standard"
     assert report["comparison_status"] == "compared"
@@ -202,7 +202,24 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     )
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
+    assert "validation_scope" in report
+    assert "No perceptual-correlation" in report["non_claims"][0]
     assert report["corpus_provenance"]
+    aggregate = report["expected_value_aggregate"]
+    assert aggregate["row_count"] == 1
+    assert aggregate["metric_count"] == 3
+    assert aggregate["metrics"]["formants.f1_median"]["bias"] == 150.9
+    assert aggregate["metrics"]["formants.f1_median"]["mae"] == 150.9
+    assert aggregate["metrics"]["formants.f1_median"]["fail_count"] == 1
+    assert aggregate["metrics"]["formants.f2_median"]["pass_count"] == 1
+    assert (
+        aggregate["metrics"]["formants.f1_median"]["limits_of_agreement"]["status"]
+        == "insufficient_n"
+    )
+    assert (
+        aggregate["metrics"]["formants.f1_median"]["limits_of_agreement"]["minimum_n"]
+        == 10
+    )
     assert report["voice_quality_aggregate"]["row_count"] == 1
     assert (
         report["voice_quality_aggregate"]["metrics"]["voice_quality.cpps_db"]["mean"]
@@ -220,6 +237,44 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["warning_expectation_summary"]["expected_reason_counts"] == {
         "low_snr": 1
     }
+
+
+def test_expected_value_aggregate_covers_unchecked_missing_and_limits() -> None:
+    rows = [
+        {
+            "entry_id": f"pitch-row-{index}",
+            "metadata": {"expected_values": {"pitch": {"median": 100.0}}},
+            "result": {"pitch": {"median": 100.0 + index}},
+        }
+        for index in range(10)
+    ]
+    rows.append(
+        {
+            "entry_id": "custom-unchecked",
+            "metadata": {
+                "expected_values": {
+                    "custom": {"foo": 1.0},
+                    "formants": {"f4_median": 4000.0},
+                }
+            },
+            "result": {"custom": {"foo": 2.0}, "formants": {}},
+        }
+    )
+
+    aggregate = validation_report._expected_value_aggregate(rows, "gold-standard")
+
+    pitch = aggregate["metrics"]["pitch.median"]
+    assert pitch["limits_of_agreement"]["method"] == "mean_difference_plus_minus_1.96_sd"
+    assert pitch["limits_of_agreement"]["n"] == 10
+    assert pitch["bias"] == 4.5
+    assert pitch["mae"] == 4.5
+    custom = aggregate["metrics"]["custom.foo"]
+    assert custom["unchecked_count"] == 1
+    assert custom["measured_count"] == 1
+    missing = aggregate["metrics"]["formants.f4_median"]
+    assert missing["missing_count"] == 1
+    assert missing["measured_count"] == 0
+    assert "bias" not in missing
 
 
 def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None:
@@ -256,9 +311,12 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
 
     assert "# Validation Report" in rendered
     assert "## Corpus Provenance" in rendered
+    assert "## Validation Scope" in rendered
+    assert "## Non-Claims" in rendered
     assert "Comparison status: compared" in rendered
     assert "gold_standard_deviation" in rendered
     assert "formants.f1_median" in rendered
+    assert "## Expected-Value Aggregate Statistics" in rendered
     assert "## Pitch REF Frame Metrics" in rendered
     assert "## Voice-Quality Acoustic Metrics" in rendered
     assert "## Warning Expectations" in rendered
@@ -291,5 +349,5 @@ def test_main_writes_requested_outputs(tmp_path: Path) -> None:
         ]
     )
 
-    assert json.loads(json_path.read_text())["schema_version"] == "validation-report-v1"
+    assert json.loads(json_path.read_text())["schema_version"] == "validation-report-v2"
     assert "# Validation Report" in markdown_path.read_text()
