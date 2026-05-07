@@ -40,6 +40,7 @@ def test_spaa_expected_values_match_sustained_vowel_v14_results() -> None:
         if entry.dataset == "spaa_vowels"
     }
 
+    assert len(rows) == len(by_source_id)
     for row in rows:
         entry = by_source_id[row["entry_id"]]
         expected = entry.expected_values["formants"]

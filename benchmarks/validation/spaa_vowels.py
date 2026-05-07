@@ -9,11 +9,18 @@ SPAA_DOI = "10.5281/zenodo.17611711"
 SPAA_LICENSE = "CC-BY-4.0"
 SOURCE_BASELINE = "sustained-vowel-v14"
 SOURCE_GIT_SHA = "c9c6c068479b93775401e1453e34393ff3598272"
+SOURCE_GIT_DIRTY = True
 SOURCE_PARSELMOUTH_VERSION = "0.4.7"
 REPRODUCTION_COMMAND = (
+    "git switch main && git checkout c9c6c068479b93775401e1453e34393ff3598272 "
+    "&& "
     "uv run python -m benchmarks.run --suite sustained-vowel --json "
     "&& uv run python -m benchmarks.compare bless-run <run_dir> sustained-vowel-v14 "
     "--suite sustained-vowel"
+)
+REPRODUCTION_NOTE = (
+    "The source baseline metadata records dirty=true; reproduce from the pinned "
+    "commit plus reviewed local working-tree context before re-pinning values."
 )
 
 
@@ -190,8 +197,10 @@ def reference_source(anchor: SpAAFormantAnchor) -> dict[str, object]:
         "source_name": anchor.source_name,
         "source_baseline": SOURCE_BASELINE,
         "source_git_sha": SOURCE_GIT_SHA,
+        "source_git_dirty": SOURCE_GIT_DIRTY,
         "source_parselmouth_version": SOURCE_PARSELMOUTH_VERSION,
         "reproduction_command": REPRODUCTION_COMMAND,
+        "reproduction_note": REPRODUCTION_NOTE,
         "expected_values_method": (
             "Pinned whole-recording F1/F2/F3 medians from the reviewed "
             "sustained-vowel-v14 acoustic benchmark run on licensed SpAA-LAB "

@@ -143,6 +143,7 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
         assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
         assert entry.reference_source["source_baseline"] == "sustained-vowel-v14"
         assert entry.reference_source["source_git_sha"]
+        assert entry.reference_source["source_git_dirty"] is True
         assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
         assert "benchmarks.run --suite sustained-vowel" in str(
             entry.reference_source["reproduction_command"]

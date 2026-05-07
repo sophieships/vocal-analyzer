@@ -1,10 +1,11 @@
 """External-reference benchmark suite.
 
 The gold-standard suite carries rows with ``expected_values`` backed by
-externally sourced acoustic references. PTDB-TUG anchors acoustic pitch against
-paired laryngograph-derived REF F0 tracks. SpAA-LAB anchors licensed sustained
-vowel formants against review-pinned acoustic benchmark references. These are
-acoustic reproducibility anchors, not perceptual validation.
+licensed or externally sourced acoustic references. PTDB-TUG anchors acoustic
+pitch against paired laryngograph-derived REF F0 tracks. SpAA-LAB anchors
+licensed sustained vowel formants against review-pinned acoustic benchmark
+references. These are acoustic reproducibility anchors, not perceptual
+validation.
 """
 
 from __future__ import annotations
