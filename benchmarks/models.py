@@ -9,7 +9,7 @@ from typing import Literal, NotRequired, TypeAlias, TypedDict
 
 from vocal_analyzer.models.results import PreferredMetricName, VowelClassName
 
-ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows"]
+ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows", "ptdb_tug_http"]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
 Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
@@ -19,7 +19,13 @@ ComparisonMismatchReason = Literal[
     "missing_in_first_run",
 ]
 
-VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = ("tar.bz2", "tar.gz", "zip", "hf_rows")
+VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
+    "tar.bz2",
+    "tar.gz",
+    "zip",
+    "hf_rows",
+    "ptdb_tug_http",
+)
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 
 

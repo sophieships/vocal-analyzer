@@ -117,6 +117,32 @@ def _hf_manifest() -> SuiteManifest:
     )
 
 
+def _ptdb_manifest() -> SuiteManifest:
+    return SuiteManifest(
+        name="gold-standard",
+        version="v0.2-pitch-anchor",
+        archives={
+            "ptdb": ArchiveSpec(
+                key="ptdb",
+                url="https://example.test/ptdb",
+                format="ptdb_tug_http",
+            )
+        },
+        entries=(
+            CorpusEntry(
+                entry_id="ptdb-tug-f01-si455",
+                dataset="ptdb_tug",
+                archive_key="ptdb",
+                source_name="mic_F01_si455.wav",
+                speaker_id="F01",
+                language="en",
+                bucket="external_pitch_anchor",
+                expected_stressor="laryngograph-derived F0 reference",
+            ),
+        ),
+    )
+
+
 def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -219,6 +245,48 @@ def test_materialize_manifest_does_not_retry_missing_member(
 
     assert calls["download"] == 1
     assert "Archive recovery retry" not in caplog.text
+
+
+def test_materialize_manifest_uses_ptdb_tug_http_adapter(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = _ptdb_manifest()
+    entry = manifest.entries[0]
+    raw_path = (
+        tmp_path
+        / "corpus"
+        / manifest.name
+        / "raw"
+        / entry.dataset
+        / f"{entry.entry_id}.wav"
+    )
+    calls: list[tuple[str, str]] = []
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(
+        download.ptdb_tug,
+        "is_entry_materialized",
+        lambda path: path == raw_path and raw_path.exists(),
+    )
+
+    def fake_materialize_entry(
+        spec: ArchiveSpec,
+        requested_entry: CorpusEntry,
+        destination: Path,
+        *,
+        force: bool = False,
+    ) -> None:
+        calls.append((spec.key, requested_entry.entry_id))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"wav-data")
+
+    monkeypatch.setattr(download.ptdb_tug, "materialize_entry", fake_materialize_entry)
+
+    resolved = download.materialize_manifest(manifest)
+
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert calls == [("ptdb", entry.entry_id)]
 
 
 @pytest.mark.parametrize(

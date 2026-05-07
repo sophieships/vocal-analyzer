@@ -22,7 +22,10 @@ of those default lanes until the terms are captured here.
 
 ## Current decisions (as of 2026-04-24)
 
-- Pitch anchor for gold-standard lanes: **PTDB-TUG** (ODbL-1.0), via download-on-demand.
+- Pitch anchor for gold-standard lanes: **PTDB-TUG** (ODbL-1.0), via
+  download-on-demand. The v0.2 adapter downloads selected official per-file
+  MIC WAVs plus paired REF `.f0` sidecars and compares acoustic pitch summary
+  values only; it is not perceptual validation.
 - Voice-quality cross-check: **PVQD** (CC-BY-4.0), with **SVD** (CC-BY-4.0) as an extended-severity companion.
 - Formant anchor: **deferred** pending one of the two Hillenbrand unblock paths above.
 
