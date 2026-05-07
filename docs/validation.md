@@ -31,9 +31,25 @@ over time; they are not a validated perceptual prediction model.
 
 ### Descriptive only
 
+- F0 / spectral-tilt coherence and distribution summaries are contextual
+  acoustic cues, not validated gender-perception predictors.
+
+### Experimental
+
 - Speaker similarity is a user-enrolled tracking cue, not speaker verification.
-- F0 / spectral-tilt coherence and sibilant summaries are contextual acoustic
-  cues, not validated gender-perception predictors.
+  It is surfaced as experimental because it depends on an optional neural
+  embedding model and a user-provided reference, not on the acoustic benchmark
+  lanes that anchor pitch and formants.
+
+## Runtime evidence status
+
+The API and dashboard surface these tiers per metric in completed analysis
+payloads as `evidence_status`. This is separate from per-recording
+`metric_evidence` confidence: confidence describes whether a measurement in
+this recording is degraded, while evidence status describes what kind of
+benchmark or documentation support the metric has. Both remain acoustic-only
+labels and do not claim perceptual, listener, gender-classification, or
+clinical validation.
 
 ## Tolerance policy
 

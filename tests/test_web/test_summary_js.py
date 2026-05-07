@@ -78,6 +78,7 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         const elements = {{
           'spectrum-bars': makeHost(),
           'secondary-metrics': makeHost(),
+          'evidence-status': makeHost(),
           'detail-measurements': makeHost(),
         }};
 
@@ -102,6 +103,11 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
           container.lastTileMetrics = metrics;
         }}
 
+        function renderEvidenceStatus(container, evidenceStatus) {{
+          container.evidenceCalls = (container.evidenceCalls || 0) + 1;
+          container.lastEvidenceStatus = evidenceStatus;
+        }}
+
         function renderDetailList(container, metrics) {{
           container.detailCalls = (container.detailCalls || 0) + 1;
           container.lastDetailMetrics = metrics;
@@ -123,6 +129,7 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
         console.log(JSON.stringify({{
           spectrumBars: elements['spectrum-bars'].renderedBars,
           tileCalls: elements['secondary-metrics'].tileCalls,
+          evidenceCalls: elements['evidence-status'].evidenceCalls,
           detailCalls: elements['detail-measurements'].detailCalls,
         }}));
         """
@@ -246,6 +253,7 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
 
     # Tile grid + detail list rendering both invoked exactly once.
     assert result["tileCalls"] == 1
+    assert result["evidenceCalls"] == 1
     assert result["detailCalls"] == 1
 
 
@@ -432,6 +440,11 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
               method: 'word_gated',
               confidence: 'high',
               confidence_reasons: ['word_gated'],
+              evidence_status: {{
+                tier: 'experimental',
+                label: 'Experimental',
+                description: 'Opt-in tracking cue',
+              }},
             }},
           }},
         ];
@@ -468,6 +481,14 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     assert "metric-tile-confidence-high" in chip["className"]
     assert chip["text"] == "high"
     assert chip["attributes"]["aria-label"] == "Confidence: high"
+
+    evidence_chip = next(
+        c for c in tile["children"]
+        if c["className"].startswith("metric-tile-evidence")
+    )
+    assert "metric-tile-evidence-experimental" in evidence_chip["className"]
+    assert evidence_chip["text"] == "Experimental"
+    assert evidence_chip["attributes"]["aria-label"] == "Evidence status: Experimental"
 
     method_footer = next(
         c for c in tile["children"] if c["className"] == "metric-tile-method"
@@ -551,6 +572,101 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
     class_names = json.loads(completed.stdout.strip())
     assert not any(c.startswith("metric-tile-confidence") for c in class_names)
     assert "metric-tile-method" not in class_names
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
+    source = SUMMARY_JS_PATH.read_text()
+    fn_source = _extract_function_source(
+        source,
+        "function renderEvidenceStatus(container, evidenceStatus)",
+    )
+
+    script = textwrap.dedent(
+        f"""
+        {fn_source}
+
+        function makeNode(tag) {{
+          return {{
+            tag,
+            id: '',
+            className: '',
+            hidden: false,
+            children: [],
+            textContent: '',
+            appendChild(child) {{
+              this.children.push(child);
+              this.textContent += child.textContent || '';
+            }},
+            append(...children) {{
+              for (const child of children) this.appendChild(child);
+            }},
+            replaceChildren(...children) {{
+              this.children = [...children];
+              this.textContent = children.map((c) => c.textContent || '').join('');
+            }},
+          }};
+        }}
+
+        const card = makeNode('div');
+        const document = {{
+          createElement(tag) {{ return makeNode(tag); }},
+          getElementById(id) {{ return id === 'evidence-status-card' ? card : null; }},
+        }};
+
+        globalThis.document = document;
+
+        const container = makeNode('div');
+        renderEvidenceStatus(container, {{
+          validation_boundary: 'Acoustic evidence only.',
+          tiers: {{
+            'externally anchored': {{
+              label: 'Externally anchored',
+              description: 'External acoustic reference.',
+            }},
+            'experimental': {{
+              label: 'Experimental',
+              description: 'Early tracking cue.',
+            }},
+          }},
+          counts: {{
+            'externally anchored': 2,
+            experimental: 1,
+          }},
+          metrics: [
+            {{ key: 'f0', tier: 'externally anchored' }},
+            {{ key: 'speaker_similarity', tier: 'experimental' }},
+          ],
+        }});
+
+        function summarize(node) {{
+          return {{
+            tag: node.tag,
+            className: node.className,
+            hidden: node.hidden,
+            text: node.textContent,
+            children: node.children.map(summarize),
+          }};
+        }}
+
+        console.log(JSON.stringify({{
+          cardHidden: card.hidden,
+          root: summarize(container),
+        }}));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True,
+    )
+    output = json.loads(completed.stdout.strip())
+
+    assert output["cardHidden"] is False
+    text = output["root"]["text"]
+    assert "Acoustic evidence only" in text
+    assert "Externally anchored" in text
+    assert "2 metrics" in text
+    assert "Experimental" in text
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -949,4 +1065,5 @@ def test_build_summary_accepts_empty_metrics_array() -> None:
     # empty case themselves with their own placeholder copy).
     assert result["spectrumBars"] == ""
     assert result["tileCalls"] == 1
+    assert result["evidenceCalls"] == 1
     assert result["detailCalls"] == 1

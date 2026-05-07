@@ -58,6 +58,8 @@ from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
+    build_evidence_status,
+    build_evidence_status_catalog,
     build_metric_displays,
     metric_display_to_dict,
 )
@@ -611,6 +613,7 @@ def _run_analysis(
 
         # Build the canonical metric displays + a data-only summary paragraph.
         metric_displays = build_metric_displays(result)
+        metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
         summary = generate_summary(result)
 
         # Render vowel charts server-side via the shared visualizations
@@ -629,11 +632,12 @@ def _run_analysis(
             "timeline": timeline.to_dict(),
             "transcript": transcript_data,
             "transcript_status": transcript_status,
-            "metrics": [metric_display_to_dict(m) for m in metric_displays],
+            "metrics": metric_payloads,
             "metric_evidence": {
                 name: evidence.to_dict()
                 for name, evidence in result.metric_evidence.items()
             },
+            "evidence_status": build_evidence_status(metric_displays),
             "summary": summary,
             "ranges": ranges_data,
             "vowel_space_svg": vowel_space_svg,
@@ -668,6 +672,12 @@ async def get_docs_links() -> JSONResponse:
     return JSONResponse(
         {key: f"/docs/{ref}" for key, ref in METRIC_DOCS.items()}
     )
+
+
+@router.get("/evidence-status")
+async def get_evidence_status() -> JSONResponse:
+    """Return the acoustic evidence-status catalog used by analysis payloads."""
+    return JSONResponse(build_evidence_status_catalog())
 
 
 @router.post("/jobs")

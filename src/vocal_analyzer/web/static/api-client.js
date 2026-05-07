@@ -19,6 +19,7 @@
     createReference: () => url('/references'),
     deleteReference: (name) => url('/references/' + encodeURIComponent(name)),
     getDocsLinks: () => url('/docs-links'),
+    getEvidenceStatus: () => url('/evidence-status'),
     getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),

@@ -727,6 +727,23 @@
         "summary": "Get Docs Links"
       }
     },
+    "/api/v1/evidence-status": {
+      "get": {
+        "description": "Return the acoustic evidence-status catalog used by analysis payloads.",
+        "operationId": "get_evidence_status_api_v1_evidence_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Evidence Status"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",

@@ -676,6 +676,68 @@ body {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
+.metric-tile-evidence {
+  align-self: flex-start;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.03);
+  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+}
+
+.metric-tile-evidence-externally-anchored {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+
+.metric-tile-evidence-continuity-tested {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.metric-tile-evidence-descriptive-only {
+  color: var(--text-2);
+  border-color: rgba(139, 143, 163, 0.45);
+}
+
+.metric-tile-evidence-experimental {
+  color: #9FB7FF;
+  border-color: rgba(159, 183, 255, 0.45);
+}
+
+.evidence-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.evidence-boundary {
+  color: var(--text-2);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.evidence-tier-list {
+  display: grid;
+  grid-template-columns: minmax(150px, max-content) 1fr;
+  gap: 0.45rem 1.25rem;
+  font-size: 0.82rem;
+}
+
+.evidence-tier-list dt {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.evidence-tier-list dd {
+  color: var(--text-2);
+}
+
 .metric-tile-method {
   font-size: 0.72rem;
   color: var(--text-2);
