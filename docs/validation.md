@@ -78,3 +78,12 @@ reference. Gold-standard suites may override tolerance values in their
 manifest when an external acoustic reference is less repeatable than ordinary
 same-pipeline baseline drift; those manifest overrides apply to both external
 reference deviations and any later same-suite baseline comparisons.
+
+## Validation reports
+
+Benchmark validation reports repeat the acoustic-only boundary in both JSON and
+Markdown. They include machine-readable non-claims, evidence-scope text, and
+expected-value aggregate statistics such as bias, MAE, median absolute error,
+RMSE, max absolute error, missing counts, and pass/fail counts. These
+aggregates describe the current benchmark rows only; they are not population
+accuracy, perceptual, listener-outcome, or clinical validation.

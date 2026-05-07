@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Mapping, Sequence
+from math import sqrt
 from pathlib import Path
+from statistics import median, stdev
 from typing import Any, cast
 
 from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult
@@ -17,6 +19,35 @@ VALIDATION_BOUNDARY = (
     "Acoustic benchmark evidence only. These reports do not claim perceptual, "
     "listener, gender-classification, or clinical validation."
 )
+LIMITS_OF_AGREEMENT_MIN_N = 10
+
+NON_CLAIMS: tuple[str, ...] = (
+    "No perceptual-correlation or listener-outcome prediction claim.",
+    "No gender-classification claim.",
+    "No transfeminine outcome-validation claim.",
+    "No clinical diagnosis, screening, or treatment guidance claim.",
+    "No speaker-verification or identity-validation claim.",
+    "No accent, dialect, language, device, or population robustness claim beyond the tested rows.",
+)
+
+VALIDATION_SCOPE: dict[str, object] = {
+    "externally_anchored": (
+        "Selected acoustic pitch, formant, and synthetic voice-quality checks "
+        "compare analyzer output with explicit acoustic references or generated fixtures."
+    ),
+    "continuity_tested": (
+        "Blessed benchmark suites check that descriptive acoustic outputs and "
+        "recording-condition warnings remain stable within documented tolerances."
+    ),
+    "descriptive_only": (
+        "Metrics describe acoustic properties in the analyzed recording; they are "
+        "not validated perceptual, demographic, clinical, or outcome predictors."
+    ),
+    "experimental": (
+        "Speaker similarity is a user-enrolled acoustic cue and is not speaker verification."
+    ),
+    "not_validated": NON_CLAIMS,
+}
 
 EvidenceTier = str
 
@@ -175,9 +206,122 @@ def _numeric_metric(row: BenchmarkResultRow, path: str) -> float | None:
         if not isinstance(value, Mapping):
             return None
         value = value.get(part)
-    if isinstance(value, (int, float)):
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
     return None
+
+
+def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+    manifest = get_suite_manifest(suite_name)
+    return METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+
+
+def _allowed_delta(tolerance: object, expected: float) -> float:
+    allowed_delta = getattr(tolerance, "allowed_delta", None)
+    if not callable(allowed_delta):
+        raise ValueError(f"Invalid metric tolerance for expected value {expected!r}")
+    return float(allowed_delta(expected))
+
+
+def _expected_value_aggregate(
+    rows: Sequence[BenchmarkResultRow],
+    suite_name: str,
+) -> dict[str, object]:
+    tolerances = _comparison_tolerances(suite_name)
+    by_metric: dict[str, dict[str, object]] = {}
+    expected_row_count = 0
+    for row in rows:
+        metadata = row.get("metadata", {})
+        if not isinstance(metadata, Mapping):
+            continue
+        expected_values = _flatten_expected_values(metadata.get("expected_values"))
+        if expected_values:
+            expected_row_count += 1
+        for metric_path, expected in expected_values.items():
+            metric = by_metric.setdefault(
+                metric_path,
+                {
+                    "expected_count": 0,
+                    "measured_count": 0,
+                    "missing_count": 0,
+                    "pass_count": 0,
+                    "fail_count": 0,
+                    "unchecked_count": 0,
+                    "differences": [],
+                    "absolute_errors": [],
+                },
+            )
+            metric["expected_count"] = int(metric["expected_count"]) + 1
+            actual = _numeric_metric(row, metric_path)
+            if actual is None:
+                metric["missing_count"] = int(metric["missing_count"]) + 1
+                continue
+            metric["measured_count"] = int(metric["measured_count"]) + 1
+            difference = actual - expected
+            absolute_error = abs(difference)
+            cast(list[float], metric["differences"]).append(difference)
+            cast(list[float], metric["absolute_errors"]).append(absolute_error)
+            tolerance = tolerances.get(metric_path)
+            if tolerance is None:
+                metric["unchecked_count"] = int(metric["unchecked_count"]) + 1
+                continue
+            allowed = _allowed_delta(tolerance, expected)
+            if absolute_error <= allowed:
+                metric["pass_count"] = int(metric["pass_count"]) + 1
+            else:
+                metric["fail_count"] = int(metric["fail_count"]) + 1
+
+    rendered: dict[str, dict[str, object]] = {}
+    for metric_path, payload in sorted(by_metric.items()):
+        differences = cast(list[float], payload.pop("differences"))
+        absolute_errors = cast(list[float], payload.pop("absolute_errors"))
+        expected_count = int(payload["expected_count"])
+        missing_count = int(payload["missing_count"])
+        metric_payload: dict[str, object] = {
+            **payload,
+            "missing_rate": round(missing_count / expected_count, 6)
+            if expected_count
+            else 0.0,
+        }
+        if differences:
+            mean_difference = sum(differences) / len(differences)
+            metric_payload.update(
+                {
+                    "bias": round(mean_difference, 6),
+                    "mae": round(sum(absolute_errors) / len(absolute_errors), 6),
+                    "median_absolute_error": round(median(absolute_errors), 6),
+                    "rmse": round(
+                        sqrt(sum(value * value for value in differences) / len(differences)),
+                        6,
+                    ),
+                    "max_abs_error": round(max(absolute_errors), 6),
+                }
+            )
+            if len(differences) >= LIMITS_OF_AGREEMENT_MIN_N:
+                sd_difference = stdev(differences)
+                metric_payload["limits_of_agreement"] = {
+                    "method": "mean_difference_plus_minus_1.96_sd",
+                    "lower": round(mean_difference - 1.96 * sd_difference, 6),
+                    "upper": round(mean_difference + 1.96 * sd_difference, 6),
+                    "n": len(differences),
+                    "note": "Descriptive agreement summary for benchmark rows only.",
+                }
+            else:
+                metric_payload["limits_of_agreement"] = {
+                    "status": "insufficient_n",
+                    "minimum_n": LIMITS_OF_AGREEMENT_MIN_N,
+                }
+        rendered[metric_path] = metric_payload
+
+    return {
+        "row_count": expected_row_count,
+        "metric_count": len(rendered),
+        "metrics": rendered,
+        "note": (
+            "Aggregate agreement statistics summarize expected-value benchmark rows only; "
+            "they are not population accuracy, perception, or clinical validation."
+        ),
+    }
 
 
 def _voice_quality_aggregate(
@@ -347,7 +491,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
     ]
 
     return {
-        "schema_version": "validation-report-v1",
+        "schema_version": "validation-report-v2",
         "run_dir": str(run_dir),
         "run_metadata": metadata,
         "suite": suite_name,
@@ -355,6 +499,8 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "comparison_status": comparison_status,
         "corpus_provenance": _corpus_provenance(suite_name),
         "validation_boundary": VALIDATION_BOUNDARY,
+        "validation_scope": VALIDATION_SCOPE,
+        "non_claims": list(NON_CLAIMS),
         "entry_validation_boundaries": _row_boundaries(rows),
         "counts": {
             "result_rows": len(rows),
@@ -367,6 +513,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
             "summary_info_count": summary.get("info_count", len(info)),
         },
         "expected_value_deviations": expected_deviations,
+        "expected_value_aggregate": _expected_value_aggregate(rows, suite_name),
         "baseline_drift": baseline_drift,
         "pitch_reference_aggregate": _pitch_reference_aggregate(rows),
         "voice_quality_aggregate": _voice_quality_aggregate(rows),
@@ -398,9 +545,41 @@ def render_markdown(report: Mapping[str, object]) -> str:
         f"- Comparison warnings: {counts['comparison_warnings']}",
         f"- Comparison info: {counts['comparison_info']}",
         "",
-        "## Corpus Provenance",
+        "## Validation Scope",
         "",
     ]
+    scope = cast(Mapping[str, object], report.get("validation_scope", {}))
+    for key in (
+        "externally_anchored",
+        "continuity_tested",
+        "descriptive_only",
+        "experimental",
+    ):
+        value = scope.get(key)
+        if isinstance(value, str) and value:
+            lines.append(f"- {key.replace('_', ' ').title()}: {value}")
+    lines.extend(
+        [
+            "",
+            "## Non-Claims",
+            "",
+        ]
+    )
+    non_claims = cast(Sequence[object], report.get("non_claims", ()))
+    if non_claims:
+        for claim in non_claims:
+            if isinstance(claim, str) and claim:
+                lines.append(f"- {claim}")
+    else:
+        lines.append("- None listed")
+
+    lines.extend(
+        [
+            "",
+            "## Corpus Provenance",
+            "",
+        ]
+    )
     for row in cast(list[Mapping[str, object]], report["corpus_provenance"]):
         lines.append(
             "- "
@@ -421,6 +600,39 @@ def render_markdown(report: Mapping[str, object]) -> str:
             )
     else:
         lines.append("- None")
+
+    aggregate = cast(Mapping[str, object], report.get("expected_value_aggregate", {}))
+    if aggregate:
+        lines.extend(["", "## Expected-Value Aggregate Statistics", ""])
+        lines.append(f"- Rows with expected values: {aggregate.get('row_count')}")
+        lines.append(f"- Metrics: {aggregate.get('metric_count')}")
+        note = aggregate.get("note")
+        if isinstance(note, str) and note:
+            lines.append(f"- Note: {note}")
+        aggregate_metrics = cast(
+            Mapping[str, Mapping[str, object]],
+            aggregate.get("metrics", {}),
+        )
+        if aggregate_metrics:
+            for metric_name, stats in aggregate_metrics.items():
+                rendered = (
+                    f"- `{metric_name}`: n={stats.get('measured_count')}, "
+                    f"missing={stats.get('missing_count')}, "
+                    f"pass={stats.get('pass_count')}, fail={stats.get('fail_count')}, "
+                    f"unchecked={stats.get('unchecked_count')}"
+                )
+                if "bias" in stats:
+                    rendered += (
+                        f", bias={stats.get('bias')}, mae={stats.get('mae')}, "
+                        f"medae={stats.get('median_absolute_error')}, "
+                        f"rmse={stats.get('rmse')}, max_abs={stats.get('max_abs_error')}"
+                    )
+                else:
+                    rendered += ", no measured values"
+                limits = stats.get("limits_of_agreement")
+                if isinstance(limits, Mapping) and "lower" in limits and "upper" in limits:
+                    rendered += f", loa=[{limits.get('lower')}, {limits.get('upper')}]"
+                lines.append(rendered)
 
     lines.extend(["", "## Baseline Drift", ""])
     drift = cast(list[Mapping[str, object]], report["baseline_drift"])

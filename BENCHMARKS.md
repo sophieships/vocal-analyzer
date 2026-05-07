@@ -325,10 +325,12 @@ reference, not a MATLAB runtime dependency.
 `benchmarks.validation_report` renders benchmark run artifacts into
 `validation-report.json` and `validation-report.md`. The report includes run
 metadata, corpus provenance and license lane, comparison failure/warning/info
-counts, expected-value deviations, baseline drift findings, per-metric evidence
-tiers, and validation-boundary text. The report is an acoustic evidence review
-artifact only; it does not make perceptual, listener, gender-classification, or
-clinical validation claims.
+counts, expected-value deviations, aggregate expected-value statistics
+(bias/MAE/MedAE/RMSE/max error and pass/fail counts), baseline drift findings,
+per-metric evidence tiers, warning expectation summaries, validation-scope
+text, and machine-readable non-claims. The report is an acoustic evidence
+review artifact only; it does not make perceptual, listener,
+gender-classification, or clinical validation claims.
 
 ## Current Scope
 
