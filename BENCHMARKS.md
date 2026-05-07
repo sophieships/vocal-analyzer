@@ -9,6 +9,7 @@ plus an append-only history log.
 
 - `benchmarks/manifest_public.py`: public-seed corpus definition
 - `benchmarks/manifest_public_open.py`: strictly permissive public-open suite
+- `benchmarks/manifest_gold_standard.py`: external-reference acoustic anchors
 - `benchmarks/manifest_sustained_vowel.py`: sustained-vowel anchor suite
 - `benchmarks/manifest_private_local.py`: private-local manifest loader
 - `benchmarks/suites.py`: suite registry, lane classification, subset filtering, and baseline roots

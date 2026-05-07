@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -56,6 +57,28 @@ def test_reference_pitch_values_parses_voiced_frames_only() -> None:
 def test_reference_pitch_values_rejects_malformed_ref_text() -> None:
     with pytest.raises(ValueError, match="Malformed PTDB-TUG REF F0 value"):
         ptdb_tug.reference_pitch_values("100.0\nnot-a-number\n")
+
+
+def test_reference_pitch_values_rejects_all_unvoiced_ref_text() -> None:
+    with pytest.raises(ValueError, match="contains no voiced frames"):
+        ptdb_tug.reference_pitch_values("0\n-1\n0.0\n")
+
+
+def test_speaker_partition_rejects_unknown_prefix() -> None:
+    with pytest.raises(ValueError, match="Unsupported PTDB-TUG speaker id"):
+        ptdb_tug.speaker_partition("X01")
+
+
+def test_fetch_bytes_adds_ptdb_url_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_urlopen(request, timeout: float = 30):
+        raise ptdb_tug.urllib.error.URLError("offline")
+
+    monkeypatch.setattr(ptdb_tug.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(RuntimeError, match=re.escape("https://example.test/ref.f0")):
+        ptdb_tug._fetch_bytes("https://example.test/ref.f0")
 
 
 def test_manifest_expected_values_match_committed_reference_fixture() -> None:

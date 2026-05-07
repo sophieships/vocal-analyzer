@@ -12,6 +12,7 @@ import json
 import math
 import statistics
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -184,15 +185,18 @@ def _hash_bytes(payload: bytes) -> str:
 
 def _fetch_bytes(url: str) -> tuple[bytes, str, dict[str, object]]:
     request = urllib.request.Request(url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        payload = response.read()
-        response_url = response.geturl() if hasattr(response, "geturl") else url
-        headers = {
-            "content_type": response.headers.get("Content-Type"),
-            "content_length": response.headers.get("Content-Length"),
-            "etag": response.headers.get("ETag"),
-            "last_modified": response.headers.get("Last-Modified"),
-        }
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = response.read()
+            response_url = response.geturl() if hasattr(response, "geturl") else url
+            headers = {
+                "content_type": response.headers.get("Content-Type"),
+                "content_length": response.headers.get("Content-Length"),
+                "etag": response.headers.get("ETag"),
+                "last_modified": response.headers.get("Last-Modified"),
+            }
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Failed to fetch PTDB-TUG payload from {url}: {exc}") from exc
     return payload, response_url, headers
 
 

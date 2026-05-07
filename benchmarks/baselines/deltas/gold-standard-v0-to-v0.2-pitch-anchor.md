@@ -17,8 +17,10 @@
 
 No registry-pinned `gold-standard` baseline is blessed in this change. The
 manifest is intentionally ready for a later reviewable blessing run; until
-then, the external-reference check is exercised by focused tests and by any
-local `benchmarks.compare against-baseline` run that includes these rows.
+then, the external-reference check is exercised by focused tests and by local
+`benchmarks.run --suite gold-standard` runs. A future blessed baseline will let
+`benchmarks.compare against-baseline` report these deviations in normal
+reviewable artifacts.
 
 ## Boundary
 

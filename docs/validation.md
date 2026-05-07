@@ -38,4 +38,5 @@ Continuity suites use the module-global tolerances in
 when a measured value exceeds the applicable tolerance around that external
 reference. Gold-standard suites may override tolerance values in their
 manifest when an external acoustic reference is less repeatable than ordinary
-same-pipeline baseline drift.
+same-pipeline baseline drift; those manifest overrides apply to both external
+reference deviations and any later same-suite baseline comparisons.
