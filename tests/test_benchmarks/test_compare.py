@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks import compare
+from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.tolerances import MetricTolerance
 
@@ -408,6 +409,86 @@ def test_compare_to_baseline_checks_expected_values(
     assert any(
         finding["kind"] == "gold_standard_deviation"
         and finding["metric"] == "pitch.median"
+        for finding in result["failures"]
+    )
+
+
+def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    baseline.mkdir(parents=True)
+    anchor = GOLD_STANDARD_MANIFEST.entries[0]
+    expected_pitch = anchor.expected_values["pitch"]
+
+    baseline_row = _row(
+        anchor.entry_id,
+        pitch_mean=expected_pitch["mean"],
+        pitch_median=expected_pitch["median"],
+    )
+    current_row = _row(
+        anchor.entry_id,
+        pitch_mean=expected_pitch["mean"],
+        pitch_median=expected_pitch["median"] + 100.0,
+    )
+    current_row["metadata"]["expected_values"] = anchor.expected_values
+    current_row["metadata"]["reference_source"] = anchor.reference_source
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "gold-standard-v0",
+        suite_name="gold-standard",
+    )
+
+    assert any(
+        finding["kind"] == "gold_standard_deviation"
+        and finding["entry_id"] == anchor.entry_id
+        and finding["metric"] == "pitch.median"
+        for finding in result["failures"]
+    )
+
+
+def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
+    baseline.mkdir(parents=True)
+    anchor = GOLD_STANDARD_MANIFEST.entries[0]
+    expected_pitch = anchor.expected_values["pitch"]
+
+    baseline_row = _row(
+        anchor.entry_id,
+        pitch_mean=expected_pitch["mean"],
+        pitch_median=expected_pitch["median"],
+    )
+    current_row = _row(
+        anchor.entry_id,
+        pitch_mean=expected_pitch["mean"],
+        pitch_median=expected_pitch["median"] + 5.0,
+    )
+    current_row["metadata"]["expected_values"] = anchor.expected_values
+    current_row["metadata"]["reference_source"] = anchor.reference_source
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "gold-standard-v0",
+        suite_name="gold-standard",
+    )
+
+    assert not any(
+        finding["kind"] == "gold_standard_deviation"
         for finding in result["failures"]
     )
 

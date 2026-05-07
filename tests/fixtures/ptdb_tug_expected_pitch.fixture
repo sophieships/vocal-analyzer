@@ -1,0 +1,24 @@
+{
+  "ptdb-tug-f01-si455": {
+    "reference_sha256": "03579d40d477b050ee29979d4132a317ed5db9243921c64bb22de9262b317b43",
+    "reference_size_bytes": 29896,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/FEMALE/REF/F01/ref_F01_si455.f0",
+    "expected_values": {
+      "pitch": {
+        "mean": 191.3704938327647,
+        "median": 190.252983093
+      }
+    }
+  },
+  "ptdb-tug-m01-sx8": {
+    "reference_sha256": "0390f995e5a0962b0a286cc4ed698e3a9dc6eb58f89903238cdbe8ade171b39c",
+    "reference_size_bytes": 28563,
+    "reference_url": "https://www2.spsc.tugraz.at/databases/PTDB-TUG/SPEECH%20DATA/MALE/REF/M01/ref_M01_sx8.f0",
+    "expected_values": {
+      "pitch": {
+        "mean": 107.38096450546611,
+        "median": 106.683158875
+      }
+    }
+  }
+}

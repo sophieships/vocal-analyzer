@@ -8,8 +8,12 @@ over time; they are not a validated perceptual prediction model.
 
 ### Externally anchored
 
-- Pitch and formant validation are planned for v1.0 gold-standard lanes, but
-  those lanes remain gated on corpus sourcing and license verification.
+- Pitch has a first v0.2 gold-standard acoustic anchor through PTDB-TUG:
+  selected microphone recordings are compared with paired
+  laryngograph-derived REF F0 tracks. This checks pitch extraction against an
+  external acoustic reference; it is not perceptual validation.
+- Formant validation remains planned for v1.0 gold-standard lanes and is still
+  gated on corpus sourcing and license verification.
 - The sustained-vowel suite is an acoustic continuity anchor for formant
   behavior, not a listener-outcome claim.
 
@@ -29,6 +33,10 @@ over time; they are not a validated perceptual prediction model.
 ## Tolerance policy
 
 Continuity suites use the module-global tolerances in
-`benchmarks/tolerances.py`. Gold-standard suites may add manifest-level
-overrides once externally sourced expected values are generated from verified
-reference material.
+`benchmarks/tolerances.py`. Gold-standard rows can also carry
+`metadata.expected_values`; comparison emits `gold_standard_deviation` findings
+when a measured value exceeds the applicable tolerance around that external
+reference. Gold-standard suites may override tolerance values in their
+manifest when an external acoustic reference is less repeatable than ordinary
+same-pipeline baseline drift; those manifest overrides apply to both external
+reference deviations and any later same-suite baseline comparisons.

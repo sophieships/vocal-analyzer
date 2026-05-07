@@ -9,6 +9,7 @@ plus an append-only history log.
 
 - `benchmarks/manifest_public.py`: public-seed corpus definition
 - `benchmarks/manifest_public_open.py`: strictly permissive public-open suite
+- `benchmarks/manifest_gold_standard.py`: external-reference acoustic anchors
 - `benchmarks/manifest_sustained_vowel.py`: sustained-vowel anchor suite
 - `benchmarks/manifest_private_local.py`: private-local manifest loader
 - `benchmarks/suites.py`: suite registry, lane classification, subset filtering, and baseline roots
@@ -40,6 +41,8 @@ Local-only private baselines:
 - `public-seed`: whole-recording continuity suite plus derived edge controls
 - `public-open`: CMU ARCTIC + Thorsten rows whose archive metadata permits commercial use and redistribution
 - `sustained-vowel`: 10 sustained-vowel anchors for formant-focused checks
+- `gold-standard`: external-reference rows with manifest-level expected
+  values; v0.2 starts with PTDB-TUG pitch anchors against paired REF F0 tracks
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
 ## Commands
@@ -49,6 +52,7 @@ Download and extract one suite:
 ```bash
 uv run python -m benchmarks.download --suite public-seed
 uv run python -m benchmarks.download --suite sustained-vowel
+uv run python -m benchmarks.download --suite gold-standard
 uv run python -m benchmarks.download --suite public-seed --subset smoke
 ```
 
@@ -63,6 +67,7 @@ Normalize one suite for deterministic analysis:
 ```bash
 uv run python -m benchmarks.normalize --suite public-seed
 uv run python -m benchmarks.normalize --suite sustained-vowel
+uv run python -m benchmarks.normalize --suite gold-standard
 ```
 
 Generate deterministic edge controls:
@@ -76,6 +81,7 @@ Run one benchmark suite and emit artifacts:
 ```bash
 uv run python -m benchmarks.run --suite public-seed
 uv run python -m benchmarks.run --suite sustained-vowel
+uv run python -m benchmarks.run --suite gold-standard
 uv run python -m benchmarks.run --suite public-seed --subset smoke
 ```
 
@@ -174,6 +180,11 @@ directory.
 - Public baselines are committed under `benchmarks/baselines/public/`.
 - `benchmarks/baselines/registry.json` is the authoritative pointer to the
   current blessed baseline for each suite.
+- Gold-standard baselines may be blessed once a reviewable run exists. Before
+  blessing, the v0.2 PTDB-TUG pitch anchor is exercised through manifest,
+  adapter, and comparison tests; after blessing, baseline comparison checks
+  `metadata.expected_values` and emits `gold_standard_deviation` findings. Keep
+  the PTDB-TUG REF F0 comparison framed as acoustic pitch validation only.
 - Private-local baselines stay under `benchmarks/private_local/baselines/`.
 - Raw downloads, normalized audio, derived controls, and local history are not
   committed.
@@ -237,10 +248,24 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 - `benchmarks/.artifacts/perf/runs/<timestamp>-<shortsha>/summary.md`
 - `benchmarks/.artifacts/perf/history.jsonl` (append-only)
 
+## Gold-Standard Pitch Anchor
+
+The v0.2 gold-standard suite starts with two PTDB-TUG rows:
+`ptdb-tug-f01-si455` and `ptdb-tug-m01-sx8`. The adapter downloads only those
+official per-file MIC WAVs and their paired REF `.f0` sidecars instead of the
+full multi-gigabyte archive. Manifest `expected_values` store REF-derived
+`pitch.mean` and `pitch.median`; REF voiced fraction is retained as provenance
+only. Comparison emits `gold_standard_deviation` when the analyzer drifts
+outside the gold-standard manifest tolerances. Those tolerances are wider than
+continuity-baseline tolerances because they compare analyzer output to an
+external acoustic reference, not to the same pipeline on a prior commit. This
+is an external acoustic pitch anchor, not a listener or gender-perception
+claim.
+
 ## Current Scope
 
-- `public-seed-v15` is the active whole-recording continuity baseline (was
-  `public-seed-v14` before the descriptive-framing release).
+- `public-seed-v16` is the active whole-recording continuity baseline (was
+  `public-seed-v15` before the latest public-seed re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.

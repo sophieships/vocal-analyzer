@@ -20,6 +20,7 @@ from pathlib import Path
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
+from benchmarks.validation import ptdb_tug
 
 logger = logging.getLogger(__name__)
 MAX_HF_ROWS_STALLED_PAGE_REPEATS = 3
@@ -31,6 +32,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "tar.gz": ".tar.gz",
         "zip": ".zip",
         "hf_rows": ".json",
+        "ptdb_tug_http": ".json",
     }[spec.format]
 
 
@@ -58,8 +60,8 @@ def _verify_archive(spec: ArchiveSpec, path: Path) -> None:
 
 def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     """Download one archive and verify its digest when pinned."""
-    if spec.format == "hf_rows":
-        raise ValueError("rows-backed sources do not materialize a local archive file")
+    if spec.format in {"hf_rows", "ptdb_tug_http"}:
+        raise ValueError(f"{spec.format} sources do not materialize a local archive file")
     ensure_layout()
     destination = archive_path(spec)
     if destination.exists() and not force:
@@ -612,12 +614,16 @@ def _copy_hf_rows_entries(
 def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: bool = False) -> Path:
     """Download the source archive and extract the requested raw file."""
     raw_path = _raw_entry_path(manifest, entry)
-    if raw_path.exists() and not force:
+    spec = manifest.archive(entry.archive_key)
+    if spec.format == "ptdb_tug_http" and ptdb_tug.is_entry_materialized(raw_path) and not force:
+        return raw_path
+    if spec.format != "ptdb_tug_http" and raw_path.exists() and not force:
         return raw_path
 
-    spec = manifest.archive(entry.archive_key)
     if spec.format == "hf_rows":
         _copy_hf_rows_entries(spec, manifest, [entry])
+    elif spec.format == "ptdb_tug_http":
+        ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
     elif spec.format == "zip":
         archive_file = download_archive(spec, force=force)
         _copy_zip_member(archive_file, entry, raw_path)
@@ -643,7 +649,15 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         pending: list[CorpusEntry] = []
         for entry in archive_entries:
             raw_path = _raw_entry_path(manifest, entry)
-            if raw_path.exists() and not force:
+            spec = manifest.archive(entry.archive_key)
+            if (
+                spec.format == "ptdb_tug_http"
+                and ptdb_tug.is_entry_materialized(raw_path)
+                and not force
+            ):
+                resolved[entry.entry_id] = str(raw_path)
+                continue
+            if spec.format != "ptdb_tug_http" and raw_path.exists() and not force:
                 resolved[entry.entry_id] = str(raw_path)
                 continue
             pending.append(entry)
@@ -654,6 +668,12 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         spec = manifest.archive(archive_key)
         if spec.format == "hf_rows":
             resolved.update(_copy_hf_rows_entries(spec, manifest, pending))
+            continue
+        if spec.format == "ptdb_tug_http":
+            for entry in pending:
+                raw_path = _raw_entry_path(manifest, entry)
+                ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
+                resolved[entry.entry_id] = str(raw_path)
             continue
         retry_with_redownload = not force
         download_force = force
@@ -688,7 +708,7 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
     """Return computed archive digests for the downloaded archives."""
     rows: list[dict[str, str]] = []
     for spec in manifest.archives.values():
-        if spec.format == "hf_rows":
+        if spec.format in {"hf_rows", "ptdb_tug_http"}:
             continue
         path = archive_path(spec)
         if not path.exists():
