@@ -20,7 +20,7 @@ from pathlib import Path
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import ptdb_tug, synthetic_formants
 
 logger = logging.getLogger(__name__)
 MAX_HF_ROWS_STALLED_PAGE_REPEATS = 3
@@ -33,6 +33,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "zip": ".zip",
         "hf_rows": ".json",
         "ptdb_tug_http": ".json",
+        "synthetic_formants": ".json",
     }[spec.format]
 
 
@@ -60,7 +61,7 @@ def _verify_archive(spec: ArchiveSpec, path: Path) -> None:
 
 def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     """Download one archive and verify its digest when pinned."""
-    if spec.format in {"hf_rows", "ptdb_tug_http"}:
+    if spec.format in {"hf_rows", "ptdb_tug_http", "synthetic_formants"}:
         raise ValueError(f"{spec.format} sources do not materialize a local archive file")
     ensure_layout()
     destination = archive_path(spec)
@@ -617,13 +618,25 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     spec = manifest.archive(entry.archive_key)
     if spec.format == "ptdb_tug_http" and ptdb_tug.is_entry_materialized(raw_path) and not force:
         return raw_path
-    if spec.format != "ptdb_tug_http" and raw_path.exists() and not force:
+    if (
+        spec.format == "synthetic_formants"
+        and synthetic_formants.is_entry_materialized(raw_path)
+        and not force
+    ):
+        return raw_path
+    if (
+        spec.format not in {"ptdb_tug_http", "synthetic_formants"}
+        and raw_path.exists()
+        and not force
+    ):
         return raw_path
 
     if spec.format == "hf_rows":
         _copy_hf_rows_entries(spec, manifest, [entry])
     elif spec.format == "ptdb_tug_http":
         ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
+    elif spec.format == "synthetic_formants":
+        synthetic_formants.materialize_entry(spec, entry, raw_path, force=force)
     elif spec.format == "zip":
         archive_file = download_archive(spec, force=force)
         _copy_zip_member(archive_file, entry, raw_path)
@@ -657,7 +670,18 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
             ):
                 resolved[entry.entry_id] = str(raw_path)
                 continue
-            if spec.format != "ptdb_tug_http" and raw_path.exists() and not force:
+            if (
+                spec.format == "synthetic_formants"
+                and synthetic_formants.is_entry_materialized(raw_path)
+                and not force
+            ):
+                resolved[entry.entry_id] = str(raw_path)
+                continue
+            if (
+                spec.format not in {"ptdb_tug_http", "synthetic_formants"}
+                and raw_path.exists()
+                and not force
+            ):
                 resolved[entry.entry_id] = str(raw_path)
                 continue
             pending.append(entry)
@@ -673,6 +697,12 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
             for entry in pending:
                 raw_path = _raw_entry_path(manifest, entry)
                 ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
+                resolved[entry.entry_id] = str(raw_path)
+            continue
+        if spec.format == "synthetic_formants":
+            for entry in pending:
+                raw_path = _raw_entry_path(manifest, entry)
+                synthetic_formants.materialize_entry(spec, entry, raw_path, force=force)
                 resolved[entry.entry_id] = str(raw_path)
             continue
         retry_with_redownload = not force
@@ -708,7 +738,7 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
     """Return computed archive digests for the downloaded archives."""
     rows: list[dict[str, str]] = []
     for spec in manifest.archives.values():
-        if spec.format in {"hf_rows", "ptdb_tug_http"}:
+        if spec.format in {"hf_rows", "ptdb_tug_http", "synthetic_formants"}:
             continue
         path = archive_path(spec)
         if not path.exists():

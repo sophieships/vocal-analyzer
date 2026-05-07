@@ -56,7 +56,7 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
 def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.4-expanded-pitch-anchor"
+        == "gold-standard-v0.5-synthetic-formant-vq-anchor"
     )
     assert suites.latest_blessed_baseline("public-seed") == "public-seed-v16"
     assert suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v14"
@@ -79,12 +79,12 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     entries = [entry for entry in manifest.entries if entry.dataset == "ptdb_tug"]
 
     assert manifest.name == "gold-standard"
-    assert manifest.version == "v0.4-expanded-pitch-anchor"
+    assert manifest.version == "v0.5-synthetic-formant-vq-anchor"
     assert [entry.entry_id for entry in entries[:2]] == [
         "ptdb-tug-f01-sa1",
         "ptdb-tug-f01-si455",
     ]
-    assert len(manifest.entries) == 34
+    assert len(manifest.entries) == 49
     assert len(entries) == 24
     assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("F")}) == 6
     assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("M")}) == 6
@@ -126,7 +126,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert "not a perceptual validation claim" in boundary
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.4-expanded-pitch-anchor"
+        == "gold-standard-v0.5-synthetic-formant-vq-anchor"
     )
 
 
@@ -172,6 +172,56 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
         assert "not perceptual" in boundary
         assert "gender-classification" in boundary
         assert "clinical validation" in boundary
+
+
+def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> None:
+    manifest = suites.get_suite_manifest("gold-standard")
+    archive = manifest.archive("synthetic_formants")
+    formant_entries = [
+        entry for entry in manifest.entries if entry.dataset == "synthetic_formants"
+    ]
+    voice_quality_entries = [
+        entry for entry in manifest.entries if entry.dataset == "synthetic_voice_quality"
+    ]
+
+    assert archive.format == "synthetic_formants"
+    assert archive.license_spdx == "MIT"
+    assert archive.commercial_use is True
+    assert archive.redistribution == "free"
+    assert len(formant_entries) == 12
+    assert len(voice_quality_entries) == 3
+    assert {entry.bucket for entry in formant_entries} == {"synthetic_formant_anchor"}
+    assert {entry.bucket for entry in voice_quality_entries} == {
+        "synthetic_voice_quality_anchor"
+    }
+    assert {entry.relation_role for entry in voice_quality_entries} == {
+        "clean",
+        "breathy",
+        "rough",
+    }
+
+    for entry in formant_entries:
+        assert {"gold_standard", "formant_anchor", "synthetic"} <= set(entry.tags)
+        assert entry.expected_values is not None
+        assert set(entry.expected_values["formants"]) == {
+            "f1_median",
+            "f2_median",
+            "f3_median",
+        }
+        assert entry.reference_source is not None
+        assert entry.reference_source["kind"] == "project_generated_synthetic_formants"
+        assert "synthetic acoustic formant fixture only" in str(
+            entry.reference_source["validation_boundary"]
+        )
+
+    for entry in voice_quality_entries:
+        assert {"gold_standard", "voice_quality_anchor", "synthetic"} <= set(entry.tags)
+        assert entry.reference_source is not None
+        assert (
+            entry.reference_source["kind"]
+            == "project_generated_synthetic_voice_quality"
+        )
+        assert "not perceptual" in str(entry.reference_source["validation_boundary"])
 
 
 def test_public_open_contains_only_permissive_archives() -> None:

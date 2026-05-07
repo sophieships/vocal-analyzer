@@ -9,7 +9,14 @@ from typing import Literal, NotRequired, TypeAlias, TypedDict
 
 from vocal_analyzer.models.results import PreferredMetricName, VowelClassName
 
-ArchiveFormat = Literal["tar.bz2", "tar.gz", "zip", "hf_rows", "ptdb_tug_http"]
+ArchiveFormat = Literal[
+    "tar.bz2",
+    "tar.gz",
+    "zip",
+    "hf_rows",
+    "ptdb_tug_http",
+    "synthetic_formants",
+]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
 Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
@@ -25,6 +32,7 @@ VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
     "zip",
     "hf_rows",
     "ptdb_tug_http",
+    "synthetic_formants",
 )
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 
@@ -242,6 +250,12 @@ class VoiceQualityPayload(TypedDict, total=False):
     h1_a3_db: float
     preferred_metric: PreferredMetricName
     raw_h1_h2_suppressed_at_high_f0: bool
+    residual_h1_db: float
+    cpps_db: float
+    alpha_ratio_db: float
+    hammarberg_index_db: float
+    spectral_slope_db_per_oct: float
+    correction_failed: bool
 
 
 class AnalysisPayload(TypedDict):

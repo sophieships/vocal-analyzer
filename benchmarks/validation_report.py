@@ -169,6 +169,92 @@ def _pitch_reference_aggregate(
     }
 
 
+def _numeric_metric(row: BenchmarkResultRow, path: str) -> float | None:
+    value: object = row.get("result")
+    for part in path.split("."):
+        if not isinstance(value, Mapping):
+            return None
+        value = value.get(part)
+    if isinstance(value, (int, float)):
+        return float(value)
+    return None
+
+
+def _voice_quality_aggregate(
+    rows: Sequence[BenchmarkResultRow],
+) -> dict[str, object]:
+    metric_paths = (
+        "voice_quality.cpps_db",
+        "harmonicity.mean_hnr_db",
+        "voice_quality.residual_h1_db",
+        "voice_quality.corrected_h1_h2_db",
+        "voice_quality.raw_h1_h2_db",
+        "voice_quality.h1_a3_db",
+        "voice_quality.alpha_ratio_db",
+    )
+    voice_rows = [
+        row
+        for row in rows
+        if "voice_quality_anchor" in set(row.get("metadata", {}).get("tags", []))
+    ]
+    if not voice_rows:
+        return {}
+
+    metrics: dict[str, dict[str, float | int]] = {}
+    for path in metric_paths:
+        values = [
+            value
+            for row in voice_rows
+            if (value := _numeric_metric(row, path)) is not None
+        ]
+        missing_count = len(voice_rows) - len(values)
+        payload: dict[str, float | int] = {
+            "n": len(values),
+            "missing_count": missing_count,
+            "missing_rate": round(missing_count / len(voice_rows), 6),
+        }
+        if values:
+            payload.update(
+                {
+                    "mean": round(sum(values) / len(values), 6),
+                    "min": round(min(values), 6),
+                    "max": round(max(values), 6),
+                }
+            )
+        metrics[path] = payload
+
+    confidence_counts: dict[str, int] = {}
+    warning_counts: dict[str, int] = {}
+    for row in voice_rows:
+        result = row.get("result")
+        if not isinstance(result, Mapping):
+            continue
+        evidence = result.get("metric_evidence")
+        if isinstance(evidence, Mapping):
+            voice_quality = evidence.get("voice_quality")
+            if isinstance(voice_quality, Mapping):
+                confidence = voice_quality.get("confidence")
+                if isinstance(confidence, str) and confidence:
+                    confidence_counts[confidence] = confidence_counts.get(confidence, 0) + 1
+                reasons = voice_quality.get("reasons")
+                if isinstance(reasons, list):
+                    for reason in reasons:
+                        if isinstance(reason, str) and reason:
+                            warning_counts[reason] = warning_counts.get(reason, 0) + 1
+        warnings = result.get("measurement_warnings")
+        if isinstance(warnings, list):
+            for warning in warnings:
+                if isinstance(warning, str) and warning:
+                    warning_counts[warning] = warning_counts.get(warning, 0) + 1
+
+    return {
+        "row_count": len(voice_rows),
+        "metrics": metrics,
+        "confidence_counts": dict(sorted(confidence_counts.items())),
+        "warning_counts": dict(sorted(warning_counts.items())),
+    }
+
+
 def build_validation_report(run_dir: Path) -> dict[str, object]:
     """Build a structured validation report payload for one benchmark run."""
     metadata = cast(dict[str, Any], _read_json(run_dir / "metadata.json", {}))
@@ -222,6 +308,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "expected_value_deviations": expected_deviations,
         "baseline_drift": baseline_drift,
         "pitch_reference_aggregate": _pitch_reference_aggregate(rows),
+        "voice_quality_aggregate": _voice_quality_aggregate(rows),
         "evidence_tiers": _evidence_tiers(rows),
     }
 
@@ -306,6 +393,25 @@ def render_markdown(report: Mapping[str, object]) -> str:
                 f"- `{metric_name}`: n={stats.get('n')}, "
                 f"mean={stats.get('mean')}, max={stats.get('max')}"
             )
+    voice_quality = cast(Mapping[str, object], report.get("voice_quality_aggregate", {}))
+    if voice_quality:
+        lines.extend(["", "## Voice-Quality Acoustic Metrics", ""])
+        lines.append(f"- Rows: {voice_quality.get('row_count')}")
+        metrics = cast(Mapping[str, Mapping[str, object]], voice_quality.get("metrics", {}))
+        for metric_name, stats in metrics.items():
+            lines.append(
+                f"- `{metric_name}`: n={stats.get('n')}, "
+                f"missing_rate={stats.get('missing_rate')}, "
+                f"mean={stats.get('mean')}, min={stats.get('min')}, max={stats.get('max')}"
+            )
+        confidence = cast(Mapping[str, object], voice_quality.get("confidence_counts", {}))
+        if confidence:
+            rendered = ", ".join(f"{key}={value}" for key, value in confidence.items())
+            lines.append(f"- Confidence: {rendered}")
+        warnings = cast(Mapping[str, object], voice_quality.get("warning_counts", {}))
+        if warnings:
+            rendered = ", ".join(f"{key}={value}" for key, value in warnings.items())
+            lines.append(f"- Warnings: {rendered}")
     lines.append("")
     return "\n".join(lines)
 

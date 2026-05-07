@@ -32,6 +32,32 @@ def _manifest() -> SuiteManifest:
     )
 
 
+def _synthetic_manifest() -> SuiteManifest:
+    return SuiteManifest(
+        name="gold-standard",
+        version="v0.5",
+        archives={
+            "synthetic": ArchiveSpec(
+                key="synthetic",
+                url="generated://vocal-analyzer/synthetic-formants-v1",
+                format="synthetic_formants",
+            )
+        },
+        entries=(
+            CorpusEntry(
+                entry_id="synthetic-vq-clean-a",
+                dataset="synthetic_voice_quality",
+                archive_key="synthetic",
+                source_name="synthetic-vq-clean-a.wav",
+                speaker_id="synthetic-vq",
+                language="und",
+                bucket="synthetic_voice_quality_anchor",
+                expected_stressor="seeded-noise smoke check",
+            ),
+        ),
+    )
+
+
 class _FakeSound:
     """Tracks normalization operations for test assertions."""
 
@@ -144,6 +170,26 @@ def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path
         manifest, manifest.entries[0], tmp_path / "raw.wav", force=True
     )
     assert sound_created
+
+
+def test_normalize_entry_copies_synthetic_provenance_sidecar(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _setup(monkeypatch, tmp_path)
+    manifest = _synthetic_manifest()
+    entry = manifest.entries[0]
+    raw_path = tmp_path / "raw.wav"
+    raw_path.write_bytes(b"raw")
+    normalize.synthetic_formants.provenance_path(raw_path).write_text(
+        '{"source_type":"synthetic_formants"}\n'
+    )
+
+    normalized = normalize.normalize_entry(manifest, entry, raw_path)
+
+    assert normalize.synthetic_formants.provenance_path(normalized).read_text() == (
+        '{"source_type":"synthetic_formants"}\n'
+    )
 
 
 def test_normalize_main_exits_cleanly_for_value_error(monkeypatch) -> None:

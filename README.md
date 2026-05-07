@@ -11,14 +11,17 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 > ships the supporting benchmark plumbing, required CI smoke coverage,
 > baseline-delta changelog, and a registry-pinned gold-standard acoustic
 > benchmark lane. "Externally anchored" currently means selected acoustic
-> pitch checks against PTDB-TUG REF F0 tracks and selected formant
-> reproducibility checks on licensed SpAA-LAB sustained vowels. It does
+> pitch checks against PTDB-TUG REF F0 tracks, selected formant
+> reproducibility checks on licensed SpAA-LAB sustained vowels, and
+> project-generated synthetic acoustic formant checks. Project-generated
+> seeded-noise voice-quality rows are continuity-tested acoustic smoke checks,
+> not external anchors. It does
 > **not** mean perceptual, listener, gender-classification, clinical,
 > speaker-identity, or outcome validation. The current boundary is in
 > [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
 > evidence tiers are in [docs/validation.md](docs/validation.md) and known
 > limits are in [docs/known-limits.md](docs/known-limits.md). More
-> confirmatory work (expanded pitch/formant coverage, voice-quality anchors,
+> confirmatory work (natural-speech voice-quality anchors,
 > warning-invariant sweeps, perceptual correlation, diversity sweeps) is
 > needed before v1.0.
 

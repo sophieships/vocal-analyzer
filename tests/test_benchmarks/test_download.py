@@ -143,6 +143,32 @@ def _ptdb_manifest() -> SuiteManifest:
     )
 
 
+def _synthetic_manifest() -> SuiteManifest:
+    return SuiteManifest(
+        name="gold-standard",
+        version="v0.5-synthetic-formant-vq-anchor",
+        archives={
+            "synthetic": ArchiveSpec(
+                key="synthetic",
+                url="generated://vocal-analyzer/synthetic-formants-v1",
+                format="synthetic_formants",
+            )
+        },
+        entries=(
+            CorpusEntry(
+                entry_id="synthetic-formant-male_like-low_f0-a",
+                dataset="synthetic_formants",
+                archive_key="synthetic",
+                source_name="synthetic-formant-male_like-low_f0-a.wav",
+                speaker_id="male_like",
+                language="und",
+                bucket="synthetic_formant_anchor",
+                expected_stressor="known KlattGrid formant targets",
+            ),
+        ),
+    )
+
+
 def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -287,6 +313,53 @@ def test_materialize_manifest_uses_ptdb_tug_http_adapter(
 
     assert resolved == {entry.entry_id: str(raw_path)}
     assert calls == [("ptdb", entry.entry_id)]
+
+
+def test_materialize_manifest_uses_synthetic_formant_adapter(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    manifest = _synthetic_manifest()
+    entry = manifest.entries[0]
+    raw_path = (
+        tmp_path
+        / "corpus"
+        / manifest.name
+        / "raw"
+        / entry.dataset
+        / f"{entry.entry_id}.wav"
+    )
+    calls: list[tuple[str, str]] = []
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(
+        download.synthetic_formants,
+        "is_entry_materialized",
+        lambda path: path == raw_path and raw_path.exists(),
+    )
+
+    def fake_materialize_entry(
+        spec: ArchiveSpec,
+        requested_entry: CorpusEntry,
+        destination: Path,
+        *,
+        force: bool = False,
+    ) -> None:
+        assert force is False
+        calls.append((spec.key, requested_entry.entry_id))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(b"wav-data")
+
+    monkeypatch.setattr(
+        download.synthetic_formants,
+        "materialize_entry",
+        fake_materialize_entry,
+    )
+
+    resolved = download.materialize_manifest(manifest)
+
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert calls == [("synthetic", entry.entry_id)]
 
 
 @pytest.mark.parametrize(

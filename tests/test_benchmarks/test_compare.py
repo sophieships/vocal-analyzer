@@ -544,6 +544,112 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
     )
 
 
+def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> None:
+    clean = _row(
+        "synthetic-vq-clean-a",
+        hnr=72.6,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="clean",
+    )
+    clean["result"]["voice_quality"] = {"cpps_db": 23.35}
+    breathy = _row(
+        "synthetic-vq-breathy-a",
+        hnr=25.6,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="breathy",
+    )
+    breathy["result"]["voice_quality"] = {"cpps_db": 18.48}
+    rough = _row(
+        "synthetic-vq-rough-a",
+        hnr=17.1,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="rough",
+    )
+    rough["result"]["voice_quality"] = {"cpps_db": 15.75}
+
+    assert compare.relation_checks([clean, breathy, rough]) == []
+
+    rough["result"]["voice_quality"]["cpps_db"] = 24.0
+
+    findings = compare.relation_checks([clean, breathy, rough])
+
+    assert any(
+        finding["kind"] == "relation"
+        and finding["severity"] == "fail"
+        and "voice_quality.cpps_db" in finding["message"]
+        for finding in findings
+    )
+
+
+def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None:
+    clean = _row(
+        "synthetic-vq-clean-a",
+        hnr=72.6,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="clean",
+    )
+    clean["result"]["voice_quality"] = {"cpps_db": 23.35}
+    breathy = _row(
+        "synthetic-vq-breathy-a",
+        hnr=25.6,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="breathy",
+    )
+    breathy["result"]["voice_quality"] = {"cpps_db": 18.48}
+    rough = _row(
+        "synthetic-vq-rough-a",
+        hnr=17.1,
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="rough",
+    )
+    rough["result"]["voice_quality"] = {"cpps_db": 19.0}
+
+    findings = compare.relation_checks([clean, breathy, rough])
+
+    assert any(
+        finding["kind"] == "relation"
+        and finding["severity"] == "warn"
+        and "breathy synthetic vowel should keep CPPS above rough variant"
+        in finding["message"]
+        for finding in findings
+    )
+
+
+def test_synthetic_voice_quality_relation_skips_duplicate_roles() -> None:
+    first = _row(
+        "synthetic-vq-clean-a",
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="clean",
+    )
+    second = _row(
+        "synthetic-vq-clean-a-copy",
+        spectral_tilt=None,
+        relation_group="synthetic-vq-a-noise",
+        relation_role="clean",
+    )
+
+    findings = compare.relation_checks([first, second])
+
+    assert findings == [
+        {
+            "severity": "warn",
+            "kind": "relation_skipped",
+            "group": "synthetic-vq-a-noise",
+            "message": (
+                "skipped synthetic voice-quality relation because duplicate "
+                "role rows were present: clean"
+            ),
+        }
+    ]
+
+
 def test_gold_standard_formant_expected_value_drift_emits_deviation(
     tmp_path: Path,
     monkeypatch,
