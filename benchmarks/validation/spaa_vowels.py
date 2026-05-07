@@ -7,6 +7,14 @@ from dataclasses import dataclass
 SPAA_RECORD_URL = "https://zenodo.org/records/17611711"
 SPAA_DOI = "10.5281/zenodo.17611711"
 SPAA_LICENSE = "CC-BY-4.0"
+SOURCE_BASELINE = "sustained-vowel-v14"
+SOURCE_GIT_SHA = "c9c6c068479b93775401e1453e34393ff3598272"
+SOURCE_PARSELMOUTH_VERSION = "0.4.7"
+REPRODUCTION_COMMAND = (
+    "uv run python -m benchmarks.run --suite sustained-vowel --json "
+    "&& uv run python -m benchmarks.compare bless-run <run_dir> sustained-vowel-v14 "
+    "--suite sustained-vowel"
+)
 
 
 @dataclass(frozen=True)
@@ -180,6 +188,10 @@ def reference_source(anchor: SpAAFormantAnchor) -> dict[str, object]:
         "doi": SPAA_DOI,
         "record_url": SPAA_RECORD_URL,
         "source_name": anchor.source_name,
+        "source_baseline": SOURCE_BASELINE,
+        "source_git_sha": SOURCE_GIT_SHA,
+        "source_parselmouth_version": SOURCE_PARSELMOUTH_VERSION,
+        "reproduction_command": REPRODUCTION_COMMAND,
         "expected_values_method": (
             "Pinned whole-recording F1/F2/F3 medians from the reviewed "
             "sustained-vowel-v14 acoustic benchmark run on licensed SpAA-LAB "
