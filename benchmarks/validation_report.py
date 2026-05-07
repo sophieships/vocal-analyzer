@@ -160,6 +160,9 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
     summary = comparison.get("summary", {})
     if not isinstance(summary, Mapping):
         summary = {}
+    comparison_status = comparison.get("status")
+    if not isinstance(comparison_status, str) or not comparison_status:
+        comparison_status = "compared"
 
     expected_deviations = _findings_by_kind(failures, "gold_standard_deviation")
     baseline_drift = [
@@ -174,6 +177,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "run_metadata": metadata,
         "suite": suite_name,
         "license_lane": suite_lane(suite_name),
+        "comparison_status": comparison_status,
         "corpus_provenance": _corpus_provenance(suite_name),
         "validation_boundary": VALIDATION_BOUNDARY,
         "entry_validation_boundaries": _row_boundaries(rows),
@@ -205,6 +209,7 @@ def render_markdown(report: Mapping[str, object]) -> str:
         f"- Timestamp: {metadata.get('timestamp', '<unknown>')}",
         f"- Git SHA: {cast(Mapping[str, object], metadata.get('git', {})).get('sha', '<unknown>')}",
         f"- License lane: {report['license_lane']}",
+        f"- Comparison status: {report['comparison_status']}",
         f"- Validation boundary: {report['validation_boundary']}",
         "",
         "## Counts",

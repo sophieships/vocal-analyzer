@@ -128,6 +128,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["schema_version"] == "validation-report-v1"
     assert report["suite"] == "gold-standard"
     assert report["license_lane"] == "gold-standard"
+    assert report["comparison_status"] == "compared"
     assert report["counts"]["comparison_failures"] == 2
     assert report["counts"]["comparison_info"] == 1
     assert report["expected_value_deviations"][0]["kind"] == "gold_standard_deviation"
@@ -143,6 +144,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
 def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None:
     report = validation_report.build_validation_report(_run_dir(tmp_path, comparison=False))
 
+    assert report["comparison_status"] == "not_compared"
     assert report["counts"]["comparison_failures"] == 0
     assert report["counts"]["comparison_warnings"] == 0
     assert report["counts"]["comparison_info"] == 0
@@ -162,6 +164,7 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
 
     assert "# Validation Report" in rendered
     assert "## Corpus Provenance" in rendered
+    assert "Comparison status: compared" in rendered
     assert "gold_standard_deviation" in rendered
     assert "formants.f1_median" in rendered
     assert "externally anchored" in rendered
