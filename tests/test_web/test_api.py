@@ -611,6 +611,9 @@ def test_evidence_status_endpoint_returns_catalog(client):
     by_key = {row["key"]: row for row in payload["metrics"]}
     assert by_key["f0"]["tier"] == "externally anchored"
     assert by_key["speaker_similarity"]["tier"] == "experimental"
+    anchored = payload["tiers"]["externally anchored"]["description"]
+    assert "Selected acoustic pitch/formant checks" in anchored
+    assert "gold-standard benchmark lane" in anchored
 
 
 def test_legacy_api_prefix_is_not_mounted(client):

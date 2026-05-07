@@ -299,8 +299,8 @@ clinical validation claims.
   `public-seed-v15` before the latest public-seed re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
-- `gold-standard-v0.3-formant-anchor` is the active unblessed manifest version
-  for acoustic pitch and formant expected-value rows.
+- `gold-standard-v0.3-formant-anchor` is the active registry-pinned blessed
+  baseline for selected acoustic pitch and formant expected-value rows.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for

@@ -88,8 +88,8 @@ EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
     "externally anchored": {
         "label": "Externally anchored",
         "description": (
-            "Checked against an external or review-pinned acoustic reference "
-            "inside the gold-standard benchmark lane."
+            "Selected acoustic pitch/formant checks against external or "
+            "review-pinned references inside the gold-standard benchmark lane."
         ),
     },
     "continuity-tested": {
