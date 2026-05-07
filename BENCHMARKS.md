@@ -265,10 +265,12 @@ claim.
 The v0.3 gold-standard suite adds 10 SpAA-LAB Vowels rows:
 `gold-standard-spaa-female-{a,e,i,o,u}` and
 `gold-standard-spaa-male-{a,e,i,o,u}`. These rows reuse the CC-BY-4.0 Zenodo
-archive from the sustained-vowel suite but carry `expected_values` for
-whole-recording `formants.f1_median`, `formants.f2_median`, and
-`formants.f3_median`. This is an additive acoustic formant anchor; the
-`sustained-vowel` suite remains the continuity baseline for history and
+archive from the sustained-vowel suite but carry review-pinned
+`expected_values` for whole-recording `formants.f1_median`,
+`formants.f2_median`, and `formants.f3_median`. These values come from the
+reviewed `sustained-vowel-v14` acoustic benchmark run on licensed audio; they
+are reproducibility anchors, not independent published formant measurements.
+The `sustained-vowel` suite remains the continuity baseline for history and
 benchmark comparisons. The SpAA-LAB rows do not validate perception, listener
 outcomes, gender classification, or clinical status.
 

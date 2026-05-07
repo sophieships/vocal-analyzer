@@ -174,7 +174,7 @@ def expected_values(anchor: SpAAFormantAnchor) -> dict[str, dict[str, float]]:
 def reference_source(anchor: SpAAFormantAnchor) -> dict[str, object]:
     """Return manifest provenance for one SpAA-LAB formant-reference row."""
     return {
-        "kind": "licensed_sustained_vowel_formant_reference",
+        "kind": "review_pinned_sustained_vowel_formants",
         "corpus": "SpAA-LAB Vowels",
         "license_spdx": SPAA_LICENSE,
         "doi": SPAA_DOI,
@@ -182,13 +182,15 @@ def reference_source(anchor: SpAAFormantAnchor) -> dict[str, object]:
         "source_name": anchor.source_name,
         "expected_values_method": (
             "Pinned whole-recording F1/F2/F3 medians from the reviewed "
-            "sustained-vowel-v14 acoustic benchmark run; per-vowel formants "
-            "remain additive and descriptive."
+            "sustained-vowel-v14 acoustic benchmark run on licensed SpAA-LAB "
+            "audio; these are reproducibility anchors, not independent "
+            "published formant measurements. Per-vowel formants remain "
+            "additive and descriptive."
         ),
         "formant_ceiling_hz": anchor.formant_ceiling_hz,
         "num_voiced_frames": anchor.num_voiced_frames,
         "validation_boundary": (
-            "Licensed acoustic formant anchor only; not perceptual, listener, "
-            "gender-classification, or clinical validation."
+            "Licensed acoustic formant reproducibility anchor only; not "
+            "perceptual, listener, gender-classification, or clinical validation."
         ),
     }

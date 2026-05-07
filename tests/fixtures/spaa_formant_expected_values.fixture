@@ -1,0 +1,162 @@
+{
+  "spaa-female-a": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 1049.1,
+        "f2_median": 1389.8,
+        "f3_median": 2771.6
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5500.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 1131,
+      "source_name": "A_female.wav"
+    }
+  },
+  "spaa-female-e": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 647.1,
+        "f2_median": 2166.9,
+        "f3_median": 2867.6
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5500.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 1027,
+      "source_name": "E_female.wav"
+    }
+  },
+  "spaa-female-i": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 273.0,
+        "f2_median": 2593.0,
+        "f3_median": 3556.9
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5500.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 1023,
+      "source_name": "I_female.wav"
+    }
+  },
+  "spaa-female-o": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 763.5,
+        "f2_median": 1101.8,
+        "f3_median": 2763.5
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5500.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 1135,
+      "source_name": "O_female.wav"
+    }
+  },
+  "spaa-female-u": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 380.6,
+        "f2_median": 693.7,
+        "f3_median": 2630.3
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5500.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 1031,
+      "source_name": "U_female.wav"
+    }
+  },
+  "spaa-male-a": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 679.5,
+        "f2_median": 1160.1,
+        "f3_median": 2647.6
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5000.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 881,
+      "source_name": "A_male.wav"
+    }
+  },
+  "spaa-male-e": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 467.1,
+        "f2_median": 1731.3,
+        "f3_median": 2522.1
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5000.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 898,
+      "source_name": "E_male.wav"
+    }
+  },
+  "spaa-male-i": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 328.8,
+        "f2_median": 2108.6,
+        "f3_median": 2699.1
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5000.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 843,
+      "source_name": "I_male.wav"
+    }
+  },
+  "spaa-male-o": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 574.2,
+        "f2_median": 1035.5,
+        "f3_median": 2605.9
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5000.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 838,
+      "source_name": "O_male.wav"
+    }
+  },
+  "spaa-male-u": {
+    "expected_values": {
+      "formants": {
+        "f1_median": 377.4,
+        "f2_median": 794.3,
+        "f3_median": 2607.0
+      }
+    },
+    "reference_source": {
+      "doi": "10.5281/zenodo.17611711",
+      "formant_ceiling_hz": 5000.0,
+      "kind": "review_pinned_sustained_vowel_formants",
+      "num_voiced_frames": 936,
+      "source_name": "U_male.wav"
+    }
+  }
+}

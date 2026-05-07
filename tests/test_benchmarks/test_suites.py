@@ -138,11 +138,11 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
             "f3_median",
         }
         assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "licensed_sustained_vowel_formant_reference"
+        assert entry.reference_source["kind"] == "review_pinned_sustained_vowel_formants"
         assert entry.reference_source["license_spdx"] == "CC-BY-4.0"
         assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
         boundary = str(entry.reference_source["validation_boundary"])
-        assert "Licensed acoustic formant anchor only" in boundary
+        assert "Licensed acoustic formant reproducibility anchor only" in boundary
         assert "not perceptual" in boundary
         assert "gender-classification" in boundary
         assert "clinical validation" in boundary

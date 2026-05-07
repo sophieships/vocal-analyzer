@@ -29,9 +29,12 @@ of those default lanes until the terms are captured here.
 - Voice-quality cross-check: **PVQD** (CC-BY-4.0), with **SVD** (CC-BY-4.0) as an extended-severity companion.
 - Formant anchor for gold-standard lanes: **SpAA-LAB Vowels** (CC-BY-4.0),
   via the Zenodo archive already used by the sustained-vowel continuity lane.
-  The v0.3 gold-standard rows compare whole-recording acoustic F1/F2/F3
-  medians only; they are additive to the sustained-vowel continuity baseline
-  and are not perception, gender-classification, or clinical validation.
+  The v0.3 gold-standard rows compare review-pinned whole-recording acoustic
+  F1/F2/F3 medians only. Those values come from the reviewed
+  sustained-vowel-v14 benchmark run on licensed audio, not from independent
+  published formant tables. They are additive to the sustained-vowel continuity
+  baseline and are not perception, gender-classification, or clinical
+  validation.
 
 Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustained_vowel.py`, and any future gold-standard manifest) is the executable source of lane classification; this file is the audit trail for the reasoning.
 
