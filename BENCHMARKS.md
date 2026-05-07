@@ -85,6 +85,15 @@ uv run python -m benchmarks.run --suite gold-standard
 uv run python -m benchmarks.run --suite public-seed --subset smoke
 ```
 
+Render a reviewable validation report for a run directory:
+
+```bash
+uv run python -m benchmarks.validation_report benchmarks/.artifacts/runs/<run>
+uv run python -m benchmarks.validation_report benchmarks/.artifacts/runs/<run> \
+  --json /tmp/validation-report.json \
+  --markdown /tmp/validation-report.md
+```
+
 Run the exact same suite twice and check local stability:
 
 ```bash
@@ -273,6 +282,16 @@ are reproducibility anchors, not independent published formant measurements.
 The `sustained-vowel` suite remains the continuity baseline for history and
 benchmark comparisons. The SpAA-LAB rows do not validate perception, listener
 outcomes, gender classification, or clinical status.
+
+## Validation Reports
+
+`benchmarks.validation_report` renders benchmark run artifacts into
+`validation-report.json` and `validation-report.md`. The report includes run
+metadata, corpus provenance and license lane, comparison failure/warning/info
+counts, expected-value deviations, baseline drift findings, per-metric evidence
+tiers, and validation-boundary text. The report is an acoustic evidence review
+artifact only; it does not make perceptual, listener, gender-classification, or
+clinical validation claims.
 
 ## Current Scope
 
