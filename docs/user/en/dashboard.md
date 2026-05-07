@@ -102,6 +102,20 @@ Hover or focus the icon to read the tooltip. A commit-21 change adds
 a **"Learn more →"** link to each tile that carries the reader into
 the relevant reference page.
 
+### Evidence Status
+
+A compact acoustic-evidence card summarizes the evidence tier attached
+to the metrics in the current result:
+
+- **Externally anchored** — checked against a gold-standard acoustic
+  reference or review-pinned acoustic anchor.
+- **Continuity-tested** — tracked against blessed benchmark baselines.
+- **Descriptive only** — useful context without an external anchor.
+- **Experimental** — opt-in or early-stage tracking cue.
+
+These labels describe benchmark support for the measurement, not whether
+the recording will be perceived a certain way.
+
 ### Vowel Space (F1 × F2)
 
 A scatter plot of detected vowel segments on F1 × F2 axes, with vowel-
@@ -149,6 +163,10 @@ Tiles with non-default confidence display a small badge:
 - **Low** — reported with an explicit "read with caution" framing.
 - **Unavailable** — the measurement could not be computed reliably
   for this recording; no value is shown.
+
+Evidence-status badges may appear alongside confidence badges. Confidence
+describes this recording's measurement quality; evidence status describes the
+metric's broader acoustic benchmark support.
 
 ## Comparing across sessions
 

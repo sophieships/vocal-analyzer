@@ -17,3 +17,15 @@ Errors use the structured envelope from `vocal_analyzer.web.errors.ApiError`:
 
 The committed OpenAPI contract lives at `docs/api/openapi.json`. Regenerate it
 with `make openapi`; CI fails if the artifact drifts from the application.
+
+## Evidence Status
+
+Completed analysis payloads include an `evidence_status` object alongside the
+`metrics` array. Each metric dictionary also carries
+`extras.evidence_status` when the metric maps to a documented evidence tier.
+The tiers are acoustic evidence labels only: `externally anchored`,
+`continuity-tested`, `descriptive only`, and `experimental`.
+
+`GET /api/v1/evidence-status` returns the static tier catalog and the shared
+validation-boundary text for API clients that want to render the labels before
+an analysis has completed.

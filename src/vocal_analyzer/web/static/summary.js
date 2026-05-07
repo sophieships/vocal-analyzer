@@ -148,6 +148,19 @@ function renderTileGrid(container, metrics) {
       tile.appendChild(chip);
     }
 
+    if (extras.evidence_status && extras.evidence_status.label) {
+      const status = extras.evidence_status;
+      const tierSlug = String(status.tier || '').replace(/\s+/g, '-');
+      const chip = document.createElement('span');
+      chip.className =
+        'metric-tile-evidence '
+        + `metric-tile-evidence-${tierSlug}`;
+      chip.textContent = status.label;
+      chip.setAttribute('aria-label', `Evidence status: ${status.label}`);
+      if (status.description) chip.title = status.description;
+      tile.appendChild(chip);
+    }
+
     if (metric.tooltip) {
       const tooltipId = `tile-tip-${++_tileTooltipCounter}`;
 
@@ -188,6 +201,41 @@ function renderTileGrid(container, metrics) {
 
     container.appendChild(tile);
   }
+}
+
+/** Render the analysis-level acoustic evidence status card. */
+function renderEvidenceStatus(container, evidenceStatus) {
+  const card = document.getElementById('evidence-status-card');
+  if (!container) return;
+  container.replaceChildren();
+
+  const metrics = evidenceStatus && Array.isArray(evidenceStatus.metrics)
+    ? evidenceStatus.metrics
+    : [];
+  if (card) card.hidden = metrics.length === 0;
+  if (!metrics.length) return;
+
+  const boundary = document.createElement('p');
+  boundary.className = 'evidence-boundary';
+  boundary.textContent = evidenceStatus.validation_boundary || '';
+  container.appendChild(boundary);
+
+  const list = document.createElement('dl');
+  list.className = 'evidence-tier-list';
+  const counts = evidenceStatus.counts || {};
+  const tierEntries = Object.entries(evidenceStatus.tiers || {});
+  for (const [tier, definition] of tierEntries) {
+    const count = counts[tier] || 0;
+    if (!count) continue;
+
+    const term = document.createElement('dt');
+    term.textContent = definition.label || tier;
+    const def = document.createElement('dd');
+    const noun = count === 1 ? 'metric' : 'metrics';
+    def.textContent = `${count} ${noun} - ${definition.description || ''}`;
+    list.append(term, def);
+  }
+  container.appendChild(list);
 }
 
 /** Inject server-rendered SVG into a container as a parsed DOM subtree.
@@ -400,6 +448,10 @@ function buildSummary(result) {
 
   document.getElementById('spectrum-bars').replaceChildren(...barNodes);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
+  renderEvidenceStatus(
+    document.getElementById('evidence-status'),
+    result.evidence_status,
+  );
   renderVowelCharts(result);
   renderDetailList(document.getElementById('detail-measurements'), metrics);
 }
@@ -453,5 +505,6 @@ function applyDocsLinks(metrics, docsLinks) {
 }
 
 window.buildSummary = buildSummary;
+window.renderEvidenceStatus = renderEvidenceStatus;
 window._fetchDocsLinks = _fetchDocsLinks;
 window._applyDocsLinks = applyDocsLinks;

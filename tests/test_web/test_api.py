@@ -595,6 +595,24 @@ def test_health_endpoint_returns_ok(client):
     assert resp.json() == {"status": "ok"}
 
 
+def test_evidence_status_endpoint_returns_catalog(client):
+    resp = client.get("/api/v1/evidence-status")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["schema_version"] == "metric-evidence-status-v1"
+    assert "not claim perceptual" in payload["validation_boundary"]
+    assert set(payload["tiers"]) == {
+        "externally anchored",
+        "continuity-tested",
+        "descriptive only",
+        "experimental",
+    }
+    by_key = {row["key"]: row for row in payload["metrics"]}
+    assert by_key["f0"]["tier"] == "externally anchored"
+    assert by_key["speaker_similarity"]["tier"] == "experimental"
+
+
 def test_legacy_api_prefix_is_not_mounted(client):
     resp = client.get("/api/health")
     assert resp.status_code == 404
@@ -1204,6 +1222,7 @@ def test_upload_happy_path_returns_completed_result(client):
     assert f0_metric["classification"] == "feminine"
     assert f0_metric["formatted_value"] == "205.0 Hz"
     assert f0_metric["tooltip"]
+    assert f0_metric["extras"]["evidence_status"]["tier"] == "externally anchored"
     # Structured per-metric confidence travels alongside the metrics
     # array so the dashboard can surface degraded-metric badges without
     # pattern-matching on warning text.
@@ -1216,6 +1235,16 @@ def test_upload_happy_path_returns_completed_result(client):
         "high_f0_burg_instability"
         in payload["metric_evidence"]["resonance"]["reasons"]
     )
+    # Evidence status is a separate acoustic-boundary payload, distinct
+    # from per-recording measurement confidence.
+    assert payload["evidence_status"]["schema_version"] == "metric-evidence-status-v1"
+    assert "not claim perceptual" in payload["evidence_status"]["validation_boundary"]
+    assert payload["evidence_status"]["counts"]["externally anchored"] >= 4
+    evidence_by_key = {
+        row["key"]: row for row in payload["evidence_status"]["metrics"]
+    }
+    assert evidence_by_key["f0"]["tier"] == "externally anchored"
+    assert evidence_by_key["formant_dispersion"]["tier"] == "continuity-tested"
     # Vowel chart SVGs are populated only when per-vowel data exists; this
     # synthetic fixture has whole-recording formants only, so both should
     # come back as null rather than empty strings.

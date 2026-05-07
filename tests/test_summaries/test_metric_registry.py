@@ -22,7 +22,10 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.summaries.metric_registry import (
     MetricCategory,
     MetricDisplay,
+    build_evidence_status,
+    build_evidence_status_catalog,
     build_metric_displays,
+    evidence_status_for_metric,
     metric_display_to_dict,
     metrics_by_category,
 )
@@ -216,6 +219,51 @@ def test_metric_display_to_dict_passes_structured_extras_through():
     payload = metric_display_to_dict(f0)
     assert payload["extras"]["confidence"] == "moderate"
     assert payload["extras"]["confidence_reasons"] == ["low_snr"]
+    assert payload["extras"]["evidence_status"]["tier"] == "externally anchored"
+
+
+def test_metric_display_to_dict_adds_evidence_status_without_mutating_display():
+    result = _make_result()
+    f0 = next(m for m in build_metric_displays(result) if m.key == "f0")
+
+    payload = metric_display_to_dict(f0)
+
+    assert f0.extras == {}
+    assert payload["extras"]["evidence_status"]["label"] == "Externally anchored"
+
+
+def test_evidence_status_catalog_exposes_tiers_and_boundary():
+    catalog = build_evidence_status_catalog()
+
+    assert catalog["schema_version"] == "metric-evidence-status-v1"
+    assert "not claim perceptual" in catalog["validation_boundary"]
+    assert set(catalog["tiers"]) == {
+        "externally anchored",
+        "continuity-tested",
+        "descriptive only",
+        "experimental",
+    }
+    by_key = {row["key"]: row for row in catalog["metrics"]}
+    assert by_key["f0"]["tier"] == "externally anchored"
+    assert by_key["speaker_similarity"]["tier"] == "experimental"
+
+
+def test_build_evidence_status_summarizes_current_result_metrics():
+    result = _make_result()
+    displays = build_metric_displays(result)
+
+    status = build_evidence_status(displays)
+
+    assert status["schema_version"] == "metric-evidence-status-v1"
+    assert "not claim perceptual" in status["validation_boundary"]
+    assert status["counts"]["externally anchored"] >= 4
+    assert status["counts"]["continuity-tested"] >= 1
+    keys = {row["key"] for row in status["metrics"]}
+    assert {"f0", "formant_dispersion", "f1_median"} <= keys
+
+
+def test_evidence_status_for_unknown_metric_is_absent():
+    assert evidence_status_for_metric("warning_0") is None
 
 
 def test_f0_tooltip_frames_metric_as_correlate_not_verdict():

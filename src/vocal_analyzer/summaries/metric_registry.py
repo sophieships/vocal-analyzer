@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Final
 
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
@@ -76,6 +77,127 @@ class MetricDisplay:
     # that reads these keys is responsible for handling the value type
     # it expects.
     extras: dict[str, object] = field(default_factory=dict)
+
+
+EVIDENCE_STATUS_SCHEMA_VERSION: Final = "metric-evidence-status-v1"
+EVIDENCE_VALIDATION_BOUNDARY: Final = (
+    "Acoustic evidence status only. These tiers do not claim perceptual, "
+    "listener, gender-classification, or clinical validation."
+)
+EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
+    "externally anchored": {
+        "label": "Externally anchored",
+        "description": (
+            "Checked against an external or review-pinned acoustic reference "
+            "inside the gold-standard benchmark lane."
+        ),
+    },
+    "continuity-tested": {
+        "label": "Continuity-tested",
+        "description": (
+            "Tracked against blessed benchmark baselines to catch regression "
+            "drift over time."
+        ),
+    },
+    "descriptive only": {
+        "label": "Descriptive only",
+        "description": (
+            "Reported as contextual acoustic data without an external anchor "
+            "or continuity classification."
+        ),
+    },
+    "experimental": {
+        "label": "Experimental",
+        "description": (
+            "Available as an opt-in or early-stage tracking cue with narrower "
+            "evidence than the acoustic baseline metrics."
+        ),
+    },
+}
+
+_DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
+    "f0": "externally anchored",
+    "f1_median": "externally anchored",
+    "f2_median": "externally anchored",
+    "f3_median": "externally anchored",
+    "formant_dispersion": "continuity-tested",
+    "pitch_expressiveness": "continuity-tested",
+    "pitch_range": "continuity-tested",
+    "percentage_voiced": "continuity-tested",
+    "vtl_cm": "continuity-tested",
+    "hnr_db": "continuity-tested",
+    "voice_quality": "continuity-tested",
+    "cpps_db": "continuity-tested",
+    "sibilant_cog": "continuity-tested",
+    "sibilant_spread": "continuity-tested",
+    "sibilant_skewness": "continuity-tested",
+    "sibilant_kurtosis": "continuity-tested",
+    "f4_median": "continuity-tested",
+    "formant_ceiling_hz": "continuity-tested",
+    "f0_distribution": "descriptive only",
+    "f0_tilt_coherence": "descriptive only",
+    "pitch_dynamism_quotient": "descriptive only",
+    "alpha_ratio": "descriptive only",
+    "hammarberg_index": "descriptive only",
+    "spectral_slope": "descriptive only",
+    "num_voiced_frames": "descriptive only",
+    "per_vowel_coverage": "descriptive only",
+    "duration_seconds": "descriptive only",
+    "sample_rate": "descriptive only",
+    "speaker_similarity": "experimental",
+}
+
+
+def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
+    """Return display-facing evidence status for a metric registry key."""
+    tier = _DISPLAY_METRIC_EVIDENCE_TIERS.get(metric_key)
+    if tier is None:
+        return None
+    definition = EVIDENCE_TIER_DEFINITIONS[tier]
+    return {
+        "tier": tier,
+        "label": definition["label"],
+        "description": definition["description"],
+    }
+
+
+def build_evidence_status(displays: list[MetricDisplay]) -> dict[str, object]:
+    """Build the per-result evidence-status summary exposed by the API."""
+    metrics: list[dict[str, str]] = []
+    counts: dict[str, int] = {tier: 0 for tier in EVIDENCE_TIER_DEFINITIONS}
+    for display in displays:
+        status = evidence_status_for_metric(display.key)
+        if status is None:
+            continue
+        tier = status["tier"]
+        counts[tier] += 1
+        metrics.append({
+            "key": display.key,
+            "label": display.label,
+            **status,
+        })
+    return {
+        "schema_version": EVIDENCE_STATUS_SCHEMA_VERSION,
+        "validation_boundary": EVIDENCE_VALIDATION_BOUNDARY,
+        "tiers": EVIDENCE_TIER_DEFINITIONS,
+        "counts": counts,
+        "metrics": metrics,
+    }
+
+
+def build_evidence_status_catalog() -> dict[str, object]:
+    """Return the static evidence-status catalog for API clients."""
+    metrics = [
+        {"key": key, **status}
+        for key in sorted(_DISPLAY_METRIC_EVIDENCE_TIERS)
+        if (status := evidence_status_for_metric(key)) is not None
+    ]
+    return {
+        "schema_version": EVIDENCE_STATUS_SCHEMA_VERSION,
+        "validation_boundary": EVIDENCE_VALIDATION_BOUNDARY,
+        "tiers": EVIDENCE_TIER_DEFINITIONS,
+        "metrics": metrics,
+    }
 
 
 # --- Tooltips -----------------------------------------------------------------
@@ -797,6 +919,10 @@ def metrics_by_category(
 
 def metric_display_to_dict(display: MetricDisplay) -> dict:
     """Serialize one MetricDisplay for JSON transport."""
+    extras = dict(display.extras)
+    status = evidence_status_for_metric(display.key)
+    if status is not None:
+        extras["evidence_status"] = status
     return {
         "key": display.key,
         "label": display.label,
@@ -806,5 +932,5 @@ def metric_display_to_dict(display: MetricDisplay) -> dict:
         "formatted_value": display.formatted_value,
         "classification": display.classification,
         "tooltip": display.tooltip,
-        "extras": dict(display.extras),
+        "extras": extras,
     }
