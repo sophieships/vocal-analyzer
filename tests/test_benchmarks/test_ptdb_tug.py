@@ -95,7 +95,11 @@ def test_fetch_bytes_adds_context_to_read_timeouts(
 
 def test_manifest_expected_values_match_committed_reference_fixture() -> None:
     fixture = json.loads(EXPECTED_PITCH_FIXTURE.read_text())
-    by_id = {entry.entry_id: entry for entry in GOLD_STANDARD_MANIFEST.entries}
+    by_id = {
+        entry.entry_id: entry
+        for entry in GOLD_STANDARD_MANIFEST.entries
+        if entry.dataset == "ptdb_tug"
+    }
 
     assert set(by_id) == set(fixture)
     for entry_id, expected in fixture.items():

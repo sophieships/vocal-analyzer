@@ -20,3 +20,5 @@
 | `public-seed` | `ravdess_speech` | `CC-BY-NC-SA-4.0` | false | `non_commercial` |
 | `public-seed` | `thorsten_2021_02` | `CC0-1.0` | true | `free` |
 | `sustained-vowel` | `spaa_vowels` | `CC-BY-4.0` | true | `attribution` |
+| `gold-standard` | `ptdb_tug_speech_data` | `ODbL-1.0` | true | `attribution` |
+| `gold-standard` | `spaa_vowels` | `CC-BY-4.0` | true | `attribution` |

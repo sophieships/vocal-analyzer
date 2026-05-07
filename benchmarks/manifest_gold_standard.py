@@ -1,17 +1,18 @@
 """External-reference benchmark suite.
 
 The gold-standard suite carries rows with ``expected_values`` backed by
-externally sourced acoustic references. The first v0.2 anchor is PTDB-TUG
-pitch: microphone speech is analyzed by Vocal Analyzer and compared with the
-paired laryngograph-derived REF F0 track. This is an acoustic pitch anchor,
-not perceptual validation.
+externally sourced acoustic references. PTDB-TUG anchors acoustic pitch against
+paired laryngograph-derived REF F0 tracks. SpAA-LAB anchors licensed sustained
+vowel formants against reviewed acoustic benchmark references. These are
+acoustic anchors, not perceptual validation.
 """
 
 from __future__ import annotations
 
+from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.tolerances import MetricTolerance
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import ptdb_tug, spaa_vowels
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "ptdb_tug_speech_data": ArchiveSpec(
@@ -25,7 +26,8 @@ ARCHIVES: dict[str, ArchiveSpec] = {
             "PTDB-TUG official per-file HTTP tree; downloads selected MIC WAVs "
             "and paired REF F0 sidecars on demand."
         ),
-    )
+    ),
+    "spaa_vowels": SUSTAINED_VOWEL_ARCHIVES["spaa_vowels"],
 }
 
 PITCH_ANCHORS: tuple[ptdb_tug.PTDBPitchAnchor, ...] = (
@@ -52,7 +54,7 @@ PITCH_ANCHORS: tuple[ptdb_tug.PTDBPitchAnchor, ...] = (
 )
 
 
-def _entry(anchor: ptdb_tug.PTDBPitchAnchor) -> CorpusEntry:
+def _pitch_entry(anchor: ptdb_tug.PTDBPitchAnchor) -> CorpusEntry:
     return CorpusEntry(
         entry_id=f"ptdb-tug-{anchor.speaker_id.lower()}-{anchor.utterance_id}",
         dataset="ptdb_tug",
@@ -69,11 +71,36 @@ def _entry(anchor: ptdb_tug.PTDBPitchAnchor) -> CorpusEntry:
     )
 
 
-ENTRIES: tuple[CorpusEntry, ...] = tuple(_entry(anchor) for anchor in PITCH_ANCHORS)
+def _formant_entry(anchor: spaa_vowels.SpAAFormantAnchor) -> CorpusEntry:
+    return CorpusEntry(
+        entry_id=f"gold-standard-{anchor.entry_id}",
+        dataset="spaa_vowels",
+        archive_key="spaa_vowels",
+        source_name=anchor.source_name,
+        speaker_id=anchor.speaker_id,
+        language="und",
+        bucket="external_formant_anchor",
+        expected_stressor="licensed sustained-vowel formant reference",
+        tags=("gold_standard", "formant_anchor", "spaa_vowels", *anchor.tags),
+        relation_group=anchor.relation_group,
+        relation_role=anchor.relation_role,
+        license_note="CC-BY 4.0 via Zenodo",
+        expected_values=spaa_vowels.expected_values(anchor),
+        reference_source=spaa_vowels.reference_source(anchor),
+    )
+
+
+PITCH_ENTRIES: tuple[CorpusEntry, ...] = tuple(
+    _pitch_entry(anchor) for anchor in PITCH_ANCHORS
+)
+FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
+    _formant_entry(anchor) for anchor in spaa_vowels.FORMANT_ANCHORS
+)
+ENTRIES: tuple[CorpusEntry, ...] = (*PITCH_ENTRIES, *FORMANT_ENTRIES)
 
 GOLD_STANDARD_MANIFEST = SuiteManifest(
     name="gold-standard",
-    version="v0.2-pitch-anchor",
+    version="v0.3-formant-anchor",
     archives=ARCHIVES,
     entries=ENTRIES,
     metric_tolerances={

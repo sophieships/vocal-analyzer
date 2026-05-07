@@ -248,7 +248,7 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 - `benchmarks/.artifacts/perf/runs/<timestamp>-<shortsha>/summary.md`
 - `benchmarks/.artifacts/perf/history.jsonl` (append-only)
 
-## Gold-Standard Pitch Anchor
+## Gold-Standard Acoustic Anchors
 
 The v0.2 gold-standard suite starts with two PTDB-TUG rows:
 `ptdb-tug-f01-si455` and `ptdb-tug-m01-sx8`. The adapter downloads only those
@@ -262,12 +262,24 @@ external acoustic reference, not to the same pipeline on a prior commit. This
 is an external acoustic pitch anchor, not a listener or gender-perception
 claim.
 
+The v0.3 gold-standard suite adds 10 SpAA-LAB Vowels rows:
+`gold-standard-spaa-female-{a,e,i,o,u}` and
+`gold-standard-spaa-male-{a,e,i,o,u}`. These rows reuse the CC-BY-4.0 Zenodo
+archive from the sustained-vowel suite but carry `expected_values` for
+whole-recording `formants.f1_median`, `formants.f2_median`, and
+`formants.f3_median`. This is an additive acoustic formant anchor; the
+`sustained-vowel` suite remains the continuity baseline for history and
+benchmark comparisons. The SpAA-LAB rows do not validate perception, listener
+outcomes, gender classification, or clinical status.
+
 ## Current Scope
 
 - `public-seed-v16` is the active whole-recording continuity baseline (was
   `public-seed-v15` before the latest public-seed re-blessing).
 - `sustained-vowel-v14` is the active formant-anchor baseline for sustained
   vowels (was `sustained-vowel-v13` before the descriptive-framing release).
+- `gold-standard-v0.3-formant-anchor` is the active unblessed manifest version
+  for acoustic pitch and formant expected-value rows.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for
