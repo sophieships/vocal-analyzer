@@ -6,8 +6,7 @@
     "expected_values": {
       "pitch": {
         "mean": 191.3704938327647,
-        "median": 190.252983093,
-        "percentage_voiced": 0.17346938775510204
+        "median": 190.252983093
       }
     }
   },
@@ -18,8 +17,7 @@
     "expected_values": {
       "pitch": {
         "mean": 107.38096450546611,
-        "median": 106.683158875,
-        "percentage_voiced": 0.24147339699863574
+        "median": 106.683158875
       }
     }
   }

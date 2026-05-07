@@ -79,6 +79,5 @@ GOLD_STANDARD_MANIFEST = SuiteManifest(
     metric_tolerances={
         "pitch.mean": MetricTolerance(absolute=15.0, relative=0.08),
         "pitch.median": MetricTolerance(absolute=15.0, relative=0.08),
-        "pitch.percentage_voiced": MetricTolerance(absolute=0.25, relative=0.15),
     },
 )

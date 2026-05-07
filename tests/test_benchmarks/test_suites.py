@@ -85,7 +85,6 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
     assert archive.commercial_use is True
     assert archive.redistribution == "attribution"
     assert manifest.metric_tolerances["pitch.median"].allowed_delta(120.0) == 15.0
-    assert manifest.metric_tolerances["pitch.percentage_voiced"].allowed_delta(0.2) == 0.25
 
     for entry in manifest.entries:
         assert entry.archive_key == "ptdb_tug_speech_data"
@@ -98,7 +97,6 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert set(entry.expected_values["pitch"]) == {
             "mean",
             "median",
-            "percentage_voiced",
         }
         assert entry.reference_source is not None
         assert entry.reference_source["kind"] == "laryngograph_f0_track"
@@ -107,6 +105,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert str(entry.reference_source["reference_url"]).endswith(".f0")
         assert entry.reference_source["reference_sha256"]
         assert entry.reference_source["reference_size_bytes"]
+        assert entry.reference_source["reference_voiced_fraction"]
         boundary = str(entry.reference_source["validation_boundary"])
         assert "External acoustic pitch reference only" in boundary
         assert "not a perceptual validation claim" in boundary

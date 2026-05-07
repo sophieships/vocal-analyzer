@@ -5,8 +5,10 @@
 - Adds the first gold-standard acoustic pitch anchor for v0.2.
 - Corpus: PTDB-TUG, sourced through the official per-file HTTP tree.
 - Rows: `ptdb-tug-f01-si455`, `ptdb-tug-m01-sx8`.
-- Expected values: REF `.f0` positive-frame `pitch.mean`, `pitch.median`, and
-  `pitch.percentage_voiced`.
+- Expected values: REF `.f0` positive-frame `pitch.mean` and `pitch.median`.
+- Descriptive provenance: REF voiced fraction remains recorded on the
+  `reference_source` object, but it is not treated as a gold-standard analyzer
+  expectation.
 - Tolerances: manifest-level acoustic-reference tolerances are wider than
   same-pipeline continuity drift tolerances, so first-run findings distinguish
   external reference deviation from ordinary baseline movement.

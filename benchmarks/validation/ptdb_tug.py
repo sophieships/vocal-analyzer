@@ -14,7 +14,6 @@ import statistics
 import tempfile
 import urllib.parse
 import urllib.request
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -98,8 +97,12 @@ def provenance_path(audio_path: Path) -> Path:
 
 
 def is_entry_materialized(audio_path: Path) -> bool:
-    """Return whether both MIC WAV and REF F0 sidecar are present."""
-    return audio_path.exists() and reference_sidecar_path(audio_path).exists()
+    """Return whether MIC WAV, REF F0, and provenance sidecars are present."""
+    return (
+        audio_path.exists()
+        and reference_sidecar_path(audio_path).exists()
+        and provenance_path(audio_path).exists()
+    )
 
 
 def parse_reference_f0(text: str) -> list[float]:
@@ -146,7 +149,6 @@ def expected_values(anchor: PTDBPitchAnchor) -> dict[str, dict[str, float]]:
         "pitch": {
             "mean": anchor.reference_mean_hz,
             "median": anchor.reference_median_hz,
-            "percentage_voiced": anchor.reference_voiced_fraction,
         }
     }
 
@@ -165,9 +167,10 @@ def reference_source(anchor: PTDBPitchAnchor) -> dict[str, object]:
         "reference_url": reference_url(anchor.speaker_id, anchor.utterance_id),
         "reference_sha256": anchor.reference_sha256,
         "reference_size_bytes": anchor.reference_size_bytes,
+        "reference_voiced_fraction": anchor.reference_voiced_fraction,
         "expected_values_method": (
-            "mean/median over positive REF F0 frames; percentage_voiced is "
-            "positive REF frames divided by non-empty REF rows"
+            "mean/median over positive REF F0 frames; REF voiced fraction is "
+            "recorded as descriptive provenance only"
         ),
         "validation_boundary": (
             "External acoustic pitch reference only; not a perceptual validation claim."
@@ -181,7 +184,7 @@ def _hash_bytes(payload: bytes) -> str:
 
 def _fetch_bytes(url: str) -> tuple[bytes, str, dict[str, object]]:
     request = urllib.request.Request(url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
-    with urllib.request.urlopen(request) as response:
+    with urllib.request.urlopen(request, timeout=30) as response:
         payload = response.read()
         response_url = response.geturl() if hasattr(response, "geturl") else url
         headers = {
@@ -191,6 +194,27 @@ def _fetch_bytes(url: str) -> tuple[bytes, str, dict[str, object]]:
             "last_modified": response.headers.get("Last-Modified"),
         }
     return payload, response_url, headers
+
+
+def _verify_reference_identity(entry: CorpusEntry, payload: bytes) -> None:
+    reference_source = entry.reference_source
+    if not isinstance(reference_source, dict):
+        raise ValueError(f"PTDB-TUG entry {entry.entry_id} is missing reference_source")
+    expected_sha256 = reference_source.get("reference_sha256")
+    expected_size = reference_source.get("reference_size_bytes")
+    if not isinstance(expected_sha256, str) or not expected_sha256:
+        raise ValueError(f"PTDB-TUG entry {entry.entry_id} is missing reference_sha256")
+    if not isinstance(expected_size, int) or expected_size <= 0:
+        raise ValueError(f"PTDB-TUG entry {entry.entry_id} is missing reference_size_bytes")
+
+    actual_sha256 = _hash_bytes(payload)
+    actual_size = len(payload)
+    if actual_sha256 != expected_sha256 or actual_size != expected_size:
+        raise ValueError(
+            f"PTDB-TUG REF identity mismatch for {entry.entry_id}: "
+            f"expected sha256={expected_sha256} size={expected_size}, "
+            f"got sha256={actual_sha256} size={actual_size}"
+        )
 
 
 def _write_bytes_atomic(path: Path, payload: bytes) -> None:
@@ -258,6 +282,7 @@ def materialize_entry(
     ref_payload, ref_response_url, ref_headers = _fetch_bytes(ref_url)
     # Parse before publishing either file so malformed REF data cannot leave a
     # half-materialized entry in the cache.
+    _verify_reference_identity(entry, ref_payload)
     reference_pitch_values(ref_payload.decode("utf-8"))
 
     try:
@@ -297,8 +322,3 @@ def materialize_entry(
         ref_path.unlink(missing_ok=True)
         provenance_path(destination).unlink(missing_ok=True)
         raise
-
-
-def entries_missing_sidecars(entries: Iterable[tuple[CorpusEntry, Path]]) -> list[CorpusEntry]:
-    """Return PTDB-TUG entries whose MIC/REF materialization is incomplete."""
-    return [entry for entry, path in entries if not is_entry_materialized(path)]

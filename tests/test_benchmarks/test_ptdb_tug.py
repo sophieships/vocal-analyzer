@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -86,13 +87,22 @@ def test_materialize_entry_downloads_mic_and_reference_sidecar(
     reference_payload = b"0\n190.0\n192.0\n"
     seen_urls: list[str] = []
 
-    def fake_urlopen(request):
+    def fake_urlopen(request, timeout: float = 30):
+        assert timeout == 30
         url = request.full_url
         seen_urls.append(url)
         payload = reference_payload if url.endswith(".f0") else audio_payload
         return _Response(payload, url)
 
     monkeypatch.setattr(ptdb_tug.urllib.request, "urlopen", fake_urlopen)
+    entry = replace(
+        entry,
+        reference_source={
+            **entry.reference_source,
+            "reference_sha256": hashlib.sha256(reference_payload).hexdigest(),
+            "reference_size_bytes": len(reference_payload),
+        },
+    )
 
     ptdb_tug.materialize_entry(spec, entry, destination)
 
@@ -111,3 +121,27 @@ def test_materialize_entry_downloads_mic_and_reference_sidecar(
         reference_payload
     ).hexdigest()
     assert provenance["license_spdx"] == "ODbL-1.0"
+
+
+def test_materialize_entry_rejects_reference_identity_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    entry = GOLD_STANDARD_MANIFEST.entries[0]
+    spec = GOLD_STANDARD_MANIFEST.archive(entry.archive_key)
+    destination = tmp_path / "ptdb-tug-f01-si455.wav"
+    audio_payload = b"RIFF fake wav"
+    reference_payload = b"0\n190.0\n192.0\n"
+
+    def fake_urlopen(request, timeout: float = 30):
+        payload = reference_payload if request.full_url.endswith(".f0") else audio_payload
+        return _Response(payload, request.full_url)
+
+    monkeypatch.setattr(ptdb_tug.urllib.request, "urlopen", fake_urlopen)
+
+    with pytest.raises(ValueError, match="PTDB-TUG REF identity mismatch"):
+        ptdb_tug.materialize_entry(spec, entry, destination)
+
+    assert not destination.exists()
+    assert not ptdb_tug.reference_sidecar_path(destination).exists()
+    assert not ptdb_tug.provenance_path(destination).exists()
