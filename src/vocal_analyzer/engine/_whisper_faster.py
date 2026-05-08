@@ -24,6 +24,11 @@ from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegm
 
 _DEFAULT_DEVICE = "cpu"
 _DEFAULT_COMPUTE_TYPE = "int8"
+# Cap the cache at one entry: the web model selector lets users swap
+# Whisper sizes between requests and each loaded model holds hundreds
+# of MB of CTranslate2 weights. Keeping a single warm model preserves
+# the steady-state speedup without letting RSS grow with every distinct
+# selection.
 _MODEL_CACHE_MAX_SIZE = 1
 _ModelCacheKey = tuple[str, str, str]
 
