@@ -8,19 +8,53 @@ from __future__ import annotations
 
 import resource
 import statistics
+import subprocess
+import sys
 import time
 import tracemalloc
+from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.audio import load_audio
+from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+
+_T = TypeVar("_T")
 
 
 def _config_for_mode(config: AnalysisConfig, *, mode: str) -> AnalysisConfig:
     """Preserve caller config while overriding only the formant mode."""
     return replace(config, formant_mode=mode)
+
+
+def _summarize_ms(timings: list[float]) -> dict[str, object]:
+    if not timings:
+        return {"status": "skipped"}
+    return {
+        "status": "ok",
+        "median_ms": round(statistics.median(timings), 1),
+        "min_ms": round(min(timings), 1),
+        "max_ms": round(max(timings), 1),
+        "std_ms": round(statistics.stdev(timings), 1) if len(timings) > 1 else 0.0,
+        "runs": len(timings),
+    }
+
+
+def _timed_call(fn: Callable[[], _T]) -> tuple[_T, float]:
+    t0 = time.perf_counter()
+    value = fn()
+    t1 = time.perf_counter()
+    return value, (t1 - t0) * 1000
+
+
+def _skipped(reason: str) -> dict[str, object]:
+    return {"status": "skipped", "reason": reason}
 
 
 def measure_imports() -> dict[str, float]:
@@ -93,16 +127,267 @@ def measure_analysis(
             timings.append((t1 - t0) * 1000)
 
         mode_results[mode] = {
-            "median_ms": round(statistics.median(timings), 1),
-            "min_ms": round(min(timings), 1),
-            "max_ms": round(max(timings), 1),
-            "std_ms": round(statistics.stdev(timings), 1) if len(timings) > 1 else 0.0,
+            **_summarize_ms(timings),
             "runs": runs,
         }
 
     return {
         "duration_seconds": round(sound.get_total_duration(), 1),
         "modes": mode_results,
+    }
+
+
+def measure_web_pipeline(
+    fixture_path: Path,
+    config: AnalysisConfig | None = None,
+    runs: int = 5,
+    *,
+    include_transcription: bool = False,
+    whisper_model: str = "tiny",
+) -> dict[str, object]:
+    """Time a local web-equivalent pipeline by phase.
+
+    This intentionally measures fresh computation each run. It does not read
+    persisted job/result caches, and callers should keep that contract if a
+    cache layer is introduced later.
+    """
+    if runs < 1:
+        raise ValueError("runs must be >= 1")
+
+    config = config or AnalysisConfig()
+    phase_timings: dict[str, list[float]] = {
+        "load_audio": [],
+        "transcription": [],
+        "analyze_sound": [],
+        "timeline_extraction": [],
+        "transcript_segment_formants": [],
+        "web_display_summary_chart_prep": [],
+        "total": [],
+    }
+    transcription_status: dict[str, object] = (
+        {"status": "ok"} if include_transcription else _skipped("disabled")
+    )
+
+    for _ in range(runs):
+        total_start = time.perf_counter()
+
+        sound, elapsed = _timed_call(lambda: load_audio(fixture_path))
+        phase_timings["load_audio"].append(elapsed)
+
+        transcript = None
+        if include_transcription:
+            try:
+                from vocal_analyzer.engine.transcription import (
+                    WhisperNotAvailableError,
+                    transcribe_audio,
+                )
+
+                transcript, elapsed = _timed_call(
+                    lambda: transcribe_audio(fixture_path, model_name=whisper_model)
+                )
+                phase_timings["transcription"].append(elapsed)
+                transcription_status = {"status": "ok", "model": whisper_model}
+            except WhisperNotAvailableError as exc:
+                transcription_status = _skipped(str(exc))
+            except ImportError as exc:
+                transcription_status = _skipped(
+                    f"optional transcription dependency unavailable: {exc}"
+                )
+
+        result, elapsed = _timed_call(
+            lambda sound=sound, transcript=transcript: analyze_sound(
+                sound,
+                config=config,
+                file_path=str(fixture_path),
+                transcript_segments=transcript.segments if transcript is not None else None,
+            )
+        )
+        phase_timings["analyze_sound"].append(elapsed)
+
+        selected_formant_ceiling = result.formants.formant_ceiling_hz
+        effective_floor = (
+            result.pitch.effective_floor_hz
+            if result.pitch.effective_floor_hz is not None
+            else config.pitch_floor
+        )
+        effective_ceiling = (
+            result.pitch.effective_ceiling_hz
+            if result.pitch.effective_ceiling_hz is not None
+            else config.pitch_ceiling
+        )
+
+        timeline, elapsed = _timed_call(
+            lambda sound=sound,
+            effective_floor=effective_floor,
+            effective_ceiling=effective_ceiling,
+            selected_formant_ceiling=selected_formant_ceiling,
+            pitch_median_hz=result.pitch.median: extract_timeline(
+                sound,
+                pitch_floor=effective_floor,
+                pitch_ceiling=effective_ceiling,
+                max_formant=selected_formant_ceiling,
+                pitch_median_hz=pitch_median_hz,
+            )
+        )
+        phase_timings["timeline_extraction"].append(elapsed)
+
+        if transcript is not None and result.voiced_times is not None:
+            vowel_formants, elapsed = _timed_call(
+                lambda sound=sound,
+                transcript=transcript,
+                voiced_times=result.voiced_times,
+                selected_formant_ceiling=selected_formant_ceiling,
+                pitch_median_hz=result.pitch.median: extract_segment_formants(
+                    sound,
+                    transcript.segments,
+                    voiced_times,
+                    max_formant=selected_formant_ceiling,
+                    pitch_median_hz=pitch_median_hz,
+                )
+            )
+            transcript.vowel_formants = vowel_formants
+            phase_timings["transcript_segment_formants"].append(elapsed)
+
+        _, elapsed = _timed_call(
+            lambda result=result, timeline=timeline: _prepare_web_display_payload(
+                result,
+                timeline,
+            )
+        )
+        phase_timings["web_display_summary_chart_prep"].append(elapsed)
+        phase_timings["total"].append((time.perf_counter() - total_start) * 1000)
+
+    phases: dict[str, object] = {}
+    for phase, timings in phase_timings.items():
+        if phase == "transcription" and (
+            not include_transcription or transcription_status.get("status") == "skipped"
+        ):
+            phases[phase] = transcription_status
+        elif phase == "transcript_segment_formants" and not timings:
+            phases[phase] = _skipped("no transcript segments")
+        else:
+            phases[phase] = _summarize_ms(timings)
+
+    return {
+        "runs": runs,
+        "result_cache": {"enabled": False},
+        "transcription": transcription_status,
+        "phases": phases,
+    }
+
+
+def _prepare_web_display_payload(result, timeline) -> dict[str, object]:
+    from vocal_analyzer.summaries.interpreter import generate_summary
+    from vocal_analyzer.summaries.metric_registry import (
+        build_metric_displays,
+        metric_display_to_dict,
+    )
+    from vocal_analyzer.visualizations import (
+        render_vowel_bars_svg,
+        render_vowel_space_svg,
+    )
+
+    metric_displays = build_metric_displays(result)
+    return {
+        "analysis": result.to_dict(),
+        "timeline": timeline.to_dict(),
+        "metrics": [metric_display_to_dict(m) for m in metric_displays],
+        "summary": generate_summary(result),
+        "vowel_space_svg": render_vowel_space_svg(result) or None,
+        "vowel_bars_svg": render_vowel_bars_svg(result) or None,
+    }
+
+
+def measure_cli_subprocesses(
+    fixture_path: Path,
+    runs: int = 5,
+    *,
+    include_transcription: bool = False,
+    whisper_model: str = "tiny",
+) -> dict[str, object]:
+    """Time CLI subprocesses using the same commands a local user runs."""
+    if runs < 1:
+        raise ValueError("runs must be >= 1")
+
+    analyze_cmd = [
+        "uv",
+        "run",
+        "vocal-analyzer",
+        "analyze",
+        str(fixture_path),
+        "--format",
+        "json",
+        "--no-save",
+    ]
+    results: dict[str, object] = {
+        "result_cache": {"enabled": False},
+        "analyze": _measure_subprocess_command(analyze_cmd, runs=runs),
+    }
+
+    if include_transcription:
+        if _transcription_deps_available():
+            transcribe_cmd = [
+                "uv",
+                "run",
+                "vocal-analyzer",
+                "transcribe",
+                str(fixture_path),
+                "--format",
+                "json",
+                "--model",
+                whisper_model,
+            ]
+            results["transcribe"] = _measure_subprocess_command(
+                transcribe_cmd,
+                runs=runs,
+            )
+        else:
+            results["transcribe"] = _skipped("faster-whisper is not installed")
+    else:
+        results["transcribe"] = _skipped("disabled")
+
+    return results
+
+
+def _transcription_deps_available() -> bool:
+    try:
+        import faster_whisper  # noqa: F401  # type: ignore[import-untyped]
+    except ImportError:
+        return False
+    return True
+
+
+def _measure_subprocess_command(command: list[str], *, runs: int) -> dict[str, object]:
+    timings: list[float] = []
+    last_returncode = 0
+    last_stderr = ""
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        completed = subprocess.run(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        timings.append((time.perf_counter() - t0) * 1000)
+        last_returncode = completed.returncode
+        last_stderr = completed.stderr.strip()
+        if completed.returncode != 0:
+            return {
+                **_summarize_ms(timings),
+                "status": "failed",
+                "command": command,
+                "returncode": completed.returncode,
+                "stderr_tail": last_stderr[-1000:],
+            }
+
+    return {
+        **_summarize_ms(timings),
+        "command": command,
+        "returncode": last_returncode,
+        "stderr_tail": last_stderr[-1000:],
+        "python_executable": sys.executable,
     }
 
 

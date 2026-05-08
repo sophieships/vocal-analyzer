@@ -20,10 +20,12 @@ from benchmarks._staging import cleanup_staging_dir, prepare_staging_dir, stagin
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
+    measure_cli_subprocesses,
     measure_file_info,
     measure_imports,
     measure_memory,
     measure_scaling,
+    measure_web_pipeline,
 )
 from benchmarks.perf.paths import (
     PERF_HISTORY_FILE,
@@ -65,11 +67,13 @@ def _build_history_record(
     memory: dict[str, float],
     scaling_linear: bool,
     artifact_dir: str,
+    cli: dict[str, object] | None = None,
+    web_pipeline: dict[str, object] | None = None,
 ) -> dict[str, object]:
     modes = analysis.get("modes", {})
     both = modes.get("both", {})
     whole = modes.get("whole", {})
-    return {
+    record = {
         "timestamp": timestamp,
         "branch": git.get("branch", "unknown"),
         "short_sha": git.get("short_sha", "unknown"),
@@ -84,6 +88,24 @@ def _build_history_record(
         "scaling_linear": scaling_linear,
         "artifact_dir": artifact_dir,
     }
+    if web_pipeline:
+        phases = web_pipeline.get("phases", {})
+        total = phases.get("total", {}) if isinstance(phases, dict) else {}
+        analyze = phases.get("analyze_sound", {}) if isinstance(phases, dict) else {}
+        record["web_total_median_ms"] = total.get("median_ms") if isinstance(total, dict) else None
+        record["web_analyze_median_ms"] = (
+            analyze.get("median_ms") if isinstance(analyze, dict) else None
+        )
+    if cli:
+        analyze_cli = cli.get("analyze", {})
+        transcribe_cli = cli.get("transcribe", {})
+        record["cli_analyze_median_ms"] = (
+            analyze_cli.get("median_ms") if isinstance(analyze_cli, dict) else None
+        )
+        record["cli_transcribe_median_ms"] = (
+            transcribe_cli.get("median_ms") if isinstance(transcribe_cli, dict) else None
+        )
+    return record
 
 
 def _render_summary_md(
@@ -97,6 +119,8 @@ def _render_summary_md(
     memory: dict[str, float],
     scaling: list[dict[str, object]],
     scaling_linear: bool,
+    cli: dict[str, object] | None = None,
+    web_pipeline: dict[str, object] | None = None,
 ) -> str:
     lines = [
         "# Performance Benchmark Run",
@@ -153,6 +177,41 @@ def _render_summary_md(
         )
     marker = "linear" if scaling_linear else "NON-LINEAR"
     lines.extend(["", f"Scaling: **{marker}**", ""])
+    if web_pipeline:
+        lines.extend([
+            "## Web-equivalent Pipeline",
+            "",
+            "| Phase | Status | Median | Min | Max |",
+            "|-------|--------|--------|-----|-----|",
+        ])
+        phases = web_pipeline.get("phases", {})
+        if isinstance(phases, dict):
+            for name, payload in phases.items():
+                if not isinstance(payload, dict):
+                    continue
+                lines.append(
+                    f"| {name} | {payload.get('status')} | "
+                    f"{payload.get('median_ms', '')}ms | "
+                    f"{payload.get('min_ms', '')}ms | {payload.get('max_ms', '')}ms |"
+                )
+        lines.append("")
+    if cli:
+        lines.extend([
+            "## CLI Subprocesses",
+            "",
+            "| Command | Status | Median | Min | Max |",
+            "|---------|--------|--------|-----|-----|",
+        ])
+        for name in ("analyze", "transcribe"):
+            payload = cli.get(name, {})
+            if not isinstance(payload, dict):
+                continue
+            lines.append(
+                f"| {name} | {payload.get('status')} | "
+                f"{payload.get('median_ms', '')}ms | "
+                f"{payload.get('min_ms', '')}ms | {payload.get('max_ms', '')}ms |"
+            )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -171,6 +230,8 @@ def _print_summary(
     scaling: list[dict[str, object]],
     scaling_linear: bool,
     run_dir: Path,
+    cli: dict[str, object] | None = None,
+    web_pipeline: dict[str, object] | None = None,
 ) -> None:
     print()
     print("=== Performance Benchmark Results ===")
@@ -210,6 +271,29 @@ def _print_summary(
         print(f"  {row['duration_s']:>5.0f}s -> {row['both_ms']:>7.0f}ms  ({row['ms_per_s']} ms/s)")
     marker = "linear" if scaling_linear else "NON-LINEAR"
     print(f"  Scaling: {marker}")
+    if web_pipeline:
+        print()
+        print("Web-equivalent pipeline:")
+        phases = web_pipeline.get("phases", {})
+        if isinstance(phases, dict):
+            for name, payload in phases.items():
+                if not isinstance(payload, dict):
+                    continue
+                if payload.get("status") == "ok":
+                    print(f"  {name:<34} {payload.get('median_ms', 0):>7.0f}ms median")
+                else:
+                    print(f"  {name:<34} {payload.get('status')} ({payload.get('reason', '')})")
+    if cli:
+        print()
+        print("CLI subprocesses:")
+        for name in ("analyze", "transcribe"):
+            payload = cli.get(name, {})
+            if not isinstance(payload, dict):
+                continue
+            if payload.get("status") == "ok":
+                print(f"  {name:<10} {payload.get('median_ms', 0):>7.0f}ms median")
+            else:
+                print(f"  {name:<10} {payload.get('status')} ({payload.get('reason', '')})")
     print()
     print(f"Artifacts: {run_dir}")
 
@@ -309,6 +393,26 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Comma-separated durations in seconds for scaling check (e.g. 30,60,120,full).",
     )
+    parser.add_argument(
+        "--include-cli",
+        action="store_true",
+        help="Measure CLI subprocess timings.",
+    )
+    parser.add_argument(
+        "--include-web",
+        action="store_true",
+        help="Measure web-equivalent pipeline phase timings.",
+    )
+    parser.add_argument(
+        "--include-transcription",
+        action="store_true",
+        help="Include Whisper transcription phases when available.",
+    )
+    parser.add_argument(
+        "--whisper-model",
+        default="tiny",
+        help="Whisper model to use for transcription benchmarks (default: tiny).",
+    )
     return parser.parse_args()
 
 
@@ -373,6 +477,43 @@ def main() -> None:
         raise SystemExit(str(exc)) from exc
     scaling_linear = check_scaling_linearity(scaling)
 
+    include_web = bool(getattr(args, "include_web", False))
+    include_cli = bool(getattr(args, "include_cli", False))
+    include_transcription = bool(getattr(args, "include_transcription", False))
+    whisper_model = str(getattr(args, "whisper_model", "tiny"))
+
+    web_pipeline = None
+    if include_web:
+        print("Measuring web-equivalent pipeline phases...")
+        try:
+            web_pipeline = _measure_step(
+                "web pipeline",
+                lambda: measure_web_pipeline(
+                    fixture_path,
+                    runs=args.runs,
+                    include_transcription=include_transcription,
+                    whisper_model=whisper_model,
+                ),
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+
+    cli = None
+    if include_cli:
+        print("Measuring CLI subprocesses...")
+        try:
+            cli = _measure_step(
+                "cli subprocesses",
+                lambda: measure_cli_subprocesses(
+                    fixture_path,
+                    runs=args.runs,
+                    include_transcription=include_transcription,
+                    whisper_model=whisper_model,
+                ),
+            )
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+
     # Collect metadata.
     git = git_metadata()
     env = environment_metadata()
@@ -390,6 +531,8 @@ def main() -> None:
         scaling=scaling,
         scaling_linear=scaling_linear,
         run_dir=run_dir,
+        cli=cli,
+        web_pipeline=web_pipeline,
     )
 
     # Write artifacts.
@@ -403,6 +546,8 @@ def main() -> None:
         "memory": memory,
         "scaling": scaling,
         "scaling_linear": scaling_linear,
+        "web_pipeline": web_pipeline,
+        "cli": cli,
     }
 
     summary_md = _render_summary_md(
@@ -415,6 +560,8 @@ def main() -> None:
         memory=memory,
         scaling=scaling,
         scaling_linear=scaling_linear,
+        cli=cli,
+        web_pipeline=web_pipeline,
     )
 
     # Append to history.
@@ -427,6 +574,8 @@ def main() -> None:
         memory=memory,
         scaling_linear=scaling_linear,
         artifact_dir=str(run_dir),
+        cli=cli,
+        web_pipeline=web_pipeline,
     )
     try:
         _write_artifacts(
