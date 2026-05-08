@@ -49,9 +49,11 @@ Analysis overrides, applied to the next upload:
 ### History
 
 Every completed analysis appears as a session here. Click a session
-to load it back into the main view. Sessions persist across browser
-reloads until you explicitly delete them. The app currently has no
-automatic age-based retention policy; see [Storage and privacy](/docs/storage-privacy).
+to load it back into the main view. Row actions let you re-run with
+current settings, export the saved result JSON, download the original
+audio, or delete the session. Sessions persist across browser reloads
+until you explicitly delete them. The app currently has no automatic
+age-based retention policy; see [Storage and privacy](/docs/storage-privacy).
 
 ## The player bar
 
