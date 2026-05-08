@@ -42,30 +42,44 @@ def _write_bundle(
     baseline_name: str,
     dirty: bool = False,
     comparison_passed: bool = True,
+    comparison_failure_count: int = 0,
+    comparison_failures: list[object] | None = None,
+    comparison_warning_count: int = 0,
+    comparison_warnings: list[object] | None = None,
+    failures: list[object] | None = None,
+    results: list[object] | None = None,
+    total_files: int = 1,
     validation_schema: str = "validation-report-v2",
+    validation_suite: str | None = None,
 ) -> None:
     bundle = root / baseline_name
     bundle.mkdir(parents=True, exist_ok=True)
     _write_json(bundle / "metadata.json", _metadata(suite, dirty=dirty))
-    _write_json(bundle / "results.json", [{"entry_id": f"{suite}-entry"}])
-    _write_json(bundle / "failures.json", [])
+    _write_json(
+        bundle / "results.json",
+        results if results is not None else [{"entry_id": f"{suite}-entry"}],
+    )
+    _write_json(bundle / "failures.json", failures if failures is not None else [])
     _write_json(
         bundle / "comparison.json",
         {
             "baseline_name": baseline_name,
-            "failures": [],
+            "failures": comparison_failures if comparison_failures is not None else [],
             "passed": comparison_passed,
             "run_dir": "/tmp/run",
-            "summary": {"failure_count": 0, "warning_count": 0},
-            "total_files": 1,
-            "warnings": [],
+            "summary": {
+                "failure_count": comparison_failure_count,
+                "warning_count": comparison_warning_count,
+            },
+            "total_files": total_files,
+            "warnings": comparison_warnings if comparison_warnings is not None else [],
         },
     )
     (bundle / "summary.md").write_text("# Benchmark Run\n")
     _write_json(
         bundle / "validation-report.json",
         {
-            "run_metadata": {"suite": suite},
+            "run_metadata": {"suite": validation_suite or suite},
             "schema_version": validation_schema,
         },
     )
@@ -112,11 +126,61 @@ def test_audit_registry_baselines_requires_all_release_suites(tmp_path: Path) ->
         )
 
 
+def test_audit_registry_baselines_rejects_invalid_registry_values(tmp_path: Path) -> None:
+    registry_path = tmp_path / "registry.json"
+    _write_registry(
+        registry_path,
+        {
+            "gold-standard": "",
+            "public-seed": "public-seed-v1",
+            "sustained-vowel": "sustained-vowel-v1",
+        },
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="non-empty string"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=tmp_path / "public",
+        )
+
+
 def test_audit_registry_baselines_requires_complete_artifact_set(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     (baseline_root / "public-seed-v1" / "validation-report.md").unlink()
 
     with pytest.raises(baseline_audit.BaselineAuditError, match=r"validation-report\.md"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_empty_results(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        results=[],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="non-empty JSON array"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_results_without_entry_ids(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        results=[{"dataset": "public_seed"}],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="entry_id"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,
@@ -137,6 +201,22 @@ def test_audit_registry_baselines_rejects_dirty_metadata(tmp_path: Path) -> None
         )
 
 
+def test_audit_registry_baselines_rejects_nonempty_failure_artifact(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        failures=[{"entry_id": "entry-1", "error": "boom"}],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="empty JSON array"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_suite_mismatch(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_json(
@@ -145,6 +225,28 @@ def test_audit_registry_baselines_rejects_suite_mismatch(tmp_path: Path) -> None
     )
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="does not match"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_comparison_name_mismatch(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_json(
+        baseline_root / "public-seed-v1" / "comparison.json",
+        {
+            "baseline_name": "public-seed-v0",
+            "failures": [],
+            "passed": True,
+            "run_dir": "/tmp/run",
+            "summary": {"failure_count": 0, "warning_count": 0},
+            "total_files": 1,
+            "warnings": [],
+        },
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="baseline_name"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,
@@ -167,6 +269,56 @@ def test_audit_registry_baselines_rejects_failed_comparison(tmp_path: Path) -> N
         )
 
 
+def test_audit_registry_baselines_rejects_comparison_failures(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        comparison_failure_count=1,
+        comparison_failures=[{"kind": "metric_delta"}],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="comparison failures"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_comparison_warnings(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        comparison_warning_count=1,
+        comparison_warnings=[{"kind": "missing_baseline"}],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="comparison warnings"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_missing_total_file_count(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        total_files=0,
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="total_files"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_stale_validation_schema(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_bundle(
@@ -177,6 +329,22 @@ def test_audit_registry_baselines_rejects_stale_validation_schema(tmp_path: Path
     )
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="validation-report-v2"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_validation_suite_mismatch(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="gold-standard",
+        baseline_name="gold-standard-v1",
+        validation_suite="public-seed",
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match=r"run_metadata\.suite"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,

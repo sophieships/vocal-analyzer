@@ -47,8 +47,13 @@ def _read_registry(path: Path) -> Mapping[str, str]:
         raise BaselineAuditError(f"Baseline registry {path} must contain a JSON object.")
     registry: dict[str, str] = {}
     for suite, baseline_name in payload.items():
-        if isinstance(suite, str) and isinstance(baseline_name, str) and baseline_name:
-            registry[suite] = baseline_name
+        if not isinstance(suite, str) or not suite:
+            raise BaselineAuditError(f"Baseline registry {path} contains an invalid suite key.")
+        if not isinstance(baseline_name, str) or not baseline_name:
+            raise BaselineAuditError(
+                f"Baseline registry {path} value for {suite!r} must be a non-empty string."
+            )
+        registry[suite] = baseline_name
     return registry
 
 
@@ -90,12 +95,19 @@ def _audit_results(path: Path) -> None:
     rows = _read_json(path)
     if not isinstance(rows, list) or not rows:
         raise BaselineAuditError(f"{path} must contain a non-empty JSON array.")
+    for index, row in enumerate(rows):
+        if not isinstance(row, Mapping) or not isinstance(row.get("entry_id"), str):
+            raise BaselineAuditError(
+                f"{path} row {index} must contain a string entry_id."
+            )
 
 
 def _audit_failures(path: Path) -> None:
     failures = _read_json(path)
     if not isinstance(failures, list):
         raise BaselineAuditError(f"{path} must contain a JSON array.")
+    if failures:
+        raise BaselineAuditError(f"{path} must be an empty JSON array for a blessed baseline.")
 
 
 def _audit_comparison(path: Path, *, baseline_name: str) -> None:
@@ -109,6 +121,20 @@ def _audit_comparison(path: Path, *, baseline_name: str) -> None:
         )
     if comparison.get("passed") is not True:
         raise BaselineAuditError(f"{path} must record a passing baseline comparison.")
+    if comparison.get("failures") != []:
+        raise BaselineAuditError(f"{path} must not contain comparison failures.")
+    if comparison.get("warnings") != []:
+        raise BaselineAuditError(f"{path} must not contain comparison warnings.")
+    summary = comparison.get("summary")
+    if not isinstance(summary, Mapping):
+        raise BaselineAuditError(f"{path} must contain a comparison summary object.")
+    if summary.get("failure_count") != 0 or summary.get("warning_count") != 0:
+        raise BaselineAuditError(
+            f"{path} summary must record zero failures and zero warnings."
+        )
+    total_files = comparison.get("total_files")
+    if not isinstance(total_files, int) or total_files <= 0:
+        raise BaselineAuditError(f"{path} must record a positive total_files count.")
 
 
 def _audit_validation_report(path: Path, *, suite_name: str) -> None:
