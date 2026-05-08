@@ -50,7 +50,8 @@ Analysis overrides, applied to the next upload:
 
 Every completed analysis appears as a session here. Click a session
 to load it back into the main view. Sessions persist across browser
-reloads until you explicitly delete them or hit the retention cap.
+reloads until you explicitly delete them. The app currently has no
+automatic age-based retention policy; see [Storage and privacy](/docs/storage-privacy).
 
 ## The player bar
 

@@ -25,15 +25,25 @@ Enrolling a reference is a deliberate **CLI action**, not a web
 action:
 
 ```
-uv run vocal-analyzer enroll --name <my-target> <reference.wav>
+uv run vocal-analyzer enroll-reference <reference.wav> --name <my-target>
 ```
 
 The web UI shows enrolled references in the sidebar's **Speaker
 reference** selector when any exist. If no references are enrolled,
-the selector stays hidden and the tile does not render.
+the selector stays hidden and the tile does not render. The HTTP API
+also exposes reference create/list/delete endpoints for local clients,
+but the dashboard keeps enrollment separate from the normal analyze
+upload flow.
+
+Enrollment JSON is stored locally under the app data directory (or the
+Docker `vocal-data` volume). It contains the embedding, model metadata,
+source path, source sha256, and timestamp; it does not retain a copy of
+the source reference audio after enrollment. Delete enrollments you no
+longer use, and treat the embedding file as sensitive local data.
 
 See `docs/neural/wespeaker.md` in the repository for the full
-enrollment workflow and the supported embedding models.
+enrollment workflow and the supported embedding models, and see
+[Storage and privacy](/docs/storage-privacy) for data lifecycle details.
 
 ## What the value means
 

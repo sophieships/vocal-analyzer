@@ -18,6 +18,33 @@ Errors use the structured envelope from `vocal_analyzer.web.errors.ApiError`:
 The committed OpenAPI contract lives at `docs/api/openapi.json`. Regenerate it
 with `make openapi`; CI fails if the artifact drifts from the application.
 
+## Local storage and privacy boundary
+
+The API is local-first. It does not implement accounts, authentication,
+authorization, TLS, or encryption-at-rest. If you bind the service to a
+network interface, put it behind your own access controls and treat
+recordings, transcripts, result JSON, and speaker enrollments as
+sensitive data.
+
+`POST /api/v1/jobs` stores the uploaded audio as a per-job artifact and,
+after analysis, persists result JSON for history, rerun, and comparison
+views. Completed sessions are visible through `GET /api/v1/sessions`
+and `GET /api/v1/sessions/{session_id}`. The original audio for a saved
+session is available through `GET /api/v1/sessions/{session_id}/audio`.
+`DELETE /api/v1/sessions/{session_id}` removes the job record and its
+per-job artifacts.
+
+`POST /api/v1/references` creates a local speaker enrollment. The
+reference upload is capped by the same 500 MB upload limit as job
+uploads and returns the same structured `upload_too_large` 413 error.
+The resulting enrollment stores the embedding and provenance metadata,
+not the source reference audio. `DELETE /api/v1/references/{name}`
+removes the enrollment JSON.
+
+There is no automatic age-based retention window today. Data remains in
+the platform data directory or Docker volume until deleted through the
+API/UI or removed manually.
+
 ## Evidence Status
 
 Completed analysis payloads include an `evidence_status` object alongside the

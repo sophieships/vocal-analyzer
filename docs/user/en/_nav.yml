@@ -43,6 +43,7 @@ sections:
       - dashboard
       - profiles
       - configuration
+      - storage-privacy
 
   - label: Methodology
     category: explanation
