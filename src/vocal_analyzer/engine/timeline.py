@@ -35,6 +35,25 @@ def extract_timeline(
     intensity contour, and a peak-envelope downsampled waveform —
     everything the Canvas timeline needs.
 
+    Workspace reuse parameters
+    --------------------------
+    When the caller has already run a pitch / formant analysis (e.g.
+    via :func:`prepare_analysis_workspace`), it can short-circuit the
+    expensive Praat passes by passing them in:
+
+    * ``pitch_frame_track`` — replaces the internal ``to_pitch_ac``
+      call. ``pitch_floor`` / ``pitch_ceiling`` are then ignored for
+      the contour but are still used for the intensity pass below.
+    * ``voiced_times`` — used directly for formant-track gating;
+      otherwise derived from the pitch source.
+    * ``formant_obj`` — replaces the internal
+      :func:`prepare_formant_analysis` call. ``max_formant`` /
+      ``pitch_median_hz`` are ignored when set.
+
+    Callers should normally use :func:`extract_timeline_from_workspace`,
+    which wires all three from the workspace; the standalone form
+    exists for tests and ad-hoc callers without a workspace.
+
     This function does NOT populate ``TimelineData.word_segments`` —
     that field is filled in by callers that also run transcription
     (currently ``web/api.py``). When ``extract_timeline`` is called
@@ -98,7 +117,13 @@ def extract_timeline(
 
 
 def extract_timeline_from_workspace(workspace) -> TimelineData:
-    """Extract timeline data from a prepared acoustic analysis workspace."""
+    """Build a :class:`TimelineData` from a prepared workspace.
+
+    Bypasses the pitch and Burg formant passes inside
+    :func:`extract_timeline` by threading the workspace's already-
+    computed ``pitch_frame_track``, ``voiced_times``, and Praat
+    ``Formant`` object through the injection parameters.
+    """
     return extract_timeline(
         workspace.sound,
         pitch_floor=workspace.effective_pitch_floor_hz,
