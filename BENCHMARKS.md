@@ -229,9 +229,10 @@ directory.
   artifact family across `gold-standard`, `public-seed`, and `sustained-vowel`:
   `metadata.json`, `results.json`, `failures.json`, `comparison.json`,
   `summary.md`, `validation-report.json`, and `validation-report.md`.
-- `uv run python -m benchmarks.baseline_audit` validates that registry-pinned
-  release bundles exist, have clean git provenance, contain non-empty results,
-  record a passing comparison, and use `validation-report-v2`.
+- `make bench-audit` (wrapping `uv run python -m benchmarks.baseline_audit`)
+  validates that registry-pinned release bundles exist, have clean git
+  provenance, contain non-empty results, record a passing comparison, and use
+  `validation-report-v2`.
 
 ## Performance Benchmarks
 

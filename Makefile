@@ -94,6 +94,10 @@ bench-gold: SUITE=gold-standard
 bench-gold: BENCH_SUBSET=all
 bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write validation report
 
+.PHONY: bench-audit
+bench-audit: ## Validate registry-pinned baseline bundles and provenance
+	uv run python -m benchmarks.baseline_audit
+
 .PHONY: docs
 docs: ## Build the user-facing docs site from Markdown
 	uv run --group docs python scripts/build_docs.py

@@ -14,6 +14,7 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 - Hosted benchmark smoke (automatic on PR): `uv run python -m benchmarks.run --suite public-seed --subset smoke --json`
 - Hosted smoke compare (automatic on PR): `uv run python -m benchmarks.compare against-baseline <run_dir> <registry-baseline> --subset smoke --exit-nonzero-on-fail`
 - Registry-backed local compare: `make bench-compare SUITE=<suite> BENCH_SUBSET=<all|smoke>`
+- Registry-pinned baseline bundle audit: `make bench-audit`
 - Gold-standard validation compare: `make bench-gold`
 - Local unit suite: `uv run pytest -q`
 - Local lint: `uv run ruff check src tests benchmarks`
