@@ -62,7 +62,9 @@ works out of the box — equivalent to `uv sync --extra web --extra transcribe -
 The `transcribe` extra installs `faster-whisper` (CTranslate2), the
 sole transcription backend. Within one running process, repeated calls with the
 same `(model, device, compute_type)` reuse a warm faster-whisper model instead
-of constructing it for every transcription.
+of constructing it for every transcription. The in-process cache keeps only the
+most recently used model, so switching model sizes may trigger one fresh load
+but does not retain every selected model for the lifetime of the web server.
 
 ## Running the web UI
 

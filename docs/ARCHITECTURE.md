@@ -210,7 +210,9 @@ the main analysis step.
 Whisper transcription uses a process-local faster-whisper model cache keyed by
 `(model_name, device, compute_type)`, with locking around construction and
 per-model transcription. This is intentionally an in-memory runtime cache; it
-does not change when transcription runs or what the CLI/web outputs.
+does not change when transcription runs or what the CLI/web outputs. The cache
+is capped at the single most recently used model so the web model selector does
+not accumulate every model size in memory.
 
 ---
 

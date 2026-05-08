@@ -267,6 +267,26 @@ def test_transcribe_constructs_different_model_names_separately():
     )
 
 
+def test_transcribe_evicts_previous_model_when_model_name_changes():
+    segments = [
+        _FakeSegment(
+            text=" hi",
+            words=[_FakeWord(start=0.0, end=0.2, word=" hi")],
+        )
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        transcribe_faster_whisper(Path("tiny-1.wav"), "tiny")
+        transcribe_faster_whisper(Path("base.wav"), "base")
+        transcribe_faster_whisper(Path("tiny-2.wav"), "tiny")
+
+    assert mock_module.WhisperModel.call_count == 3
+
+
 def test_clear_whisper_model_cache_forces_reconstruction():
     segments = [
         _FakeSegment(

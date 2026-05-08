@@ -12,6 +12,7 @@ This module is a private implementation detail of
 from __future__ import annotations
 
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegm
 
 _DEFAULT_DEVICE = "cpu"
 _DEFAULT_COMPUTE_TYPE = "int8"
+_MODEL_CACHE_MAX_SIZE = 1
 _ModelCacheKey = tuple[str, str, str]
 
 
@@ -32,8 +34,9 @@ class _CachedWhisperModel:
     transcribe_lock: threading.Lock
 
 
-_MODEL_CACHE: dict[_ModelCacheKey, _CachedWhisperModel] = {}
+_MODEL_CACHE: OrderedDict[_ModelCacheKey, _CachedWhisperModel] = OrderedDict()
 _MODEL_CACHE_LOCK = threading.Lock()
+_MODEL_CONSTRUCTION_LOCKS: dict[_ModelCacheKey, threading.Lock] = {}
 
 
 def _require_faster_whisper():
@@ -57,6 +60,7 @@ def clear_whisper_model_cache() -> None:
     """
     with _MODEL_CACHE_LOCK:
         _MODEL_CACHE.clear()
+        _MODEL_CONSTRUCTION_LOCKS.clear()
 
 
 def _get_cached_model(
@@ -70,8 +74,19 @@ def _get_cached_model(
     with _MODEL_CACHE_LOCK:
         cached = _MODEL_CACHE.get(key)
         if cached is not None:
+            _MODEL_CACHE.move_to_end(key)
             return cached
+        construction_lock = _MODEL_CONSTRUCTION_LOCKS.setdefault(
+            key,
+            threading.Lock(),
+        )
 
+    with construction_lock:
+        with _MODEL_CACHE_LOCK:
+            cached = _MODEL_CACHE.get(key)
+            if cached is not None:
+                _MODEL_CACHE.move_to_end(key)
+                return cached
         cached = _CachedWhisperModel(
             model=faster_whisper.WhisperModel(
                 model_name,
@@ -80,7 +95,12 @@ def _get_cached_model(
             ),
             transcribe_lock=threading.Lock(),
         )
-        _MODEL_CACHE[key] = cached
+        with _MODEL_CACHE_LOCK:
+            _MODEL_CACHE[key] = cached
+            _MODEL_CACHE.move_to_end(key)
+            while len(_MODEL_CACHE) > _MODEL_CACHE_MAX_SIZE:
+                _MODEL_CACHE.popitem(last=False)
+            _MODEL_CONSTRUCTION_LOCKS.pop(key, None)
         return cached
 
 
