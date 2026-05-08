@@ -868,9 +868,8 @@ async def get_speaker_references() -> JSONResponse:
     """List enrolled speaker references for the analyze form.
 
     The web UI reads this to populate the optional reference selector.
-    v1 does not accept enrollment uploads via the web; enrollment
-    stays a deliberate CLI action. An empty list means the selector
-    stays hidden in the UI.
+    Reference enrollment is handled separately from the analyze upload
+    flow. An empty list means the selector stays hidden in the UI.
     """
     return await list_references()
 
@@ -1267,8 +1266,7 @@ async def get_session(session_id: str) -> JSONResponse:
     })
 
 
-@router.get("/sessions/{session_id}/audio")
-async def get_session_audio(session_id: str):
+def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     from fastapi.responses import FileResponse
 
@@ -1317,6 +1315,18 @@ async def get_session_audio(session_id: str):
     filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     return FileResponse(audio, media_type=media_type, filename=filename)
+
+
+@router.get("/sessions/{session_id}/audio")
+async def get_session_audio(session_id: str):
+    """Serve the persisted audio file for a saved session."""
+    return _session_audio_response(session_id)
+
+
+@router.head("/sessions/{session_id}/audio")
+async def head_session_audio(session_id: str):
+    """Check whether persisted session audio is available for download."""
+    return _session_audio_response(session_id)
 
 
 @router.post("/sessions/{session_id}/jobs")
@@ -1459,7 +1469,7 @@ async def delete_session(session_id: str):
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
                 message="Session record removed but on-disk artifacts "
-                "could not be cleaned; they will be evicted by retention.",
+                "could not be cleaned; manual cleanup may be needed.",
                 status=500,
             ),
         )

@@ -374,11 +374,23 @@
     link.remove();
   }
 
+  async function readResponseJson(resp, fallback) {
+    const text = await resp.text();
+    if (!text) return resp.ok ? null : { message: fallback };
+    try {
+      return JSON.parse(text);
+    } catch (_err) {
+      if (!resp.ok) return { message: fallback };
+      throw new Error('Response was not valid JSON.');
+    }
+  }
+
   async function exportSessionJson(sessionId, filename) {
     try {
       const resp = await fetch(window.apiClient.getSession(sessionId));
-      const payload = await resp.json();
+      const payload = await readResponseJson(resp, 'Export request failed.');
       if (!resp.ok) throw new Error(readApiError(payload, 'Export request failed.'));
+      if (!payload) throw new Error('Export response was empty.');
       const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
         type: 'application/json',
       });
@@ -392,12 +404,26 @@
     }
   }
 
-  function downloadSessionAudio(sessionId, filename) {
-    triggerDownload(
-      window.apiClient.getSessionAudio(sessionId),
-      safeDownloadName(filename, sessionId)
-    );
-    setStatus('Downloading session audio...');
+  async function downloadSessionAudio(sessionId, filename) {
+    const url = window.apiClient.getSessionAudio(sessionId);
+    try {
+      setStatus('Downloading session audio...');
+      const probe = await fetch(url, { method: 'HEAD' });
+      if (!probe.ok) {
+        let payload = { message: 'Audio download failed.' };
+        try {
+          const errorResp = await fetch(url);
+          payload = await readResponseJson(errorResp, 'Audio download failed.') || payload;
+        } catch (_err) {
+          // Keep the original HEAD failure as the user-facing error.
+        }
+        throw new Error(readApiError(payload, 'Audio download failed.'));
+      }
+      triggerDownload(url, safeDownloadName(filename, sessionId));
+    } catch (err) {
+      console.warn('Session audio download failed:', err);
+      setStatus('Failed to download session audio: ' + err.message, true);
+    }
   }
 
   async function rerunSession(sessionId) {

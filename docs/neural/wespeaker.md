@@ -87,10 +87,10 @@ environment variable.
 
 ## Enrollment workflow
 
-Enrollment is deliberately a CLI-only action in v1 — the web UI
-surfaces existing enrollments but does not accept new ones. This
-keeps the (one-time, careful) enrollment step out of the
-upload-and-analyze flow.
+Enrollment is deliberate and separate from the normal analyze upload
+flow. You can create a reference from the dashboard's reference
+controls, from the CLI, or through the local
+`POST /api/v1/references` endpoint.
 
 ```bash
 # Enroll a reference from a target recording
