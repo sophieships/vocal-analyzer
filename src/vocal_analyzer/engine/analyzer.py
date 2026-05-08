@@ -611,7 +611,18 @@ def prepare_analysis_workspace(
     config: AnalysisConfig | None = None,
     file_path: str = "<unknown>",
 ) -> AnalysisWorkspace:
-    """Prepare reusable acoustic state for a single recording."""
+    """Prepare reusable acoustic state for a single recording.
+
+    The following ``config`` fields are consumed here and *frozen* into
+    the returned workspace: ``preprocess``, ``adaptive_pitch``,
+    ``pitch_floor``, ``pitch_ceiling``, ``optimize_formant_ceiling``,
+    and ``max_formant``. Callers that pass a different ``config`` to
+    :func:`analyze_workspace` will silently keep these baked-in values
+    while picking up changes only to the fields that ``analyze_workspace``
+    re-reads (``formant_mode``, ``sibilant_method``, speaker similarity
+    knobs, ``goal_profile``). Reuse the same ``AnalysisConfig`` for both
+    calls unless that split is intentional.
+    """
     config = config or AnalysisConfig()
 
     audio_info = validate_audio(sound, Path(file_path))
@@ -669,7 +680,14 @@ def analyze_workspace(
     *,
     transcript_segments: list[TranscriptSegment] | None = None,
 ) -> AnalysisResult:
-    """Build an ``AnalysisResult`` from a prepared acoustic workspace."""
+    """Build an ``AnalysisResult`` from a prepared acoustic workspace.
+
+    Re-reads only the ``config`` fields that drive non-acoustic-prep
+    decisions (``formant_mode``, ``sibilant_method``, speaker
+    similarity knobs, ``goal_profile``); pitch / preprocess / formant
+    bounds are taken from the workspace. See
+    :func:`prepare_analysis_workspace` for the full split.
+    """
     config = config or AnalysisConfig()
     sound = workspace.sound
     audio_info = workspace.audio_info
