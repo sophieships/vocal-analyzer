@@ -51,6 +51,12 @@ from benchmarks.suites import (
 from benchmarks.tolerances import METRIC_TOLERANCES
 
 logger = logging.getLogger(__name__)
+BASELINE_REVIEW_ARTIFACTS: tuple[str, ...] = (
+    "failures.json",
+    "comparison.json",
+    "validation-report.json",
+    "validation-report.md",
+)
 
 
 class BaselineProvenanceError(ValueError):
@@ -300,6 +306,10 @@ def bless_run(
         [_normalized_result_payload(row) for row in results],
     )
     shutil.copy2(run_dir / "summary.md", destination / "summary.md")
+    for artifact_name in BASELINE_REVIEW_ARTIFACTS:
+        source = run_dir / artifact_name
+        if source.exists():
+            shutil.copy2(source, destination / artifact_name)
     return destination
 
 

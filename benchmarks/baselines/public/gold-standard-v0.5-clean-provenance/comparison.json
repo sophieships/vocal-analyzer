@@ -1,0 +1,12 @@
+{
+  "baseline_name": "gold-standard-v0.5-clean-provenance",
+  "run_dir": "benchmarks/.artifacts/runs/20260508T201204Z-d601ac6",
+  "total_files": 49,
+  "failures": [],
+  "warnings": [],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  }
+}

@@ -20,15 +20,18 @@ population/device/accent robustness.
 
 | Suite | Active baseline | Role |
 | --- | --- | --- |
-| `gold-standard` | `gold-standard-v0.5-synthetic-formant-vq-anchor` | Selected acoustic expected-value checks for pitch, formants, and synthetic voice-quality smoke behavior. |
-| `public-seed` | `public-seed-v17` | Whole-recording continuity baseline plus recording-stressor warning invariants. |
-| `sustained-vowel` | `sustained-vowel-v14` | Sustained-vowel formant continuity anchor. |
+| `gold-standard` | `gold-standard-v0.5-clean-provenance` | Selected acoustic expected-value checks for pitch, formants, and synthetic voice-quality smoke behavior. |
+| `public-seed` | `public-seed-v18-clean-provenance` | Whole-recording continuity baseline plus recording-stressor warning invariants. |
+| `sustained-vowel` | `sustained-vowel-v15-clean-provenance` | Sustained-vowel formant continuity anchor. |
 
 Baseline delta notes live under `benchmarks/baselines/deltas/`, including:
 
 - `gold-standard-v0.4-to-v0.5-synthetic-formant-vq-anchor.md`
+- `gold-standard-v0.5-synthetic-formant-vq-anchor-to-clean-provenance.md`
 - `public-seed-v16-to-v17-warning-invariants.md`
+- `public-seed-v17-to-v18-clean-provenance.md`
 - `sustained-vowel-v13-to-v14.md`
+- `sustained-vowel-v14-to-v15-clean-provenance.md`
 
 New committed baseline blessings must come from clean git metadata. The bless
 command rejects dirty or missing git provenance for `gold-standard`,
@@ -128,7 +131,7 @@ For a full public-seed run and comparison:
 uv run python -m benchmarks.run --suite public-seed --json
 uv run python -m benchmarks.compare against-baseline \
   benchmarks/.artifacts/runs/<public-run> \
-  public-seed-v17 \
+  public-seed-v18-clean-provenance \
   --suite public-seed \
   --exit-nonzero-on-fail
 uv run python -m benchmarks.validation_report benchmarks/.artifacts/runs/<public-run>
@@ -143,8 +146,9 @@ Refresh this section whenever handing the packet to a reviewer.
 
 | Command | Artifact | Status |
 | --- | --- | --- |
-| `make bench-smoke` | `benchmarks/.artifacts/runs/20260507T221011Z-4c87829` | Passed: 11 files, 0 failures, 0 warnings. |
-| `make bench-gold` | `benchmarks/.artifacts/runs/20260507T221020Z-4c87829` | Passed: 49 files, 0 failures, 0 warnings. |
+| `benchmarks.run --suite public-seed` | `benchmarks/.artifacts/runs/20260508T200502Z-d9fd9ed` | Passed comparison: 69 files, 0 failures, 4 reviewed relation warnings. |
+| `benchmarks.run --suite sustained-vowel` | `benchmarks/.artifacts/runs/20260508T200547Z-d9fd9ed` | Passed comparison: 10 files, 0 failures, 0 warnings. |
+| `benchmarks.run --suite gold-standard` | `benchmarks/.artifacts/runs/20260508T200602Z-d9fd9ed` | Passed comparison: 49 files, 0 failures, 0 warnings. |
 
 ## Known Limits
 

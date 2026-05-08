@@ -7,20 +7,21 @@ from dataclasses import dataclass
 SPAA_RECORD_URL = "https://zenodo.org/records/17611711"
 SPAA_DOI = "10.5281/zenodo.17611711"
 SPAA_LICENSE = "CC-BY-4.0"
-SOURCE_BASELINE = "sustained-vowel-v14"
-SOURCE_GIT_SHA = "c9c6c068479b93775401e1453e34393ff3598272"
-SOURCE_GIT_DIRTY = True
+SOURCE_BASELINE = "sustained-vowel-v15-clean-provenance"
+SOURCE_GIT_SHA = "d9fd9ede145c80161429f722da1c27e4e0c8708c"
+SOURCE_GIT_DIRTY = False
 SOURCE_PARSELMOUTH_VERSION = "0.4.7"
 REPRODUCTION_COMMAND = (
-    "git switch main && git checkout c9c6c068479b93775401e1453e34393ff3598272 "
+    "git switch main && git checkout d9fd9ede145c80161429f722da1c27e4e0c8708c "
     "&& "
     "uv run python -m benchmarks.run --suite sustained-vowel --json "
-    "&& uv run python -m benchmarks.compare bless <run_dir> sustained-vowel-v14 "
+    "&& uv run python -m benchmarks.compare bless <run_dir> "
+    "sustained-vowel-v15-clean-provenance "
     "--suite sustained-vowel"
 )
 REPRODUCTION_NOTE = (
-    "The source baseline metadata records dirty=true; reproduce from the pinned "
-    "commit plus reviewed local working-tree context before re-pinning values."
+    "The source baseline was regenerated from clean git metadata and carries "
+    "the same pinned formant values as the prior dirty-provenance bundle."
 )
 
 
@@ -203,10 +204,10 @@ def reference_source(anchor: SpAAFormantAnchor) -> dict[str, object]:
         "reproduction_note": REPRODUCTION_NOTE,
         "expected_values_method": (
             "Pinned whole-recording F1/F2/F3 medians from the reviewed "
-            "sustained-vowel-v14 acoustic benchmark run on licensed SpAA-LAB "
-            "audio; these are reproducibility anchors, not independent "
-            "published formant measurements. Per-vowel formants remain "
-            "additive and descriptive."
+            "sustained-vowel-v15-clean-provenance acoustic benchmark run on "
+            "licensed SpAA-LAB audio; these are reproducibility anchors, not "
+            "independent published formant measurements. Per-vowel formants "
+            "remain additive and descriptive."
         ),
         "formant_ceiling_hz": anchor.formant_ceiling_hz,
         "num_voiced_frames": anchor.num_voiced_frames,

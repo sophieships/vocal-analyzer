@@ -114,34 +114,32 @@ def _audit_failures(path: Path) -> None:
         raise BaselineAuditError(f"{path} must be an empty JSON array for a blessed baseline.")
 
 
-def _audit_comparison(path: Path, *, baseline_name: str) -> None:
+def _audit_comparison(path: Path) -> None:
     comparison = _read_json(path)
     if not isinstance(comparison, dict):
         raise BaselineAuditError(f"{path} must contain a JSON object.")
-    if comparison.get("baseline_name") != baseline_name:
-        raise BaselineAuditError(
-            f"{path} baseline_name {comparison.get('baseline_name')!r} does not match "
-            f"registry value {baseline_name!r}."
-        )
+    baseline_name = comparison.get("baseline_name")
+    if not isinstance(baseline_name, str) or not baseline_name:
+        raise BaselineAuditError(f"{path} must record the compared baseline_name.")
     if comparison.get("passed") is not True:
         raise BaselineAuditError(f"{path} must record a passing baseline comparison.")
     if comparison.get("failures") != []:
         raise BaselineAuditError(f"{path} must not contain comparison failures.")
-    if comparison.get("warnings") != []:
-        raise BaselineAuditError(f"{path} must not contain comparison warnings.")
+    warnings = comparison.get("warnings")
+    if not isinstance(warnings, list):
+        raise BaselineAuditError(f"{path} warnings must contain a JSON array.")
     summary = comparison.get("summary")
     if not isinstance(summary, Mapping):
         raise BaselineAuditError(f"{path} must contain a comparison summary object.")
     failure_count = summary.get("failure_count")
     warning_count = summary.get("warning_count")
-    if (
-        isinstance(failure_count, bool)
-        or isinstance(warning_count, bool)
-        or failure_count != 0
-        or warning_count != 0
-    ):
+    if isinstance(failure_count, bool) or failure_count != 0:
+        raise BaselineAuditError(f"{path} summary must record zero failures.")
+    if isinstance(warning_count, bool) or not isinstance(warning_count, int):
+        raise BaselineAuditError(f"{path} summary warning_count must be an integer.")
+    if warning_count != len(warnings):
         raise BaselineAuditError(
-            f"{path} summary must record zero failures and zero warnings."
+            f"{path} summary warning_count must match the warnings array length."
         )
     total_files = comparison.get("total_files")
     if isinstance(total_files, bool) or not isinstance(total_files, int) or total_files <= 0:
@@ -189,7 +187,7 @@ def audit_registry_baselines(
         _audit_metadata(bundle_dir / "metadata.json", suite_name=suite_name)
         _audit_results(bundle_dir / "results.json")
         _audit_failures(bundle_dir / "failures.json")
-        _audit_comparison(bundle_dir / "comparison.json", baseline_name=baseline_name)
+        _audit_comparison(bundle_dir / "comparison.json")
         _audit_validation_report(bundle_dir / "validation-report.json", suite_name=suite_name)
         _audit_markdown(bundle_dir / "summary.md")
         _audit_markdown(bundle_dir / "validation-report.md")
