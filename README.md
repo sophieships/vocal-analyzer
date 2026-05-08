@@ -41,6 +41,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
 - **Session comparison** - compare recordings side by side
+- **Local-first storage** - recordings, result JSON, and speaker enrollments stay on the machine or Docker volume you run; there is no built-in account, authentication, or encryption-at-rest layer. See [Storage and privacy](docs/user/en/storage-privacy.md).
 
 ## Requirements
 
@@ -78,8 +79,8 @@ Then open http://localhost:8642. `make up` builds the image with all
 three extras and starts it in the background. `make logs` tails
 output, `make down` stops it. See
 [docs/deploy/docker.md](docs/deploy/docker.md) for the security posture,
-volume layout, Whisper model warmup, and how to trim the extras baked
-into the image.
+volume layout, local-storage lifecycle, Whisper model warmup, and how
+to trim the extras baked into the image.
 
 ### Local (without Docker)
 
@@ -158,6 +159,12 @@ profile selector in the upload form.
 uv run vocal-analyzer history
 uv run vocal-analyzer history --limit 5
 ```
+
+Saved web sessions keep the uploaded audio sidecar and result JSON in
+the local platform-data directory (or Docker `vocal-data` volume) until
+you delete the session or remove that storage yourself. CLI exports
+created with `--output` are separate files and are not managed by the
+web history cleanup flow.
 
 ### Compare sessions
 

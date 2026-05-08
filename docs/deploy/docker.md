@@ -32,8 +32,10 @@ open http://localhost:8642
 ```
 
 The published port is bound to `127.0.0.1` only; the container is not
-reachable from your LAN by default. To stop the service while keeping
-saved sessions:
+reachable from your LAN by default. The app has no built-in accounts,
+authentication, authorization, or encryption-at-rest; keep the loopback
+binding unless you are adding those controls elsewhere. To stop the
+service while keeping saved sessions:
 
 ```bash
 docker compose down
@@ -48,11 +50,12 @@ docker compose down -v
 ## What lives where
 
 State is stored in three named Docker volumes mapped to XDG paths
-inside the container:
+inside the container. Completed web sessions remain until deleted; no
+automatic age-based retention policy runs in the app.
 
 | Volume          | Container path | Holds                                                       |
 | --------------- | -------------- | ----------------------------------------------------------- |
-| `vocal-data`    | `/data`        | Web sessions, speaker enrollments                           |
+| `vocal-data`    | `/data`        | Web session metadata, uploaded audio sidecars, result JSON, speaker enrollments |
 | `vocal-config`  | `/config`      | User config (`config.toml`)                                 |
 | `vocal-cache`   | `/cache`       | Model cache (Whisper downloads, WeSpeaker ONNX placement)   |
 
@@ -148,7 +151,10 @@ The compose file applies these defenses by default:
 
 If you need LAN exposure, edit the `ports:` line in `compose.yml`
 (e.g. `"0.0.0.0:8642:8642"`) and put the service behind your own
-authentication proxy — vocal-analyzer has no built-in authentication.
+authentication proxy. Treat uploaded recordings, transcripts, result
+JSON, and speaker-embedding enrollments as sensitive data. Add TLS,
+access control, backups, disk quotas, and host/volume encryption if your
+deployment needs them; vocal-analyzer does not provide those controls.
 
 ## CPU performance notes
 
@@ -197,8 +203,29 @@ builds are smaller (~270 MB vs ~295 MB) and noticeably faster.
 
 The runtime stage is identical on both arches.
 
+## Local data lifecycle
+
+- **Analyze uploads.** The uploaded audio is copied into a per-job
+  directory under `vocal-data`. When analysis completes, the same job
+  directory also holds result JSON for the dashboard/history view.
+- **Session deletion.** Deleting a session through the dashboard/API
+  removes the job record and its per-job artifacts. If cleanup fails,
+  the API reports a structured error so you know manual cleanup may be
+  needed.
+- **Speaker enrollments.** Enrollments are JSON files under
+  `vocal-data` containing the embedding, model metadata, source path,
+  source sha256, and timestamp. The temporary uploaded/reference audio
+  used to create an enrollment is removed after enrollment.
+- **Model cache.** Whisper and WeSpeaker model files live in
+  `vocal-cache`; deleting sessions or enrollments does not remove model
+  downloads.
+- **Full reset.** `docker compose down -v` removes sessions,
+  enrollments, config, and model cache volumes.
+
 ## Known limitations
 
+- **No automatic retention window.** Completed sessions persist until
+  you delete them or remove the Docker volume/data directory.
 - **In-flight job loss on restart.** Job state lives in an in-memory
   dict; restarting the container drops anything queued or running.
   Completed sessions are written to disk and survive.
