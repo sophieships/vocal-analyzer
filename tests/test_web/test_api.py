@@ -1001,6 +1001,93 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
     assert captured == {"path_exists": True, "name": "baseline", "model_path": None}
 
 
+def test_create_reference_rejects_oversized_files(client, monkeypatch):
+    """Reference uploads should share the job upload limit and 413 shape."""
+    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("oversized reference must not reach enrollment")
+
+    monkeypatch.setattr(api, "enroll_from_audio", fail_if_called)
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"12345"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 413
+    assert resp.json() == {
+        "code": "upload_too_large",
+        "message": "Upload exceeds 500 MB limit",
+        "error": "Upload exceeds 500 MB limit",
+    }
+    assert not any(api._upload_dir.iterdir())
+
+
+def test_create_reference_rejects_oversized_files_after_handle_closes(
+    client, monkeypatch
+):
+    """Reference cleanup should mirror job uploads and close before unlinking."""
+    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    writer_state: dict[str, object] = {}
+    unlink_closed_states: list[bool] = []
+
+    class _TrackingWriter:
+        def __init__(self, path: Path) -> None:
+            self.path = path
+            self.closed = False
+            self.writes: list[bytes] = []
+
+        def __enter__(self):
+            self.path.touch(exist_ok=True)
+            writer_state["writer"] = self
+            return self
+
+        def __exit__(self, *_args):
+            self.closed = True
+            return False
+
+        def write(self, chunk: bytes) -> None:
+            self.writes.append(chunk)
+
+    async def _fake_chunks(_upload):
+        yield b"1234"
+        yield b"1"
+
+    def _tracking_open(path: Path, *_args, **_kwargs):
+        return _TrackingWriter(path)
+
+    def _tracking_safe_unlink(path: Path) -> None:
+        writer = writer_state["writer"]
+        unlink_closed_states.append(getattr(writer, "closed", False))
+        path.unlink(missing_ok=True)
+
+    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(api.Path, "open", _tracking_open, raising=False)
+    monkeypatch.setattr(api, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(
+        api,
+        "enroll_from_audio",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("oversized reference must not reach enrollment")
+        ),
+    )
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"placeholder"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 413
+    assert resp.json()["code"] == "upload_too_large"
+    assert unlink_closed_states == [True]
+    assert not any(api._upload_dir.iterdir())
+
+
 def test_create_reference_rejects_duplicate(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 

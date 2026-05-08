@@ -439,6 +439,25 @@ async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
         yield chunk
 
 
+async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
+    """Persist an upload while enforcing the shared web upload size limit.
+
+    Returns ``True`` when the upload exceeded ``UPLOAD_SIZE_LIMIT_BYTES``.
+    Cleanup is left to the caller so every route can map the outcome to its
+    own structured API error envelope after the file handle has closed.
+    """
+    bytes_written = 0
+    upload_too_large = False
+    with destination.open("wb") as handle:
+        async for chunk in _iter_upload_chunks(upload):
+            bytes_written += len(chunk)
+            if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
+                upload_too_large = True
+                break
+            handle.write(chunk)
+    return upload_too_large
+
+
 atexit.register(shutdown_resources)
 
 
@@ -763,17 +782,9 @@ async def upload_audio(
     store = _get_job_store()
     audio_path = store.artifact_path(job_id, filename)
     audio_path.parent.mkdir(parents=True, exist_ok=True)
-    bytes_written = 0
-    upload_too_large = False
 
     try:
-        with audio_path.open("wb") as handle:
-            async for chunk in _iter_upload_chunks(file):
-                bytes_written += len(chunk)
-                if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
-                    upload_too_large = True
-                    break
-                handle.write(chunk)
+        upload_too_large = await _save_bounded_upload(file, audio_path)
     except OSError:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
         _safe_unlink(audio_path)
@@ -900,9 +911,7 @@ async def create_reference(
     filename = Path(file.filename or "reference.wav").name
     audio_path = _upload_dir / f"reference_{uuid.uuid4().hex}_{filename}"
     try:
-        with audio_path.open("wb") as handle:
-            async for chunk in _iter_upload_chunks(file):
-                handle.write(chunk)
+        upload_too_large = await _save_bounded_upload(file, audio_path)
     except OSError:
         logger.exception("Failed to save uploaded reference audio.")
         _safe_unlink(audio_path)
@@ -915,6 +924,16 @@ async def create_reference(
         )
     finally:
         await file.close()
+
+    if upload_too_large:
+        _safe_unlink(audio_path)
+        return api_error_response(
+            ApiError(
+                code=CODE_UPLOAD_TOO_LARGE,
+                message="Upload exceeds 500 MB limit",
+                status=413,
+            ),
+        )
 
     try:
         enrollment = enroll_from_audio(audio_path, name=normalized_name)
