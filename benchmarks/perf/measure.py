@@ -161,9 +161,14 @@ def measure_web_pipeline(
 ) -> dict[str, object]:
     """Time a local web-equivalent pipeline by phase.
 
-    This intentionally measures fresh computation each run. It does not read
-    persisted job/result caches, and callers should keep that contract if a
-    cache layer is introduced later.
+    This intentionally measures fresh per-recording computation each run:
+    audio is reloaded, the analysis workspace is rebuilt, and timeline
+    payloads are re-serialized. It does not read persisted job/result
+    caches, and callers should keep that contract if a cache layer is
+    introduced later. In-process model caches that mirror steady-state
+    web behavior (notably the warm faster-whisper model) are intentionally
+    retained — the warmup-discard below ensures the first model load does
+    not contaminate the timed sample.
     """
     if runs < 1:
         raise ValueError("runs must be >= 1")
