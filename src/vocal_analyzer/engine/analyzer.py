@@ -682,11 +682,16 @@ def analyze_workspace(
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
-    Re-reads only the ``config`` fields that drive non-acoustic-prep
-    decisions (``formant_mode``, ``sibilant_method``, speaker
-    similarity knobs, ``goal_profile``); pitch / preprocess / formant
-    bounds are taken from the workspace. See
-    :func:`prepare_analysis_workspace` for the full split.
+    Re-reads ``config`` fields that drive non-acoustic-prep decisions
+    (``formant_mode``, ``sibilant_method``, speaker similarity knobs,
+    ``goal_profile``); pitch / preprocess / formant bounds are taken
+    from the workspace. ``config.max_formant`` and
+    ``config.optimize_formant_ceiling`` are also forwarded to
+    :func:`extract_formants`, but are inert there because
+    ``analysis=workspace.formant_analysis`` short-circuits the path
+    that reads them — they are kept on the call so a future
+    ``extract_formants`` change cannot quietly drift from the workspace
+    bounds. See :func:`prepare_analysis_workspace` for the full split.
     """
     config = config or AnalysisConfig()
     sound = workspace.sound
