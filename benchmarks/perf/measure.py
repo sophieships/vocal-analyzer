@@ -131,10 +131,7 @@ def measure_analysis(
             t1 = time.perf_counter()
             timings.append((t1 - t0) * 1000)
 
-        mode_results[mode] = {
-            **_summarize_ms(timings),
-            "runs": runs,
-        }
+        mode_results[mode] = _summarize_ms(timings)
 
     return {
         "duration_seconds": round(sound.get_total_duration(), 1),
@@ -169,15 +166,16 @@ def measure_web_pipeline(
         "web_display_summary_chart_prep": [],
         "total": [],
     }
-    transcription_status: dict[str, object] = (
-        {"status": "ok"} if include_transcription else _skipped("disabled")
-    )
 
-    for _ in range(runs):
+    def run_once() -> tuple[dict[str, float], dict[str, object]]:
+        phase_elapsed: dict[str, float] = {}
+        transcription_status: dict[str, object] = (
+            {"status": "ok"} if include_transcription else _skipped("disabled")
+        )
         total_start = time.perf_counter()
 
         sound, elapsed = _timed_call(lambda: load_audio(fixture_path))
-        phase_timings["load_audio"].append(elapsed)
+        phase_elapsed["load_audio"] = elapsed
 
         transcript = None
         if include_transcription:
@@ -190,7 +188,7 @@ def measure_web_pipeline(
                 transcript, elapsed = _timed_call(
                     lambda: transcribe_audio(fixture_path, model_name=whisper_model)
                 )
-                phase_timings["transcription"].append(elapsed)
+                phase_elapsed["transcription"] = elapsed
                 transcription_status = {"status": "ok", "model": whisper_model}
             except WhisperNotAvailableError as exc:
                 transcription_status = _skipped(str(exc))
@@ -208,14 +206,14 @@ def measure_web_pipeline(
             )
         )
         workspace, result = workspace_result
-        phase_timings["analyze_sound"].append(elapsed)
+        phase_elapsed["analyze_sound"] = elapsed
 
         selected_formant_ceiling = result.formants.formant_ceiling_hz
 
         timeline, elapsed = _timed_call(
             lambda workspace=workspace: extract_timeline_from_workspace(workspace)
         )
-        phase_timings["timeline_extraction"].append(elapsed)
+        phase_elapsed["timeline_extraction"] = elapsed
 
         if transcript is not None and result.voiced_times is not None:
             vowel_formants, elapsed = _timed_call(
@@ -237,7 +235,7 @@ def measure_web_pipeline(
                 )
             )
             transcript.vowel_formants = vowel_formants
-            phase_timings["transcript_segment_formants"].append(elapsed)
+            phase_elapsed["transcript_segment_formants"] = elapsed
 
         _, elapsed = _timed_call(
             lambda result=result, timeline=timeline: _prepare_web_display_payload(
@@ -245,8 +243,19 @@ def measure_web_pipeline(
                 timeline,
             )
         )
-        phase_timings["web_display_summary_chart_prep"].append(elapsed)
-        phase_timings["total"].append((time.perf_counter() - total_start) * 1000)
+        phase_elapsed["web_display_summary_chart_prep"] = elapsed
+        phase_elapsed["total"] = (time.perf_counter() - total_start) * 1000
+        return phase_elapsed, transcription_status
+
+    # Match measure_analysis: discard one warmup run so one-time imports,
+    # Praat initialization, and optional in-process Whisper model loading do
+    # not contaminate the timed steady-state sample.
+    _, transcription_status = run_once()
+
+    for _ in range(runs):
+        elapsed_by_phase, transcription_status = run_once()
+        for phase, elapsed in elapsed_by_phase.items():
+            phase_timings[phase].append(elapsed)
 
     phases: dict[str, object] = {}
     for phase, timings in phase_timings.items():
