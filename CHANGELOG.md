@@ -79,7 +79,8 @@
   judgement of the voice, not a substitute for the acoustic measures.
   Confidence caps at `moderate` with a single `descriptive_cue` reason
   so no renderer can mis-frame the value.
-- No default references ship. Enrollment is a deliberate CLI action:
+- No default references ship. Enrollment is deliberate and available
+  from the CLI, dashboard, or local API. The CLI command
   `vocal-analyzer enroll-reference AUDIO --name SLUG` saves a
   sanitised-name JSON file under
   `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"`;
