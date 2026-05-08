@@ -128,12 +128,19 @@ def _audit_comparison(path: Path, *, baseline_name: str) -> None:
     summary = comparison.get("summary")
     if not isinstance(summary, Mapping):
         raise BaselineAuditError(f"{path} must contain a comparison summary object.")
-    if summary.get("failure_count") != 0 or summary.get("warning_count") != 0:
+    failure_count = summary.get("failure_count")
+    warning_count = summary.get("warning_count")
+    if (
+        isinstance(failure_count, bool)
+        or isinstance(warning_count, bool)
+        or failure_count != 0
+        or warning_count != 0
+    ):
         raise BaselineAuditError(
             f"{path} summary must record zero failures and zero warnings."
         )
     total_files = comparison.get("total_files")
-    if not isinstance(total_files, int) or total_files <= 0:
+    if isinstance(total_files, bool) or not isinstance(total_files, int) or total_files <= 0:
         raise BaselineAuditError(f"{path} must record a positive total_files count.")
 
 

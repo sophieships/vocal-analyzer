@@ -201,6 +201,32 @@ def test_audit_registry_baselines_rejects_dirty_metadata(tmp_path: Path) -> None
         )
 
 
+def test_audit_registry_baselines_rejects_subset_baselines(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    metadata = _metadata("public-seed")
+    metadata["subset"] = "smoke"
+    _write_json(baseline_root / "public-seed-v1" / "metadata.json", metadata)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="all-subset"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_unsanitized_artifact_dir(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    metadata = _metadata("public-seed")
+    metadata["artifact_dir"] = "/tmp/run"
+    _write_json(baseline_root / "public-seed-v1" / "metadata.json", metadata)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="sanitize artifact_dir"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_nonempty_failure_artifact(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_bundle(
@@ -231,6 +257,27 @@ def test_audit_registry_baselines_rejects_suite_mismatch(tmp_path: Path) -> None
         )
 
 
+def test_audit_registry_baselines_rejects_missing_comparison_summary(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_json(
+        baseline_root / "public-seed-v1" / "comparison.json",
+        {
+            "baseline_name": "public-seed-v1",
+            "failures": [],
+            "passed": True,
+            "run_dir": "/tmp/run",
+            "total_files": 1,
+            "warnings": [],
+        },
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="summary object"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_comparison_name_mismatch(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_json(
@@ -253,6 +300,28 @@ def test_audit_registry_baselines_rejects_comparison_name_mismatch(tmp_path: Pat
         )
 
 
+def test_audit_registry_baselines_rejects_bool_summary_counts(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_json(
+        baseline_root / "public-seed-v1" / "comparison.json",
+        {
+            "baseline_name": "public-seed-v1",
+            "failures": [],
+            "passed": True,
+            "run_dir": "/tmp/run",
+            "summary": {"failure_count": False, "warning_count": 0},
+            "total_files": 1,
+            "warnings": [],
+        },
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="zero failures"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_failed_comparison(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_bundle(
@@ -263,6 +332,22 @@ def test_audit_registry_baselines_rejects_failed_comparison(tmp_path: Path) -> N
     )
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="passing"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_bool_total_file_count(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        total_files=True,
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="total_files"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,
@@ -313,6 +398,17 @@ def test_audit_registry_baselines_rejects_missing_total_file_count(tmp_path: Pat
     )
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="total_files"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_empty_markdown(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    (baseline_root / "public-seed-v1" / "summary.md").write_text("\n")
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="must not be empty"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,
