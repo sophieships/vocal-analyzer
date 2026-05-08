@@ -237,6 +237,15 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_job_store", store)
+    workspace = SimpleNamespace(
+        sound=object(),
+        formant_analysis=SimpleNamespace(formant=object()),
+    )
+    monkeypatch.setattr(
+        api,
+        "prepare_analysis_workspace",
+        lambda *_args, **_kwargs: workspace,
+    )
 
     def _run_inline_strict(fn, *args, **kwargs):
         fn(*args, **kwargs)
@@ -304,8 +313,16 @@ def _analysis_patches(
         load_audio_patch = patch("vocal_analyzer.web.api.load_audio", return_value=object())
 
     timeline = _FakeTimeline()
+    workspace = SimpleNamespace(
+        sound=object(),
+        formant_analysis=SimpleNamespace(formant=object()),
+    )
     patches = [
         load_audio_patch,
+        patch(
+            "vocal_analyzer.web.api.prepare_analysis_workspace",
+            return_value=workspace,
+        ),
         patch("vocal_analyzer.web.api.analyze_sound", return_value=_FakeAnalysisResult()),
         patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline),
         patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good."),
@@ -1256,11 +1273,11 @@ def test_upload_happy_path_returns_completed_result(client):
     assert payload["vowel_space_svg"] is None
     assert payload["vowel_bars_svg"] is None
     timeline_mock.assert_called_once()
-    assert timeline_mock.call_args.kwargs["max_formant"] == 5250.0
-    assert timeline_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    assert timeline_mock.call_args.args[0].formant_analysis.formant is not None
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
+    assert segment_formants_mock.call_args.kwargs["formant_obj"] is not None
     # voiced_times moved from kwarg to required third positional in #83.
     assert np.array_equal(
         segment_formants_mock.call_args.args[2],
@@ -2661,6 +2678,81 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
     assert resp.status_code == 200
     assert captured["sibilant_method"] == "word_gated"
     assert captured["segments_text"] == ["sass", "cat"]
+
+
+def test_upload_web_pipeline_reuses_prepared_workspace(client):
+    captured: dict[str, object] = {}
+    formant_obj = object()
+    workspace = SimpleNamespace(
+        sound=object(),
+        formant_analysis=SimpleNamespace(formant=formant_obj),
+    )
+    transcript = SimpleNamespace(
+        full_text="sass",
+        segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
+        model_name="base",
+        vowel_formants=[],
+        to_dict=lambda: {
+            "full_text": "sass",
+            "segments": [{"text": "sass", "start": 0.0, "end": 0.3}],
+            "model_name": "base",
+            "vowel_formants": [],
+        },
+    )
+
+    def fake_analyze_sound(workspace_arg, *, config, file_path, transcript_segments=None):
+        captured["analysis_workspace"] = workspace_arg
+        captured["segments"] = transcript_segments
+        return _FakeAnalysisResult()
+
+    def fake_extract_timeline(workspace_arg):
+        captured["timeline_workspace"] = workspace_arg
+        return _FakeTimeline()
+
+    def fake_extract_segment_formants(*_args, **kwargs):
+        captured["segment_formant_obj"] = kwargs.get("formant_obj")
+        return []
+
+    with ExitStack() as stack:
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.prepare_analysis_workspace",
+                return_value=workspace,
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.extract_timeline",
+                side_effect=fake_extract_timeline,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.transcription.transcribe_audio",
+                return_value=transcript,
+            )
+        )
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                side_effect=fake_extract_segment_formants,
+            )
+        )
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
+        )
+
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    assert captured["analysis_workspace"] is workspace
+    assert captured["timeline_workspace"] is workspace
+    assert captured["segments"] == transcript.segments
+    assert captured["segment_formant_obj"] is formant_obj
 
 
 def test_upload_payload_omits_sibilant_fields_when_absent(client):

@@ -8,6 +8,7 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.pitch import PitchFrameTrack
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -24,6 +25,9 @@ def extract_timeline(
     pitch_ceiling: float = 600.0,
     max_formant: float | None = None,
     pitch_median_hz: float | None = None,
+    pitch_frame_track: PitchFrameTrack | None = None,
+    voiced_times: np.ndarray | None = None,
+    formant_obj: parselmouth.Formant | None = None,
 ) -> TimelineData:
     """Extract time-series contour data from a Sound for visualization.
 
@@ -60,15 +64,24 @@ def extract_timeline(
     """
     duration = sound.get_total_duration()
 
-    pitch_contour, voiced_times = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
-    formant_analysis = prepare_formant_analysis(
-        sound,
-        pitch_median_hz=pitch_median_hz,
-        max_formant=max_formant,
-        optimize_ceiling=False,
-    )
+    if pitch_frame_track is None:
+        pitch_contour, voiced_times = _extract_pitch_contour(sound, pitch_floor, pitch_ceiling)
+    else:
+        pitch_contour, track_voiced_times = _extract_pitch_contour_from_track(
+            pitch_frame_track,
+        )
+        if voiced_times is None:
+            voiced_times = track_voiced_times
+    if formant_obj is None:
+        formant_analysis = prepare_formant_analysis(
+            sound,
+            pitch_median_hz=pitch_median_hz,
+            max_formant=max_formant,
+            optimize_ceiling=False,
+        )
+        formant_obj = formant_analysis.formant
     formant_tracks = _extract_formant_tracks(
-        formant_analysis.formant,
+        formant_obj,
         voiced_times=voiced_times,
     )
     intensity_contour = _extract_intensity_contour(sound, pitch_floor)
@@ -81,6 +94,24 @@ def extract_timeline(
         intensity_contour=intensity_contour,
         waveform_samples=waveform_samples,
         waveform_sample_rate=waveform_sr,
+    )
+
+
+def extract_timeline_from_workspace(workspace) -> TimelineData:
+    """Extract timeline data from a prepared acoustic analysis workspace."""
+    return extract_timeline(
+        workspace.sound,
+        pitch_floor=workspace.effective_pitch_floor_hz,
+        pitch_ceiling=workspace.effective_pitch_ceiling_hz,
+        max_formant=workspace.selected_formant_ceiling_hz,
+        pitch_median_hz=workspace.pitch_result.median,
+        pitch_frame_track=workspace.pitch_frame_track,
+        voiced_times=workspace.voiced_info.voiced_times,
+        formant_obj=(
+            workspace.formant_analysis.formant
+            if workspace.formant_analysis is not None
+            else None
+        ),
     )
 
 
@@ -104,6 +135,18 @@ def _extract_pitch_contour(
         contour.append((round(t, 4), round(f0, 1) if not math.isnan(f0) else None))
         if pitch_values[i] > 0:
             voiced_time_list.append(t)
+    return contour, np.asarray(voiced_time_list, dtype=float)
+
+
+def _extract_pitch_contour_from_track(
+    track: PitchFrameTrack,
+) -> tuple[list[tuple[float, float | None]], np.ndarray]:
+    contour: list[tuple[float, float | None]] = []
+    voiced_time_list: list[float] = []
+    for t, f0 in zip(track.times_s, track.frequencies_hz, strict=True):
+        contour.append((round(float(t), 4), round(float(f0), 1) if f0 > 0 else None))
+        if f0 > 0:
+            voiced_time_list.append(float(t))
     return contour, np.asarray(voiced_time_list, dtype=float)
 
 

@@ -20,9 +20,14 @@ from typing import TypeVar
 import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    analyze_sound,
+    analyze_workspace,
+    prepare_analysis_workspace,
+)
 from vocal_analyzer.engine.audio import load_audio
-from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
 from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
 _T = TypeVar("_T")
@@ -194,55 +199,41 @@ def measure_web_pipeline(
                     f"optional transcription dependency unavailable: {exc}"
                 )
 
-        result, elapsed = _timed_call(
-            lambda sound=sound, transcript=transcript: analyze_sound(
+        workspace_result, elapsed = _timed_call(
+            lambda sound=sound, transcript=transcript: _analyze_via_workspace(
                 sound,
-                config=config,
-                file_path=str(fixture_path),
-                transcript_segments=transcript.segments if transcript is not None else None,
+                config,
+                fixture_path,
+                transcript.segments if transcript is not None else None,
             )
         )
+        workspace, result = workspace_result
         phase_timings["analyze_sound"].append(elapsed)
 
         selected_formant_ceiling = result.formants.formant_ceiling_hz
-        effective_floor = (
-            result.pitch.effective_floor_hz
-            if result.pitch.effective_floor_hz is not None
-            else config.pitch_floor
-        )
-        effective_ceiling = (
-            result.pitch.effective_ceiling_hz
-            if result.pitch.effective_ceiling_hz is not None
-            else config.pitch_ceiling
-        )
 
         timeline, elapsed = _timed_call(
-            lambda sound=sound,
-            effective_floor=effective_floor,
-            effective_ceiling=effective_ceiling,
-            selected_formant_ceiling=selected_formant_ceiling,
-            pitch_median_hz=result.pitch.median: extract_timeline(
-                sound,
-                pitch_floor=effective_floor,
-                pitch_ceiling=effective_ceiling,
-                max_formant=selected_formant_ceiling,
-                pitch_median_hz=pitch_median_hz,
-            )
+            lambda workspace=workspace: extract_timeline_from_workspace(workspace)
         )
         phase_timings["timeline_extraction"].append(elapsed)
 
         if transcript is not None and result.voiced_times is not None:
             vowel_formants, elapsed = _timed_call(
-                lambda sound=sound,
+                lambda workspace=workspace,
                 transcript=transcript,
                 voiced_times=result.voiced_times,
                 selected_formant_ceiling=selected_formant_ceiling,
                 pitch_median_hz=result.pitch.median: extract_segment_formants(
-                    sound,
+                    workspace.sound,
                     transcript.segments,
                     voiced_times,
                     max_formant=selected_formant_ceiling,
                     pitch_median_hz=pitch_median_hz,
+                    formant_obj=(
+                        workspace.formant_analysis.formant
+                        if workspace.formant_analysis is not None
+                        else None
+                    ),
                 )
             )
             transcript.vowel_formants = vowel_formants
@@ -296,6 +287,25 @@ def _prepare_web_display_payload(result, timeline) -> dict[str, object]:
         "vowel_space_svg": render_vowel_space_svg(result) or None,
         "vowel_bars_svg": render_vowel_bars_svg(result) or None,
     }
+
+
+def _analyze_via_workspace(
+    sound: parselmouth.Sound,
+    config: AnalysisConfig,
+    fixture_path: Path,
+    transcript_segments,
+):
+    workspace = prepare_analysis_workspace(
+        sound,
+        config=config,
+        file_path=str(fixture_path),
+    )
+    result = analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=transcript_segments,
+    )
+    return workspace, result
 
 
 def measure_cli_subprocesses(

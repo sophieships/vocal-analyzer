@@ -30,7 +30,10 @@ from vocal_analyzer.cli.enrollment_cmd import (
 )
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
-    analyze_sound,
+    prepare_analysis_workspace,
+)
+from vocal_analyzer.engine.analyzer import (
+    analyze_workspace as _analyze_workspace,
 )
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
@@ -38,7 +41,9 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.timeline import extract_timeline
+from vocal_analyzer.engine.timeline import (
+    extract_timeline_from_workspace as _extract_timeline_from_workspace,
+)
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
@@ -132,6 +137,32 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
+
+
+def analyze_sound(
+    workspace,
+    *,
+    config: AnalysisConfig,
+    file_path: str,
+    transcript_segments=None,
+):
+    """Analyze a prepared workspace.
+
+    The web path keeps this wrapper name for existing tests that patch the
+    old call site, while production uses the prepared workspace underneath.
+    """
+    _ = file_path
+    return _analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=transcript_segments,
+    )
+
+
+def extract_timeline(workspace):
+    """Extract timeline data from a prepared workspace."""
+    return _extract_timeline_from_workspace(workspace)
+
 
 def _format_validation_error(exc: ValidationError) -> str:
     """Render a Pydantic ValidationError as a one-line 422 message."""
@@ -524,11 +555,16 @@ def _run_analysis(
             progress="Extracting pitch, formants, HNR...",
         ):
             return
+        workspace = prepare_analysis_workspace(
+            sound, config=config, file_path=str(audio_path),
+        )
         result = analyze_sound(
-            sound,
+            workspace,
             config=config,
             file_path=str(audio_path),
-            transcript_segments=transcript.segments if transcript is not None else None,
+            transcript_segments=(
+                transcript.segments if transcript is not None else None
+            ),
         )
         analysis_payload = result.to_dict()
         selected_formant_ceiling = result.formants.formant_ceiling_hz
@@ -536,23 +572,7 @@ def _run_analysis(
 
         if not _update_job(job_id, progress="Building timeline data..."):
             return
-        effective_floor = (
-            result.pitch.effective_floor_hz
-            if result.pitch.effective_floor_hz is not None
-            else config.pitch_floor
-        )
-        effective_ceiling = (
-            result.pitch.effective_ceiling_hz
-            if result.pitch.effective_ceiling_hz is not None
-            else config.pitch_ceiling
-        )
-        timeline = extract_timeline(
-            sound,
-            pitch_floor=effective_floor,
-            pitch_ceiling=effective_ceiling,
-            max_formant=selected_formant_ceiling,
-            pitch_median_hz=pitch_median,
-        )
+        timeline = extract_timeline(workspace)
 
         # Attach segment-level formants + timeline word segments now
         # that analysis is done. Guarded by the voiced_times
@@ -584,11 +604,16 @@ def _run_analysis(
                     from vocal_analyzer.models.timeline import WordSegment
 
                     vowel_formants = extract_segment_formants(
-                        sound,
+                        workspace.sound,
                         transcript.segments,
                         result.voiced_times,
                         max_formant=selected_formant_ceiling,
                         pitch_median_hz=pitch_median,
+                        formant_obj=(
+                            workspace.formant_analysis.formant
+                            if workspace.formant_analysis is not None
+                            else None
+                        ),
                     )
                     transcript.vowel_formants = vowel_formants
                     transcript_data = transcript.to_dict()
