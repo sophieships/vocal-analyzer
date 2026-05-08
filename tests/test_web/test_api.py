@@ -1278,11 +1278,18 @@ def test_upload_happy_path_returns_completed_result(client):
     assert payload["vowel_space_svg"] is None
     assert payload["vowel_bars_svg"] is None
     timeline_mock.assert_called_once()
-    assert timeline_mock.call_args.args[0].formant_analysis.formant is not None
+    workspace_passed_to_timeline = timeline_mock.call_args.args[0]
+    assert workspace_passed_to_timeline.formant_analysis.formant is not None
     segment_formants_mock.assert_called_once()
     assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
     assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
-    assert segment_formants_mock.call_args.kwargs["formant_obj"] is not None
+    # Identity check, not just non-None: a regression that threaded a
+    # freshly-constructed Formant (instead of the workspace's prepared
+    # one) would still be non-None but would defeat the reuse goal.
+    assert (
+        segment_formants_mock.call_args.kwargs["formant_obj"]
+        is workspace_passed_to_timeline.formant_analysis.formant
+    )
     # voiced_times moved from kwarg to required third positional in #83.
     assert np.array_equal(
         segment_formants_mock.call_args.args[2],
