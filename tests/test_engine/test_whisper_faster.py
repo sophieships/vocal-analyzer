@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from vocal_analyzer.engine._whisper_faster import (
+    _MODEL_CONSTRUCTION_LOCKS,
     _require_faster_whisper,
     clear_whisper_model_cache,
     transcribe_faster_whisper,
@@ -285,6 +286,26 @@ def test_transcribe_evicts_previous_model_when_model_name_changes():
         transcribe_faster_whisper(Path("tiny-2.wav"), "tiny")
 
     assert mock_module.WhisperModel.call_count == 3
+
+
+def test_failed_model_load_does_not_leak_construction_lock():
+    mock_module = MagicMock()
+    mock_module.WhisperModel.side_effect = [
+        RuntimeError("model load failed"),
+        MagicMock(transcribe=MagicMock(return_value=(iter([]), MagicMock()))),
+    ]
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        with pytest.raises(RuntimeError, match="model load failed"):
+            transcribe_faster_whisper(Path("first.wav"), "tiny")
+        assert ("tiny", "cpu", "int8") not in _MODEL_CONSTRUCTION_LOCKS
+
+        transcribe_faster_whisper(Path("second.wav"), "tiny")
+
+    assert mock_module.WhisperModel.call_count == 2
 
 
 def test_clear_whisper_model_cache_forces_reconstruction():

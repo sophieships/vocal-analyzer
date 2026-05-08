@@ -87,14 +87,22 @@ def _get_cached_model(
             if cached is not None:
                 _MODEL_CACHE.move_to_end(key)
                 return cached
-        cached = _CachedWhisperModel(
-            model=faster_whisper.WhisperModel(
-                model_name,
-                device=device,
-                compute_type=compute_type,
-            ),
-            transcribe_lock=threading.Lock(),
-        )
+        try:
+            cached = _CachedWhisperModel(
+                model=faster_whisper.WhisperModel(
+                    model_name,
+                    device=device,
+                    compute_type=compute_type,
+                ),
+                transcribe_lock=threading.Lock(),
+            )
+        except BaseException:
+            # Drop the construction-lock entry so a failed load does not
+            # leave a stale lock behind in _MODEL_CONSTRUCTION_LOCKS;
+            # the next caller will create a fresh lock and retry.
+            with _MODEL_CACHE_LOCK:
+                _MODEL_CONSTRUCTION_LOCKS.pop(key, None)
+            raise
         with _MODEL_CACHE_LOCK:
             _MODEL_CACHE[key] = cached
             _MODEL_CACHE.move_to_end(key)
