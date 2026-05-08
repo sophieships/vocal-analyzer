@@ -9,6 +9,8 @@ class HistorySidebar {
     this._emptyEl = emptyEl;
     this._onLoad = callbacks.onLoad;
     this._onRerun = callbacks.onRerun;
+    this._onExportJson = callbacks.onExportJson;
+    this._onDownloadAudio = callbacks.onDownloadAudio;
     this._onDelete = callbacks.onDelete;
     this._sessions = [];
   }
@@ -90,6 +92,24 @@ class HistorySidebar {
         this._onRerun(session.id);
       });
 
+      const exportBtn = document.createElement('button');
+      exportBtn.className = 'history-action-btn';
+      exportBtn.title = 'Export result JSON';
+      exportBtn.textContent = '{}';
+      exportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._onExportJson(session.id, session.filename || session.label || 'session');
+      });
+
+      const audioBtn = document.createElement('button');
+      audioBtn.className = 'history-action-btn';
+      audioBtn.title = 'Download original audio';
+      audioBtn.textContent = '\u266B';
+      audioBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._onDownloadAudio(session.id, session.filename || 'audio');
+      });
+
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'history-action-btn history-action-delete';
       deleteBtn.title = 'Delete';
@@ -100,6 +120,8 @@ class HistorySidebar {
       });
 
       actions.appendChild(rerunBtn);
+      actions.appendChild(exportBtn);
+      actions.appendChild(audioBtn);
       actions.appendChild(deleteBtn);
 
       li.appendChild(info);

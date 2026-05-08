@@ -311,6 +311,8 @@
     {
       onLoad: loadSession,
       onRerun: rerunSession,
+      onExportJson: exportSessionJson,
+      onDownloadAudio: downloadSessionAudio,
       onDelete: deleteSession,
     }
   );
@@ -354,6 +356,48 @@
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to load audio: ' + err.message, true);
     }
+  }
+
+  function safeDownloadName(value, fallback) {
+    const base = String(value || fallback || 'session')
+      .replace(/[^a-z0-9._-]+/gi, '-')
+      .replace(/^-+|-+$/g, '');
+    return base || fallback || 'session';
+  }
+
+  function triggerDownload(url, filename) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  async function exportSessionJson(sessionId, filename) {
+    try {
+      const resp = await fetch(window.apiClient.getSession(sessionId));
+      const payload = await resp.json();
+      if (!resp.ok) throw new Error(readApiError(payload, 'Export request failed.'));
+      const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, safeDownloadName(filename, sessionId) + '.json');
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      setStatus('Exported session JSON.');
+    } catch (err) {
+      console.warn('Session export failed:', err);
+      setStatus('Failed to export session JSON: ' + err.message, true);
+    }
+  }
+
+  function downloadSessionAudio(sessionId, filename) {
+    triggerDownload(
+      window.apiClient.getSessionAudio(sessionId),
+      safeDownloadName(filename, sessionId)
+    );
+    setStatus('Downloading session audio...');
   }
 
   async function rerunSession(sessionId) {

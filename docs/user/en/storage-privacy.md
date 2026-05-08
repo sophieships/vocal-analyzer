@@ -70,10 +70,12 @@ volumes, so use it only when you really want a reset.
 
 ## Exporting your data
 
-You can export a completed result by saving the JSON returned from
-`GET /api/v1/sessions/{session_id}`. The original uploaded audio for a
-saved session is available from `GET /api/v1/sessions/{session_id}/audio`.
-There is no one-click bulk export in the dashboard yet.
+You can export a completed result from the dashboard history row, or by
+saving the JSON returned from `GET /api/v1/sessions/{session_id}`. The
+original uploaded audio for a saved session is available from the
+history row's audio download action or from
+`GET /api/v1/sessions/{session_id}/audio`. There is no one-click bulk
+export in the dashboard yet.
 
 CLI output formats (`--format json`, `--format md`, and `--format html`)
 write analysis results wherever you choose. Those exported files are
@@ -91,3 +93,16 @@ host-level encryption-at-rest if you need it.
 Do not expose the app directly on a public network. Put it behind an
 authenticating reverse proxy and treat uploaded recordings, result JSON,
 transcripts, and speaker embeddings as sensitive local data.
+
+## Deferred improvements
+
+The storage lifecycle is explicit, but a few privacy affordances remain
+future work:
+
+- configurable automatic retention, such as deleting sessions older than
+  a chosen age or keeping only the most recent N sessions;
+- bulk export and bulk delete for dashboard history;
+- clearer disk-usage reporting for saved sessions and model caches.
+
+These are intentionally deferred rather than implied by the current
+local-first implementation.
