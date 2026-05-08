@@ -1,9 +1,9 @@
 # Benchmark Run
 
-- Timestamp: 2026-05-08T20:06:02.423661+00:00
+- Timestamp: 2026-05-08T20:12:04.655170+00:00
 - Suite: gold-standard
 - Lane: gold-standard
-- Git SHA: d9fd9ede145c80161429f722da1c27e4e0c8708c
+- Git SHA: d601ac66f5eb70226b56d96524d3a2607488b2a3
 - Branch: bench/clean-baseline-refresh
 - Dirty worktree: False
 - Machine: mac.lan

@@ -10,10 +10,10 @@
   "git": {
     "branch": "bench/clean-baseline-refresh",
     "dirty": false,
-    "sha": "d9fd9ede145c80161429f722da1c27e4e0c8708c",
-    "short_sha": "d9fd9ed"
+    "sha": "d601ac66f5eb70226b56d96524d3a2607488b2a3",
+    "short_sha": "d601ac6"
   },
   "subset": "all",
   "suite": "gold-standard",
-  "timestamp": "2026-05-08T20:06:02.423661+00:00"
+  "timestamp": "2026-05-08T20:12:04.655170+00:00"
 }

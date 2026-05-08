@@ -1,9 +1,9 @@
 # Validation Report
 
 - Suite: gold-standard
-- Run directory: `benchmarks/.artifacts/runs/20260508T200602Z-d9fd9ed`
-- Timestamp: 2026-05-08T20:06:02.423661+00:00
-- Git SHA: d9fd9ede145c80161429f722da1c27e4e0c8708c
+- Run directory: `benchmarks/.artifacts/runs/20260508T201204Z-d601ac6`
+- Timestamp: 2026-05-08T20:12:04.655170+00:00
+- Git SHA: d601ac66f5eb70226b56d96524d3a2607488b2a3
 - License lane: gold-standard
 - Comparison status: compared
 - Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, or clinical validation.
