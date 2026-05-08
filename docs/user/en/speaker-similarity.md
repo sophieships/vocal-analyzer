@@ -29,11 +29,11 @@ uv run vocal-analyzer enroll-reference <reference.wav> --name <my-target>
 ```
 
 The web UI shows enrolled references in the sidebar's **Speaker
-reference** selector when any exist, and its reference form creates or
-deletes enrollments separately from the normal analyze upload flow. If
-no references are enrolled, the selector stays hidden and the tile does
-not render. The HTTP API exposes the same create/list/delete reference
-endpoints for local clients.
+reference** selector when any exist, and the sidebar's reference
+section creates or deletes enrollments separately from the normal
+analyze upload flow. If no references are enrolled, the selector stays
+hidden and the tile does not render. The HTTP API exposes the same
+create/list/delete reference endpoints for local clients.
 
 Enrollment JSON is stored locally under the app data directory (or the
 Docker `vocal-data` volume). It contains the embedding, model metadata,

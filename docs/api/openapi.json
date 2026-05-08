@@ -1240,7 +1240,7 @@
     },
     "/api/v1/speaker-references": {
       "get": {
-        "description": "List enrolled speaker references for the analyze form.\n\nThe web UI reads this to populate the optional reference selector.\nv1 does not accept enrollment uploads via the web; enrollment\nstays a deliberate CLI action. An empty list means the selector\nstays hidden in the UI.",
+        "description": "List enrolled speaker references for the analyze form.\n\nThe web UI reads this to populate the optional reference selector.\nReference enrollment is handled separately from the analyze upload\nflow. An empty list means the selector stays hidden in the UI.",
         "operationId": "get_speaker_references_api_v1_speaker_references_get",
         "responses": {
           "200": {

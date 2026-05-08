@@ -868,9 +868,8 @@ async def get_speaker_references() -> JSONResponse:
     """List enrolled speaker references for the analyze form.
 
     The web UI reads this to populate the optional reference selector.
-    v1 does not accept enrollment uploads via the web; enrollment
-    stays a deliberate CLI action. An empty list means the selector
-    stays hidden in the UI.
+    Reference enrollment is handled separately from the analyze upload
+    flow. An empty list means the selector stays hidden in the UI.
     """
     return await list_references()
 
