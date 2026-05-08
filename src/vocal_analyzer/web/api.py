@@ -579,7 +579,7 @@ def _run_analysis(
                     "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
                     "sidecar is missing on a live analysis result. This indicates a "
                     "bug in the analyzer pipeline — voiced_times should always be "
-                    "populated by extract_pitch during fresh analysis.",
+                    "populated by the pitch frame track during fresh analysis.",
                     job_id,
                 )
                 transcript_status = {
