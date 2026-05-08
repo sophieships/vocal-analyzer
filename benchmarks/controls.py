@@ -407,8 +407,22 @@ if _DUPLICATE_CONTROL_IDS:
     raise ValueError(f"Duplicate derived control ids: {duplicates}")
 
 _CONTROL_ID_SET = frozenset(control.control_id for control in DERIVED_CONTROLS)
+_SWEEP_ID_SET = frozenset(sweep.sweep_id for sweep in CONTROL_SWEEPS)
+if frozenset(_STRESSOR_FAMILY_BY_SWEEP) != _SWEEP_ID_SET:
+    missing = ", ".join(sorted(_SWEEP_ID_SET - frozenset(_STRESSOR_FAMILY_BY_SWEEP)))
+    extra = ", ".join(sorted(frozenset(_STRESSOR_FAMILY_BY_SWEEP) - _SWEEP_ID_SET))
+    detail = "; ".join(
+        part
+        for part in (
+            f"missing: {missing}" if missing else "",
+            f"extra: {extra}" if extra else "",
+        )
+        if part
+    )
+    raise ValueError(f"Control stressor family metadata mismatch ({detail})")
+
 for _metadata_name, _metadata_ids in (
-    ("stressor family", frozenset(_CONTROL_SWEEP_BY_ID)),
+    ("sweep index", frozenset(_CONTROL_SWEEP_BY_ID)),
     ("stressor severity", frozenset(_CONTROL_SEVERITY)),
     ("stressor parameters", frozenset(_CONTROL_PARAMETERS)),
 ):
@@ -892,6 +906,19 @@ CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
         decay_ms=220,
     ),
 }
+
+if frozenset(CONTROL_BUILDERS) != _CONTROL_ID_SET:
+    missing = ", ".join(sorted(_CONTROL_ID_SET - frozenset(CONTROL_BUILDERS)))
+    extra = ", ".join(sorted(frozenset(CONTROL_BUILDERS) - _CONTROL_ID_SET))
+    detail = "; ".join(
+        part
+        for part in (
+            f"missing: {missing}" if missing else "",
+            f"extra: {extra}" if extra else "",
+        )
+        if part
+    )
+    raise ValueError(f"Control builder metadata mismatch ({detail})")
 
 
 def generate_controls(*, force: bool = False) -> list[ControlReportRow]:

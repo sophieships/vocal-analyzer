@@ -85,8 +85,10 @@ def test_stereo_offset_variant_delays_right_channel(monkeypatch, tmp_path: Path)
 
 def test_room_response_variant_preserves_duration(monkeypatch, tmp_path: Path) -> None:
     captured: dict[str, object] = {}
+    impulse = np.zeros(80)
+    impulse[0] = 1.0
     fake_sound = SimpleNamespace(
-        values=np.array([[1.0, 0.0, 0.0, 0.0, 0.0]]),
+        values=np.array([impulse]),
         sampling_frequency=1000,
     )
     monkeypatch.setattr(controls.parselmouth, "Sound", lambda _path: fake_sound)
@@ -109,9 +111,10 @@ def test_room_response_variant_preserves_duration(monkeypatch, tmp_path: Path) -
 
     samples = captured["samples"]
     assert isinstance(samples, np.ndarray)
-    assert samples.shape == (1, 5)
+    assert samples.shape == (1, 80)
     assert samples[0, 0] == pytest.approx(0.6)
     assert np.count_nonzero(samples[0, 1:]) > 0
+    assert samples[0, 13] > samples[0, 12]
     assert np.max(np.abs(samples)) < 1.0
 
 
