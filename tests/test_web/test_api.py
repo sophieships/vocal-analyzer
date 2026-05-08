@@ -34,6 +34,11 @@ from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
+WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.web.api.run_workspace_analysis"
+WEB_EXTRACT_TIMELINE = (
+    "vocal_analyzer.web.api.extract_timeline_from_prepared_workspace"
+)
+
 
 class _FakeAnalysisResult:
     def __init__(self) -> None:
@@ -323,8 +328,8 @@ def _analysis_patches(
             "vocal_analyzer.web.api.prepare_analysis_workspace",
             return_value=workspace,
         ),
-        patch("vocal_analyzer.web.api.analyze_sound", return_value=_FakeAnalysisResult()),
-        patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline),
+        patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=_FakeAnalysisResult()),
+        patch(WEB_EXTRACT_TIMELINE, return_value=timeline),
         patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good."),
     ]
     if include_transcript:
@@ -402,7 +407,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     """Settings overrides reach AnalysisConfig via the upload route."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["pitch_floor"] = config.pitch_floor
         captured["pitch_ceiling"] = config.pitch_ceiling
         captured["formant_mode"] = config.formant_mode
@@ -416,10 +421,10 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -496,12 +501,12 @@ def test_upload_forwards_explicit_model_to_transcription(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=_FakeAnalysisResult(),
             )
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -563,12 +568,12 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=_FakeAnalysisResult(),
             )
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -737,7 +742,7 @@ def test_upload_rejects_unparseable_boolean_setting(client):
 def test_upload_accepts_speaker_similarity_fields(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -748,13 +753,13 @@ def test_upload_accepts_speaker_similarity_fields(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 side_effect=fake_analyze_sound,
             )
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.extract_timeline",
+                WEB_EXTRACT_TIMELINE,
                 return_value=_FakeTimeline(),
             )
         )
@@ -782,7 +787,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
 def test_upload_speaker_reference_alone_implies_cosine(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         return _FakeAnalysisResult()
 
@@ -792,13 +797,13 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 side_effect=fake_analyze_sound,
             )
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.extract_timeline",
+                WEB_EXTRACT_TIMELINE,
                 return_value=_FakeTimeline(),
             )
         )
@@ -854,7 +859,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     # stays off and reference stays None.
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -865,13 +870,13 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 side_effect=fake_analyze_sound,
             )
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.extract_timeline",
+                WEB_EXTRACT_TIMELINE,
                 return_value=_FakeTimeline(),
             )
         )
@@ -1201,7 +1206,7 @@ def test_upload_happy_path_returns_completed_result(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         timeline_mock = stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         segment_formants_mock = stack.enter_context(
             patch(
@@ -1294,10 +1299,10 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
@@ -1338,7 +1343,7 @@ def test_upload_preserves_null_gated_timeline_formant_spans(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=timeline)
+            patch(WEB_EXTRACT_TIMELINE, return_value=timeline)
         )
         resp = _upload(client)
 
@@ -1453,12 +1458,12 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=broken_result,
             )
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -1961,7 +1966,7 @@ def _upload_with_analysis(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch(
@@ -2044,7 +2049,7 @@ def test_rerun_session_creates_new_session(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch(
@@ -2305,12 +2310,12 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.analyze_sound",
+                WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=fake_result,
             )
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2345,7 +2350,7 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
     """End-to-end: a goal_profile form value must reach analyze_sound's config."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2354,10 +2359,10 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2387,7 +2392,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -2396,10 +2401,10 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2428,7 +2433,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
 
@@ -2437,10 +2442,10 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2469,7 +2474,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -2479,10 +2484,10 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2542,7 +2547,7 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         resp = _upload(client)
 
@@ -2565,7 +2570,7 @@ def test_upload_payload_carries_sibilant_fields(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         resp = _upload(client)
 
@@ -2607,7 +2612,7 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         resp = _upload(client, sibilant_method="word_gated")
 
@@ -2651,7 +2656,7 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
         },
     )
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
         return _FakeAnalysisResult().with_word_gated_sibilants()
@@ -2659,7 +2664,7 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
             patch(
@@ -2700,7 +2705,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
         },
     )
 
-    def fake_analyze_sound(workspace_arg, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(workspace_arg, *, config, transcript_segments=None):
         captured["analysis_workspace"] = workspace_arg
         captured["segments"] = transcript_segments
         return _FakeAnalysisResult()
@@ -2722,11 +2727,11 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
             )
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.extract_timeline",
+                WEB_EXTRACT_TIMELINE,
                 side_effect=fake_extract_timeline,
             )
         )
@@ -2761,7 +2766,7 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         resp = _upload(client)
 
@@ -2845,7 +2850,7 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [
             seg.text for seg in (transcript_segments or [])
@@ -2870,10 +2875,10 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
             patch("vocal_analyzer.web.api.load_audio", return_value=object())
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", side_effect=fake_analyze_sound)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
         )
         stack.enter_context(
-            patch("vocal_analyzer.web.api.extract_timeline", return_value=_FakeTimeline())
+            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
         )
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
@@ -2908,7 +2913,7 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.analyze_sound", return_value=fake_result)
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
         )
         resp = _upload(client)
 

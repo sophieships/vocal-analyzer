@@ -30,6 +30,7 @@ from vocal_analyzer.cli.enrollment_cmd import (
 )
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
+    AnalysisWorkspace,
     prepare_analysis_workspace,
 )
 from vocal_analyzer.engine.analyzer import (
@@ -139,19 +140,13 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
 }
 
 
-def analyze_sound(
-    workspace,
+def run_workspace_analysis(
+    workspace: AnalysisWorkspace,
     *,
     config: AnalysisConfig,
-    file_path: str,
     transcript_segments=None,
 ):
-    """Analyze a prepared workspace.
-
-    The web path keeps this wrapper name for existing tests that patch the
-    old call site, while production uses the prepared workspace underneath.
-    """
-    _ = file_path
+    """Analyze an already-prepared acoustic workspace."""
     return _analyze_workspace(
         workspace,
         config=config,
@@ -159,7 +154,7 @@ def analyze_sound(
     )
 
 
-def extract_timeline(workspace):
+def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace):
     """Extract timeline data from a prepared workspace."""
     return _extract_timeline_from_workspace(workspace)
 
@@ -556,12 +551,11 @@ def _run_analysis(
         ):
             return
         workspace = prepare_analysis_workspace(
-            sound, config=config, file_path=str(audio_path),
+            sound, config=config,
         )
-        result = analyze_sound(
+        result = run_workspace_analysis(
             workspace,
             config=config,
-            file_path=str(audio_path),
             transcript_segments=(
                 transcript.segments if transcript is not None else None
             ),
@@ -572,7 +566,7 @@ def _run_analysis(
 
         if not _update_job(job_id, progress="Building timeline data..."):
             return
-        timeline = extract_timeline(workspace)
+        timeline = extract_timeline_from_prepared_workspace(workspace)
 
         # Attach segment-level formants + timeline word segments now
         # that analysis is done. Guarded by the voiced_times
