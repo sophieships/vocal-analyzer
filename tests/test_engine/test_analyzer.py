@@ -1,5 +1,6 @@
 """Tests for the analysis orchestrator."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,9 +9,15 @@ import parselmouth
 import pytest
 
 import vocal_analyzer.engine.analyzer as analyzer_module
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    analyze_file,
+    analyze_sound,
+    analyze_workspace,
+    prepare_analysis_workspace,
+)
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
-from vocal_analyzer.engine.pitch import VoicedFrameInfo
+from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
 from vocal_analyzer.models.results import (
     AudioInfo,
     FormantResult,
@@ -38,6 +45,27 @@ def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     assert result.voiced_times is not None
     assert len(result.voiced_times) > 0
     assert result.timestamp  # should be set
+
+
+def test_prepared_workspace_matches_public_analyze_sound_output(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
+
+    direct = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    prepared = analyze_workspace(workspace, config=config)
+
+    direct_payload = direct.to_dict()
+    prepared_payload = prepared.to_dict()
+    direct_payload.pop("timestamp", None)
+    prepared_payload.pop("timestamp", None)
+
+    assert prepared_payload == direct_payload
+    assert workspace.original_sound is sine_200hz
+    assert workspace.pitch_frame_track.frequencies_hz.size == workspace.voiced_info.total_frames
+    assert workspace.formant_analysis is not None
+    json.dumps(prepared_payload)
 
 
 @pytest.mark.parametrize("method", ["energy", "off", "word_gated"])
@@ -676,6 +704,33 @@ def test_build_measurement_warnings_low_sr_suppresses_source_filter_even_with_f1
     assert not any("source-filter coupling" in w for w in warnings)
 
 
+def _stub_workspace_pitch(
+    monkeypatch: pytest.MonkeyPatch,
+    pitch_result: PitchResult,
+) -> None:
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.array([0.1, 0.2, 0.3]),
+        voiced_mask=np.array([True, True, True]),
+        total_frames=3,
+    )
+    pitch_frame_track = PitchFrameTrack(
+        frequencies_hz=np.array([pitch_result.min, pitch_result.median, pitch_result.max]),
+        times_s=voiced_info.voiced_times,
+        effective_floor_hz=75.0,
+        effective_ceiling_hz=600.0,
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_pitch_frame_track",
+        lambda *_args, **_kwargs: pitch_frame_track,
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "summarize_pitch_frame_track",
+        lambda _track: (pitch_result, voiced_info),
+    )
+
+
 def test_analyze_sound_adds_expected_measurement_warnings(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -690,30 +745,24 @@ def test_analyze_sound_adds_expected_measurement_warnings(
             file_path=str(path),
         ),
     )
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_pitch",
-        lambda *_args, **_kwargs: (
-            PitchResult(
-                mean=210.0,
-                median=210.0,
-                min=200.0,
-                max=220.0,
-                std_dev=5.0,
-                range=20.0,
-                percentage_voiced=0.9,
-            ),
-            VoicedFrameInfo(
-                voiced_times=np.array([0.1, 0.2, 0.3]),
-                voiced_mask=np.array([True, True, True]),
-                total_frames=3,
-            ),
+    _stub_workspace_pitch(
+        monkeypatch,
+        PitchResult(
+            mean=210.0,
+            median=210.0,
+            min=200.0,
+            max=220.0,
+            std_dev=5.0,
+            range=20.0,
+            percentage_voiced=0.9,
         ),
     )
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+        lambda *_args, **_kwargs: SimpleNamespace(
+            formant=object(), formant_ceiling_hz=5500.0,
+        ),
     )
     monkeypatch.setattr(
         analyzer_module,
@@ -766,30 +815,24 @@ def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
             file_path=str(path),
         ),
     )
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_pitch",
-        lambda *_args, **_kwargs: (
-            PitchResult(
-                mean=150.0,
-                median=150.0,
-                min=145.0,
-                max=155.0,
-                std_dev=3.0,
-                range=10.0,
-                percentage_voiced=0.9,
-            ),
-            VoicedFrameInfo(
-                voiced_times=np.array([0.1, 0.2, 0.3]),
-                voiced_mask=np.array([True, True, True]),
-                total_frames=3,
-            ),
+    _stub_workspace_pitch(
+        monkeypatch,
+        PitchResult(
+            mean=150.0,
+            median=150.0,
+            min=145.0,
+            max=155.0,
+            std_dev=3.0,
+            range=10.0,
+            percentage_voiced=0.9,
         ),
     )
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+        lambda *_args, **_kwargs: SimpleNamespace(
+            formant=object(), formant_ceiling_hz=5500.0,
+        ),
     )
     monkeypatch.setattr(
         analyzer_module,
@@ -841,30 +884,24 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
             file_path=str(path),
         ),
     )
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_pitch",
-        lambda *_args, **_kwargs: (
-            PitchResult(
-                mean=150.0,
-                median=150.0,
-                min=145.0,
-                max=155.0,
-                std_dev=3.0,
-                range=10.0,
-                percentage_voiced=0.9,
-            ),
-            VoicedFrameInfo(
-                voiced_times=np.array([0.1, 0.2, 0.3]),
-                voiced_mask=np.array([True, True, True]),
-                total_frames=3,
-            ),
+    _stub_workspace_pitch(
+        monkeypatch,
+        PitchResult(
+            mean=150.0,
+            median=150.0,
+            min=145.0,
+            max=155.0,
+            std_dev=3.0,
+            range=10.0,
+            percentage_voiced=0.9,
         ),
     )
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+        lambda *_args, **_kwargs: SimpleNamespace(
+            formant=object(), formant_ceiling_hz=5500.0,
+        ),
     )
     monkeypatch.setattr(
         analyzer_module,
@@ -924,30 +961,24 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
         "estimate_snr_db",
         lambda _sound, _voiced_times: 18.5,  # well under SNR_WARNING_THRESHOLD_DB
     )
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_pitch",
-        lambda *_args, **_kwargs: (
-            PitchResult(
-                mean=150.0,
-                median=150.0,
-                min=145.0,
-                max=155.0,
-                std_dev=3.0,
-                range=10.0,
-                percentage_voiced=0.9,
-            ),
-            VoicedFrameInfo(
-                voiced_times=np.array([0.1, 0.2, 0.3]),
-                voiced_mask=np.array([True, True, True]),
-                total_frames=3,
-            ),
+    _stub_workspace_pitch(
+        monkeypatch,
+        PitchResult(
+            mean=150.0,
+            median=150.0,
+            min=145.0,
+            max=155.0,
+            std_dev=3.0,
+            range=10.0,
+            percentage_voiced=0.9,
         ),
     )
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(formant=object()),
+        lambda *_args, **_kwargs: SimpleNamespace(
+            formant=object(), formant_ceiling_hz=5500.0,
+        ),
     )
     monkeypatch.setattr(
         analyzer_module,

@@ -18,7 +18,10 @@ from vocal_analyzer.engine.audio import (
     validate_audio,
 )
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
-from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.formant_analysis import (
+    PreparedFormantAnalysis,
+    prepare_formant_analysis,
+)
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
@@ -32,7 +35,12 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
     compute_speaker_embedding,
 )
 from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
-from vocal_analyzer.engine.pitch import extract_pitch
+from vocal_analyzer.engine.pitch import (
+    PitchFrameTrack,
+    VoicedFrameInfo,
+    extract_pitch_frame_track,
+    summarize_pitch_frame_track,
+)
 from vocal_analyzer.engine.quality import (
     CLIPPING_WARNING_FRACTION,
     SNR_WARNING_THRESHOLD_DB,
@@ -57,9 +65,11 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import (
     AnalysisResult,
+    AudioInfo,
     F0TiltCoherence,
     FormantResult,
     MetricEvidence,
+    PitchResult,
     SpeakerSimilarityResult,
 )
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -140,6 +150,27 @@ class AnalysisConfig:
                 raise ValueError(
                     f"speaker_reference_name invalid: {exc}"
                 ) from exc
+
+
+@dataclass(frozen=True)
+class AnalysisWorkspace:
+    """Prepared acoustic state for one recording analysis.
+
+    Parselmouth objects stay here as process-local working state and are never
+    serialized into ``AnalysisResult``.
+    """
+
+    original_sound: parselmouth.Sound
+    sound: parselmouth.Sound
+    audio_info: AudioInfo
+    clipping_fraction: float
+    pitch_result: PitchResult
+    pitch_frame_track: PitchFrameTrack
+    voiced_info: VoicedFrameInfo
+    formant_analysis: PreparedFormantAnalysis | None
+    effective_pitch_floor_hz: float
+    effective_pitch_ceiling_hz: float
+    selected_formant_ceiling_hz: float | None
 
 
 def _build_measurement_warnings(
@@ -575,36 +606,26 @@ def _try_compute_speaker_similarity(
     )
 
 
-def analyze_sound(
+def prepare_analysis_workspace(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
     file_path: str = "<unknown>",
-    *,
-    transcript_segments: list[TranscriptSegment] | None = None,
-) -> AnalysisResult:
-    """Run full analysis on an already-loaded Sound object.
-
-    This is the core analysis function — no file I/O, just computation.
-    Useful for testing and programmatic use.
-
-    ``transcript_segments`` are consumed only when
-    ``config.sibilant_method == "word_gated"``; other methods ignore
-    them. When ``"word_gated"`` is selected without transcript
-    segments, the sibilant result is unavailable with a
-    ``transcript_unavailable`` reason.
-    """
+) -> AnalysisWorkspace:
+    """Prepare reusable acoustic state for a single recording."""
     config = config or AnalysisConfig()
 
     audio_info = validate_audio(sound, Path(file_path))
     clipping_fraction = estimate_clipping_fraction(sound)
+    original_sound = sound
     if config.preprocess:
         sound = preprocess_audio(sound)
-    pitch_result, voiced_info = extract_pitch(
+    pitch_frame_track = extract_pitch_frame_track(
         sound,
         pitch_floor=config.pitch_floor,
         pitch_ceiling=config.pitch_ceiling,
         adaptive=config.adaptive_pitch,
     )
+    pitch_result, voiced_info = summarize_pitch_frame_track(pitch_frame_track)
     if len(voiced_info.voiced_times) == 0:
         raise UnusableAudioError(
             "Recording contains no voiced audio and cannot be analyzed reliably."
@@ -614,15 +635,9 @@ def analyze_sound(
     # extract_pitch — and after the no-voiced-audio guard above, since
     # the estimator needs at least some voiced frames to anchor against.
     audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
-    if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
-        # Below an 8 kHz Nyquist, Burg formant tracking and the H1-H2 / H1-A3
-        # corrections are not physically meaningful. Skip them entirely so the
-        # renderers show the dedicated "skipped — sample rate below 16 kHz"
-        # placeholder (see cli/_voice_quality_render.py) instead of reporting
-        # numbers the pipeline already knows are unreliable.
-        formant_result = FormantResult()
-        voice_quality = None
-    else:
+    formant_analysis = None
+    selected_formant_ceiling = None
+    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
         formant_analysis = prepare_formant_analysis(
             sound,
             pitch_median_hz=pitch_result.median,
@@ -630,6 +645,46 @@ def analyze_sound(
             optimize_ceiling=config.optimize_formant_ceiling,
             voiced_times=voiced_info.voiced_times,
         )
+        selected_formant_ceiling = formant_analysis.formant_ceiling_hz
+
+    return AnalysisWorkspace(
+        original_sound=original_sound,
+        sound=sound,
+        audio_info=audio_info,
+        clipping_fraction=clipping_fraction,
+        pitch_result=pitch_result,
+        pitch_frame_track=pitch_frame_track,
+        voiced_info=voiced_info,
+        formant_analysis=formant_analysis,
+        effective_pitch_floor_hz=pitch_frame_track.effective_floor_hz,
+        effective_pitch_ceiling_hz=pitch_frame_track.effective_ceiling_hz,
+        selected_formant_ceiling_hz=selected_formant_ceiling,
+    )
+
+
+def analyze_workspace(
+    workspace: AnalysisWorkspace,
+    config: AnalysisConfig | None = None,
+    *,
+    transcript_segments: list[TranscriptSegment] | None = None,
+) -> AnalysisResult:
+    """Build an ``AnalysisResult`` from a prepared acoustic workspace."""
+    config = config or AnalysisConfig()
+    sound = workspace.sound
+    audio_info = workspace.audio_info
+    clipping_fraction = workspace.clipping_fraction
+    pitch_result = workspace.pitch_result
+    voiced_info = workspace.voiced_info
+
+    if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
+        formant_result = FormantResult()
+        voice_quality = None
+    else:
+        if workspace.formant_analysis is None:
+            raise RuntimeError(
+                "AnalysisWorkspace is missing formant analysis for sample rate "
+                f"{audio_info.sample_rate} Hz."
+            )
         formant_result = extract_formants(
             sound,
             voiced_info=voiced_info,
@@ -637,12 +692,12 @@ def analyze_sound(
             max_formant=config.max_formant,
             mode=config.formant_mode,
             optimize_ceiling=config.optimize_formant_ceiling,
-            analysis=formant_analysis,
+            analysis=workspace.formant_analysis,
         )
         voice_quality = extract_corrected_voice_quality(
             sound,
             pitch_median_hz=pitch_result.median,
-            formant=formant_analysis.formant,
+            formant=workspace.formant_analysis.formant,
             voiced_times=voiced_info.voiced_times,
         )
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
@@ -674,11 +729,7 @@ def analyze_sound(
     speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
         sound, audio_info.sample_rate, config,
     )
-    effective_pitch_floor = (
-        pitch_result.effective_floor_hz
-        if pitch_result.effective_floor_hz is not None
-        else config.pitch_floor
-    )
+    effective_pitch_floor = workspace.effective_pitch_floor_hz
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
     intensity_result = extract_intensity(sound, min_pitch=effective_pitch_floor)
     primary_formants = formant_result.primary_aggregate()
@@ -751,6 +802,33 @@ def analyze_sound(
             else None
         ),
         voiced_times=voiced_info.voiced_times,
+    )
+
+
+def analyze_sound(
+    sound: parselmouth.Sound,
+    config: AnalysisConfig | None = None,
+    file_path: str = "<unknown>",
+    *,
+    transcript_segments: list[TranscriptSegment] | None = None,
+) -> AnalysisResult:
+    """Run full analysis on an already-loaded Sound object.
+
+    This is the core analysis function — no file I/O, just computation.
+    Useful for testing and programmatic use.
+
+    ``transcript_segments`` are consumed only when
+    ``config.sibilant_method == "word_gated"``; other methods ignore
+    them. When ``"word_gated"`` is selected without transcript
+    segments, the sibilant result is unavailable with a
+    ``transcript_unavailable`` reason.
+    """
+    config = config or AnalysisConfig()
+    workspace = prepare_analysis_workspace(sound, config=config, file_path=file_path)
+    return analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=transcript_segments,
     )
 
 
