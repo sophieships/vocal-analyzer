@@ -1,0 +1,191 @@
+"""Audit registry-pinned benchmark baseline bundles."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any, cast
+
+from benchmarks.compare import _validate_blessing_metadata
+from benchmarks.paths import PUBLIC_BASELINES_DIR
+from benchmarks.suites import REGISTRY_PATH
+
+REGISTRY_PINNED_RELEASE_SUITES: tuple[str, ...] = (
+    "gold-standard",
+    "public-seed",
+    "sustained-vowel",
+)
+REQUIRED_BASELINE_ARTIFACTS: tuple[str, ...] = (
+    "metadata.json",
+    "results.json",
+    "failures.json",
+    "comparison.json",
+    "summary.md",
+    "validation-report.json",
+    "validation-report.md",
+)
+
+
+class BaselineAuditError(ValueError):
+    """Raised when a registry-pinned baseline bundle violates policy."""
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError as exc:
+        raise BaselineAuditError(f"Missing required baseline artifact: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise BaselineAuditError(f"Invalid JSON in baseline artifact: {path}") from exc
+
+
+def _read_registry(path: Path) -> Mapping[str, str]:
+    payload = _read_json(path)
+    if not isinstance(payload, dict):
+        raise BaselineAuditError(f"Baseline registry {path} must contain a JSON object.")
+    registry: dict[str, str] = {}
+    for suite, baseline_name in payload.items():
+        if isinstance(suite, str) and isinstance(baseline_name, str) and baseline_name:
+            registry[suite] = baseline_name
+    return registry
+
+
+def _assert_required_artifacts(bundle_dir: Path) -> None:
+    missing = [
+        artifact
+        for artifact in REQUIRED_BASELINE_ARTIFACTS
+        if not (bundle_dir / artifact).is_file()
+    ]
+    if missing:
+        joined = ", ".join(missing)
+        raise BaselineAuditError(f"{bundle_dir} is missing required artifact(s): {joined}")
+
+
+def _audit_metadata(path: Path, *, suite_name: str) -> None:
+    metadata = _read_json(path)
+    if not isinstance(metadata, dict):
+        raise BaselineAuditError(f"{path} must contain a JSON object.")
+    if metadata.get("suite") != suite_name:
+        raise BaselineAuditError(
+            f"{path} suite {metadata.get('suite')!r} does not match registry key "
+            f"{suite_name!r}."
+        )
+    if metadata.get("subset") != "all":
+        raise BaselineAuditError(f"{path} must be an all-subset baseline bundle.")
+    if metadata.get("artifact_dir") != "<artifact-dir>":
+        raise BaselineAuditError(f"{path} must sanitize artifact_dir.")
+    try:
+        _validate_blessing_metadata(
+            cast(Mapping[str, object], metadata),
+            suite_name=suite_name,
+            allow_dirty_private_local=False,
+        )
+    except ValueError as exc:
+        raise BaselineAuditError(f"{path} has invalid git provenance: {exc}") from exc
+
+
+def _audit_results(path: Path) -> None:
+    rows = _read_json(path)
+    if not isinstance(rows, list) or not rows:
+        raise BaselineAuditError(f"{path} must contain a non-empty JSON array.")
+
+
+def _audit_failures(path: Path) -> None:
+    failures = _read_json(path)
+    if not isinstance(failures, list):
+        raise BaselineAuditError(f"{path} must contain a JSON array.")
+
+
+def _audit_comparison(path: Path, *, baseline_name: str) -> None:
+    comparison = _read_json(path)
+    if not isinstance(comparison, dict):
+        raise BaselineAuditError(f"{path} must contain a JSON object.")
+    if comparison.get("baseline_name") != baseline_name:
+        raise BaselineAuditError(
+            f"{path} baseline_name {comparison.get('baseline_name')!r} does not match "
+            f"registry value {baseline_name!r}."
+        )
+    if comparison.get("passed") is not True:
+        raise BaselineAuditError(f"{path} must record a passing baseline comparison.")
+
+
+def _audit_validation_report(path: Path, *, suite_name: str) -> None:
+    report = _read_json(path)
+    if not isinstance(report, dict):
+        raise BaselineAuditError(f"{path} must contain a JSON object.")
+    if report.get("schema_version") != "validation-report-v2":
+        raise BaselineAuditError(f"{path} must use validation-report-v2.")
+    run_metadata = report.get("run_metadata")
+    if not isinstance(run_metadata, Mapping) or run_metadata.get("suite") != suite_name:
+        raise BaselineAuditError(f"{path} run_metadata.suite must match {suite_name!r}.")
+
+
+def _audit_markdown(path: Path) -> None:
+    if not path.read_text().strip():
+        raise BaselineAuditError(f"{path} must not be empty.")
+
+
+def audit_registry_baselines(
+    *,
+    registry_path: Path = REGISTRY_PATH,
+    baseline_root: Path = PUBLIC_BASELINES_DIR,
+    suites: Iterable[str] = REGISTRY_PINNED_RELEASE_SUITES,
+) -> None:
+    """Validate release-grade artifacts for registry-pinned baseline bundles."""
+    registry = _read_registry(registry_path)
+    for suite_name in suites:
+        baseline_name = registry.get(suite_name)
+        if baseline_name is None:
+            raise BaselineAuditError(
+                f"Baseline registry {registry_path} is missing required suite "
+                f"{suite_name!r}."
+            )
+        bundle_dir = baseline_root / baseline_name
+        if not bundle_dir.is_dir():
+            raise BaselineAuditError(
+                f"Registry-pinned baseline {suite_name!r} -> {baseline_name!r} "
+                f"does not exist at {bundle_dir}."
+            )
+        _assert_required_artifacts(bundle_dir)
+        _audit_metadata(bundle_dir / "metadata.json", suite_name=suite_name)
+        _audit_results(bundle_dir / "results.json")
+        _audit_failures(bundle_dir / "failures.json")
+        _audit_comparison(bundle_dir / "comparison.json", baseline_name=baseline_name)
+        _audit_validation_report(bundle_dir / "validation-report.json", suite_name=suite_name)
+        _audit_markdown(bundle_dir / "summary.md")
+        _audit_markdown(bundle_dir / "validation-report.md")
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=REGISTRY_PATH,
+        help="Path to baseline registry JSON.",
+    )
+    parser.add_argument(
+        "--baseline-root",
+        type=Path,
+        default=PUBLIC_BASELINES_DIR,
+        help="Directory containing public baseline bundles.",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = _parse_args()
+    try:
+        audit_registry_baselines(
+            registry_path=args.registry,
+            baseline_root=args.baseline_root,
+        )
+    except BaselineAuditError as exc:
+        raise SystemExit(str(exc)) from exc
+    print("Registry-pinned baseline bundles passed audit.")
+
+
+if __name__ == "__main__":
+    main()
