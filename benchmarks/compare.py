@@ -125,6 +125,13 @@ def _validate_blessing_metadata(
             "Cannot bless baseline: run metadata is missing git provenance. "
             "Regenerate the run with benchmarks.run before blessing."
         )
+    for field in ("sha", "short_sha", "branch"):
+        value = git.get(field)
+        if not isinstance(value, str) or not value:
+            raise ValueError(
+                f"Cannot bless baseline: run metadata git.{field} must be a "
+                "non-empty string. Regenerate the run with benchmarks.run before blessing."
+            )
     dirty = git.get("dirty")
     if not isinstance(dirty, bool):
         raise ValueError(
@@ -1056,11 +1063,7 @@ def main() -> None:
                     args.baseline_name,
                     force=args.force,
                     suite_name=args.suite,
-                    allow_dirty_private_local=getattr(
-                        args,
-                        "allow_dirty_private_local",
-                        False,
-                    ),
+                    allow_dirty_private_local=args.allow_dirty_private_local,
                 )
             )
             return
