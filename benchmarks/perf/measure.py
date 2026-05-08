@@ -266,9 +266,24 @@ def measure_web_pipeline(
     # Praat initialization, and optional in-process Whisper model loading do
     # not contaminate the timed steady-state sample.
     _, transcription_status = run_once()
+    initial_transcription_state = transcription_status.get("status")
 
-    for _ in range(runs):
+    for run_idx in range(runs):
         elapsed_by_phase, transcription_status = run_once()
+        # Detect mid-loop divergence: if transcription succeeded earlier
+        # and later failed (or vice versa), the analyze_sound and
+        # transcript_segment_formants timings now mix transcript-aware
+        # and transcript-less workloads. Reporting either as a single
+        # aggregate would silently misrepresent steady-state cost.
+        if transcription_status.get("status") != initial_transcription_state:
+            raise RuntimeError(
+                "Transcription status diverged between benchmark runs "
+                f"(warmup={initial_transcription_state!r}, "
+                f"run {run_idx + 1}={transcription_status.get('status')!r}). "
+                "The remaining timings would mix transcript-aware and "
+                "transcript-less workloads; aborting rather than reporting "
+                "misleading aggregates."
+            )
         for phase, elapsed in elapsed_by_phase.items():
             phase_timings[phase].append(elapsed)
 
