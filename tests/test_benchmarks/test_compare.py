@@ -18,6 +18,19 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
+def _run_metadata(*, suite: str = "public-seed", dirty: bool = False) -> dict[str, object]:
+    return {
+        "artifact_dir": "/tmp/run",
+        "suite": suite,
+        "git": {
+            "branch": "main",
+            "dirty": dirty,
+            "sha": "0" * 40,
+            "short_sha": "0000000",
+        },
+    }
+
+
 def _row(
     entry_id: str,
     *,
@@ -181,7 +194,12 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
             "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
             "suite": "public-seed",
             "timestamp": "2026-03-30T23:10:25.817812+00:00",
-            "git": {"branch": "feat", "short_sha": "abc123", "dirty": False},
+            "git": {
+                "branch": "feat",
+                "dirty": False,
+                "sha": "a" * 40,
+                "short_sha": "abc1234",
+            },
             "environment": {
                 "machine": "mac.lan",
                 "python_version": "3.14.2",
@@ -1514,7 +1532,7 @@ def test_bless_run_refuses_overwrite_without_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
+    _write_json(run_dir / "metadata.json", _run_metadata())
     _write_json(run_dir / "results.json", [_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
@@ -1532,13 +1550,220 @@ def test_bless_run_overwrites_with_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
+    _write_json(run_dir / "metadata.json", _run_metadata())
     _write_json(run_dir / "results.json", [_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     compare.bless_run(run_dir, "test-baseline")
     destination = compare.bless_run(run_dir, "test-baseline", force=True)
     assert (destination / "results.json").exists()
+
+
+def test_bless_run_rejects_dirty_public_baseline_metadata(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="dirty run metadata"):
+        compare.bless_run(run_dir, "test-baseline")
+
+    assert not (tmp_path / "baselines" / "test-baseline").exists()
+
+
+def test_bless_run_rejects_missing_git_provenance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="missing git provenance"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_incomplete_git_provenance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git["sha"] = ""
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match=r"git\.sha"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_no_git_fallback_provenance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    metadata["git"] = {
+        "branch": "no-git",
+        "dirty": False,
+        "sha": "<unknown>",
+        "short_sha": "nogit",
+    }
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="full git SHA"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_no_git_short_sha_fallback(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git["short_sha"] = "nogit"
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match=r"git\.short_sha"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_no_git_branch_fallback(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git["branch"] = "no-git"
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match=r"git\.branch"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_malformed_dirty_flag(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git["dirty"] = "false"
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match=r"git\.dirty must be a boolean"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
+def test_bless_run_rejects_dirty_public_baseline_even_with_private_escape_hatch(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="dirty run metadata"):
+        compare.bless_run(
+            run_dir,
+            "test-baseline",
+            allow_dirty_private_local=True,
+        )
+
+
+def test_bless_run_rejects_malformed_git_before_private_dirty_escape_hatch(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata(suite="private-local", dirty=True)
+    git = metadata["git"]
+    assert isinstance(git, dict)
+    git["sha"] = "<unknown>"
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="full git SHA"):
+        compare.bless_run(
+            run_dir,
+            "private-baseline",
+            allow_dirty_private_local=True,
+        )
+
+
+def test_bless_run_allows_dirty_private_local_only_with_escape_hatch(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="--allow-dirty-private-local"):
+        compare.bless_run(run_dir, "private-baseline")
+
+    destination = compare.bless_run(
+        run_dir,
+        "private-baseline",
+        allow_dirty_private_local=True,
+    )
+
+    assert destination == tmp_path / "private-local" / "private-baseline"
+    metadata = json.loads((destination / "metadata.json").read_text())
+    assert metadata["git"]["dirty"] is True
 
 
 def test_compare_to_baseline_raises_on_empty_baseline(
@@ -1980,6 +2205,23 @@ def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
         compare._suite_from_run_dir(run_dir, None)
 
 
+def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"suite": "gold-standard"})
+
+    with pytest.raises(ValueError, match="does not match run metadata"):
+        compare._suite_from_run_dir(run_dir, "public-seed")
+
+
+def test_suite_from_run_dir_accepts_explicit_suite_match(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"suite": "public-seed"})
+
+    assert compare._suite_from_run_dir(run_dir, "public-seed") == "public-seed"
+
+
 def test_baseline_dir_rejects_unknown_suite() -> None:
     with pytest.raises(ValueError, match="Unsupported benchmark suite"):
         compare.baseline_dir("baseline", "typo-suite")
@@ -1992,6 +2234,29 @@ def test_parse_args_leaves_suite_unset_for_bless(monkeypatch) -> None:
 
     assert args.command == "bless"
     assert args.suite is None
+    assert args.allow_dirty_private_local is False
+
+
+def test_parse_args_accepts_private_dirty_escape_hatch(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "compare",
+            "bless",
+            "run-dir",
+            "baseline-name",
+            "--suite",
+            "private-local",
+            "--allow-dirty-private-local",
+        ],
+    )
+
+    args = compare._parse_args()
+
+    assert args.command == "bless"
+    assert args.suite == "private-local"
+    assert args.allow_dirty_private_local is True
 
 
 def test_parse_args_leaves_suite_unset_for_against_baseline(monkeypatch) -> None:
@@ -2014,7 +2279,7 @@ def test_bless_run_infers_suite_from_metadata_when_omitted(
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "sustained-vowel"})
+    _write_json(run_dir / "metadata.json", _run_metadata(suite="sustained-vowel"))
     _write_json(run_dir / "results.json", [_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
@@ -2036,6 +2301,7 @@ def test_compare_main_exits_cleanly_for_existing_baseline(monkeypatch, tmp_path:
                 "baseline_name": "public-seed-v1",
                 "force": False,
                 "suite": None,
+                "allow_dirty_private_local": False,
             },
         )(),
     )
@@ -2047,6 +2313,42 @@ def test_compare_main_exits_cleanly_for_existing_baseline(monkeypatch, tmp_path:
 
     with pytest.raises(SystemExit, match="already exists"):
         compare.main()
+
+
+def test_compare_main_forwards_private_dirty_escape_hatch(
+    monkeypatch,
+    tmp_path: Path,
+    capsys,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+    monkeypatch.setattr(
+        compare,
+        "_parse_args",
+        lambda: type(
+            "Args",
+            (),
+            {
+                "command": "bless",
+                "run_dir": str(run_dir),
+                "baseline_name": "private-baseline",
+                "force": False,
+                "suite": "private-local",
+                "allow_dirty_private_local": True,
+            },
+        )(),
+    )
+
+    compare.main()
+
+    captured = capsys.readouterr()
+    destination = tmp_path / "private-local" / "private-baseline"
+    assert str(destination) in captured.out
+    assert (destination / "metadata.json").exists()
 
 
 def test_compare_main_exits_cleanly_for_value_error(monkeypatch, tmp_path: Path) -> None:

@@ -112,6 +112,67 @@ def _sanitized_metadata_payload(payload: RunMetadata) -> RunMetadata:
     return sanitized
 
 
+def _validate_blessing_metadata(
+    metadata: Mapping[str, object],
+    *,
+    suite_name: str,
+    allow_dirty_private_local: bool,
+) -> None:
+    """Require clean git provenance before blessing committed baselines."""
+    git = metadata.get("git")
+    if not isinstance(git, Mapping):
+        raise ValueError(
+            "Cannot bless baseline: run metadata is missing git provenance. "
+            "Regenerate the run with benchmarks.run before blessing."
+        )
+    sha = git.get("sha")
+    if not (
+        isinstance(sha, str)
+        and len(sha) == 40
+        and all(char in "0123456789abcdefABCDEF" for char in sha)
+    ):
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.sha must be a full git SHA. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
+    short_sha = git.get("short_sha")
+    if not (
+        isinstance(short_sha, str)
+        and 7 <= len(short_sha) <= 40
+        and all(char in "0123456789abcdefABCDEF" for char in short_sha)
+    ):
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.short_sha must be a git SHA prefix. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
+    branch = git.get("branch")
+    if not isinstance(branch, str) or not branch or branch == "no-git":
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.branch must identify a git checkout. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
+    dirty = git.get("dirty")
+    if not isinstance(dirty, bool):
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.dirty must be a boolean. "
+            "Regenerate the run with benchmarks.run before blessing."
+        )
+    if not dirty:
+        return
+    if suite_name == "private-local" and allow_dirty_private_local:
+        return
+    if suite_name == "private-local":
+        raise ValueError(
+            "Cannot bless dirty private-local baseline without the explicit "
+            "--allow-dirty-private-local escape hatch. Use it only for local-only "
+            "or private lanes that will not be committed."
+        )
+    raise ValueError(
+        f"Cannot bless {suite_name!r} baseline from dirty run metadata. "
+        "Commit or stash local changes, rerun the benchmark, then bless the clean run."
+    )
+
+
 def compare_exact_rows(
     first_rows: list[BenchmarkResultRow],
     second_rows: list[BenchmarkResultRow],
@@ -161,9 +222,26 @@ def exact_stability_check(
 
 
 def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
-    if suite_name is not None:
-        return suite_name
     metadata_path = run_dir / "metadata.json"
+    if suite_name is not None:
+        if metadata_path.exists():
+            metadata = cast(object, _read_json(metadata_path))
+            if not isinstance(metadata, dict):
+                raise ValueError(
+                    f"Run metadata at {metadata_path} must contain a JSON object."
+                )
+            metadata_suite = metadata.get("suite")
+            if not isinstance(metadata_suite, str) or not metadata_suite:
+                raise ValueError(
+                    f"Run metadata at {metadata_path} is missing a valid string "
+                    "'suite' field."
+                )
+            if metadata_suite != suite_name:
+                raise ValueError(
+                    f"Explicit suite {suite_name!r} does not match run metadata "
+                    f"suite {metadata_suite!r} at {metadata_path}."
+                )
+        return suite_name
     if not metadata_path.exists():
         logger.warning(
             "No metadata.json found at %s; falling back to suite 'public-seed'.",
@@ -193,6 +271,7 @@ def bless_run(
     *,
     force: bool = False,
     suite_name: str | None = None,
+    allow_dirty_private_local: bool = False,
 ) -> Path:
     """Copy one run into the suite-specific baseline directory."""
     resolved_suite = _suite_from_run_dir(run_dir, suite_name)
@@ -202,8 +281,13 @@ def bless_run(
             f"Baseline '{baseline_name}' already exists at {destination}. "
             f"Pass force=True to overwrite."
         )
-    destination.mkdir(parents=True, exist_ok=True)
     metadata = cast(RunMetadata, _read_json(run_dir / "metadata.json"))
+    _validate_blessing_metadata(
+        metadata,
+        suite_name=resolved_suite,
+        allow_dirty_private_local=allow_dirty_private_local,
+    )
+    destination.mkdir(parents=True, exist_ok=True)
     results = cast(list[BenchmarkResultRow], _read_json(run_dir / "results.json"))
 
     write_json(destination / "metadata.json", _sanitized_metadata_payload(metadata))
@@ -968,6 +1052,14 @@ def _parse_args() -> argparse.Namespace:
     bless.add_argument(
         "--force", action="store_true", help="Allow overwriting an existing baseline."
     )
+    bless.add_argument(
+        "--allow-dirty-private-local",
+        action="store_true",
+        help=(
+            "Allow dirty git metadata only when blessing the private-local suite. "
+            "Never use for committed public, sustained-vowel, or gold-standard baselines."
+        ),
+    )
 
     compare = subparsers.add_parser("against-baseline", help="Compare a run against a baseline.")
     compare.add_argument("run_dir", help="Path to a run artifact directory.")
@@ -1007,6 +1099,7 @@ def main() -> None:
                     args.baseline_name,
                     force=args.force,
                     suite_name=args.suite,
+                    allow_dirty_private_local=args.allow_dirty_private_local,
                 )
             )
             return
