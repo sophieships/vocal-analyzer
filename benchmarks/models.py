@@ -116,6 +116,10 @@ class DerivedControlMetadata(TypedDict):
     output_name: str
     format: ControlFormat
     description: str
+    stressor_family: NotRequired[str]
+    stressor_sweep: NotRequired[str]
+    stressor_severity: NotRequired[str]
+    stressor_parameters: NotRequired[dict[str, object]]
     expected_warnings: NotRequired[frozenset[str]]
 
 
