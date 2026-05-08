@@ -401,7 +401,15 @@ def measure_cli_subprocesses(
 def _transcription_deps_available() -> bool:
     try:
         import faster_whisper  # noqa: F401  # type: ignore[import-untyped]
-    except ImportError:
+    except ImportError as exc:
+        # Mirror measure_web_pipeline's gating: only treat optional
+        # transcription modules as "not installed". Any other ImportError
+        # (e.g., a future faster_whisper submodule break) propagates so
+        # the operator sees the real failure instead of a misleading
+        # "faster-whisper is not installed" subprocess result.
+        failed_module = (exc.name or "").split(".", 1)[0]
+        if failed_module not in _OPTIONAL_TRANSCRIPTION_MODULES:
+            raise
         return False
     return True
 
