@@ -109,7 +109,7 @@ CONTROL_SWEEPS: tuple[ControlSweep, ...] = (
                 base_entry_id="cmu-slt-a0001",
                 output_name="control-mulaw-cmu-slt-a0001.wav",
                 format="wav",
-                description="G.711 mu-law WAV transcode stress test.",
+                description="Mu-law WAV transcode stress test.",
             ),
         ),
     ),
@@ -361,27 +361,36 @@ _CONTROL_SEVERITY: dict[str, str] = {
     "control-room-heavy-cmu-rms-a0010": "severe",
 }
 
-_CONTROL_PARAMETER_VALUE: dict[str, object] = {
-    "control-mp3-cmu-slt-a0001": "vbr_q4",
-    "control-mp3-32k-cmu-slt-a0001": 32,
-    "control-mp3-64k-cmu-slt-a0001": 64,
-    "control-mp3-128k-cmu-slt-a0001": 128,
-    "control-mulaw-cmu-slt-a0001": "pcm_mulaw",
-    "control-low-sr-cmu-clb-a0010": 8_000,
-    "control-16khz-cmu-clb-a0010": 16_000,
-    "control-22khz-cmu-clb-a0010": 22_050,
-    "control-noise-cmu-rms-a0010": 0.01,
-    "control-noise-medium-cmu-rms-a0010": 0.03,
-    "control-noise-heavy-cmu-rms-a0010": 0.06,
-    "control-clipped-ravdess-actor01-neutral": 0.8,
-    "control-clipped-hard-ravdess-actor01-neutral": 0.6,
-    "control-clipped-soft-ravdess-actor01-neutral": 0.95,
-    "control-short-cmu-slt-a0030": 1.5,
-    "control-short-100s-cmu-slt-a0030": 1.0,
-    "control-boundary-cmu-bdl-a0001-165hz": 1.375,
-    "control-boundary-cmu-slt-a0001-170hz": 0.81,
-    "control-high-f0-cmu-bdl-a0001-220hz": 1.83,
-    "control-stereo-cmu-bdl-a0010": 2,
+_CONTROL_PARAMETERS: dict[str, dict[str, object]] = {
+    "control-mp3-cmu-slt-a0001": {"codec": "libmp3lame", "quality": "vbr_q4"},
+    "control-mp3-32k-cmu-slt-a0001": {
+        "codec": "libmp3lame",
+        "bitrate_kbps": 32,
+    },
+    "control-mp3-64k-cmu-slt-a0001": {
+        "codec": "libmp3lame",
+        "bitrate_kbps": 64,
+    },
+    "control-mp3-128k-cmu-slt-a0001": {
+        "codec": "libmp3lame",
+        "bitrate_kbps": 128,
+    },
+    "control-mulaw-cmu-slt-a0001": {"codec": "pcm_mulaw", "container": "wav"},
+    "control-low-sr-cmu-clb-a0010": {"sample_rate_hz": 8_000},
+    "control-16khz-cmu-clb-a0010": {"sample_rate_hz": 16_000},
+    "control-22khz-cmu-clb-a0010": {"sample_rate_hz": 22_050},
+    "control-noise-cmu-rms-a0010": {"noise_sigma": 0.01},
+    "control-noise-medium-cmu-rms-a0010": {"noise_sigma": 0.03},
+    "control-noise-heavy-cmu-rms-a0010": {"noise_sigma": 0.06},
+    "control-clipped-ravdess-actor01-neutral": {"clip_threshold": 0.8},
+    "control-clipped-hard-ravdess-actor01-neutral": {"clip_threshold": 0.6},
+    "control-clipped-soft-ravdess-actor01-neutral": {"clip_threshold": 0.95},
+    "control-short-cmu-slt-a0030": {"duration_seconds": 1.5},
+    "control-short-100s-cmu-slt-a0030": {"duration_seconds": 1.0},
+    "control-boundary-cmu-bdl-a0001-165hz": {"pitch_shift_ratio": 1.375},
+    "control-boundary-cmu-slt-a0001-170hz": {"pitch_shift_ratio": 0.81},
+    "control-high-f0-cmu-bdl-a0001-220hz": {"pitch_shift_ratio": 1.83},
+    "control-stereo-cmu-bdl-a0010": {"channels": 2},
     "control-stereo-offset-cmu-bdl-a0010": {"channels": 2, "delay_ms": 1.5},
     "control-room-mild-cmu-rms-a0010": {"wet_mix": 0.18, "decay_ms": 90},
     "control-room-heavy-cmu-rms-a0010": {"wet_mix": 0.42, "decay_ms": 220},
@@ -396,6 +405,25 @@ _DUPLICATE_CONTROL_IDS = {
 if _DUPLICATE_CONTROL_IDS:
     duplicates = ", ".join(sorted(_DUPLICATE_CONTROL_IDS))
     raise ValueError(f"Duplicate derived control ids: {duplicates}")
+
+_CONTROL_ID_SET = frozenset(control.control_id for control in DERIVED_CONTROLS)
+for _metadata_name, _metadata_ids in (
+    ("stressor family", frozenset(_CONTROL_SWEEP_BY_ID)),
+    ("stressor severity", frozenset(_CONTROL_SEVERITY)),
+    ("stressor parameters", frozenset(_CONTROL_PARAMETERS)),
+):
+    if _metadata_ids != _CONTROL_ID_SET:
+        missing = ", ".join(sorted(_CONTROL_ID_SET - _metadata_ids))
+        extra = ", ".join(sorted(_metadata_ids - _CONTROL_ID_SET))
+        detail = "; ".join(
+            part
+            for part in (
+                f"missing: {missing}" if missing else "",
+                f"extra: {extra}" if extra else "",
+            )
+            if part
+        )
+        raise ValueError(f"Control {_metadata_name} metadata mismatch ({detail})")
 
 CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
     "control-mp3-cmu-slt-a0001": frozenset(
@@ -526,9 +554,7 @@ def control_metadata(control: DerivedControl) -> dict[str, object]:
     payload["stressor_family"] = _STRESSOR_FAMILY_BY_SWEEP[sweep.sweep_id]
     payload["stressor_sweep"] = sweep.sweep_id
     payload["stressor_severity"] = _CONTROL_SEVERITY[control.control_id]
-    payload["stressor_parameters"] = {
-        sweep.parameter_name: _CONTROL_PARAMETER_VALUE[control.control_id]
-    }
+    payload["stressor_parameters"] = _CONTROL_PARAMETERS[control.control_id]
     expected_warnings = CONTROL_EXPECTED_WARNINGS.get(control.control_id)
     if expected_warnings:
         payload["expected_warnings"] = expected_warnings

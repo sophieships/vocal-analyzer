@@ -86,7 +86,7 @@ def test_stereo_offset_variant_delays_right_channel(monkeypatch, tmp_path: Path)
 def test_room_response_variant_preserves_duration(monkeypatch, tmp_path: Path) -> None:
     captured: dict[str, object] = {}
     fake_sound = SimpleNamespace(
-        values=np.array([[2.0, 2.0, 2.0, 2.0, 2.0]]),
+        values=np.array([[1.0, 0.0, 0.0, 0.0, 0.0]]),
         sampling_frequency=1000,
     )
     monkeypatch.setattr(controls.parselmouth, "Sound", lambda _path: fake_sound)
@@ -110,7 +110,9 @@ def test_room_response_variant_preserves_duration(monkeypatch, tmp_path: Path) -
     samples = captured["samples"]
     assert isinstance(samples, np.ndarray)
     assert samples.shape == (1, 5)
-    assert np.max(np.abs(samples)) <= 0.98
+    assert samples[0, 0] == pytest.approx(0.6)
+    assert np.count_nonzero(samples[0, 1:]) > 0
+    assert np.max(np.abs(samples)) < 1.0
 
 
 def test_mulaw_transcode_invokes_ffmpeg(monkeypatch, tmp_path: Path) -> None:
@@ -269,6 +271,35 @@ def test_control_metadata_covers_all_controls() -> None:
         assert metadata["stressor_sweep"]
         assert metadata["stressor_severity"] in {"mild", "moderate", "severe"}
         assert metadata["stressor_parameters"]
+
+
+def test_codec_control_metadata_uses_codec_parameters() -> None:
+    control = next(
+        control
+        for control in controls.DERIVED_CONTROLS
+        if control.control_id == "control-mulaw-cmu-slt-a0001"
+    )
+
+    metadata = controls.control_metadata(control)
+
+    assert metadata["stressor_family"] == "codec_transcode"
+    assert metadata["stressor_parameters"] == {
+        "codec": "pcm_mulaw",
+        "container": "wav",
+    }
+
+
+def test_offset_stereo_metadata_uses_layout_parameters() -> None:
+    control = next(
+        control
+        for control in controls.DERIVED_CONTROLS
+        if control.control_id == "control-stereo-offset-cmu-bdl-a0010"
+    )
+
+    metadata = controls.control_metadata(control)
+
+    assert metadata["stressor_family"] == "channel_layout"
+    assert metadata["stressor_parameters"] == {"channels": 2, "delay_ms": 1.5}
 
 
 def test_control_generator_regenerates_when_sidecar_is_missing(
