@@ -118,6 +118,24 @@ uv run python -m benchmarks.compare bless \
   --suite sustained-vowel
 ```
 
+Committed baseline blessings must come from clean git metadata. The bless
+command refuses `public-seed`, `public-open`, `sustained-vowel`, and
+`gold-standard` runs whose `metadata.json` is missing git provenance or records
+`git.dirty: true`; commit or stash local changes, rerun the suite, then bless
+the clean run. The only dirty-metadata escape hatch is for local-only
+`private-local` baselines:
+
+```bash
+uv run python -m benchmarks.compare bless \
+  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
+  private-holdout-v1 \
+  --suite private-local \
+  --allow-dirty-private-local
+```
+
+Use that flag only for private/local lanes under
+`benchmarks/private_local/baselines/`; do not commit those bundles.
+
 Compare a run against the blessed baseline:
 
 ```bash
@@ -190,6 +208,12 @@ directory.
 - Public baselines are committed under `benchmarks/baselines/public/`.
 - `benchmarks/baselines/registry.json` is the authoritative pointer to the
   current blessed baseline for each suite.
+- Public, sustained-vowel, and gold-standard blessings must be produced from a
+  clean worktree. `benchmarks.compare bless` rejects missing git provenance and
+  `git.dirty: true` metadata for committed lanes.
+- The `--allow-dirty-private-local` escape hatch is limited to the
+  local-only `private-local` lane and should never be used for committed
+  baseline artifacts.
 - Gold-standard baselines may be blessed once a reviewable run exists. Before
   blessing, the v0.2 PTDB-TUG pitch anchor is exercised through manifest,
   adapter, and comparison tests; after blessing, baseline comparison checks

@@ -30,6 +30,12 @@ Baseline delta notes live under `benchmarks/baselines/deltas/`, including:
 - `public-seed-v16-to-v17-warning-invariants.md`
 - `sustained-vowel-v13-to-v14.md`
 
+New committed baseline blessings must come from clean git metadata. The bless
+command rejects dirty or missing git provenance for `gold-standard`,
+`public-seed`, `public-open`, and `sustained-vowel`; the only documented dirty
+escape hatch is `--allow-dirty-private-local` for local-only private holdout
+bundles that are not committed.
+
 ## Evidence Matrix
 
 | Evidence lane | Sources | What is checked | What it does not claim |

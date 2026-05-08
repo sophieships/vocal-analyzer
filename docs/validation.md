@@ -79,6 +79,15 @@ manifest when an external acoustic reference is less repeatable than ordinary
 same-pipeline baseline drift; those manifest overrides apply to both external
 reference deviations and any later same-suite baseline comparisons.
 
+## Baseline provenance
+
+Committed baseline bundles must be reviewable back to a clean benchmark run.
+`benchmarks.compare bless` rejects missing git provenance and dirty run
+metadata for public, sustained-vowel, and gold-standard lanes. Dirty metadata
+is allowed only through the explicit `--allow-dirty-private-local` escape hatch
+for the local-only `private-local` lane; private manifests, audio, and
+baselines remain outside commits.
+
 ## Validation reports
 
 Benchmark validation reports repeat the acoustic-only boundary in both JSON and

@@ -257,7 +257,7 @@ See [BENCHMARKS.md](BENCHMARKS.md) for:
 - corpus download and normalization
 - derived edge-control generation
 - run artifact layout and local history logging
-- baseline blessing and comparison workflow
+- baseline blessing, clean-provenance policy, and comparison workflow
 - hosted CI smoke wiring
 - opt-in pytest regression commands
 - local performance commands for acoustic analysis, web-equivalent phases, and
