@@ -2260,6 +2260,11 @@ def test_delete_session_removes_history_row_even_when_rmtree_fails(
     assert resp.status_code == 500
     body = resp.json()
     assert body["code"] == "session_delete_failed"
+    assert body["message"] == (
+        "Session record removed but on-disk artifacts could not be cleaned; "
+        "manual cleanup may be needed."
+    )
+    assert "retention" not in body["message"]
 
     # The index row must be gone despite the artifact cleanup failure.
     assert _session_items(client) == []

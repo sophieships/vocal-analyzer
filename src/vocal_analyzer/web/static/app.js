@@ -374,11 +374,23 @@
     link.remove();
   }
 
+  async function readResponseJson(resp, fallback) {
+    const text = await resp.text();
+    if (!text) return resp.ok ? null : { message: fallback };
+    try {
+      return JSON.parse(text);
+    } catch (_err) {
+      if (!resp.ok) return { message: fallback };
+      throw new Error('Response was not valid JSON.');
+    }
+  }
+
   async function exportSessionJson(sessionId, filename) {
     try {
       const resp = await fetch(window.apiClient.getSession(sessionId));
-      const payload = await resp.json();
+      const payload = await readResponseJson(resp, 'Export request failed.');
       if (!resp.ok) throw new Error(readApiError(payload, 'Export request failed.'));
+      if (!payload) throw new Error('Export response was empty.');
       const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
         type: 'application/json',
       });
@@ -392,12 +404,22 @@
     }
   }
 
-  function downloadSessionAudio(sessionId, filename) {
-    triggerDownload(
-      window.apiClient.getSessionAudio(sessionId),
-      safeDownloadName(filename, sessionId)
-    );
-    setStatus('Downloading session audio...');
+  async function downloadSessionAudio(sessionId, filename) {
+    try {
+      const resp = await fetch(window.apiClient.getSessionAudio(sessionId));
+      if (!resp.ok) {
+        const payload = await readResponseJson(resp, 'Audio download failed.');
+        throw new Error(readApiError(payload, 'Audio download failed.'));
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, safeDownloadName(filename, sessionId));
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      setStatus('Downloaded session audio.');
+    } catch (err) {
+      console.warn('Session audio download failed:', err);
+      setStatus('Failed to download session audio: ' + err.message, true);
+    }
   }
 
   async function rerunSession(sessionId) {

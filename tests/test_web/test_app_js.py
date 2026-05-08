@@ -136,6 +136,42 @@ def test_sidebar_collapse_state_persists_to_local_storage() -> None:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_export_session_json_handles_non_json_error_response() -> None:
+    result = _run_download_helper_scenario(
+        "export",
+        {
+            "ok": False,
+            "body": "<html>server error</html>",
+            "contentType": "text/html",
+        },
+    )
+
+    assert result["fetchUrl"] == "/api/v1/sessions/session-1"
+    assert result["downloadCount"] == 0
+    assert result["statusMessages"] == [
+        "Failed to export session JSON: Export request failed."
+    ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_download_session_audio_reports_failed_response_without_anchor() -> None:
+    result = _run_download_helper_scenario(
+        "audio",
+        {
+            "ok": False,
+            "body": json.dumps({"message": "Audio artifact missing."}),
+            "contentType": "application/json",
+        },
+    )
+
+    assert result["fetchUrl"] == "/api/v1/sessions/session-1/audio"
+    assert result["downloadCount"] == 0
+    assert result["statusMessages"] == [
+        "Failed to download session audio: Audio artifact missing."
+    ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_load_results_combines_render_warnings_with_transcript_status_message() -> None:
     result = _run_load_results_scenario(
         {
@@ -325,6 +361,127 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             spectrumBarsText: elements['spectrum-bars'].textContent,
             secondaryMetricsText: elements['secondary-metrics'].textContent,
             detailMeasurementsText: elements['detail-measurements'].textContent,
+          }}));
+        }})().catch((error) => {{
+          console.error(error);
+          process.exit(1);
+        }});
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    return json.loads(completed.stdout.strip())
+
+
+def _run_download_helper_scenario(
+    action: str,
+    response_config: dict[str, object],
+) -> dict[str, object]:
+    source = APP_JS_PATH.read_text()
+    helper_sources = "\n".join(
+        [
+            _extract_function_source(source, "function readApiError(data, fallback)"),
+            _extract_function_source(source, "function safeDownloadName(value, fallback)"),
+            _extract_function_source(source, "function triggerDownload(url, filename)"),
+            _extract_function_source(source, "async function readResponseJson(resp, fallback)"),
+            _extract_function_source(
+                source,
+                "async function exportSessionJson(sessionId, filename)",
+            ),
+            _extract_function_source(
+                source,
+                "async function downloadSessionAudio(sessionId, filename)",
+            ),
+        ]
+    )
+    response_json = json.dumps(response_config)
+
+    script = textwrap.dedent(
+        f"""
+        const responseConfig = {response_json};
+        {helper_sources}
+
+        const statusMessages = [];
+        const downloads = [];
+        let fetchUrl = null;
+
+        const document = {{
+          body: {{
+            appendChild(link) {{
+              downloads.push(link);
+            }},
+          }},
+          createElement(tag) {{
+            return {{
+              tag,
+              href: '',
+              download: '',
+              clickCount: 0,
+              click() {{ this.clickCount += 1; }},
+              remove() {{}},
+            }};
+          }},
+        }};
+
+        const window = {{
+          apiClient: {{
+            getSession(sessionId) {{ return '/api/v1/sessions/' + sessionId; }},
+            getSessionAudio(sessionId) {{ return '/api/v1/sessions/' + sessionId + '/audio'; }},
+          }},
+        }};
+
+        const URL = {{
+          createObjectURL() {{ return 'blob:download'; }},
+          revokeObjectURL() {{}},
+        }};
+
+        class Blob {{
+          constructor(parts, options) {{
+            this.parts = parts;
+            this.options = options;
+          }}
+        }}
+
+        function setStatus(message) {{
+          statusMessages.push(message);
+        }}
+
+        function setTimeout(callback) {{
+          callback();
+        }}
+
+        async function fetch(url) {{
+          fetchUrl = url;
+          return {{
+            ok: responseConfig.ok,
+            async text() {{ return responseConfig.body; }},
+            async blob() {{ return new Blob(['audio'], {{ type: responseConfig.contentType }}); }},
+          }};
+        }}
+
+        globalThis.document = document;
+        globalThis.window = window;
+        globalThis.URL = URL;
+        globalThis.Blob = Blob;
+        globalThis.setTimeout = setTimeout;
+        globalThis.fetch = fetch;
+
+        (async () => {{
+          if ({json.dumps(action)} === 'export') {{
+            await exportSessionJson('session-1', 'Voice Take');
+          }} else {{
+            await downloadSessionAudio('session-1', 'Voice Take.wav');
+          }}
+          console.log(JSON.stringify({{
+            fetchUrl,
+            downloadCount: downloads.length,
+            statusMessages,
           }}));
         }})().catch((error) => {{
           console.error(error);

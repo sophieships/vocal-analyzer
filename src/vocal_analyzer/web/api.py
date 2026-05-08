@@ -1459,7 +1459,7 @@ async def delete_session(session_id: str):
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
                 message="Session record removed but on-disk artifacts "
-                "could not be cleaned; they will be evicted by retention.",
+                "could not be cleaned; manual cleanup may be needed.",
                 status=500,
             ),
         )
