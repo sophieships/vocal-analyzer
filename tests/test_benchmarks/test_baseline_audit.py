@@ -104,6 +104,26 @@ def _write_release_bundles(tmp_path: Path) -> tuple[Path, Path]:
     return registry_path, baseline_root
 
 
+def test_read_json_wraps_invalid_encoding(tmp_path: Path) -> None:
+    path = tmp_path / "artifact.json"
+    path.write_bytes(b"\xff")
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="Invalid text encoding"):
+        baseline_audit._read_json(path)
+
+
+def test_read_json_wraps_os_errors(tmp_path: Path, monkeypatch) -> None:
+    path = tmp_path / "artifact.json"
+
+    def raise_os_error(self: Path, *args: object, **kwargs: object) -> str:
+        raise OSError("disk offline")
+
+    monkeypatch.setattr(Path, "read_text", raise_os_error)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="Unable to read"):
+        baseline_audit._read_json(path)
+
+
 def test_audit_registry_baselines_accepts_complete_release_bundles(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
 

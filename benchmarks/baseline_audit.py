@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from benchmarks.compare import _validate_blessing_metadata
+from benchmarks.compare import BaselineProvenanceError, validate_blessing_metadata
 from benchmarks.paths import PUBLIC_BASELINES_DIR
 from benchmarks.suites import REGISTRY_PATH
 
@@ -39,6 +39,10 @@ def _read_json(path: Path) -> Any:
         raise BaselineAuditError(f"Missing required baseline artifact: {path}") from exc
     except json.JSONDecodeError as exc:
         raise BaselineAuditError(f"Invalid JSON in baseline artifact: {path}") from exc
+    except UnicodeDecodeError as exc:
+        raise BaselineAuditError(f"Invalid text encoding in baseline artifact: {path}") from exc
+    except OSError as exc:
+        raise BaselineAuditError(f"Unable to read baseline artifact: {path}") from exc
 
 
 def _read_registry(path: Path) -> Mapping[str, str]:
@@ -82,12 +86,12 @@ def _audit_metadata(path: Path, *, suite_name: str) -> None:
     if metadata.get("artifact_dir") != "<artifact-dir>":
         raise BaselineAuditError(f"{path} must sanitize artifact_dir.")
     try:
-        _validate_blessing_metadata(
+        validate_blessing_metadata(
             cast(Mapping[str, object], metadata),
             suite_name=suite_name,
             allow_dirty_private_local=False,
         )
-    except ValueError as exc:
+    except BaselineProvenanceError as exc:
         raise BaselineAuditError(f"{path} has invalid git provenance: {exc}") from exc
 
 

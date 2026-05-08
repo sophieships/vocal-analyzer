@@ -53,6 +53,10 @@ from benchmarks.tolerances import METRIC_TOLERANCES
 logger = logging.getLogger(__name__)
 
 
+class BaselineProvenanceError(ValueError):
+    """Raised when run metadata cannot support a baseline blessing."""
+
+
 def _read_json(path: Path) -> object:
     return json.loads(path.read_text())
 
@@ -112,7 +116,7 @@ def _sanitized_metadata_payload(payload: RunMetadata) -> RunMetadata:
     return sanitized
 
 
-def _validate_blessing_metadata(
+def validate_blessing_metadata(
     metadata: Mapping[str, object],
     *,
     suite_name: str,
@@ -121,7 +125,7 @@ def _validate_blessing_metadata(
     """Require clean git provenance before blessing committed baselines."""
     git = metadata.get("git")
     if not isinstance(git, Mapping):
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless baseline: run metadata is missing git provenance. "
             "Regenerate the run with benchmarks.run before blessing."
         )
@@ -131,7 +135,7 @@ def _validate_blessing_metadata(
         and len(sha) == 40
         and all(char in "0123456789abcdefABCDEF" for char in sha)
     ):
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless baseline: run metadata git.sha must be a full git SHA. "
             "Regenerate the run inside a git checkout before blessing."
         )
@@ -141,19 +145,19 @@ def _validate_blessing_metadata(
         and 7 <= len(short_sha) <= 40
         and all(char in "0123456789abcdefABCDEF" for char in short_sha)
     ):
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless baseline: run metadata git.short_sha must be a git SHA prefix. "
             "Regenerate the run inside a git checkout before blessing."
         )
     branch = git.get("branch")
     if not isinstance(branch, str) or not branch or branch == "no-git":
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless baseline: run metadata git.branch must identify a git checkout. "
             "Regenerate the run inside a git checkout before blessing."
         )
     dirty = git.get("dirty")
     if not isinstance(dirty, bool):
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless baseline: run metadata git.dirty must be a boolean. "
             "Regenerate the run with benchmarks.run before blessing."
         )
@@ -162,12 +166,12 @@ def _validate_blessing_metadata(
     if suite_name == "private-local" and allow_dirty_private_local:
         return
     if suite_name == "private-local":
-        raise ValueError(
+        raise BaselineProvenanceError(
             "Cannot bless dirty private-local baseline without the explicit "
             "--allow-dirty-private-local escape hatch. Use it only for local-only "
             "or private lanes that will not be committed."
         )
-    raise ValueError(
+    raise BaselineProvenanceError(
         f"Cannot bless {suite_name!r} baseline from dirty run metadata. "
         "Commit or stash local changes, rerun the benchmark, then bless the clean run."
     )
@@ -282,7 +286,7 @@ def bless_run(
             f"Pass force=True to overwrite."
         )
     metadata = cast(RunMetadata, _read_json(run_dir / "metadata.json"))
-    _validate_blessing_metadata(
+    validate_blessing_metadata(
         metadata,
         suite_name=resolved_suite,
         allow_dirty_private_local=allow_dirty_private_local,
