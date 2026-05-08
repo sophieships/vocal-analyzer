@@ -1189,6 +1189,42 @@
           }
         },
         "summary": "Get Session Audio"
+      },
+      "head": {
+        "description": "Check whether persisted session audio is available for download.",
+        "operationId": "head_session_audio_api_v1_sessions__session_id__audio_head",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Head Session Audio"
       }
     },
     "/api/v1/sessions/{session_id}/jobs": {

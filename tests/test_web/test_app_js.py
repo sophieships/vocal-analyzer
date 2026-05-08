@@ -146,7 +146,7 @@ def test_export_session_json_handles_non_json_error_response() -> None:
         },
     )
 
-    assert result["fetchUrl"] == "/api/v1/sessions/session-1"
+    assert result["fetches"] == [{"url": "/api/v1/sessions/session-1", "method": "GET"}]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == [
         "Failed to export session JSON: Export request failed."
@@ -164,11 +164,39 @@ def test_download_session_audio_reports_failed_response_without_anchor() -> None
         },
     )
 
-    assert result["fetchUrl"] == "/api/v1/sessions/session-1/audio"
+    assert result["fetches"] == [
+        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
+        {"url": "/api/v1/sessions/session-1/audio", "method": "GET"},
+    ]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == [
+        "Downloading session audio...",
         "Failed to download session audio: Audio artifact missing."
     ]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_download_session_audio_streams_after_successful_head_probe() -> None:
+    result = _run_download_helper_scenario(
+        "audio",
+        {
+            "ok": True,
+            "body": "",
+            "contentType": "audio/wav",
+        },
+    )
+
+    assert result["fetches"] == [
+        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
+    ]
+    assert result["downloads"] == [
+        {
+            "href": "/api/v1/sessions/session-1/audio",
+            "download": "Voice-Take.wav",
+            "clickCount": 1,
+        }
+    ]
+    assert result["statusMessages"] == ["Downloading session audio..."]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -409,7 +437,7 @@ def _run_download_helper_scenario(
 
         const statusMessages = [];
         const downloads = [];
-        let fetchUrl = null;
+        const fetches = [];
 
         const document = {{
           body: {{
@@ -432,7 +460,9 @@ def _run_download_helper_scenario(
         const window = {{
           apiClient: {{
             getSession(sessionId) {{ return '/api/v1/sessions/' + sessionId; }},
-            getSessionAudio(sessionId) {{ return '/api/v1/sessions/' + sessionId + '/audio'; }},
+            getSessionAudio(sessionId) {{
+              return '/api/v1/sessions/' + sessionId + '/audio';
+            }},
           }},
         }};
 
@@ -456,8 +486,9 @@ def _run_download_helper_scenario(
           callback();
         }}
 
-        async function fetch(url) {{
-          fetchUrl = url;
+        async function fetch(url, options = {{}}) {{
+          const method = options.method || 'GET';
+          fetches.push({{ url, method }});
           return {{
             ok: responseConfig.ok,
             async text() {{ return responseConfig.body; }},
@@ -479,8 +510,13 @@ def _run_download_helper_scenario(
             await downloadSessionAudio('session-1', 'Voice Take.wav');
           }}
           console.log(JSON.stringify({{
-            fetchUrl,
+            fetches,
             downloadCount: downloads.length,
+            downloads: downloads.map((link) => ({{
+              href: link.href,
+              download: link.download,
+              clickCount: link.clickCount,
+            }})),
             statusMessages,
           }}));
         }})().catch((error) => {{

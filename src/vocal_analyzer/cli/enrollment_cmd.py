@@ -1,9 +1,8 @@
 """CLI commands for speaker-embedding enrollment.
 
-These commands are the only surface for enrolling a reference
-embedding. The web UI surfaces enrolled references to the analyze
-form but does not accept new enrollments via upload in v1 —
-enrollment is treated as a deliberate CLI action.
+These commands are one deliberate surface for enrolling a reference
+embedding. The dashboard and local API expose the same enrollment
+concept separately from the normal analyze upload flow.
 """
 
 from __future__ import annotations

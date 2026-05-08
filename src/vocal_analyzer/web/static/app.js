@@ -405,17 +405,21 @@
   }
 
   async function downloadSessionAudio(sessionId, filename) {
+    const url = window.apiClient.getSessionAudio(sessionId);
     try {
-      const resp = await fetch(window.apiClient.getSessionAudio(sessionId));
-      if (!resp.ok) {
-        const payload = await readResponseJson(resp, 'Audio download failed.');
+      setStatus('Downloading session audio...');
+      const probe = await fetch(url, { method: 'HEAD' });
+      if (!probe.ok) {
+        let payload = { message: 'Audio download failed.' };
+        try {
+          const errorResp = await fetch(url);
+          payload = await readResponseJson(errorResp, 'Audio download failed.') || payload;
+        } catch (_err) {
+          // Keep the original HEAD failure as the user-facing error.
+        }
         throw new Error(readApiError(payload, 'Audio download failed.'));
       }
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
       triggerDownload(url, safeDownloadName(filename, sessionId));
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-      setStatus('Downloaded session audio.');
     } catch (err) {
       console.warn('Session audio download failed:', err);
       setStatus('Failed to download session audio: ' + err.message, true);

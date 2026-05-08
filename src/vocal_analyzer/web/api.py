@@ -1266,8 +1266,7 @@ async def get_session(session_id: str) -> JSONResponse:
     })
 
 
-@router.get("/sessions/{session_id}/audio")
-async def get_session_audio(session_id: str):
+def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     from fastapi.responses import FileResponse
 
@@ -1316,6 +1315,18 @@ async def get_session_audio(session_id: str):
     filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     return FileResponse(audio, media_type=media_type, filename=filename)
+
+
+@router.get("/sessions/{session_id}/audio")
+async def get_session_audio(session_id: str):
+    """Serve the persisted audio file for a saved session."""
+    return _session_audio_response(session_id)
+
+
+@router.head("/sessions/{session_id}/audio")
+async def head_session_audio(session_id: str):
+    """Check whether persisted session audio is available for download."""
+    return _session_audio_response(session_id)
 
 
 @router.post("/sessions/{session_id}/jobs")

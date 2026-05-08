@@ -4,7 +4,8 @@ An enrollment is a single JSON blob on the local filesystem pairing a
 user-chosen name with a pre-computed speaker embedding plus the
 model identifiers it was computed under. The analyzer reads these
 records (via ``load_enrollment``) to drive the optional speaker
-similarity metric; enrollment itself is a deliberate CLI action.
+similarity metric. Enrollment is a deliberate action exposed by the
+CLI, dashboard, and local API.
 
 The v1 storage layout intentionally treats enrollments as flat named
 blobs (no profile binding, no metadata beyond the embedding and a

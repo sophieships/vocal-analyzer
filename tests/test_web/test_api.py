@@ -2121,6 +2121,11 @@ def test_get_session_audio_returns_file(client, tmp_path):
     assert resp.status_code == 200
     assert len(resp.content) > 0
 
+    head_resp = client.head(f"/api/v1/sessions/{session_id}/audio")
+    assert head_resp.status_code == 200
+    assert head_resp.content == b""
+    assert head_resp.headers["content-length"] == str(len(resp.content))
+
 
 def test_get_session_not_found(client):
     resp = client.get("/api/v1/sessions/nonexistent-id-12345")
@@ -2130,6 +2135,9 @@ def test_get_session_not_found(client):
 def test_get_session_audio_not_found(client):
     resp = client.get("/api/v1/sessions/nonexistent-id-12345/audio")
     assert resp.status_code == 404
+
+    head_resp = client.head("/api/v1/sessions/nonexistent-id-12345/audio")
+    assert head_resp.status_code == 404
 
 
 def test_rerun_session_creates_new_session(client):
