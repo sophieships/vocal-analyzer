@@ -32,6 +32,18 @@ from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
 _T = TypeVar("_T")
 
+# Mirror web/api.py: only these top-level modules are considered
+# optional transcription dependencies. An ImportError naming any other
+# module (e.g., a refactor break in vocal_analyzer.engine.transcription)
+# must propagate, not be silently downgraded to "skipped".
+_OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
+    {
+        "faster_whisper",
+        "ctranslate2",
+        "onnxruntime",
+    }
+)
+
 
 def _config_for_mode(config: AnalysisConfig, *, mode: str) -> AnalysisConfig:
     """Preserve caller config while overriding only the formant mode."""
@@ -193,6 +205,9 @@ def measure_web_pipeline(
             except WhisperNotAvailableError as exc:
                 transcription_status = _skipped(str(exc))
             except ImportError as exc:
+                failed_module = (exc.name or "").split(".", 1)[0]
+                if failed_module not in _OPTIONAL_TRANSCRIPTION_MODULES:
+                    raise
                 transcription_status = _skipped(
                     f"optional transcription dependency unavailable: {exc}"
                 )
