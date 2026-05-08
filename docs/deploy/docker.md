@@ -226,9 +226,11 @@ The runtime stage is identical on both arches.
 
 - **No automatic retention window.** Completed sessions persist until
   you delete them or remove the Docker volume/data directory.
-- **In-flight job loss on restart.** Job state lives in an in-memory
-  dict; restarting the container drops anything queued or running.
-  Completed sessions are written to disk and survive.
+- **In-flight work loss on restart.** Job records live in the
+  SQLite-backed `vocal-data` volume, but queued or running analyses
+  cannot resume after a process/container restart. On startup the app
+  reconciles abandoned non-terminal jobs to an error state. Completed
+  sessions are written to disk and survive.
 - **Single-process job model.** Two analyses can run in parallel
   (`ThreadPoolExecutor(max_workers=2)`). Heavier concurrency would
   require a real job queue — out of scope for v1 of this image.

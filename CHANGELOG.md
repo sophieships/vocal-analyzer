@@ -105,8 +105,9 @@
 - `_build_metric_evidence` gains a `speaker_similarity` key with eight
   reason codes covering every gate failure. Rich CLI, Markdown, HTML,
   and web surfaces all render the tile with the non-judgemental
-  framing inline. `/api/speaker-references` exposes enrolled names to
-  the web form; enrollment itself is not web-accessible in v1.
+  framing inline. `/api/v1/speaker-references` exposes enrolled names
+  to the web form, and reference enrollment is available through the
+  CLI, dashboard, and local API.
 - Benchmark baselines remain valid: the feature is off by default so
   no existing baseline contains the field, and the normalization
   helper preserves it when a new run does.
