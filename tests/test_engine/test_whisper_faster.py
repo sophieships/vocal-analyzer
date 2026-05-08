@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from vocal_analyzer.engine._whisper_faster import (
+    _MODEL_CACHE,
+    _MODEL_CACHE_MAX_SIZE,
     _MODEL_CONSTRUCTION_LOCKS,
     _require_faster_whisper,
     clear_whisper_model_cache,
@@ -286,6 +288,11 @@ def test_transcribe_evicts_previous_model_when_model_name_changes():
         transcribe_faster_whisper(Path("tiny-2.wav"), "tiny")
 
     assert mock_module.WhisperModel.call_count == 3
+    # Cache holds only the most-recent key, so a regression that lifted
+    # _MODEL_CACHE_MAX_SIZE above 1 (or skipped the popitem eviction)
+    # would leave both 'tiny' and 'base' cached and fail this check.
+    assert len(_MODEL_CACHE) == _MODEL_CACHE_MAX_SIZE
+    assert next(reversed(_MODEL_CACHE)) == ("tiny", "cpu", "int8")
 
 
 def test_failed_model_load_does_not_leak_construction_lock():
