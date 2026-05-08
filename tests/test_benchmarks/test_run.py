@@ -151,6 +151,35 @@ def test_source_kind_for_suite_uses_private_for_private_local() -> None:
     assert run._source_kind_for_suite("private-local") == "private"
 
 
+def test_run_controls_preserves_stressor_metadata(monkeypatch) -> None:
+    control = next(
+        control
+        for control in run.DERIVED_CONTROLS
+        if control.control_id == "control-mulaw-cmu-slt-a0001"
+    )
+    captured_metadata: list[dict[str, object]] = []
+
+    def fake_run_targets(targets, *, metadata_for, **_kwargs):
+        captured_metadata.append(metadata_for(targets[0]))
+        return [], []
+
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", (control,))
+    monkeypatch.setattr(run, "generate_selected_controls", lambda _controls: None)
+    monkeypatch.setattr(run, "_run_targets", fake_run_targets)
+
+    rows, failures = run._run_controls("all")
+
+    assert rows == []
+    assert failures == []
+    assert captured_metadata[0]["stressor_family"] == "codec_transcode"
+    assert captured_metadata[0]["stressor_sweep"] == "mp3-bitrate"
+    assert captured_metadata[0]["stressor_severity"] == "severe"
+    assert captured_metadata[0]["stressor_parameters"] == {
+        "codec": "pcm_mulaw",
+        "container": "wav",
+    }
+
+
 def test_run_public_suite_records_failures_without_aborting(
     monkeypatch,
     tmp_path: Path,

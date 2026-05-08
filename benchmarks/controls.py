@@ -287,39 +287,6 @@ DERIVED_CONTROLS: tuple[DerivedControl, ...] = tuple(
     control for sweep in CONTROL_SWEEPS for control in sweep.controls
 )
 
-_SMOKE_CONTROL_IDS = frozenset(
-    {
-        "control-mp3-cmu-slt-a0001",
-        "control-low-sr-cmu-clb-a0010",
-        "control-noise-cmu-rms-a0010",
-        "control-clipped-ravdess-actor01-neutral",
-        "control-short-cmu-slt-a0030",
-        "control-boundary-cmu-bdl-a0001-165hz",
-        "control-high-f0-cmu-bdl-a0001-220hz",
-    }
-)
-
-_LEGACY_CONTROL_IDS = frozenset(
-    {
-        "control-mp3-cmu-slt-a0001",
-        "control-stereo-cmu-bdl-a0010",
-        "control-low-sr-cmu-clb-a0010",
-        "control-noise-cmu-rms-a0010",
-        "control-clipped-ravdess-actor01-neutral",
-        "control-short-cmu-slt-a0030",
-        "control-boundary-cmu-bdl-a0001-165hz",
-        "control-boundary-cmu-slt-a0001-170hz",
-    }
-)
-
-_NEW_SWEEP_CONTROLS: tuple[DerivedControl, ...] = tuple(
-    control for control in DERIVED_CONTROLS if control.control_id not in _LEGACY_CONTROL_IDS
-)
-
-_CONTROL_IDS_BY_SWEEP = {
-    sweep.sweep_id: frozenset(control.control_id for control in sweep.controls)
-    for sweep in CONTROL_SWEEPS
-}
 _CONTROL_SWEEP_BY_ID = {
     control.control_id: sweep for sweep in CONTROL_SWEEPS for control in sweep.controls
 }

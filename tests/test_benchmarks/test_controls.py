@@ -114,8 +114,38 @@ def test_room_response_variant_preserves_duration(monkeypatch, tmp_path: Path) -
     assert samples.shape == (1, 80)
     assert samples[0, 0] == pytest.approx(0.6)
     assert np.count_nonzero(samples[0, 1:]) > 0
-    assert samples[0, 13] > samples[0, 12]
+    for reflection_index in (13, 37, 61):
+        assert samples[0, reflection_index] > samples[0, reflection_index - 1]
     assert np.max(np.abs(samples)) < 1.0
+
+
+def test_room_response_variant_normalizes_loud_input(monkeypatch, tmp_path: Path) -> None:
+    captured: dict[str, object] = {}
+    fake_sound = SimpleNamespace(
+        values=np.array([[2.0, 2.0, 2.0]]),
+        sampling_frequency=1000,
+    )
+    monkeypatch.setattr(controls.parselmouth, "Sound", lambda _path: fake_sound)
+    monkeypatch.setattr(
+        controls,
+        "_save_wav",
+        lambda samples, sample_rate, destination: captured.update(
+            samples=samples,
+            sample_rate=sample_rate,
+            destination=destination,
+        ),
+    )
+
+    controls._room_response_variant(
+        tmp_path / "input.wav",
+        tmp_path / "nested" / "control.wav",
+        wet_mix=0.4,
+        decay_ms=80,
+    )
+
+    samples = captured["samples"]
+    assert isinstance(samples, np.ndarray)
+    assert np.max(np.abs(samples)) == pytest.approx(0.98)
 
 
 def test_mulaw_transcode_invokes_ffmpeg(monkeypatch, tmp_path: Path) -> None:
