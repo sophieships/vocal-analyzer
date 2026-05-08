@@ -45,6 +45,13 @@ There is no automatic age-based retention window today. Data remains in
 the platform data directory or Docker volume until deleted through the
 API/UI or removed manually.
 
+The OpenAPI schema is regenerated from the application and is the
+committed route contract. Today it does not enumerate every structured
+non-2xx envelope, such as upload 413s, missing-session 404s, duplicate
+reference 409s, or neural-unavailable 503s. Treat this README's error
+section as the canonical error-envelope documentation until those
+responses are added to the route annotations.
+
 ## Evidence Status
 
 Completed analysis payloads include an `evidence_status` object alongside the

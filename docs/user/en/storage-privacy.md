@@ -103,6 +103,9 @@ future work:
   a chosen age or keeping only the most recent N sessions;
 - bulk export and bulk delete for dashboard history;
 - clearer disk-usage reporting for saved sessions and model caches.
+- explicit OpenAPI response annotations for structured non-2xx errors,
+  including upload limits, missing sessions, duplicate references, and
+  unavailable neural dependencies.
 
 These are intentionally deferred rather than implied by the current
 local-first implementation.
