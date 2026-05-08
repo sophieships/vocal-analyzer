@@ -8,19 +8,70 @@ from __future__ import annotations
 
 import resource
 import statistics
+import subprocess
+import sys
 import time
 import tracemalloc
+from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    analyze_sound,
+    analyze_workspace,
+    prepare_analysis_workspace,
+)
+from vocal_analyzer.engine.audio import load_audio
+from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
+from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+
+_T = TypeVar("_T")
+
+# Mirror web/api.py: only these top-level modules are considered
+# optional transcription dependencies. An ImportError naming any other
+# module (e.g., a refactor break in vocal_analyzer.engine.transcription)
+# must propagate, not be silently downgraded to "skipped".
+_OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
+    {
+        "faster_whisper",
+        "ctranslate2",
+        "onnxruntime",
+    }
+)
 
 
 def _config_for_mode(config: AnalysisConfig, *, mode: str) -> AnalysisConfig:
     """Preserve caller config while overriding only the formant mode."""
     return replace(config, formant_mode=mode)
+
+
+def _summarize_ms(timings: list[float]) -> dict[str, object]:
+    if not timings:
+        return {"status": "skipped"}
+    return {
+        "status": "ok",
+        "median_ms": round(statistics.median(timings), 1),
+        "min_ms": round(min(timings), 1),
+        "max_ms": round(max(timings), 1),
+        "std_ms": round(statistics.stdev(timings), 1) if len(timings) > 1 else 0.0,
+        "runs": len(timings),
+    }
+
+
+def _timed_call(fn: Callable[[], _T]) -> tuple[_T, float]:
+    t0 = time.perf_counter()
+    value = fn()
+    t1 = time.perf_counter()
+    return value, (t1 - t0) * 1000
+
+
+def _skipped(reason: str) -> dict[str, object]:
+    return {"status": "skipped", "reason": reason}
 
 
 def measure_imports() -> dict[str, float]:
@@ -92,17 +143,313 @@ def measure_analysis(
             t1 = time.perf_counter()
             timings.append((t1 - t0) * 1000)
 
-        mode_results[mode] = {
-            "median_ms": round(statistics.median(timings), 1),
-            "min_ms": round(min(timings), 1),
-            "max_ms": round(max(timings), 1),
-            "std_ms": round(statistics.stdev(timings), 1) if len(timings) > 1 else 0.0,
-            "runs": runs,
-        }
+        mode_results[mode] = _summarize_ms(timings)
 
     return {
         "duration_seconds": round(sound.get_total_duration(), 1),
         "modes": mode_results,
+    }
+
+
+def measure_web_pipeline(
+    fixture_path: Path,
+    config: AnalysisConfig | None = None,
+    runs: int = 5,
+    *,
+    include_transcription: bool = False,
+    whisper_model: str = "tiny",
+) -> dict[str, object]:
+    """Time a local web-equivalent pipeline by phase.
+
+    This intentionally measures fresh per-recording computation each run:
+    audio is reloaded, the analysis workspace is rebuilt, and timeline
+    payloads are re-serialized. It does not read persisted job/result
+    caches, and callers should keep that contract if a cache layer is
+    introduced later. In-process model caches that mirror steady-state
+    web behavior (notably the warm faster-whisper model) are intentionally
+    retained — the warmup-discard below ensures the first model load does
+    not contaminate the timed sample.
+    """
+    if runs < 1:
+        raise ValueError("runs must be >= 1")
+
+    config = config or AnalysisConfig()
+    phase_timings: dict[str, list[float]] = {
+        "load_audio": [],
+        "transcription": [],
+        "analyze_sound": [],
+        "timeline_extraction": [],
+        "transcript_segment_formants": [],
+        "web_display_summary_chart_prep": [],
+        "total": [],
+    }
+
+    def run_once() -> tuple[dict[str, float], dict[str, object]]:
+        phase_elapsed: dict[str, float] = {}
+        transcription_status: dict[str, object] = (
+            {"status": "ok"} if include_transcription else _skipped("disabled")
+        )
+        total_start = time.perf_counter()
+
+        sound, elapsed = _timed_call(lambda: load_audio(fixture_path))
+        phase_elapsed["load_audio"] = elapsed
+
+        transcript = None
+        if include_transcription:
+            try:
+                from vocal_analyzer.engine.transcription import (
+                    WhisperNotAvailableError,
+                    transcribe_audio,
+                )
+
+                transcript, elapsed = _timed_call(
+                    lambda: transcribe_audio(fixture_path, model_name=whisper_model)
+                )
+                phase_elapsed["transcription"] = elapsed
+                transcription_status = {"status": "ok", "model": whisper_model}
+            except WhisperNotAvailableError as exc:
+                transcription_status = _skipped(str(exc))
+            except ImportError as exc:
+                failed_module = (exc.name or "").split(".", 1)[0]
+                if failed_module not in _OPTIONAL_TRANSCRIPTION_MODULES:
+                    raise
+                transcription_status = _skipped(
+                    f"optional transcription dependency unavailable: {exc}"
+                )
+
+        workspace_result, elapsed = _timed_call(
+            lambda sound=sound, transcript=transcript: _analyze_via_workspace(
+                sound,
+                config,
+                fixture_path,
+                transcript.segments if transcript is not None else None,
+            )
+        )
+        workspace, result = workspace_result
+        phase_elapsed["analyze_sound"] = elapsed
+
+        selected_formant_ceiling = result.formants.formant_ceiling_hz
+
+        timeline, elapsed = _timed_call(
+            lambda workspace=workspace: extract_timeline_from_workspace(workspace)
+        )
+        phase_elapsed["timeline_extraction"] = elapsed
+
+        if transcript is not None and result.voiced_times is not None:
+            vowel_formants, elapsed = _timed_call(
+                lambda workspace=workspace,
+                transcript=transcript,
+                voiced_times=result.voiced_times,
+                selected_formant_ceiling=selected_formant_ceiling,
+                pitch_median_hz=result.pitch.median: extract_segment_formants(
+                    workspace.sound,
+                    transcript.segments,
+                    voiced_times,
+                    max_formant=selected_formant_ceiling,
+                    pitch_median_hz=pitch_median_hz,
+                    formant_obj=(
+                        workspace.formant_analysis.formant
+                        if workspace.formant_analysis is not None
+                        else None
+                    ),
+                )
+            )
+            transcript.vowel_formants = vowel_formants
+            phase_elapsed["transcript_segment_formants"] = elapsed
+
+        _, elapsed = _timed_call(
+            lambda result=result, timeline=timeline: _prepare_web_display_payload(
+                result,
+                timeline,
+            )
+        )
+        phase_elapsed["web_display_summary_chart_prep"] = elapsed
+        phase_elapsed["total"] = (time.perf_counter() - total_start) * 1000
+        return phase_elapsed, transcription_status
+
+    # Match measure_analysis: discard one warmup run so one-time imports,
+    # Praat initialization, and optional in-process Whisper model loading do
+    # not contaminate the timed steady-state sample.
+    _, transcription_status = run_once()
+    initial_transcription_state = transcription_status.get("status")
+
+    for run_idx in range(runs):
+        elapsed_by_phase, transcription_status = run_once()
+        # Detect mid-loop divergence: if transcription succeeded earlier
+        # and later failed (or vice versa), the analyze_sound and
+        # transcript_segment_formants timings now mix transcript-aware
+        # and transcript-less workloads. Reporting either as a single
+        # aggregate would silently misrepresent steady-state cost.
+        if transcription_status.get("status") != initial_transcription_state:
+            raise RuntimeError(
+                "Transcription status diverged between benchmark runs "
+                f"(warmup={initial_transcription_state!r}, "
+                f"run {run_idx + 1}={transcription_status.get('status')!r}). "
+                "The remaining timings would mix transcript-aware and "
+                "transcript-less workloads; aborting rather than reporting "
+                "misleading aggregates."
+            )
+        for phase, elapsed in elapsed_by_phase.items():
+            phase_timings[phase].append(elapsed)
+
+    phases: dict[str, object] = {}
+    for phase, timings in phase_timings.items():
+        if phase == "transcription" and (
+            not include_transcription or transcription_status.get("status") == "skipped"
+        ):
+            phases[phase] = transcription_status
+        elif phase == "transcript_segment_formants" and not timings:
+            phases[phase] = _skipped("no transcript segments")
+        else:
+            phases[phase] = _summarize_ms(timings)
+
+    return {
+        "runs": runs,
+        "result_cache": {"enabled": False},
+        "transcription": transcription_status,
+        "phases": phases,
+    }
+
+
+def _prepare_web_display_payload(result, timeline) -> dict[str, object]:
+    from vocal_analyzer.summaries.interpreter import generate_summary
+    from vocal_analyzer.summaries.metric_registry import (
+        build_metric_displays,
+        metric_display_to_dict,
+    )
+    from vocal_analyzer.visualizations import (
+        render_vowel_bars_svg,
+        render_vowel_space_svg,
+    )
+
+    metric_displays = build_metric_displays(result)
+    return {
+        "analysis": result.to_dict(),
+        "timeline": timeline.to_dict(),
+        "metrics": [metric_display_to_dict(m) for m in metric_displays],
+        "summary": generate_summary(result),
+        "vowel_space_svg": render_vowel_space_svg(result) or None,
+        "vowel_bars_svg": render_vowel_bars_svg(result) or None,
+    }
+
+
+def _analyze_via_workspace(
+    sound: parselmouth.Sound,
+    config: AnalysisConfig,
+    fixture_path: Path,
+    transcript_segments,
+):
+    workspace = prepare_analysis_workspace(
+        sound,
+        config=config,
+        file_path=str(fixture_path),
+    )
+    result = analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=transcript_segments,
+    )
+    return workspace, result
+
+
+def measure_cli_subprocesses(
+    fixture_path: Path,
+    runs: int = 5,
+    *,
+    include_transcription: bool = False,
+    whisper_model: str = "tiny",
+) -> dict[str, object]:
+    """Time CLI subprocesses using the same commands a local user runs."""
+    if runs < 1:
+        raise ValueError("runs must be >= 1")
+
+    analyze_cmd = [
+        "uv",
+        "run",
+        "vocal-analyzer",
+        "analyze",
+        str(fixture_path),
+        "--format",
+        "json",
+        "--no-save",
+    ]
+    results: dict[str, object] = {
+        "result_cache": {"enabled": False},
+        "analyze": _measure_subprocess_command(analyze_cmd, runs=runs),
+    }
+
+    if include_transcription:
+        if _transcription_deps_available():
+            transcribe_cmd = [
+                "uv",
+                "run",
+                "vocal-analyzer",
+                "transcribe",
+                str(fixture_path),
+                "--format",
+                "json",
+                "--model",
+                whisper_model,
+            ]
+            results["transcribe"] = _measure_subprocess_command(
+                transcribe_cmd,
+                runs=runs,
+            )
+        else:
+            results["transcribe"] = _skipped("faster-whisper is not installed")
+    else:
+        results["transcribe"] = _skipped("disabled")
+
+    return results
+
+
+def _transcription_deps_available() -> bool:
+    try:
+        import faster_whisper  # noqa: F401  # type: ignore[import-untyped]
+    except ImportError as exc:
+        # Mirror measure_web_pipeline's gating: only treat optional
+        # transcription modules as "not installed". Any other ImportError
+        # (e.g., a future faster_whisper submodule break) propagates so
+        # the operator sees the real failure instead of a misleading
+        # "faster-whisper is not installed" subprocess result.
+        failed_module = (exc.name or "").split(".", 1)[0]
+        if failed_module not in _OPTIONAL_TRANSCRIPTION_MODULES:
+            raise
+        return False
+    return True
+
+
+def _measure_subprocess_command(command: list[str], *, runs: int) -> dict[str, object]:
+    timings: list[float] = []
+    last_returncode = 0
+    last_stderr = ""
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        completed = subprocess.run(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        timings.append((time.perf_counter() - t0) * 1000)
+        last_returncode = completed.returncode
+        last_stderr = completed.stderr.strip()
+        if completed.returncode != 0:
+            return {
+                **_summarize_ms(timings),
+                "status": "failed",
+                "command": command,
+                "returncode": completed.returncode,
+                "stderr_tail": last_stderr[-1000:],
+            }
+
+    return {
+        **_summarize_ms(timings),
+        "command": command,
+        "returncode": last_returncode,
+        "stderr_tail": last_stderr[-1000:],
+        "python_executable": sys.executable,
     }
 
 

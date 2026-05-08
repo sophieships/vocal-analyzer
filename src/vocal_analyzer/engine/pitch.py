@@ -134,7 +134,13 @@ def extract_pitch(
         pitch_ceiling=pitch_ceiling,
         adaptive=adaptive,
     )
+    return summarize_pitch_frame_track(track)
 
+
+def summarize_pitch_frame_track(
+    track: PitchFrameTrack,
+) -> tuple[PitchResult, VoicedFrameInfo]:
+    """Convert a frame-level F0 track into public pitch and voicing summaries."""
     pitch_values = track.frequencies_hz
     voiced_mask = pitch_values > 0
     voiced_values = pitch_values[voiced_mask]

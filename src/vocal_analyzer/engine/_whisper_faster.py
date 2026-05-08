@@ -11,6 +11,9 @@ This module is a private implementation detail of
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass
 from pathlib import Path
 
 from vocal_analyzer.engine.transcription_errors import (
@@ -18,6 +21,27 @@ from vocal_analyzer.engine.transcription_errors import (
     WhisperNotAvailableError,
 )
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+
+_DEFAULT_DEVICE = "cpu"
+_DEFAULT_COMPUTE_TYPE = "int8"
+# Cap the cache at one entry: the web model selector lets users swap
+# Whisper sizes between requests and each loaded model holds hundreds
+# of MB of CTranslate2 weights. Keeping a single warm model preserves
+# the steady-state speedup without letting RSS grow with every distinct
+# selection.
+_MODEL_CACHE_MAX_SIZE = 1
+_ModelCacheKey = tuple[str, str, str]
+
+
+@dataclass(frozen=True)
+class _CachedWhisperModel:
+    model: object
+    transcribe_lock: threading.Lock
+
+
+_MODEL_CACHE: OrderedDict[_ModelCacheKey, _CachedWhisperModel] = OrderedDict()
+_MODEL_CACHE_LOCK = threading.Lock()
+_MODEL_CONSTRUCTION_LOCKS: dict[_ModelCacheKey, threading.Lock] = {}
 
 
 def _require_faster_whisper():
@@ -33,6 +57,66 @@ def _require_faster_whisper():
         ) from e
 
 
+def clear_whisper_model_cache() -> None:
+    """Clear the process-local faster-whisper model cache.
+
+    Intended for tests and explicit lifecycle hooks. Normal CLI/web calls keep
+    the warm model in memory so repeated local transcriptions avoid reloading.
+    """
+    with _MODEL_CACHE_LOCK:
+        _MODEL_CACHE.clear()
+        _MODEL_CONSTRUCTION_LOCKS.clear()
+
+
+def _get_cached_model(
+    model_name: str,
+    *,
+    device: str = _DEFAULT_DEVICE,
+    compute_type: str = _DEFAULT_COMPUTE_TYPE,
+) -> _CachedWhisperModel:
+    faster_whisper = _require_faster_whisper()
+    key = (model_name, device, compute_type)
+    with _MODEL_CACHE_LOCK:
+        cached = _MODEL_CACHE.get(key)
+        if cached is not None:
+            _MODEL_CACHE.move_to_end(key)
+            return cached
+        construction_lock = _MODEL_CONSTRUCTION_LOCKS.setdefault(
+            key,
+            threading.Lock(),
+        )
+
+    with construction_lock:
+        with _MODEL_CACHE_LOCK:
+            cached = _MODEL_CACHE.get(key)
+            if cached is not None:
+                _MODEL_CACHE.move_to_end(key)
+                return cached
+        try:
+            cached = _CachedWhisperModel(
+                model=faster_whisper.WhisperModel(
+                    model_name,
+                    device=device,
+                    compute_type=compute_type,
+                ),
+                transcribe_lock=threading.Lock(),
+            )
+        except BaseException:
+            # Drop the construction-lock entry so a failed load does not
+            # leave a stale lock behind in _MODEL_CONSTRUCTION_LOCKS;
+            # the next caller will create a fresh lock and retry.
+            with _MODEL_CACHE_LOCK:
+                _MODEL_CONSTRUCTION_LOCKS.pop(key, None)
+            raise
+        with _MODEL_CACHE_LOCK:
+            _MODEL_CACHE[key] = cached
+            _MODEL_CACHE.move_to_end(key)
+            while len(_MODEL_CACHE) > _MODEL_CACHE_MAX_SIZE:
+                _MODEL_CACHE.popitem(last=False)
+            _MODEL_CONSTRUCTION_LOCKS.pop(key, None)
+        return cached
+
+
 def transcribe_faster_whisper(
     audio_path: Path,
     model_name: str,
@@ -44,42 +128,41 @@ def transcribe_faster_whisper(
     fixtures. Higher-precision modes (``int8_float16`` / ``float32``)
     are left unexposed here.
     """
-    faster_whisper = _require_faster_whisper()
-
-    model = faster_whisper.WhisperModel(model_name, device="cpu", compute_type="int8")
+    cached = _get_cached_model(model_name)
     # beam_size=1 (greedy). The upstream default of 5 does ~5x more
     # decoder work per step with no measurable transcript-quality gain
     # on this pipeline's fixtures.
-    segments_iter, _info = model.transcribe(
-        str(audio_path), word_timestamps=True, beam_size=1
-    )
-
     segments: list[TranscriptSegment] = []
     full_text_parts: list[str] = []
-    for seg in segments_iter:
-        full_text_parts.append(seg.text)
-        if seg.words is None:
-            # word_timestamps=True was requested; if words is None here
-            # the backend dropped them silently.
-            raise TranscriptionPayloadError(
-                "faster-whisper segment is missing word timestamps despite "
-                "word_timestamps=True. This usually indicates an upstream "
-                "API change or a misconfigured model."
-            )
-        for word in seg.words:
-            if word.start is None or word.end is None:
+
+    with cached.transcribe_lock:
+        segments_iter, _info = cached.model.transcribe(
+            str(audio_path), word_timestamps=True, beam_size=1
+        )
+        for seg in segments_iter:
+            full_text_parts.append(seg.text)
+            if seg.words is None:
+                # word_timestamps=True was requested; if words is None here
+                # the backend dropped them silently.
                 raise TranscriptionPayloadError(
-                    f"faster-whisper word '{word.word!r}' is missing start/end "
-                    "timing. This can happen on very short utterances; the "
-                    "per-word formant pipeline requires both to be present."
+                    "faster-whisper segment is missing word timestamps despite "
+                    "word_timestamps=True. This usually indicates an upstream "
+                    "API change or a misconfigured model."
                 )
-            segments.append(
-                TranscriptSegment(
-                    text=word.word.strip(),
-                    start=round(float(word.start), 3),
-                    end=round(float(word.end), 3),
+            for word in seg.words:
+                if word.start is None or word.end is None:
+                    raise TranscriptionPayloadError(
+                        f"faster-whisper word '{word.word!r}' is missing start/end "
+                        "timing. This can happen on very short utterances; the "
+                        "per-word formant pipeline requires both to be present."
+                    )
+                segments.append(
+                    TranscriptSegment(
+                        text=word.word.strip(),
+                        start=round(float(word.start), 3),
+                        end=round(float(word.end), 3),
+                    )
                 )
-            )
 
     return TranscriptResult(
         full_text="".join(full_text_parts).strip(),

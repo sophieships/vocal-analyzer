@@ -197,6 +197,23 @@ sequenceDiagram
 
 **Formant modes:** `whole` preserves voiced-frame medians (continuity baseline for history and benchmarks). `per_vowel` adds vowel nuclei, stability weighting, and optional aggregates. `both` runs both; `FormantResult` exposes flat `f1_median` / `f2_median` / `f3_median` from **whole-recording first** when present, so downstream UX stays stable.
 
+The local web path prepares an internal `AnalysisWorkspace` for each recording.
+It owns the original sound, preprocessed analysis sound, validated audio info,
+clipping fraction, pitch result and frame track, voiced-frame info, effective
+pitch bounds, selected formant ceiling, and the prepared Praat Burg formant
+object when the sample rate permits. `AnalysisResult` stays serialization-safe:
+Parselmouth objects remain in the workspace only, while result models contain
+plain payload data. Timeline extraction and transcript segment formants consume
+that workspace so the web UI does not recompute pitch or Burg formants after
+the main analysis step.
+
+Whisper transcription uses a process-local faster-whisper model cache keyed by
+`(model_name, device, compute_type)`, with locking around construction and
+per-model transcription. This is intentionally an in-memory runtime cache; it
+does not change when transcription runs or what the CLI/web outputs. The cache
+is capped at the single most recently used model so the web model selector does
+not accumulate every model size in memory.
+
 ---
 
 ## 7. Data model (conceptual)
@@ -328,6 +345,14 @@ flowchart LR
 ```
 
 `benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, HNR, and aggregate sibilant moments remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics; sibilants serialize only aggregate moments and coverage, never raw frames or segments.
+
+`benchmarks/perf/run.py` is the local performance harness. In addition to the
+historical acoustic analysis timings, it can measure web-equivalent phase
+timings and real CLI subprocess timings with `--include-web`, `--include-cli`,
+and `--include-transcription`. These perf runs intentionally do not use
+persisted result caching. If a persisted analysis-result cache is added later,
+the perf harness should keep it disabled by default so benchmark numbers reflect
+real computation rather than cache hits.
 
 ## 10. Methodology notes
 
