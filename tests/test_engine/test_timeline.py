@@ -214,6 +214,33 @@ def test_extract_timeline_consumes_precomputed_pitch_and_formants(
     assert result.formant_tracks == [(0.1, 500.0, 500.0, 500.0)]
 
 
+def test_extract_timeline_from_workspace_handles_missing_formant_analysis() -> None:
+    """Low-sample-rate workspaces leave formant_analysis None; helper must cope."""
+    workspace = SimpleNamespace(
+        sound=_make_sound(),
+        effective_pitch_floor_hz=75.0,
+        effective_pitch_ceiling_hz=600.0,
+        selected_formant_ceiling_hz=None,
+        pitch_result=SimpleNamespace(median=200.0),
+        pitch_frame_track=PitchFrameTrack(
+            frequencies_hz=np.array([200.0, 0.0]),
+            times_s=np.array([0.1, 0.2]),
+            effective_floor_hz=75.0,
+            effective_ceiling_hz=600.0,
+        ),
+        voiced_info=SimpleNamespace(voiced_times=np.array([0.1])),
+        formant_analysis=None,
+    )
+
+    result = extract_timeline_from_workspace(workspace)
+
+    assert result.pitch_contour[:2] == [(0.1, 200.0), (0.2, None)]
+    # When formant_analysis is None the helper must fall back to
+    # building a Praat formant from the sound rather than dereferencing
+    # workspace.formant_analysis.formant unconditionally.
+    assert result.formant_tracks
+
+
 def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
     result = extract_timeline(_make_voiced_silence_voiced_sound())
 
