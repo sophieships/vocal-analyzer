@@ -198,7 +198,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
                 "branch": "feat",
                 "dirty": False,
                 "sha": "a" * 40,
-                "short_sha": "abc123",
+                "short_sha": "abc1234",
             },
             "environment": {
                 "machine": "mac.lan",
@@ -1613,6 +1613,29 @@ def test_bless_run_rejects_incomplete_git_provenance(
         compare.bless_run(run_dir, "test-baseline")
 
 
+def test_bless_run_rejects_no_git_fallback_provenance(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    metadata["git"] = {
+        "branch": "no-git",
+        "dirty": False,
+        "sha": "<unknown>",
+        "short_sha": "nogit",
+    }
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="full git SHA"):
+        compare.bless_run(run_dir, "test-baseline")
+
+
 def test_bless_run_rejects_malformed_dirty_flag(
     tmp_path: Path,
     monkeypatch,
@@ -2116,6 +2139,15 @@ def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="must contain a JSON object"):
         compare._suite_from_run_dir(run_dir, None)
+
+
+def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    _write_json(run_dir / "metadata.json", {"suite": "gold-standard"})
+
+    with pytest.raises(ValueError, match="does not match run metadata"):
+        compare._suite_from_run_dir(run_dir, "public-seed")
 
 
 def test_baseline_dir_rejects_unknown_suite() -> None:

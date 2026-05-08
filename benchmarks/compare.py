@@ -125,13 +125,32 @@ def _validate_blessing_metadata(
             "Cannot bless baseline: run metadata is missing git provenance. "
             "Regenerate the run with benchmarks.run before blessing."
         )
-    for field in ("sha", "short_sha", "branch"):
-        value = git.get(field)
-        if not isinstance(value, str) or not value:
-            raise ValueError(
-                f"Cannot bless baseline: run metadata git.{field} must be a "
-                "non-empty string. Regenerate the run with benchmarks.run before blessing."
-            )
+    sha = git.get("sha")
+    if not (
+        isinstance(sha, str)
+        and len(sha) == 40
+        and all(char in "0123456789abcdefABCDEF" for char in sha)
+    ):
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.sha must be a full git SHA. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
+    short_sha = git.get("short_sha")
+    if not (
+        isinstance(short_sha, str)
+        and 7 <= len(short_sha) <= 40
+        and all(char in "0123456789abcdefABCDEF" for char in short_sha)
+    ):
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.short_sha must be a git SHA prefix. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
+    branch = git.get("branch")
+    if not isinstance(branch, str) or not branch or branch == "no-git":
+        raise ValueError(
+            "Cannot bless baseline: run metadata git.branch must identify a git checkout. "
+            "Regenerate the run inside a git checkout before blessing."
+        )
     dirty = git.get("dirty")
     if not isinstance(dirty, bool):
         raise ValueError(
@@ -203,9 +222,26 @@ def exact_stability_check(
 
 
 def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
-    if suite_name is not None:
-        return suite_name
     metadata_path = run_dir / "metadata.json"
+    if suite_name is not None:
+        if metadata_path.exists():
+            metadata = cast(object, _read_json(metadata_path))
+            if not isinstance(metadata, dict):
+                raise ValueError(
+                    f"Run metadata at {metadata_path} must contain a JSON object."
+                )
+            metadata_suite = metadata.get("suite")
+            if not isinstance(metadata_suite, str) or not metadata_suite:
+                raise ValueError(
+                    f"Run metadata at {metadata_path} is missing a valid string "
+                    "'suite' field."
+                )
+            if metadata_suite != suite_name:
+                raise ValueError(
+                    f"Explicit suite {suite_name!r} does not match run metadata "
+                    f"suite {metadata_suite!r} at {metadata_path}."
+                )
+        return suite_name
     if not metadata_path.exists():
         logger.warning(
             "No metadata.json found at %s; falling back to suite 'public-seed'.",
