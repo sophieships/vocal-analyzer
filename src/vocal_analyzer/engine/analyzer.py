@@ -631,9 +631,10 @@ def prepare_analysis_workspace(
             "Recording contains no voiced audio and cannot be analyzed reliably."
         )
     # SNR estimation depends on the pitch tracker's voiced/unvoiced
-    # decision (see quality.py docstring), so it must run after
-    # extract_pitch — and after the no-voiced-audio guard above, since
-    # the estimator needs at least some voiced frames to anchor against.
+    # decision (see quality.py docstring), so it must run after the
+    # pitch frame track is summarized — and after the no-voiced-audio
+    # guard above, since the estimator needs at least some voiced
+    # frames to anchor against.
     audio_info.estimated_snr_db = estimate_snr_db(sound, voiced_info.voiced_times)
     formant_analysis = None
     selected_formant_ceiling = None
