@@ -102,7 +102,7 @@ future work:
 - configurable automatic retention, such as deleting sessions older than
   a chosen age or keeping only the most recent N sessions;
 - bulk export and bulk delete for dashboard history;
-- clearer disk-usage reporting for saved sessions and model caches.
+- clearer disk-usage reporting for saved sessions and model caches;
 - explicit OpenAPI response annotations for structured non-2xx errors,
   including upload limits, missing sessions, duplicate references, and
   unavailable neural dependencies.
