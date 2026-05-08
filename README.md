@@ -60,7 +60,9 @@ full web UI (including Whisper transcription and WeSpeaker similarity)
 works out of the box — equivalent to `uv sync --extra web --extra transcribe --extra neural`.
 
 The `transcribe` extra installs `faster-whisper` (CTranslate2), the
-sole transcription backend.
+sole transcription backend. Within one running process, repeated calls with the
+same `(model, device, compute_type)` reuse a warm faster-whisper model instead
+of constructing it for every transcription.
 
 ## Running the web UI
 
@@ -180,6 +182,12 @@ Pitch and formant-dispersion cues are overlaid on reference bands derived from p
 
 > **Per-vowel grouping is an English-inspired heuristic.** The per-vowel classes (`close-front`, `mid-front`, `open`, `mid-back`, `close-back`, `mid-central`) are grouped using approximate American-English vowel-space centres. Speakers of other languages or dialects with different vowel inventories may be grouped imperfectly; the per-vowel aggregate is descriptive-only and is not a clinical assessment.
 
+Internally, the analyzer prepares one reusable acoustic workspace per recording:
+the validated/preprocessed sound, pitch track, voiced-frame data, and selected
+Praat Burg formant object stay together for downstream web timeline and
+transcript-formant work. Praat/Parselmouth remains the acoustic source of truth;
+the workspace avoids recomputing the same Praat analyses inside one local run.
+
 ### Methodology and framing
 
 - Pitch has stronger perceptual validation than whole-recording formant-dispersion categories.
@@ -243,6 +251,8 @@ See [BENCHMARKS.md](BENCHMARKS.md) for:
 - baseline blessing and comparison workflow
 - hosted CI smoke wiring
 - opt-in pytest regression commands
+- local performance commands for acoustic analysis, web-equivalent phases, and
+  CLI subprocess timings
 
 ## License
 

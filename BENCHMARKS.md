@@ -225,7 +225,27 @@ installing the fixture. The fixture is gitignored and never committed.
 uv run python -m benchmarks.perf.run
 uv run python -m benchmarks.perf.run --runs 10
 uv run python -m benchmarks.perf.run --fixture /alt/path.wav
+uv run python -m benchmarks.perf.run \
+  --fixture spikes/fixtures/cmu-slt-a0001.wav \
+  --runs 5 \
+  --include-cli \
+  --include-web \
+  --include-transcription \
+  --whisper-model tiny
 ```
+
+`--include-web` adds a local web-equivalent phase breakdown:
+load audio, optional Whisper transcription, acoustic analysis, timeline
+extraction, transcript segment formants, and web display / summary / chart
+preparation. `--include-cli` measures the real subprocess commands
+`uv run vocal-analyzer analyze <fixture> --format json --no-save` and, when
+the `transcribe` extra is installed, `uv run vocal-analyzer transcribe
+<fixture> --format json --model <model>`. Missing Whisper dependencies are
+reported as `skipped` instead of failing the whole perf run.
+
+Performance benchmarks intentionally measure live computation. They do not use
+persisted job/result caches, and any future persisted result cache should stay
+disabled by default for these runs so timings cannot become cache-hit timings.
 
 ### View history
 
@@ -251,6 +271,11 @@ Flags regressions at >15% (warn) and >30% (fail) thresholds.
 - **Scaling linearity**: analysis on time slices of the fixture to verify
   wall-clock time grows linearly with recording duration. Fewer than two
   usable slice rows are treated as inconclusive and reported as linear.
+- **Web-equivalent pipeline**: optional phase timings for the local web path,
+  including reusable acoustic workspace consumption by the timeline and
+  transcript formant steps.
+- **CLI subprocesses**: optional wall-clock timings for `analyze` and
+  `transcribe` as users run them from `uv`.
 
 ### Artifacts
 
