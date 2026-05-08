@@ -47,8 +47,8 @@ def extract_timeline(
     * ``voiced_times`` — used directly for formant-track gating;
       otherwise derived from the pitch source.
     * ``formant_obj`` — replaces the internal
-      :func:`prepare_formant_analysis` call. ``max_formant`` /
-      ``pitch_median_hz`` are ignored when set.
+      :func:`prepare_formant_analysis` call. ``max_formant`` and
+      ``pitch_median_hz`` are ignored when ``formant_obj`` is provided.
 
     Callers should normally use :func:`extract_timeline_from_workspace`,
     which wires all three from the workspace; the standalone form
@@ -64,9 +64,12 @@ def extract_timeline(
     The pitch contour and formant tracks use *different* gating policies
     on purpose:
 
-    * **Pitch contour**: emits one point per pitch frame. The value is
-      ``None`` only when Praat's pitch tracker reports NaN for that
-      frame (its native unvoiced/no-frequency decision). Voiced regions
+    * **Pitch contour**: emits one point per pitch frame. The value
+      is ``None`` whenever the pitch tracker marks the frame
+      unvoiced — via NaN on the legacy ``to_pitch_ac`` path, or via
+      the ``frequencies_hz <= 0`` zero-sentinel on the
+      ``pitch_frame_track`` path. Both conventions yield the same
+      semantic result; the source just differs by API. Voiced regions
       report a numeric f0; unvoiced regions are sparse.
     * **Formant tracks**: emit one point per *formant* frame, but the
       value is gated to ``None`` whenever the timestamp is more than
