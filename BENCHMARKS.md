@@ -343,8 +343,9 @@ The v0.3 gold-standard suite adds 10 SpAA-LAB Vowels rows:
 archive from the sustained-vowel suite but carry review-pinned
 `expected_values` for whole-recording `formants.f1_median`,
 `formants.f2_median`, and `formants.f3_median`. These values come from the
-reviewed `sustained-vowel-v14` acoustic benchmark run on licensed audio; they
-are reproducibility anchors, not independent published formant measurements.
+reviewed `sustained-vowel-v15-clean-provenance` acoustic benchmark run on
+licensed audio; they are reproducibility anchors, not independent published
+formant measurements.
 The `sustained-vowel` suite remains the continuity baseline for history and
 benchmark comparisons. The SpAA-LAB rows do not validate perception, listener
 outcomes, gender classification, or clinical status.
@@ -390,13 +391,13 @@ gender-classification, or clinical validation claims.
 
 ## Current Scope
 
-- `public-seed-v17` is the active whole-recording continuity baseline (was
-  `public-seed-v16` before the warning-invariant re-blessing).
-- `sustained-vowel-v14` is the active formant-anchor baseline for sustained
-  vowels (was `sustained-vowel-v13` before the descriptive-framing release).
-- `gold-standard-v0.5-synthetic-formant-vq-anchor` is the active
-  registry-pinned blessed baseline for selected acoustic pitch, formant, and
-  synthetic voice-quality acoustic checks.
+- `public-seed-v18-clean-provenance` is the active whole-recording continuity
+  baseline with clean git provenance and complete review artifacts.
+- `sustained-vowel-v15-clean-provenance` is the active formant-anchor baseline
+  for sustained vowels with clean git provenance and complete review artifacts.
+- `gold-standard-v0.5-clean-provenance` is the active registry-pinned blessed
+  baseline for selected acoustic pitch, formant, and synthetic voice-quality
+  acoustic checks with clean git provenance and complete review artifacts.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for

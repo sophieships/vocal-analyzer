@@ -1,0 +1,12 @@
+{
+  "baseline_name": "gold-standard-v0.5-synthetic-formant-vq-anchor",
+  "run_dir": "benchmarks/.artifacts/runs/20260508T200602Z-d9fd9ed",
+  "total_files": 49,
+  "failures": [],
+  "warnings": [],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  }
+}

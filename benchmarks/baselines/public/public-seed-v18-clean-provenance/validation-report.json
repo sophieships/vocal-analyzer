@@ -1,0 +1,440 @@
+{
+  "baseline_drift": [],
+  "comparison_status": "compared",
+  "corpus_provenance": [
+    {
+      "archive_key": "cmu_bdl",
+      "commercial_use": true,
+      "format": "tar.bz2",
+      "license_spdx": "LicenseRef-CMU-ARCTIC",
+      "note": "CMU ARCTIC speaker bdl archive via TLS mirror; digest pin preserves original bytes.",
+      "redistribution": "free",
+      "url": "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices/cmu_us_bdl_arctic-0.95-release.tar.bz2/download"
+    },
+    {
+      "archive_key": "cmu_clb",
+      "commercial_use": true,
+      "format": "tar.bz2",
+      "license_spdx": "LicenseRef-CMU-ARCTIC",
+      "note": "CMU ARCTIC speaker clb archive via TLS mirror; digest pin preserves original bytes.",
+      "redistribution": "free",
+      "url": "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices/cmu_us_clb_arctic-0.95-release.tar.bz2/download"
+    },
+    {
+      "archive_key": "cmu_rms",
+      "commercial_use": true,
+      "format": "tar.bz2",
+      "license_spdx": "LicenseRef-CMU-ARCTIC",
+      "note": "CMU ARCTIC speaker rms archive via TLS mirror; digest pin preserves original bytes.",
+      "redistribution": "free",
+      "url": "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices/cmu_us_rms_arctic-0.95-release.tar.bz2/download"
+    },
+    {
+      "archive_key": "cmu_slt",
+      "commercial_use": true,
+      "format": "tar.bz2",
+      "license_spdx": "LicenseRef-CMU-ARCTIC",
+      "note": "CMU ARCTIC speaker slt archive via TLS mirror; digest pin preserves original bytes.",
+      "redistribution": "free",
+      "url": "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices/cmu_us_slt_arctic-0.95-release.tar.bz2/download"
+    },
+    {
+      "archive_key": "emov_bea_amused",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/bea_Amused.tar.gz"
+    },
+    {
+      "archive_key": "emov_bea_anger",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/bea_Angry.tar.gz"
+    },
+    {
+      "archive_key": "emov_bea_neutral",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/bea_Neutral.tar.gz"
+    },
+    {
+      "archive_key": "emov_jenie_amused",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/jenie_Amused.tar.gz"
+    },
+    {
+      "archive_key": "emov_jenie_anger",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/jenie_Angry.tar.gz"
+    },
+    {
+      "archive_key": "emov_jenie_neutral",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/jenie_Neutral.tar.gz"
+    },
+    {
+      "archive_key": "emov_josh_amused",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/josh_Amused.tar.gz"
+    },
+    {
+      "archive_key": "emov_josh_neutral",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/josh_Neutral.tar.gz"
+    },
+    {
+      "archive_key": "emov_sam_amused",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/sam_Amused.tar.gz"
+    },
+    {
+      "archive_key": "emov_sam_anger",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/sam_Angry.tar.gz"
+    },
+    {
+      "archive_key": "emov_sam_neutral",
+      "commercial_use": false,
+      "format": "tar.gz",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": null,
+      "redistribution": "non_commercial",
+      "url": "https://www.openslr.org/resources/115/sam_Neutral.tar.gz"
+    },
+    {
+      "archive_key": "ravdess_speech",
+      "commercial_use": false,
+      "format": "zip",
+      "license_spdx": "CC-BY-NC-SA-4.0",
+      "note": "RAVDESS audio-only speech archive.",
+      "redistribution": "non_commercial",
+      "url": "https://zenodo.org/records/1188976/files/Audio_Speech_Actors_01-24.zip?download=1"
+    },
+    {
+      "archive_key": "thorsten_2021_02",
+      "commercial_use": true,
+      "format": "hf_rows",
+      "license_spdx": "CC0-1.0",
+      "note": "Thorsten-Voice 2021.02 neutral rows endpoint for exact 44.1 kHz clips; downloaded clips persist row-level provenance sidecars.",
+      "redistribution": "free",
+      "url": "https://datasets-server.huggingface.co/rows?dataset=Thorsten-Voice%2FTV-44kHz-Full&config=TV-2021.02-Neutral&split=train"
+    }
+  ],
+  "counts": {
+    "comparison_failures": 0,
+    "comparison_info": 0,
+    "comparison_warnings": 4,
+    "result_rows": 69,
+    "run_failures": 0,
+    "summary_failure_count": 0,
+    "summary_info_count": 0,
+    "summary_warning_count": 4
+  },
+  "entry_validation_boundaries": [],
+  "evidence_tiers": {
+    "audio_info.duration_seconds": "descriptive only",
+    "audio_info.estimated_snr_db": "descriptive only",
+    "audio_info.num_channels": "descriptive only",
+    "audio_info.sample_rate": "descriptive only",
+    "f0_tilt_coherence.score": "descriptive only",
+    "formants.f1_median": "continuity-tested",
+    "formants.f2_median": "continuity-tested",
+    "formants.f3_median": "continuity-tested",
+    "formants.f4_median": "continuity-tested",
+    "formants.formant_ceiling_hz": "continuity-tested",
+    "formants.formant_dispersion_hz": "continuity-tested",
+    "formants.num_voiced_frames": "descriptive only",
+    "formants.per_vowel.aggregate.f1_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f2_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f3_median": "continuity-tested",
+    "formants.per_vowel.evidence.mean_stability": "descriptive only",
+    "formants.per_vowel.evidence.segment_count": "descriptive only",
+    "formants.per_vowel.evidence.vowel_class_count": "descriptive only",
+    "formants.vtl_cm": "continuity-tested",
+    "formants.whole_recording.f1_median": "descriptive only",
+    "formants.whole_recording.f2_median": "descriptive only",
+    "formants.whole_recording.f3_median": "descriptive only",
+    "formants.whole_recording.f4_median": "descriptive only",
+    "formants.whole_recording.formant_ceiling_hz": "descriptive only",
+    "formants.whole_recording.formant_dispersion_hz": "descriptive only",
+    "formants.whole_recording.num_voiced_frames": "descriptive only",
+    "formants.whole_recording.vtl_cm": "descriptive only",
+    "harmonicity.mean_hnr_db": "continuity-tested",
+    "intensity.mean_db": "continuity-tested",
+    "pitch.effective_ceiling_hz": "descriptive only",
+    "pitch.effective_floor_hz": "descriptive only",
+    "pitch.iqr_hz": "descriptive only",
+    "pitch.max": "continuity-tested",
+    "pitch.mean": "continuity-tested",
+    "pitch.median": "continuity-tested",
+    "pitch.min": "continuity-tested",
+    "pitch.p25_hz": "descriptive only",
+    "pitch.p5_hz": "descriptive only",
+    "pitch.p75_hz": "descriptive only",
+    "pitch.p95_hz": "descriptive only",
+    "pitch.percentage_voiced": "continuity-tested",
+    "pitch.pitch_dynamism_quotient": "descriptive only",
+    "pitch.range": "continuity-tested",
+    "pitch.std_dev": "continuity-tested",
+    "pitch.std_dev_semitones": "continuity-tested",
+    "sibilants.center_of_gravity_hz": "continuity-tested",
+    "sibilants.kurtosis": "continuity-tested",
+    "sibilants.segment_count": "descriptive only",
+    "sibilants.skewness": "continuity-tested",
+    "sibilants.spread_hz": "continuity-tested",
+    "sibilants.total_duration_s": "descriptive only",
+    "spectral_tilt": "descriptive only",
+    "voice_quality.alpha_ratio_db": "descriptive only",
+    "voice_quality.corrected_h1_h2_db": "continuity-tested",
+    "voice_quality.cpps_db": "continuity-tested",
+    "voice_quality.h1_a3_db": "continuity-tested",
+    "voice_quality.hammarberg_index_db": "descriptive only",
+    "voice_quality.raw_h1_h2_db": "continuity-tested",
+    "voice_quality.residual_h1_db": "continuity-tested",
+    "voice_quality.spectral_slope_db_per_oct": "descriptive only"
+  },
+  "expected_value_aggregate": {
+    "metric_count": 0,
+    "metrics": {},
+    "note": "Aggregate agreement statistics summarize expected-value benchmark rows only; they are not population accuracy, perception, or clinical validation.",
+    "row_count": 0
+  },
+  "expected_value_deviations": [],
+  "license_lane": "public-extended",
+  "non_claims": [
+    "No perceptual-correlation or listener-outcome prediction claim.",
+    "No gender-classification claim.",
+    "No transfeminine outcome-validation claim.",
+    "No clinical diagnosis, screening, or treatment guidance claim.",
+    "No speaker-verification or identity-validation claim.",
+    "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
+  ],
+  "pitch_reference_aggregate": {},
+  "run_dir": "benchmarks/.artifacts/runs/20260508T200502Z-d9fd9ed",
+  "run_metadata": {
+    "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260508T200502Z-d9fd9ed",
+    "baseline_version": "v1",
+    "environment": {
+      "machine": "mac.lan",
+      "parselmouth_version": "0.4.7",
+      "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+      "python_version": "3.14.2"
+    },
+    "git": {
+      "branch": "bench/clean-baseline-refresh",
+      "dirty": false,
+      "sha": "d9fd9ede145c80161429f722da1c27e4e0c8708c",
+      "short_sha": "d9fd9ed"
+    },
+    "subset": "all",
+    "suite": "public-seed",
+    "timestamp": "2026-05-08T20:05:02.959508+00:00"
+  },
+  "schema_version": "validation-report-v2",
+  "suite": "public-seed",
+  "validation_boundary": "Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, or clinical validation.",
+  "validation_scope": {
+    "continuity_tested": "Blessed benchmark suites check that descriptive acoustic outputs and recording-condition warnings remain stable within documented tolerances.",
+    "descriptive_only": "Metrics describe acoustic properties in the analyzed recording; they are not validated perceptual, demographic, clinical, or outcome predictors.",
+    "experimental": "Speaker similarity is a user-enrolled acoustic cue and is not speaker verification.",
+    "externally_anchored": "Selected acoustic pitch, formant, and synthetic voice-quality checks compare analyzer output with explicit acoustic references or generated fixtures.",
+    "not_validated": [
+      "No perceptual-correlation or listener-outcome prediction claim.",
+      "No gender-classification claim.",
+      "No transfeminine outcome-validation claim.",
+      "No clinical diagnosis, screening, or treatment guidance claim.",
+      "No speaker-verification or identity-validation claim.",
+      "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
+    ]
+  },
+  "voice_quality_aggregate": {},
+  "warning_expectation_summary": {
+    "checked_rows": 19,
+    "expected_reason_counts": {
+      "clipping_detected": 3,
+      "heuristic_detector": 17,
+      "high_f0_burg_instability": 1,
+      "high_f0_suppression": 10,
+      "insufficient_data": 1,
+      "low_snr": 3,
+      "no_sibilant_detected": 1,
+      "sample_rate_below_16khz": 1,
+      "sibilant_low_coverage": 11,
+      "speaker_similarity_disabled": 19
+    },
+    "missing_reason_count": 0,
+    "passing_rows": 19,
+    "rows": [
+      {
+        "emitted_count": 3,
+        "entry_id": "control-mp3-cmu-slt-a0001",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-mp3-32k-cmu-slt-a0001",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-mp3-64k-cmu-slt-a0001",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-mp3-128k-cmu-slt-a0001",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-low-sr-cmu-clb-a0010",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-16khz-cmu-clb-a0010",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-22khz-cmu-clb-a0010",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-noise-cmu-rms-a0010",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-noise-medium-cmu-rms-a0010",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-noise-heavy-cmu-rms-a0010",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-clipped-ravdess-actor01-neutral",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-clipped-hard-ravdess-actor01-neutral",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-clipped-soft-ravdess-actor01-neutral",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-short-cmu-slt-a0030",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 4,
+        "entry_id": "control-short-100s-cmu-slt-a0030",
+        "expected_count": 4,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-boundary-cmu-bdl-a0001-165hz",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 2,
+        "entry_id": "control-boundary-cmu-slt-a0001-170hz",
+        "expected_count": 2,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 5,
+        "entry_id": "control-high-f0-cmu-bdl-a0001-220hz",
+        "expected_count": 5,
+        "missing": [],
+        "unexpected": []
+      },
+      {
+        "emitted_count": 3,
+        "entry_id": "control-stereo-cmu-bdl-a0010",
+        "expected_count": 3,
+        "missing": [],
+        "unexpected": []
+      }
+    ],
+    "unexpected_reason_count": 0
+  }
+}

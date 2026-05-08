@@ -298,12 +298,35 @@ def test_audit_registry_baselines_rejects_missing_comparison_summary(tmp_path: P
         )
 
 
-def test_audit_registry_baselines_rejects_comparison_name_mismatch(tmp_path: Path) -> None:
+def test_audit_registry_baselines_allows_comparison_against_previous_baseline(
+    tmp_path: Path,
+) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_json(
         baseline_root / "public-seed-v1" / "comparison.json",
         {
             "baseline_name": "public-seed-v0",
+            "failures": [],
+            "passed": True,
+            "run_dir": "/tmp/run",
+            "summary": {"failure_count": 0, "warning_count": 0},
+            "total_files": 1,
+            "warnings": [],
+        },
+    )
+
+    baseline_audit.audit_registry_baselines(
+        registry_path=registry_path,
+        baseline_root=baseline_root,
+    )
+
+
+def test_audit_registry_baselines_rejects_missing_comparison_name(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_json(
+        baseline_root / "public-seed-v1" / "comparison.json",
+        {
+            "baseline_name": "",
             "failures": [],
             "passed": True,
             "run_dir": "/tmp/run",
@@ -391,7 +414,7 @@ def test_audit_registry_baselines_rejects_comparison_failures(tmp_path: Path) ->
         )
 
 
-def test_audit_registry_baselines_rejects_comparison_warnings(tmp_path: Path) -> None:
+def test_audit_registry_baselines_allows_reviewed_comparison_warnings(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_bundle(
         baseline_root,
@@ -401,7 +424,23 @@ def test_audit_registry_baselines_rejects_comparison_warnings(tmp_path: Path) ->
         comparison_warnings=[{"kind": "missing_baseline"}],
     )
 
-    with pytest.raises(baseline_audit.BaselineAuditError, match="comparison warnings"):
+    baseline_audit.audit_registry_baselines(
+        registry_path=registry_path,
+        baseline_root=baseline_root,
+    )
+
+
+def test_audit_registry_baselines_rejects_warning_count_mismatch(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _write_bundle(
+        baseline_root,
+        suite="public-seed",
+        baseline_name="public-seed-v1",
+        comparison_warning_count=0,
+        comparison_warnings=[{"kind": "missing_baseline"}],
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="warning_count"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,

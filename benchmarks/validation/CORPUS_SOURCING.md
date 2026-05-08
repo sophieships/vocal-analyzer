@@ -38,10 +38,10 @@ of those default lanes until the terms are captured here.
   via the Zenodo archive already used by the sustained-vowel continuity lane.
   The v0.3 gold-standard rows compare review-pinned whole-recording acoustic
   F1/F2/F3 medians only. Those values come from the reviewed
-  sustained-vowel-v14 benchmark run on licensed audio, not from independent
-  published formant tables. They are additive to the sustained-vowel continuity
-  baseline and are not perception, gender-classification, or clinical
-  validation.
+  sustained-vowel-v15-clean-provenance benchmark run on licensed audio, not
+  from independent published formant tables. They are additive to the
+  sustained-vowel continuity baseline and are not perception,
+  gender-classification, or clinical validation.
 - Synthetic formant and voice-quality anchors: **project-generated Praat
   KlattGrid fixtures** under MIT. The v0.5 gold-standard suite adds 12
   known-resonance formant rows and 3 seeded-noise voice-quality smoke-check

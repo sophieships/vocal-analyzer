@@ -8,8 +8,8 @@ from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 EXPECTED_FORMANT_FIXTURE = (
     Path(__file__).parents[1] / "fixtures" / "spaa_formant_expected_values.fixture"
 )
-SUSTAINED_VOWEL_V14_RESULTS = Path(
-    "benchmarks/baselines/public/sustained-vowel-v14/results.json"
+SUSTAINED_VOWEL_CLEAN_RESULTS = Path(
+    "benchmarks/baselines/public/sustained-vowel-v15-clean-provenance/results.json"
 )
 
 
@@ -32,8 +32,8 @@ def test_spaa_manifest_expected_values_match_committed_fixture() -> None:
             assert reference_source[key] == expected_value
 
 
-def test_spaa_expected_values_match_sustained_vowel_v14_results() -> None:
-    rows = json.loads(SUSTAINED_VOWEL_V14_RESULTS.read_text())
+def test_spaa_expected_values_match_clean_sustained_vowel_results() -> None:
+    rows = json.loads(SUSTAINED_VOWEL_CLEAN_RESULTS.read_text())
     by_source_id = {
         entry.entry_id.removeprefix("gold-standard-"): entry
         for entry in GOLD_STANDARD_MANIFEST.entries

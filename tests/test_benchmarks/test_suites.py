@@ -56,10 +56,16 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
 def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.5-synthetic-formant-vq-anchor"
+        == "gold-standard-v0.5-clean-provenance"
     )
-    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v17"
-    assert suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v14"
+    assert (
+        suites.latest_blessed_baseline("public-seed")
+        == "public-seed-v18-clean-provenance"
+    )
+    assert (
+        suites.latest_blessed_baseline("sustained-vowel")
+        == "sustained-vowel-v15-clean-provenance"
+    )
 
 
 def test_unblessed_suite_returns_none() -> None:
@@ -126,7 +132,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         assert "not a perceptual validation claim" in boundary
     assert (
         suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.5-synthetic-formant-vq-anchor"
+        == "gold-standard-v0.5-clean-provenance"
     )
 
 
@@ -158,15 +164,15 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
         assert entry.reference_source["kind"] == "review_pinned_sustained_vowel_formants"
         assert entry.reference_source["license_spdx"] == "CC-BY-4.0"
         assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
-        assert entry.reference_source["source_baseline"] == "sustained-vowel-v14"
+        assert entry.reference_source["source_baseline"] == (
+            "sustained-vowel-v15-clean-provenance"
+        )
         assert entry.reference_source["source_git_sha"]
-        assert entry.reference_source["source_git_dirty"] is True
+        assert entry.reference_source["source_git_dirty"] is False
         assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
         reproduction_command = str(entry.reference_source["reproduction_command"])
         assert "benchmarks.run --suite sustained-vowel" in reproduction_command
-        assert "benchmarks.compare bless <run_dir> sustained-vowel-v14" in (
-            reproduction_command
-        )
+        assert "sustained-vowel-v15-clean-provenance" in reproduction_command
         boundary = str(entry.reference_source["validation_boundary"])
         assert "Licensed acoustic formant reproducibility anchor only" in boundary
         assert "not perceptual" in boundary

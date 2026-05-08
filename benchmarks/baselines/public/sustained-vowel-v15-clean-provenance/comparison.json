@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-v14",
+  "run_dir": "benchmarks/.artifacts/runs/20260508T200547Z-d9fd9ed",
+  "total_files": 10,
+  "failures": [],
+  "warnings": [],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  }
+}
