@@ -964,6 +964,10 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
     with pytest.raises(ValueError, match="Mendeley SHA256 mismatch"):
         download._copy_mendeley_entries(spec, manifest, list(manifest.entries))
 
+    raw_dir = tmp_path / "corpus" / manifest.name / "raw" / "pvqd"
+    assert not (raw_dir / "pvqd-bl01-enss.wav").exists()
+    assert list(raw_dir.glob("*.tmp")) == []
+
 
 def test_materialize_manifest_uses_mendeley_dataset_adapter(
     monkeypatch: pytest.MonkeyPatch,
