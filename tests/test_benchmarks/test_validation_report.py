@@ -289,6 +289,52 @@ def test_build_validation_report_supports_robustness_subset_schema(tmp_path: Pat
     assert "`noise`" in rendered
 
 
+def test_stressor_aggregate_covers_partial_contracts_and_missing_metrics() -> None:
+    rows = [
+        {
+            "entry_id": "clean-source",
+            "metadata": {},
+            "result": {"pitch": {"mean": 100.0, "median": 100.0}},
+        },
+        {
+            "entry_id": "control-noise",
+            "metadata": {
+                "base_entry_id": "clean-source",
+                "stressor_family": "noise",
+                "stressor_severity": "severe",
+                "expected_warnings": ["low_snr", "clipping_detected"],
+            },
+            "result": {
+                "pitch": {"mean": 111.0},
+                "metric_evidence": {
+                    "voice_quality": {
+                        "confidence": "moderate",
+                        "reasons": ["low_snr", "unexpected_reason"],
+                    }
+                },
+            },
+        },
+        {
+            "entry_id": "malformed-clean",
+            "metadata": "not a mapping",
+            "result": {"pitch": {"mean": 1.0}},
+        },
+    ]
+
+    aggregate = validation_report._stressor_aggregate(rows)
+
+    noise = aggregate["families"]["noise"]
+    warning_contract = noise["warning_contract"]
+    assert warning_contract["recall"] == 0.5
+    assert warning_contract["precision"] == 0.5
+    assert warning_contract["missing_reason_count"] == 1
+    assert warning_contract["unexpected_reason_count"] == 1
+    assert noise["metric_missing_rates"]["metrics"]["pitch.median"]["missing_rate"] == 1.0
+    assert noise["confidence_downgrade"]["downgrade_rate"] == 1.0
+    assert noise["drift_vs_clean"]["clean_matched_rows"] == 1
+    assert noise["drift_vs_clean"]["metrics"]["pitch.mean"]["bias"] == 11.0
+
+
 def test_expected_value_aggregate_covers_unchecked_missing_and_limits() -> None:
     rows = [
         {

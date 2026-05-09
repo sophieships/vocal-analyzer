@@ -650,10 +650,8 @@ def _stressor_aggregate(rows: Sequence[BenchmarkResultRow]) -> dict[str, object]
     clean_by_entry_id = {
         row["entry_id"]: row
         for row in rows
-        if not (
-            isinstance(row.get("metadata"), Mapping)
-            and isinstance(row["metadata"].get("stressor_family"), str)
-        )
+        if isinstance(row.get("metadata"), Mapping)
+        and not isinstance(row["metadata"].get("stressor_family"), str)
     }
     by_family: dict[str, list[BenchmarkResultRow]] = defaultdict(list)
     by_family_severity: dict[str, list[BenchmarkResultRow]] = defaultdict(list)
