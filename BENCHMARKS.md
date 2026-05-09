@@ -10,6 +10,7 @@ plus an append-only history log.
 - `benchmarks/manifest_public.py`: public-seed corpus definition
 - `benchmarks/manifest_public_open.py`: strictly permissive public-open suite
 - `benchmarks/manifest_gold_standard.py`: external-reference acoustic anchors
+- `benchmarks/manifest_pvqd_pilot.py`: PVQD connected-speech pilot suite
 - `benchmarks/manifest_sustained_vowel.py`: sustained-vowel anchor suite
 - `benchmarks/manifest_private_local.py`: private-local manifest loader
 - `benchmarks/suites.py`: suite registry, lane classification, subset filtering, and baseline roots
@@ -44,6 +45,10 @@ Local-only private baselines:
 - `gold-standard`: acoustic reference rows with manifest-level expected
   values; v0.5 includes PTDB-TUG pitch, SpAA-LAB formant, synthetic
   KlattGrid formant, and synthetic voice-quality seeded-noise smoke checks
+- `pvqd-pilot`: three PVQD v4 connected-speech rows downloaded on demand from
+  Mendeley Data and verified by file-level SHA256/size metadata. This is
+  natural-speech acoustic coverage for voice-quality/timbre behavior, not
+  perceptual, listener, diagnostic, pathology, clinical, or outcome validation
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
 ## Commands
@@ -54,6 +59,7 @@ Download and extract one suite:
 uv run python -m benchmarks.download --suite public-seed
 uv run python -m benchmarks.download --suite sustained-vowel
 uv run python -m benchmarks.download --suite gold-standard
+uv run python -m benchmarks.download --suite pvqd-pilot
 uv run python -m benchmarks.download --suite public-seed --subset smoke
 ```
 
@@ -69,6 +75,7 @@ Normalize one suite for deterministic analysis:
 uv run python -m benchmarks.normalize --suite public-seed
 uv run python -m benchmarks.normalize --suite sustained-vowel
 uv run python -m benchmarks.normalize --suite gold-standard
+uv run python -m benchmarks.normalize --suite pvqd-pilot
 ```
 
 Generate deterministic edge controls:
@@ -83,6 +90,7 @@ Run one benchmark suite and emit artifacts:
 uv run python -m benchmarks.run --suite public-seed
 uv run python -m benchmarks.run --suite sustained-vowel
 uv run python -m benchmarks.run --suite gold-standard
+uv run python -m benchmarks.run --suite pvqd-pilot
 uv run python -m benchmarks.run --suite public-seed --subset smoke
 uv run python -m benchmarks.run --suite public-seed --subset robustness
 ```

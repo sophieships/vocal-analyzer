@@ -16,6 +16,9 @@ Use this checklist when opening or reviewing benchmark-related pull requests.
 - Registry-backed local compare: `make bench-compare SUITE=<suite> BENCH_SUBSET=<all|smoke>`
 - Registry-pinned baseline bundle audit: `make bench-audit`
 - Gold-standard validation compare: `make bench-gold`
+- PVQD pilot materialization/run when PVQD membership changes:
+  `uv run python -m benchmarks.download --suite pvqd-pilot` and
+  `uv run python -m benchmarks.run --suite pvqd-pilot --json`
 - Local unit suite: `uv run pytest -q`
 - Local lint: `uv run ruff check src tests benchmarks`
 - Local heavy regression gate: `VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression`

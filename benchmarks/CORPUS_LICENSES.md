@@ -23,3 +23,4 @@
 | `gold-standard` | `ptdb_tug_speech_data` | `ODbL-1.0` | true | `attribution` |
 | `gold-standard` | `spaa_vowels` | `CC-BY-4.0` | true | `attribution` |
 | `gold-standard` | `synthetic_formants` | `MIT` | true | `free` |
+| `pvqd-pilot` | `pvqd_v4` | `CC-BY-4.0` | true | `attribution` |

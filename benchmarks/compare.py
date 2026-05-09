@@ -1071,7 +1071,8 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help=(
             "Allow dirty git metadata only when blessing the private-local suite. "
-            "Never use for committed public, sustained-vowel, or gold-standard baselines."
+            "Never use for committed public, sustained-vowel, pvqd-pilot, or "
+            "gold-standard baselines."
         ),
     )
 

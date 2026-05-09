@@ -88,6 +88,7 @@ def test_latest_blessed_baseline_reads_registry() -> None:
 
 def test_unblessed_suite_returns_none() -> None:
     assert suites.latest_blessed_baseline("public-open") is None
+    assert suites.latest_blessed_baseline("pvqd-pilot") is None
 
 
 def test_suite_lane_classification() -> None:
@@ -95,6 +96,7 @@ def test_suite_lane_classification() -> None:
     assert suites.suite_lane("public-open") == "public-open"
     assert suites.suite_lane("sustained-vowel") == "public-open"
     assert suites.suite_lane("gold-standard") == "gold-standard"
+    assert suites.suite_lane("pvqd-pilot") == "gold-standard"
     assert suites.suite_lane("private-local") == "private-local"
 
 
@@ -250,6 +252,41 @@ def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> N
         assert entry.comparator_metadata["comparator"] == "voice_quality_offline"
         assert entry.comparator_metadata["status"] == "ok"
         assert "voice_quality.cpps_db" in entry.comparator_metadata["values"]
+
+
+def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
+    manifest = suites.get_suite_manifest("pvqd-pilot")
+    archive = manifest.archive("pvqd_v4")
+
+    assert manifest.name == "pvqd-pilot"
+    assert manifest.version == "pvqd-pilot-v0.1"
+    assert archive.format == "mendeley_public_dataset"
+    assert archive.license_spdx == "CC-BY-4.0"
+    assert archive.commercial_use is True
+    assert archive.redistribution == "attribution"
+    assert len(manifest.entries) == 3
+    assert {entry.bucket for entry in manifest.entries} == {"pvqd_natural_speech_pilot"}
+    assert [entry.source_name for entry in manifest.entries] == [
+        "BL01 ENSS.wav",
+        "BL02 ENSS.wav",
+        "BL03 ENSS.wav",
+    ]
+
+    for entry in manifest.entries:
+        assert {"pvqd", "natural_speech_pilot", "connected_speech"} <= set(entry.tags)
+        assert entry.license_note == "PVQD CC-BY-4.0; attribution required"
+        assert entry.reference_source is not None
+        assert entry.reference_source["kind"] == "mendeley_public_file"
+        assert entry.reference_source["dataset_doi"] == "10.17632/9dz247gnyb.4"
+        assert entry.reference_source["dataset_version"] == 4
+        assert entry.reference_source["file_id"]
+        assert entry.reference_source["sha256"]
+        assert entry.reference_source["size_bytes"]
+        boundary = str(entry.reference_source["validation_boundary"])
+        assert "natural-speech acoustic coverage only" in boundary
+        assert "not perceptual" in boundary
+        assert "diagnostic" in boundary
+        assert "clinical" in boundary
 
 
 def test_public_open_contains_only_permissive_archives() -> None:
