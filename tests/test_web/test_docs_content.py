@@ -268,6 +268,7 @@ def test_methodology_page_enumerates_warning_reason_codes(built_site: dict[str, 
         "high_f0_suppression",
         "insufficient_usable_formants",
         "correction_failed",
+        "perturbation_unavailable",
         "heuristic_detector",
         "descriptive_cue",
     ]:

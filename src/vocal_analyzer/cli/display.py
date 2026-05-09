@@ -287,6 +287,17 @@ def render_analysis(
             )
         if ltas_parts:
             console.print("  LTAS: " + " | ".join(ltas_parts))
+        perturbation_parts: list[str] = []
+        if result.voice_quality.jitter_local_percent is not None:
+            perturbation_parts.append(
+                f"jitter {result.voice_quality.jitter_local_percent:.3f}%"
+            )
+        if result.voice_quality.shimmer_local_percent is not None:
+            perturbation_parts.append(
+                f"shimmer {result.voice_quality.shimmer_local_percent:.3f}%"
+            )
+        if perturbation_parts:
+            console.print("  Perturbation: " + " | ".join(perturbation_parts))
     console.print()
 
     if result.sibilants is not None:
@@ -704,6 +715,28 @@ def render_markdown(
         *(
             [f"- **CPPS:** {result.voice_quality.cpps_db:.1f} dB"]
             if result.voice_quality is not None and result.voice_quality.cpps_db is not None
+            else []
+        ),
+        *(
+            [
+                "- **Local jitter:** "
+                f"{result.voice_quality.jitter_local_percent:.3f}%"
+            ]
+            if (
+                result.voice_quality is not None
+                and result.voice_quality.jitter_local_percent is not None
+            )
+            else []
+        ),
+        *(
+            [
+                "- **Local shimmer:** "
+                f"{result.voice_quality.shimmer_local_percent:.3f}%"
+            ]
+            if (
+                result.voice_quality is not None
+                and result.voice_quality.shimmer_local_percent is not None
+            )
             else []
         ),
     ]

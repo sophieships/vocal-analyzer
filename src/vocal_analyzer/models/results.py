@@ -730,6 +730,8 @@ class VoiceQualityResult:
     h1_a3_db: float | None = None
     residual_h1_db: float | None = None
     cpps_db: float | None = None
+    jitter_local_percent: float | None = None
+    shimmer_local_percent: float | None = None
     # LTAS-derived descriptive complements; never enter preferred_value().
     alpha_ratio_db: float | None = None
     hammarberg_index_db: float | None = None
@@ -745,6 +747,8 @@ class VoiceQualityResult:
             "h1_a3_db": self.h1_a3_db,
             "residual_h1_db": self.residual_h1_db,
             "cpps_db": self.cpps_db,
+            "jitter_local_percent": self.jitter_local_percent,
+            "shimmer_local_percent": self.shimmer_local_percent,
             "alpha_ratio_db": self.alpha_ratio_db,
             "hammarberg_index_db": self.hammarberg_index_db,
             "spectral_slope_db_per_oct": self.spectral_slope_db_per_oct,
@@ -823,6 +827,10 @@ class VoiceQualityResult:
             result["residual_h1_db"] = self.residual_h1_db
         if self.cpps_db is not None:
             result["cpps_db"] = self.cpps_db
+        if self.jitter_local_percent is not None:
+            result["jitter_local_percent"] = self.jitter_local_percent
+        if self.shimmer_local_percent is not None:
+            result["shimmer_local_percent"] = self.shimmer_local_percent
         if self.alpha_ratio_db is not None:
             result["alpha_ratio_db"] = self.alpha_ratio_db
         if self.hammarberg_index_db is not None:
@@ -856,6 +864,12 @@ class VoiceQualityResult:
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
         residual_h1_db = _deserialize_optional_finite(data.get("residual_h1_db"))
         cpps_db = _deserialize_optional_finite(data.get("cpps_db"))
+        jitter_local_percent = _deserialize_optional_finite(
+            data.get("jitter_local_percent")
+        )
+        shimmer_local_percent = _deserialize_optional_finite(
+            data.get("shimmer_local_percent")
+        )
         alpha_ratio_db = _deserialize_optional_finite(data.get("alpha_ratio_db"))
         hammarberg_index_db = _deserialize_optional_finite(
             data.get("hammarberg_index_db")
@@ -901,6 +915,8 @@ class VoiceQualityResult:
             h1_a3_db=h1_a3_db,
             residual_h1_db=residual_h1_db,
             cpps_db=cpps_db,
+            jitter_local_percent=jitter_local_percent,
+            shimmer_local_percent=shimmer_local_percent,
             alpha_ratio_db=alpha_ratio_db,
             hammarberg_index_db=hammarberg_index_db,
             spectral_slope_db_per_oct=spectral_slope_db_per_oct,

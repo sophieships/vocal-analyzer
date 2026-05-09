@@ -68,6 +68,7 @@ below are the plain-language expansions users see.
 | `correction_failed`              | The voice-quality correction pipeline (Iseli-Alwan family) could not complete; the ladder fell back a rung.       |
 | `voice_quality_extraction_failed`| Voice-quality extraction itself failed; the tile is unavailable.                                                  |
 | `ltas_unavailable`               | LTAS complements could not be computed; reported as a reason without downgrading primary voice-quality confidence. |
+| `perturbation_unavailable`       | Local jitter/shimmer could not be computed; reported as a reason without downgrading primary voice-quality confidence. |
 | `heuristic_detector`             | Sibilant tile is capped at moderate because the detector is a heuristic, not phone-level segmentation.            |
 | `sibilant_analysis_disabled`     | Sibilant analysis was turned off in settings.                                                                     |
 | `no_sibilant_detected`           | The detector ran but did not find enough sibilant-like segments.                                                  |

@@ -107,6 +107,21 @@ answer similar questions but in integrated form across the full
 recording, so they are more stable in short recordings and less
 sensitive to per-frame harmonic estimation.
 
+## Perturbation measures
+
+Vocal Analyzer also reports two Praat cycle-to-cycle perturbation
+measures when a periodic point process can be estimated:
+
+- **Local jitter** — average period-to-period F0 perturbation, shown as
+  a percentage.
+- **Local shimmer** — average period-to-period amplitude perturbation,
+  shown as a percentage.
+
+Both are descriptive acoustic cues. They are sensitive to pitch
+tracking, background noise, clipping, short recordings, and sample-rate
+limits, so the dashboard treats them as supporting timbre context
+rather than preferred voice-quality values.
+
 ## Reference bands
 
 Vocal Analyzer **does not** overlay a gender reference band on the

@@ -47,6 +47,8 @@ _RAW: Final[dict[str, str]] = {
     "alpha_ratio": "voice-quality#ltas-complements",
     "hammarberg_index": "voice-quality#ltas-complements",
     "spectral_slope": "voice-quality#ltas-complements",
+    "jitter_local": "voice-quality#perturbation-measures",
+    "shimmer_local": "voice-quality#perturbation-measures",
     # ── HNR ───────────────────────────────────────────────────────
     "hnr_db": "hnr",
     # ── Sibilants ─────────────────────────────────────────────────

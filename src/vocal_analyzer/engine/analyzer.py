@@ -57,6 +57,7 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
     extract_ltas_measures,
+    extract_perturbation_measures,
 )
 from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
@@ -259,6 +260,7 @@ def _build_metric_evidence(
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
     voice_quality_ltas_unavailable: bool = False,
+    voice_quality_perturbation_unavailable: bool = False,
     sibilant_method: SibilantAnalysisMethod = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
@@ -293,6 +295,8 @@ def _build_metric_evidence(
         ``voice_quality_ltas_unavailable`` adds an ``ltas_unavailable``
         reason without degrading confidence — LTAS is a complement,
         not a gate on the primary H1-H2 / CPPS verdict.
+        ``voice_quality_perturbation_unavailable`` behaves the same way
+        for local jitter/shimmer.
       - sibilants: the energy detector is descriptive and heuristic, so
         available values top out at 'moderate' with a
         ``heuristic_detector`` reason. The optional word_gated detector
@@ -379,6 +383,8 @@ def _build_metric_evidence(
             voice_quality_reasons.append("correction_failed")
         if voice_quality_ltas_unavailable:
             voice_quality_reasons.append("ltas_unavailable")
+        if voice_quality_perturbation_unavailable:
+            voice_quality_reasons.append("perturbation_unavailable")
 
     voice_quality_evidence = MetricEvidence(
         confidence=voice_quality_confidence,
@@ -736,6 +742,17 @@ def analyze_workspace(
                 hammarberg_index_db=ltas_measures.hammarberg_index_db,
                 spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
             )
+        perturbation_measures = extract_perturbation_measures(
+            sound,
+            pitch_floor_hz=workspace.effective_pitch_floor_hz,
+            pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
+        )
+        if voice_quality is not None and perturbation_measures is not None:
+            voice_quality = replace(
+                voice_quality,
+                jitter_local_percent=perturbation_measures.jitter_local_percent,
+                shimmer_local_percent=perturbation_measures.shimmer_local_percent,
+            )
     sibilants = None
     sibilant_word_gated_reason: WordGatedReason | None = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
@@ -786,6 +803,11 @@ def analyze_workspace(
             and voice_quality.alpha_ratio_db is None
             and voice_quality.hammarberg_index_db is None
             and voice_quality.spectral_slope_db_per_oct is None
+        ),
+        voice_quality_perturbation_unavailable=(
+            voice_quality is not None
+            and voice_quality.jitter_local_percent is None
+            and voice_quality.shimmer_local_percent is None
         ),
         sibilant_method=config.sibilant_method,
         has_sibilants=sibilants is not None,
