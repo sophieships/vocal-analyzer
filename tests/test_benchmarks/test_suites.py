@@ -53,6 +53,24 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
     ]
 
 
+def test_manifest_for_subset_returns_robustness_source_entries() -> None:
+    manifest = suites.manifest_for_subset("public-seed", "robustness")
+
+    assert [entry.entry_id for entry in manifest.entries] == [
+        "cmu-bdl-a0001",
+        "cmu-bdl-a0010",
+        "cmu-clb-a0010",
+        "cmu-rms-a0010",
+        "cmu-slt-a0001",
+        "cmu-slt-a0030",
+        "ravdess-actor01-neutral",
+    ]
+
+
+def test_subset_choices_include_robustness() -> None:
+    assert "robustness" in suites.subset_choices()
+
+
 def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("gold-standard")
@@ -242,12 +260,27 @@ def test_public_open_contains_only_permissive_archives() -> None:
     )
 
 
-def test_manifest_for_subset_rejects_smoke_for_non_public_suite() -> None:
+@pytest.mark.parametrize("subset", ["smoke", "robustness"])
+def test_manifest_for_subset_rejects_public_only_subset_for_non_public_suite(
+    subset: str,
+) -> None:
     with pytest.raises(
         ValueError,
-        match="Subset 'smoke' is only defined for the public-seed suite",
+        match=f"Subset '{subset}' is only defined for the public-seed suite",
     ):
-        suites.manifest_for_subset("sustained-vowel", "smoke")
+        suites.manifest_for_subset("sustained-vowel", subset)
+
+
+def test_manifest_for_subset_reports_missing_robustness_entries(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(suites, "PUBLIC_ROBUSTNESS_ENTRY_IDS", ("missing-entry",))
+
+    with pytest.raises(
+        ValueError,
+        match="Subset 'robustness' references missing public-seed entries: missing-entry",
+    ):
+        suites.manifest_for_subset("public-seed", "robustness")
 
 
 def test_load_private_manifest_requires_local_file(monkeypatch, tmp_path: Path) -> None:

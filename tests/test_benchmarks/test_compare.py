@@ -964,6 +964,37 @@ def test_expected_warning_findings_fire_on_missing_reason(
     assert matching[0]["reason_code"] == "sample_rate_low"
 
 
+def test_expected_warning_findings_run_without_baseline_row(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("new-control")
+    current_row["metadata"]["expected_warnings"] = ["low_snr"]
+    current_row["result"]["metric_evidence"] = {
+        "voice_quality": {"confidence": "high", "reasons": []},
+    }
+
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(_row("entry-1"))])
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(
+        tmp_path / "run",
+        "public-seed-v1",
+        subset="robustness",
+    )
+
+    assert result["passed"] is False
+    assert any(f["kind"] == "missing_baseline" for f in result["warnings"])
+    matching = [f for f in result["failures"] if f["kind"] == "expected_warning_missing"]
+    assert len(matching) == 1
+    assert matching[0]["entry_id"] == "new-control"
+    assert matching[0]["reason_code"] == "low_snr"
+
+
 def test_expected_warning_findings_fire_on_unexpected_reason(
     tmp_path: Path,
     monkeypatch,

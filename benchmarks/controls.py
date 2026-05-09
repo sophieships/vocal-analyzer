@@ -24,7 +24,7 @@ from benchmarks.models import (
 )
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import CORPUS_DIR, ensure_layout
-from benchmarks.suites import PUBLIC_SMOKE_ENTRY_IDS
+from benchmarks.suites import PUBLIC_ROBUSTNESS_ENTRY_IDS, PUBLIC_SMOKE_ENTRY_IDS
 
 RNG_SEED = 20260330
 CONTROL_GENERATOR_VERSION = "v18-robustness-stressors"
@@ -374,6 +374,12 @@ if _DUPLICATE_CONTROL_IDS:
     raise ValueError(f"Duplicate derived control ids: {duplicates}")
 
 _CONTROL_ID_SET = frozenset(control.control_id for control in DERIVED_CONTROLS)
+_CONTROL_BASE_ENTRY_IDS = frozenset(control.base_entry_id for control in DERIVED_CONTROLS)
+_ROBUSTNESS_BASE_ENTRY_IDS = frozenset(PUBLIC_ROBUSTNESS_ENTRY_IDS)
+if not _CONTROL_BASE_ENTRY_IDS <= _ROBUSTNESS_BASE_ENTRY_IDS:
+    missing = ", ".join(sorted(_CONTROL_BASE_ENTRY_IDS - _ROBUSTNESS_BASE_ENTRY_IDS))
+    raise ValueError(f"Robustness controls reference source rows outside the subset: {missing}")
+
 _SWEEP_ID_SET = frozenset(sweep.sweep_id for sweep in CONTROL_SWEEPS)
 if frozenset(_STRESSOR_FAMILY_BY_SWEEP) != _SWEEP_ID_SET:
     missing = ", ".join(sorted(_SWEEP_ID_SET - frozenset(_STRESSOR_FAMILY_BY_SWEEP)))
@@ -417,6 +423,9 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
         {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
     ),
     "control-mp3-128k-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
+    "control-mulaw-cmu-slt-a0001": frozenset(
         {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
     ),
     "control-low-sr-cmu-clb-a0010": frozenset(
@@ -513,6 +522,15 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
         }
     ),
     "control-stereo-cmu-bdl-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-stereo-offset-cmu-bdl-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-room-mild-cmu-rms-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-room-heavy-cmu-rms-a0010": frozenset(
         {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
     ),
 }
@@ -926,7 +944,9 @@ def generate_selected_controls(
 
 def controls_for_subset(subset: str) -> tuple[DerivedControl, ...]:
     """Return the derived controls that belong to one named subset."""
-    if subset == "all":
+    # Robustness intentionally runs every public-seed derived control. The
+    # import-time base-entry guard above keeps that alias honest.
+    if subset in {"all", "robustness"}:
         return DERIVED_CONTROLS
     if subset == "smoke":
         smoke_ids = {

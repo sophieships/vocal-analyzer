@@ -94,6 +94,11 @@ bench-gold: SUITE=gold-standard
 bench-gold: BENCH_SUBSET=all
 bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write validation report
 
+.PHONY: bench-robustness
+bench-robustness: SUITE=public-seed
+bench-robustness: BENCH_SUBSET=robustness
+bench-robustness: bench-compare ## Run recording-stressor robustness subset and warning contracts
+
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
 	uv run python -m benchmarks.baseline_audit
