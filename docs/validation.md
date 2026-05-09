@@ -37,6 +37,14 @@ over time; they are not a validated perceptual prediction model.
 - Recording-stressor controls carry expected warning reason contracts, so
   validation reports flag missing or unexpected low-SNR, clipping,
   low-sample-rate, and high-F0 risk cues.
+- The `public-seed:robustness` subset runs clean source rows plus deterministic
+  synthetic stressors for noise, clipping, sample-rate, codec/transcode,
+  room-response, channel-layout, and high-F0/source-filter risk. Validation
+  reports aggregate warning recall/precision, metric missing rates, confidence
+  downgrades, and control-minus-clean bias/drift by stressor family and
+  severity. This is evidence about constructed transforms in the checked rows,
+  not universal device, microphone, room, codec, accent, or population
+  robustness.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
   variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw
@@ -94,5 +102,8 @@ Benchmark validation reports repeat the acoustic-only boundary in both JSON and
 Markdown. They include machine-readable non-claims, evidence-scope text, and
 expected-value aggregate statistics such as bias, MAE, median absolute error,
 RMSE, max absolute error, missing counts, and pass/fail counts. These
-aggregates describe the current benchmark rows only; they are not population
-accuracy, perceptual, listener-outcome, or clinical validation.
+aggregates describe the current benchmark rows only. Stressor sections use
+agreement, bias/drift, missing-rate, warning-behavior, confidence-downgrade,
+and stability signals rather than correlation alone; they are not population
+accuracy, perceptual, listener-outcome, device-fairness, or clinical
+validation.

@@ -15,7 +15,10 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 > reproducibility checks on licensed SpAA-LAB sustained vowels, and
 > project-generated synthetic acoustic formant checks. Project-generated
 > seeded-noise voice-quality rows are continuity-tested acoustic smoke checks,
-> not external anchors. It does
+> not external anchors. Deterministic recording-stressor controls report
+> warning behavior, missing rates, confidence downgrades, and drift versus
+> clean source rows for constructed transforms; they do not prove universal
+> device, microphone, room, codec, accent, or population robustness. It does
 > **not** mean perceptual, listener, gender-classification, clinical,
 > speaker-identity, or outcome validation. The current boundary is in
 > [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
