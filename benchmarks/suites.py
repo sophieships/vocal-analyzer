@@ -166,7 +166,9 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
     missing_entries = requested_public_entries - entry_ids
     if missing_entries:
         missing = ", ".join(sorted(missing_entries))
-        raise ValueError(f"Smoke subset references missing public-seed entries: {missing}")
+        raise ValueError(
+            f"Subset '{subset}' references missing public-seed entries: {missing}"
+        )
 
     filtered_entries = tuple(
         entry for entry in manifest.entries if entry.entry_id in requested_public_entries
