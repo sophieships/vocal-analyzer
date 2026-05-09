@@ -140,6 +140,8 @@ _DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
     "alpha_ratio": "descriptive only",
     "hammarberg_index": "descriptive only",
     "spectral_slope": "descriptive only",
+    "jitter_local": "descriptive only",
+    "shimmer_local": "descriptive only",
     "num_voiced_frames": "descriptive only",
     "per_vowel_coverage": "descriptive only",
     "duration_seconds": "descriptive only",
@@ -275,6 +277,16 @@ _TOOLTIPS: dict[str, str] = {
         "Spectral slope of the long-term average spectrum, dB per octave "
         "across 100 Hz-5 kHz. More-negative values indicate steeper "
         "roll-off at higher frequencies."
+    ),
+    "jitter_local": (
+        "Praat local jitter. Cycle-to-cycle period perturbation reported "
+        "as a descriptive percentage; it is sensitive to pitch tracking, "
+        "noise, and recording conditions."
+    ),
+    "shimmer_local": (
+        "Praat local shimmer. Cycle-to-cycle amplitude perturbation reported "
+        "as a descriptive percentage; it is sensitive to pitch tracking, "
+        "noise, and recording conditions."
     ),
     "sibilant_cog": (
         "Heuristic center of gravity for /s/-like high-frequency frication. "
@@ -675,6 +687,40 @@ def build_metric_displays(
                 unit="dB/oct",
                 formatted_value=f"{slope:.1f} dB/oct",
                 tooltip=_TOOLTIPS["spectral_slope"],
+            )
+        )
+
+    if (
+        result.voice_quality is not None
+        and result.voice_quality.jitter_local_percent is not None
+    ):
+        jitter = result.voice_quality.jitter_local_percent
+        displays.append(
+            MetricDisplay(
+                key="jitter_local",
+                label="Local Jitter",
+                category=MetricCategory.SECONDARY,
+                value=jitter,
+                unit="%",
+                formatted_value=f"{jitter:.3f}%",
+                tooltip=_TOOLTIPS["jitter_local"],
+            )
+        )
+
+    if (
+        result.voice_quality is not None
+        and result.voice_quality.shimmer_local_percent is not None
+    ):
+        shimmer = result.voice_quality.shimmer_local_percent
+        displays.append(
+            MetricDisplay(
+                key="shimmer_local",
+                label="Local Shimmer",
+                category=MetricCategory.SECONDARY,
+                value=shimmer,
+                unit="%",
+                formatted_value=f"{shimmer:.3f}%",
+                tooltip=_TOOLTIPS["shimmer_local"],
             )
         )
 

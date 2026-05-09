@@ -1127,6 +1127,8 @@ def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric()
         "corrected_h1_h2_db",
         "h1_a3_db",
         "cpps_db",
+        "jitter_local_percent",
+        "shimmer_local_percent",
         "alpha_ratio_db",
         "hammarberg_index_db",
         "spectral_slope_db_per_oct",
@@ -1268,6 +1270,56 @@ def test_voice_quality_cpps_does_not_affect_preferred_metric_ladder() -> None:
 
     assert result.preferred_value() == 2.7
     assert result.cpps_db == 15.2
+
+
+# ── Perturbation measure model tests ─────────────────────────────────
+
+
+def test_voice_quality_round_trip_with_perturbation_measures() -> None:
+    original = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        jitter_local_percent=0.42,
+        shimmer_local_percent=3.25,
+        preferred_metric="raw_h1_h2",
+    )
+
+    data = original.to_dict()
+    assert data["jitter_local_percent"] == 0.42
+    assert data["shimmer_local_percent"] == 3.25
+
+    restored = VoiceQualityResult.from_dict(data)
+    assert restored == original
+
+
+def test_voice_quality_from_dict_backward_compat_without_perturbation() -> None:
+    data = {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
+    result = VoiceQualityResult.from_dict(data)
+
+    assert result.jitter_local_percent is None
+    assert result.shimmer_local_percent is None
+
+
+def test_voice_quality_perturbation_does_not_affect_preferred_metric_ladder() -> None:
+    result = VoiceQualityResult(
+        raw_h1_h2_db=4.8,
+        h1_a3_db=2.7,
+        jitter_local_percent=0.42,
+        shimmer_local_percent=3.25,
+        preferred_metric="h1_a3",
+    )
+
+    assert result.preferred_value() == 2.7
+    assert result.jitter_local_percent == 0.42
+    assert result.shimmer_local_percent == 3.25
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    ["jitter_local_percent", "shimmer_local_percent"],
+)
+def test_voice_quality_result_rejects_negative_perturbation(field_name: str) -> None:
+    with pytest.raises(ValueError, match="must be non-negative"):
+        VoiceQualityResult(**{field_name: -0.1})
 
 
 # ── LTAS-derived measure model tests ─────────────────────────────────

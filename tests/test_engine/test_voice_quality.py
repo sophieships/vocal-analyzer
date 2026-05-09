@@ -18,6 +18,7 @@ from vocal_analyzer.engine.voice_quality import (
     extract_corrected_voice_quality,
     extract_cpps,
     extract_ltas_measures,
+    extract_perturbation_measures,
     extract_spectral_tilt,
 )
 
@@ -847,6 +848,73 @@ def test_extract_cpps_periodic_higher_than_noise() -> None:
     assert cpps_periodic is not None
     assert cpps_noise is not None
     assert cpps_periodic > cpps_noise
+
+
+# ── extract_perturbation_measures ────────────────────────────────────
+
+
+def test_extract_perturbation_measures_returns_low_values_for_periodic_signal() -> None:
+    sr = 44_100
+    duration = 1.0
+    f0 = 200.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    sound = parselmouth.Sound(np.sin(2 * np.pi * f0 * t), sampling_frequency=sr)
+
+    measures = extract_perturbation_measures(
+        sound,
+        pitch_floor_hz=75.0,
+        pitch_ceiling_hz=300.0,
+    )
+
+    assert measures is not None
+    assert measures.jitter_local_percent is not None
+    assert measures.shimmer_local_percent is not None
+    assert measures.jitter_local_percent < 0.1
+    assert measures.shimmer_local_percent < 0.1
+
+
+def test_extract_perturbation_measures_returns_none_for_invalid_pitch_bounds() -> None:
+    sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
+
+    assert (
+        extract_perturbation_measures(
+            sound,
+            pitch_floor_hz=300.0,
+            pitch_ceiling_hz=75.0,
+        )
+        is None
+    )
+
+
+def test_extract_perturbation_measures_returns_none_when_point_process_fails() -> None:
+    class _BoomSound:
+        pass
+
+    assert (
+        extract_perturbation_measures(
+            _BoomSound(),  # type: ignore[arg-type]
+            pitch_floor_hz=75.0,
+            pitch_ceiling_hz=300.0,
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"jitter_local_percent": float("nan"), "shimmer_local_percent": None},
+        {"jitter_local_percent": -0.5, "shimmer_local_percent": None},
+        {"jitter_local_percent": None, "shimmer_local_percent": -0.5},
+    ],
+)
+def test_perturbation_measures_reject_invalid_field(
+    kwargs: dict[str, float | None],
+) -> None:
+    from vocal_analyzer.engine.voice_quality import PerturbationMeasures
+
+    with pytest.raises(ValueError, match="must be finite and non-negative"):
+        PerturbationMeasures(**kwargs)
 
 
 # ── extract_ltas_measures ─────────────────────────────────────────────

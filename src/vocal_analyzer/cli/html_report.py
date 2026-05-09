@@ -884,6 +884,16 @@ def _html_detailed(result: AnalysisResult) -> str:
                 "<dt>Spectral slope</dt><dd>"
                 f"{result.voice_quality.spectral_slope_db_per_oct:.1f} dB/oct</dd>\n"
             )
+        if result.voice_quality.jitter_local_percent is not None:
+            parts.append(
+                "<dt>Local jitter</dt><dd>"
+                f"{result.voice_quality.jitter_local_percent:.3f}%</dd>\n"
+            )
+        if result.voice_quality.shimmer_local_percent is not None:
+            parts.append(
+                "<dt>Local shimmer</dt><dd>"
+                f"{result.voice_quality.shimmer_local_percent:.3f}%</dd>\n"
+            )
     parts.append("</dl>\n")
 
     if result.sibilants is not None:

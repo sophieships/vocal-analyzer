@@ -51,6 +51,8 @@ over time; they are not a validated perceptual prediction model.
   H1-H2, H1-A3, alpha ratio, confidence counts, warning counts, and missing
   rates for those rows. These are seeded-noise smoke checks, not perceptual,
   pathology, diagnostic, or clinical validation.
+- Local jitter and shimmer are carried as descriptive perturbation fields in
+  the voice-quality payload. They are not yet externally anchored.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 
@@ -58,6 +60,9 @@ over time; they are not a validated perceptual prediction model.
 
 - F0 / spectral-tilt coherence and distribution summaries are contextual
   acoustic cues, not validated gender-perception predictors.
+- Local jitter, local shimmer, alpha ratio, Hammarberg index, and spectral
+  slope are descriptive timbre/perturbation cues unless a future comparator
+  lane explicitly anchors them.
 
 ### Experimental
 

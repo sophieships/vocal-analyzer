@@ -336,6 +336,8 @@ def _voice_quality_aggregate(
         "voice_quality.raw_h1_h2_db",
         "voice_quality.h1_a3_db",
         "voice_quality.alpha_ratio_db",
+        "voice_quality.jitter_local_percent",
+        "voice_quality.shimmer_local_percent",
     )
     voice_rows = [
         row

@@ -227,6 +227,7 @@ def _evidence(
     has_formant_dispersion: bool = True,
     voice_quality_correction_failed: bool = False,
     voice_quality_ltas_unavailable: bool = False,
+    voice_quality_perturbation_unavailable: bool = False,
     clipping_fraction: float = 0.0,
     sibilant_method: str = "energy",
     has_sibilants: bool = False,
@@ -250,6 +251,7 @@ def _evidence(
         has_formant_dispersion=has_formant_dispersion,
         voice_quality_correction_failed=voice_quality_correction_failed,
         voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
+        voice_quality_perturbation_unavailable=voice_quality_perturbation_unavailable,
         sibilant_method=sibilant_method,
         has_sibilants=has_sibilants,
         sibilant_segment_count=sibilant_segment_count,
@@ -1124,6 +1126,59 @@ def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
     )
 
 
+def test_analyze_sound_populates_perturbation_measures_on_healthy_input(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.jitter_local_percent is not None
+    assert result.voice_quality.shimmer_local_percent is not None
+
+
+def test_analyze_sound_marks_perturbation_unavailable_when_helper_returns_none(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        analyzer_module, "extract_perturbation_measures", lambda *_args, **_kwargs: None
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.jitter_local_percent is None
+    assert result.voice_quality.shimmer_local_percent is None
+    assert (
+        "perturbation_unavailable"
+        in result.metric_evidence["voice_quality"].reasons
+    )
+
+
+def test_analyze_sound_omits_perturbation_reason_when_partial_value_exists(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.engine.voice_quality import PerturbationMeasures
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_perturbation_measures",
+        lambda *_args, **_kwargs: PerturbationMeasures(
+            jitter_local_percent=0.42,
+            shimmer_local_percent=None,
+        ),
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.jitter_local_percent == 0.42
+    assert result.voice_quality.shimmer_local_percent is None
+    assert (
+        "perturbation_unavailable"
+        not in result.metric_evidence["voice_quality"].reasons
+    )
+
+
 def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
     evidence = _evidence()
     assert "f0_tilt_coherence" in evidence
@@ -1210,6 +1265,18 @@ def test_metric_evidence_coherence_inherits_ltas_unavailable() -> None:
     assert "ltas_unavailable" in evidence["f0_tilt_coherence"].reasons
 
 
+def test_metric_evidence_voice_quality_carries_perturbation_unavailable_without_degrading() -> None:
+    """Missing jitter/shimmer records a reason while keeping confidence high."""
+    evidence = _evidence(voice_quality_perturbation_unavailable=True)
+    assert "perturbation_unavailable" in evidence["voice_quality"].reasons
+    assert evidence["voice_quality"].confidence == "high"
+
+
+def test_metric_evidence_coherence_inherits_perturbation_unavailable() -> None:
+    evidence = _evidence(voice_quality_perturbation_unavailable=True)
+    assert "perturbation_unavailable" in evidence["f0_tilt_coherence"].reasons
+
+
 def test_metric_evidence_does_not_emit_ltas_unavailable_when_voice_quality_missing() -> None:
     """The ltas_unavailable reason only fires inside the voice_quality
     populated branch — when voice_quality is None, the reason must not
@@ -1219,6 +1286,13 @@ def test_metric_evidence_does_not_emit_ltas_unavailable_when_voice_quality_missi
         has_voice_quality=False, voice_quality_ltas_unavailable=True
     )
     assert "ltas_unavailable" not in evidence["voice_quality"].reasons
+
+
+def test_metric_evidence_skips_perturbation_reason_when_vq_missing() -> None:
+    evidence = _evidence(
+        has_voice_quality=False, voice_quality_perturbation_unavailable=True
+    )
+    assert "perturbation_unavailable" not in evidence["voice_quality"].reasons
 
 
 def test_analyze_sound_omits_ltas_unavailable_when_partial_ltas_populated(

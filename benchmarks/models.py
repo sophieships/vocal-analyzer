@@ -257,6 +257,8 @@ class VoiceQualityPayload(TypedDict, total=False):
     raw_h1_h2_suppressed_at_high_f0: bool
     residual_h1_db: float
     cpps_db: float
+    jitter_local_percent: float
+    shimmer_local_percent: float
     alpha_ratio_db: float
     hammarberg_index_db: float
     spectral_slope_db_per_oct: float

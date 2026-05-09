@@ -503,6 +503,63 @@ def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
     assert "confidence_reasons" not in alpha.extras
 
 
+# ── Perturbation tiles ─────────────────────────────────────────────────
+
+
+def test_perturbation_tiles_appear_as_secondary_when_present():
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        jitter_local_percent=0.42,
+        shimmer_local_percent=3.25,
+        preferred_metric="raw_h1_h2",
+    )
+    result = _make_result(voice_quality=vq)
+    displays = build_metric_displays(result)
+    by_key = {m.key: m for m in displays}
+
+    jitter = by_key["jitter_local"]
+    assert jitter.category is MetricCategory.SECONDARY
+    assert jitter.value == pytest.approx(0.42)
+    assert jitter.formatted_value == "0.420%"
+    assert jitter.tooltip
+
+    shimmer = by_key["shimmer_local"]
+    assert shimmer.category is MetricCategory.SECONDARY
+    assert shimmer.value == pytest.approx(3.25)
+    assert shimmer.formatted_value == "3.250%"
+    assert shimmer.tooltip
+
+
+@pytest.mark.parametrize(
+    ("present_field", "expected_key"),
+    [
+        ("jitter_local_percent", "jitter_local"),
+        ("shimmer_local_percent", "shimmer_local"),
+    ],
+)
+def test_perturbation_tiles_independently_omitted_when_field_missing(
+    present_field: str, expected_key: str
+):
+    fields: dict[str, float] = {present_field: 1.5}
+    vq = VoiceQualityResult(
+        raw_h1_h2_db=4.5,
+        preferred_metric="raw_h1_h2",
+        **fields,  # type: ignore[arg-type]
+    )
+    result = _make_result(voice_quality=vq)
+    keys = {m.key for m in build_metric_displays(result)}
+
+    assert expected_key in keys
+    other_keys = {"jitter_local", "shimmer_local"} - {expected_key}
+    assert keys.isdisjoint(other_keys)
+
+
+def test_perturbation_tiles_omitted_when_voice_quality_none():
+    result = _make_result(voice_quality=None)
+    keys = {m.key for m in build_metric_displays(result)}
+    assert keys.isdisjoint({"jitter_local", "shimmer_local"})
+
+
 # ── Sibilant tiles ─────────────────────────────────────────────────────
 
 

@@ -58,6 +58,9 @@ the metric is usable but less reliable than usual. Common reasons:
   the most affected. See the SNR warning tile for a full explanation.
 - **`correction_failed`** — voice-quality correction could not
   complete; ladder fell back a rung.
+- **`perturbation_unavailable`** — local jitter/shimmer could not be
+  computed for this recording; other voice-quality fields may still
+  render normally.
 
 ## The analysis is stuck
 

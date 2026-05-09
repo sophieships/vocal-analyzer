@@ -403,6 +403,20 @@ def test_html_renders_ltas_rows_in_voice_quality_dl_when_present():
     assert "<dt>Spectral slope</dt><dd>-7.3 dB/oct</dd>" in html
 
 
+def test_html_renders_perturbation_rows_in_voice_quality_dl_when_present():
+    html = _render(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            jitter_local_percent=0.42,
+            shimmer_local_percent=3.25,
+        ),
+    )
+    assert "<dt>Local jitter</dt><dd>0.420%</dd>" in html
+    assert "<dt>Local shimmer</dt><dd>3.250%</dd>" in html
+
+
 def test_html_omits_ltas_rows_when_fields_absent():
     html = _render(
         spectral_tilt=4.8,

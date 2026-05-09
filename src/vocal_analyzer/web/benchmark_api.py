@@ -275,6 +275,7 @@ _KEY_METRICS = [
     "formants.f1_median", "formants.f2_median",
     "formants.formant_dispersion_hz", "formants.vtl_cm",
     "harmonicity.mean_hnr_db", "voice_quality.cpps_db",
+    "voice_quality.jitter_local_percent", "voice_quality.shimmer_local_percent",
 ]
 
 

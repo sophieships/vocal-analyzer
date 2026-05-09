@@ -105,6 +105,18 @@ class _FakeAnalysisResult:
         )
         return self
 
+    def with_voice_quality_and_perturbation(self) -> _FakeAnalysisResult:
+        """Return self after attaching VoiceQualityResult perturbation fields."""
+        from vocal_analyzer.models.results import VoiceQualityResult
+
+        self._result.voice_quality = VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            jitter_local_percent=0.42,
+            shimmer_local_percent=3.25,
+        )
+        return self
+
     def with_voice_quality_no_ltas(self) -> _FakeAnalysisResult:
         """Return self with voice_quality populated but LTAS fields all None.
 
@@ -2668,6 +2680,28 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
 
     metric_keys = {m["key"] for m in payload["metrics"]}
     assert {"alpha_ratio", "hammarberg_index", "spectral_slope"} <= metric_keys
+
+
+def test_upload_payload_carries_perturbation_fields_in_voice_quality(client):
+    """When the analyzer produces jitter/shimmer, the web payload exposes
+    them under analysis.voice_quality and as descriptive tile entries."""
+    fake_result = _FakeAnalysisResult().with_voice_quality_and_perturbation()
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+
+    voice_quality_payload = payload["analysis"]["voice_quality"]
+    assert voice_quality_payload["jitter_local_percent"] == 0.42
+    assert voice_quality_payload["shimmer_local_percent"] == 3.25
+
+    metric_keys = {m["key"] for m in payload["metrics"]}
+    assert {"jitter_local", "shimmer_local"} <= metric_keys
 
 
 def test_upload_payload_carries_sibilant_fields(client):

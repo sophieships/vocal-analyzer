@@ -133,6 +133,8 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                         "raw_h1_h2_db": 1.32,
                         "h1_a3_db": -8.0,
                         "alpha_ratio_db": -7.07,
+                        "jitter_local_percent": 0.42,
+                        "shimmer_local_percent": 3.25,
                     },
                     "metric_evidence": {
                         "voice_quality": {"confidence": "high", "reasons": []}
@@ -230,6 +232,12 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
             "missing_rate"
         ]
         == 0.0
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"][
+            "voice_quality.jitter_local_percent"
+        ]["mean"]
+        == 0.42
     )
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
     assert report["warning_expectation_summary"]["checked_rows"] == 1
@@ -417,6 +425,7 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "## Voice-Quality Acoustic Metrics" in rendered
     assert "## Warning Expectations" in rendered
     assert "voice_quality.cpps_db" in rendered
+    assert "voice_quality.jitter_local_percent" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered
 

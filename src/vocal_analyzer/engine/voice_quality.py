@@ -8,11 +8,15 @@ CPPS (smoothed cepstral peak prominence) measures vocal periodicity/clarity
 via the cepstral domain (Hillenbrand & Houde 1996; Heman-Ackah et al. 2003).
 It is more robust to recording conditions than H1-H2-based measures (Bridge2AI
 Voice Consortium, Awan et al. 2024).
+
+LTAS and perturbation helpers in this module are descriptive timbre complements;
+they do not participate in the H1-H2 / CPPS preferred-metric ladder.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite, log10, pi
 from statistics import median
@@ -401,7 +405,7 @@ def extract_cpps(
             "Exponential decay",
             "Robust",
         )
-    except (parselmouth.PraatError, TypeError):
+    except (parselmouth.PraatError, TypeError, ValueError, OverflowError):
         logger.warning(
             "CPPS extraction failed.",
             exc_info=True,
@@ -678,6 +682,20 @@ class LtasMeasures:
                 raise ValueError(f"{name} must be finite when provided")
 
 
+@dataclass(frozen=True)
+class PerturbationMeasures:
+    """Cycle-to-cycle perturbation measures as descriptive percentages."""
+
+    jitter_local_percent: float | None
+    shimmer_local_percent: float | None
+
+    def __post_init__(self) -> None:
+        for name in ("jitter_local_percent", "shimmer_local_percent"):
+            value = getattr(self, name)
+            if value is not None and (not isfinite(value) or value < 0.0):
+                raise ValueError(f"{name} must be finite and non-negative when provided")
+
+
 def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     """Compute LTAS alpha ratio, Hammarberg index, and spectral slope.
 
@@ -716,6 +734,108 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
         hammarberg_index_db=hammarberg_index_db,
         spectral_slope_db_per_oct=spectral_slope_db_per_oct,
     )
+
+
+# Praat jitter/shimmer defaults for period and amplitude acceptance.
+_PERTURBATION_MIN_PERIOD_S: Final[float] = 0.0001
+_PERTURBATION_MAX_PERIOD_S: Final[float] = 0.02
+_JITTER_MAX_PERIOD_FACTOR: Final[float] = 1.3
+_SHIMMER_MAX_PERIOD_FACTOR: Final[float] = 1.3
+_SHIMMER_MAX_AMPLITUDE_FACTOR: Final[float] = 1.6
+
+
+def extract_perturbation_measures(
+    sound: parselmouth.Sound,
+    *,
+    pitch_floor_hz: float,
+    pitch_ceiling_hz: float,
+) -> PerturbationMeasures | None:
+    """Return local jitter and shimmer as percentages.
+
+    These Praat perturbation measures require a usable periodic point process.
+    They are reported as descriptive cycle-to-cycle acoustic cues and do not
+    participate in the H1-H2 / CPPS preferred-metric ladder. When only one
+    Praat measure is readable, the readable value is returned and the other
+    field stays ``None``; the analyzer marks perturbation unavailable only
+    when both fields are missing.
+    """
+    if (
+        not isfinite(pitch_floor_hz)
+        or not isfinite(pitch_ceiling_hz)
+        or pitch_floor_hz <= 0.0
+        or pitch_ceiling_hz <= pitch_floor_hz
+    ):
+        logger.debug(
+            "Perturbation unavailable: invalid pitch bounds floor=%.3f ceiling=%.3f.",
+            pitch_floor_hz,
+            pitch_ceiling_hz,
+        )
+        return None
+
+    try:
+        point_process = praat.call(
+            sound,
+            "To PointProcess (periodic, cc)",
+            pitch_floor_hz,
+            pitch_ceiling_hz,
+        )
+    except (parselmouth.PraatError, TypeError):
+        logger.warning(
+            "Perturbation unavailable: point-process extraction failed.",
+            exc_info=True,
+        )
+        return None
+
+    jitter_percent = _praat_fraction_to_percent(
+        lambda: praat.call(
+            point_process,
+            "Get jitter (local)",
+            0.0,
+            0.0,
+            _PERTURBATION_MIN_PERIOD_S,
+            _PERTURBATION_MAX_PERIOD_S,
+            _JITTER_MAX_PERIOD_FACTOR,
+        ),
+        "jitter",
+    )
+    shimmer_percent = _praat_fraction_to_percent(
+        lambda: praat.call(
+            [sound, point_process],
+            "Get shimmer (local)",
+            0.0,
+            0.0,
+            _PERTURBATION_MIN_PERIOD_S,
+            _PERTURBATION_MAX_PERIOD_S,
+            _SHIMMER_MAX_PERIOD_FACTOR,
+            _SHIMMER_MAX_AMPLITUDE_FACTOR,
+        ),
+        "shimmer",
+    )
+    if jitter_percent is None and shimmer_percent is None:
+        return None
+    return PerturbationMeasures(
+        jitter_local_percent=jitter_percent,
+        shimmer_local_percent=shimmer_percent,
+    )
+
+
+def _praat_fraction_to_percent(
+    call: Callable[[], object],
+    label: str,
+) -> float | None:
+    try:
+        value = float(call())
+    except (parselmouth.PraatError, TypeError, ValueError, OverflowError):
+        logger.debug(
+            "Perturbation %s unavailable: Praat call failed.",
+            label,
+            exc_info=True,
+        )
+        return None
+    if not isfinite(value) or value < 0.0:
+        logger.debug("Perturbation %s returned unusable value %.3f.", label, value)
+        return None
+    return round(value * 100.0, 3)
 
 
 # Refuse to fit a slope when more than this fraction of the in-band LTAS
