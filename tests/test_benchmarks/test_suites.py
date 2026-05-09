@@ -53,6 +53,24 @@ def test_manifest_for_subset_returns_public_smoke_entries_only() -> None:
     ]
 
 
+def test_manifest_for_subset_returns_robustness_source_entries() -> None:
+    manifest = suites.manifest_for_subset("public-seed", "robustness")
+
+    assert [entry.entry_id for entry in manifest.entries] == [
+        "cmu-bdl-a0001",
+        "cmu-bdl-a0010",
+        "cmu-clb-a0010",
+        "cmu-rms-a0010",
+        "cmu-slt-a0001",
+        "cmu-slt-a0030",
+        "ravdess-actor01-neutral",
+    ]
+
+
+def test_subset_choices_include_robustness() -> None:
+    assert "robustness" in suites.subset_choices()
+
+
 def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("gold-standard")

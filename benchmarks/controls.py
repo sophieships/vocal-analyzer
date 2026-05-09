@@ -419,6 +419,9 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
     "control-mp3-128k-cmu-slt-a0001": frozenset(
         {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
     ),
+    "control-mulaw-cmu-slt-a0001": frozenset(
+        {"heuristic_detector", "high_f0_suppression", "speaker_similarity_disabled"}
+    ),
     "control-low-sr-cmu-clb-a0010": frozenset(
         {"insufficient_data", "sample_rate_below_16khz", "speaker_similarity_disabled"}
     ),
@@ -513,6 +516,15 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
         }
     ),
     "control-stereo-cmu-bdl-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-stereo-offset-cmu-bdl-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-room-mild-cmu-rms-a0010": frozenset(
+        {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
+    ),
+    "control-room-heavy-cmu-rms-a0010": frozenset(
         {"heuristic_detector", "sibilant_low_coverage", "speaker_similarity_disabled"}
     ),
 }
@@ -926,7 +938,7 @@ def generate_selected_controls(
 
 def controls_for_subset(subset: str) -> tuple[DerivedControl, ...]:
     """Return the derived controls that belong to one named subset."""
-    if subset == "all":
+    if subset in {"all", "robustness"}:
         return DERIVED_CONTROLS
     if subset == "smoke":
         smoke_ids = {

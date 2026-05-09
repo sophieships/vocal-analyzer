@@ -31,7 +31,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "gold-standard",
     "private-local",
 )
-SUBSET_NAMES: tuple[str, ...] = ("all", "smoke")
+SUBSET_NAMES: tuple[str, ...] = ("all", "smoke", "robustness")
 PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "cmu-bdl-a0001",
     "ravdess-actor01-neutral",
@@ -44,6 +44,15 @@ PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "control-short-cmu-slt-a0030",
     "control-boundary-cmu-bdl-a0001-165hz",
     "control-high-f0-cmu-bdl-a0001-220hz",
+)
+PUBLIC_ROBUSTNESS_ENTRY_IDS: tuple[str, ...] = (
+    "cmu-slt-a0001",
+    "cmu-clb-a0010",
+    "cmu-rms-a0010",
+    "ravdess-actor01-neutral",
+    "cmu-slt-a0030",
+    "cmu-bdl-a0001",
+    "cmu-bdl-a0010",
 )
 
 
@@ -136,19 +145,24 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
     manifest = get_suite_manifest(suite_name)
     if subset == "all":
         return manifest
-    if subset != "smoke":
+    if subset not in {"smoke", "robustness"}:
         raise ValueError(f"Unsupported benchmark subset: {subset}")
     if suite_name != "public-seed":
         raise ValueError(
-            f"Subset 'smoke' is only defined for the public-seed suite, not '{suite_name}'."
+            f"Subset '{subset}' is only defined for the public-seed suite, "
+            f"not '{suite_name}'."
         )
 
     entry_ids = {entry.entry_id for entry in manifest.entries}
-    requested_public_entries = {
-        entry_id
-        for entry_id in PUBLIC_SMOKE_ENTRY_IDS
-        if not entry_id.startswith("control-")
-    }
+    requested_public_entries = (
+        {
+            entry_id
+            for entry_id in PUBLIC_SMOKE_ENTRY_IDS
+            if not entry_id.startswith("control-")
+        }
+        if subset == "smoke"
+        else set(PUBLIC_ROBUSTNESS_ENTRY_IDS)
+    )
     missing_entries = requested_public_entries - entry_ids
     if missing_entries:
         missing = ", ".join(sorted(missing_entries))

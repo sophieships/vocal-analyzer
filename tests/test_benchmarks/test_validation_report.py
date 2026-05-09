@@ -239,6 +239,39 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     }
 
 
+def test_build_validation_report_supports_robustness_subset_schema(tmp_path: Path) -> None:
+    run_dir = _run_dir(tmp_path, suite="public-seed")
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    metadata["subset"] = "robustness"
+    _write_json(run_dir / "metadata.json", metadata)
+    rows = json.loads((run_dir / "results.json").read_text())
+    rows[0]["entry_id"] = "control-noise-cmu-rms-a0010"
+    rows[0]["dataset"] = "derived_controls"
+    rows[0]["bucket"] = "edge_controls"
+    rows[0]["source_kind"] = "derived"
+    rows[0]["metadata"].update(
+        {
+            "control_id": "control-noise-cmu-rms-a0010",
+            "stressor_family": "noise",
+            "stressor_sweep": "background-noise",
+            "stressor_severity": "mild",
+            "stressor_parameters": {"noise_sigma": 0.01},
+            "expected_warnings": ["low_snr"],
+        }
+    )
+    rows[0]["result"]["metric_evidence"] = {
+        "voice_quality": {"confidence": "low", "reasons": ["low_snr"]}
+    }
+    _write_json(run_dir / "results.json", rows[:1])
+
+    report = validation_report.build_validation_report(run_dir)
+
+    assert report["schema_version"] == "validation-report-v2"
+    assert report["run_metadata"]["subset"] == "robustness"
+    assert report["warning_expectation_summary"]["checked_rows"] == 1
+    assert report["warning_expectation_summary"]["passing_rows"] == 1
+
+
 def test_expected_value_aggregate_covers_unchecked_missing_and_limits() -> None:
     rows = [
         {

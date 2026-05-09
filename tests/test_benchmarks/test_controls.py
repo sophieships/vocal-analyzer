@@ -218,6 +218,10 @@ def test_controls_for_subset_smoke_returns_only_ci_control() -> None:
     ]
 
 
+def test_controls_for_subset_robustness_returns_all_controls() -> None:
+    assert controls.controls_for_subset("robustness") == controls.DERIVED_CONTROLS
+
+
 def test_sweep_expansion_is_deterministic_and_unique() -> None:
     control_ids = [control.control_id for control in controls.DERIVED_CONTROLS]
 

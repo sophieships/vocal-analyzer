@@ -696,6 +696,9 @@ def compare_to_baseline(
     tolerances = _comparison_tolerances(resolved_suite)
 
     for row in current_rows:
+        for finding in _expected_warning_findings(row):
+            failures.append(finding)
+
         baseline_row = baseline_index.get(row["entry_id"])
         if baseline_row is None:
             warnings.append(missing_baseline_finding(entry_id=row["entry_id"]))
@@ -762,9 +765,6 @@ def compare_to_baseline(
                 info.append(finding)
             else:
                 warnings.append(finding)
-
-        for finding in _expected_warning_findings(row):
-            failures.append(finding)
 
         failures.extend(_reference_pitch_findings(row))
 
