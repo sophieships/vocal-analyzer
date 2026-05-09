@@ -61,6 +61,12 @@ over time; they are not a validated perceptual prediction model.
   does not add MATLAB/openSMILE runtime dependencies, does not make local
   jitter/shimmer externally anchored, and does not constitute natural-speech or
   perceptual validation.
+- PVQD v4 now has an opt-in `pvqd-pilot` suite with three connected-speech
+  WAV files downloaded from Mendeley Data on demand and verified against
+  file-level SHA256/size metadata. It adds licensed natural-speech coverage
+  for descriptive voice-quality/timbre behavior only; it is not perceptual,
+  listener, diagnostic, pathology, clinical, or outcome validation, and it is
+  not yet registry-pinned as a baseline.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 

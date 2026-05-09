@@ -188,7 +188,13 @@ def generate(
 
 
 def _infer_suite_name(baseline_name: str) -> str:
-    for suite in ("sustained-vowel", "public-seed", "public-open", "gold-standard"):
+    for suite in (
+        "sustained-vowel",
+        "public-seed",
+        "public-open",
+        "gold-standard",
+        "pvqd-pilot",
+    ):
         if baseline_name.startswith(suite + "-"):
             return suite
     raise ValueError(f"Cannot infer suite from baseline name: {baseline_name}")

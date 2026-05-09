@@ -14,6 +14,7 @@ ArchiveFormat = Literal[
     "tar.gz",
     "zip",
     "hf_rows",
+    "mendeley_public_dataset",
     "ptdb_tug_http",
     "synthetic_formants",
 ]
@@ -31,6 +32,7 @@ VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
     "tar.gz",
     "zip",
     "hf_rows",
+    "mendeley_public_dataset",
     "ptdb_tug_http",
     "synthetic_formants",
 )
