@@ -166,12 +166,12 @@ make bench-robustness
 
 This uses `public-seed:robustness`: clean source rows plus deterministic
 recording stressors for noise, clipping, sample-rate, codec/transcode,
-room-response, channel-layout, and high-F0/source-filter risk. The validation
-report groups synthetic stressor rows by family and severity and reports
-warning recall/precision, metric missing rates, confidence downgrades, and
-control-minus-clean bias/drift. These artifacts describe constructed
-transforms in the checked rows; they are not universal device, room, codec,
-microphone, accent, or population robustness evidence.
+duration/short-clip, room-response, channel-layout, and high-F0/source-filter
+risk. The validation report groups synthetic stressor rows by family and
+severity and reports warning recall/precision, metric missing rates,
+confidence downgrades, and control-minus-clean bias/drift. These artifacts
+describe constructed transforms in the checked rows; they are not universal
+device, room, codec, microphone, accent, or population robustness evidence.
 
 ```bash
 uv run python -m benchmarks.compare against-baseline \

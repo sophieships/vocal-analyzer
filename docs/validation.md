@@ -39,12 +39,12 @@ over time; they are not a validated perceptual prediction model.
   low-sample-rate, and high-F0 risk cues.
 - The `public-seed:robustness` subset runs clean source rows plus deterministic
   synthetic stressors for noise, clipping, sample-rate, codec/transcode,
-  room-response, channel-layout, and high-F0/source-filter risk. Validation
-  reports aggregate warning recall/precision, metric missing rates, confidence
-  downgrades, and control-minus-clean bias/drift by stressor family and
-  severity. This is evidence about constructed transforms in the checked rows,
-  not universal device, microphone, room, codec, accent, or population
-  robustness.
+  duration/short-clip, room-response, channel-layout, and high-F0/source-filter
+  risk. Validation reports aggregate warning recall/precision, metric missing
+  rates, confidence downgrades, and control-minus-clean bias/drift by stressor
+  family and severity. This is evidence about constructed transforms in the
+  checked rows, not universal device, microphone, room, codec, accent, or
+  population robustness.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
   variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw

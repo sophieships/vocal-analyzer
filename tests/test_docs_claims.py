@@ -53,5 +53,7 @@ def test_synthetic_stressor_copy_stays_narrow() -> None:
     assert "missing rates" in copy
     assert "confidence downgrades" in copy
     assert "control-minus-clean" in copy
+    assert "duration/short-clip" in copy
     assert "not universal device" in copy
+    assert "microphone" in copy
     assert "population robustness" in copy
