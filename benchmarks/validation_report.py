@@ -6,7 +6,7 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 from statistics import median, stdev
 from typing import Any, cast
@@ -18,15 +18,29 @@ from benchmarks.tolerances import METRIC_TOLERANCES
 
 VALIDATION_BOUNDARY = (
     "Acoustic benchmark evidence only. These reports do not claim perceptual, "
-    "listener, gender-classification, or clinical validation."
+    "listener, gender-classification, pathology, diagnostic, clinical, or "
+    "outcome validation."
 )
 LIMITS_OF_AGREEMENT_MIN_N = 10
+VOICE_QUALITY_METRIC_PATHS: tuple[str, ...] = (
+    "voice_quality.cpps_db",
+    "harmonicity.mean_hnr_db",
+    "voice_quality.residual_h1_db",
+    "voice_quality.corrected_h1_h2_db",
+    "voice_quality.raw_h1_h2_db",
+    "voice_quality.h1_a3_db",
+    "voice_quality.alpha_ratio_db",
+    "voice_quality.hammarberg_index_db",
+    "voice_quality.spectral_slope_db_per_oct",
+    "voice_quality.jitter_local_percent",
+    "voice_quality.shimmer_local_percent",
+)
 
 NON_CLAIMS: tuple[str, ...] = (
     "No perceptual-correlation or listener-outcome prediction claim.",
     "No gender-classification claim.",
     "No transfeminine outcome-validation claim.",
-    "No clinical diagnosis, screening, or treatment guidance claim.",
+    "No pathology, clinical diagnosis, screening, or treatment guidance claim.",
     "No speaker-verification or identity-validation claim.",
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows.",
 )
@@ -328,17 +342,6 @@ def _expected_value_aggregate(
 def _voice_quality_aggregate(
     rows: Sequence[BenchmarkResultRow],
 ) -> dict[str, object]:
-    metric_paths = (
-        "voice_quality.cpps_db",
-        "harmonicity.mean_hnr_db",
-        "voice_quality.residual_h1_db",
-        "voice_quality.corrected_h1_h2_db",
-        "voice_quality.raw_h1_h2_db",
-        "voice_quality.h1_a3_db",
-        "voice_quality.alpha_ratio_db",
-        "voice_quality.jitter_local_percent",
-        "voice_quality.shimmer_local_percent",
-    )
     voice_rows = [
         row
         for row in rows
@@ -348,17 +351,19 @@ def _voice_quality_aggregate(
         return {}
 
     metrics: dict[str, dict[str, float | int]] = {}
-    for path in metric_paths:
+    evidence_tiers = _evidence_tiers(rows)
+    for path in VOICE_QUALITY_METRIC_PATHS:
         values = [
             value
             for row in voice_rows
             if (value := _numeric_metric(row, path)) is not None
         ]
         missing_count = len(voice_rows) - len(values)
-        payload: dict[str, float | int] = {
+        payload: dict[str, float | int | str] = {
             "n": len(values),
             "missing_count": missing_count,
             "missing_rate": round(missing_count / len(voice_rows), 6),
+            "evidence_tier": evidence_tiers.get(path, "descriptive only"),
         }
         if values:
             payload.update(
@@ -397,9 +402,153 @@ def _voice_quality_aggregate(
     return {
         "row_count": len(voice_rows),
         "metrics": metrics,
+        "comparator_agreement": _voice_quality_comparator_agreement(voice_rows),
         "confidence_counts": dict(sorted(confidence_counts.items())),
         "warning_counts": dict(sorted(warning_counts.items())),
     }
+
+
+def _voice_quality_comparator_agreement(
+    rows: Sequence[BenchmarkResultRow],
+) -> dict[str, object]:
+    tolerances = _comparison_tolerances("gold-standard")
+    by_comparator: dict[str, dict[str, object]] = {}
+    for row in rows:
+        metadata = row.get("metadata", {})
+        comparator_metadata = (
+            metadata.get("comparator_metadata") if isinstance(metadata, Mapping) else None
+        )
+        if comparator_metadata is None:
+            continue
+        if not isinstance(comparator_metadata, Mapping):
+            comparator_payload = by_comparator.setdefault(
+                "<malformed>",
+                {
+                    "row_count": 0,
+                    "status_counts": Counter(),
+                    "issue_counts": Counter(),
+                    "metrics": {},
+                },
+            )
+            comparator_payload["row_count"] = int(comparator_payload["row_count"]) + 1
+            cast(Counter[str], comparator_payload["status_counts"])["malformed"] += 1
+            cast(Counter[str], comparator_payload["issue_counts"])["malformed_metadata"] += 1
+            continue
+        comparator_name = comparator_metadata.get("comparator")
+        comparator = comparator_name if isinstance(comparator_name, str) else "<unknown>"
+        comparator_payload = by_comparator.setdefault(
+            comparator,
+            {
+                "row_count": 0,
+                "status_counts": Counter(),
+                "issue_counts": Counter(),
+                "metrics": {},
+            },
+        )
+        comparator_payload["row_count"] = int(comparator_payload["row_count"]) + 1
+        status = comparator_metadata.get("status")
+        status_key = status if isinstance(status, str) and status else "missing_status"
+        cast(Counter[str], comparator_payload["status_counts"])[status_key] += 1
+        values = comparator_metadata.get("values")
+        issue_counts = cast(Counter[str], comparator_payload["issue_counts"])
+        if not isinstance(comparator_name, str):
+            issue_counts["missing_comparator"] += 1
+        if status != "ok":
+            issue_counts["non_ok_status"] += 1
+            continue
+        if not isinstance(values, Mapping):
+            issue_counts["malformed_values"] += 1
+            continue
+        metrics = cast(dict[str, dict[str, object]], comparator_payload["metrics"])
+        for metric_path, comparator_value in values.items():
+            if not isinstance(metric_path, str):
+                issue_counts["non_string_metric_path"] += 1
+                continue
+            if isinstance(comparator_value, bool):
+                issue_counts["bool_value"] += 1
+                continue
+            if not isinstance(comparator_value, (int, float)):
+                issue_counts["non_numeric_value"] += 1
+                continue
+            if not isfinite(float(comparator_value)):
+                issue_counts["non_finite_value"] += 1
+                continue
+            metric_payload = metrics.setdefault(
+                metric_path,
+                {
+                    "expected_count": 0,
+                    "measured_count": 0,
+                    "missing_count": 0,
+                    "pass_count": 0,
+                    "fail_count": 0,
+                    "unchecked_count": 0,
+                    "differences": [],
+                    "absolute_errors": [],
+                },
+            )
+            metric_payload["expected_count"] = int(metric_payload["expected_count"]) + 1
+            actual = _numeric_metric(row, metric_path)
+            if actual is None:
+                metric_payload["missing_count"] = int(metric_payload["missing_count"]) + 1
+                continue
+            expected = float(comparator_value)
+            difference = actual - expected
+            absolute_error = abs(difference)
+            metric_payload["measured_count"] = int(metric_payload["measured_count"]) + 1
+            cast(list[float], metric_payload["differences"]).append(difference)
+            cast(list[float], metric_payload["absolute_errors"]).append(absolute_error)
+            tolerance = tolerances.get(metric_path)
+            if tolerance is None:
+                metric_payload["unchecked_count"] = int(metric_payload["unchecked_count"]) + 1
+                continue
+            if absolute_error <= _allowed_delta(tolerance, expected):
+                metric_payload["pass_count"] = int(metric_payload["pass_count"]) + 1
+            else:
+                metric_payload["fail_count"] = int(metric_payload["fail_count"]) + 1
+
+    rendered: dict[str, object] = {}
+    for comparator, payload in sorted(by_comparator.items()):
+        metrics = cast(dict[str, dict[str, object]], payload["metrics"])
+        rendered_metrics: dict[str, dict[str, object]] = {}
+        for metric_path, metric_payload in sorted(metrics.items()):
+            differences = cast(list[float], metric_payload.pop("differences"))
+            absolute_errors = cast(list[float], metric_payload.pop("absolute_errors"))
+            expected_count = int(metric_payload["expected_count"])
+            missing_count = int(metric_payload["missing_count"])
+            rendered_metric: dict[str, object] = {
+                **metric_payload,
+                "missing_rate": round(missing_count / expected_count, 6)
+                if expected_count
+                else 0.0,
+            }
+            if differences:
+                rendered_metric.update(
+                    {
+                        "bias": round(sum(differences) / len(differences), 6),
+                        "mae": round(sum(absolute_errors) / len(absolute_errors), 6),
+                        "rmse": round(
+                            sqrt(
+                                sum(value * value for value in differences)
+                                / len(differences)
+                            ),
+                            6,
+                        ),
+                        "max_abs_error": round(max(absolute_errors), 6),
+                    }
+                )
+            rendered_metrics[metric_path] = rendered_metric
+        rendered[comparator] = {
+            "row_count": payload["row_count"],
+            "status_counts": dict(sorted(cast(Counter[str], payload["status_counts"]).items())),
+            "issue_counts": dict(sorted(cast(Counter[str], payload["issue_counts"]).items())),
+            "metrics": rendered_metrics,
+            "note": (
+                "Comparator agreement summarizes offline acoustic references for "
+                "benchmark rows only; it is not perceptual, diagnostic, pathology, "
+                "clinical, or outcome validation."
+            ),
+        }
+    return rendered
 
 
 def _metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
@@ -898,8 +1047,45 @@ def render_markdown(report: Mapping[str, object]) -> str:
             lines.append(
                 f"- `{metric_name}`: n={stats.get('n')}, "
                 f"missing_rate={stats.get('missing_rate')}, "
-                f"mean={stats.get('mean')}, min={stats.get('min')}, max={stats.get('max')}"
+                f"mean={stats.get('mean')}, min={stats.get('min')}, "
+                f"max={stats.get('max')}, tier={stats.get('evidence_tier')}"
             )
+        comparator_agreement = cast(
+            Mapping[str, Mapping[str, object]],
+            voice_quality.get("comparator_agreement", {}),
+        )
+        if comparator_agreement:
+            lines.extend(["", "## Voice-Quality Comparator Agreement", ""])
+            for comparator, payload in comparator_agreement.items():
+                lines.append(f"- Comparator `{comparator}` rows: {payload.get('row_count')}")
+                note = payload.get("note")
+                if isinstance(note, str) and note:
+                    lines.append(f"- Note: {note}")
+                status_counts = cast(Mapping[str, object], payload.get("status_counts", {}))
+                if status_counts:
+                    rendered = ", ".join(
+                        f"{status}={count}" for status, count in status_counts.items()
+                    )
+                    lines.append(f"- Statuses: {rendered}")
+                issue_counts = cast(Mapping[str, object], payload.get("issue_counts", {}))
+                if issue_counts:
+                    rendered = ", ".join(
+                        f"{issue}={count}" for issue, count in issue_counts.items()
+                    )
+                    lines.append(f"- Issues: {rendered}")
+                comparator_metrics = cast(
+                    Mapping[str, Mapping[str, object]],
+                    payload.get("metrics", {}),
+                )
+                for metric_name, stats in comparator_metrics.items():
+                    lines.append(
+                        f"- `{metric_name}`: n={stats.get('measured_count')}, "
+                        f"missing_rate={stats.get('missing_rate')}, "
+                        f"pass={stats.get('pass_count')}, fail={stats.get('fail_count')}, "
+                        f"unchecked={stats.get('unchecked_count')}, "
+                        f"bias={stats.get('bias')}, mae={stats.get('mae')}, "
+                        f"rmse={stats.get('rmse')}, max_abs={stats.get('max_abs_error')}"
+                    )
         confidence = cast(Mapping[str, object], voice_quality.get("confidence_counts", {}))
         if confidence:
             rendered = ", ".join(f"{key}={value}" for key, value in confidence.items())

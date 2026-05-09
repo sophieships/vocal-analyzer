@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -110,6 +111,16 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                 "analysis_modes": ["whole_recording"],
                 "metadata": {
                     "tags": ["gold_standard", "voice_quality_anchor", "synthetic"],
+                    "comparator_metadata": {
+                        "comparator": "voice_quality_offline",
+                        "status": "ok",
+                        "values": {
+                            "voice_quality.cpps_db": 23.31,
+                            "voice_quality.jitter_local_percent": 0.4,
+                            "voice_quality.shimmer_local_percent": 3.0,
+                            "voice_quality.alpha_ratio_db": -7.0,
+                        },
+                    },
                     "reference_source": {
                         "validation_boundary": (
                             "Project-generated acoustic voice-quality seeded-noise "
@@ -133,6 +144,8 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                         "raw_h1_h2_db": 1.32,
                         "h1_a3_db": -8.0,
                         "alpha_ratio_db": -7.07,
+                        "hammarberg_index_db": 5.5,
+                        "spectral_slope_db_per_oct": -6.25,
                         "jitter_local_percent": 0.42,
                         "shimmer_local_percent": 3.25,
                     },
@@ -204,8 +217,12 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     )
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
+    assert "pathology" in report["validation_boundary"]
+    assert "diagnostic" in report["validation_boundary"]
     assert "validation_scope" in report
     assert "No perceptual-correlation" in report["non_claims"][0]
+    assert any("pathology" in claim for claim in report["non_claims"])
+    assert any("clinical diagnosis" in claim for claim in report["non_claims"])
     assert report["corpus_provenance"]
     aggregate = report["expected_value_aggregate"]
     assert aggregate["row_count"] == 1
@@ -235,10 +252,32 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     )
     assert (
         report["voice_quality_aggregate"]["metrics"][
+            "voice_quality.hammarberg_index_db"
+        ]["mean"]
+        == 5.5
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"][
+            "voice_quality.spectral_slope_db_per_oct"
+        ]["evidence_tier"]
+        == "descriptive only"
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"][
             "voice_quality.jitter_local_percent"
         ]["mean"]
         == 0.42
     )
+    comparator = report["voice_quality_aggregate"]["comparator_agreement"][
+        "voice_quality_offline"
+    ]
+    assert comparator["row_count"] == 1
+    assert comparator["status_counts"] == {"ok": 1}
+    assert comparator["metrics"]["voice_quality.cpps_db"]["bias"] == 0.04
+    assert comparator["metrics"]["voice_quality.cpps_db"]["mae"] == 0.04
+    assert comparator["metrics"]["voice_quality.cpps_db"]["pass_count"] == 1
+    assert comparator["metrics"]["voice_quality.alpha_ratio_db"]["unchecked_count"] == 1
+    assert comparator["issue_counts"] == {}
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
     assert report["warning_expectation_summary"]["checked_rows"] == 1
     assert report["warning_expectation_summary"]["passing_rows"] == 1
@@ -392,6 +431,53 @@ def test_build_validation_report_without_comparison_file(tmp_path: Path) -> None
     assert report["baseline_drift"] == []
 
 
+def test_voice_quality_comparator_agreement_reports_malformed_values(
+    tmp_path: Path,
+) -> None:
+    rows = json.loads((_run_dir(tmp_path) / "results.json").read_text())
+    voice_row = rows[1]
+    malformed_row = deepcopy(voice_row)
+    malformed_row["entry_id"] = "synthetic-vq-malformed"
+    malformed_row["metadata"]["comparator_metadata"] = "not a mapping"
+    skipped_row = deepcopy(voice_row)
+    skipped_row["entry_id"] = "synthetic-vq-skipped"
+    skipped_row["metadata"]["comparator_metadata"] = {
+        "comparator": "voice_quality_offline",
+        "status": "error",
+        "values": {"voice_quality.cpps_db": 23.0},
+    }
+    nonfinite_row = deepcopy(voice_row)
+    nonfinite_row["entry_id"] = "synthetic-vq-nonfinite"
+    nonfinite_row["metadata"]["comparator_metadata"] = {
+        "comparator": "voice_quality_offline",
+        "status": "ok",
+        "values": {
+            "voice_quality.cpps_db": float("nan"),
+            "voice_quality.jitter_local_percent": float("inf"),
+            "voice_quality.shimmer_local_percent": True,
+            "voice_quality.alpha_ratio_db": "bad",
+            7: 1.0,
+        },
+    }
+
+    aggregate = validation_report._voice_quality_comparator_agreement(
+        [malformed_row, skipped_row, nonfinite_row]
+    )
+
+    assert aggregate["<malformed>"]["status_counts"] == {"malformed": 1}
+    assert aggregate["<malformed>"]["issue_counts"] == {"malformed_metadata": 1}
+    offline = aggregate["voice_quality_offline"]
+    assert offline["status_counts"] == {"error": 1, "ok": 1}
+    assert offline["metrics"] == {}
+    assert offline["issue_counts"] == {
+        "bool_value": 1,
+        "non_finite_value": 2,
+        "non_numeric_value": 1,
+        "non_ok_status": 1,
+        "non_string_metric_path": 1,
+    }
+
+
 def test_voice_quality_aggregate_empty_without_anchor_rows(tmp_path: Path) -> None:
     run_dir = _run_dir(tmp_path)
     rows = json.loads((run_dir / "results.json").read_text())
@@ -423,9 +509,13 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "## Expected-Value Aggregate Statistics" in rendered
     assert "## Pitch REF Frame Metrics" in rendered
     assert "## Voice-Quality Acoustic Metrics" in rendered
+    assert "## Voice-Quality Comparator Agreement" in rendered
     assert "## Warning Expectations" in rendered
     assert "voice_quality.cpps_db" in rendered
     assert "voice_quality.jitter_local_percent" in rendered
+    assert "voice_quality.hammarberg_index_db" in rendered
+    assert "voice_quality_offline" in rendered
+    assert "tier=descriptive only" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered
 

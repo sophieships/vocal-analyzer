@@ -48,16 +48,20 @@ over time; they are not a validated perceptual prediction model.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
   variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw
-  H1-H2, H1-A3, alpha ratio, confidence counts, warning counts, and missing
-  rates for those rows. These are seeded-noise smoke checks, not perceptual,
-  pathology, diagnostic, or clinical validation.
+  H1-H2, H1-A3, alpha ratio, Hammarberg index, spectral slope, local
+  jitter/shimmer, evidence tiers, confidence counts, warning counts, and
+  missing rates for those rows. These are seeded-noise smoke checks, not
+  perceptual, pathology, diagnostic, or clinical validation.
 - Local jitter and shimmer are carried as descriptive perturbation fields in
-  the voice-quality payload. They are not yet externally anchored.
+  the voice-quality payload. They are continuity-tested in benchmark baselines
+  and offline comparator plumbing, but they are not yet externally anchored.
 - A lightweight offline comparator harness can read frozen CSV exports for
   selected voice-quality metrics, including future VoiceSauce/openSMILE-style
   exports. The current committed fixture exercises CPPS, local jitter, and
   local shimmer agreement plumbing on project-generated synthetic rows only,
   using analyzer-captured seed values to test the parser and mapping path. It
+  reports analyzer-minus-comparator agreement with bias, MAE, RMSE, max
+  absolute error, pass/fail counts, unchecked counts, and missing rates. It
   does not add MATLAB/openSMILE runtime dependencies, does not make local
   jitter/shimmer externally anchored, and does not constitute natural-speech or
   perceptual validation.
@@ -124,5 +128,5 @@ RMSE, max absolute error, missing counts, and pass/fail counts. These
 aggregates describe the current benchmark rows only. Stressor sections use
 agreement, bias/drift, missing-rate, warning-behavior, confidence-downgrade,
 and stability signals rather than correlation alone; they are not population
-accuracy, perceptual, listener-outcome, device-fairness, or clinical
-validation.
+accuracy, perceptual, listener-outcome, device-fairness, pathology,
+diagnostic, clinical, or outcome validation.
