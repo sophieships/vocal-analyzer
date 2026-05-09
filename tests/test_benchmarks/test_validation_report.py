@@ -110,6 +110,16 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                 "analysis_modes": ["whole_recording"],
                 "metadata": {
                     "tags": ["gold_standard", "voice_quality_anchor", "synthetic"],
+                    "comparator_metadata": {
+                        "comparator": "voice_quality_offline",
+                        "status": "ok",
+                        "values": {
+                            "voice_quality.cpps_db": 23.31,
+                            "voice_quality.jitter_local_percent": 0.4,
+                            "voice_quality.shimmer_local_percent": 3.0,
+                            "voice_quality.alpha_ratio_db": -7.0,
+                        },
+                    },
                     "reference_source": {
                         "validation_boundary": (
                             "Project-generated acoustic voice-quality seeded-noise "
@@ -133,6 +143,8 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                         "raw_h1_h2_db": 1.32,
                         "h1_a3_db": -8.0,
                         "alpha_ratio_db": -7.07,
+                        "hammarberg_index_db": 5.5,
+                        "spectral_slope_db_per_oct": -6.25,
                         "jitter_local_percent": 0.42,
                         "shimmer_local_percent": 3.25,
                     },
@@ -235,10 +247,31 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     )
     assert (
         report["voice_quality_aggregate"]["metrics"][
+            "voice_quality.hammarberg_index_db"
+        ]["mean"]
+        == 5.5
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"][
+            "voice_quality.spectral_slope_db_per_oct"
+        ]["evidence_tier"]
+        == "descriptive only"
+    )
+    assert (
+        report["voice_quality_aggregate"]["metrics"][
             "voice_quality.jitter_local_percent"
         ]["mean"]
         == 0.42
     )
+    comparator = report["voice_quality_aggregate"]["comparator_agreement"][
+        "voice_quality_offline"
+    ]
+    assert comparator["row_count"] == 1
+    assert comparator["status_counts"] == {"ok": 1}
+    assert comparator["metrics"]["voice_quality.cpps_db"]["bias"] == 0.04
+    assert comparator["metrics"]["voice_quality.cpps_db"]["mae"] == 0.04
+    assert comparator["metrics"]["voice_quality.cpps_db"]["pass_count"] == 1
+    assert comparator["metrics"]["voice_quality.alpha_ratio_db"]["unchecked_count"] == 1
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
     assert report["warning_expectation_summary"]["checked_rows"] == 1
     assert report["warning_expectation_summary"]["passing_rows"] == 1
@@ -423,9 +456,13 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "## Expected-Value Aggregate Statistics" in rendered
     assert "## Pitch REF Frame Metrics" in rendered
     assert "## Voice-Quality Acoustic Metrics" in rendered
+    assert "## Voice-Quality Comparator Agreement" in rendered
     assert "## Warning Expectations" in rendered
     assert "voice_quality.cpps_db" in rendered
     assert "voice_quality.jitter_local_percent" in rendered
+    assert "voice_quality.hammarberg_index_db" in rendered
+    assert "voice_quality_offline" in rendered
+    assert "tier=descriptive only" in rendered
     assert "externally anchored" in rendered
     assert "not perceptual" in rendered
 
