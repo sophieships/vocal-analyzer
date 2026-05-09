@@ -756,6 +756,12 @@ class VoiceQualityResult:
         for name, value in optional_metrics.items():
             if value is not None and not isfinite(value):
                 raise ValueError(f"{name} must be finite when provided")
+        for name, value in {
+            "jitter_local_percent": self.jitter_local_percent,
+            "shimmer_local_percent": self.shimmer_local_percent,
+        }.items():
+            if value is not None and value < 0.0:
+                raise ValueError(f"{name} must be non-negative when provided")
         if self.preferred_metric not in (None, *VALID_PREFERRED_METRICS):
             raise ValueError(
                 "preferred_metric must be one of None, "

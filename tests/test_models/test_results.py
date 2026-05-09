@@ -1313,6 +1313,15 @@ def test_voice_quality_perturbation_does_not_affect_preferred_metric_ladder() ->
     assert result.shimmer_local_percent == 3.25
 
 
+@pytest.mark.parametrize(
+    "field_name",
+    ["jitter_local_percent", "shimmer_local_percent"],
+)
+def test_voice_quality_result_rejects_negative_perturbation(field_name: str) -> None:
+    with pytest.raises(ValueError, match="must be non-negative"):
+        VoiceQualityResult(**{field_name: -0.1})
+
+
 # ── LTAS-derived measure model tests ─────────────────────────────────
 
 

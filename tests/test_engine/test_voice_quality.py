@@ -900,14 +900,21 @@ def test_extract_perturbation_measures_returns_none_when_point_process_fails() -
     )
 
 
-def test_perturbation_measures_reject_non_finite_field() -> None:
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"jitter_local_percent": float("nan"), "shimmer_local_percent": None},
+        {"jitter_local_percent": -0.5, "shimmer_local_percent": None},
+        {"jitter_local_percent": None, "shimmer_local_percent": -0.5},
+    ],
+)
+def test_perturbation_measures_reject_invalid_field(
+    kwargs: dict[str, float | None],
+) -> None:
     from vocal_analyzer.engine.voice_quality import PerturbationMeasures
 
     with pytest.raises(ValueError, match="must be finite and non-negative"):
-        PerturbationMeasures(
-            jitter_local_percent=float("nan"),
-            shimmer_local_percent=None,
-        )
+        PerturbationMeasures(**kwargs)
 
 
 # ── extract_ltas_measures ─────────────────────────────────────────────

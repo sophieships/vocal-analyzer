@@ -8,6 +8,9 @@ CPPS (smoothed cepstral peak prominence) measures vocal periodicity/clarity
 via the cepstral domain (Hillenbrand & Houde 1996; Heman-Ackah et al. 2003).
 It is more robust to recording conditions than H1-H2-based measures (Bridge2AI
 Voice Consortium, Awan et al. 2024).
+
+LTAS and perturbation helpers in this module are descriptive timbre complements;
+they do not participate in the H1-H2 / CPPS preferred-metric ladder.
 """
 
 from __future__ import annotations
@@ -402,7 +405,7 @@ def extract_cpps(
             "Exponential decay",
             "Robust",
         )
-    except (parselmouth.PraatError, TypeError):
+    except (parselmouth.PraatError, TypeError, ValueError, OverflowError):
         logger.warning(
             "CPPS extraction failed.",
             exc_info=True,
