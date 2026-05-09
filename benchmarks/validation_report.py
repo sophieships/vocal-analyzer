@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from math import sqrt
 from pathlib import Path
 from statistics import median, stdev
@@ -416,6 +417,16 @@ def _metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
     return reasons
 
 
+def _metric_evidence_payloads(row: BenchmarkResultRow) -> Iterable[Mapping[str, object]]:
+    result = row.get("result")
+    if not isinstance(result, Mapping):
+        return ()
+    evidence = result.get("metric_evidence")
+    if not isinstance(evidence, Mapping):
+        return ()
+    return tuple(payload for payload in evidence.values() if isinstance(payload, Mapping))
+
+
 def _warning_expectation_summary(
     rows: Sequence[BenchmarkResultRow],
 ) -> dict[str, object]:
@@ -457,6 +468,214 @@ def _warning_expectation_summary(
         "unexpected_reason_count": unexpected_total,
         "expected_reason_counts": dict(sorted(reason_counts.items())),
         "rows": checked_rows,
+    }
+
+
+def _stressor_rows(rows: Sequence[BenchmarkResultRow]) -> list[BenchmarkResultRow]:
+    return [
+        row
+        for row in rows
+        if isinstance(row.get("metadata"), Mapping)
+        and isinstance(row["metadata"].get("stressor_family"), str)
+        and isinstance(row["metadata"].get("stressor_severity"), str)
+    ]
+
+
+def _warning_contract_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[str, object]:
+    expected_count = 0
+    emitted_count = 0
+    true_positive_count = 0
+    missing_count = 0
+    unexpected_count = 0
+    expected_reason_counts: Counter[str] = Counter()
+    emitted_reason_counts: Counter[str] = Counter()
+    checked_rows = 0
+    passing_rows = 0
+    for row in rows:
+        metadata = row.get("metadata", {})
+        expected_raw = metadata.get("expected_warnings") if isinstance(metadata, Mapping) else None
+        if not isinstance(expected_raw, (list, tuple, set, frozenset)) or not expected_raw:
+            continue
+        checked_rows += 1
+        expected = {reason for reason in expected_raw if isinstance(reason, str)}
+        emitted = _metric_evidence_reasons(row)
+        true_positive = expected & emitted
+        missing = expected - emitted
+        unexpected = emitted - expected
+        expected_count += len(expected)
+        emitted_count += len(emitted)
+        true_positive_count += len(true_positive)
+        missing_count += len(missing)
+        unexpected_count += len(unexpected)
+        expected_reason_counts.update(expected)
+        emitted_reason_counts.update(emitted)
+        if not missing and not unexpected:
+            passing_rows += 1
+
+    payload: dict[str, object] = {
+        "checked_rows": checked_rows,
+        "passing_rows": passing_rows,
+        "expected_reason_count": expected_count,
+        "emitted_reason_count": emitted_count,
+        "true_positive_reason_count": true_positive_count,
+        "missing_reason_count": missing_count,
+        "unexpected_reason_count": unexpected_count,
+        "expected_reason_counts": dict(sorted(expected_reason_counts.items())),
+        "emitted_reason_counts": dict(sorted(emitted_reason_counts.items())),
+    }
+    if expected_count:
+        payload["recall"] = round(true_positive_count / expected_count, 6)
+    if emitted_count:
+        payload["precision"] = round(true_positive_count / emitted_count, 6)
+    return payload
+
+
+def _metric_missing_rates_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[str, object]:
+    metric_paths = tuple(sorted(METRIC_TOLERANCES))
+    metric_payloads: dict[str, dict[str, int | float]] = {}
+    total_checks = 0
+    total_missing = 0
+    for metric_path in metric_paths:
+        missing_count = sum(1 for row in rows if _numeric_metric(row, metric_path) is None)
+        checked_count = len(rows)
+        total_checks += checked_count
+        total_missing += missing_count
+        metric_payloads[metric_path] = {
+            "checked_count": checked_count,
+            "missing_count": missing_count,
+            "missing_rate": round(missing_count / checked_count, 6)
+            if checked_count
+            else 0.0,
+        }
+    return {
+        "overall": {
+            "checked_count": total_checks,
+            "missing_count": total_missing,
+            "missing_rate": round(total_missing / total_checks, 6)
+            if total_checks
+            else 0.0,
+        },
+        "metrics": metric_payloads,
+    }
+
+
+def _confidence_downgrade_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[str, object]:
+    confidence_counts: Counter[str] = Counter()
+    reason_counts: Counter[str] = Counter()
+    evidence_count = 0
+    downgraded_count = 0
+    for row in rows:
+        for evidence in _metric_evidence_payloads(row):
+            confidence = evidence.get("confidence")
+            if isinstance(confidence, str) and confidence:
+                evidence_count += 1
+                confidence_counts[confidence] += 1
+                if confidence != "high":
+                    downgraded_count += 1
+            reasons = evidence.get("reasons")
+            if isinstance(reasons, list):
+                reason_counts.update(reason for reason in reasons if isinstance(reason, str))
+    return {
+        "evidence_count": evidence_count,
+        "downgraded_count": downgraded_count,
+        "downgrade_rate": round(downgraded_count / evidence_count, 6)
+        if evidence_count
+        else 0.0,
+        "confidence_counts": dict(sorted(confidence_counts.items())),
+        "reason_counts": dict(sorted(reason_counts.items())),
+    }
+
+
+def _drift_vs_clean_for_rows(
+    rows: Sequence[BenchmarkResultRow],
+    clean_by_entry_id: Mapping[str, BenchmarkResultRow],
+) -> dict[str, object]:
+    metric_differences: dict[str, list[float]] = defaultdict(list)
+    matched_rows = 0
+    for row in rows:
+        metadata = row.get("metadata", {})
+        base_entry_id = metadata.get("base_entry_id") if isinstance(metadata, Mapping) else None
+        if not isinstance(base_entry_id, str):
+            continue
+        clean = clean_by_entry_id.get(base_entry_id)
+        if clean is None:
+            continue
+        matched_rows += 1
+        for metric_path in sorted(METRIC_TOLERANCES):
+            control_value = _numeric_metric(row, metric_path)
+            clean_value = _numeric_metric(clean, metric_path)
+            if control_value is None or clean_value is None:
+                continue
+            metric_differences[metric_path].append(control_value - clean_value)
+
+    metrics: dict[str, dict[str, float | int]] = {}
+    for metric_path, differences in sorted(metric_differences.items()):
+        absolute = [abs(value) for value in differences]
+        metrics[metric_path] = {
+            "n": len(differences),
+            "bias": round(sum(differences) / len(differences), 6),
+            "mae": round(sum(absolute) / len(absolute), 6),
+            "max_abs": round(max(absolute), 6),
+        }
+    return {
+        "clean_matched_rows": matched_rows,
+        "metrics": metrics,
+        "note": "Control-minus-clean drift for matched synthetic stressor rows only.",
+    }
+
+
+def _stressor_group_payload(
+    rows: Sequence[BenchmarkResultRow],
+    clean_by_entry_id: Mapping[str, BenchmarkResultRow],
+) -> dict[str, object]:
+    severities = Counter(
+        str(row["metadata"].get("stressor_severity"))
+        for row in rows
+        if isinstance(row.get("metadata"), Mapping)
+    )
+    return {
+        "row_count": len(rows),
+        "severity_counts": dict(sorted(severities.items())),
+        "warning_contract": _warning_contract_for_rows(rows),
+        "metric_missing_rates": _metric_missing_rates_for_rows(rows),
+        "confidence_downgrade": _confidence_downgrade_for_rows(rows),
+        "drift_vs_clean": _drift_vs_clean_for_rows(rows, clean_by_entry_id),
+    }
+
+
+def _stressor_aggregate(rows: Sequence[BenchmarkResultRow]) -> dict[str, object]:
+    stressor_rows = _stressor_rows(rows)
+    if not stressor_rows:
+        return {}
+    clean_by_entry_id = {
+        row["entry_id"]: row
+        for row in rows
+        if isinstance(row.get("metadata"), Mapping)
+        and not isinstance(row["metadata"].get("stressor_family"), str)
+    }
+    by_family: dict[str, list[BenchmarkResultRow]] = defaultdict(list)
+    by_family_severity: dict[str, list[BenchmarkResultRow]] = defaultdict(list)
+    for row in stressor_rows:
+        metadata = row["metadata"]
+        family = str(metadata.get("stressor_family"))
+        severity = str(metadata.get("stressor_severity"))
+        by_family[family].append(row)
+        by_family_severity[f"{family}/{severity}"].append(row)
+    return {
+        "row_count": len(stressor_rows),
+        "families": {
+            family: _stressor_group_payload(group_rows, clean_by_entry_id)
+            for family, group_rows in sorted(by_family.items())
+        },
+        "family_severities": {
+            key: _stressor_group_payload(group_rows, clean_by_entry_id)
+            for key, group_rows in sorted(by_family_severity.items())
+        },
+        "note": (
+            "Synthetic stressor aggregates describe constructed recording transforms "
+            "against included clean source rows; they are not universal device, room, "
+            "codec, or population robustness evidence."
+        ),
     }
 
 
@@ -518,6 +737,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "pitch_reference_aggregate": _pitch_reference_aggregate(rows),
         "voice_quality_aggregate": _voice_quality_aggregate(rows),
         "warning_expectation_summary": _warning_expectation_summary(rows),
+        "stressor_aggregate": _stressor_aggregate(rows),
         "evidence_tiers": _evidence_tiers(rows),
     }
 
@@ -700,6 +920,37 @@ def render_markdown(report: Mapping[str, object]) -> str:
         if reason_counts:
             rendered = ", ".join(f"{key}={value}" for key, value in reason_counts.items())
             lines.append(f"- Expected reasons: {rendered}")
+    stressors = cast(Mapping[str, object], report.get("stressor_aggregate", {}))
+    if stressors:
+        lines.extend(["", "## Synthetic Stressor Aggregates", ""])
+        lines.append(f"- Rows: {stressors.get('row_count')}")
+        note = stressors.get("note")
+        if isinstance(note, str) and note:
+            lines.append(f"- Note: {note}")
+        families = cast(Mapping[str, Mapping[str, object]], stressors.get("families", {}))
+        for family, payload in families.items():
+            warning_contract = cast(
+                Mapping[str, object],
+                payload.get("warning_contract", {}),
+            )
+            missing = cast(
+                Mapping[str, object],
+                payload.get("metric_missing_rates", {}),
+            ).get("overall", {})
+            confidence = cast(
+                Mapping[str, object],
+                payload.get("confidence_downgrade", {}),
+            )
+            drift = cast(Mapping[str, object], payload.get("drift_vs_clean", {}))
+            lines.append(
+                "- "
+                f"`{family}`: rows={payload.get('row_count')}, "
+                f"warning_recall={warning_contract.get('recall', 'n/a')}, "
+                f"warning_precision={warning_contract.get('precision', 'n/a')}, "
+                f"missing_rate={cast(Mapping[str, object], missing).get('missing_rate')}, "
+                f"downgrade_rate={confidence.get('downgrade_rate')}, "
+                f"clean_matched_rows={drift.get('clean_matched_rows')}"
+            )
     lines.append("")
     return "\n".join(lines)
 
