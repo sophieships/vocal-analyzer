@@ -1,23 +1,28 @@
-"""Independent external comparators for gold-standard validation lanes.
+"""Independent or offline comparators for gold-standard validation lanes.
 
-Each comparator wraps a third-party extractor and returns a ``ComparatorResult``.
-Comparators are intentionally optional: the ``validation-comparators`` extra is
-not installed in the default environment, so the skip path returns a structured
-result rather than raising. Gold-standard rows can record the comparator result
-alongside our own measurements and let ``compare_to_baseline`` emit
-``comparator_delta`` findings when the two diverge.
+Comparator helpers return a ``ComparatorResult`` without making heavyweight
+tools part of the default runtime. Some wrappers call optional third-party
+extractors, while the voice-quality path reads a documented offline-export CSV
+fixture. Gold-standard rows can record the comparator result alongside our own
+measurements and let ``compare_to_baseline`` emit ``comparator_delta`` findings
+when the two diverge.
 """
 
 from __future__ import annotations
 
+import csv
 import logging
+from collections.abc import Mapping
 from math import isfinite
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Final, Literal, TypedDict
 
 logger = logging.getLogger(__name__)
 
-ComparatorName = Literal["pyin"]
+ComparatorName = Literal["pyin", "voice_quality_offline"]
+DEFAULT_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = (
+    Path(__file__).with_name("frozen_voice_quality_offline_fixture_v1.csv")
+)
 
 
 class OkResult(TypedDict):
@@ -135,3 +140,70 @@ def pyin_pitch(audio_path: Path) -> ComparatorResult:
         "pyin",
         {"median_hz": median, "percentage_voiced": percentage_voiced},
     )
+
+
+def voice_quality_offline_reference(
+    entry_id: str,
+    reference_csv: Path | None = None,
+) -> ComparatorResult:
+    """Load frozen/offline voice-quality fixture metrics for one benchmark row.
+
+    The same CSV schema can hold VoiceSauce/openSMILE exports later, but the
+    current committed fixture is analyzer-captured and exists to exercise the
+    parser, manifest wiring, and comparator-delta path.
+    """
+    csv_path = reference_csv or DEFAULT_VOICE_QUALITY_REFERENCE_CSV
+    if not csv_path.exists():
+        return _skipped("voice_quality_offline", "reference_file_missing")
+
+    values: dict[str, float] = {}
+    errors: list[str] = []
+    try:
+        with csv_path.open(newline="", encoding="utf-8") as handle:
+            reader = csv.DictReader(handle)
+            required_columns = {"entry_id", "comparator", "metric_path", "value"}
+            if reader.fieldnames is None or not required_columns <= set(reader.fieldnames):
+                missing = sorted(required_columns - set(reader.fieldnames or ()))
+                return _error(
+                    "voice_quality_offline",
+                    f"missing_columns: {','.join(missing)}",
+                )
+            for row in reader:
+                if _csv_cell(row, "entry_id") != entry_id:
+                    continue
+                comparator_name = _csv_cell(row, "comparator")
+                if comparator_name != "voice_quality_offline":
+                    errors.append(
+                        f"unsupported_comparator: {comparator_name or '<blank>'}",
+                    )
+                    continue
+                metric_path = _csv_cell(row, "metric_path")
+                if not metric_path:
+                    errors.append("missing_metric_path")
+                    continue
+                raw_value = _csv_cell(row, "value")
+                if not raw_value:
+                    errors.append(f"missing_value: {metric_path}")
+                    continue
+                try:
+                    value = float(raw_value)
+                except (TypeError, ValueError):
+                    errors.append(f"non_numeric_value: {metric_path}")
+                    continue
+                if not isfinite(value):
+                    errors.append(f"non_finite_value: {metric_path}")
+                    continue
+                values[metric_path] = value
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
+        logger.exception("Failed to read voice-quality reference CSV %s", csv_path)
+        return _error("voice_quality_offline", f"read_failed: {type(exc).__name__}: {exc}")
+
+    if errors:
+        return _error("voice_quality_offline", "; ".join(errors))
+    if not values:
+        return _error("voice_quality_offline", f"entry_missing: {entry_id}")
+    return _ok("voice_quality_offline", values)
+
+
+def _csv_cell(row: Mapping[str, str | None], column: str) -> str:
+    return (row.get(column) or "").strip()
