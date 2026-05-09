@@ -20,6 +20,7 @@ HISTORY_FILE = HISTORY_DIR / "history.jsonl"
 BASELINES_DIR = BENCHMARKS_DIR / "baselines"
 PUBLIC_BASELINES_DIR = BASELINES_DIR / "public"
 PRIVATE_LOCAL_DIR = BENCHMARKS_DIR / "private_local"
+BENCHMARK_CACHE_VERSION = "v2"
 
 
 def ensure_layout() -> None:
@@ -70,7 +71,11 @@ def corpus_cache_key(suite: str, subset: str) -> str:
     """Return a stable cache key for raw corpus material touched by a subset."""
     payload = _archive_cache_payload(suite, subset)
     digest = hashlib.sha256(
-        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        json.dumps(
+            {"cache_version": BENCHMARK_CACHE_VERSION, "archives": payload},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
     ).hexdigest()
     return f"corpus-{suite}-{subset}-{digest[:16]}"
 
