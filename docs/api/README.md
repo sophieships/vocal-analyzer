@@ -67,6 +67,12 @@ continuity-tested acoustic smoke checks, not external anchors. It is not a
 perceptual, listener, gender-classification, clinical, speaker-identity, or
 outcome-validation claim.
 
+Benchmark validation reports may include synthetic recording-stressor
+aggregates for warning behavior, missing rates, confidence downgrades, and
+control-minus-clean drift. Those fields describe constructed benchmark
+transforms only; clients should not present them as universal device,
+microphone, room, codec, accent, or population robustness.
+
 `GET /api/v1/evidence-status` returns the static tier catalog and the shared
 validation-boundary text for API clients that want to render the labels before
 an analysis has completed.

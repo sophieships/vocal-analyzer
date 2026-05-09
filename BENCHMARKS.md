@@ -84,6 +84,7 @@ uv run python -m benchmarks.run --suite public-seed
 uv run python -m benchmarks.run --suite sustained-vowel
 uv run python -m benchmarks.run --suite gold-standard
 uv run python -m benchmarks.run --suite public-seed --subset smoke
+uv run python -m benchmarks.run --suite public-seed --subset robustness
 ```
 
 Render a reviewable validation report for a run directory:
@@ -156,6 +157,21 @@ uv run python -m benchmarks.compare against-baseline \
   --subset smoke \
   --exit-nonzero-on-fail
 ```
+
+Run the local robustness subset:
+
+```bash
+make bench-robustness
+```
+
+This uses `public-seed:robustness`: clean source rows plus deterministic
+recording stressors for noise, clipping, sample-rate, codec/transcode,
+duration/short-clip, room-response, channel-layout, and high-F0/source-filter
+risk. The validation report groups synthetic stressor rows by family and
+severity and reports warning recall/precision, metric missing rates,
+confidence downgrades, and control-minus-clean bias/drift. These artifacts
+describe constructed transforms in the checked rows; they are not universal
+device, room, codec, microphone, accent, or population robustness evidence.
 
 ```bash
 uv run python -m benchmarks.compare against-baseline \
@@ -408,7 +424,11 @@ gender-classification, or clinical validation claims.
   a regression signal.
 - Recording-stressor controls now carry expected warning reason contracts,
   including low-SNR, clipping, low-sample-rate, and high-F0 formant-risk
-  invariants. Baselines were re-blessed alongside this change.
+  invariants. The robustness subset additionally summarizes warning behavior,
+  missing rates, confidence downgrades, and control-minus-clean drift by
+  stressor family/severity. Baselines were re-blessed alongside the original
+  warning-contract change; the newest stressor rows still surface
+  missing-baseline warnings until a dedicated robustness baseline is blessed.
 - Relation checks that reason about emotional expressiveness use semitone
   variability when available, with legacy Hz-SD fallback for older rows.
 - Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the

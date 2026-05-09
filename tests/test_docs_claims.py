@@ -44,3 +44,16 @@ def test_externally_anchored_copy_stays_acoustic_only() -> None:
     assert "not a clinical" in copy or "not clinical" in copy
     assert "speaker-identity" in copy
     assert "outcome-validation" in copy
+
+
+def test_synthetic_stressor_copy_stays_narrow() -> None:
+    copy = _combined_claim_copy()
+
+    assert "warning behavior" in copy
+    assert "missing rates" in copy
+    assert "confidence downgrades" in copy
+    assert "control-minus-clean" in copy
+    assert "duration/short-clip" in copy
+    assert "not universal device" in copy
+    assert "microphone" in copy
+    assert "population robustness" in copy

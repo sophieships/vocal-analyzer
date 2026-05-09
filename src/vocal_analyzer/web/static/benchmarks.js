@@ -215,6 +215,7 @@ var BenchmarkDashboard = (function () {
           metaEl.innerHTML =
             '<div class="bench-run-meta">' +
             '<span class="bench-meta-item"><strong>Suite:</strong> ' + esc(data.metadata.suite || '') + '</span>' +
+            '<span class="bench-meta-item"><strong>Subset:</strong> ' + esc(data.metadata.subset || 'all') + '</span>' +
             '<span class="bench-meta-item"><strong>Machine:</strong> ' + esc(env.machine || '') + '</span>' +
             '<span class="bench-meta-item"><strong>Files analyzed:</strong> ' + (data.result_count || 0) + '</span>' +
             (data.failure_count ? '<span class="bench-meta-item" style="color:var(--error)"><strong>Failures:</strong> ' + data.failure_count + '</span>' : '') +
