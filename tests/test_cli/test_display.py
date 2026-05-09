@@ -334,6 +334,21 @@ def test_render_markdown_notes_correction_failed_voice_quality():
     assert "raw H1-H2 fallback" in md
 
 
+def test_render_markdown_shows_perturbation_measures():
+    md = _render(
+        spectral_tilt=4.8,
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            jitter_local_percent=0.42,
+            shimmer_local_percent=3.25,
+        ),
+    )
+
+    assert "**Local jitter:** 0.420%" in md
+    assert "**Local shimmer:** 3.250%" in md
+
+
 def test_render_markdown_low_sr_voice_quality_labeled_skipped():
     result = _make_result(spectral_tilt=None, include_voice_quality=False)
     result.audio_info.sample_rate = 12_000
@@ -472,6 +487,24 @@ def test_render_analysis_shows_ltas_line_when_measures_populated():
     assert "alpha -12.4 dB" in output
     assert "Hammarberg 18.7 dB" in output
     assert "slope -7.3 dB/oct" in output
+
+
+def test_render_analysis_shows_perturbation_line_when_measures_populated():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            preferred_metric="raw_h1_h2",
+            jitter_local_percent=0.42,
+            shimmer_local_percent=3.25,
+        )
+    )
+    summary = generate_summary(result)
+    with console.capture() as capture:
+        render_analysis(result, summary)
+    output = capture.get()
+    assert "Perturbation:" in output
+    assert "jitter 0.420%" in output
+    assert "shimmer 3.250%" in output
 
 
 def test_render_analysis_shows_sibilant_line_when_present():

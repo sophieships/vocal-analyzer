@@ -49,10 +49,10 @@ over time; they are not a validated perceptual prediction model.
   and HNR move in the expected direction from clean to breathy/rough acoustic
   variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw
   H1-H2, H1-A3, alpha ratio, confidence counts, warning counts, and missing
-  rates for those rows. Local jitter and shimmer are carried as descriptive
-  perturbation fields in the same voice-quality payload, but they are not yet
-  externally anchored. These are seeded-noise smoke checks, not perceptual,
+  rates for those rows. These are seeded-noise smoke checks, not perceptual,
   pathology, diagnostic, or clinical validation.
+- Local jitter and shimmer are carried as descriptive perturbation fields in
+  the voice-quality payload. They are not yet externally anchored.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 

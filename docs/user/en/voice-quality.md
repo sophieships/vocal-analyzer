@@ -120,7 +120,7 @@ measures when a periodic point process can be estimated:
 Both are descriptive acoustic cues. They are sensitive to pitch
 tracking, background noise, clipping, short recordings, and sample-rate
 limits, so the dashboard treats them as supporting timbre context
-rather than preferred voice-quality values.
+rather than entries on the H1-H2 / CPPS preferred-metric ladder.
 
 ## Reference bands
 

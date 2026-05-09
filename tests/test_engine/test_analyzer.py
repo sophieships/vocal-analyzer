@@ -1154,6 +1154,31 @@ def test_analyze_sound_marks_perturbation_unavailable_when_helper_returns_none(
     )
 
 
+def test_analyze_sound_omits_perturbation_reason_when_partial_value_exists(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.engine.voice_quality import PerturbationMeasures
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_perturbation_measures",
+        lambda *_args, **_kwargs: PerturbationMeasures(
+            jitter_local_percent=0.42,
+            shimmer_local_percent=None,
+        ),
+    )
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+
+    assert result.voice_quality is not None
+    assert result.voice_quality.jitter_local_percent == 0.42
+    assert result.voice_quality.shimmer_local_percent is None
+    assert (
+        "perturbation_unavailable"
+        not in result.metric_evidence["voice_quality"].reasons
+    )
+
+
 def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
     evidence = _evidence()
     assert "f0_tilt_coherence" in evidence

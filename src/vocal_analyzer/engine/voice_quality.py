@@ -733,6 +733,7 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     )
 
 
+# Praat jitter/shimmer defaults for period and amplitude acceptance.
 _PERTURBATION_MIN_PERIOD_S: Final[float] = 0.0001
 _PERTURBATION_MAX_PERIOD_S: Final[float] = 0.02
 _JITTER_MAX_PERIOD_FACTOR: Final[float] = 1.3
@@ -750,7 +751,10 @@ def extract_perturbation_measures(
 
     These Praat perturbation measures require a usable periodic point process.
     They are reported as descriptive cycle-to-cycle acoustic cues and do not
-    participate in the source-tilt preferred metric ladder.
+    participate in the H1-H2 / CPPS preferred-metric ladder. When only one
+    Praat measure is readable, the readable value is returned and the other
+    field stays ``None``; the analyzer marks perturbation unavailable only
+    when both fields are missing.
     """
     if (
         not isfinite(pitch_floor_hz)
@@ -818,8 +822,8 @@ def _praat_fraction_to_percent(
 ) -> float | None:
     try:
         value = float(call())
-    except (parselmouth.PraatError, TypeError, ValueError):
-        logger.warning(
+    except (parselmouth.PraatError, TypeError, ValueError, OverflowError):
+        logger.debug(
             "Perturbation %s unavailable: Praat call failed.",
             label,
             exc_info=True,
