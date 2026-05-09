@@ -393,10 +393,10 @@ they are not downloaded by the v0.5 gold-standard suite. Stable Vowel Corpus
 and Hillenbrand audio remain blocked from default public/gold lanes by license
 or permission constraints. VoiceSauce remains a methodology/cross-tool
 reference, not a MATLAB runtime dependency. The offline comparator workflow in
-`benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` can freeze selected
-VoiceSauce/openSMILE-style exports into CSV rows for agreement checks without
-adding those tools to the default runtime. The currently committed synthetic
-CSV seeds are analyzer-captured parser fixtures, not external-tool evidence.
+`benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` defines the CSV shape
+for future VoiceSauce/openSMILE-style exports without adding those tools to the
+default runtime. The currently committed synthetic CSV seeds are
+analyzer-captured parser fixtures, not external-tool evidence.
 
 ## Validation Reports
 

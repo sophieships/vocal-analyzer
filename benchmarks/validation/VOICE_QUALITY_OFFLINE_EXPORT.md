@@ -1,8 +1,10 @@
 # Voice-Quality Offline Export Workflow
 
-This workflow lets the gold-standard benchmark lane compare selected
-voice-quality/timbre metrics against frozen VoiceSauce/openSMILE-style exports
-without adding MATLAB, openSMILE, or other heavy tools as runtime dependencies.
+This workflow lets the gold-standard benchmark lane read selected
+voice-quality/timbre metrics from frozen offline CSV exports without adding
+MATLAB, openSMILE, or other heavy tools as runtime dependencies. The schema is
+compatible with future VoiceSauce/openSMILE-derived exports, but the current
+checked-in fixture is an analyzer-captured parser fixture.
 
 ## Boundary
 
@@ -15,7 +17,7 @@ without adding MATLAB, openSMILE, or other heavy tools as runtime dependencies.
 ## CSV schema
 
 The checked-in fixture lives at
-`benchmarks/validation/frozen_voice_quality_cross_tool_v1.csv`.
+`benchmarks/validation/frozen_voice_quality_offline_fixture_v1.csv`.
 
 Required columns:
 
@@ -78,7 +80,7 @@ Recommended audit columns:
 
 ## Current fixture
 
-`frozen_voice_quality_cross_tool_v1.csv` covers the three project-generated
+`frozen_voice_quality_offline_fixture_v1.csv` covers the three project-generated
 synthetic voice-quality rows (`clean`, `breathy`, `rough`) for CPPS, local
 jitter, and local shimmer. The seed values were captured from the analyzer to
 exercise the CSV schema, parser, manifest wiring, and comparator-delta path;

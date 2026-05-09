@@ -1,11 +1,11 @@
-"""Independent external comparators for gold-standard validation lanes.
+"""Independent or offline comparators for gold-standard validation lanes.
 
-Each comparator wraps a third-party extractor and returns a ``ComparatorResult``.
-Comparators are intentionally optional: the ``validation-comparators`` extra is
-not installed in the default environment, so the skip path returns a structured
-result rather than raising. Gold-standard rows can record the comparator result
-alongside our own measurements and let ``compare_to_baseline`` emit
-``comparator_delta`` findings when the two diverge.
+Comparator helpers return a ``ComparatorResult`` without making heavyweight
+tools part of the default runtime. Some wrappers call optional third-party
+extractors, while the voice-quality path reads a documented offline-export CSV
+fixture. Gold-standard rows can record the comparator result alongside our own
+measurements and let ``compare_to_baseline`` emit ``comparator_delta`` findings
+when the two diverge.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 ComparatorName = Literal["pyin", "voice_quality_offline"]
 DEFAULT_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = (
-    Path(__file__).with_name("frozen_voice_quality_cross_tool_v1.csv")
+    Path(__file__).with_name("frozen_voice_quality_offline_fixture_v1.csv")
 )
 
 
@@ -146,11 +146,11 @@ def voice_quality_offline_reference(
     entry_id: str,
     reference_csv: Path | None = None,
 ) -> ComparatorResult:
-    """Load frozen/offline voice-quality reference metrics for one benchmark row.
+    """Load frozen/offline voice-quality fixture metrics for one benchmark row.
 
-    This is a lightweight agreement harness for VoiceSauce/openSMILE-style
-    exports: the repository stores metric-path/value rows in a CSV schema,
-    while the external tools remain offline and optional.
+    The same CSV schema can hold VoiceSauce/openSMILE exports later, but the
+    current committed fixture is analyzer-captured and exists to exercise the
+    parser, manifest wiring, and comparator-delta path.
     """
     csv_path = reference_csv or DEFAULT_VOICE_QUALITY_REFERENCE_CSV
     if not csv_path.exists():
