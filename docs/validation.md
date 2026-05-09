@@ -53,7 +53,8 @@ over time; they are not a validated perceptual prediction model.
   missing rates for those rows. These are seeded-noise smoke checks, not
   perceptual, pathology, diagnostic, or clinical validation.
 - Local jitter and shimmer are carried as descriptive perturbation fields in
-  the voice-quality payload. They are not yet externally anchored.
+  the voice-quality payload. They are continuity-tested in benchmark baselines
+  and offline comparator plumbing, but they are not yet externally anchored.
 - A lightweight offline comparator harness can read frozen CSV exports for
   selected voice-quality metrics, including future VoiceSauce/openSMILE-style
   exports. The current committed fixture exercises CPPS, local jitter, and

@@ -6,7 +6,7 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 from statistics import median, stdev
 from typing import Any, cast
@@ -423,31 +423,55 @@ def _voice_quality_comparator_agreement(
         if not isinstance(comparator_metadata, Mapping):
             comparator_payload = by_comparator.setdefault(
                 "<malformed>",
-                {"row_count": 0, "status_counts": Counter(), "metrics": {}},
+                {
+                    "row_count": 0,
+                    "status_counts": Counter(),
+                    "issue_counts": Counter(),
+                    "metrics": {},
+                },
             )
             comparator_payload["row_count"] = int(comparator_payload["row_count"]) + 1
             cast(Counter[str], comparator_payload["status_counts"])["malformed"] += 1
+            cast(Counter[str], comparator_payload["issue_counts"])["malformed_metadata"] += 1
             continue
         comparator_name = comparator_metadata.get("comparator")
         comparator = comparator_name if isinstance(comparator_name, str) else "<unknown>"
         comparator_payload = by_comparator.setdefault(
             comparator,
-            {"row_count": 0, "status_counts": Counter(), "metrics": {}},
+            {
+                "row_count": 0,
+                "status_counts": Counter(),
+                "issue_counts": Counter(),
+                "metrics": {},
+            },
         )
         comparator_payload["row_count"] = int(comparator_payload["row_count"]) + 1
         status = comparator_metadata.get("status")
         status_key = status if isinstance(status, str) and status else "missing_status"
         cast(Counter[str], comparator_payload["status_counts"])[status_key] += 1
         values = comparator_metadata.get("values")
-        if status != "ok" or not isinstance(values, Mapping):
+        issue_counts = cast(Counter[str], comparator_payload["issue_counts"])
+        if not isinstance(comparator_name, str):
+            issue_counts["missing_comparator"] += 1
+        if status != "ok":
+            issue_counts["non_ok_status"] += 1
+            continue
+        if not isinstance(values, Mapping):
+            issue_counts["malformed_values"] += 1
             continue
         metrics = cast(dict[str, dict[str, object]], comparator_payload["metrics"])
         for metric_path, comparator_value in values.items():
             if not isinstance(metric_path, str):
+                issue_counts["non_string_metric_path"] += 1
                 continue
-            if isinstance(comparator_value, bool) or not isinstance(
-                comparator_value, (int, float)
-            ):
+            if isinstance(comparator_value, bool):
+                issue_counts["bool_value"] += 1
+                continue
+            if not isinstance(comparator_value, (int, float)):
+                issue_counts["non_numeric_value"] += 1
+                continue
+            if not isfinite(float(comparator_value)):
+                issue_counts["non_finite_value"] += 1
                 continue
             metric_payload = metrics.setdefault(
                 metric_path,
@@ -516,6 +540,7 @@ def _voice_quality_comparator_agreement(
         rendered[comparator] = {
             "row_count": payload["row_count"],
             "status_counts": dict(sorted(cast(Counter[str], payload["status_counts"]).items())),
+            "issue_counts": dict(sorted(cast(Counter[str], payload["issue_counts"]).items())),
             "metrics": rendered_metrics,
             "note": (
                 "Comparator agreement summarizes offline acoustic references for "
@@ -1042,6 +1067,12 @@ def render_markdown(report: Mapping[str, object]) -> str:
                         f"{status}={count}" for status, count in status_counts.items()
                     )
                     lines.append(f"- Statuses: {rendered}")
+                issue_counts = cast(Mapping[str, object], payload.get("issue_counts", {}))
+                if issue_counts:
+                    rendered = ", ".join(
+                        f"{issue}={count}" for issue, count in issue_counts.items()
+                    )
+                    lines.append(f"- Issues: {rendered}")
                 comparator_metrics = cast(
                     Mapping[str, Mapping[str, object]],
                     payload.get("metrics", {}),
