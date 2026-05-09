@@ -80,6 +80,9 @@ Recommended audit columns:
 
 `frozen_voice_quality_cross_tool_v1.csv` covers the three project-generated
 synthetic voice-quality rows (`clean`, `breathy`, `rough`) for CPPS, local
-jitter, and local shimmer. This keeps the comparator path exercised in CI while
-PVQD/SVD natural-speech rows and full VoiceSauce/openSMILE exports remain
-follow-up work.
+jitter, and local shimmer. The seed values were captured from the analyzer to
+exercise the CSV schema, parser, manifest wiring, and comparator-delta path;
+they are not external VoiceSauce/openSMILE agreement evidence until a real
+offline export replaces or extends them. This keeps the comparator path
+exercised in CI while PVQD/SVD natural-speech rows and full
+VoiceSauce/openSMILE exports remain follow-up work.

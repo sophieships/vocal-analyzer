@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import logging
+from collections.abc import Mapping
 from math import isfinite
 from pathlib import Path
 from typing import Final, Literal, TypedDict
@@ -156,8 +157,9 @@ def voice_quality_offline_reference(
         return _skipped("voice_quality_offline", "reference_file_missing")
 
     values: dict[str, float] = {}
+    errors: list[str] = []
     try:
-        with csv_path.open(newline="") as handle:
+        with csv_path.open(newline="", encoding="utf-8") as handle:
             reader = csv.DictReader(handle)
             required_columns = {"entry_id", "comparator", "metric_path", "value"}
             if reader.fieldnames is None or not required_columns <= set(reader.fieldnames):
@@ -167,34 +169,41 @@ def voice_quality_offline_reference(
                     f"missing_columns: {','.join(missing)}",
                 )
             for row in reader:
-                if row.get("entry_id", "").strip() != entry_id:
+                if _csv_cell(row, "entry_id") != entry_id:
                     continue
-                comparator_name = row.get("comparator", "").strip()
+                comparator_name = _csv_cell(row, "comparator")
                 if comparator_name != "voice_quality_offline":
-                    return _error(
-                        "voice_quality_offline",
+                    errors.append(
                         f"unsupported_comparator: {comparator_name or '<blank>'}",
                     )
-                metric_path = row.get("metric_path", "").strip()
+                    continue
+                metric_path = _csv_cell(row, "metric_path")
                 if not metric_path:
-                    return _error("voice_quality_offline", "missing_metric_path")
+                    errors.append("missing_metric_path")
+                    continue
+                raw_value = _csv_cell(row, "value")
+                if not raw_value:
+                    errors.append(f"missing_value: {metric_path}")
+                    continue
                 try:
-                    value = float(row.get("value", ""))
-                except ValueError:
-                    return _error(
-                        "voice_quality_offline",
-                        f"non_numeric_value: {metric_path}",
-                    )
+                    value = float(raw_value)
+                except (TypeError, ValueError):
+                    errors.append(f"non_numeric_value: {metric_path}")
+                    continue
                 if not isfinite(value):
-                    return _error(
-                        "voice_quality_offline",
-                        f"non_finite_value: {metric_path}",
-                    )
+                    errors.append(f"non_finite_value: {metric_path}")
+                    continue
                 values[metric_path] = value
-    except OSError as exc:
+    except (OSError, csv.Error, UnicodeDecodeError) as exc:
         logger.exception("Failed to read voice-quality reference CSV %s", csv_path)
         return _error("voice_quality_offline", f"read_failed: {type(exc).__name__}: {exc}")
 
+    if errors:
+        return _error("voice_quality_offline", "; ".join(errors))
     if not values:
-        return _skipped("voice_quality_offline", "entry_missing")
+        return _error("voice_quality_offline", f"entry_missing: {entry_id}")
     return _ok("voice_quality_offline", values)
+
+
+def _csv_cell(row: Mapping[str, str | None], column: str) -> str:
+    return (row.get(column) or "").strip()

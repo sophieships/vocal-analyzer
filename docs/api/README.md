@@ -64,8 +64,9 @@ pitch checks against PTDB-TUG REF F0 tracks, selected formant reproducibility
 checks on licensed SpAA-LAB sustained vowels, and project-generated synthetic
 acoustic formant checks. Project-generated seeded-noise voice-quality rows are
 continuity-tested acoustic smoke checks, not external anchors; their optional
-offline comparator CSV is an acoustic agreement fixture, not a runtime
-VoiceSauce/openSMILE dependency. It is not a perceptual, listener,
+offline comparator CSV is a parser/mapping fixture until a real external-tool
+export is added, not a runtime VoiceSauce/openSMILE dependency. It is not a
+perceptual, listener,
 gender-classification, clinical, speaker-identity, or outcome-validation claim.
 
 Benchmark validation reports may include synthetic recording-stressor

@@ -395,7 +395,8 @@ or permission constraints. VoiceSauce remains a methodology/cross-tool
 reference, not a MATLAB runtime dependency. The offline comparator workflow in
 `benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` can freeze selected
 VoiceSauce/openSMILE-style exports into CSV rows for agreement checks without
-adding those tools to the default runtime.
+adding those tools to the default runtime. The currently committed synthetic
+CSV seeds are analyzer-captured parser fixtures, not external-tool evidence.
 
 ## Validation Reports
 
