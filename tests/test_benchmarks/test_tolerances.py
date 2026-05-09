@@ -54,6 +54,8 @@ def test_metric_tolerances_include_new_science_metrics() -> None:
         "voice_quality.corrected_h1_h2_db",
         "voice_quality.h1_a3_db",
         "voice_quality.cpps_db",
+        "voice_quality.jitter_local_percent",
+        "voice_quality.shimmer_local_percent",
         "sibilants.center_of_gravity_hz",
         "sibilants.spread_hz",
         "sibilants.skewness",

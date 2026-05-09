@@ -246,6 +246,10 @@ def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> N
             == "project_generated_synthetic_voice_quality"
         )
         assert "not perceptual" in str(entry.reference_source["validation_boundary"])
+        assert entry.comparator_metadata is not None
+        assert entry.comparator_metadata["comparator"] == "voice_quality_offline"
+        assert entry.comparator_metadata["status"] == "ok"
+        assert "voice_quality.cpps_db" in entry.comparator_metadata["values"]
 
 
 def test_public_open_contains_only_permissive_archives() -> None:

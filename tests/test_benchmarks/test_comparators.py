@@ -237,3 +237,39 @@ def test_pyin_pitch_returns_median_when_librosa_available(tmp_path: Path) -> Non
     assert result["status"] == "ok"
     assert "median_hz" in result["values"]
     assert abs(result["values"]["median_hz"] - frequency_hz) < 10.0
+
+
+def test_voice_quality_offline_reference_loads_frozen_values() -> None:
+    result = comparators.voice_quality_offline_reference("synthetic-vq-breathy-a")
+
+    assert result["comparator"] == "voice_quality_offline"
+    assert result["status"] == "ok"
+    assert result["values"]["voice_quality.cpps_db"] == pytest.approx(18.44)
+    assert result["values"]["voice_quality.jitter_local_percent"] == pytest.approx(0.012)
+    assert result["values"]["voice_quality.shimmer_local_percent"] == pytest.approx(0.370)
+
+
+def test_voice_quality_offline_reference_skips_missing_entry(tmp_path: Path) -> None:
+    reference_csv = tmp_path / "refs.csv"
+    reference_csv.write_text(
+        "entry_id,comparator,metric_path,value\n"
+        "other,voice_quality_offline,voice_quality.cpps_db,10.0\n"
+    )
+
+    result = comparators.voice_quality_offline_reference("missing", reference_csv)
+
+    assert result["status"] == "skipped"
+    assert result["reason"] == "entry_missing"
+
+
+def test_voice_quality_offline_reference_rejects_malformed_csv(tmp_path: Path) -> None:
+    reference_csv = tmp_path / "refs.csv"
+    reference_csv.write_text(
+        "entry_id,comparator,metric_path,value\n"
+        "entry,voice_quality_offline,voice_quality.cpps_db,not-a-number\n"
+    )
+
+    result = comparators.voice_quality_offline_reference("entry", reference_csv)
+
+    assert result["status"] == "error"
+    assert result["reason"] == "non_numeric_value: voice_quality.cpps_db"

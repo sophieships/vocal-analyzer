@@ -15,7 +15,7 @@ from __future__ import annotations
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.tolerances import MetricTolerance
-from benchmarks.validation import ptdb_tug, spaa_vowels, synthetic_formants
+from benchmarks.validation import comparators, ptdb_tug, spaa_vowels, synthetic_formants
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "ptdb_tug_speech_data": ArchiveSpec(
@@ -366,6 +366,7 @@ def _synthetic_voice_quality_entry(
         relation_role=anchor.relation_role,
         license_note="Project-generated fixture under MIT",
         reference_source=synthetic_formants.voice_quality_reference_source(anchor),
+        comparator_metadata=comparators.voice_quality_offline_reference(anchor.entry_id),
     )
 
 

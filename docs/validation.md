@@ -53,6 +53,12 @@ over time; they are not a validated perceptual prediction model.
   pathology, diagnostic, or clinical validation.
 - Local jitter and shimmer are carried as descriptive perturbation fields in
   the voice-quality payload. They are not yet externally anchored.
+- A lightweight offline comparator harness can read frozen
+  VoiceSauce/openSMILE-style CSV exports for selected voice-quality metrics.
+  The current committed fixture exercises CPPS, local jitter, and local shimmer
+  agreement plumbing on project-generated synthetic rows only; it does not add
+  MATLAB/openSMILE runtime dependencies and does not constitute natural-speech
+  or perceptual validation.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 

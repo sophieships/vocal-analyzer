@@ -380,8 +380,8 @@ The v0.5 gold-standard suite adds project-generated acoustic fixtures:
 - 3 seeded-noise KlattGrid /a/ rows under `synthetic_voice_quality`.
   Relation checks require the clean fixture to keep CPPS and HNR above the
   breathy and rough variants, and the validation report aggregates CPPS, HNR,
-  residual H1*, corrected/raw H1-H2, H1-A3, alpha ratio, confidence counts,
-  warning counts, and missing rates.
+  residual H1*, corrected/raw H1-H2, H1-A3, alpha ratio, local jitter,
+  local shimmer, confidence counts, warning counts, and missing rates.
 
 These generated rows are acoustic pipeline checks only. They do not replace
 natural-speech validation and do not claim perceptual, listener,
@@ -392,7 +392,10 @@ CC-BY-4.0 candidates for future default or extended voice-quality anchors, but
 they are not downloaded by the v0.5 gold-standard suite. Stable Vowel Corpus
 and Hillenbrand audio remain blocked from default public/gold lanes by license
 or permission constraints. VoiceSauce remains a methodology/cross-tool
-reference, not a MATLAB runtime dependency.
+reference, not a MATLAB runtime dependency. The offline comparator workflow in
+`benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` can freeze selected
+VoiceSauce/openSMILE-style exports into CSV rows for agreement checks without
+adding those tools to the default runtime.
 
 ## Validation Reports
 

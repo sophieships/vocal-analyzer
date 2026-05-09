@@ -21,6 +21,7 @@ of those default lanes until the terms are captured here.
 | Stable Vowel Corpus | https://zenodo.org/records/10228174 | `CC-BY-NC-ND-4.0` | No | Non-commercial, no derivatives | **Blocked from the default gold-standard lane.** Private-local review only unless a separate license permits commercial redistribution and derivative fixture use. |
 | Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (TLS certificate currently broken; data also hosted with-permission at https://github.com/santiagobarreda/hillenbrand_et_al_1995) | **unresolved — no formal license on the primary site; third-party R packages (phonTools, soundgen) redistribute the data under their own GPL terms but that license belongs to the package, not the underlying data** | Unknown | Unknown | **Blocked from the default gold-standard lane.** Two unblock paths: (a) obtain explicit written permission from James Hillenbrand covering redistribution of the audio and table data, or (b) swap in **SpAA-LAB Vowels** or another CC-BY-licensed vowel corpus as the formant anchor after evaluating vowel coverage. |
 | VoiceSauce | https://phonetics.ucla.edu/voicesauce/ | methodology/tool reference | N/A | N/A | **Methodology/cross-tool reference only.** Do not add a MATLAB dependency or redistribute VoiceSauce outputs as a public corpus without a separate source-data license. |
+| openSMILE | https://audeering.github.io/opensmile/ | methodology/tool reference | N/A | N/A | **Offline-export comparator only.** Do not add an openSMILE runtime dependency to the default benchmark harness; convert selected outputs into `benchmarks/validation/frozen_voice_quality_cross_tool_v1.csv` using `VOICE_QUALITY_OFFLINE_EXPORT.md`. |
 | Project-generated KlattGrid fixtures | `generated://vocal-analyzer/synthetic-formants-v1` from `benchmarks.validation.synthetic_formants` | `MIT` | Yes | Yes | **Gold-standard lane eligible.** Deterministic generated WAVs are materialized on demand; raw generated audio is not committed. Synthetic rows are acoustic pipeline checks only, not natural-speech validation. |
 
 ## Current decisions (as of 2026-05-07)
@@ -53,7 +54,10 @@ of those default lanes until the terms are captured here.
   **Stable Vowel Corpus** remains blocked from public/gold defaults because
   CC-BY-NC-ND forbids commercial and derivative use. **VoiceSauce** remains a
   methodology/cross-tool reference with no MATLAB dependency in the benchmark
-  harness.
+  harness. The current comparator path uses the documented offline-export CSV
+  workflow in `VOICE_QUALITY_OFFLINE_EXPORT.md`; the checked-in synthetic
+  fixture exercises agreement plumbing without shipping raw external-tool
+  outputs as a corpus.
 
 Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustained_vowel.py`, and any future gold-standard manifest) is the executable source of lane classification; this file is the audit trail for the reasoning.
 
