@@ -1,11 +1,9 @@
 """Heuristic sibilant-like fricative detection and spectral moments.
 
-This module deliberately avoids phone-recognition dependencies. The default
-detector is an energy/ZCR heuristic for /s/-like high-frequency frication.
-A word-gated variant runs the same spectral detector inside transcript
-word windows whose orthography suggests /s/ or /z/ — a cheap way to raise
-confidence above the heuristic's moderate cap when transcription is
-available.
+This module deliberately avoids required phone-recognition dependencies.
+The default detector is an energy/ZCR heuristic for /s/-like high-frequency
+frication. Optional gated variants run the same spectral detector inside
+transcript word windows or aligned /s z/ phone windows.
 """
 
 from __future__ import annotations
@@ -327,7 +325,9 @@ _PALATAL_DIGRAPH: Final[str] = "sh"
 WordGatedReason = Literal[
     "ok",
     "no_sibilant_words",
+    "no_sibilant_phones",
     "no_frames_detected",
+    "no_sibilant_frames_in_phones",
     "transcript_unavailable",
 ]
 
@@ -402,7 +402,7 @@ def extract_sibilant_moments_phone_gated(
         if segment.end > segment.start and _is_sibilant_phone(segment.label)
     ]
     if not windows:
-        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+        return WordGatedSibilantOutcome(None, "no_sibilant_phones")
 
     candidates = _detect_candidate_frames(sound, voiced_info)
     in_window = [
@@ -412,5 +412,5 @@ def extract_sibilant_moments_phone_gated(
     segments = _form_sibilant_segments(in_window)
     result = _aggregate_sibilant_segments(segments, method="phone_gated")
     if result is None:
-        return WordGatedSibilantOutcome(None, "no_frames_detected")
+        return WordGatedSibilantOutcome(None, "no_sibilant_frames_in_phones")
     return WordGatedSibilantOutcome(result, "ok")

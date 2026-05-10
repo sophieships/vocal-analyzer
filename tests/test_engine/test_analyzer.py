@@ -117,6 +117,45 @@ def test_analyze_workspace_prefers_phone_gated_sibilants_when_available(
     assert result.metric_evidence["sibilants"].reasons == ("phone_gated",)
 
 
+def test_analyze_workspace_empty_aligned_phones_falls_back_to_word_gated(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.models.transcription import TranscriptSegment
+
+    config = AnalysisConfig(sibilant_method="word_gated")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+
+    def fail_phone_gated(*_args, **_kwargs):
+        raise AssertionError("empty aligned_phone_segments should not dispatch")
+
+    def fake_word_gated(*_args, **_kwargs):
+        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_sibilant_moments_phone_gated",
+        fail_phone_gated,
+    )
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_sibilant_moments_word_gated",
+        fake_word_gated,
+    )
+
+    result = analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=[TranscriptSegment(text="cat", start=0.1, end=0.2)],
+        aligned_phone_segments=[],
+    )
+
+    assert result.sibilants is None
+    assert result.metric_evidence["sibilants"].reasons == (
+        "no_sibilant_words_in_transcript",
+    )
+
+
 @pytest.mark.parametrize("method", ["off", "cosine"])
 def test_analysis_config_accepts_speaker_similarity_methods(method: str) -> None:
     config = AnalysisConfig(speaker_similarity_method=method)
@@ -271,6 +310,7 @@ def _evidence(
     sibilant_method: str = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
+    sibilant_result_method: str | None = None,
     sibilant_word_gated_reason: str | None = None,
     coherence: object | None = None,
     has_speaker_similarity: bool = False,
@@ -294,6 +334,7 @@ def _evidence(
         sibilant_method=sibilant_method,
         has_sibilants=has_sibilants,
         sibilant_segment_count=sibilant_segment_count,
+        sibilant_result_method=sibilant_result_method,
         sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=coherence,
         has_speaker_similarity=has_speaker_similarity,
@@ -581,6 +622,19 @@ def test_build_metric_evidence_sibilants_high_for_word_gated_agreement() -> None
     assert evidence["sibilants"].reasons == ("word_gated",)
 
 
+def test_build_metric_evidence_sibilants_high_for_phone_gated_agreement() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=True,
+        sibilant_segment_count=4,
+        sibilant_result_method="phone_gated",
+        sibilant_word_gated_reason="ok",
+    )
+
+    assert evidence["sibilants"].confidence == "high"
+    assert evidence["sibilants"].reasons == ("phone_gated",)
+
+
 def test_build_metric_evidence_word_gated_low_when_low_snr() -> None:
     evidence = _evidence(
         sibilant_method="word_gated",
@@ -643,6 +697,28 @@ def test_build_metric_evidence_word_gated_flags_no_frames_in_words() -> None:
 
     assert evidence["sibilants"].confidence == "unavailable"
     assert evidence["sibilants"].reasons == ("no_sibilant_frames_in_words",)
+
+
+def test_build_metric_evidence_phone_gated_flags_no_sibilant_phones() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=False,
+        sibilant_word_gated_reason="no_sibilant_phones",
+    )
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_phones_in_alignment",)
+
+
+def test_build_metric_evidence_phone_gated_flags_no_frames_in_phones() -> None:
+    evidence = _evidence(
+        sibilant_method="word_gated",
+        has_sibilants=False,
+        sibilant_word_gated_reason="no_sibilant_frames_in_phones",
+    )
+
+    assert evidence["sibilants"].confidence == "unavailable"
+    assert evidence["sibilants"].reasons == ("no_sibilant_frames_in_phones",)
 
 
 def test_build_metric_evidence_voice_quality_flags_high_f0_and_low_snr() -> None:

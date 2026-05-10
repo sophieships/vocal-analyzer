@@ -12,9 +12,11 @@ from vocal_analyzer.engine.vowel_segments import (
     _merge_overlapping,
     compute_weighted_formants,
     detect_vowel_segments,
+    measure_aligned_vowel_segments,
     summarize_by_vowel_class,
 )
 from vocal_analyzer.models.results import VowelSegment
+from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 # --- Vowel classification tests ---
 
@@ -228,6 +230,112 @@ def test_detect_segments_sine_wave(sine_200hz: parselmouth.Sound):
         assert seg.vowel_class in {
             "close-front", "mid-front", "open", "mid-back", "close-back", "mid-central",
         }
+
+
+class _SequenceFormant:
+    def __init__(self, values: dict[int, list[float]]) -> None:
+        self.values = values
+        self.calls = {index: 0 for index in values}
+
+    def get_value_at_time(self, formant_index: int, _time: float) -> float:
+        values = self.values[formant_index]
+        call_index = self.calls[formant_index]
+        self.calls[formant_index] += 1
+        return values[min(call_index, len(values) - 1)]
+
+
+def test_measure_aligned_vowel_segments_trims_transition_edges() -> None:
+    aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.2, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    formant = _SequenceFormant(
+        {
+            1: [100.0] + [500.0] * 18 + [900.0],
+            2: [1000.0] + [1600.0] * 18 + [2500.0],
+            3: [2400.0] + [2800.0] * 18 + [3400.0],
+        }
+    )
+
+    segments = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    )
+
+    assert len(segments) == 1
+    assert segments[0].f1 == 500.0
+    assert segments[0].f2 == 1600.0
+
+
+def test_measure_aligned_vowel_segments_falls_back_to_formant_class() -> None:
+    aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.2, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    formant = _SequenceFormant({1: [720.0] * 20, 2: [1250.0] * 20, 3: [2800.0] * 20})
+
+    segments = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    )
+
+    assert segments[0].vowel_class == "open"
+
+
+def test_measure_aligned_vowel_segments_rejects_short_or_unvoiced_segments() -> None:
+    formant = _SequenceFormant({1: [500.0] * 20, 2: [1600.0] * 20, 3: [2800.0] * 20})
+
+    assert measure_aligned_vowel_segments(
+        [AlignedVowelSegment(label="AA", start=0.1, end=0.11)],
+        VoicedFrameInfo(
+            voiced_times=np.arange(0.1, 0.2, 0.005),
+            voiced_mask=np.array([True] * 20),
+            total_frames=20,
+        ),
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    ) == []
+    assert measure_aligned_vowel_segments(
+        [AlignedVowelSegment(label="AA", start=0.1, end=0.2)],
+        VoicedFrameInfo(
+            voiced_times=np.array([]),
+            voiced_mask=np.array([]),
+            total_frames=0,
+        ),
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    ) == []
+
+
+def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
+    aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.2, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    formant = _SequenceFormant(
+        {
+            1: [300.0, 900.0] * 10,
+            2: [900.0, 2500.0] * 10,
+            3: [2800.0] * 20,
+        }
+    )
+
+    assert measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    ) == []
 
 
 # --- Data model serialization ---

@@ -194,9 +194,17 @@ def _measure_aligned_vowel_segment(
         return None
 
     stability = max(0.0, min(1.0, 1.0 - avg_cv / MAX_FORMANT_CV))
-    f1_median = round(float(np.median(f1_arr)), 1)
-    f2_median = round(float(np.median(f2_arr)), 1)
-    f3_median = round(float(np.median(f3_vals)), 1) if f3_vals else None
+    trim = max(1, len(f1_arr) // 5)
+    center_f1 = f1_arr[trim:-trim] if len(f1_arr) > 2 * trim else f1_arr
+    center_f2 = f2_arr[trim:-trim] if len(f2_arr) > 2 * trim else f2_arr
+    f1_median = round(float(np.median(center_f1)), 1)
+    f2_median = round(float(np.median(center_f2)), 1)
+    f3_median = None
+    if f3_vals:
+        f3_arr = np.array(f3_vals)
+        f3_trim = max(1, len(f3_arr) // 5)
+        center_f3 = f3_arr[f3_trim:-f3_trim] if len(f3_arr) > 2 * f3_trim else f3_arr
+        f3_median = round(float(np.median(center_f3)), 1)
     vowel_class = (
         aligned_segment.vowel_class
         if aligned_segment.vowel_class in VALID_VOWEL_CLASS_NAMES

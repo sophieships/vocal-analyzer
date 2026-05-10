@@ -394,5 +394,31 @@ def test_extract_sibilant_moments_phone_gated_ignores_non_sibilant_phone() -> No
 
     outcome = extract_sibilant_moments_phone_gated(sound, _voiced_info(), phones)
 
-    assert outcome.reason == "no_sibilant_words"
+    assert outcome.reason == "no_sibilant_phones"
+    assert outcome.result is None
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("S0", True),
+        (" z1 ", True),
+        ("s-closure", False),
+        ("SH", False),
+        ("ʃ", False),
+    ],
+)
+def test_is_sibilant_phone_normalizes_backend_labels(label: str, expected: bool) -> None:
+    from vocal_analyzer.engine.sibilants import _is_sibilant_phone
+
+    assert _is_sibilant_phone(label) is expected
+
+
+def test_extract_sibilant_moments_phone_gated_returns_phone_frame_reason() -> None:
+    sound = _sound(_tone(2_500.0))
+    phones = [PhoneSegment(label="S", start=0.0, end=0.3)]
+
+    outcome = extract_sibilant_moments_phone_gated(sound, _voiced_info(), phones)
+
+    assert outcome.reason == "no_sibilant_frames_in_phones"
     assert outcome.result is None
