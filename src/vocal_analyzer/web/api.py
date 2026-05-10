@@ -28,6 +28,12 @@ from vocal_analyzer.cli.enrollment_cmd import (
     NeuralUnavailableError,
     enroll_from_audio,
 )
+from vocal_analyzer.engine.alignment import (
+    DEFAULT_ALIGNMENT_LANGUAGE,
+    AlignmentBackendError,
+    AlignmentUnavailableError,
+    build_alignment_data,
+)
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     AnalysisWorkspace,
@@ -55,6 +61,13 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
+from vocal_analyzer.models.timeline import (
+    AlignmentData,
+    AlignmentLayerState,
+    SegmentLayerStatus,
+    TimelineData,
+)
+from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -174,6 +187,8 @@ def _settings_from_form(
     model: str | None,
     goal_profile: str | None,
     sibilant_method: str | None,
+    alignment_backend: str | None,
+    alignment_language: str | None,
     speaker_similarity_method: str | None,
     speaker_reference: str | None,
 ) -> AnalysisSettings:
@@ -193,6 +208,8 @@ def _settings_from_form(
             model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
+            alignment_backend=alignment_backend,
+            alignment_language=alignment_language,
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
@@ -209,6 +226,72 @@ def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
         "androgynous": {"low": rng.androgynous.low, "high": rng.androgynous.high},
         "feminine": {"low": rng.feminine.low, "high": rng.feminine.high},
     }
+
+
+def _unavailable_alignment_data(
+    *,
+    requested_backend: str,
+    language: str,
+    state: AlignmentLayerState = "unavailable",
+    reason: str,
+    message: str,
+) -> AlignmentData:
+    status = SegmentLayerStatus(state=state, reason=reason, message=message)
+    return AlignmentData(
+        backend_name=None,
+        requested_backend=requested_backend,
+        language=language,
+        word_status=status,
+        phone_status=status,
+        vowel_status=status,
+    )
+
+
+def _safe_build_alignment_data(
+    *,
+    transcript: TranscriptResult | None,
+    requested_backend: str,
+    language: str,
+) -> AlignmentData:
+    """Build alignment payloads without relabeling alignment failures."""
+    try:
+        if requested_backend != "transcript":
+            logger.info(
+                "Alignment backend %r requested; using transcript fallback "
+                "until forced alignment is wired into the web path.",
+                requested_backend,
+            )
+        return build_alignment_data(
+            transcript=transcript,
+            requested_backend=requested_backend,
+            language=language,
+        )
+    except (AlignmentBackendError, AlignmentUnavailableError) as exc:
+        logger.info("Alignment unavailable for web payload: %s", exc)
+        return _unavailable_alignment_data(
+            requested_backend=requested_backend,
+            language=language,
+            reason="alignment_unavailable",
+            message=str(exc),
+        )
+    except Exception:
+        logger.exception("Alignment payload construction failed.")
+        return _unavailable_alignment_data(
+            requested_backend=requested_backend,
+            language=language,
+            state="error",
+            reason="alignment_error",
+            message="Alignment failed, so aligned segment layers are unavailable.",
+        )
+
+
+def _attach_alignment_to_timeline(
+    timeline: TimelineData,
+    alignment_data: AlignmentData,
+) -> None:
+    timeline.word_segments = list(alignment_data.word_segments)
+    timeline.phone_segments = list(alignment_data.phone_segments)
+    timeline.vowel_segments = list(alignment_data.vowel_segments)
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) -> None:
@@ -466,6 +549,8 @@ def _run_analysis(
     audio_path: Path,
     config: AnalysisConfig | None = None,
     whisper_model: str | None = None,
+    alignment_backend: str = "transcript",
+    alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -481,6 +566,8 @@ def _run_analysis(
         sound = load_audio(audio_path)
         if config is None:
             config = AnalysisConfig()
+        requested_alignment_backend = alignment_backend
+        resolved_alignment_language = alignment_language
 
         # Transcribe before analysis so the word_gated sibilant path can
         # consume the segments. Segment-level formants still run after
@@ -587,11 +674,20 @@ def _run_analysis(
             return
         timeline = extract_timeline_from_prepared_workspace(workspace)
 
-        # Attach segment-level formants + timeline word segments now
-        # that analysis is done. Guarded by the voiced_times
-        # rehydration-landmine check (#83) because extract_segment_formants
-        # dereferences it directly.
+        # Alignment payloads are independent of segment-level formants.
+        # Keep this outside the segment-formants try block so alignment
+        # failures do not get mislabeled as formant failures and vice versa.
         transcript_data = None
+        alignment_data = _safe_build_alignment_data(
+            transcript=transcript,
+            requested_backend=requested_alignment_backend,
+            language=resolved_alignment_language,
+        )
+        _attach_alignment_to_timeline(timeline, alignment_data)
+
+        # Attach segment-level formants now that analysis is done.
+        # Guarded by the voiced_times rehydration-landmine check (#83)
+        # because extract_segment_formants dereferences it directly.
         if transcript is not None:
             if result.voiced_times is None:
                 logger.error(
@@ -614,7 +710,6 @@ def _run_analysis(
                     from vocal_analyzer.engine.vowel_formants import (
                         extract_segment_formants,
                     )
-                    from vocal_analyzer.models.timeline import WordSegment
 
                     vowel_formants = extract_segment_formants(
                         workspace.sound,
@@ -630,11 +725,6 @@ def _run_analysis(
                     )
                     transcript.vowel_formants = vowel_formants
                     transcript_data = transcript.to_dict()
-
-                    timeline.word_segments = [
-                        WordSegment(text=seg.text, start=seg.start, end=seg.end)
-                        for seg in transcript.segments
-                    ]
                 except Exception:
                     logger.exception(
                         "Segment-formant extraction failed during web analysis "
@@ -668,6 +758,7 @@ def _run_analysis(
         web_result_blob = {
             "analysis": analysis_payload,
             "timeline": timeline.to_dict(),
+            "alignment": alignment_data.to_dict(),
             "transcript": transcript_data,
             "transcript_status": transcript_status,
             "metrics": metric_payloads,
@@ -729,6 +820,8 @@ async def upload_audio(
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    alignment_backend: str | None = Form(default=None),
+    alignment_language: str | None = Form(default=None),
     speaker_similarity_method: str | None = Form(default=None),
     speaker_reference: str | None = Form(default=None),
 ) -> JSONResponse:
@@ -758,6 +851,8 @@ async def upload_audio(
             model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
+            alignment_backend=alignment_backend,
+            alignment_language=alignment_language,
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
@@ -817,7 +912,15 @@ async def upload_audio(
         )
     )
 
-    _executor.submit(_run_analysis, job_id, audio_path, config, whisper_model)
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        audio_path,
+        config,
+        whisper_model,
+        settings.resolved_alignment_backend(),
+        settings.resolved_alignment_language(),
+    )
 
     return JSONResponse({"job_id": job_id})
 
@@ -1340,6 +1443,8 @@ async def rerun_session(
     model: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
+    alignment_backend: str | None = Form(default=None),
+    alignment_language: str | None = Form(default=None),
     speaker_similarity_method: str | None = Form(default=None),
     speaker_reference: str | None = Form(default=None),
 ) -> JSONResponse:
@@ -1354,6 +1459,8 @@ async def rerun_session(
             model=model,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
+            alignment_backend=alignment_backend,
+            alignment_language=alignment_language,
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
@@ -1435,7 +1542,15 @@ async def rerun_session(
             ),
         )
 
-    _executor.submit(_run_analysis, job_id, rerun_audio, config, whisper_model)
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        rerun_audio,
+        config,
+        whisper_model,
+        settings.resolved_alignment_backend(),
+        settings.resolved_alignment_language(),
+    )
 
     return JSONResponse({"job_id": job_id})
 

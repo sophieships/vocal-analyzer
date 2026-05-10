@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.models.results import (
@@ -29,6 +30,13 @@ from vocal_analyzer.models.results import (
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
+)
+from vocal_analyzer.models.timeline import (
+    AlignedVowelSegment,
+    AlignmentData,
+    PhoneSegment,
+    SegmentLayerStatus,
+    WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web import api
@@ -226,6 +234,8 @@ class _FakeTimeline:
     ) -> None:
         self.duration = duration
         self.word_segments = []
+        self.phone_segments = []
+        self.vowel_segments = []
         self.formant_tracks = formant_tracks or [[0.1, 620.0, 1820.0, 3010.0]]
 
     def to_dict(self) -> dict:
@@ -237,6 +247,8 @@ class _FakeTimeline:
             "waveform_samples": [0.1, 0.3, 0.2],
             "waveform_sample_rate": 100.0,
             "word_segments": [segment.to_dict() for segment in self.word_segments],
+            "phone_segments": [segment.to_dict() for segment in self.phone_segments],
+            "vowel_segments": [segment.to_dict() for segment in self.vowel_segments],
         }
 
 
@@ -287,10 +299,16 @@ def _upload(
     content: bytes = b"RIFF....WAVE",
     content_type: str = "audio/wav",
     sibilant_method: str | None = None,
+    alignment_backend: str | None = None,
+    alignment_language: str | None = None,
 ):
     data: dict[str, str] = {}
     if sibilant_method is not None:
         data["sibilant_method"] = sibilant_method
+    if alignment_backend is not None:
+        data["alignment_backend"] = alignment_backend
+    if alignment_language is not None:
+        data["alignment_language"] = alignment_language
     return client.post(
         "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
@@ -1335,6 +1353,20 @@ def test_upload_happy_path_returns_completed_result(client):
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
     ]
+    assert payload["alignment"]["backend_name"] == "transcript"
+    assert payload["alignment"]["requested_backend"] == "transcript"
+    assert payload["alignment"]["language"] == "en"
+    assert payload["alignment"]["word_status"] == {
+        "state": "available",
+        "reason": "transcript_segments",
+    }
+    assert payload["alignment"]["phone_status"]["state"] == "unavailable"
+    assert payload["alignment"]["phone_status"]["reason"] == "phone_model_unavailable"
+    assert payload["alignment"]["vowel_status"]["reason"] == "phone_model_unavailable"
+    assert payload["alignment"]["word_segments"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
     # New canonical metrics array — single source of truth for the dashboard.
     assert "metrics" in payload
     assert isinstance(payload["metrics"], list) and payload["metrics"]
@@ -1484,6 +1516,12 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
         "message": "Transcription unavailable for this recording.",
     }
     assert payload["timeline"]["word_segments"] == []
+    assert payload["alignment"]["backend_name"] is None
+    assert payload["alignment"]["word_status"] == {
+        "state": "unavailable",
+        "reason": "transcript_unavailable",
+        "message": "Transcript unavailable for alignment.",
+    }
 
 
 def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client):
@@ -1512,6 +1550,153 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
     message = payload["transcript_status"]["message"]
     assert "word-gated" in message
     assert "uv sync --extra transcribe" in message
+
+
+def test_upload_alignment_mfa_request_falls_back_to_transcript_words(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client, alignment_backend="mfa")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["requested_backend"] == "mfa"
+    assert payload["alignment"]["backend_name"] == "transcript"
+    assert payload["alignment"]["word_status"]["state"] == "available"
+    assert payload["alignment"]["word_status"]["reason"] == "transcript_backend_fallback"
+    assert payload["alignment"]["phone_status"]["reason"] == "alignment_backend_unavailable"
+
+
+def test_upload_alignment_unsupported_language_keeps_words_but_flags_phone_layers(
+    client,
+):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client, alignment_language="fr")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["language"] == "fr"
+    assert payload["alignment"]["word_status"]["state"] == "available"
+    assert payload["alignment"]["phone_status"]["reason"] == "unsupported_language"
+    assert payload["alignment"]["vowel_status"]["reason"] == "unsupported_language"
+
+
+def test_upload_alignment_survives_segment_formant_failure(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                side_effect=RuntimeError("formant boom"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["transcript"] is None
+    assert payload["transcript_status"]["state"] == "error"
+    assert payload["alignment"]["word_status"]["state"] == "available"
+    assert payload["alignment"]["word_segments"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    assert payload["timeline"]["word_segments"] == payload["alignment"]["word_segments"]
+
+
+def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
+    fake_alignment = AlignmentData(
+        backend_name="mfa",
+        requested_backend="mfa",
+        language="en",
+        word_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        phone_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        vowel_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        word_segments=[WordSegment(text="sip", start=0.1, end=0.4)],
+        phone_segments=[
+            PhoneSegment(label="S", start=0.1, end=0.2, word_text="sip")
+        ],
+        vowel_segments=[
+            AlignedVowelSegment(
+                label="IH",
+                start=0.2,
+                end=0.3,
+                word_text="sip",
+                vowel_class="close-front",
+            )
+        ],
+    )
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch("vocal_analyzer.web.api.build_alignment_data", return_value=fake_alignment)
+        )
+        resp = _upload(client, alignment_backend="mfa")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["phone_segments"] == [
+        {"label": "S", "start": 0.1, "end": 0.2, "word_text": "sip"}
+    ]
+    assert payload["timeline"]["phone_segments"] == payload["alignment"]["phone_segments"]
+    assert payload["timeline"]["vowel_segments"] == [
+        {
+            "label": "IH",
+            "start": 0.2,
+            "end": 0.3,
+            "word_text": "sip",
+            "vowel_class": "close-front",
+        }
+    ]
+
+
+def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.build_alignment_data",
+                side_effect=AlignmentBackendError("mfa model missing"),
+            )
+        )
+        resp = _upload(client, alignment_backend="mfa")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["word_status"] == {
+        "state": "unavailable",
+        "reason": "alignment_unavailable",
+        "message": "mfa model missing",
+    }
+    assert payload["timeline"]["word_segments"] == []
+
+
+def test_upload_alignment_unexpected_error_surfaces_error_status(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.build_alignment_data",
+                side_effect=RuntimeError("serializer bug"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["word_status"] == {
+        "state": "error",
+        "reason": "alignment_error",
+        "message": "Alignment failed, so aligned segment layers are unavailable.",
+    }
+    assert payload["timeline"]["word_segments"] == []
 
 
 def test_upload_marks_transcription_exception_without_failing_job(client):
@@ -2582,6 +2767,37 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     assert resp.status_code == 200
     assert captured["sibilant_method"] == "off"
+
+
+def test_rerun_session_threads_alignment_settings_to_worker(client):
+    _upload_with_analysis(client)
+
+    sessions = _session_items(client)
+    session_id = sessions[0]["id"]
+    captured: dict[str, object] = {}
+
+    def fake_run_analysis(
+        job_id,
+        audio_path,
+        config,
+        whisper_model,
+        alignment_backend,
+        alignment_language,
+    ):
+        captured["job_id"] = job_id
+        captured["audio_path"] = audio_path
+        captured["alignment_backend"] = alignment_backend
+        captured["alignment_language"] = alignment_language
+
+    with patch("vocal_analyzer.web.api._run_analysis", side_effect=fake_run_analysis):
+        resp = client.post(
+            f"/api/v1/sessions/{session_id}/jobs",
+            data={"alignment_backend": "mfa", "alignment_language": "fr"},
+        )
+
+    assert resp.status_code == 200
+    assert captured["alignment_backend"] == "mfa"
+    assert captured["alignment_language"] == "fr"
 
 
 def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):

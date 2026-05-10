@@ -13,7 +13,14 @@ from vocal_analyzer.engine.timeline import (
     extract_timeline,
     extract_timeline_from_workspace,
 )
-from vocal_analyzer.models.timeline import TimelineData, WordSegment
+from vocal_analyzer.models.timeline import (
+    AlignedVowelSegment,
+    AlignmentData,
+    PhoneSegment,
+    SegmentLayerStatus,
+    TimelineData,
+    WordSegment,
+)
 
 
 def _make_sound(duration: float = 3.0, freq: float = 200.0, sr: int = 44100) -> parselmouth.Sound:
@@ -103,6 +110,18 @@ def test_timeline_data_round_trip():
         waveform_samples=[0.1, 0.5, -0.3],
         waveform_sample_rate=100.0,
         word_segments=[WordSegment(text="hello", start=0.1, end=0.5)],
+        phone_segments=[
+            PhoneSegment(label="HH", start=0.1, end=0.2, word_text="hello")
+        ],
+        vowel_segments=[
+            AlignedVowelSegment(
+                label="EH",
+                start=0.2,
+                end=0.35,
+                word_text="hello",
+                vowel_class="mid-front",
+            )
+        ],
     )
     restored = TimelineData.from_dict(data.to_dict())
     assert restored.duration == 3.0
@@ -110,6 +129,8 @@ def test_timeline_data_round_trip():
     assert restored.pitch_contour[1][1] is None
     assert len(restored.word_segments) == 1
     assert restored.word_segments[0].text == "hello"
+    assert restored.phone_segments[0].label == "HH"
+    assert restored.vowel_segments[0].vowel_class == "mid-front"
 
 
 def test_word_segment_round_trip():
@@ -118,6 +139,68 @@ def test_word_segment_round_trip():
     assert restored.text == "world"
     assert restored.start == 1.0
     assert restored.end == 1.5
+
+
+def test_phone_segment_round_trip():
+    seg = PhoneSegment(label="S", start=0.1, end=0.2, word_text="sip")
+    restored = PhoneSegment.from_dict(seg.to_dict())
+    assert restored == seg
+
+
+def test_aligned_vowel_segment_round_trip():
+    seg = AlignedVowelSegment(
+        label="IH",
+        start=0.2,
+        end=0.35,
+        word_text="sip",
+        vowel_class="close-front",
+    )
+    restored = AlignedVowelSegment.from_dict(seg.to_dict())
+    assert restored == seg
+
+
+def test_alignment_data_round_trip():
+    data = AlignmentData(
+        backend_name="transcript",
+        requested_backend="mfa",
+        language="en",
+        word_status=SegmentLayerStatus(state="available", reason="transcript_segments"),
+        phone_status=SegmentLayerStatus(
+            state="unavailable",
+            reason="phone_model_unavailable",
+            message="Phone model unavailable.",
+        ),
+        vowel_status=SegmentLayerStatus(
+            state="unavailable",
+            reason="phone_model_unavailable",
+            message="Vowel model unavailable.",
+        ),
+        word_segments=[WordSegment(text="sip", start=0.1, end=0.4)],
+        phone_segments=[PhoneSegment(label="S", start=0.1, end=0.2)],
+        vowel_segments=[AlignedVowelSegment(label="IH", start=0.2, end=0.3)],
+    )
+
+    restored = AlignmentData.from_dict(data.to_dict())
+
+    assert restored == data
+
+
+def test_alignment_data_rejects_available_empty_layer():
+    with pytest.raises(ValueError, match="word_status is available"):
+        AlignmentData(
+            backend_name="transcript",
+            requested_backend="transcript",
+            language="en",
+            word_status=SegmentLayerStatus(
+                state="available", reason="transcript_segments"
+            ),
+            phone_status=SegmentLayerStatus(
+                state="unavailable", reason="phone_model_unavailable"
+            ),
+            vowel_status=SegmentLayerStatus(
+                state="unavailable", reason="phone_model_unavailable"
+            ),
+        )
 
 
 def test_timeline_data_from_dict_backcompat_missing_word_segments():
@@ -140,6 +223,8 @@ def test_timeline_data_from_dict_backcompat_missing_word_segments():
 
     assert restored.duration == 2.0
     assert restored.word_segments == []
+    assert restored.phone_segments == []
+    assert restored.vowel_segments == []
 
 
 def test_extract_timeline_disables_corridor_without_voiced_times(

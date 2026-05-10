@@ -67,6 +67,22 @@ def test_unknown_sibilant_method_rejected():
         AnalysisSettings(sibilant_method="ultrasound")
 
 
+def test_unknown_alignment_backend_rejected():
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_backend="ctc")
+
+
+def test_invalid_alignment_language_rejected():
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="en_123")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="en--us")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="a-b")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="en-toolongxx")
+
+
 def test_unknown_whisper_model_rejected():
     with pytest.raises(ValidationError):
         AnalysisSettings(whisper_model="xx-large")
@@ -109,6 +125,32 @@ def test_empty_string_treated_as_none():
     assert settings.speaker_reference is None
     assert settings.whisper_model is None
     assert settings.goal_profile is None
+
+
+def test_alignment_empty_strings_treated_as_none():
+    settings = AnalysisSettings(alignment_backend="", alignment_language="")
+    assert settings.alignment_backend is None
+    assert settings.alignment_language is None
+
+
+def test_resolved_alignment_fields_fall_back_to_defaults():
+    settings = AnalysisSettings()
+    assert settings.resolved_alignment_backend() == "transcript"
+    assert settings.resolved_alignment_language() == "en"
+
+
+def test_resolved_alignment_fields_use_explicit_values():
+    settings = AnalysisSettings(alignment_backend="mfa", alignment_language="FR")
+    assert settings.resolved_alignment_backend() == "mfa"
+    assert settings.resolved_alignment_language() == "fr"
+
+
+def test_alignment_language_accepts_region_tags():
+    settings = AnalysisSettings(alignment_language="EN-US")
+    assert settings.alignment_language == "en-us"
+
+    numeric_region = AnalysisSettings(alignment_language="en-419")
+    assert numeric_region.alignment_language == "en-419"
 
 
 def test_resolved_whisper_model_falls_back_to_default():

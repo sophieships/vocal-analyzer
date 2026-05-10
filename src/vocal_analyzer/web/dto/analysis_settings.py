@@ -11,10 +11,12 @@ sent an empty input, please use the default").
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
+from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
 from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
     VALID_SPEAKER_SIMILARITY_METHODS,
@@ -32,6 +34,7 @@ PITCH_CEILING_MAX = 1200.0
 
 _TRUE_TOKENS = {"1", "true", "yes", "on"}
 _FALSE_TOKENS = {"0", "false", "no", "off"}
+_LANGUAGE_TAG_RE = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
 
 
 def _coerce_optional_bool(raw: object) -> object:
@@ -90,6 +93,8 @@ class AnalysisSettings(BaseDTO):
     optimize_formant_ceiling: bool | None = None
     goal_profile: str | None = None
     sibilant_method: str | None = None
+    alignment_backend: Literal["transcript", "mfa"] | None = None
+    alignment_language: str | None = None
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
     whisper_model: str | None = Field(default=None, validation_alias="model")
@@ -105,6 +110,8 @@ class AnalysisSettings(BaseDTO):
         "formant_mode",
         "goal_profile",
         "sibilant_method",
+        "alignment_backend",
+        "alignment_language",
         "speaker_similarity_method",
         "speaker_reference",
         "whisper_model",
@@ -123,6 +130,16 @@ class AnalysisSettings(BaseDTO):
                 + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS),
             )
         return value
+
+    @field_validator("alignment_language")
+    @classmethod
+    def _validate_alignment_language(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.lower()
+        if _LANGUAGE_TAG_RE.fullmatch(normalized) is None:
+            raise ValueError("alignment_language must be a language tag")
+        return normalized
 
     @field_validator("speaker_similarity_method")
     @classmethod
@@ -228,3 +245,11 @@ class AnalysisSettings(BaseDTO):
     def resolved_whisper_model(self, *, default: str) -> str:
         """Return the explicitly-requested model or the persisted default."""
         return self.whisper_model or default
+
+    def resolved_alignment_backend(self) -> str:
+        """Return the requested alignment backend or the word-timestamp fallback."""
+        return self.alignment_backend or "transcript"
+
+    def resolved_alignment_language(self) -> str:
+        """Return the requested alignment language or the conservative default."""
+        return self.alignment_language or DEFAULT_ALIGNMENT_LANGUAGE
