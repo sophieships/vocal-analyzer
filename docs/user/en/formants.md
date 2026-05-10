@@ -39,10 +39,11 @@ Vocal Analyzer's formant section has two aggregation modes:
   regardless of vowel. Fast, stable, and the historical default.
   **This is the benchmark-continuity baseline.** Changing the formant
   mode mid-session changes the aggregation, not your voice.
-- **Per vowel** — when transcription is enabled and enough distinct
-  vowel classes are detected, per-class F1/F2 aggregates with
-  per-class stability scores. Loosely inspired by the classic
-  Hillenbrand et al. (1995) vowel corpus partitioning.
+- **Per vowel** — when vowel timing is available, per-class F1/F2
+  aggregates with per-class stability scores. The current timing source
+  can be heuristic vowel detection or optional aligned vowel intervals.
+  The vowel classes are loosely inspired by the classic Hillenbrand et
+  al. (1995) vowel corpus partitioning.
 
 Both modes can render on the dashboard at once. See
 [Goal profiles](/docs/profiles) for why the whole-recording mode is the
@@ -98,8 +99,8 @@ vowel aggregates and the Vowel Space (F1 × F2) chart tell that story.
 
 ## Per-vowel coverage
 
-When transcription is available and enough distinct vowel classes are
-detected, a **Per-vowel coverage** tile reports:
+When enough distinct vowel classes are detected, a **Per-vowel
+coverage** tile reports:
 
 - The number of detected vowel segments.
 - The number of distinct vowel classes represented.
@@ -111,6 +112,11 @@ across 30 s of speech) triggers a "narrow coverage" flag: the per-
 vowel aggregates exist but are drawn from a small sample of the
 English vowel space, so treat them as a trend cue rather than a
 precise characterization.
+
+If aligned vowel intervals are available, they provide the timing
+windows for the per-vowel path. They do not change the whole-recording
+formant baseline, and they do not make the per-vowel result a clinical
+or perceptual claim.
 
 ## Formant ceiling
 

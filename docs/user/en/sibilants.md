@@ -17,8 +17,9 @@ heuristic detector finds enough fricative-like energy in the recording.
 > on sibilant tiles is capped at **moderate** because it cannot
 > distinguish `/s/` from similar high-frequency fricatives (`/ʃ/`,
 > noise bursts, some affricates) reliably. Switching to the optional
-> **word-gated** method (see below) uses the Whisper transcript to
-> raise that cap to **high** when the two signals agree.
+> **word-gated** method (see below) uses transcript words, or aligned
+> `/s/` and `/z/` phone intervals when available, to raise that cap to
+> **high** when the timing layer and spectral detector agree.
 
 ## Reported values
 
@@ -85,11 +86,15 @@ The sidebar **Sibilant analysis** setting accepts three values:
   transcript words whose orthography suggests `/s/` or `/z/`. Requires
   transcription to be enabled (the web UI runs Whisper automatically;
   the CLI needs the `transcribe` extra and a `--sibilant-method
-  word_gated` flag). When both signals agree on a segment, the tile
-  confidence unlocks to **high** with a `word_gated` reason. If
-  transcription is unavailable, the sibilant tiles show
-  `transcript_unavailable`; if no transcript words contain `s` or
-  `z`, they show `no_sibilant_words_in_transcript`.
+  word_gated` flag). If aligned phone intervals are present, aligned
+  `/s/` and `/z/` phones take precedence over transcript-word windows.
+  When both the timing layer and spectral detector agree on a segment,
+  the tile confidence unlocks to **high** with a `word_gated` or
+  `phone_gated` reason. If timing is unavailable, the sibilant tiles
+  show `transcript_unavailable`; if the available timing layer contains
+  no sibilant candidates, they show either
+  `no_sibilant_words_in_transcript` or
+  `no_sibilant_phones_in_alignment`.
 - **Off** — skips the detector entirely. Useful for recordings where
   the high-frequency spectrum is dominated by noise or music and the
   detector produces misleading values.
@@ -112,6 +117,11 @@ boundary). This leaves a few honest edge cases:
 
 If either trade-off matters for your use case, stick with the default
 **energy** method.
+
+Aligned phone windows avoid the orthographic trade-offs above when a
+phone-level layer is available, but they inherit the aligner's own
+dictionary, model, transcript, and language limits. They are timing
+evidence, not pronunciation scoring.
 
 ## Caveats
 

@@ -93,10 +93,10 @@ variable. But systematic, large jumps usually point to one of:
 - **Spectrum bars empty:** the analysis did not produce valid pitch
   or dispersion values. Check for "unavailable" confidence and the
   reason codes listed above.
-- **Vowel space / per-vowel cards hidden:** transcription did not
-  find enough distinct vowel classes, or transcription itself
-  failed. These cards hide silently when empty rather than showing
-  a placeholder.
+- **Vowel space / per-vowel cards hidden:** vowel timing did not find
+  enough distinct classes, or the transcript/alignment layer needed for
+  timing was unavailable. These cards hide silently when empty rather
+  than showing a placeholder.
 - **History sidebar empty:** the local storage layer may not be
   writable. Check disk permissions on the platform-data directory.
 

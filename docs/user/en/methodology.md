@@ -70,8 +70,15 @@ below are the plain-language expansions users see.
 | `ltas_unavailable`               | LTAS complements could not be computed; reported as a reason without downgrading primary voice-quality confidence. |
 | `perturbation_unavailable`       | Local jitter/shimmer could not be computed; reported as a reason without downgrading primary voice-quality confidence. |
 | `heuristic_detector`             | Sibilant tile is capped at moderate because the detector is a heuristic, not phone-level segmentation.            |
+| `word_gated`                     | Transcript word timing and the spectral sibilant detector agreed, so sibilant confidence can rise above the heuristic cap. |
+| `phone_gated`                    | Aligned `/s/` or `/z/` phone timing and the spectral sibilant detector agreed, so sibilant confidence can rise above the heuristic cap. |
 | `sibilant_analysis_disabled`     | Sibilant analysis was turned off in settings.                                                                     |
 | `no_sibilant_detected`           | The detector ran but did not find enough sibilant-like segments.                                                  |
+| `transcript_unavailable`         | Word-gated sibilant analysis was selected, but neither transcript words nor aligned phone intervals were available. |
+| `no_sibilant_words_in_transcript`| Transcript words were available, but none matched the narrow `/s/` or `/z/` word filter.                          |
+| `no_sibilant_frames_in_words`    | Candidate transcript words were present, but the spectral detector rejected every frame inside them.              |
+| `no_sibilant_phones_in_alignment`| Phone alignment was present, but it did not include aligned `/s/` or `/z/` intervals.                             |
+| `no_sibilant_frames_in_phones`   | Aligned `/s/` or `/z/` phones were present, but the spectral detector rejected every frame inside them.           |
 | `descriptive_cue`                | Speaker similarity is capped at moderate because it is a progress-tracking cue, not verification.                 |
 | `speaker_similarity_disabled`    | No reference selected.                                                                                            |
 | `no_reference`                   | No enrolled reference is available for the selected name.                                                         |
@@ -133,6 +140,10 @@ cross-session comparison. This matters in practice:
 - **English-centric vowel classes.** The per-vowel aggregator uses a
   set of vowel classes derived from English corpora. Other languages
   either fall into the nearest class or are ignored.
+- **Alignment layers are optional and English-scoped.** Transcript word
+  timestamps can exist without phone/vowel layers. Phone and vowel
+  alignment currently reports availability only for English (`en`) and
+  is a timing aid, not pronunciation scoring or perceptual validation.
 - **Uncalibrated intensity.** See [Intensity](/docs/intensity).
 - **Reference bands are English-adult overlays.** See
   [What is Vocal Analyzer?](/docs/what-is-vocal-analyzer) for the

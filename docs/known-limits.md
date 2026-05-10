@@ -8,6 +8,8 @@ Vocal Analyzer v1.0 does not claim any of the following:
   robustness beyond the exact benchmark rows and synthetic stressors tested.
 - Clinical diagnosis or voice-health screening.
 - Speaker verification.
+- Pronunciation scoring, accent assessment, or phone-level correctness
+  claims from optional alignment layers.
 
 The project can still describe acoustic changes inside a recording, compare
 those changes to continuity baselines, and report selected acoustic pitch and
@@ -25,3 +27,5 @@ boundary need separate corpus work, protocol design, and validation.
   redistribution paths.
 - External anchors for sibilant metrics.
 - Natural-speech pitch/formant expansion and license-clean voice-quality anchors.
+- Broader-language phone/vowel alignment beyond the current English-scoped
+  timing layer.

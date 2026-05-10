@@ -47,12 +47,16 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 1. `cli/analyze_cmd.py` collects flags and creates `AnalysisConfig`.
 2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
 3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
-4. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`, `per_vowel`, or `both`.
-5. `extract_hnr()` computes descriptive clarity context, and `extract_corrected_voice_quality()` computes the structured descriptive voice-quality metrics while preserving the legacy `spectral_tilt` alias.
-6. The engine returns one `AnalysisResult`.
-7. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
-8. `cli/display.py` renders rich terminal output, JSON, or Markdown.
-9. `storage/jobs.py` optionally persists a completed analyze job to local history.
+4. Optional transcript/alignment work builds word, phone, and vowel
+   timing layers when the selected backend can provide them.
+5. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`,
+   `per_vowel`, or `both`; aligned vowel intervals are additive inputs
+   when present.
+6. `extract_hnr()` computes descriptive clarity context, and `extract_corrected_voice_quality()` computes the structured descriptive voice-quality metrics while preserving the legacy `spectral_tilt` alias.
+7. The engine returns one `AnalysisResult`.
+8. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
+9. `cli/display.py` renders rich terminal output, JSON, or Markdown.
+10. `storage/jobs.py` optionally persists a completed analyze job to local history.
 
 ## What is architecturally special here
 
@@ -61,6 +65,10 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 - The formant pipeline has **two modes**:
   - whole-recording: historical continuity baseline
   - per-vowel: more precise but additive
+- Alignment has **three layers**:
+  - transcript words: available when transcription succeeds
+  - phones: optional backend-provided intervals
+  - vowels: optional phone subset used by per-vowel analysis
 - Benchmarks are a **separate subsystem** that reuses the product as a library rather than duplicating analysis logic.
 - Comparison logic intentionally strips raw per-vowel segment detail so benchmark stability tracks only the stable aggregate metrics.
 - Reference-band overlays are currently applied to `pitch` and `formant_dispersion` (the resonance proxy); voice quality, raw F1/F2/F3, semitone variability, and HNR remain descriptive context. Bands are reference overlays, not clinical cutoffs.
@@ -70,6 +78,9 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 - Whole-recording formants back the flat `f1_median` / `f2_median` / `f3_median` fields whenever available.
 - Whole-recording resonance metadata (`f4_median`, `formant_ceiling_hz`, `formant_dispersion_hz`, `vtl_cm`) stays attached to the whole-recording baseline when present.
 - Per-vowel analysis is additive and must not silently redefine historical benchmark or history semantics.
+- Phone/vowel alignment layers are timing aids only. They must not be
+  presented as pronunciation scoring, accent assessment, speaker
+  verification, or validated perceptual claims.
 - `benchmarks/` remains a sibling subsystem, but its Python modules and
   committed public baseline JSON ship in the wheel so the dashboard works
   from an installed environment.

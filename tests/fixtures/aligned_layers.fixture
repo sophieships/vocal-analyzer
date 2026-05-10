@@ -1,0 +1,110 @@
+{
+  "description": "Deterministic English aligned segment fixture for tests that need word, phone, and vowel layers without running a live forced aligner.",
+  "alignment": {
+    "backend_name": "mfa",
+    "requested_backend": "mfa",
+    "language": "en",
+    "word_status": {
+      "state": "available",
+      "reason": "forced_alignment"
+    },
+    "phone_status": {
+      "state": "available",
+      "reason": "forced_alignment"
+    },
+    "vowel_status": {
+      "state": "available",
+      "reason": "forced_alignment"
+    },
+    "word_segments": [
+      {
+        "text": "sip",
+        "start": 0.1,
+        "end": 0.42
+      },
+      {
+        "text": "zoo",
+        "start": 0.5,
+        "end": 0.86
+      },
+      {
+        "text": "heed",
+        "start": 0.94,
+        "end": 1.28
+      }
+    ],
+    "phone_segments": [
+      {
+        "label": "S",
+        "start": 0.1,
+        "end": 0.19,
+        "word_text": "sip"
+      },
+      {
+        "label": "IH",
+        "start": 0.19,
+        "end": 0.32,
+        "word_text": "sip"
+      },
+      {
+        "label": "P",
+        "start": 0.32,
+        "end": 0.42,
+        "word_text": "sip"
+      },
+      {
+        "label": "Z",
+        "start": 0.5,
+        "end": 0.62,
+        "word_text": "zoo"
+      },
+      {
+        "label": "UW",
+        "start": 0.62,
+        "end": 0.86,
+        "word_text": "zoo"
+      },
+      {
+        "label": "HH",
+        "start": 0.94,
+        "end": 1.02,
+        "word_text": "heed"
+      },
+      {
+        "label": "IY",
+        "start": 1.02,
+        "end": 1.2,
+        "word_text": "heed"
+      },
+      {
+        "label": "D",
+        "start": 1.2,
+        "end": 1.28,
+        "word_text": "heed"
+      }
+    ],
+    "vowel_segments": [
+      {
+        "label": "IH",
+        "start": 0.19,
+        "end": 0.32,
+        "word_text": "sip",
+        "vowel_class": "close-front"
+      },
+      {
+        "label": "UW",
+        "start": 0.62,
+        "end": 0.86,
+        "word_text": "zoo",
+        "vowel_class": "close-back"
+      },
+      {
+        "label": "IY",
+        "start": 1.02,
+        "end": 1.2,
+        "word_text": "heed",
+        "vowel_class": "close-front"
+      }
+    ]
+  }
+}

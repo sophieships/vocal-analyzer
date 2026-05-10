@@ -289,9 +289,10 @@ _TOOLTIPS: dict[str, str] = {
         "noise, and recording conditions."
     ),
     "sibilant_cog": (
-        "Heuristic center of gravity for /s/-like high-frequency frication. "
-        "Higher values indicate more high-frequency concentration, but this "
-        "is not phone-level segmentation and is sensitive to recording chain."
+        "Center of gravity for /s/-like high-frequency frication. Higher "
+        "values indicate more high-frequency concentration; read it with the "
+        "reported method because default heuristic detection and optional "
+        "timing-gated detection carry different confidence."
     ),
     "sibilant_spread": (
         "Spectral spread around the heuristic sibilant center of gravity. "

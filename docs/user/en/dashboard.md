@@ -37,8 +37,8 @@ Analysis overrides, applied to the next upload:
 - **Formant mode** — whole, per-vowel, or both. See
   [Goal profiles](/docs/profiles) on why whole-recording is the
   continuity anchor.
-- **Sibilant analysis** — energy heuristic (default) or off. See
-  [Sibilants](/docs/sibilants).
+- **Sibilant analysis** — energy heuristic (default), word-gated, or
+  off. See [Sibilants](/docs/sibilants).
 - **Speaker reference** — optional; only appears when enrollments
   exist. See [Speaker similarity](/docs/speaker-similarity).
 - **Adaptive pitch range / optimize formant ceiling** checkboxes.
