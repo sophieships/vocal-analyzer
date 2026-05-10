@@ -295,15 +295,15 @@ _TOOLTIPS: dict[str, str] = {
         "timing-gated detection carry different confidence."
     ),
     "sibilant_spread": (
-        "Spectral spread around the heuristic sibilant center of gravity. "
+        "Spectral spread around the sibilant center of gravity. "
         "Higher values indicate a broader frication spectrum."
     ),
     "sibilant_skewness": (
-        "Spectral skewness of heuristic sibilant-like frication. Describes "
+        "Spectral skewness of sibilant-like frication. Describes "
         "asymmetry of the detected frication spectrum."
     ),
     "sibilant_kurtosis": (
-        "Spectral kurtosis of heuristic sibilant-like frication. Describes "
+        "Spectral kurtosis of sibilant-like frication. Describes "
         "how peaked or flat the detected frication spectrum is."
     ),
     "voice_quality": (
