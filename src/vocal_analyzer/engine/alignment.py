@@ -323,15 +323,30 @@ def build_alignment_data(
 
     phone_segments = list(alignment_result.phone_segments)
     vowel_segments = list(alignment_result.vowel_segments)
+    layer_unavailable_reason = (
+        "alignment_backend_unavailable"
+        if word_reason == "transcript_backend_fallback"
+        else None
+    )
+    layer_unavailable_message = (
+        "Requested alignment backend is not configured for phone/vowel layers; "
+        "using transcript word timestamps only."
+        if layer_unavailable_reason is not None
+        else None
+    )
     phone_status = _segment_layer_status(
         layer_name="Phone",
         segments_present=bool(phone_segments),
         language=resolved_language,
+        unavailable_reason=layer_unavailable_reason,
+        unavailable_message=layer_unavailable_message,
     )
     vowel_status = _segment_layer_status(
         layer_name="Vowel",
         segments_present=bool(vowel_segments),
         language=resolved_language,
+        unavailable_reason=layer_unavailable_reason,
+        unavailable_message=layer_unavailable_message,
     )
     return AlignmentData(
         backend_name=alignment_result.backend_name,
@@ -368,9 +383,17 @@ def _segment_layer_status(
     layer_name: str,
     segments_present: bool,
     language: str | None,
+    unavailable_reason: str | None = None,
+    unavailable_message: str | None = None,
 ) -> SegmentLayerStatus:
     if segments_present:
         return SegmentLayerStatus(state="available", reason="forced_alignment")
+    if unavailable_reason is not None:
+        return SegmentLayerStatus(
+            state="unavailable",
+            reason=unavailable_reason,
+            message=unavailable_message,
+        )
     if language is not None and language not in SUPPORTED_PHONE_VOWEL_ALIGNMENT_LANGUAGES:
         return SegmentLayerStatus(
             state="unavailable",

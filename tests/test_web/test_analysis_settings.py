@@ -75,6 +75,8 @@ def test_unknown_alignment_backend_rejected():
 def test_invalid_alignment_language_rejected():
     with pytest.raises(ValidationError):
         AnalysisSettings(alignment_language="en_123")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="en--us")
 
 
 def test_unknown_whisper_model_rejected():

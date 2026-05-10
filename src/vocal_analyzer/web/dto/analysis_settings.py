@@ -11,6 +11,7 @@ sent an empty input, please use the default").
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
@@ -33,6 +34,7 @@ PITCH_CEILING_MAX = 1200.0
 
 _TRUE_TOKENS = {"1", "true", "yes", "on"}
 _FALSE_TOKENS = {"0", "false", "no", "off"}
+_LANGUAGE_TAG_RE = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
 
 
 def _coerce_optional_bool(raw: object) -> object:
@@ -135,7 +137,7 @@ class AnalysisSettings(BaseDTO):
         if value is None:
             return None
         normalized = value.lower()
-        if not normalized.replace("-", "").isalpha():
+        if _LANGUAGE_TAG_RE.fullmatch(normalized) is None:
             raise ValueError("alignment_language must be a language tag")
         return normalized
 

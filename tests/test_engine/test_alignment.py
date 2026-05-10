@@ -90,8 +90,8 @@ def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
     assert data.word_status.message is not None
     assert [segment.text for segment in data.word_segments] == ["sip", "zoo"]
     assert data.phone_status.state == "unavailable"
-    assert data.phone_status.reason == "phone_model_unavailable"
-    assert data.vowel_status.reason == "phone_model_unavailable"
+    assert data.phone_status.reason == "alignment_backend_unavailable"
+    assert data.vowel_status.reason == "alignment_backend_unavailable"
 
 
 def test_build_alignment_data_marks_no_transcript_unavailable() -> None:
