@@ -253,9 +253,13 @@ def test_measure_aligned_vowel_segments_trims_transition_edges() -> None:
     )
     formant = _SequenceFormant(
         {
-            1: [100.0] + [500.0] * 18 + [900.0],
-            2: [1000.0] + [1600.0] * 18 + [2500.0],
-            3: [2400.0] + [2800.0] * 18 + [3400.0],
+            1: [450.0] * 4 + [540.0 + 5.0 * i for i in range(12)] + [450.0] * 4,
+            2: [1450.0] * 4
+            + [1600.0 + 10.0 * i for i in range(12)]
+            + [1450.0] * 4,
+            3: [2600.0] * 4
+            + [2800.0 + 10.0 * i for i in range(12)]
+            + [2600.0] * 4,
         }
     )
 
@@ -267,8 +271,8 @@ def test_measure_aligned_vowel_segments_trims_transition_edges() -> None:
     )
 
     assert len(segments) == 1
-    assert segments[0].f1 == 500.0
-    assert segments[0].f2 == 1600.0
+    assert segments[0].f1 == 567.5
+    assert segments[0].f2 == 1655.0
 
 
 def test_measure_aligned_vowel_segments_falls_back_to_formant_class() -> None:

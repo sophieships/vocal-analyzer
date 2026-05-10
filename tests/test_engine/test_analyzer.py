@@ -30,6 +30,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.models.timeline import PhoneSegment
+from vocal_analyzer.models.transcription import TranscriptSegment
 
 
 def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
@@ -121,8 +122,6 @@ def test_analyze_workspace_empty_aligned_phones_falls_back_to_word_gated(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vocal_analyzer.models.transcription import TranscriptSegment
-
     config = AnalysisConfig(sibilant_method="word_gated")
     workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
 
@@ -153,6 +152,25 @@ def test_analyze_workspace_empty_aligned_phones_falls_back_to_word_gated(
     assert result.sibilants is None
     assert result.metric_evidence["sibilants"].reasons == (
         "no_sibilant_words_in_transcript",
+    )
+
+
+def test_analyze_workspace_nonempty_aligned_phones_take_precedence(
+    sine_200hz: parselmouth.Sound,
+) -> None:
+    config = AnalysisConfig(sibilant_method="word_gated")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+
+    result = analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=[TranscriptSegment(text="see", start=0.1, end=0.2)],
+        aligned_phone_segments=[PhoneSegment(label="AA", start=0.1, end=0.2)],
+    )
+
+    assert result.sibilants is None
+    assert result.metric_evidence["sibilants"].reasons == (
+        "no_sibilant_phones_in_alignment",
     )
 
 

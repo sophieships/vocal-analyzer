@@ -898,9 +898,10 @@ def analyze_sound(
 
     ``transcript_segments`` and ``aligned_phone_segments`` are consumed
     only when ``config.sibilant_method == "word_gated"``; other methods
-    ignore them. Phone intervals take precedence when present. When
-    ``"word_gated"`` is selected without either source, the sibilant
-    result is unavailable with a ``transcript_unavailable`` reason.
+    ignore them. Non-empty phone intervals take precedence over
+    transcript segments. When ``"word_gated"`` is selected without either
+    source, the sibilant result is unavailable with a
+    ``transcript_unavailable`` reason.
     ``aligned_vowel_segments`` are consumed only by the additive
     per-vowel formant path; whole-recording formants remain the primary
     continuity baseline when both modes are available.
