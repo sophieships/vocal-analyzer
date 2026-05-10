@@ -24,10 +24,12 @@ import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.models.results import (
+    VALID_VOWEL_CLASS_NAMES,
     VowelClassName,
     VowelClassSummary,
     VowelSegment,
 )
+from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 # --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
 # English-inspired heuristic: the class centres below reflect American
@@ -116,6 +118,101 @@ def detect_vowel_segments(
             segments.append(segment)
 
     return _merge_overlapping(segments)
+
+
+def measure_aligned_vowel_segments(
+    aligned_segments: list[AlignedVowelSegment],
+    voiced_info: VoicedFrameInfo,
+    formant: parselmouth.Formant,
+    *,
+    sound_duration: float,
+) -> list[VowelSegment]:
+    """Measure formants inside externally aligned vowel intervals."""
+    if len(voiced_info.voiced_times) == 0 or not aligned_segments:
+        return []
+
+    time_step = 0.005
+    voiced_set = {round(t / 0.01) for t in voiced_info.voiced_times}
+
+    def is_voiced(t: float) -> bool:
+        return round(t / 0.01) in voiced_set
+
+    measured: list[VowelSegment] = []
+    for segment in aligned_segments:
+        start = max(segment.start, 0.0)
+        end = min(segment.end, sound_duration)
+        if end <= start or end - start < MIN_SEGMENT_DURATION:
+            continue
+        measured_segment = _measure_aligned_vowel_segment(
+            segment,
+            start,
+            end,
+            formant,
+            is_voiced,
+            time_step=time_step,
+        )
+        if measured_segment is not None:
+            measured.append(measured_segment)
+    return _merge_overlapping(measured)
+
+
+def _measure_aligned_vowel_segment(
+    aligned_segment: AlignedVowelSegment,
+    start: float,
+    end: float,
+    formant: parselmouth.Formant,
+    is_voiced: Callable[[float], bool],
+    *,
+    time_step: float,
+) -> VowelSegment | None:
+    sample_times = np.arange(start, end, time_step)
+    if len(sample_times) < MIN_STABLE_FRAMES:
+        return None
+
+    f1_vals, f2_vals, f3_vals = [], [], []
+    for t in sample_times:
+        if not is_voiced(float(t)):
+            continue
+        f1 = formant.get_value_at_time(1, float(t))
+        f2 = formant.get_value_at_time(2, float(t))
+        f3 = formant.get_value_at_time(3, float(t))
+        if not math.isnan(f1) and not math.isnan(f2):
+            f1_vals.append(f1)
+            f2_vals.append(f2)
+            if not math.isnan(f3):
+                f3_vals.append(f3)
+
+    if len(f1_vals) < MIN_STABLE_FRAMES:
+        return None
+
+    f1_arr = np.array(f1_vals)
+    f2_arr = np.array(f2_vals)
+    f1_cv = float(np.std(f1_arr) / np.mean(f1_arr)) if np.mean(f1_arr) > 0 else 1.0
+    f2_cv = float(np.std(f2_arr) / np.mean(f2_arr)) if np.mean(f2_arr) > 0 else 1.0
+    avg_cv = (f1_cv + f2_cv) / 2
+    if avg_cv > REJECTION_CV:
+        return None
+
+    stability = max(0.0, min(1.0, 1.0 - avg_cv / MAX_FORMANT_CV))
+    f1_median = round(float(np.median(f1_arr)), 1)
+    f2_median = round(float(np.median(f2_arr)), 1)
+    f3_median = round(float(np.median(f3_vals)), 1) if f3_vals else None
+    vowel_class = (
+        aligned_segment.vowel_class
+        if aligned_segment.vowel_class in VALID_VOWEL_CLASS_NAMES
+        else _classify_vowel(f1_median, f2_median)
+    )
+
+    return VowelSegment(
+        start_time=round(start, 4),
+        end_time=round(end, 4),
+        duration=round(end - start, 4),
+        f1=f1_median,
+        f2=f2_median,
+        f3=f3_median,
+        stability_score=round(stability, 3),
+        vowel_class=vowel_class,
+    )
 
 
 def _find_intensity_peaks(

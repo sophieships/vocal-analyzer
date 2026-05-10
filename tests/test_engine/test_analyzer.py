@@ -18,6 +18,7 @@ from vocal_analyzer.engine.analyzer import (
 )
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
+from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
 from vocal_analyzer.models.results import (
     AudioInfo,
     FormantResult,
@@ -28,6 +29,7 @@ from vocal_analyzer.models.results import (
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
+from vocal_analyzer.models.timeline import PhoneSegment
 
 
 def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
@@ -76,6 +78,43 @@ def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
 def test_analysis_config_rejects_unknown_sibilant_method() -> None:
     with pytest.raises(ValueError, match="sibilant_method must be one of"):
         AnalysisConfig(sibilant_method="allosaurus")
+
+
+def test_analyze_workspace_prefers_phone_gated_sibilants_when_available(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = AnalysisConfig(sibilant_method="word_gated")
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    phone_result = SibilantResult(
+        center_of_gravity_hz=6500.0,
+        spread_hz=700.0,
+        skewness=0.1,
+        kurtosis=2.5,
+        segment_count=3,
+        total_duration_s=0.12,
+        method="phone_gated",
+    )
+
+    def fake_phone_gated(*_args, **_kwargs):
+        return WordGatedSibilantOutcome(phone_result, "ok")
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "extract_sibilant_moments_phone_gated",
+        fake_phone_gated,
+    )
+
+    result = analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=[],
+        aligned_phone_segments=[PhoneSegment(label="S", start=0.1, end=0.2)],
+    )
+
+    assert result.sibilants is phone_result
+    assert result.metric_evidence["sibilants"].confidence == "high"
+    assert result.metric_evidence["sibilants"].reasons == ("phone_gated",)
 
 
 @pytest.mark.parametrize("method", ["off", "cosine"])

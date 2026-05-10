@@ -50,6 +50,7 @@ from vocal_analyzer.engine.quality import (
 from vocal_analyzer.engine.sibilants import (
     WordGatedReason,
     extract_sibilant_moments,
+    extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
 )
 from vocal_analyzer.engine.voice_quality import (
@@ -73,6 +74,7 @@ from vocal_analyzer.models.results import (
     PitchResult,
     SpeakerSimilarityResult,
 )
+from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
@@ -264,6 +266,7 @@ def _build_metric_evidence(
     sibilant_method: SibilantAnalysisMethod = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
+    sibilant_result_method: str | None = None,
     sibilant_word_gated_reason: WordGatedReason | None = None,
     coherence: F0TiltCoherence | None = None,
     has_speaker_similarity: bool = False,
@@ -445,9 +448,13 @@ def _build_metric_evidence(
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_detected")
     else:
-        if sibilant_method == "word_gated":
+        if sibilant_method == "word_gated" and has_sibilants:
             sibilant_confidence = "high"
-            sibilant_reasons.append("word_gated")
+            sibilant_reasons.append(
+                "phone_gated"
+                if sibilant_result_method == "phone_gated"
+                else "word_gated"
+            )
         else:
             sibilant_confidence = "moderate"
             sibilant_reasons.append("heuristic_detector")
@@ -685,6 +692,8 @@ def analyze_workspace(
     config: AnalysisConfig | None = None,
     *,
     transcript_segments: list[TranscriptSegment] | None = None,
+    aligned_phone_segments: list[PhoneSegment] | None = None,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
@@ -723,6 +732,7 @@ def analyze_workspace(
             mode=config.formant_mode,
             optimize_ceiling=config.optimize_formant_ceiling,
             analysis=workspace.formant_analysis,
+            aligned_vowel_segments=aligned_vowel_segments,
         )
         voice_quality = extract_corrected_voice_quality(
             sound,
@@ -759,7 +769,13 @@ def analyze_workspace(
         if config.sibilant_method == "energy":
             sibilants = extract_sibilant_moments(sound, voiced_info)
         elif config.sibilant_method == "word_gated":
-            if transcript_segments is None:
+            if aligned_phone_segments:
+                outcome = extract_sibilant_moments_phone_gated(
+                    sound, voiced_info, aligned_phone_segments,
+                )
+                sibilants = outcome.result
+                sibilant_word_gated_reason = outcome.reason
+            elif transcript_segments is None:
                 sibilant_word_gated_reason = "transcript_unavailable"
             else:
                 outcome = extract_sibilant_moments_word_gated(
@@ -814,6 +830,7 @@ def analyze_workspace(
         sibilant_segment_count=(
             sibilants.segment_count if sibilants is not None else None
         ),
+        sibilant_result_method=sibilants.method if sibilants is not None else None,
         sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=f0_tilt_coherence,
         has_speaker_similarity=speaker_similarity is not None,
@@ -857,6 +874,8 @@ def analyze_sound(
     file_path: str = "<unknown>",
     *,
     transcript_segments: list[TranscriptSegment] | None = None,
+    aligned_phone_segments: list[PhoneSegment] | None = None,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> AnalysisResult:
     """Run full analysis on an already-loaded Sound object.
 
@@ -875,6 +894,8 @@ def analyze_sound(
         workspace,
         config=config,
         transcript_segments=transcript_segments,
+        aligned_phone_segments=aligned_phone_segments,
+        aligned_vowel_segments=aligned_vowel_segments,
     )
 
 

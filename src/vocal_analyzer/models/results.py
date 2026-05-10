@@ -63,8 +63,12 @@ VALID_F0_TILT_COHERENCE_CLASSES: tuple[F0TiltCoherenceClass, ...] = (
     "divergent",
 )
 
-SibilantMethodName: TypeAlias = Literal["energy", "word_gated"]
-VALID_SIBILANT_METHODS: tuple[SibilantMethodName, ...] = ("energy", "word_gated")
+SibilantMethodName: TypeAlias = Literal["energy", "word_gated", "phone_gated"]
+VALID_SIBILANT_METHODS: tuple[SibilantMethodName, ...] = (
+    "energy",
+    "word_gated",
+    "phone_gated",
+)
 
 
 def _deserialize_optional_f3(value: float | None) -> float | None:

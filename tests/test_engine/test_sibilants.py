@@ -14,8 +14,10 @@ from vocal_analyzer.engine.sibilants import (
     _is_sibilant_word,
     _spectral_center_of_gravity,
     extract_sibilant_moments,
+    extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
 )
+from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 
@@ -370,6 +372,27 @@ def test_extract_sibilant_moments_word_gated_rejects_zero_length_segments() -> N
     word_intervals = [_seg("sass", 0.1, 0.1)]
 
     outcome = extract_sibilant_moments_word_gated(sound, _voiced_info(), word_intervals)
+
+    assert outcome.reason == "no_sibilant_words"
+    assert outcome.result is None
+
+
+def test_extract_sibilant_moments_phone_gated_inside_s_phone() -> None:
+    sound = _sound(_tone(6_500.0))
+    phones = [PhoneSegment(label="S", start=0.05, end=0.25, word_text="sip")]
+
+    outcome = extract_sibilant_moments_phone_gated(sound, _voiced_info(), phones)
+
+    assert outcome.reason == "ok"
+    assert outcome.result is not None
+    assert outcome.result.method == "phone_gated"
+
+
+def test_extract_sibilant_moments_phone_gated_ignores_non_sibilant_phone() -> None:
+    sound = _sound(_tone(6_500.0))
+    phones = [PhoneSegment(label="IH", start=0.05, end=0.25, word_text="sip")]
+
+    outcome = extract_sibilant_moments_phone_gated(sound, _voiced_info(), phones)
 
     assert outcome.reason == "no_sibilant_words"
     assert outcome.result is None

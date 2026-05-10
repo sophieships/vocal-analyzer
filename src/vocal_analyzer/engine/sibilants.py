@@ -21,6 +21,7 @@ import parselmouth
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.voicing import is_near_voiced_time
 from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
+from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
@@ -376,6 +377,40 @@ def extract_sibilant_moments_word_gated(
     ]
     segments = _form_sibilant_segments(in_window)
     result = _aggregate_sibilant_segments(segments, method="word_gated")
+    if result is None:
+        return WordGatedSibilantOutcome(None, "no_frames_detected")
+    return WordGatedSibilantOutcome(result, "ok")
+
+
+_SIBILANT_PHONE_LABELS: Final[frozenset[str]] = frozenset({"s", "z"})
+
+
+def _is_sibilant_phone(label: str) -> bool:
+    normalized = "".join(ch for ch in label.lower() if ch.isalpha())
+    return normalized in _SIBILANT_PHONE_LABELS
+
+
+def extract_sibilant_moments_phone_gated(
+    sound: parselmouth.Sound,
+    voiced_info: VoicedFrameInfo,
+    phone_intervals: Sequence[PhoneSegment],
+) -> WordGatedSibilantOutcome:
+    """Return sibilant moments computed only within aligned /s z/ phones."""
+    windows = [
+        (segment.start, segment.end)
+        for segment in phone_intervals
+        if segment.end > segment.start and _is_sibilant_phone(segment.label)
+    ]
+    if not windows:
+        return WordGatedSibilantOutcome(None, "no_sibilant_words")
+
+    candidates = _detect_candidate_frames(sound, voiced_info)
+    in_window = [
+        frame for frame in candidates
+        if any(start <= frame.center_time <= end for start, end in windows)
+    ]
+    segments = _form_sibilant_segments(in_window)
+    result = _aggregate_sibilant_segments(segments, method="phone_gated")
     if result is None:
         return WordGatedSibilantOutcome(None, "no_frames_detected")
     return WordGatedSibilantOutcome(result, "ok")

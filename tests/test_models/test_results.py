@@ -138,7 +138,7 @@ def test_metric_evidence_coerces_list_reasons_to_tuple():
     assert evidence.reasons == ("low_snr",)
 
 
-@pytest.mark.parametrize("method", ["energy", "word_gated"])
+@pytest.mark.parametrize("method", ["energy", "word_gated", "phone_gated"])
 def test_sibilant_result_round_trip(method: str) -> None:
     original = SibilantResult(
         center_of_gravity_hz=7234.5,

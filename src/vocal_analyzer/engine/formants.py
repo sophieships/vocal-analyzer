@@ -32,6 +32,7 @@ from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.vowel_segments import (
     compute_weighted_formants,
     detect_vowel_segments,
+    measure_aligned_vowel_segments,
     summarize_by_vowel_class,
 )
 from vocal_analyzer.models.acoustics import (
@@ -45,6 +46,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     WholeRecordingFormantAnalysis,
 )
+from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
 logger = logging.getLogger(__name__)
@@ -108,6 +110,7 @@ def extract_formants(
     mode: FormantAnalysisMode = "both",
     optimize_ceiling: bool = True,
     analysis: PreparedFormantAnalysis | None = None,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> FormantResult:
     """Extract formants using whole-recording, per-vowel, or both modes.
 
@@ -140,6 +143,7 @@ def extract_formants(
             sound,
             voiced_info,
             analysis=analysis,
+            aligned_vowel_segments=aligned_vowel_segments,
         )
 
     return FormantResult(
@@ -217,17 +221,26 @@ def extract_per_vowel_formants(
     voiced_info: VoicedFrameInfo,
     *,
     analysis: PreparedFormantAnalysis,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> PerVowelFormantAnalysis | None:
     """Extract stability-weighted formants from detected vowel segments."""
     if len(voiced_info.voiced_times) == 0:
         return None
 
     try:
-        segments = detect_vowel_segments(
-            sound,
-            voiced_info,
-            formant=analysis.formant,
-        )
+        if aligned_vowel_segments:
+            segments = measure_aligned_vowel_segments(
+                aligned_vowel_segments,
+                voiced_info,
+                analysis.formant,
+                sound_duration=sound.get_total_duration(),
+            )
+        else:
+            segments = detect_vowel_segments(
+                sound,
+                voiced_info,
+                formant=analysis.formant,
+            )
     except parselmouth.PraatError as exc:
         logger.warning("Per-vowel formant analysis unavailable: %s", exc)
         return None
@@ -243,6 +256,11 @@ def extract_per_vowel_formants(
         segment_count=len(segments),
         vowel_class_count=len(summaries),
         mean_stability=mean_stability,
+        language_model=(
+            "aligned_vowel_segments"
+            if aligned_vowel_segments
+            else "english_heuristic"
+        ),
     )
     return PerVowelFormantAnalysis(
         aggregate=FormantAggregate(
