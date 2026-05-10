@@ -3,6 +3,32 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Literal, TypeAlias
+
+AlignmentLayerState: TypeAlias = Literal["available", "unavailable", "error"]
+
+
+@dataclass
+class SegmentLayerStatus:
+    """Availability state for one aligned segment layer."""
+
+    state: AlignmentLayerState
+    reason: str
+    message: str | None = None
+
+    def to_dict(self) -> dict:
+        result = {"state": self.state, "reason": self.reason}
+        if self.message is not None:
+            result["message"] = self.message
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> SegmentLayerStatus:
+        return cls(
+            state=data["state"],
+            reason=data["reason"],
+            message=data.get("message"),
+        )
 
 
 @dataclass
@@ -36,6 +62,116 @@ class WordSegment:
     @classmethod
     def from_dict(cls, data: dict) -> WordSegment:
         return cls(text=data["text"], start=data["start"], end=data["end"])
+
+
+@dataclass
+class PhoneSegment:
+    """A phone-level interval from an optional forced-alignment backend."""
+
+    label: str
+    start: float
+    end: float
+    word_text: str | None = None
+
+    def to_dict(self) -> dict:
+        result = {"label": self.label, "start": self.start, "end": self.end}
+        if self.word_text is not None:
+            result["word_text"] = self.word_text
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> PhoneSegment:
+        return cls(
+            label=data["label"],
+            start=data["start"],
+            end=data["end"],
+            word_text=data.get("word_text"),
+        )
+
+
+@dataclass
+class AlignedVowelSegment:
+    """A vowel phone interval normalized for future per-vowel analysis."""
+
+    label: str
+    start: float
+    end: float
+    word_text: str | None = None
+    vowel_class: str | None = None
+
+    def to_dict(self) -> dict:
+        result = {"label": self.label, "start": self.start, "end": self.end}
+        if self.word_text is not None:
+            result["word_text"] = self.word_text
+        if self.vowel_class is not None:
+            result["vowel_class"] = self.vowel_class
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict) -> AlignedVowelSegment:
+        return cls(
+            label=data["label"],
+            start=data["start"],
+            end=data["end"],
+            word_text=data.get("word_text"),
+            vowel_class=data.get("vowel_class"),
+        )
+
+
+@dataclass
+class AlignmentData:
+    """Aligned segment layers exposed by the web API.
+
+    Word intervals can come from the transcript backend today. Phone and
+    vowel intervals remain optional layers so unavailable models/languages
+    can be represented without breaking word-only or no-transcript flows.
+    """
+
+    backend_name: str | None
+    requested_backend: str | None
+    language: str | None
+    word_status: SegmentLayerStatus
+    phone_status: SegmentLayerStatus
+    vowel_status: SegmentLayerStatus
+    word_segments: list[WordSegment] = field(default_factory=list)
+    phone_segments: list[PhoneSegment] = field(default_factory=list)
+    vowel_segments: list[AlignedVowelSegment] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "backend_name": self.backend_name,
+            "requested_backend": self.requested_backend,
+            "language": self.language,
+            "word_status": self.word_status.to_dict(),
+            "phone_status": self.phone_status.to_dict(),
+            "vowel_status": self.vowel_status.to_dict(),
+            "word_segments": [segment.to_dict() for segment in self.word_segments],
+            "phone_segments": [segment.to_dict() for segment in self.phone_segments],
+            "vowel_segments": [segment.to_dict() for segment in self.vowel_segments],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> AlignmentData:
+        return cls(
+            backend_name=data.get("backend_name"),
+            requested_backend=data.get("requested_backend"),
+            language=data.get("language"),
+            word_status=SegmentLayerStatus.from_dict(data["word_status"]),
+            phone_status=SegmentLayerStatus.from_dict(data["phone_status"]),
+            vowel_status=SegmentLayerStatus.from_dict(data["vowel_status"]),
+            word_segments=[
+                WordSegment.from_dict(segment)
+                for segment in data.get("word_segments", [])
+            ],
+            phone_segments=[
+                PhoneSegment.from_dict(segment)
+                for segment in data.get("phone_segments", [])
+            ],
+            vowel_segments=[
+                AlignedVowelSegment.from_dict(segment)
+                for segment in data.get("vowel_segments", [])
+            ],
+        )
 
 
 @dataclass
@@ -73,6 +209,12 @@ class TimelineData:
     word_segments: list[WordSegment] = field(default_factory=list)
     """Word-level transcript segments from Whisper (if available)."""
 
+    phone_segments: list[PhoneSegment] = field(default_factory=list)
+    """Phone-level forced-alignment intervals (if available)."""
+
+    vowel_segments: list[AlignedVowelSegment] = field(default_factory=list)
+    """Vowel phone intervals normalized for future vowel-aware analysis."""
+
     def to_dict(self) -> dict:
         return {
             "duration": self.duration,
@@ -88,6 +230,8 @@ class TimelineData:
             "waveform_samples": self.waveform_samples,
             "waveform_sample_rate": self.waveform_sample_rate,
             "word_segments": [w.to_dict() for w in self.word_segments],
+            "phone_segments": [p.to_dict() for p in self.phone_segments],
+            "vowel_segments": [v.to_dict() for v in self.vowel_segments],
         }
 
     @classmethod
@@ -102,4 +246,11 @@ class TimelineData:
             waveform_samples=data["waveform_samples"],
             waveform_sample_rate=data["waveform_sample_rate"],
             word_segments=[WordSegment.from_dict(w) for w in data.get("word_segments", [])],
+            phone_segments=[
+                PhoneSegment.from_dict(p) for p in data.get("phone_segments", [])
+            ],
+            vowel_segments=[
+                AlignedVowelSegment.from_dict(v)
+                for v in data.get("vowel_segments", [])
+            ],
         )

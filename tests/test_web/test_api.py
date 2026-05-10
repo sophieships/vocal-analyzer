@@ -226,6 +226,8 @@ class _FakeTimeline:
     ) -> None:
         self.duration = duration
         self.word_segments = []
+        self.phone_segments = []
+        self.vowel_segments = []
         self.formant_tracks = formant_tracks or [[0.1, 620.0, 1820.0, 3010.0]]
 
     def to_dict(self) -> dict:
@@ -237,6 +239,8 @@ class _FakeTimeline:
             "waveform_samples": [0.1, 0.3, 0.2],
             "waveform_sample_rate": 100.0,
             "word_segments": [segment.to_dict() for segment in self.word_segments],
+            "phone_segments": [segment.to_dict() for segment in self.phone_segments],
+            "vowel_segments": [segment.to_dict() for segment in self.vowel_segments],
         }
 
 
@@ -287,10 +291,16 @@ def _upload(
     content: bytes = b"RIFF....WAVE",
     content_type: str = "audio/wav",
     sibilant_method: str | None = None,
+    alignment_backend: str | None = None,
+    alignment_language: str | None = None,
 ):
     data: dict[str, str] = {}
     if sibilant_method is not None:
         data["sibilant_method"] = sibilant_method
+    if alignment_backend is not None:
+        data["alignment_backend"] = alignment_backend
+    if alignment_language is not None:
+        data["alignment_language"] = alignment_language
     return client.post(
         "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
@@ -1335,6 +1345,20 @@ def test_upload_happy_path_returns_completed_result(client):
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
     ]
+    assert payload["alignment"]["backend_name"] == "transcript"
+    assert payload["alignment"]["requested_backend"] == "transcript"
+    assert payload["alignment"]["language"] == "en"
+    assert payload["alignment"]["word_status"] == {
+        "state": "available",
+        "reason": "transcript_segments",
+    }
+    assert payload["alignment"]["phone_status"]["state"] == "unavailable"
+    assert payload["alignment"]["phone_status"]["reason"] == "phone_model_unavailable"
+    assert payload["alignment"]["vowel_status"]["reason"] == "phone_model_unavailable"
+    assert payload["alignment"]["word_segments"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
     # New canonical metrics array — single source of truth for the dashboard.
     assert "metrics" in payload
     assert isinstance(payload["metrics"], list) and payload["metrics"]
@@ -1484,6 +1508,12 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
         "message": "Transcription unavailable for this recording.",
     }
     assert payload["timeline"]["word_segments"] == []
+    assert payload["alignment"]["backend_name"] is None
+    assert payload["alignment"]["word_status"] == {
+        "state": "unavailable",
+        "reason": "transcript_unavailable",
+        "message": "Transcript unavailable for alignment.",
+    }
 
 
 def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client):
@@ -1512,6 +1542,37 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
     message = payload["transcript_status"]["message"]
     assert "word-gated" in message
     assert "uv sync --extra transcribe" in message
+
+
+def test_upload_alignment_mfa_request_falls_back_to_transcript_words(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client, alignment_backend="mfa")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["requested_backend"] == "mfa"
+    assert payload["alignment"]["backend_name"] == "transcript"
+    assert payload["alignment"]["word_status"]["state"] == "available"
+    assert payload["alignment"]["word_status"]["reason"] == "transcript_backend_fallback"
+    assert payload["alignment"]["phone_status"]["reason"] == "phone_model_unavailable"
+
+
+def test_upload_alignment_unsupported_language_keeps_words_but_flags_phone_layers(
+    client,
+):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client, alignment_language="fr")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["language"] == "fr"
+    assert payload["alignment"]["word_status"]["state"] == "available"
+    assert payload["alignment"]["phone_status"]["reason"] == "unsupported_language"
+    assert payload["alignment"]["vowel_status"]["reason"] == "unsupported_language"
 
 
 def test_upload_marks_transcription_exception_without_failing_job(client):

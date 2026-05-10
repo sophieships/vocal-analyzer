@@ -33,6 +33,28 @@
             ],
             "title": "Adaptive Pitch"
           },
+          "alignment_backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Backend"
+          },
+          "alignment_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Language"
+          },
           "formant_mode": {
             "anyOf": [
               {
@@ -148,6 +170,28 @@
               }
             ],
             "title": "Adaptive Pitch"
+          },
+          "alignment_backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Backend"
+          },
+          "alignment_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alignment Language"
           },
           "file": {
             "contentMediaType": "application/octet-stream",

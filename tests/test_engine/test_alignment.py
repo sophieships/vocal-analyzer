@@ -17,9 +17,11 @@ from vocal_analyzer.engine.alignment import (
     MontrealForcedAlignerConfig,
     TranscriptSegmentAlignmentBackend,
     align_transcript,
+    build_alignment_data,
     get_alignment_backend,
     parse_mfa_textgrid_words,
 )
+from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 
 
@@ -72,6 +74,77 @@ def test_align_transcript_factory_uses_transcript_backend() -> None:
     result = align_transcript(Path("sample.wav"), transcript, backend="transcript")
 
     assert result.word_segments == tuple(transcript.segments)
+
+
+def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
+    data = build_alignment_data(
+        transcript=_transcript(),
+        requested_backend="mfa",
+        language="en",
+    )
+
+    assert data.backend_name == "transcript"
+    assert data.requested_backend == "mfa"
+    assert data.word_status.state == "available"
+    assert data.word_status.reason == "transcript_backend_fallback"
+    assert data.word_status.message is not None
+    assert [segment.text for segment in data.word_segments] == ["sip", "zoo"]
+    assert data.phone_status.state == "unavailable"
+    assert data.phone_status.reason == "phone_model_unavailable"
+    assert data.vowel_status.reason == "phone_model_unavailable"
+
+
+def test_build_alignment_data_marks_no_transcript_unavailable() -> None:
+    data = build_alignment_data(transcript=None, requested_backend="transcript")
+
+    assert data.backend_name is None
+    assert data.word_segments == []
+    assert data.word_status.state == "unavailable"
+    assert data.word_status.reason == "transcript_unavailable"
+    assert data.phone_status.reason == "transcript_unavailable"
+    assert data.vowel_status.reason == "transcript_unavailable"
+
+
+def test_build_alignment_data_marks_unsupported_phone_vowel_language() -> None:
+    data = build_alignment_data(transcript=_transcript(), language="fr")
+
+    assert data.word_status.state == "available"
+    assert data.phone_status.state == "unavailable"
+    assert data.phone_status.reason == "unsupported_language"
+    assert data.vowel_status.reason == "unsupported_language"
+
+
+def test_build_alignment_data_preserves_phone_and_vowel_segments() -> None:
+    transcript = _transcript()
+    result = TranscriptSegmentAlignmentBackend().align(
+        AlignmentRequest(audio_path=Path("sample.wav"), transcript=transcript)
+    )
+    enriched = type(result)(
+        backend_name=result.backend_name,
+        word_segments=result.word_segments,
+        phone_segments=(PhoneSegment(label="S", start=0.1, end=0.2),),
+        vowel_segments=(
+            AlignedVowelSegment(
+                label="IH",
+                start=0.2,
+                end=0.3,
+                vowel_class="close-front",
+            ),
+        ),
+        language="en",
+    )
+
+    data = build_alignment_data(
+        transcript=transcript,
+        alignment_result=enriched,
+        requested_backend="mfa",
+    )
+
+    assert data.backend_name == "transcript"
+    assert data.phone_status.state == "available"
+    assert data.vowel_status.state == "available"
+    assert data.phone_segments[0].label == "S"
+    assert data.vowel_segments[0].vowel_class == "close-front"
 
 
 def test_get_alignment_backend_requires_mfa_config() -> None:

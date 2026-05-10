@@ -19,9 +19,18 @@ from tempfile import TemporaryDirectory
 from types import MappingProxyType
 from typing import ClassVar, Literal, Protocol, assert_never
 
+from vocal_analyzer.models.timeline import (
+    AlignedVowelSegment,
+    AlignmentData,
+    PhoneSegment,
+    SegmentLayerStatus,
+    WordSegment,
+)
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 
 __all__ = [
+    "DEFAULT_ALIGNMENT_LANGUAGE",
+    "SUPPORTED_PHONE_VOWEL_ALIGNMENT_LANGUAGES",
     "AlignmentBackend",
     "AlignmentBackendError",
     "AlignmentBackendName",
@@ -32,6 +41,7 @@ __all__ = [
     "MontrealForcedAlignerConfig",
     "TranscriptSegmentAlignmentBackend",
     "align_transcript",
+    "build_alignment_data",
     "get_alignment_backend",
     "parse_mfa_textgrid_words",
 ]
@@ -39,6 +49,8 @@ __all__ = [
 AlignmentBackendName = Literal["transcript", "mfa"]
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 
+DEFAULT_ALIGNMENT_LANGUAGE = "en"
+SUPPORTED_PHONE_VOWEL_ALIGNMENT_LANGUAGES = frozenset({DEFAULT_ALIGNMENT_LANGUAGE})
 _DEFAULT_MFA_COMMAND = "mfa"
 _MFA_AUDIO_SUFFIXES = frozenset({".flac", ".wav"})
 _TEXTGRID_SILENCE_LABELS = frozenset({"", "<eps>", "sil", "sp", "silence"})
@@ -79,6 +91,8 @@ class AlignmentResult:
 
     backend_name: AlignmentBackendName
     word_segments: tuple[TranscriptSegment, ...]
+    phone_segments: tuple[PhoneSegment, ...] = ()
+    vowel_segments: tuple[AlignedVowelSegment, ...] = ()
     language: str | None = None
     metadata: Mapping[str, str] = field(default_factory=dict)
 
@@ -254,6 +268,84 @@ def align_transcript(
     return get_alignment_backend(backend, mfa_config=mfa_config).align(request)
 
 
+def build_alignment_data(
+    *,
+    transcript: TranscriptResult | None,
+    alignment_result: AlignmentResult | None = None,
+    requested_backend: str | None = None,
+    language: str | None = DEFAULT_ALIGNMENT_LANGUAGE,
+    unavailable_reason: str | None = None,
+    unavailable_message: str | None = None,
+) -> AlignmentData:
+    """Build the serialized alignment layer payload for API consumers."""
+    if alignment_result is None:
+        if transcript is None:
+            return _unavailable_alignment_data(
+                requested_backend=requested_backend,
+                language=language,
+                reason=unavailable_reason or "transcript_unavailable",
+                message=unavailable_message or "Transcript unavailable for alignment.",
+            )
+        alignment_result = TranscriptSegmentAlignmentBackend().align(
+            AlignmentRequest(
+                audio_path=Path("<transcript>"),
+                transcript=transcript,
+                language=language,
+            )
+        )
+
+    resolved_language = alignment_result.language or language
+    word_segments = [
+        WordSegment(text=segment.text, start=segment.start, end=segment.end)
+        for segment in alignment_result.word_segments
+    ]
+    requested = requested_backend or alignment_result.backend_name
+    word_reason = (
+        "transcript_backend_fallback"
+        if requested != alignment_result.backend_name
+        and alignment_result.backend_name == "transcript"
+        else (
+            "transcript_segments"
+            if alignment_result.backend_name == "transcript"
+            else "forced_alignment"
+        )
+    )
+    word_status = SegmentLayerStatus(
+        state="available",
+        reason=word_reason,
+        message=(
+            "Requested alignment backend is unavailable in this API path; "
+            "using transcript word timestamps."
+            if word_reason == "transcript_backend_fallback"
+            else None
+        ),
+    )
+
+    phone_segments = list(alignment_result.phone_segments)
+    vowel_segments = list(alignment_result.vowel_segments)
+    phone_status = _segment_layer_status(
+        layer_name="Phone",
+        segments_present=bool(phone_segments),
+        language=resolved_language,
+    )
+    vowel_status = _segment_layer_status(
+        layer_name="Vowel",
+        segments_present=bool(vowel_segments),
+        language=resolved_language,
+    )
+    return AlignmentData(
+        backend_name=alignment_result.backend_name,
+        requested_backend=requested,
+        language=resolved_language,
+        word_status=word_status,
+        phone_status=phone_status,
+        vowel_status=vowel_status,
+        word_segments=word_segments,
+        phone_segments=phone_segments,
+        vowel_segments=vowel_segments,
+    )
+
+
 def get_alignment_backend(
     backend: AlignmentBackendName,
     *,
@@ -269,6 +361,55 @@ def get_alignment_backend(
             )
         return MontrealForcedAlignerBackend(mfa_config)
     assert_never(backend)
+
+
+def _segment_layer_status(
+    *,
+    layer_name: str,
+    segments_present: bool,
+    language: str | None,
+) -> SegmentLayerStatus:
+    if segments_present:
+        return SegmentLayerStatus(state="available", reason="forced_alignment")
+    if language is not None and language not in SUPPORTED_PHONE_VOWEL_ALIGNMENT_LANGUAGES:
+        return SegmentLayerStatus(
+            state="unavailable",
+            reason="unsupported_language",
+            message=(
+                f"{layer_name} alignment currently supports "
+                f"{', '.join(sorted(SUPPORTED_PHONE_VOWEL_ALIGNMENT_LANGUAGES))}."
+            ),
+        )
+    return SegmentLayerStatus(
+        state="unavailable",
+        reason="phone_model_unavailable",
+        message=(
+            f"{layer_name} alignment requires an optional phone-level alignment "
+            "backend; transcript word timestamps are still available."
+        ),
+    )
+
+
+def _unavailable_alignment_data(
+    *,
+    requested_backend: str | None,
+    language: str | None,
+    reason: str,
+    message: str,
+) -> AlignmentData:
+    status = SegmentLayerStatus(
+        state="unavailable",
+        reason=reason,
+        message=message,
+    )
+    return AlignmentData(
+        backend_name=None,
+        requested_backend=requested_backend,
+        language=language,
+        word_status=status,
+        phone_status=status,
+        vowel_status=status,
+    )
 
 
 def parse_mfa_textgrid_words(
