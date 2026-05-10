@@ -169,11 +169,17 @@ class MontrealForcedAlignerBackend:
             output_dir.mkdir()
 
             corpus_audio = corpus_dir / request.audio_path.name
-            shutil.copy2(request.audio_path, corpus_audio)
-            (corpus_dir / f"{request.audio_path.stem}.lab").write_text(
-                _transcript_text_for_mfa(request.transcript),
-                encoding="utf-8",
-            )
+            lab_text = _transcript_text_for_mfa(request.transcript)
+            try:
+                shutil.copy2(request.audio_path, corpus_audio)
+                (corpus_dir / f"{request.audio_path.stem}.lab").write_text(
+                    lab_text,
+                    encoding="utf-8",
+                )
+            except OSError as exc:
+                raise AlignmentBackendError(
+                    f"Failed to prepare MFA corpus for {request.audio_path}."
+                ) from exc
 
             command = [
                 self.config.command,
@@ -271,7 +277,12 @@ def parse_mfa_textgrid_words(
     tier_names: tuple[str, ...] = ("words", "word"),
 ) -> list[TranscriptSegment]:
     """Parse word intervals from an MFA TextGrid without a TextGrid dependency."""
-    text = textgrid_path.read_text(encoding="utf-8")
+    try:
+        text = textgrid_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise AlignmentBackendError(
+            f"Failed to read MFA TextGrid {textgrid_path}."
+        ) from exc
     tier_names_normalized = {name.lower() for name in tier_names}
     for tier_match in _TIER_RE.finditer(text):
         tier = tier_match.group(1)
@@ -328,7 +339,10 @@ def _find_textgrid(output_dir: Path, stem: str) -> Path:
     preferred = output_dir / f"{stem}.TextGrid"
     if preferred.exists():
         return preferred
-    matches = sorted(output_dir.rglob(f"{stem}.TextGrid"))
+    expected_name = f"{stem}.TextGrid"
+    matches = sorted(
+        path for path in output_dir.rglob("*.TextGrid") if path.name == expected_name
+    )
     if not matches:
         raise AlignmentBackendError(
             f"MFA did not produce a TextGrid for {stem!r} in {output_dir}."
