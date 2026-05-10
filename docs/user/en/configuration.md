@@ -36,13 +36,16 @@ envelope for that adaptation. See [Pitch](/docs/pitch).
 - **Whole recording** — one set of F1/F2/F3 medians across every
   voiced frame. The **benchmark-continuity baseline**; see
   [Methodology](/docs/methodology).
-- **Per vowel** — per-class aggregates when transcription is
-  available and enough vowel classes are detected.
+- **Per vowel** — per-class aggregates when enough vowel timing is
+  available from heuristic detection or aligned vowel intervals.
 - **Both** (default) — compute both, render both. Recommended.
 
 ## Sibilant analysis
 
 - **Energy heuristic** (default) — run the sibilant detector.
+- **Word-gated** — restrict the same detector to transcript words, or
+  to aligned `/s/` and `/z/` phone intervals when phone alignment is
+  available.
 - **Off** — skip the detector entirely.
 
 See [Sibilants](/docs/sibilants) for when "Off" is the better choice
@@ -104,8 +107,9 @@ available. If the `transcribe` optional extra is not installed, the
 dashboard surfaces an "unavailable" transcription status with an
 install hint (`uv sync --extra transcribe`).
 
-Turning transcription off silences per-vowel and timeline-word
-features but leaves every acoustic metric intact.
+Turning transcription off silences timeline-word features and removes
+the usual word-timestamp fallback for gated analysis, but leaves every
+core acoustic metric intact.
 
 ## Goal profile
 

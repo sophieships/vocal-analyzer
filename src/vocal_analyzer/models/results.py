@@ -940,10 +940,11 @@ class VoiceQualityResult:
 class SibilantResult:
     """Heuristic sibilant-like fricative spectral moments.
 
-    Values are descriptive only. They come from an energy-based detector, not
-    phone-level forced alignment, so renderers should surface the method and
-    confidence metadata instead of treating the measurements as classified
-    targets.
+    Values are descriptive only. The default method comes from an energy-based
+    detector; optional word/phone-gated methods still use the same acoustic
+    detector inside narrower timing windows. Renderers should surface the
+    method and confidence metadata instead of treating the measurements as
+    classified targets.
     """
 
     center_of_gravity_hz: float

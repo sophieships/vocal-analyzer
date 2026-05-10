@@ -49,6 +49,7 @@ sections:
     category: explanation
     pages:
       - methodology
+      - alignment
 
   - label: Reference helpers
     category: reference
