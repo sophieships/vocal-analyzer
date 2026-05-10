@@ -185,6 +185,24 @@ def test_alignment_data_round_trip():
     assert restored == data
 
 
+def test_alignment_data_rejects_available_empty_layer():
+    with pytest.raises(ValueError, match="word_status is available"):
+        AlignmentData(
+            backend_name="transcript",
+            requested_backend="transcript",
+            language="en",
+            word_status=SegmentLayerStatus(
+                state="available", reason="transcript_segments"
+            ),
+            phone_status=SegmentLayerStatus(
+                state="unavailable", reason="phone_model_unavailable"
+            ),
+            vowel_status=SegmentLayerStatus(
+                state="unavailable", reason="phone_model_unavailable"
+            ),
+        )
+
+
 def test_timeline_data_from_dict_backcompat_missing_word_segments():
     """A timeline payload from before word_segments was added must
     rehydrate cleanly with an empty word_segments list, not raise.

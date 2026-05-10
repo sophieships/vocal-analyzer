@@ -137,6 +137,16 @@ class AlignmentData:
     phone_segments: list[PhoneSegment] = field(default_factory=list)
     vowel_segments: list[AlignedVowelSegment] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        layers = (
+            ("word_status", self.word_status, self.word_segments),
+            ("phone_status", self.phone_status, self.phone_segments),
+            ("vowel_status", self.vowel_status, self.vowel_segments),
+        )
+        for name, status, segments in layers:
+            if status.state == "available" and not segments:
+                raise ValueError(f"{name} is available but has no segments")
+
     def to_dict(self) -> dict:
         return {
             "backend_name": self.backend_name,

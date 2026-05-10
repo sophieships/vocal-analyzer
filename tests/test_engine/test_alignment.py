@@ -79,7 +79,7 @@ def test_align_transcript_factory_uses_transcript_backend() -> None:
 def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
     data = build_alignment_data(
         transcript=_transcript(),
-        requested_backend="mfa",
+        requested_backend=" MFA ",
         language="en",
     )
 
@@ -92,6 +92,19 @@ def test_build_alignment_data_uses_transcript_words_as_fallback() -> None:
     assert data.phone_status.state == "unavailable"
     assert data.phone_status.reason == "alignment_backend_unavailable"
     assert data.vowel_status.reason == "alignment_backend_unavailable"
+
+
+def test_build_alignment_data_rejects_unknown_requested_backend() -> None:
+    with pytest.raises(ValueError, match="Unsupported requested alignment backend"):
+        build_alignment_data(transcript=_transcript(), requested_backend="ctc")
+
+
+def test_build_alignment_data_transcript_default_marks_phone_model_unavailable() -> None:
+    data = build_alignment_data(transcript=_transcript(), requested_backend="transcript")
+
+    assert data.phone_status.state == "unavailable"
+    assert data.phone_status.reason == "phone_model_unavailable"
+    assert data.vowel_status.reason == "phone_model_unavailable"
 
 
 def test_build_alignment_data_marks_no_transcript_unavailable() -> None:

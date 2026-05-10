@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 from vocal_analyzer.models.results import (
@@ -1652,6 +1653,50 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
             "vowel_class": "close-front",
         }
     ]
+
+
+def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.build_alignment_data",
+                side_effect=AlignmentBackendError("mfa model missing"),
+            )
+        )
+        resp = _upload(client, alignment_backend="mfa")
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["word_status"] == {
+        "state": "unavailable",
+        "reason": "alignment_unavailable",
+        "message": "mfa model missing",
+    }
+    assert payload["timeline"]["word_segments"] == []
+
+
+def test_upload_alignment_unexpected_error_surfaces_error_status(client):
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.web.api.build_alignment_data",
+                side_effect=RuntimeError("serializer bug"),
+            )
+        )
+        resp = _upload(client)
+
+    assert resp.status_code == 200
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+
+    assert payload["alignment"]["word_status"] == {
+        "state": "error",
+        "reason": "alignment_error",
+        "message": "Alignment failed, so aligned segment layers are unavailable.",
+    }
+    assert payload["timeline"]["word_segments"] == []
 
 
 def test_upload_marks_transcription_exception_without_failing_job(client):

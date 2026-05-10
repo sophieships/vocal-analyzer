@@ -61,7 +61,13 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
-from vocal_analyzer.models.timeline import AlignmentData, SegmentLayerStatus
+from vocal_analyzer.models.timeline import (
+    AlignmentData,
+    AlignmentLayerState,
+    SegmentLayerStatus,
+    TimelineData,
+)
+from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -226,10 +232,11 @@ def _unavailable_alignment_data(
     *,
     requested_backend: str,
     language: str,
+    state: AlignmentLayerState = "unavailable",
     reason: str,
     message: str,
 ) -> AlignmentData:
-    status = SegmentLayerStatus(state="unavailable", reason=reason, message=message)
+    status = SegmentLayerStatus(state=state, reason=reason, message=message)
     return AlignmentData(
         backend_name=None,
         requested_backend=requested_backend,
@@ -242,12 +249,18 @@ def _unavailable_alignment_data(
 
 def _safe_build_alignment_data(
     *,
-    transcript,
+    transcript: TranscriptResult | None,
     requested_backend: str,
     language: str,
 ) -> AlignmentData:
     """Build alignment payloads without relabeling alignment failures."""
     try:
+        if requested_backend != "transcript":
+            logger.info(
+                "Alignment backend %r requested; using transcript fallback "
+                "until forced alignment is wired into the web path.",
+                requested_backend,
+            )
         return build_alignment_data(
             transcript=transcript,
             requested_backend=requested_backend,
@@ -266,12 +279,16 @@ def _safe_build_alignment_data(
         return _unavailable_alignment_data(
             requested_backend=requested_backend,
             language=language,
+            state="error",
             reason="alignment_error",
             message="Alignment failed, so aligned segment layers are unavailable.",
         )
 
 
-def _attach_alignment_to_timeline(timeline, alignment_data: AlignmentData) -> None:
+def _attach_alignment_to_timeline(
+    timeline: TimelineData,
+    alignment_data: AlignmentData,
+) -> None:
     timeline.word_segments = list(alignment_data.word_segments)
     timeline.phone_segments = list(alignment_data.phone_segments)
     timeline.vowel_segments = list(alignment_data.vowel_segments)

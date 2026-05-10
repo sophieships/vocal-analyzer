@@ -77,6 +77,10 @@ def test_invalid_alignment_language_rejected():
         AnalysisSettings(alignment_language="en_123")
     with pytest.raises(ValidationError):
         AnalysisSettings(alignment_language="en--us")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="a-b")
+    with pytest.raises(ValidationError):
+        AnalysisSettings(alignment_language="en-toolongxx")
 
 
 def test_unknown_whisper_model_rejected():
@@ -139,6 +143,14 @@ def test_resolved_alignment_fields_use_explicit_values():
     settings = AnalysisSettings(alignment_backend="mfa", alignment_language="FR")
     assert settings.resolved_alignment_backend() == "mfa"
     assert settings.resolved_alignment_language() == "fr"
+
+
+def test_alignment_language_accepts_region_tags():
+    settings = AnalysisSettings(alignment_language="EN-US")
+    assert settings.alignment_language == "en-us"
+
+    numeric_region = AnalysisSettings(alignment_language="en-419")
+    assert numeric_region.alignment_language == "en-419"
 
 
 def test_resolved_whisper_model_falls_back_to_default():
