@@ -21,6 +21,7 @@ from vocal_analyzer.engine.formants import (
     extract_formants,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
+from vocal_analyzer.models.timeline import AlignedVowelSegment
 
 
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
@@ -207,6 +208,51 @@ def test_extract_formants_populates_per_vowel_evidence(
     assert evidence.vowel_class_count == 2
     assert evidence.mean_stability == pytest.approx(0.7)
     assert evidence.language_model == "english_heuristic"
+
+
+def test_extract_formants_uses_aligned_vowels_when_available():
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            values = {1: 500.0, 2: 1600.0, 3: 2800.0, 4: 3600.0}
+            return values[formant_index]
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.31, 0.01),
+        voiced_mask=np.array([True] * 22),
+        total_frames=22,
+    )
+    analysis = formants_module.PreparedFormantAnalysis(
+        formant=_FakeFormant(),
+        formant_ceiling_hz=5500.0,
+    )
+    aligned_vowels = [
+        AlignedVowelSegment(
+            label="AA",
+            start=0.1,
+            end=0.3,
+            vowel_class="open",
+        )
+    ]
+
+    result = formants_module.extract_formants(
+        _FakeSound(),
+        voiced_info=voiced_info,
+        mode="both",
+        analysis=analysis,
+        aligned_vowel_segments=aligned_vowels,
+    )
+
+    assert result.whole_recording is not None
+    assert result.primary_source() == "whole-recording"
+    assert result.per_vowel is not None
+    assert result.per_vowel.evidence is not None
+    assert result.per_vowel.evidence.language_model == "aligned_vowel_segments"
+    assert result.per_vowel.vowel_segments[0].vowel_class == "open"
+    assert result.per_vowel.aggregate.f1_median == 500.0
 
 
 def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):

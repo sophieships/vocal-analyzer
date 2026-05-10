@@ -50,6 +50,7 @@ from vocal_analyzer.engine.quality import (
 from vocal_analyzer.engine.sibilants import (
     WordGatedReason,
     extract_sibilant_moments,
+    extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
 )
 from vocal_analyzer.engine.voice_quality import (
@@ -73,6 +74,7 @@ from vocal_analyzer.models.results import (
     PitchResult,
     SpeakerSimilarityResult,
 )
+from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
@@ -264,6 +266,7 @@ def _build_metric_evidence(
     sibilant_method: SibilantAnalysisMethod = "energy",
     has_sibilants: bool = False,
     sibilant_segment_count: int | None = None,
+    sibilant_result_method: str | None = None,
     sibilant_word_gated_reason: WordGatedReason | None = None,
     coherence: F0TiltCoherence | None = None,
     has_speaker_similarity: bool = False,
@@ -301,9 +304,11 @@ def _build_metric_evidence(
         available values top out at 'moderate' with a
         ``heuristic_detector`` reason. The optional word_gated detector
         runs the same spectral pipeline inside transcript words whose
-        orthography suggests /s/ or /z/; agreement of both signals
-        unlocks 'high' with a ``word_gated`` reason. Low SNR or fewer
-        than 3 segments lowers either path to 'low'. Missing values are
+        orthography suggests /s/ or /z/. When aligned /s z/ phones are
+        supplied, the same path can gate by phone windows instead and
+        reports ``phone_gated``. Agreement of both signals unlocks
+        'high'. Low SNR or fewer than 3 segments lowers either path to
+        'low'. Missing values are
         unavailable with a reason distinguishing
         ``sibilant_analysis_disabled`` (method off),
         ``sample_rate_below_16khz`` (gated), ``no_sibilant_detected``
@@ -312,7 +317,9 @@ def _build_metric_evidence(
         ``no_sibilant_words_in_transcript`` (transcript present but no
         qualifying words), or ``no_sibilant_frames_in_words``
         (qualifying words present but the spectral detector rejected
-        every frame inside them).
+        every frame inside them), plus phone-alignment equivalents
+        ``no_sibilant_phones_in_alignment`` and
+        ``no_sibilant_frames_in_phones``.
       - speaker_similarity: present values top out at 'moderate' with a
         ``descriptive_cue`` reason so the UI cannot mis-frame a
         user-reference cosine as speaker verification. Missing values
@@ -441,13 +448,27 @@ def _build_metric_evidence(
     ):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_frames_in_words")
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
+        "no_sibilant_phones"
+    ):
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("no_sibilant_phones_in_alignment")
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
+        "no_sibilant_frames_in_phones"
+    ):
+        sibilant_confidence = "unavailable"
+        sibilant_reasons.append("no_sibilant_frames_in_phones")
     elif not has_sibilants:
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_detected")
     else:
         if sibilant_method == "word_gated":
             sibilant_confidence = "high"
-            sibilant_reasons.append("word_gated")
+            sibilant_reasons.append(
+                "phone_gated"
+                if sibilant_result_method == "phone_gated"
+                else "word_gated"
+            )
         else:
             sibilant_confidence = "moderate"
             sibilant_reasons.append("heuristic_detector")
@@ -685,6 +706,8 @@ def analyze_workspace(
     config: AnalysisConfig | None = None,
     *,
     transcript_segments: list[TranscriptSegment] | None = None,
+    aligned_phone_segments: list[PhoneSegment] | None = None,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
@@ -723,6 +746,7 @@ def analyze_workspace(
             mode=config.formant_mode,
             optimize_ceiling=config.optimize_formant_ceiling,
             analysis=workspace.formant_analysis,
+            aligned_vowel_segments=aligned_vowel_segments,
         )
         voice_quality = extract_corrected_voice_quality(
             sound,
@@ -759,7 +783,13 @@ def analyze_workspace(
         if config.sibilant_method == "energy":
             sibilants = extract_sibilant_moments(sound, voiced_info)
         elif config.sibilant_method == "word_gated":
-            if transcript_segments is None:
+            if aligned_phone_segments:
+                outcome = extract_sibilant_moments_phone_gated(
+                    sound, voiced_info, aligned_phone_segments,
+                )
+                sibilants = outcome.result
+                sibilant_word_gated_reason = outcome.reason
+            elif transcript_segments is None:
                 sibilant_word_gated_reason = "transcript_unavailable"
             else:
                 outcome = extract_sibilant_moments_word_gated(
@@ -814,6 +844,7 @@ def analyze_workspace(
         sibilant_segment_count=(
             sibilants.segment_count if sibilants is not None else None
         ),
+        sibilant_result_method=sibilants.method if sibilants is not None else None,
         sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=f0_tilt_coherence,
         has_speaker_similarity=speaker_similarity is not None,
@@ -857,17 +888,23 @@ def analyze_sound(
     file_path: str = "<unknown>",
     *,
     transcript_segments: list[TranscriptSegment] | None = None,
+    aligned_phone_segments: list[PhoneSegment] | None = None,
+    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
 ) -> AnalysisResult:
     """Run full analysis on an already-loaded Sound object.
 
     This is the core analysis function — no file I/O, just computation.
     Useful for testing and programmatic use.
 
-    ``transcript_segments`` are consumed only when
-    ``config.sibilant_method == "word_gated"``; other methods ignore
-    them. When ``"word_gated"`` is selected without transcript
-    segments, the sibilant result is unavailable with a
+    ``transcript_segments`` and ``aligned_phone_segments`` are consumed
+    only when ``config.sibilant_method == "word_gated"``; other methods
+    ignore them. Non-empty phone intervals take precedence over
+    transcript segments. When ``"word_gated"`` is selected without either
+    source, the sibilant result is unavailable with a
     ``transcript_unavailable`` reason.
+    ``aligned_vowel_segments`` are consumed only by the additive
+    per-vowel formant path; whole-recording formants remain the primary
+    continuity baseline when both modes are available.
     """
     config = config or AnalysisConfig()
     workspace = prepare_analysis_workspace(sound, config=config, file_path=file_path)
@@ -875,6 +912,8 @@ def analyze_sound(
         workspace,
         config=config,
         transcript_segments=transcript_segments,
+        aligned_phone_segments=aligned_phone_segments,
+        aligned_vowel_segments=aligned_vowel_segments,
     )
 
 
