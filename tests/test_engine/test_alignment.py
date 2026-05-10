@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from vocal_analyzer.engine.alignment import (
     AlignmentBackendError,
+    AlignmentBackendName,
     AlignmentRequest,
     AlignmentUnavailableError,
     MontrealForcedAlignerBackend,
@@ -48,16 +50,20 @@ def test_transcript_alignment_backend_returns_existing_segments() -> None:
     assert backend.is_available() is True
     assert result.backend_name == "transcript"
     assert result.language == "en"
-    assert result.as_transcript_segments() == transcript.segments
+    assert list(result.word_segments) == transcript.segments
     assert result.metadata == {
         "source": "transcript_segments",
         "transcript_model": "tiny",
     }
+    with pytest.raises(TypeError):
+        result.metadata["source"] = "mutated"  # type: ignore[index]
 
 
 def test_transcript_alignment_backend_requires_transcript() -> None:
     with pytest.raises(AlignmentUnavailableError, match="Transcript alignment"):
-        TranscriptSegmentAlignmentBackend().align(AlignmentRequest(audio_path=Path("a.wav")))
+        TranscriptSegmentAlignmentBackend().align(
+            AlignmentRequest(audio_path=Path("a.wav"), transcript=None)  # type: ignore[arg-type]
+        )
 
 
 def test_align_transcript_factory_uses_transcript_backend() -> None:
@@ -71,6 +77,11 @@ def test_align_transcript_factory_uses_transcript_backend() -> None:
 def test_get_alignment_backend_requires_mfa_config() -> None:
     with pytest.raises(AlignmentUnavailableError, match="MFA alignment requires"):
         get_alignment_backend("mfa")
+
+
+def test_get_alignment_backend_rejects_unknown_backend() -> None:
+    with pytest.raises(AssertionError, match="Expected code to be unreachable"):
+        get_alignment_backend(cast(AlignmentBackendName, "gentle-force"))
 
 
 def test_mfa_backend_reports_missing_command(
@@ -111,10 +122,87 @@ def test_mfa_backend_reports_missing_models(
         )
     )
 
-    assert backend.is_available() is False
+    assert backend.is_available() is True
     with pytest.raises(AlignmentUnavailableError, match="missing"):
         backend.align(
             AlignmentRequest(audio_path=tmp_path / "sample.wav", transcript=_transcript())
+        )
+
+
+def test_mfa_backend_rejects_unsupported_audio_extension(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio = tmp_path / "sample.mp3"
+    dictionary = tmp_path / "dictionary.dict"
+    acoustic_model = tmp_path / "english.zip"
+    audio.write_bytes(b"fake mp3")
+    dictionary.write_text("SIP S IH P\n", encoding="utf-8")
+    acoustic_model.write_text("placeholder", encoding="utf-8")
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.alignment.shutil.which",
+        lambda command: f"/usr/bin/{command}",
+    )
+    backend = MontrealForcedAlignerBackend(
+        MontrealForcedAlignerConfig(
+            dictionary_path=dictionary,
+            acoustic_model_path=acoustic_model,
+        )
+    )
+
+    with pytest.raises(AlignmentUnavailableError, match="WAV or FLAC"):
+        backend.align(AlignmentRequest(audio_path=audio, transcript=_transcript()))
+
+
+def test_mfa_backend_requires_transcript(tmp_path: Path) -> None:
+    backend = MontrealForcedAlignerBackend(
+        MontrealForcedAlignerConfig(
+            dictionary_path=tmp_path / "dictionary.dict",
+            acoustic_model_path=tmp_path / "english.zip",
+        )
+    )
+
+    with pytest.raises(AlignmentUnavailableError, match="requires a transcript"):
+        backend.align(
+            AlignmentRequest(
+                audio_path=tmp_path / "sample.wav",
+                transcript=None,  # type: ignore[arg-type]
+            )
+        )
+
+
+def test_mfa_backend_rejects_empty_transcript(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio = tmp_path / "sample.wav"
+    dictionary = tmp_path / "dictionary.dict"
+    acoustic_model = tmp_path / "english.zip"
+    audio.write_bytes(b"fake wav")
+    dictionary.write_text("SIP S IH P\n", encoding="utf-8")
+    acoustic_model.write_text("placeholder", encoding="utf-8")
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.alignment.shutil.which",
+        lambda command: f"/usr/bin/{command}",
+    )
+    backend = MontrealForcedAlignerBackend(
+        MontrealForcedAlignerConfig(
+            dictionary_path=dictionary,
+            acoustic_model_path=acoustic_model,
+        )
+    )
+
+    with pytest.raises(AlignmentUnavailableError, match="non-empty transcript"):
+        backend.align(
+            AlignmentRequest(
+                audio_path=audio,
+                transcript=TranscriptResult(
+                    full_text=" ",
+                    segments=[],
+                    model_name="tiny",
+                    vowel_formants=[],
+                ),
+            )
         )
 
 
@@ -163,6 +251,31 @@ item [2]:
     ]
 
 
+def test_parse_mfa_textgrid_words_reads_singular_word_tier_and_escaped_quotes(
+    tmp_path: Path,
+) -> None:
+    textgrid = tmp_path / "sample.TextGrid"
+    textgrid.write_text(
+        """
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+item [1]:
+    class = "IntervalTier"
+    name = "word"
+    intervals [1]:
+        xmin = 0.2
+        xmax = 0.7
+        text = "she""s"
+""",
+        encoding="utf-8",
+    )
+
+    assert parse_mfa_textgrid_words(textgrid) == [
+        TranscriptSegment(text='she"s', start=0.2, end=0.7)
+    ]
+
+
 def test_parse_mfa_textgrid_words_rejects_missing_word_tier(tmp_path: Path) -> None:
     textgrid = tmp_path / "sample.TextGrid"
     textgrid.write_text(
@@ -185,6 +298,28 @@ item [1]:
         parse_mfa_textgrid_words(textgrid)
 
 
+def test_parse_mfa_textgrid_words_rejects_empty_word_tier(tmp_path: Path) -> None:
+    textgrid = tmp_path / "sample.TextGrid"
+    textgrid.write_text(
+        """
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+item [1]:
+    class = "IntervalTier"
+    name = "words"
+    intervals [1]:
+        xmin = 0
+        xmax = 0.1
+        text = "sil"
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(AlignmentBackendError, match="did not contain"):
+        parse_mfa_textgrid_words(textgrid)
+
+
 def test_mfa_backend_runs_cli_and_parses_textgrid(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -204,7 +339,9 @@ def test_mfa_backend_runs_cli_and_parses_textgrid(
     def runner(command: list[str]) -> subprocess.CompletedProcess[str]:
         captured["command"] = command
         output_dir = Path(command[5])
-        output_dir.joinpath("sample.TextGrid").write_text(
+        nested_dir = output_dir / "speaker_1"
+        nested_dir.mkdir()
+        nested_dir.joinpath("sample.TextGrid").write_text(
             """
 File type = "ooTextFile"
 Object class = "TextGrid"
@@ -237,8 +374,67 @@ item [1]:
     assert result.backend_name == "mfa"
     assert result.language == "en"
     assert result.word_segments == (TranscriptSegment(text="sip", start=0.12, end=0.34),)
-    assert captured["command"][0:2] == ["mfa", "align"]
-    assert captured["command"][-2:] == ["--beam", "10"]
+    assert captured["command"] == [
+        "mfa",
+        "align",
+        captured["command"][2],
+        str(dictionary),
+        str(acoustic_model),
+        captured["command"][5],
+        "--clean",
+        "--quiet",
+        "--beam",
+        "10",
+    ]
+
+
+def test_mfa_backend_rejects_ambiguous_textgrid_matches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio = tmp_path / "sample.wav"
+    dictionary = tmp_path / "dictionary.dict"
+    acoustic_model = tmp_path / "english.zip"
+    audio.write_bytes(b"fake wav")
+    dictionary.write_text("SIP S IH P\n", encoding="utf-8")
+    acoustic_model.write_text("placeholder", encoding="utf-8")
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.alignment.shutil.which",
+        lambda command: f"/usr/bin/{command}",
+    )
+
+    def runner(command: list[str]) -> subprocess.CompletedProcess[str]:
+        output_dir = Path(command[5])
+        for speaker in ("speaker_1", "speaker_2"):
+            nested_dir = output_dir / speaker
+            nested_dir.mkdir()
+            nested_dir.joinpath("sample.TextGrid").write_text(
+                """
+File type = "ooTextFile"
+Object class = "TextGrid"
+
+item [1]:
+    class = "IntervalTier"
+    name = "words"
+    intervals [1]:
+        xmin = 0.12
+        xmax = 0.34
+        text = "sip"
+""",
+                encoding="utf-8",
+            )
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    backend = MontrealForcedAlignerBackend(
+        MontrealForcedAlignerConfig(
+            dictionary_path=dictionary,
+            acoustic_model_path=acoustic_model,
+        ),
+        runner=runner,
+    )
+
+    with pytest.raises(AlignmentBackendError, match="multiple TextGrids"):
+        backend.align(AlignmentRequest(audio_path=audio, transcript=_transcript()))
 
 
 def test_mfa_backend_surfaces_cli_failure(

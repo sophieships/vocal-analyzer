@@ -12,11 +12,12 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal, Protocol
+from types import MappingProxyType
+from typing import ClassVar, Literal, Protocol, assert_never
 
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 
@@ -39,6 +40,7 @@ AlignmentBackendName = Literal["transcript", "mfa"]
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
 
 _DEFAULT_MFA_COMMAND = "mfa"
+_MFA_AUDIO_SUFFIXES = frozenset({".flac", ".wav"})
 _TEXTGRID_SILENCE_LABELS = frozenset({"", "<eps>", "sil", "sp", "silence"})
 _TIER_RE = re.compile(
     r"item\s*\[\d+\]\s*:(.*?)(?=\n\s*item\s*\[\d+\]\s*:|\Z)",
@@ -67,7 +69,7 @@ class AlignmentRequest:
     """Inputs needed by an alignment backend."""
 
     audio_path: Path
-    transcript: TranscriptResult | None = None
+    transcript: TranscriptResult
     language: str | None = None
 
 
@@ -78,11 +80,10 @@ class AlignmentResult:
     backend_name: AlignmentBackendName
     word_segments: tuple[TranscriptSegment, ...]
     language: str | None = None
-    metadata: dict[str, str] = field(default_factory=dict)
+    metadata: Mapping[str, str] = field(default_factory=dict)
 
-    def as_transcript_segments(self) -> list[TranscriptSegment]:
-        """Return a mutable list for existing analyzer call sites."""
-        return list(self.word_segments)
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
 
 class AlignmentBackend(Protocol):
@@ -91,7 +92,7 @@ class AlignmentBackend(Protocol):
     name: AlignmentBackendName
 
     def is_available(self) -> bool:
-        """Return whether the backend has enough local dependencies to run."""
+        """Return whether the backend executable/dependency is installed."""
 
     def align(self, request: AlignmentRequest) -> AlignmentResult:
         """Align a transcript/audio pair into word intervals."""
@@ -100,7 +101,7 @@ class AlignmentBackend(Protocol):
 class TranscriptSegmentAlignmentBackend:
     """Use existing transcript word timestamps as the alignment source."""
 
-    name: AlignmentBackendName = "transcript"
+    name: ClassVar[AlignmentBackendName] = "transcript"
 
     def is_available(self) -> bool:
         return True
@@ -134,7 +135,7 @@ class MontrealForcedAlignerConfig:
 class MontrealForcedAlignerBackend:
     """Experimental adapter around the external ``mfa align`` command."""
 
-    name: AlignmentBackendName = "mfa"
+    name: ClassVar[AlignmentBackendName] = "mfa"
 
     def __init__(
         self,
@@ -146,11 +147,7 @@ class MontrealForcedAlignerBackend:
         self._runner = runner or _run_mfa_command
 
     def is_available(self) -> bool:
-        return (
-            shutil.which(self.config.command) is not None
-            and self.config.dictionary_path.exists()
-            and self.config.acoustic_model_path.exists()
-        )
+        return shutil.which(self.config.command) is not None
 
     def align(self, request: AlignmentRequest) -> AlignmentResult:
         if request.transcript is None:
@@ -158,6 +155,11 @@ class MontrealForcedAlignerBackend:
                 "MFA alignment requires a transcript to write the corpus .lab file."
             )
         self._check_available()
+        if request.audio_path.suffix.lower() not in _MFA_AUDIO_SUFFIXES:
+            raise AlignmentUnavailableError(
+                "MFA alignment requires WAV or FLAC audio; got "
+                f"{request.audio_path.suffix or 'no extension'}."
+            )
 
         with TemporaryDirectory(prefix="vocal-analyzer-mfa-") as tmp:
             root = Path(tmp)
@@ -260,7 +262,7 @@ def get_alignment_backend(
                 "MFA alignment requires MontrealForcedAlignerConfig."
             )
         return MontrealForcedAlignerBackend(mfa_config)
-    raise ValueError(f"Unsupported alignment backend: {backend!r}")
+    assert_never(backend)
 
 
 def parse_mfa_textgrid_words(
@@ -279,7 +281,13 @@ def parse_mfa_textgrid_words(
         tier_name = _unescape_textgrid_label(name_match.group(1)).lower()
         if tier_name not in tier_names_normalized:
             continue
-        return _parse_interval_tier_words(tier)
+        words = _parse_interval_tier_words(tier)
+        if not words:
+            raise AlignmentBackendError(
+                f"Word tier {tier_name!r} in {textgrid_path} did not contain "
+                "any non-silence word intervals."
+            )
+        return words
     raise AlignmentBackendError(
         f"No word tier named one of {', '.join(repr(name) for name in tier_names)} "
         f"found in {textgrid_path}."
@@ -308,16 +316,28 @@ def _transcript_text_for_mfa(transcript: TranscriptResult) -> str:
     text = transcript.full_text.strip()
     if text:
         return text
-    return " ".join(segment.text for segment in transcript.segments).strip()
+    text = " ".join(segment.text for segment in transcript.segments).strip()
+    if not text:
+        raise AlignmentUnavailableError(
+            "MFA alignment requires non-empty transcript text."
+        )
+    return text
 
 
 def _find_textgrid(output_dir: Path, stem: str) -> Path:
     preferred = output_dir / f"{stem}.TextGrid"
     if preferred.exists():
         return preferred
-    matches = sorted(output_dir.rglob("*.TextGrid"))
+    matches = sorted(output_dir.rglob(f"{stem}.TextGrid"))
     if not matches:
-        raise AlignmentBackendError(f"MFA did not produce a TextGrid in {output_dir}.")
+        raise AlignmentBackendError(
+            f"MFA did not produce a TextGrid for {stem!r} in {output_dir}."
+        )
+    if len(matches) > 1:
+        paths = ", ".join(str(path) for path in matches)
+        raise AlignmentBackendError(
+            f"MFA produced multiple TextGrids for {stem!r}: {paths}"
+        )
     return matches[0]
 
 
