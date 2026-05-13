@@ -1,0 +1,143 @@
+{
+  "_comment": "Canned /api/v1/jobs/{id} result payload for the analyzer DOM golden test. Exercises every renderer in summary.js: two primary spectrum bars, secondary tiles with each extras branch (confidence chip, evidence_status chip, tooltip with info button, method footer, docsUrl link), detail-list rows, the evidence-status card (non-empty), and both vowel SVG cards (vowel_space_svg + vowel_bars_svg). Edit this fixture only when intentionally expanding what the golden covers; regenerate the snapshot with UPDATE_GOLDEN=1.",
+  "ranges": {
+    "pitch": {
+      "masculine": {"low": 90, "high": 155},
+      "androgynous": {"low": 155, "high": 165},
+      "feminine": {"low": 165, "high": 255}
+    },
+    "formant_dispersion": {
+      "masculine": {"low": 800, "high": 1000},
+      "androgynous": {"low": 1000, "high": 1050},
+      "feminine": {"low": 1050, "high": 1300}
+    }
+  },
+  "metrics": [
+    {
+      "key": "f0",
+      "label": "Fundamental Frequency (F0)",
+      "category": "primary",
+      "value": 182.4,
+      "unit": "Hz",
+      "formatted_value": "182.4 Hz",
+      "classification": "feminine",
+      "tooltip": "Median pitch over voiced frames.",
+      "extras": {}
+    },
+    {
+      "key": "formant_dispersion",
+      "label": "Formant Dispersion",
+      "category": "primary",
+      "value": 1078.0,
+      "unit": "Hz",
+      "formatted_value": "1078.0 Hz",
+      "classification": "feminine",
+      "tooltip": "Average spacing between F1, F2, and F3.",
+      "extras": {}
+    },
+    {
+      "key": "hnr",
+      "label": "Harmonics-to-Noise Ratio",
+      "category": "secondary",
+      "value": 18.7,
+      "unit": "dB",
+      "formatted_value": "18.7 dB",
+      "classification": null,
+      "tooltip": "Higher values indicate a clearer, less breathy voice.",
+      "extras": {
+        "confidence": "high"
+      },
+      "docsUrl": "/docs/reference/voice-quality.html#hnr"
+    },
+    {
+      "key": "cpps",
+      "label": "Cepstral Peak Prominence (Smoothed)",
+      "category": "secondary",
+      "value": 14.1,
+      "unit": "dB",
+      "formatted_value": "14.1 dB",
+      "classification": null,
+      "tooltip": "Periodicity / clarity cue from the cepstrum.",
+      "extras": {
+        "confidence": "medium",
+        "evidence_status": {
+          "tier": "acoustic-anchor",
+          "label": "Acoustic anchor",
+          "description": "Cross-checked against published acoustic references."
+        }
+      }
+    },
+    {
+      "key": "sibilant_cog",
+      "label": "Sibilant /s/ Center of Gravity",
+      "category": "secondary",
+      "value": 6420,
+      "unit": "Hz",
+      "formatted_value": "6420 Hz",
+      "classification": null,
+      "tooltip": "Spectral centroid over detected sibilant frames.",
+      "extras": {
+        "confidence": "medium",
+        "method": "energy_heuristic"
+      }
+    },
+    {
+      "key": "f1_median",
+      "label": "F1 median",
+      "category": "detail",
+      "value": 612.0,
+      "unit": "Hz",
+      "formatted_value": "612.0 Hz",
+      "classification": null,
+      "tooltip": "Median first formant across voiced frames.",
+      "extras": {}
+    },
+    {
+      "key": "f2_median",
+      "label": "F2 median",
+      "category": "detail",
+      "value": 1748.0,
+      "unit": "Hz",
+      "formatted_value": "1748.0 Hz",
+      "classification": null,
+      "tooltip": "Median second formant across voiced frames.",
+      "extras": {}
+    },
+    {
+      "key": "duration",
+      "label": "Recording duration",
+      "category": "detail",
+      "value": 12.34,
+      "unit": "s",
+      "formatted_value": "12.3 s",
+      "classification": null,
+      "tooltip": "",
+      "extras": {}
+    }
+  ],
+  "evidence_status": {
+    "schema_version": 1,
+    "validation_boundary": "Within-user tracking only. Not perceptual, clinical, or speaker-identity validation.",
+    "tiers": {
+      "acoustic-anchor": {
+        "label": "Acoustic anchor",
+        "description": "Cross-checked against published acoustic references."
+      },
+      "descriptive": {
+        "label": "Descriptive cue",
+        "description": "Tracked over time; not externally validated."
+      }
+    },
+    "counts": {
+      "acoustic-anchor": 1,
+      "descriptive": 2
+    },
+    "metrics": [
+      {"key": "cpps", "label": "Cepstral Peak Prominence (Smoothed)", "tier": "acoustic-anchor"},
+      {"key": "hnr", "label": "Harmonics-to-Noise Ratio", "tier": "descriptive"},
+      {"key": "sibilant_cog", "label": "Sibilant /s/ Center of Gravity", "tier": "descriptive"}
+    ]
+  },
+  "vowel_space_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\" width=\"100%\"><rect x=\"0\" y=\"0\" width=\"200\" height=\"120\" fill=\"#0F1117\"/><circle cx=\"60\" cy=\"40\" r=\"4\" fill=\"#E6C04A\"/><circle cx=\"140\" cy=\"80\" r=\"4\" fill=\"#D94A8C\"/><text x=\"60\" y=\"32\" fill=\"#E8E9ED\" font-size=\"8\">i</text><text x=\"140\" y=\"96\" fill=\"#E8E9ED\" font-size=\"8\">a</text></svg>",
+  "vowel_bars_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 80\" width=\"100%\"><rect x=\"10\" y=\"20\" width=\"40\" height=\"50\" fill=\"#4A90D9\"/><rect x=\"60\" y=\"30\" width=\"40\" height=\"40\" fill=\"#E6C04A\"/><rect x=\"110\" y=\"15\" width=\"40\" height=\"55\" fill=\"#D94A8C\"/></svg>"
+}
