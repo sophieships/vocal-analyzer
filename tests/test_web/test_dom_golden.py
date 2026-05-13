@@ -1,0 +1,132 @@
+"""DOM-level golden test for the analyzer dashboard.
+
+Drives `tests/web_golden/render.mjs` (jsdom harness) against a canned
+`/api/v1/jobs/{id}` fixture and compares the serialized DOM against a
+committed snapshot.
+
+What this catches:
+    - Structural regressions in the analyzer dashboard's success-path
+      render: missing cards, dropped tiles, changed class names,
+      reordered attributes, altered visible text, wrong hidden flags.
+    - Wiring regressions in `summary.js` (spectrum bars, tile grid,
+      evidence status, vowel charts, detail list) when the canned
+      fixture's renderer output changes.
+
+What this deliberately does NOT cover:
+    - Canvas-rendered timeline output (jsdom has no canvas 2d
+      context; the harness stubs `getContext`).
+    - The transcript karaoke card (driven from inside app.js' IIFE
+      and not exposed on `window`).
+    - Visual / pixel regressions (use a real browser screenshot diff
+      for those — out of scope for the DOM golden).
+
+Regenerating the snapshot:
+    UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py
+
+Always review the diff before committing a regenerated golden.
+"""
+
+from __future__ import annotations
+
+import difflib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
+HARNESS_ENTRYPOINT = HARNESS_DIR / "render.mjs"
+HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
+FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "web"
+FIXTURE_PAYLOAD = FIXTURE_DIR / "analyzer_result.json"
+GOLDEN_PATH = FIXTURE_DIR / "analyzer_golden.html"
+
+
+def _require_runtime() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("node is required for the DOM golden test")
+    if not HARNESS_NODE_MODULES.exists():
+        pytest.skip(
+            "tests/web_golden/node_modules is missing — "
+            "run 'make web-golden-install' to install jsdom"
+        )
+
+
+def _run_harness() -> str:
+    """Run the jsdom harness and return the normalized DOM output."""
+    proc = subprocess.run(
+        ["node", str(HARNESS_ENTRYPOINT), str(FIXTURE_PAYLOAD)],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        timeout=60,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            "jsdom harness exited non-zero (rc="
+            f"{proc.returncode}).\n--- stderr ---\n{proc.stderr}"
+        )
+    if proc.stderr.strip():
+        # The harness routes jsdom errors to stderr; surfacing them as a
+        # test failure prevents silent script-load regressions (e.g. a
+        # newly-required CDN URL that the resource loader is not stubbing).
+        raise AssertionError(
+            "jsdom harness emitted unexpected stderr (any output here "
+            "indicates a script-load or runtime warning that the harness "
+            "is no longer suppressing):\n" + proc.stderr
+        )
+    return proc.stdout
+
+
+def test_analyzer_dom_matches_golden() -> None:
+    """Rendered analyzer DOM matches the committed snapshot.
+
+    Regenerate with `UPDATE_GOLDEN=1` if the change is intentional, and
+    review the diff before committing.
+    """
+    _require_runtime()
+    actual = _run_harness()
+
+    if os.environ.get("UPDATE_GOLDEN") == "1":
+        GOLDEN_PATH.write_text(actual, encoding="utf-8")
+        pytest.skip(
+            f"UPDATE_GOLDEN=1: rewrote {GOLDEN_PATH.relative_to(REPO_ROOT)}. "
+            "Review the diff and re-run without UPDATE_GOLDEN to confirm."
+        )
+
+    if not GOLDEN_PATH.exists():
+        raise AssertionError(
+            f"Golden file missing: {GOLDEN_PATH.relative_to(REPO_ROOT)}. "
+            "Generate it with UPDATE_GOLDEN=1."
+        )
+
+    expected = GOLDEN_PATH.read_text(encoding="utf-8")
+    if actual == expected:
+        return
+
+    # Write the actual output next to the golden so a developer can
+    # eyeball it without having to re-run the harness manually.
+    actual_path = GOLDEN_PATH.with_name(GOLDEN_PATH.stem + "_actual.html")
+    actual_path.write_text(actual, encoding="utf-8")
+
+    diff = "\n".join(
+        difflib.unified_diff(
+            expected.splitlines(),
+            actual.splitlines(),
+            fromfile=str(GOLDEN_PATH.relative_to(REPO_ROOT)),
+            tofile=str(actual_path.relative_to(REPO_ROOT)),
+            lineterm="",
+        )
+    )
+    raise AssertionError(
+        "Analyzer DOM golden mismatch.\n\n"
+        f"Actual output written to {actual_path.relative_to(REPO_ROOT)}.\n"
+        "Diff (expected -> actual):\n"
+        f"{diff}\n\n"
+        "If this change is intentional, regenerate the snapshot with:\n"
+        "    UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py"
+    )
