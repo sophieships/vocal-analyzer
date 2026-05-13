@@ -80,13 +80,13 @@
       </div>
     </aside>
     <main class="dashboard-main" id="dashboard-main">
-      <div class="player-bar hidden" id="player-bar">
+      <div class="player-bar" id="player-bar">
         <button class="play-btn" id="play-btn" title="Play/Pause">▶</button>
         <span class="time-display" id="time-display">00:00 / 00:00</span>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
       </div>
       <div id="transcript-card" style="display:none"></div>
-      <div class="timeline-container hidden" id="timeline-container">
+      <div class="timeline-container" id="timeline-container">
         <canvas height="340" id="timeline-canvas"></canvas>
       </div>
       <div class="main-content" id="main-content">
@@ -196,7 +196,7 @@
           </div>
         </div>
       </div>
-      <div class="empty-state" hidden="" id="empty-state">
+      <div class="empty-state" id="empty-state" style="display: none;">
         <h2>Voice Analysis Studio</h2>
         <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline.</p>
         <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>

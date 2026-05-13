@@ -196,14 +196,22 @@ async function renderFixture(dom, fixturePath) {
 
   window.buildSummary(fixture);
 
-  // Replicate the visibility flips that renderResultPayload performs
-  // on the success path. These are the structural state changes a real
-  // run would produce; doing them here keeps the snapshot honest about
-  // what the dashboard looks like when an analysis completes.
-  const mainContent = window.document.getElementById("main-content");
-  const emptyState = window.document.getElementById("empty-state");
+  // Replicate the four visibility flips renderResultPayload performs
+  // on the success path (see app.js:613-616). The exact form matters:
+  // empty-state is hidden via inline `style.display = 'none'`, NOT the
+  // `hidden` HTML attribute, because that is what production does.
+  // test_dom_golden_contract.py pins these literal lines so a future
+  // edit that flips `remove` to `add` or changes the empty-state
+  // mechanism is caught by a static check, not just by the snapshot.
+  const doc = window.document;
+  const playerBar = doc.getElementById("player-bar");
+  const timelineContainer = doc.getElementById("timeline-container");
+  const mainContent = doc.getElementById("main-content");
+  const emptyState = doc.getElementById("empty-state");
+  if (playerBar) playerBar.classList.remove("hidden");
+  if (timelineContainer) timelineContainer.classList.remove("hidden");
   if (mainContent) mainContent.classList.remove("hidden");
-  if (emptyState) emptyState.setAttribute("hidden", "");
+  if (emptyState) emptyState.style.display = "none";
 
   // Drain microtasks scheduled by buildSummary (it does not await, but
   // its child renderers may queue work).
