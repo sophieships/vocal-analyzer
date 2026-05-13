@@ -194,6 +194,13 @@ async function renderFixture(dom, fixturePath) {
     );
   }
 
+  // Render twice with the same fixture to exercise the re-render
+  // contract. Every summary renderer is expected to fully replace its
+  // container's children, not append; if a contributor regresses
+  // replaceChildren → append the second call doubles the rendered
+  // nodes and the snapshot diverges from the committed golden. Done
+  // here in the harness so the assertion lives in the golden itself.
+  window.buildSummary(fixture);
   window.buildSummary(fixture);
 
   // Replicate the four visibility flips renderResultPayload performs
