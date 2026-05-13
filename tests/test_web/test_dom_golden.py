@@ -46,10 +46,28 @@ GOLDEN_PATH = FIXTURE_DIR / "analyzer_golden.html"
 
 
 def _require_runtime() -> None:
+    """Require node + jsdom, with skips local-only.
+
+    Locally the test skips cleanly when the contributor has not yet
+    run `make web-golden-install`. CI must NOT skip: set
+    VOCAL_REQUIRE_GOLDEN=1 (the CI workflow does this) so a missing
+    runtime fails loudly instead of silently passing.
+    """
+    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
+
+    def _skip_or_fail(message: str) -> None:
+        if require_failure:
+            raise AssertionError(
+                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. "
+                "CI must install node and run 'make web-golden-install' "
+                "before invoking pytest."
+            )
+        pytest.skip(message)
+
     if shutil.which("node") is None:
-        pytest.skip("node is required for the DOM golden test")
+        _skip_or_fail("node is required for the DOM golden test")
     if not HARNESS_NODE_MODULES.exists():
-        pytest.skip(
+        _skip_or_fail(
             "tests/web_golden/node_modules is missing — "
             "run 'make web-golden-install' to install jsdom"
         )
