@@ -1,0 +1,224 @@
+// jsdom harness for the analyzer dashboard DOM golden test.
+//
+// Loads src/vocal_analyzer/web/static/index.html into jsdom, neutralizes
+// dependencies that don't render in a no-canvas/no-network environment
+// (Chart.js CDN, canvas 2d context, startup fetches), runs the app's
+// scripts, then drives the success-path render by calling
+// window.buildSummary with a canned API payload and replicating the
+// visibility flips that renderResultPayload performs.
+//
+// Usage:
+//   node render.mjs <fixture-json-path>
+//
+// Writes the normalized serialized DOM of #analyzer-view to stdout.
+
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+
+import { serialize } from "./serialize.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..");
+const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
+const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
+
+class HarnessResourceLoader extends ResourceLoader {
+  fetch(url, options) {
+    // Block the Chart.js CDN; we replace window.Chart with a stub in
+    // the beforeParse hook so the page does not need the real library.
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return Promise.resolve(Buffer.from(""));
+    }
+    return super.fetch(url, options);
+  }
+}
+
+function makeFetchStub() {
+  // Map of URL substring -> JSON body to return. Every startup fetch
+  // app.js issues against the API gets a benign canned response so the
+  // app initializes without throwing.
+  const routes = [
+    [/\/api\/v1\/config/, { models: [], default_model: "" }],
+    [/\/api\/v1\/docs-links/, {}],
+    [/\/api\/v1\/sessions/, []],
+    [/\/api\/v1\/references/, { references: [] }],
+  ];
+
+  return async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    const method = (init && init.method) || "GET";
+    for (const [pattern, body] of routes) {
+      if (pattern.test(url)) {
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    // Default: empty 200. The harness only renders structural DOM, so
+    // any unexpected fetch is a no-op rather than a hard failure.
+    return new Response("{}", {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+}
+
+async function buildJsdom() {
+  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", (err) => {
+    // Surface jsdom errors on stderr but never on stdout (stdout is the
+    // serialized snapshot). Helpful when debugging harness changes.
+    process.stderr.write(`[jsdom] ${err.message}\n`);
+  });
+
+  const dom = new JSDOM(html, {
+    url: pathToFileURL(INDEX_HTML_PATH).href,
+    runScripts: "dangerously",
+    resources: new HarnessResourceLoader(),
+    pretendToBeVisual: true,
+    virtualConsole,
+    beforeParse(window) {
+      // Freeze time so any Date-based formatting is deterministic.
+      const FROZEN_NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
+      const RealDate = window.Date;
+      class FrozenDate extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) {
+            super(FROZEN_NOW);
+          } else {
+            super(...args);
+          }
+        }
+        static now() {
+          return FROZEN_NOW;
+        }
+      }
+      window.Date = FrozenDate;
+
+      // Chart.js stub. The dashboard treats it as a constructor that
+      // accepts (ctx, config) and exposes update()/destroy(); the stub
+      // matches that surface without drawing anything.
+      window.Chart = class ChartStub {
+        constructor() {}
+        update() {}
+        destroy() {}
+        resize() {}
+      };
+      window.Chart.register = () => {};
+      window.Chart.defaults = { font: {}, color: "" };
+
+      // jsdom's HTMLCanvasElement.getContext returns null. The timeline
+      // and vowel charts call ctx.setTransform / ctx.fillRect during
+      // setup; a Proxy of no-op functions keeps construction non-fatal.
+      window.HTMLCanvasElement.prototype.getContext = function () {
+        return new Proxy(
+          {},
+          {
+            get() {
+              return () => undefined;
+            },
+          },
+        );
+      };
+
+      // requestAnimationFrame -> microtask. renderResultPayload awaits
+      // one rAF before drawing; in jsdom rAF can be flaky, so route
+      // through queueMicrotask for determinism.
+      window.requestAnimationFrame = (cb) => {
+        window.queueMicrotask(() => cb(window.performance.now()));
+        return 0;
+      };
+      window.cancelAnimationFrame = () => {};
+
+      // Stub fetch BEFORE app scripts run so the boot-time
+      // /api/v1/docs-links and /api/v1/config calls resolve without
+      // hitting the network.
+      window.fetch = makeFetchStub();
+
+      // EventSource is used by the upload flow; the harness never
+      // triggers an upload, but keep a no-op stub so accidental wiring
+      // does not crash.
+      window.EventSource = class {
+        constructor() {}
+        addEventListener() {}
+        close() {}
+      };
+    },
+  });
+
+  // Wait for the window 'load' event so every <script src=> referenced
+  // by index.html has finished executing.
+  await new Promise((resolve) => {
+    if (dom.window.document.readyState === "complete") {
+      resolve();
+    } else {
+      dom.window.addEventListener("load", () => resolve(), { once: true });
+    }
+  });
+
+  // Drain any microtasks queued by startup fetches.
+  for (let i = 0; i < 5; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+
+  return dom;
+}
+
+async function renderFixture(dom, fixturePath) {
+  const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
+  const { window } = dom;
+
+  if (typeof window.buildSummary !== "function") {
+    throw new Error(
+      "window.buildSummary is not exposed — summary.js failed to load. " +
+        "Check that index.html still includes summary.js before app.js.",
+    );
+  }
+
+  window.buildSummary(fixture);
+
+  // Replicate the visibility flips that renderResultPayload performs
+  // on the success path. These are the structural state changes a real
+  // run would produce; doing them here keeps the snapshot honest about
+  // what the dashboard looks like when an analysis completes.
+  const mainContent = window.document.getElementById("main-content");
+  const emptyState = window.document.getElementById("empty-state");
+  if (mainContent) mainContent.classList.remove("hidden");
+  if (emptyState) emptyState.setAttribute("hidden", "");
+
+  // Drain microtasks scheduled by buildSummary (it does not await, but
+  // its child renderers may queue work).
+  for (let i = 0; i < 3; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+}
+
+async function main() {
+  const fixturePath = process.argv[2];
+  if (!fixturePath) {
+    process.stderr.write("usage: node render.mjs <fixture-json-path>\n");
+    process.exit(2);
+  }
+
+  const dom = await buildJsdom();
+  await renderFixture(dom, fixturePath);
+
+  const root = dom.window.document.getElementById("analyzer-view");
+  if (!root) {
+    process.stderr.write("error: #analyzer-view not found in DOM\n");
+    process.exit(3);
+  }
+
+  const snapshot = serialize(root);
+  process.stdout.write(snapshot);
+}
+
+main().catch((err) => {
+  process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
+  process.exit(1);
+});
