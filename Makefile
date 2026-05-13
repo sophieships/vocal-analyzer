@@ -128,6 +128,10 @@ docs: ## Build the user-facing docs site from Markdown
 openapi: ## Regenerate the committed OpenAPI schema
 	uv run python scripts/dump_openapi.py docs/api/openapi.json
 
+.PHONY: web-golden-install
+web-golden-install: ## Install jsdom for DOM-level analyzer golden tests
+	npm ci --prefix tests/web_golden
+
 .PHONY: hooks
 hooks: ## Enable repo git hooks for this clone
 	git config core.hooksPath .githooks

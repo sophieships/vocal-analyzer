@@ -74,3 +74,8 @@ benchmarks/perf/fixtures/*.aiff
 
 # Committed spike fixtures (short public-domain audio, used by CI)
 !spikes/fixtures/*.wav
+
+# Committed web golden test fixtures (jsdom harness inputs + canned API payloads)
+!tests/web_golden/package.json
+!tests/web_golden/package-lock.json
+!tests/fixtures/web/*.json
