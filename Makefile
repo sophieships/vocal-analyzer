@@ -132,6 +132,10 @@ openapi: ## Regenerate the committed OpenAPI schema
 web-golden-install: ## Install jsdom for DOM-level analyzer golden tests
 	npm ci --prefix tests/web_golden
 
+.PHONY: web-golden-update
+web-golden-update: ## Regenerate the analyzer DOM golden (review the diff!)
+	UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py
+
 .PHONY: hooks
 hooks: ## Enable repo git hooks for this clone
 	git config core.hooksPath .githooks
