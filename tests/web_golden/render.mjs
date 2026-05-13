@@ -70,10 +70,24 @@ function makeFetchStub() {
 async function buildJsdom() {
   const html = readFileSync(INDEX_HTML_PATH, "utf8");
   const virtualConsole = new VirtualConsole();
+  // Forward every error-class signal from the page to the harness's
+  // stderr. The pytest wrapper treats any stderr output as a test
+  // failure, so this single channel covers:
+  //   - jsdomError (thrown but uncaught script errors)
+  //   - error      (console.error from page scripts, e.g. the
+  //                  injectSvg fallback path in summary.js)
+  //   - warn       (console.warn, e.g. the /api/v1/docs-links boot
+  //                  failure path in summary.js)
+  // Without these handlers the page can call console.error/warn and
+  // the test passes silently.
   virtualConsole.on("jsdomError", (err) => {
-    // Surface jsdom errors on stderr but never on stdout (stdout is the
-    // serialized snapshot). Helpful when debugging harness changes.
     process.stderr.write(`[jsdom] ${err.message}\n`);
+  });
+  virtualConsole.on("error", (...args) => {
+    process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+  });
+  virtualConsole.on("warn", (...args) => {
+    process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
   });
 
   const dom = new JSDOM(html, {
