@@ -801,4 +801,12 @@
     transcript.clear();
   }
 
+  // Test hook: tests/web_golden/render.mjs (the analyzer DOM golden
+  // harness) calls renderResultPayload directly so the snapshot
+  // observes the real production render path — visibility flips, try
+  // arms, and all. Re-implementing that path in the harness silently
+  // diverged from production in the past; this hook keeps the two in
+  // lockstep. Underscore-prefixed so it reads as private.
+  window._renderResultPayload = renderResultPayload;
+
 })();

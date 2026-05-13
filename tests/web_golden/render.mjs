@@ -210,41 +210,26 @@ async function renderFixture(dom, fixturePath) {
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
   const { window } = dom;
 
-  if (typeof window.buildSummary !== "function") {
+  if (typeof window._renderResultPayload !== "function") {
     throw new Error(
-      "window.buildSummary is not exposed — summary.js failed to load. " +
-        "Check that index.html still includes summary.js before app.js.",
+      "window._renderResultPayload is not exposed — the test hook at " +
+        "the end of app.js' IIFE failed to attach. Check that the " +
+        "hook still reads `window._renderResultPayload = " +
+        "renderResultPayload;` and that app.js loads cleanly.",
     );
   }
 
-  // Render twice with the same fixture to exercise the re-render
-  // contract. Every summary renderer is expected to fully replace its
-  // container's children, not append; if a contributor regresses
-  // replaceChildren → append the second call doubles the rendered
-  // nodes and the snapshot diverges from the committed golden. Done
-  // here in the harness so the assertion lives in the golden itself.
-  window.buildSummary(fixture);
-  window.buildSummary(fixture);
+  // Drive the actual production render path twice. The first call
+  // exercises the success-path flow (visibility flips, buildSummary,
+  // timeline.setData, transcript.setData) end-to-end. The second
+  // call exercises the re-render contract: every renderer is
+  // expected to fully replace its container's children, not append.
+  // A replaceChildren → append regression doubles the rendered
+  // nodes and the snapshot diverges from the committed golden.
+  await window._renderResultPayload(fixture);
+  await window._renderResultPayload(fixture);
 
-  // Replicate the four visibility flips renderResultPayload performs
-  // on the success path (see app.js:613-616). The exact form matters:
-  // empty-state is hidden via inline `style.display = 'none'`, NOT the
-  // `hidden` HTML attribute, because that is what production does.
-  // test_dom_golden_contract.py pins these literal lines so a future
-  // edit that flips `remove` to `add` or changes the empty-state
-  // mechanism is caught by a static check, not just by the snapshot.
-  const doc = window.document;
-  const playerBar = doc.getElementById("player-bar");
-  const timelineContainer = doc.getElementById("timeline-container");
-  const mainContent = doc.getElementById("main-content");
-  const emptyState = doc.getElementById("empty-state");
-  if (playerBar) playerBar.classList.remove("hidden");
-  if (timelineContainer) timelineContainer.classList.remove("hidden");
-  if (mainContent) mainContent.classList.remove("hidden");
-  if (emptyState) emptyState.style.display = "none";
-
-  // Drain microtasks scheduled by buildSummary (it does not await, but
-  // its child renderers may queue work).
+  // Drain microtasks scheduled by the async render path.
   for (let i = 0; i < 3; i += 1) {
     await new Promise((r) => setImmediate(r));
   }

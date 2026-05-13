@@ -1,24 +1,35 @@
 """DOM-level golden test for the analyzer dashboard.
 
-Drives `tests/web_golden/render.mjs` (jsdom harness) against a canned
-`/api/v1/jobs/{id}` fixture and compares the serialized DOM against a
+The harness loads `src/vocal_analyzer/web/static/index.html` into
+jsdom, neutralizes canvas/CDN/fetch dependencies, then calls
+`window._renderResultPayload` (the production renderer, exposed
+as a test hook at the end of app.js' IIFE) with a canned result
+payload. The serialized DOM is normalized and diffed against a
 committed snapshot.
+
+Driving the real `renderResultPayload` (rather than a harness-side
+re-implementation) means the snapshot observes the actual success
+path: visibility flips, buildSummary, timeline.setData, and the
+transcript path all run through their production code.
 
 What this catches:
     - Structural regressions in the analyzer dashboard's success-path
       render: missing cards, dropped tiles, changed class names,
-      reordered attributes, altered visible text, wrong hidden flags.
+      altered visible text, wrong hidden flags.
+    - Wiring regressions in `renderResultPayload` itself: dropped
+      visibility flips, broken try/catch arms, reordered renderer
+      calls.
     - Wiring regressions in `summary.js` (spectrum bars, tile grid,
       evidence status, vowel charts, detail list) when the canned
       fixture's renderer output changes.
 
 What this deliberately does NOT cover:
-    - Canvas-rendered timeline output (jsdom has no canvas 2d
-      context; the harness stubs `getContext`).
-    - The transcript karaoke card (driven from inside app.js' IIFE
-      and not exposed on `window`).
-    - Visual / pixel regressions (use a real browser screenshot diff
-      for those — out of scope for the DOM golden).
+    - Canvas-rendered timeline pixel output (jsdom has no canvas 2d
+      context; the harness stubs `getContext` and `timeline.render`
+      becomes a no-op). The timeline container's class/visibility
+      state IS covered.
+    - Visual / pixel regressions (use a real browser screenshot
+      diff for those — out of scope for the DOM golden).
 
 Regenerating the snapshot:
     UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py
