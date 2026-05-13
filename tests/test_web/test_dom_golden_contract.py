@@ -17,6 +17,7 @@ locations and decide what to do.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 APP_JS_PATH = (
@@ -32,6 +33,23 @@ REQUIRED_FLIPS = (
 )
 
 
+def _strip_js_comments(source: str) -> str:
+    """Remove JS line and block comments from `source`.
+
+    The contract check below uses substring matching. Without this
+    step a contributor could disable the visibility flips by
+    commenting them out (`// playerBar.classList.remove(...);`) and
+    the test would still see the literal text inside the comment and
+    pass silently. Strings/template literals are not handled — the
+    flip lines do not occur inside a string in the real code, and a
+    string-wrapping mutation would still need to evaluate at runtime,
+    which the DOM golden would catch separately.
+    """
+    block_comments_removed = re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL)
+    line_comments_removed = re.sub(r"//[^\n]*", "", block_comments_removed)
+    return line_comments_removed
+
+
 def test_render_result_payload_visibility_contract() -> None:
     """Every required visibility flip is present verbatim in app.js.
 
@@ -39,13 +57,13 @@ def test_render_result_payload_visibility_contract() -> None:
     test AND `tests/web_golden/render.mjs` (renderFixture) so the
     harness keeps mirroring production. Regenerate the golden after.
     """
-    source = APP_JS_PATH.read_text(encoding="utf-8")
+    source = _strip_js_comments(APP_JS_PATH.read_text(encoding="utf-8"))
 
     missing = [line for line in REQUIRED_FLIPS if line not in source]
     if missing:
         raise AssertionError(
             "app.js no longer contains the success-path visibility "
-            "contract lines:\n  "
+            "contract lines (comments stripped before matching):\n  "
             + "\n  ".join(missing)
             + "\n\nThe jsdom golden harness replicates these flips at "
             "tests/web_golden/render.mjs (renderFixture). If you "
