@@ -25,11 +25,30 @@ const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 
+// External URLs the harness deliberately blocks. Each entry is matched
+// against the requested URL with String.prototype.includes. Anything not
+// in this list raises an error from the resource loader so a new CDN
+// dependency cannot be silently swallowed.
+const BLOCKED_EXTERNAL_URLS = [
+  "cdn.jsdelivr.net/npm/chart.js",
+];
+
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
-    // Block the Chart.js CDN; we replace window.Chart with a stub in
-    // the beforeParse hook so the page does not need the real library.
     if (url.startsWith("http://") || url.startsWith("https://")) {
+      const allowed = BLOCKED_EXTERNAL_URLS.some((needle) => url.includes(needle));
+      if (!allowed) {
+        return Promise.reject(
+          new Error(
+            `harness blocked unknown external URL: ${url}. ` +
+              "If this is an intentional new dependency, add it to " +
+              "BLOCKED_EXTERNAL_URLS in render.mjs and decide how it " +
+              "should be stubbed.",
+          ),
+        );
+      }
+      // Recognized blocked URL: return an empty body. window.Chart is
+      // stubbed in beforeParse, so an empty script body is fine.
       return Promise.resolve(Buffer.from(""));
     }
     return super.fetch(url, options);
@@ -40,6 +59,11 @@ function makeFetchStub() {
   // Map of URL substring -> JSON body to return. Every startup fetch
   // app.js issues against the API gets a benign canned response so the
   // app initializes without throwing.
+  //
+  // Anything else throws via Promise.reject so a new boot-time fetch
+  // cannot silently land. The promise rejection turns into an
+  // unhandledRejection inside jsdom which surfaces on stderr through
+  // the VirtualConsole, and the pytest wrapper fails the test.
   const routes = [
     [/\/api\/v1\/config/, { models: [], default_model: "" }],
     [/\/api\/v1\/docs-links/, {}],
@@ -47,9 +71,8 @@ function makeFetchStub() {
     [/\/api\/v1\/references/, { references: [] }],
   ];
 
-  return async (input, init) => {
+  return async (input) => {
     const url = typeof input === "string" ? input : input.url;
-    const method = (init && init.method) || "GET";
     for (const [pattern, body] of routes) {
       if (pattern.test(url)) {
         return new Response(JSON.stringify(body), {
@@ -58,12 +81,12 @@ function makeFetchStub() {
         });
       }
     }
-    // Default: empty 200. The harness only renders structural DOM, so
-    // any unexpected fetch is a no-op rather than a hard failure.
-    return new Response("{}", {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    throw new Error(
+      `harness fetch stub has no route for ${url}. ` +
+        "If this is an intentional new boot-time call, add a route in " +
+        "makeFetchStub() with the canned response shape the dashboard " +
+        "needs to render the golden state.",
+    );
   };
 }
 
