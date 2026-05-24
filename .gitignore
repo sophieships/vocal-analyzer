@@ -79,3 +79,6 @@ benchmarks/perf/fixtures/*.aiff
 !tests/web_golden/package.json
 !tests/web_golden/package-lock.json
 !tests/fixtures/web/*.json
+
+# Mismatch artifact written by the DOM golden harness on failure
+tests/fixtures/web/*_actual.html
