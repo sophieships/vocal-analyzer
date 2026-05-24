@@ -24,30 +24,30 @@ const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 
-// External URLs the harness deliberately blocks. Each entry is matched
-// against the requested URL with String.prototype.includes. Anything not
-// in this list raises an error from the resource loader so a new CDN
-// dependency cannot be silently swallowed.
-const BLOCKED_EXTERNAL_URLS = [
+// External URLs the harness stubs with an empty body. Each entry is
+// matched against the requested URL with String.prototype.includes.
+// Anything not in this list rejects from the resource loader so a new
+// CDN dependency cannot be silently swallowed.
+const STUBBED_EXTERNAL_URLS = [
   "cdn.jsdelivr.net/npm/chart.js",
 ];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
     if (url.startsWith("http://") || url.startsWith("https://")) {
-      const allowed = BLOCKED_EXTERNAL_URLS.some((needle) => url.includes(needle));
-      if (!allowed) {
+      const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
+      if (!stubbed) {
         return Promise.reject(
           new Error(
             `harness blocked unknown external URL: ${url}. ` +
               "If this is an intentional new dependency, add it to " +
-              "BLOCKED_EXTERNAL_URLS in render.mjs and decide how it " +
+              "STUBBED_EXTERNAL_URLS in render.mjs and decide how it " +
               "should be stubbed.",
           ),
         );
       }
-      // Recognized blocked URL: return an empty body. window.Chart is
-      // stubbed in beforeParse, so an empty script body is fine.
+      // Recognized URL: return an empty body. window.Chart is stubbed
+      // in beforeParse, so an empty script body is fine.
       return Promise.resolve(Buffer.from(""));
     }
     return super.fetch(url, options);
