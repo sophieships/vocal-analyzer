@@ -94,14 +94,22 @@ def _require_runtime() -> None:
 
 def _run_harness() -> str:
     """Run the jsdom harness and return the normalized DOM output."""
-    proc = subprocess.run(
-        ["node", str(HARNESS_ENTRYPOINT), str(FIXTURE_PAYLOAD)],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
-        timeout=60,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["node", str(HARNESS_ENTRYPOINT), str(FIXTURE_PAYLOAD)],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            timeout=60,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        # Surface partial output instead of a bare TimeoutExpired traceback.
+        stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else ""
+        raise AssertionError(
+            "jsdom harness timed out after 60s.\n--- partial stderr ---\n"
+            f"{stderr}"
+        ) from exc
     if proc.returncode != 0:
         raise AssertionError(
             "jsdom harness exited non-zero (rc="
