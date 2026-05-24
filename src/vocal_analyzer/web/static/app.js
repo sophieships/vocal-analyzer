@@ -801,4 +801,6 @@
     transcript.clear();
   }
 
+  window._renderResultPayload = renderResultPayload;
+
 })();

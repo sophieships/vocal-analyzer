@@ -73,6 +73,34 @@ change needs updates in these places:
 Whole-recording formants stay the continuity baseline for history, comparisons,
 and benchmarks. Per-vowel analysis is additive.
 
+## DOM Golden Test for the Analyzer Dashboard
+
+`tests/test_web/test_dom_golden.py` pins the rendered structure of the analyzer
+success path. It loads `src/vocal_analyzer/web/static/index.html` into jsdom,
+drives `window._renderResultPayload` with `tests/fixtures/web/analyzer_result.json`,
+and diffs the normalized DOM against `tests/fixtures/web/analyzer_golden.html`.
+
+The test catches structural regressions in the success-path render — missing
+cards, dropped tiles, changed class names, altered visible text, wrong hidden
+flags — and wiring regressions in `renderResultPayload` itself. It does not
+cover canvas-rendered timeline pixels or pixel-level visual changes.
+
+Setup once per clone:
+
+```bash
+make web-golden-install   # installs jsdom under tests/web_golden/node_modules
+```
+
+When the analyzer's rendered structure changes intentionally:
+
+```bash
+make web-golden-update    # regenerates tests/fixtures/web/analyzer_golden.html
+```
+
+Always review the golden diff before committing it. If the test fails without
+an intentional UI change, treat the diff as a regression to fix in the
+rendering code, not a snapshot to re-bless.
+
 ## Conventions
 
 - Use `uv run`, Makefile targets, or the `uv run ...` form wrapped by the
