@@ -11,6 +11,14 @@ import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
 
 import { serialize } from "./serialize.mjs";
 
+// Any straggling rejection (e.g. a fetch chain queued after serialize()
+// has already written stdout) must still fail the harness loudly.
+process.on("unhandledRejection", (reason) => {
+  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
+  process.stderr.write(`unhandled rejection: ${message}\n`);
+  process.exit(1);
+});
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
