@@ -8,21 +8,6 @@
 
 const SKIP_TAGS = new Set(["SCRIPT"]);
 
-// Attributes whose values are non-deterministic across runs (set by JS
-// against measured layout, etc.). Anything in this set is dropped
-// entirely from the serialized output. Be conservative: only add
-// attributes that demonstrably flake.
-//
-// Tooltip element IDs (`tile-tip-N`) and the matching `aria-describedby`
-// pointers are NOT in this set — they are generated from a monotonic
-// counter that starts at 0 on every harness boot, so they are
-// deterministic for a fixed fixture and we want them captured.
-const VOLATILE_ATTRS = new Set();
-
-function attrIsVolatile(name) {
-  return VOLATILE_ATTRS.has(name);
-}
-
 function escapeAttr(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -52,7 +37,6 @@ function serializeElement(el, depth, out) {
 
   const attrs = [];
   for (const attr of el.attributes) {
-    if (attrIsVolatile(attr.name)) continue;
     attrs.push([attr.name, attr.value]);
   }
   attrs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
