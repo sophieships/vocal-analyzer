@@ -66,6 +66,14 @@ def _require_runtime() -> None:
     """
     require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
 
+    if require_failure and os.environ.get("UPDATE_GOLDEN") == "1":
+        raise AssertionError(
+            "VOCAL_REQUIRE_GOLDEN=1 and UPDATE_GOLDEN=1 are mutually "
+            "exclusive: the require-flag exists so CI fails loudly, "
+            "and UPDATE_GOLDEN regenerates the snapshot and skips. "
+            "Together they would silently bless an unreviewed golden."
+        )
+
     def _skip_or_fail(message: str) -> None:
         if require_failure:
             raise AssertionError(
