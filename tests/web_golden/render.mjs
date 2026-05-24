@@ -1,15 +1,6 @@
 // jsdom harness for the analyzer dashboard DOM golden test.
 //
-// Loads src/vocal_analyzer/web/static/index.html into jsdom, neutralizes
-// dependencies that don't render in a no-canvas/no-network environment
-// (Chart.js CDN, canvas 2d context, startup fetches), runs the app's
-// scripts, then drives the success-path render by calling
-// window.buildSummary with a canned API payload and replicating the
-// visibility flips that renderResultPayload performs.
-//
-// Usage:
-//   node render.mjs <fixture-json-path>
-//
+// Usage: node render.mjs <fixture-json-path>
 // Writes the normalized serialized DOM of #analyzer-view to stdout.
 
 import { readFileSync } from "node:fs";

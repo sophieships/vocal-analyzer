@@ -77,13 +77,13 @@ and benchmarks. Per-vowel analysis is additive.
 
 `tests/test_web/test_dom_golden.py` pins the rendered structure of the analyzer
 success path. It loads `src/vocal_analyzer/web/static/index.html` into jsdom,
-drives `window.buildSummary` with `tests/fixtures/web/analyzer_result.json`,
+drives `window._renderResultPayload` with `tests/fixtures/web/analyzer_result.json`,
 and diffs the normalized DOM against `tests/fixtures/web/analyzer_golden.html`.
 
-The test catches structural regressions in `summary.js` — missing cards, dropped
-tiles, changed class names, altered visible text, wrong hidden flags. It does
-not cover canvas-rendered timeline output, the transcript karaoke card, or
-pixel-level visual changes.
+The test catches structural regressions in the success-path render — missing
+cards, dropped tiles, changed class names, altered visible text, wrong hidden
+flags — and wiring regressions in `renderResultPayload` itself. It does not
+cover canvas-rendered timeline pixels or pixel-level visual changes.
 
 Setup once per clone:
 
