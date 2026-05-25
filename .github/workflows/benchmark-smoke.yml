@@ -2,10 +2,30 @@ name: Benchmark Smoke
 
 on:
   pull_request:
+    paths:
+      - "src/**"
+      - "benchmarks/**"
+      - "tests/test_benchmarks/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/workflows/benchmark-smoke.yml"
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "benchmarks/**"
+      - "tests/test_benchmarks/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/workflows/benchmark-smoke.yml"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   benchmark-smoke:

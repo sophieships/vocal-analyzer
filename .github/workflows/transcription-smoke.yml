@@ -16,6 +16,10 @@ on:
       - "pyproject.toml"
       - ".github/workflows/transcription-smoke.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   transcription-smoke:
     runs-on: ubuntu-latest
