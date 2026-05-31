@@ -1,6 +1,6 @@
 [project]
 name = "vocal-analyzer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Descriptive acoustic voice-analysis CLI for pitch, resonance, and voice-quality tracking"
 readme = "README.md"
 requires-python = ">=3.11"
