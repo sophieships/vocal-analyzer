@@ -66,6 +66,10 @@ test: ## Run the test suite
 lint: ## Lint src/, tests/, benchmarks/
 	uv run ruff check src tests benchmarks
 
+.PHONY: typecheck
+typecheck: ## Run mypy on the typed analysis core
+	uv run mypy src/vocal_analyzer/models src/vocal_analyzer/engine
+
 .PHONY: verify
 verify: check-hooks lint test ## Run standard local verification
 
