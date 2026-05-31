@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
+from vocal_analyzer import __version__
 from vocal_analyzer.web.api import reconcile_abandoned_jobs, router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
@@ -55,7 +56,7 @@ async def _validation_exception_handler(
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
-    app = FastAPI(title="Vocal Analyzer", version="0.1.0")
+    app = FastAPI(title="Vocal Analyzer", version=__version__)
     app.add_exception_handler(
         RequestValidationError, _validation_exception_handler,
     )
