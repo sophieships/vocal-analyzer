@@ -252,6 +252,8 @@ def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> N
         assert entry.comparator_metadata["comparator"] == "voice_quality_offline"
         assert entry.comparator_metadata["status"] == "ok"
         assert "voice_quality.cpps_db" in entry.comparator_metadata["values"]
+        assert "voice_quality.jitter_local_percent" in entry.comparator_metadata["values"]
+        assert "voice_quality.shimmer_local_percent" in entry.comparator_metadata["values"]
 
 
 def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
