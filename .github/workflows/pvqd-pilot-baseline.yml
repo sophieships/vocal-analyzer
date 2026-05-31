@@ -1,0 +1,92 @@
+name: PVQD Pilot Baseline
+
+on:
+  schedule:
+    - cron: "24 9 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pvqd-pilot-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.0.0
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Compute PVQD cache keys
+        run: |
+          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
+
+      - name: Cache corpus archives
+        uses: actions/cache@v4
+        with:
+          path: |
+            benchmarks/.cache/downloads
+            benchmarks/.cache/corpus
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}
+
+      - name: Cache normalized corpus
+        uses: actions/cache@v4
+        with:
+          path: benchmarks/.cache/normalized
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}
+
+      - name: Run PVQD pilot suite
+        run: uv run python -m benchmarks.run --suite pvqd-pilot --json > run.json
+
+      - name: Extract run directory
+        run: echo "RUN_DIR=$(jq -r .run_dir run.json)" >> "$GITHUB_ENV"
+
+      - name: Compare to blessed PVQD baseline
+        run: |
+          uv run python -m benchmarks.compare against-baseline \
+            "$RUN_DIR" \
+            "$(jq -r '."pvqd-pilot"' benchmarks/baselines/registry.json)" \
+            --suite pvqd-pilot \
+            --subset all \
+            --exit-nonzero-on-fail
+
+      - name: Verify injected drift fails
+        run: |
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          results_path = Path(os.environ["RUN_DIR"]) / "results.json"
+          rows = json.loads(results_path.read_text())
+          rows[0]["result"]["pitch"]["mean"] += 100.0
+          results_path.write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n")
+          PY
+
+          if uv run python -m benchmarks.compare against-baseline \
+            "$RUN_DIR" \
+            "$(jq -r '."pvqd-pilot"' benchmarks/baselines/registry.json)" \
+            --suite pvqd-pilot \
+            --subset all \
+            --exit-nonzero-on-fail; then
+            echo "Injected PVQD pitch drift unexpectedly passed."
+            exit 1
+          fi
