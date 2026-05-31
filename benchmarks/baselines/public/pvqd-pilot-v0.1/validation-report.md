@@ -1,7 +1,7 @@
 # Validation Report
 
 - Suite: pvqd-pilot
-- Run directory: `~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28`
+- Run directory: `benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28`
 - Timestamp: 2026-05-31T05:52:06.742122+00:00
 - Git SHA: ae3ac28a8b580f63cf6e6c6e35779b912c0a01b3
 - License lane: gold-standard

@@ -117,7 +117,7 @@
     "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
   ],
   "pitch_reference_aggregate": {},
-  "run_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28",
+  "run_dir": "benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28",
   "run_metadata": {
     "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28",
     "baseline_version": "pvqd-pilot-v0.1",

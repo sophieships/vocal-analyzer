@@ -1,6 +1,6 @@
 {
   "baseline_name": "pvqd-pilot-v0.1",
-  "run_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28",
+  "run_dir": "benchmarks/.artifacts/runs/20260531T055206Z-ae3ac28",
   "total_files": 3,
   "failures": [],
   "warnings": [],

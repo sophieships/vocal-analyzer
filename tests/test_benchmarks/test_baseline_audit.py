@@ -66,7 +66,7 @@ def _write_bundle(
             "baseline_name": baseline_name,
             "failures": comparison_failures if comparison_failures is not None else [],
             "passed": comparison_passed,
-            "run_dir": "/tmp/run",
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "summary": {
                 "failure_count": comparison_failure_count,
                 "warning_count": comparison_warning_count,
@@ -79,6 +79,7 @@ def _write_bundle(
     _write_json(
         bundle / "validation-report.json",
         {
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "run_metadata": {"suite": validation_suite or suite},
             "schema_version": validation_schema,
         },
@@ -248,6 +249,38 @@ def test_audit_registry_baselines_rejects_unsanitized_artifact_dir(tmp_path: Pat
         )
 
 
+def test_audit_registry_baselines_rejects_absolute_comparison_run_dir(
+    tmp_path: Path,
+) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    comparison_path = baseline_root / "public-seed-v1" / "comparison.json"
+    comparison = json.loads(comparison_path.read_text())
+    comparison["run_dir"] = "/tmp/run"
+    _write_json(comparison_path, comparison)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="run_dir must be relative"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_absolute_validation_report_run_dir(
+    tmp_path: Path,
+) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    report_path = baseline_root / "public-seed-v1" / "validation-report.json"
+    report = json.loads(report_path.read_text())
+    report["run_dir"] = "/tmp/run"
+    _write_json(report_path, report)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="run_dir must be relative"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
 def test_audit_registry_baselines_rejects_nonempty_failure_artifact(tmp_path: Path) -> None:
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     _write_bundle(
@@ -286,7 +319,7 @@ def test_audit_registry_baselines_rejects_missing_comparison_summary(tmp_path: P
             "baseline_name": "public-seed-v1",
             "failures": [],
             "passed": True,
-            "run_dir": "/tmp/run",
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "total_files": 1,
             "warnings": [],
         },
@@ -309,7 +342,7 @@ def test_audit_registry_baselines_allows_comparison_against_previous_baseline(
             "baseline_name": "public-seed-v0",
             "failures": [],
             "passed": True,
-            "run_dir": "/tmp/run",
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "summary": {"failure_count": 0, "warning_count": 0},
             "total_files": 1,
             "warnings": [],
@@ -330,7 +363,7 @@ def test_audit_registry_baselines_rejects_missing_comparison_name(tmp_path: Path
             "baseline_name": "",
             "failures": [],
             "passed": True,
-            "run_dir": "/tmp/run",
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "summary": {"failure_count": 0, "warning_count": 0},
             "total_files": 1,
             "warnings": [],
@@ -352,7 +385,7 @@ def test_audit_registry_baselines_rejects_bool_summary_counts(tmp_path: Path) ->
             "baseline_name": "public-seed-v1",
             "failures": [],
             "passed": True,
-            "run_dir": "/tmp/run",
+            "run_dir": "benchmarks/.artifacts/runs/test-run",
             "summary": {"failure_count": False, "warning_count": 0},
             "total_files": 1,
             "warnings": [],
