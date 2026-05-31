@@ -14,7 +14,7 @@ session.
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, cast
 
 import numpy as np
 
@@ -128,7 +128,7 @@ def compute_fbank_features(
     # Per-utterance mean subtraction (CMVN) — matches WeSpeaker's
     # inference-time normalisation.
     log_fbank -= log_fbank.mean(axis=0, keepdims=True)
-    return log_fbank.astype(np.float32)
+    return cast(np.ndarray, log_fbank.astype(np.float32))
 
 
 __all__ = ["compute_fbank_features"]

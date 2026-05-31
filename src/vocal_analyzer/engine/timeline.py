@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 import parselmouth
@@ -15,6 +16,9 @@ from vocal_analyzer.engine.voicing import (
     validate_voiced_times,
 )
 from vocal_analyzer.models.timeline import TimelineData
+
+if TYPE_CHECKING:
+    from vocal_analyzer.engine.analyzer import AnalysisWorkspace
 
 TARGET_WAVEFORM_POINTS = 4000
 
@@ -119,7 +123,7 @@ def extract_timeline(
     )
 
 
-def extract_timeline_from_workspace(workspace) -> TimelineData:
+def extract_timeline_from_workspace(workspace: AnalysisWorkspace) -> TimelineData:
     """Build a :class:`TimelineData` from a prepared workspace.
 
     Bypasses the pitch and Burg formant passes inside

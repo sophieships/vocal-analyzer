@@ -23,6 +23,7 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import (
     F0TiltCoherence,
+    F0TiltCoherenceClass,
     PitchResult,
     VoiceQualityResult,
 )
@@ -77,6 +78,7 @@ def compute_f0_tilt_coherence(
     pitch_pos = pitch_band.position(pitch.median)
     tilt_pos = tilt_band.position(tilt_value)
     score = 1.0 - abs(pitch_pos - tilt_pos)
+    classification: F0TiltCoherenceClass
     if score >= _MATCHED_THRESHOLD:
         classification = "matched"
     elif score <= _DIVERGENT_THRESHOLD:

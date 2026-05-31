@@ -19,6 +19,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite, log10, pi
+from numbers import Real
 from statistics import median
 from typing import Final
 
@@ -26,7 +27,7 @@ import numpy as np
 import parselmouth
 from parselmouth import praat
 
-from vocal_analyzer.models.results import VoiceQualityResult
+from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
@@ -593,7 +594,7 @@ def extract_corrected_voice_quality(
         )
         residual_h1_db = _compute_residual_h1_star(h1_star_frames, rms_frames)
 
-        preferred_metric = None
+        preferred_metric: PreferredMetricName | None = None
         if residual_h1_db is not None:
             preferred_metric = "residual_h1"
         elif h1_a3_db is not None:
@@ -824,8 +825,20 @@ def _praat_fraction_to_percent(
     label: str,
 ) -> float | None:
     try:
-        value = float(call())
-    except (parselmouth.PraatError, TypeError, ValueError, OverflowError):
+        raw_value = call()
+    except parselmouth.PraatError:
+        logger.debug(
+            "Perturbation %s unavailable: Praat call failed.",
+            label,
+            exc_info=True,
+        )
+        return None
+    if not isinstance(raw_value, Real):
+        logger.debug("Perturbation %s returned non-numeric value %r.", label, raw_value)
+        return None
+    try:
+        value = float(raw_value)
+    except (TypeError, ValueError, OverflowError):
         logger.debug(
             "Perturbation %s unavailable: Praat call failed.",
             label,

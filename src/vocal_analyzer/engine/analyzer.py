@@ -68,6 +68,7 @@ from vocal_analyzer.models.profiles import (
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    ConfidenceLevel,
     F0TiltCoherence,
     FormantResult,
     MetricEvidence,
@@ -242,10 +243,15 @@ def _build_measurement_warnings(
     return warnings
 
 
-_CONFIDENCE_ORDER: Final[tuple[str, ...]] = ("unavailable", "low", "moderate", "high")
+_CONFIDENCE_ORDER: Final[tuple[ConfidenceLevel, ...]] = (
+    "unavailable",
+    "low",
+    "moderate",
+    "high",
+)
 
 
-def _downgrade(confidence: str) -> str:
+def _downgrade(confidence: ConfidenceLevel) -> ConfidenceLevel:
     """Shift ``confidence`` one step toward 'unavailable' (clamped)."""
     idx = _CONFIDENCE_ORDER.index(confidence)
     return _CONFIDENCE_ORDER[max(0, idx - 1)]
@@ -342,6 +348,7 @@ def _build_metric_evidence(
     pitch_evidence = MetricEvidence(confidence="high")
 
     resonance_reasons: list[str] = []
+    resonance_confidence: ConfidenceLevel
     if low_sample_rate:
         resonance_confidence = "unavailable"
         resonance_reasons.append("sample_rate_below_16khz")
@@ -368,6 +375,7 @@ def _build_metric_evidence(
             resonance_reasons.append("clipping_detected")
 
     voice_quality_reasons: list[str] = []
+    voice_quality_confidence: ConfidenceLevel
     if low_sample_rate:
         voice_quality_confidence = "unavailable"
         voice_quality_reasons.append("sample_rate_below_16khz")
@@ -395,7 +403,7 @@ def _build_metric_evidence(
 
     voice_quality_evidence = MetricEvidence(
         confidence=voice_quality_confidence,
-        reasons=voice_quality_reasons,
+        reasons=tuple(voice_quality_reasons),
     )
     # When the coherence record exists, confidence is the worse of
     # pitch/voice_quality (both inputs feed the score). When coherence
@@ -415,6 +423,7 @@ def _build_metric_evidence(
             seen.add(reason)
             merged_reasons.append(reason)
 
+    coherence_confidence: ConfidenceLevel
     if coherence is None:
         coherence_confidence = "unavailable"
     else:
@@ -427,6 +436,7 @@ def _build_metric_evidence(
     )
 
     sibilant_reasons: list[str] = []
+    sibilant_confidence: ConfidenceLevel
     if sibilant_method == "off":
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("sibilant_analysis_disabled")
@@ -483,6 +493,7 @@ def _build_metric_evidence(
             sibilant_reasons.append("sibilant_low_coverage")
 
     speaker_similarity_reasons: list[str] = []
+    speaker_similarity_confidence: ConfidenceLevel
     if has_speaker_similarity:
         speaker_similarity_confidence = "moderate"
         # Single reason token the UI can map to a non-judgemental caption
@@ -500,17 +511,17 @@ def _build_metric_evidence(
         "pitch": pitch_evidence,
         "resonance": MetricEvidence(
             confidence=resonance_confidence,
-            reasons=resonance_reasons,
+            reasons=tuple(resonance_reasons),
         ),
         "voice_quality": voice_quality_evidence,
         "f0_tilt_coherence": coherence_evidence,
         "sibilants": MetricEvidence(
             confidence=sibilant_confidence,
-            reasons=sibilant_reasons,
+            reasons=tuple(sibilant_reasons),
         ),
         "speaker_similarity": MetricEvidence(
             confidence=speaker_similarity_confidence,
-            reasons=speaker_similarity_reasons,
+            reasons=tuple(speaker_similarity_reasons),
         ),
     }
 

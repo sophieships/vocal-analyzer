@@ -200,6 +200,7 @@ def prepare_formant_analysis(
         corridor_reason = "need at least 2 voiced time points"
 
     if corridor_reason is None:
+        assert voiced_times is not None
         corridor_selection = _select_formant_analysis_corridor(
             sound,
             voiced_times,
