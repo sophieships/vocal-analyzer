@@ -12,12 +12,12 @@ Vocal Analyzer v1.0 does not claim any of the following:
   claims from optional alignment layers.
 
 The project can still describe acoustic changes inside a recording, compare
-those changes to continuity baselines, and report selected acoustic pitch and
-formant checks plus project-generated synthetic acoustic voice-quality
-seeded-noise smoke checks in the gold-standard benchmark lane. The robustness
-subset can also report constructed-stressor warning behavior, missing rates,
-confidence downgrades, and control-minus-clean drift. Claims beyond that
-boundary need separate corpus work, protocol design, and validation.
+those changes to continuity baselines, and report selected acoustic pitch,
+formant, synthetic voice-quality, and PVQD natural-speech voice-quality checks
+in the benchmark lanes. The robustness subset can also report
+constructed-stressor warning behavior, missing rates, confidence downgrades,
+and control-minus-clean drift. Claims beyond that boundary need separate
+corpus work, protocol design, and validation.
 
 ## Deferred to v1.1
 
@@ -26,6 +26,7 @@ boundary need separate corpus work, protocol design, and validation.
 - Real-device, real-room, microphone, and codec corpora with license-clean
   redistribution paths.
 - External anchors for sibilant metrics.
-- Natural-speech pitch/formant expansion and license-clean voice-quality anchors.
+- Natural-speech pitch/formant expansion and additional license-clean
+  voice-quality anchors beyond the PVQD pilot.
 - Broader-language phone/vowel alignment beyond the current English-scoped
   timing layer.

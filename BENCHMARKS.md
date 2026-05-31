@@ -46,9 +46,10 @@ Local-only private baselines:
   values; v0.5 includes PTDB-TUG pitch, SpAA-LAB formant, synthetic
   KlattGrid formant, and synthetic voice-quality seeded-noise smoke checks
 - `pvqd-pilot`: three PVQD v4 connected-speech rows downloaded on demand from
-  Mendeley Data and verified by file-level SHA256/size metadata. This is
-  natural-speech acoustic coverage for voice-quality/timbre behavior, not
-  perceptual, listener, diagnostic, pathology, clinical, or outcome validation
+  Mendeley Data, verified by file-level SHA256/size metadata, and pinned as
+  `pvqd-pilot-v0.1`. This is natural-speech acoustic coverage for
+  voice-quality/timbre behavior, not perceptual, listener, diagnostic,
+  pathology, clinical, or outcome validation
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
 
 ## Commands
@@ -205,7 +206,9 @@ VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression
 `VOCAL_ANALYZER_RUN_REGRESSION=1` is only for local heavy runs: it enables the
 pytest wrappers that run full suites and may download corpora. Hosted CI does
 not use that environment variable. CI runs the `public-seed` smoke subset and
-compares it against the registry-pinned blessed baseline.
+compares it against the registry-pinned blessed baseline. The PVQD pilot is
+network-dependent, so its fresh-run baseline compare runs in the separate
+nightly/manual `PVQD Pilot Baseline` workflow instead of every PR.
 
 ## Artifact Contents
 
@@ -243,6 +246,9 @@ directory.
   adapter, and comparison tests; after blessing, baseline comparison checks
   `metadata.expected_values` and emits `gold_standard_deviation` findings. Keep
   the PTDB-TUG REF F0 comparison framed as acoustic pitch validation only.
+- The `pvqd-pilot` baseline is a natural-speech acoustic continuity baseline
+  for voice-quality/timbre extraction. It uses the global metric tolerances
+  unchanged and remains acoustic-only, not perceptual or clinical validation.
 - Private-local baselines stay under `benchmarks/private_local/baselines/`.
 - Raw downloads, normalized audio, derived controls, and local history are not
   committed.
@@ -250,7 +256,8 @@ directory.
 - Re-blessing a baseline should happen in a dedicated reviewable commit.
 - Comparison output should be reviewed before changing tolerances or baselines.
 - Release-grade registry-pinned baseline bundles carry the same reviewable
-  artifact family across `gold-standard`, `public-seed`, and `sustained-vowel`:
+  artifact family across `gold-standard`, `pvqd-pilot`, `public-seed`, and
+  `sustained-vowel`:
   `metadata.json`, `results.json`, `failures.json`, `comparison.json`,
   `summary.md`, `validation-report.json`, and `validation-report.md`.
 - `make bench-audit` (wrapping `uv run python -m benchmarks.baseline_audit`)
@@ -399,12 +406,13 @@ These generated rows are acoustic pipeline checks only. They do not replace
 natural-speech validation and do not claim perceptual, listener,
 gender-classification, diagnostic, pathology, or clinical validity.
 
-PVQD and the Zenodo Saarbruecken Voice Database mirror are license-clean
-CC-BY-4.0 candidates for future default or extended voice-quality anchors, but
-they are not downloaded by the v0.5 gold-standard suite. Stable Vowel Corpus
-and Hillenbrand audio remain blocked from default public/gold lanes by license
-or permission constraints. VoiceSauce remains a methodology/cross-tool
-reference, not a MATLAB runtime dependency. The offline comparator workflow in
+PVQD now provides the registry-pinned `pvqd-pilot-v0.1` natural-speech
+voice-quality/timbre baseline outside the v0.5 gold-standard suite. The Zenodo
+Saarbruecken Voice Database mirror remains a CC-BY-4.0 candidate for future
+default or extended voice-quality anchors. Stable Vowel Corpus and Hillenbrand
+audio remain blocked from default public/gold lanes by license or permission
+constraints. VoiceSauce remains a methodology/cross-tool reference, not a
+MATLAB runtime dependency. The offline comparator workflow in
 `benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` defines the CSV shape
 for openSMILE-style exports without adding those tools to the default runtime.
 The committed v2 openSMILE fixture externally anchors local jitter/shimmer on
@@ -432,6 +440,9 @@ gender-classification, or clinical validation claims.
 - `gold-standard-v0.5-clean-provenance` is the active registry-pinned blessed
   baseline for selected acoustic pitch, formant, and synthetic voice-quality
   acoustic checks with clean git provenance and complete review artifacts.
+- `pvqd-pilot-v0.1` is the active registry-pinned natural-speech
+  voice-quality/timbre baseline with clean git provenance and complete review
+  artifacts.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for
@@ -452,4 +463,6 @@ gender-classification, or clinical validation claims.
   benchmark contract as descriptive continuity metrics; they are no longer
   benchmark classifications.
 - `private-local` is workflow-ready but depends on your local manifest and recordings.
-- Hosted CI runs the `public-seed` smoke subset only; local runs remain the primary gate.
+- Hosted CI runs the `public-seed` smoke subset on PRs. The network-dependent
+  PVQD fresh-run compare runs nightly or on manual dispatch; local runs remain
+  the primary gate.
