@@ -65,9 +65,10 @@ of those default lanes until the terms are captured here.
   CC-BY-NC-ND forbids commercial and derivative use. **VoiceSauce** remains a
   methodology/cross-tool reference with no MATLAB dependency in the benchmark
   harness. The current comparator path uses the documented offline-export CSV
-  workflow in `VOICE_QUALITY_OFFLINE_EXPORT.md`; the checked-in synthetic
-  fixture exercises agreement plumbing without shipping raw external-tool
-  outputs as a corpus.
+  workflow in `VOICE_QUALITY_OFFLINE_EXPORT.md`; checked-in openSMILE
+  eGeMAPSv02 rows externally anchor local jitter/shimmer for the synthetic
+  voice-quality fixtures, while CPPS remains an analyzer-captured continuity
+  seed until a VoiceSauce/COVAREP-style export is added.
 
 Manifest metadata (`benchmarks/manifest_public.py`, `benchmarks/manifest_sustained_vowel.py`, and any future gold-standard manifest) is the executable source of lane classification; this file is the audit trail for the reasoning.
 

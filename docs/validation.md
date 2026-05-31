@@ -27,6 +27,13 @@ over time; they are not a validated perceptual prediction model.
   formant-interval stressors. These check the acoustic extraction pipeline
   against known resonances; they are not natural-speech or perceptual
   validation.
+- Local jitter and local shimmer have an external acoustic agreement anchor
+  for the gold-standard synthetic voice-quality rows via a frozen openSMILE
+  eGeMAPSv02 offline export. The comparator records openSMILE jitterLocal
+  and shimmerLocaldB values converted into Vocal Analyzer percent units and
+  reports analyzer-minus-comparator deltas. This is a reproducible cross-tool
+  perturbation check, not perceptual, pathology, diagnostic, or clinical
+  validation.
 - The sustained-vowel suite is an acoustic continuity anchor for formant
   behavior, not a listener-outcome claim.
 
@@ -52,19 +59,15 @@ over time; they are not a validated perceptual prediction model.
   jitter/shimmer, evidence tiers, confidence counts, warning counts, and
   missing rates for those rows. These are seeded-noise smoke checks, not
   perceptual, pathology, diagnostic, or clinical validation.
-- Local jitter and shimmer are carried as descriptive perturbation fields in
-  the voice-quality payload. They are continuity-tested in benchmark baselines
-  and offline comparator plumbing, but they are not yet externally anchored.
 - A lightweight offline comparator harness can read frozen CSV exports for
-  selected voice-quality metrics, including future VoiceSauce/openSMILE-style
-  exports. The current committed fixture exercises CPPS, local jitter, and
-  local shimmer agreement plumbing on project-generated synthetic rows only,
-  using analyzer-captured seed values to test the parser and mapping path. It
-  reports analyzer-minus-comparator agreement with bias, MAE, RMSE, max
-  absolute error, pass/fail counts, unchecked counts, and missing rates. It
-  does not add MATLAB/openSMILE runtime dependencies, does not make local
-  jitter/shimmer externally anchored, and does not constitute natural-speech or
-  perceptual validation.
+  selected voice-quality metrics. The current committed fixtures layer a real
+  openSMILE eGeMAPSv02 export for local jitter/shimmer over the older
+  analyzer-captured CPPS continuity row. Reports include analyzer-minus-
+  comparator agreement with bias, MAE, RMSE, max absolute error, pass/fail
+  counts, unchecked counts, and missing rates. The default benchmark harness
+  still has no MATLAB/openSMILE runtime dependency, CPPS is not externally
+  anchored yet, and these rows do not constitute natural-speech or perceptual
+  validation.
 - PVQD v4 now has an opt-in `pvqd-pilot` suite with three connected-speech
   WAV files downloaded from Mendeley Data on demand and verified against
   file-level SHA256/size metadata. It adds licensed natural-speech coverage
@@ -78,9 +81,8 @@ over time; they are not a validated perceptual prediction model.
 
 - F0 / spectral-tilt coherence and distribution summaries are contextual
   acoustic cues, not validated gender-perception predictors.
-- Local jitter, local shimmer, alpha ratio, Hammarberg index, and spectral
-  slope are descriptive timbre/perturbation cues unless a future comparator
-  lane explicitly anchors them.
+- CPPS, alpha ratio, Hammarberg index, and spectral slope are descriptive
+  timbre cues unless a future comparator lane explicitly anchors them.
 
 ### Experimental
 

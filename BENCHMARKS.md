@@ -389,7 +389,11 @@ The v0.5 gold-standard suite adds project-generated acoustic fixtures:
   Relation checks require the clean fixture to keep CPPS and HNR above the
   breathy and rough variants, and the validation report aggregates CPPS, HNR,
   residual H1*, corrected/raw H1-H2, H1-A3, alpha ratio, local jitter,
-  local shimmer, confidence counts, warning counts, and missing rates.
+  local shimmer, confidence counts, warning counts, and missing rates. Local
+  jitter and shimmer also carry a frozen openSMILE eGeMAPSv02 comparator export
+  so the report can show real analyzer-vs-openSMILE perturbation deltas. CPPS
+  remains on the analyzer-captured continuity fixture pending a VoiceSauce or
+  COVAREP-style export.
 
 These generated rows are acoustic pipeline checks only. They do not replace
 natural-speech validation and do not claim perceptual, listener,
@@ -402,9 +406,10 @@ and Hillenbrand audio remain blocked from default public/gold lanes by license
 or permission constraints. VoiceSauce remains a methodology/cross-tool
 reference, not a MATLAB runtime dependency. The offline comparator workflow in
 `benchmarks/validation/VOICE_QUALITY_OFFLINE_EXPORT.md` defines the CSV shape
-for future VoiceSauce/openSMILE-style exports without adding those tools to the
-default runtime. The currently committed synthetic CSV seeds are
-analyzer-captured parser fixtures, not external-tool evidence.
+for openSMILE-style exports without adding those tools to the default runtime.
+The committed v2 openSMILE fixture externally anchors local jitter/shimmer on
+the synthetic voice-quality rows; the older synthetic CPPS seed remains a
+parser/continuity fixture, not external-tool evidence.
 
 ## Validation Reports
 
