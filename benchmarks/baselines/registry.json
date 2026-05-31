@@ -1,5 +1,6 @@
 {
   "gold-standard": "gold-standard-v0.5-clean-provenance",
+  "pvqd-pilot": "pvqd-pilot-v0.1",
   "public-seed": "public-seed-v18-clean-provenance",
   "sustained-vowel": "sustained-vowel-v15-clean-provenance"
 }

@@ -14,6 +14,7 @@ from benchmarks.suites import REGISTRY_PATH
 
 REGISTRY_PINNED_RELEASE_SUITES: tuple[str, ...] = (
     "gold-standard",
+    "pvqd-pilot",
     "public-seed",
     "sustained-vowel",
 )

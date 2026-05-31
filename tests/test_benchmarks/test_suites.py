@@ -76,6 +76,7 @@ def test_latest_blessed_baseline_reads_registry() -> None:
         suites.latest_blessed_baseline("gold-standard")
         == "gold-standard-v0.5-clean-provenance"
     )
+    assert suites.latest_blessed_baseline("pvqd-pilot") == "pvqd-pilot-v0.1"
     assert (
         suites.latest_blessed_baseline("public-seed")
         == "public-seed-v18-clean-provenance"
@@ -88,7 +89,6 @@ def test_latest_blessed_baseline_reads_registry() -> None:
 
 def test_unblessed_suite_returns_none() -> None:
     assert suites.latest_blessed_baseline("public-open") is None
-    assert suites.latest_blessed_baseline("pvqd-pilot") is None
 
 
 def test_suite_lane_classification() -> None:
