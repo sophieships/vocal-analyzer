@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -18,7 +19,7 @@ def _metadata(suite: str, *, dirty: bool = False) -> dict[str, object]:
         "artifact_dir": "<artifact-dir>",
         "baseline_version": "v1",
         "environment": {
-            "machine": "ci",
+            "machine": "<machine>",
             "parselmouth_version": "0.4.7",
             "platform": "linux",
             "python_version": "3.11.0",
@@ -275,6 +276,59 @@ def test_audit_registry_baselines_rejects_absolute_validation_report_run_dir(
     _write_json(report_path, report)
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="run_dir must be relative"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_unsanitized_metadata_machine(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    metadata = _metadata("public-seed")
+    cast(dict, metadata["environment"])["machine"] = "dev.lan"
+    _write_json(baseline_root / "public-seed-v1" / "metadata.json", metadata)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match=r"environment\.machine"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_unsanitized_validation_report_artifact_dir(
+    tmp_path: Path,
+) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    report_path = baseline_root / "public-seed-v1" / "validation-report.json"
+    report = json.loads(report_path.read_text())
+    report["run_metadata"]["artifact_dir"] = "/Users/dev/repo/benchmarks/.artifacts/runs/x"
+    _write_json(report_path, report)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="developer-local absolute path"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_local_path_leak_in_any_file(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    summary_path = baseline_root / "public-seed-v1" / "summary.md"
+    summary_path.write_text("# Benchmark Run\n- Run directory: /Users/dev/repo/run\n")
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="developer-local absolute path"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_host_identifier_in_markdown(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    summary_path = baseline_root / "public-seed-v1" / "summary.md"
+    summary_path.write_text("# Benchmark Run\n- Machine: dev.lan\n")
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="host identifier"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,

@@ -5,7 +5,7 @@
 - Git SHA: fb6c0bb11fdccbf4d729aa245efb02eb619a1e11
 - Branch: feat/cpps-infrastructure
 - Dirty worktree: True
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

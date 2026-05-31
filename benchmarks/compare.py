@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import shutil
+import re
 from collections import defaultdict
 from collections.abc import Mapping
 from math import isfinite
@@ -116,9 +116,72 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     return payload
 
 
+# Placeholders for developer-local provenance that must never reach a
+# committed (and wheel-distributed) baseline bundle. Run-directory metadata
+# legitimately captures the local artifact path and host name for debugging,
+# but the blessed copy is redistributed, so those fields are scrubbed here.
+ARTIFACT_DIR_PLACEHOLDER = "<artifact-dir>"
+MACHINE_PLACEHOLDER = "<machine>"
+
+# Matches an absolute path leading into a benchmark run directory, regardless
+# of where the run was executed, so Markdown review artifacts can be relativized.
+_ABSOLUTE_RUN_PATH = re.compile(r"/[^\s`\"]*?/(benchmarks/\.artifacts/runs/)")
+
+# Matches the rendered "- Machine: <host>" line in Markdown review artifacts.
+_MACHINE_LINE = re.compile(r"(?im)^(\s*-?\s*machine:\s*).+$")
+
+
+def _scrub_run_metadata(meta: dict[str, object]) -> None:
+    """Replace developer-local provenance (paths, host identifiers) in place."""
+    if "artifact_dir" in meta:
+        meta["artifact_dir"] = ARTIFACT_DIR_PLACEHOLDER
+    environment = meta.get("environment")
+    if isinstance(environment, dict) and "machine" in environment:
+        # ``environment.machine`` carries ``platform.node()`` (the host name),
+        # not the CPU architecture; the useful arch lives in ``environment.platform``.
+        environment["machine"] = MACHINE_PLACEHOLDER
+
+
+def _relative_run_dir(run_dir: str) -> str:
+    path = Path(run_dir)
+    if not path.is_absolute():
+        return run_dir
+    try:
+        return path.relative_to(Path.cwd()).as_posix()
+    except ValueError:
+        parts = path.parts
+        if "benchmarks" in parts:
+            return Path(*parts[parts.index("benchmarks") :]).as_posix()
+        return path.name
+
+
+def _sanitized_review_artifact(payload: object) -> object:
+    """Return a copy of a review artifact with local provenance scrubbed."""
+    sanitized = json.loads(json.dumps(payload))
+    if isinstance(sanitized, dict):
+        run_dir = sanitized.get("run_dir")
+        if isinstance(run_dir, str):
+            sanitized["run_dir"] = _relative_run_dir(run_dir)
+        run_metadata = sanitized.get("run_metadata")
+        if isinstance(run_metadata, dict):
+            _scrub_run_metadata(run_metadata)
+    return sanitized
+
+
+def _scrub_review_text(text: str, *, repo_root: Path) -> str:
+    """Strip local paths and host identifiers from a Markdown review artifact."""
+    text = text.replace(f"{repo_root}/", "")
+    text = _ABSOLUTE_RUN_PATH.sub(r"\1", text)
+    return _MACHINE_LINE.sub(rf"\g<1>{MACHINE_PLACEHOLDER}", text)
+
+
+def _write_scrubbed_text(source: Path, destination: Path, *, repo_root: Path) -> None:
+    destination.write_text(_scrub_review_text(source.read_text(), repo_root=repo_root))
+
+
 def _sanitized_metadata_payload(payload: RunMetadata) -> RunMetadata:
     sanitized = cast(RunMetadata, json.loads(json.dumps(payload)))
-    sanitized["artifact_dir"] = "<artifact-dir>"
+    _scrub_run_metadata(cast("dict[str, object]", sanitized))
     return sanitized
 
 
@@ -305,11 +368,16 @@ def bless_run(
         destination / "results.json",
         [_normalized_result_payload(row) for row in results],
     )
-    shutil.copy2(run_dir / "summary.md", destination / "summary.md")
+    repo_root = Path.cwd()
+    _write_scrubbed_text(run_dir / "summary.md", destination / "summary.md", repo_root=repo_root)
     for artifact_name in BASELINE_REVIEW_ARTIFACTS:
         source = run_dir / artifact_name
-        if source.exists():
-            shutil.copy2(source, destination / artifact_name)
+        if not source.exists():
+            continue
+        if source.suffix == ".json":
+            write_json(destination / artifact_name, _sanitized_review_artifact(_read_json(source)))
+        else:
+            _write_scrubbed_text(source, destination / artifact_name, repo_root=repo_root)
     return destination
 
 

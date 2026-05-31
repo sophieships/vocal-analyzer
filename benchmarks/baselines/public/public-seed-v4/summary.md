@@ -5,7 +5,7 @@
 - Git SHA: a1a7907fd46860b602a305acf079107cd8a207ab
 - Branch: feat/corrected-voice-quality
 - Dirty worktree: True
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

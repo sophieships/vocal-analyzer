@@ -6,7 +6,7 @@
 - Git SHA: ddca23fd800fe6794604e3be71626a53f6fac00b
 - Branch: main
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

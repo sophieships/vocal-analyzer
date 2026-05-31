@@ -5,7 +5,7 @@
 - Git SHA: 3fe90f9cc54c38b9a0b69b0436584defdf1c6dfc
 - Branch: feat/residual-h1-star
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

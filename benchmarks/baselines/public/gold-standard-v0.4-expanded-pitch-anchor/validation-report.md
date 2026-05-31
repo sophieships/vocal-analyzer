@@ -1,7 +1,7 @@
 # Validation Report
 
 - Suite: gold-standard
-- Run directory: `~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260507T202648Z-a9a6a7e`
+- Run directory: `benchmarks/.artifacts/runs/20260507T202648Z-a9a6a7e`
 - Timestamp: 2026-05-07T20:26:48.989807+00:00
 - Git SHA: a9a6a7e04eb9e153cf9443e232ccaf06137a5b63
 - License lane: gold-standard

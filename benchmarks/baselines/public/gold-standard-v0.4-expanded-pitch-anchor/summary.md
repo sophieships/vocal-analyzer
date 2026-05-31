@@ -6,7 +6,7 @@
 - Git SHA: b3627fbfae46a46336302832e40f6b85308a1a6a
 - Branch: feat/expanded-ptdb-pitch-validation
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 
