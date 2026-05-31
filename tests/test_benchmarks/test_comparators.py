@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sys
+from math import log10
 from pathlib import Path
 
 import pytest
 
-from benchmarks.validation import comparators
+from benchmarks.validation import comparators, export_opensmile
 
 
 def test_pyin_pitch_reports_skipped_when_librosa_missing(
@@ -245,8 +246,55 @@ def test_voice_quality_offline_reference_loads_frozen_values() -> None:
     assert result["comparator"] == "voice_quality_offline"
     assert result["status"] == "ok"
     assert result["values"]["voice_quality.cpps_db"] == pytest.approx(18.44)
-    assert result["values"]["voice_quality.jitter_local_percent"] == pytest.approx(0.012)
-    assert result["values"]["voice_quality.shimmer_local_percent"] == pytest.approx(0.370)
+    assert result["values"]["voice_quality.jitter_local_percent"] == pytest.approx(
+        0.0116202144
+    )
+    assert result["values"]["voice_quality.shimmer_local_percent"] == pytest.approx(
+        1.04955885
+    )
+
+
+def test_opensmile_rows_from_features_converts_units() -> None:
+    rows = export_opensmile.rows_from_features(
+        "entry",
+        {
+            "jitterLocal_sma3nz_amean": 0.0025,
+            "shimmerLocaldB_sma3nz_amean": 20.0 * log10(1.03),
+        },
+        tool_version="opensmile-python test",
+    )
+
+    by_metric = {row["metric_path"]: row for row in rows}
+    assert by_metric["voice_quality.jitter_local_percent"]["value"] == "0.25"
+    assert float(by_metric["voice_quality.shimmer_local_percent"]["value"]) == pytest.approx(3.0)
+    assert by_metric["voice_quality.shimmer_local_percent"]["source_column"] == (
+        "shimmerLocaldB_sma3nz_amean"
+    )
+
+
+def test_export_opensmile_processes_wav_when_available(tmp_path: Path) -> None:
+    pytest.importorskip("opensmile")
+    np = pytest.importorskip("numpy")
+    parselmouth = pytest.importorskip("parselmouth")
+
+    sample_rate = 16_000
+    duration_seconds = 1.0
+    t = np.linspace(0.0, duration_seconds, int(sample_rate * duration_seconds), endpoint=False)
+    samples = 0.2 * np.sin(2.0 * np.pi * 220.0 * t)
+    audio_path = tmp_path / "sine.wav"
+    parselmouth.Sound(samples, sampling_frequency=sample_rate).save(
+        str(audio_path),
+        parselmouth.SoundFileFormat.WAV,
+    )
+
+    rows = export_opensmile.export_audio_file("sine", audio_path)
+
+    assert {row["metric_path"] for row in rows} == {
+        "voice_quality.jitter_local_percent",
+        "voice_quality.shimmer_local_percent",
+    }
+    assert all(row["comparator"] == "voice_quality_offline" for row in rows)
+    assert all(row["tool"] == "openSMILE" for row in rows)
 
 
 def test_voice_quality_offline_reference_skips_missing_file(tmp_path: Path) -> None:

@@ -3,8 +3,8 @@
 This workflow lets the gold-standard benchmark lane read selected
 voice-quality/timbre metrics from frozen offline CSV exports without adding
 MATLAB, openSMILE, or other heavy tools as runtime dependencies. The schema is
-compatible with future VoiceSauce/openSMILE-derived exports, but the current
-checked-in fixture is an analyzer-captured parser fixture.
+used by a real openSMILE eGeMAPSv02 export for local jitter/shimmer and remains
+compatible with future VoiceSauce/COVAREP exports for CPPS-style measures.
 
 ## Boundary
 
@@ -16,8 +16,12 @@ checked-in fixture is an analyzer-captured parser fixture.
 
 ## CSV schema
 
-The checked-in fixture lives at
-`benchmarks/validation/frozen_voice_quality_offline_fixture_v1.csv`.
+The checked-in fixtures live at:
+
+- `benchmarks/validation/frozen_voice_quality_offline_fixture_v2_opensmile.csv`
+  for openSMILE local jitter/shimmer rows.
+- `benchmarks/validation/frozen_voice_quality_offline_fixture_v1.csv` for the
+  older analyzer-captured CPPS continuity row.
 
 Required columns:
 
@@ -39,52 +43,50 @@ Recommended audit columns:
 | `source_column` | Raw external column that produced the metric. |
 | `notes` | Short acoustic-only caveat. |
 
-## Export steps
+## openSMILE export
 
-1. Run the benchmark normalization step so audio paths are stable:
+The reproducible openSMILE path is:
 
-   ```bash
-   uv run python -m benchmarks.normalize --suite gold-standard
-   ```
+```bash
+uv run python -m benchmarks.validation.export_opensmile \
+  --output benchmarks/validation/frozen_voice_quality_offline_fixture_v2_opensmile.csv
+```
 
-2. Export the selected normalized WAV rows in an external tool. Suggested
-   starting points:
+By default the exporter selects the `gold-standard` suite's
+`synthetic_voice_quality` rows, materializes and normalizes those WAVs, runs
+the Python `opensmile` package with `FeatureSet.eGeMAPSv02` and
+`FeatureLevel.Functionals`, and writes schema-valid comparator rows.
 
-   - openSMILE GeMAPS/eGeMAPS perturbation and HNR-style descriptors.
-   - VoiceSauce for H1/H2/H1-A3-style source-spectrum measures where the audio
-     license permits storing derived outputs.
+Unit mapping:
 
-3. Convert raw tool columns into Vocal Analyzer metric paths and units.
-   Examples:
+- `jitterLocal_sma3nz_amean` is an openSMILE fraction and becomes
+  `voice_quality.jitter_local_percent` after multiplying by 100.
+- `shimmerLocaldB_sma3nz_amean` is an openSMILE dB amplitude ratio functional.
+  The exporter converts it to `voice_quality.shimmer_local_percent` with
+  `(10 ** (dB / 20) - 1) * 100`. This makes the units comparable for a
+  deterministic acoustic agreement check, but it does not claim the openSMILE
+  dB functional is identical to Praat's local shimmer percentage.
+- eGeMAPSv02 does not expose CPP/CPPS. CPPS remains on the existing continuity
+  fixture until a VoiceSauce/COVAREP-style export is added.
 
-   - Jitter fractions become `voice_quality.jitter_local_percent` after
-     multiplying by 100 when the external tool reports a fraction.
-   - Shimmer fractions become `voice_quality.shimmer_local_percent` after
-     multiplying by 100 when the external tool reports a fraction.
-   - CPPS stays `voice_quality.cpps_db` when exported in dB with compatible
-     settings.
+After updating a fixture, run:
 
-4. Save the converted CSV using the schema above. Keep raw external exports
-   out of commits unless their source-data license explicitly permits
-   redistribution.
+```bash
+make bench-gold
+```
 
-5. Run:
-
-   ```bash
-   make bench-gold
-   ```
-
-   `benchmarks.compare` emits `comparator_delta` warnings when a frozen
-   comparator value diverges from the current analyzer value beyond the
-   configured metric tolerance.
+`benchmarks.compare` emits `comparator_delta` warnings when a frozen comparator
+value diverges from the current analyzer value beyond the configured metric
+tolerance. Keep raw external exports out of commits unless their source-data
+license explicitly permits redistribution.
 
 ## Current fixture
 
-`frozen_voice_quality_offline_fixture_v1.csv` covers the three project-generated
-synthetic voice-quality rows (`clean`, `breathy`, `rough`) for CPPS, local
-jitter, and local shimmer. The seed values were captured from the analyzer to
-exercise the CSV schema, parser, manifest wiring, and comparator-delta path;
-they are not external VoiceSauce/openSMILE agreement evidence until a real
-offline export replaces or extends them. This keeps the comparator path
-exercised in CI while PVQD/SVD natural-speech rows and full
-VoiceSauce/openSMILE exports remain follow-up work.
+`frozen_voice_quality_offline_fixture_v2_opensmile.csv` covers the three
+project-generated synthetic voice-quality rows (`clean`, `breathy`, `rough`)
+for local jitter and local shimmer using openSMILE eGeMAPSv02. The comparator
+loader layers those rows over `frozen_voice_quality_offline_fixture_v1.csv`,
+which still supplies CPPS continuity values captured from the analyzer. This
+keeps CPPS explicitly unanchored while making jitter/shimmer external
+cross-tool acoustic agreement checks. PVQD/SVD natural-speech perturbation
+anchors and CPPS exports remain follow-up work.

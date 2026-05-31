@@ -24,6 +24,7 @@ web = [
 neural = ["onnxruntime>=1.17.0"]
 validation-comparators = [
     "librosa>=0.10",
+    "opensmile>=2.6.0",
 ]
 
 [project.scripts]

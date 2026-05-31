@@ -11,6 +11,10 @@
   a `pyin_pitch` adapter that returns a structured `ComparatorResult` with
   a skip path when the extra is absent. Comparator outputs feed a new
   `comparator_delta` warning finding in `compare_to_baseline`.
+- Add a reproducible openSMILE eGeMAPSv02 offline export for the
+  gold-standard synthetic voice-quality rows. Local jitter/shimmer now have
+  real analyzer-vs-openSMILE acoustic agreement deltas; CPPS remains a
+  documented VoiceSauce/COVAREP follow-up.
 - Add `expected_warnings` on `CorpusEntry` plus `expected_warning_missing` /
   `unexpected_warning_fired` failure findings so sweep and gold-standard
   rows can gate the warning-ladder invariant end-to-end. Machinery only;
