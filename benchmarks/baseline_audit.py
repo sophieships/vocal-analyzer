@@ -4,13 +4,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from benchmarks.compare import BaselineProvenanceError, validate_blessing_metadata
+from benchmarks.compare import (
+    ARTIFACT_DIR_PLACEHOLDER,
+    MACHINE_PLACEHOLDER,
+    BaselineProvenanceError,
+    validate_blessing_metadata,
+)
 from benchmarks.paths import PUBLIC_BASELINES_DIR
 from benchmarks.suites import REGISTRY_PATH
+
+# Committed baseline bundles are redistributed (including in the published
+# wheel), so they must never carry developer-local provenance. These guard
+# against the two leak shapes seen in practice: absolute home paths and the
+# rendered host-name line.
+_LOCAL_PATH_PATTERN = re.compile(r"/(?:Users|home)/")
+_MACHINE_LINE_PATTERN = re.compile(r"(?im)^\s*-?\s*machine:\s*(?P<value>.+?)\s*$")
 
 REGISTRY_PINNED_RELEASE_SUITES: tuple[str, ...] = (
     "gold-standard",
@@ -73,6 +86,22 @@ def _assert_required_artifacts(bundle_dir: Path) -> None:
         raise BaselineAuditError(f"{bundle_dir} is missing required artifact(s): {joined}")
 
 
+def _assert_sanitized_provenance(path: Path) -> None:
+    """Reject any committed bundle file that leaks a local path or host name."""
+    text = path.read_text()
+    if _LOCAL_PATH_PATTERN.search(text):
+        raise BaselineAuditError(
+            f"{path} leaks a developer-local absolute path; baseline provenance "
+            f"must be sanitized before committing."
+        )
+    for match in _MACHINE_LINE_PATTERN.finditer(text):
+        if match.group("value") != MACHINE_PLACEHOLDER:
+            raise BaselineAuditError(
+                f"{path} leaks a host identifier ({match.group(0).strip()!r}); "
+                f"baseline provenance must be sanitized before committing."
+            )
+
+
 def _audit_metadata(path: Path, *, suite_name: str) -> None:
     metadata = _read_json(path)
     if not isinstance(metadata, dict):
@@ -84,8 +113,14 @@ def _audit_metadata(path: Path, *, suite_name: str) -> None:
         )
     if metadata.get("subset") != "all":
         raise BaselineAuditError(f"{path} must be an all-subset baseline bundle.")
-    if metadata.get("artifact_dir") != "<artifact-dir>":
+    if metadata.get("artifact_dir") != ARTIFACT_DIR_PLACEHOLDER:
         raise BaselineAuditError(f"{path} must sanitize artifact_dir.")
+    environment = metadata.get("environment")
+    if isinstance(environment, Mapping) and environment.get("machine") not in (
+        None,
+        MACHINE_PLACEHOLDER,
+    ):
+        raise BaselineAuditError(f"{path} must sanitize environment.machine (host identifier).")
     try:
         validate_blessing_metadata(
             cast(Mapping[str, object], metadata),
@@ -166,6 +201,16 @@ def _audit_validation_report(path: Path, *, suite_name: str) -> None:
     run_metadata = report.get("run_metadata")
     if not isinstance(run_metadata, Mapping) or run_metadata.get("suite") != suite_name:
         raise BaselineAuditError(f"{path} run_metadata.suite must match {suite_name!r}.")
+    if run_metadata.get("artifact_dir") not in (None, ARTIFACT_DIR_PLACEHOLDER):
+        raise BaselineAuditError(f"{path} must sanitize run_metadata.artifact_dir.")
+    environment = run_metadata.get("environment")
+    if isinstance(environment, Mapping) and environment.get("machine") not in (
+        None,
+        MACHINE_PLACEHOLDER,
+    ):
+        raise BaselineAuditError(
+            f"{path} must sanitize run_metadata.environment.machine (host identifier)."
+        )
 
 
 def _audit_markdown(path: Path) -> None:
@@ -195,6 +240,9 @@ def audit_registry_baselines(
                 f"does not exist at {bundle_dir}."
             )
         _assert_required_artifacts(bundle_dir)
+        for artifact in sorted(bundle_dir.iterdir()):
+            if artifact.is_file():
+                _assert_sanitized_provenance(artifact)
         _audit_metadata(bundle_dir / "metadata.json", suite_name=suite_name)
         _audit_results(bundle_dir / "results.json")
         _audit_failures(bundle_dir / "failures.json")
