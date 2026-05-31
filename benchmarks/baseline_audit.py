@@ -14,6 +14,7 @@ from benchmarks.suites import REGISTRY_PATH
 
 REGISTRY_PINNED_RELEASE_SUITES: tuple[str, ...] = (
     "gold-standard",
+    "pvqd-pilot",
     "public-seed",
     "sustained-vowel",
 )
@@ -121,6 +122,11 @@ def _audit_comparison(path: Path) -> None:
     baseline_name = comparison.get("baseline_name")
     if not isinstance(baseline_name, str) or not baseline_name:
         raise BaselineAuditError(f"{path} must record the compared baseline_name.")
+    run_dir = comparison.get("run_dir")
+    if not isinstance(run_dir, str) or not run_dir:
+        raise BaselineAuditError(f"{path} must record the compared run_dir.")
+    if Path(run_dir).is_absolute():
+        raise BaselineAuditError(f"{path} run_dir must be relative, not absolute.")
     if comparison.get("passed") is not True:
         raise BaselineAuditError(f"{path} must record a passing baseline comparison.")
     if comparison.get("failures") != []:
@@ -152,6 +158,11 @@ def _audit_validation_report(path: Path, *, suite_name: str) -> None:
         raise BaselineAuditError(f"{path} must contain a JSON object.")
     if report.get("schema_version") != "validation-report-v2":
         raise BaselineAuditError(f"{path} must use validation-report-v2.")
+    run_dir = report.get("run_dir")
+    if not isinstance(run_dir, str) or not run_dir:
+        raise BaselineAuditError(f"{path} must record the validation report run_dir.")
+    if Path(run_dir).is_absolute():
+        raise BaselineAuditError(f"{path} run_dir must be relative, not absolute.")
     run_metadata = report.get("run_metadata")
     if not isinstance(run_metadata, Mapping) or run_metadata.get("suite") != suite_name:
         raise BaselineAuditError(f"{path} run_metadata.suite must match {suite_name!r}.")

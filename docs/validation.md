@@ -71,9 +71,9 @@ over time; they are not a validated perceptual prediction model.
 - PVQD v4 now has an opt-in `pvqd-pilot` suite with three connected-speech
   WAV files downloaded from Mendeley Data on demand and verified against
   file-level SHA256/size metadata. It adds licensed natural-speech coverage
-  for descriptive voice-quality/timbre behavior only; it is not perceptual,
-  listener, diagnostic, pathology, clinical, or outcome validation, and it is
-  not yet registry-pinned as a baseline.
+  for descriptive voice-quality/timbre behavior through the registry-pinned
+  `pvqd-pilot-v0.1` baseline; it is not perceptual, listener, diagnostic,
+  pathology, clinical, or outcome validation.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 
@@ -110,7 +110,9 @@ when a measured value exceeds the applicable tolerance around that external
 reference. Gold-standard suites may override tolerance values in their
 manifest when an external acoustic reference is less repeatable than ordinary
 same-pipeline baseline drift; those manifest overrides apply to both external
-reference deviations and any later same-suite baseline comparisons.
+reference deviations and any later same-suite baseline comparisons. The
+`pvqd-pilot` natural-speech baseline currently uses the global tolerances
+unchanged; pre-bless repeated runs were stable under those limits.
 
 ## Baseline provenance
 

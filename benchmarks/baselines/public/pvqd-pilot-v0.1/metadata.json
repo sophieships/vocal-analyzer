@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "pvqd-pilot-v0.1",
+  "environment": {
+    "machine": "mac.lan",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "bench/tier-a-pvqd-bless",
+    "dirty": false,
+    "sha": "ae3ac28a8b580f63cf6e6c6e35779b912c0a01b3",
+    "short_sha": "ae3ac28"
+  },
+  "subset": "all",
+  "suite": "pvqd-pilot",
+  "timestamp": "2026-05-31T05:52:06.742122+00:00"
+}

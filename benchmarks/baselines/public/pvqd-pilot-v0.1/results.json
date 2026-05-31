@@ -1,0 +1,438 @@
+[
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "pvqd_natural_speech_pilot",
+    "classifications": {
+      "formant_dispersion": "androgynous",
+      "pitch": "feminine"
+    },
+    "dataset": "pvqd",
+    "entry_id": "pvqd-bl01-enss",
+    "insight_count": 30,
+    "metadata": {
+      "archive_key": "pvqd_v4",
+      "bucket": "pvqd_natural_speech_pilot",
+      "comparator_metadata": null,
+      "dataset": "pvqd",
+      "entry_id": "pvqd-bl01-enss",
+      "expected_stressor": "natural connected-speech voice-quality/timbre coverage",
+      "expected_values": null,
+      "expected_warnings": [],
+      "language": "en",
+      "license_note": "PVQD CC-BY-4.0; attribution required",
+      "recording_conditions": null,
+      "reference_source": {
+        "dataset": "PVQD",
+        "dataset_doi": "10.17632/9dz247gnyb.4",
+        "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
+        "dataset_version": 4,
+        "file_id": "5183cb8f-77ff-418d-a4cc-e2eca48cb6a5",
+        "filename": "BL01 ENSS.wav",
+        "kind": "mendeley_public_file",
+        "sha256": "c98e50f90453ec26cfe2e61acaf7a166848bfbbb2f4788c6e2f49281cee37e62",
+        "size_bytes": 2417152,
+        "validation_boundary": "Licensed natural-speech acoustic coverage only; not perceptual, listener, diagnostic, pathology, clinical, or outcome validation."
+      },
+      "relation_group": null,
+      "relation_role": null,
+      "source_name": "BL01 ENSS.wav",
+      "speaker_id": "bl01-enss",
+      "speaker_profile_id": null,
+      "stage": null,
+      "tags": [
+        "pvqd",
+        "natural_speech_pilot",
+        "baseline_label",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 27.4,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-05-09T06:41:41.679672+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 330.1,
+        "f2_median": 1667.9,
+        "f3_median": 2614.5,
+        "f4_median": 3716.6,
+        "formant_ceiling_hz": 5250.0,
+        "formant_dispersion_hz": 1110.6,
+        "num_voiced_frames": 1436,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 339.9,
+            "f2_median": 2046.1,
+            "f3_median": 2592.2
+          }
+        },
+        "vtl_cm": 15.76,
+        "whole_recording": {
+          "f1_median": 330.1,
+          "f2_median": 1667.9,
+          "f3_median": 2614.5,
+          "f4_median": 3716.6,
+          "formant_ceiling_hz": 5250.0,
+          "formant_dispersion_hz": 1110.6,
+          "num_voiced_frames": 1436,
+          "vtl_cm": 15.76
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 19.0
+      },
+      "intensity": {
+        "mean_db": 53.47
+      },
+      "pitch": {
+        "effective_ceiling_hz": 258.5,
+        "effective_floor_hz": 75.9,
+        "iqr_hz": 66.4,
+        "max": 227.2,
+        "mean": 144.3,
+        "median": 169.5,
+        "min": 75.9,
+        "p25_hz": 105.9,
+        "p5_hz": 82.0,
+        "p75_hz": 172.3,
+        "p95_hz": 176.5,
+        "percentage_voiced": 0.519,
+        "pitch_dynamism_quotient": 0.253,
+        "range": 151.3,
+        "std_dev": 36.5,
+        "std_dev_semitones": 4.96
+      },
+      "sibilants": {
+        "center_of_gravity_hz": 5093.9,
+        "kurtosis": 4.551,
+        "method": "energy",
+        "segment_count": 4,
+        "skewness": 1.466,
+        "spread_hz": 1545.8,
+        "total_duration_s": 0.36
+      },
+      "spectral_tilt": 6.34,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "alpha_ratio_db": -18.79,
+        "corrected_h1_h2_db": 8.78,
+        "cpps_db": 9.26,
+        "h1_a3_db": 33.81,
+        "hammarberg_index_db": 20.25,
+        "jitter_local_percent": 1.556,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 6.34,
+        "residual_h1_db": 0.14,
+        "shimmer_local_percent": 4.643,
+        "spectral_slope_db_per_oct": -6.58
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "bl01-enss",
+    "summary": "Your median F0 (170 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current androgynous-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at 0.1 dB.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 34 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 82 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "pvqd_natural_speech_pilot",
+    "classifications": {
+      "formant_dispersion": "masculine",
+      "pitch": "feminine"
+    },
+    "dataset": "pvqd",
+    "entry_id": "pvqd-bl02-enss",
+    "insight_count": 32,
+    "metadata": {
+      "archive_key": "pvqd_v4",
+      "bucket": "pvqd_natural_speech_pilot",
+      "comparator_metadata": null,
+      "dataset": "pvqd",
+      "entry_id": "pvqd-bl02-enss",
+      "expected_stressor": "natural connected-speech voice-quality/timbre coverage",
+      "expected_values": null,
+      "expected_warnings": [],
+      "language": "en",
+      "license_note": "PVQD CC-BY-4.0; attribution required",
+      "recording_conditions": null,
+      "reference_source": {
+        "dataset": "PVQD",
+        "dataset_doi": "10.17632/9dz247gnyb.4",
+        "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
+        "dataset_version": 4,
+        "file_id": "73f751bc-10cd-4551-9f07-479e1ef2a8ac",
+        "filename": "BL02 ENSS.wav",
+        "kind": "mendeley_public_file",
+        "sha256": "a1603f9d04b9c004b4f886c6eee8397d530c8f6a79eea2962f7b096f533b2b3b",
+        "size_bytes": 2976816,
+        "validation_boundary": "Licensed natural-speech acoustic coverage only; not perceptual, listener, diagnostic, pathology, clinical, or outcome validation."
+      },
+      "relation_group": null,
+      "relation_role": null,
+      "source_name": "BL02 ENSS.wav",
+      "speaker_id": "bl02-enss",
+      "speaker_profile_id": null,
+      "stage": null,
+      "tags": [
+        "pvqd",
+        "natural_speech_pilot",
+        "baseline_label",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 33.75,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-05-09T06:41:41.735181+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 340.8,
+        "f2_median": 1685.0,
+        "f3_median": 2735.4,
+        "f4_median": 3646.9,
+        "formant_ceiling_hz": 5500.0,
+        "formant_dispersion_hz": 1096.9,
+        "num_voiced_frames": 3158,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 456.6,
+            "f2_median": 1757.4,
+            "f3_median": 2839.0
+          }
+        },
+        "vtl_cm": 15.95,
+        "whole_recording": {
+          "f1_median": 340.8,
+          "f2_median": 1685.0,
+          "f3_median": 2735.4,
+          "f4_median": 3646.9,
+          "formant_ceiling_hz": 5500.0,
+          "formant_dispersion_hz": 1096.9,
+          "num_voiced_frames": 3158,
+          "vtl_cm": 15.95
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 19.3
+      },
+      "intensity": {
+        "mean_db": 41.61
+      },
+      "measurement_warnings": [
+        "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously.",
+        "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively."
+      ],
+      "pitch": {
+        "effective_ceiling_hz": 357.7,
+        "effective_floor_hz": 164.1,
+        "iqr_hz": 19.7,
+        "max": 337.1,
+        "mean": 231.0,
+        "median": 226.2,
+        "min": 164.2,
+        "p25_hz": 220.0,
+        "p5_hz": 202.2,
+        "p75_hz": 239.6,
+        "p95_hz": 274.8,
+        "percentage_voiced": 0.428,
+        "pitch_dynamism_quotient": 0.096,
+        "range": 172.9,
+        "std_dev": 22.3,
+        "std_dev_semitones": 1.61
+      },
+      "sibilants": {
+        "center_of_gravity_hz": 7051.3,
+        "kurtosis": 4.726,
+        "method": "energy",
+        "segment_count": 4,
+        "skewness": -0.377,
+        "spread_hz": 1450.2,
+        "total_duration_s": 0.37
+      },
+      "spectral_tilt": 17.23,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "alpha_ratio_db": -18.49,
+        "corrected_h1_h2_db": 17.23,
+        "cpps_db": 5.52,
+        "h1_a3_db": 35.01,
+        "hammarberg_index_db": 25.19,
+        "jitter_local_percent": 2.551,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": 17.23,
+        "residual_h1_db": 1.15,
+        "shimmer_local_percent": 7.506,
+        "spectral_slope_db_per_oct": -7.68
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "bl02-enss",
+    "summary": "Your median F0 (226 Hz) falls within the current feminine-labeled reference band. Your whole-recording resonance proxy, however, still falls within the current masculine-labeled reference band. Pitch and the resonance proxy do not automatically move together, so those two cues may be moving at different rates.\n\nVoice quality is described with residual H1* at 1.1 dB. Because median F0 is above 175 Hz, treat that value cautiously as a descriptive measure rather than a strong classification cue.\n\nMeasurement confidence: Resonance (moderate confidence: high F0 above 200 Hz); Voice quality (low confidence: high F0 above the suppression threshold).\n\nMeasurement cautions: High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously. Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.\n\nNote: Only 43% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 51 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 202 Hz."
+  },
+  {
+    "analysis_modes": [
+      "whole_recording",
+      "per_vowel"
+    ],
+    "analysis_path": "<normalized>",
+    "bucket": "pvqd_natural_speech_pilot",
+    "classifications": {
+      "formant_dispersion": "feminine",
+      "pitch": "masculine"
+    },
+    "dataset": "pvqd",
+    "entry_id": "pvqd-bl03-enss",
+    "insight_count": 30,
+    "metadata": {
+      "archive_key": "pvqd_v4",
+      "bucket": "pvqd_natural_speech_pilot",
+      "comparator_metadata": null,
+      "dataset": "pvqd",
+      "entry_id": "pvqd-bl03-enss",
+      "expected_stressor": "natural connected-speech voice-quality/timbre coverage",
+      "expected_values": null,
+      "expected_warnings": [],
+      "language": "en",
+      "license_note": "PVQD CC-BY-4.0; attribution required",
+      "recording_conditions": null,
+      "reference_source": {
+        "dataset": "PVQD",
+        "dataset_doi": "10.17632/9dz247gnyb.4",
+        "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
+        "dataset_version": 4,
+        "file_id": "7be55d9e-a714-4aaa-a34f-f342c26adbf5",
+        "filename": "BL03 ENSS.wav",
+        "kind": "mendeley_public_file",
+        "sha256": "989a72597e06da51d6da550812ebcd9f757bb5c1df98e5551015c5cd1ea9206c",
+        "size_bytes": 2905488,
+        "validation_boundary": "Licensed natural-speech acoustic coverage only; not perceptual, listener, diagnostic, pathology, clinical, or outcome validation."
+      },
+      "relation_group": null,
+      "relation_role": null,
+      "source_name": "BL03 ENSS.wav",
+      "speaker_id": "bl03-enss",
+      "speaker_profile_id": null,
+      "stage": null,
+      "tags": [
+        "pvqd",
+        "natural_speech_pilot",
+        "baseline_label",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    "result": {
+      "audio_info": {
+        "duration_seconds": 32.94,
+        "file_path": "<audio-path>",
+        "num_channels": 1,
+        "recording_date": "2026-05-09T06:41:41.783252+00:00",
+        "sample_rate": 44100
+      },
+      "formants": {
+        "available_modes": [
+          "whole_recording",
+          "per_vowel"
+        ],
+        "f1_median": 381.6,
+        "f2_median": 1772.8,
+        "f3_median": 2973.9,
+        "f4_median": 3945.7,
+        "formant_ceiling_hz": 5000.0,
+        "formant_dispersion_hz": 1189.3,
+        "num_voiced_frames": 1350,
+        "per_vowel": {
+          "aggregate": {
+            "f1_median": 476.5,
+            "f2_median": 2083.9,
+            "f3_median": 2938.6
+          }
+        },
+        "vtl_cm": 14.71,
+        "whole_recording": {
+          "f1_median": 381.6,
+          "f2_median": 1772.8,
+          "f3_median": 2973.9,
+          "f4_median": 3945.7,
+          "formant_ceiling_hz": 5000.0,
+          "formant_dispersion_hz": 1189.3,
+          "num_voiced_frames": 1350,
+          "vtl_cm": 14.71
+        }
+      },
+      "harmonicity": {
+        "mean_hnr_db": 14.1
+      },
+      "intensity": {
+        "mean_db": 40.27
+      },
+      "pitch": {
+        "effective_ceiling_hz": 319.2,
+        "effective_floor_hz": 67.7,
+        "iqr_hz": 118.5,
+        "max": 317.1,
+        "mean": 149.0,
+        "median": 110.6,
+        "min": 67.8,
+        "p25_hz": 90.1,
+        "p5_hz": 73.3,
+        "p75_hz": 208.6,
+        "p95_hz": 267.9,
+        "percentage_voiced": 0.455,
+        "pitch_dynamism_quotient": 0.442,
+        "range": 249.3,
+        "std_dev": 65.8,
+        "std_dev_semitones": 7.56
+      },
+      "sibilants": {
+        "center_of_gravity_hz": 5176.5,
+        "kurtosis": 5.674,
+        "method": "energy",
+        "segment_count": 4,
+        "skewness": 1.059,
+        "spread_hz": 1321.2,
+        "total_duration_s": 0.29
+      },
+      "spectral_tilt": -17.14,
+      "timestamp": "<timestamp>",
+      "voice_quality": {
+        "alpha_ratio_db": -19.07,
+        "corrected_h1_h2_db": -17.1,
+        "cpps_db": 6.07,
+        "h1_a3_db": 19.41,
+        "hammarberg_index_db": 22.87,
+        "jitter_local_percent": 2.04,
+        "preferred_metric": "residual_h1",
+        "raw_h1_h2_db": -17.14,
+        "residual_h1_db": 0.42,
+        "shimmer_local_percent": 9.527,
+        "spectral_slope_db_per_oct": -7.11
+      }
+    },
+    "source_kind": "public",
+    "speaker_id": "bl03-enss",
+    "summary": "Your median F0 (111 Hz) falls within the current masculine-labeled reference band. Your whole-recording resonance proxy also falls within the current feminine-labeled reference band. Pitch and resonance work together, so building both gradually is key.\n\nVoice quality is described with residual H1* at 0.4 dB.\n\nNote: Only 46% of this recording contained voiced speech. For more accurate results, try recording continuous speech or sustained vowels with fewer pauses.\n\nNote: Whole-recording formants remain the continuity baseline for history and benchmark comparisons. Per-vowel analysis also found 106 vowel segments across 6 vowel classes. Raw F1/F2/F3 values are shown descriptively only because individual vowels strongly affect them.\n\nYour habitual lower pitch limit (excluding occasional creak) is around 73 Hz."
+  }
+]

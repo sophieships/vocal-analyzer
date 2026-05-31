@@ -7,24 +7,27 @@ A command-line voice analysis tool for tracking pitch, resonance, and voice-qual
 
 Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy, voice quality) against configurable reference bands, with descriptive context for supporting metrics. Acoustic measures are correlates of perception, not determinants of it.
 
-> **Status:** v0.1 closes out the validation-roadmap audit response and
-> ships the supporting benchmark plumbing, required CI smoke coverage,
-> baseline-delta changelog, and a registry-pinned gold-standard acoustic
-> benchmark lane. "Externally anchored" currently means selected acoustic
-> pitch checks against PTDB-TUG REF F0 tracks, selected formant
-> reproducibility checks on licensed SpAA-LAB sustained vowels, and
-> project-generated synthetic acoustic formant checks. Project-generated
-> seeded-noise voice-quality rows are continuity-tested acoustic smoke checks,
-> not external anchors. Deterministic recording-stressor controls report
-> warning behavior, missing rates, confidence downgrades, and drift versus
-> clean source rows for constructed transforms; they do not prove universal
-> device, microphone, room, codec, accent, or population robustness. It does
-> **not** mean perceptual, listener, gender-classification, clinical,
-> speaker-identity, or outcome validation. The current boundary is in
-> [docs/release/v0.1-checklist.md](docs/release/v0.1-checklist.md);
+> **Status:** v0.2 closes the validation-story follow-up from the v0.1
+> audit response: the PVQD natural-speech pilot is now a registry-pinned
+> baseline, local jitter/shimmer have a reproducible openSMILE eGeMAPSv02
+> offline comparator anchor, and the core models/engine surface is
+> type-checked in CI. "Externally anchored" currently means selected
+> acoustic pitch checks against PTDB-TUG REF F0 tracks, selected formant
+> reproducibility checks on licensed SpAA-LAB sustained vowels,
+> project-generated synthetic acoustic formant checks, and openSMILE
+> jitter/shimmer agreement on synthetic voice-quality rows. PVQD is
+> natural-speech acoustic continuity coverage for voice-quality/timbre
+> behavior, not a perceptual anchor. Deterministic recording-stressor
+> controls report warning behavior, missing rates, confidence downgrades,
+> and drift versus clean source rows for constructed transforms; they do not
+> prove universal device, microphone, room, codec, accent, or population
+> robustness. It does **not** mean perceptual, listener,
+> gender-classification, clinical, speaker-identity, or outcome validation.
+> The current boundary is in
+> [docs/release/v0.2-checklist.md](docs/release/v0.2-checklist.md);
 > evidence tiers are in [docs/validation.md](docs/validation.md) and known
 > limits are in [docs/known-limits.md](docs/known-limits.md). More
-> confirmatory work (natural-speech voice-quality anchors,
+> confirmatory work (expanded natural-speech voice-quality anchors,
 > perceptual correlation, diversity sweeps, and broader device/microphone
 > robustness) is
 > needed before v1.0.

@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.2.0
+
+### Validation roadmap — Tier A closure
+
+- Bless `pvqd-pilot-v0.1` as a registry-pinned PVQD v4 natural-speech
+  voice-quality/timbre baseline with clean git provenance, full review
+  artifacts, baseline audit coverage, and a passing fresh compare.
+- Keep `pvqd-pilot` on the global metric tolerances after repeated clean
+  same-machine runs showed no connected-speech drift beyond those limits.
+- Add a nightly/manual PVQD fresh-run baseline workflow with corpus caching
+  and an injected-drift guard; PRs keep the lighter hosted smoke gate.
+- Document the v0.2 validation boundary and version naming: product releases
+  such as `v0.2.0` are distinct from benchmark bundle names such as
+  `gold-standard-v0.5-clean-provenance` and `pvqd-pilot-v0.1`.
+
 ## v0.1.0
 
 ### Validation roadmap — audit response
