@@ -147,10 +147,10 @@
   "license_lane": "gold-standard",
   "run_dir": "benchmarks/.artifacts/runs/20260507T181321Z-ddca23f",
   "run_metadata": {
-    "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/20260507T181321Z-ddca23f",
+    "artifact_dir": "<artifact-dir>",
     "baseline_version": "v0.3-formant-anchor",
     "environment": {
-      "machine": "mac.lan",
+      "machine": "<machine>",
       "parselmouth_version": "0.4.7",
       "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
       "python_version": "3.14.2"

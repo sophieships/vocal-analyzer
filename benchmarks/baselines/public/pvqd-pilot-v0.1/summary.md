@@ -6,7 +6,7 @@
 - Git SHA: ae3ac28a8b580f63cf6e6c6e35779b912c0a01b3
 - Branch: bench/tier-a-pvqd-bless
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

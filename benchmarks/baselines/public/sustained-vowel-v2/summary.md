@@ -5,7 +5,7 @@
 - Git SHA: a23eb3e7614d33d9ccd88877363d42ca338bb09e
 - Branch: chore/science-cleanup-baseline-refresh
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

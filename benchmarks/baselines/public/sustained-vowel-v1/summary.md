@@ -5,7 +5,7 @@
 - Git SHA: 350c5152dc14def0c0c088862ecb37743e3bdb42
 - Branch: feat/science-benchmarks-docs
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

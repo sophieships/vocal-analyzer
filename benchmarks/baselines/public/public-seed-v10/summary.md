@@ -5,7 +5,7 @@
 - Git SHA: 0ca83deac5b28f9d7a4c677ddb52c712e2541a60
 - Branch: fix/post-audit-review
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

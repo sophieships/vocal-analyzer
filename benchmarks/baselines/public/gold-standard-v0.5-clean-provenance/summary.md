@@ -6,7 +6,7 @@
 - Git SHA: d601ac66f5eb70226b56d96524d3a2607488b2a3
 - Branch: bench/clean-baseline-refresh
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

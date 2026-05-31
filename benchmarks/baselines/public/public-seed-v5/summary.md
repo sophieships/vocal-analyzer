@@ -5,7 +5,7 @@
 - Git SHA: c29aa65a5c887d44d4268e6b766e55282f5774d4
 - Branch: feat/science-boundaries-coaching
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

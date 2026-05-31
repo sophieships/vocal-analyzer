@@ -6,7 +6,7 @@
 - Git SHA: c78833b6db3ec08ecee103be588368eab254e38f
 - Branch: feat/v1.0-control-sweeps
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

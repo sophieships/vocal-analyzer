@@ -5,7 +5,7 @@
 - Git SHA: 95ceea17d6641aee5082fccc3252353d8ef289bd
 - Branch: feat/adaptive-pitch
 - Dirty worktree: False
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

@@ -6,7 +6,7 @@
 - Git SHA: 1cc9619a19889ba4aac3727f83a8c6f4f6068192
 - Branch: feat/synthetic-formant-vq-validation
 - Dirty worktree: True
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 

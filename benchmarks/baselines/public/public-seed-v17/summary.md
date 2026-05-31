@@ -6,7 +6,7 @@
 - Git SHA: ee2f1daf1667ae080af2e8823d7a44eb6d049086
 - Branch: feat/recording-robustness-warning-invariants
 - Dirty worktree: True
-- Machine: mac.lan
+- Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
 
