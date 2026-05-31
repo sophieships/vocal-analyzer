@@ -71,10 +71,10 @@ typecheck: ## Run mypy on the typed analysis core
 	uv run mypy src/vocal_analyzer/models src/vocal_analyzer/engine
 
 .PHONY: verify
-verify: check-hooks lint test ## Run standard local verification
+verify: check-hooks lint typecheck test ## Run standard local verification
 
 .PHONY: ci
-ci: lint bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
 test-coverage: ## Run non-regression tests with coverage summary

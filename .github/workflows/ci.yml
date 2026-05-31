@@ -61,6 +61,9 @@ jobs:
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
 
+      - name: Type-check with mypy
+        run: make typecheck
+
       - name: Audit baseline bundles
         run: make bench-audit
 
