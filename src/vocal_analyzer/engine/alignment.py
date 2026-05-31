@@ -103,7 +103,7 @@ class AlignmentResult:
 class AlignmentBackend(Protocol):
     """Protocol implemented by alignment sources."""
 
-    name: AlignmentBackendName
+    name: ClassVar[AlignmentBackendName]
 
     def is_available(self) -> bool:
         """Return whether the backend executable/dependency is installed."""

@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Callable
+from typing import TypedDict
 
 import numpy as np
 import parselmouth
@@ -31,6 +32,13 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
+
+class _VowelClassSpec(TypedDict):
+    f1_center: float
+    f2_center: float
+    label: str
+
+
 # --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
 # English-inspired heuristic: the class centres below reflect American
 # English vowel space averages and are used for grouping detected segments
@@ -40,7 +48,7 @@ from vocal_analyzer.models.timeline import AlignedVowelSegment
 # per-vowel aggregate as descriptive-only for that reason. Gender-neutral
 # midpoints are used because this is a classification heuristic, not a
 # perception-range comparison.
-VOWEL_CLASSES: dict[VowelClassName, dict[str, float | str]] = {
+VOWEL_CLASSES: dict[VowelClassName, _VowelClassSpec] = {
     "close-front": {"f1_center": 360, "f2_center": 2500, "label": "close-front (ee, ih)"},
     "mid-front": {"f1_center": 530, "f2_center": 2050, "label": "mid-front (eh, ay)"},
     "open": {"f1_center": 720, "f2_center": 1250, "label": "open (ah, aa)"},

@@ -44,7 +44,7 @@ def is_available() -> bool:
     propagate as-is.
     """
     try:
-        import onnxruntime  # type: ignore[import-not-found] # noqa: F401
+        __import__("onnxruntime")
     except Exception:
         return False
     return True
@@ -53,10 +53,10 @@ def is_available() -> bool:
 def _require_onnxruntime() -> ModuleType:
     """Import and return the onnxruntime module or raise a clear error."""
     try:
-        import onnxruntime  # type: ignore[import-not-found]
+        module = __import__("onnxruntime")
     except ImportError as exc:
         raise OnnxRuntimeNotAvailableError(_INSTALL_HINT) from exc
-    return onnxruntime
+    return module
 
 
 __all__ = [

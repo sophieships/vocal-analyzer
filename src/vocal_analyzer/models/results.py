@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from math import isfinite
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, cast
 
 import numpy as np
 
@@ -345,7 +345,7 @@ class PerVowelFormantAnalysis:
     evidence: PerVowelEvidence | None = None
 
     def to_dict(self) -> dict:
-        result = {
+        result: dict[str, object] = {
             "aggregate": self.aggregate.to_dict(),
         }
         if self.vowel_segments:
@@ -593,7 +593,7 @@ class FormantResult:
 
     @property
     def available_modes(self) -> list[str]:
-        modes = []
+        modes: list[str] = []
         if self.whole_recording is not None:
             modes.append("whole_recording")
         if self.per_vowel is not None:
@@ -601,7 +601,7 @@ class FormantResult:
         return modes
 
     def to_dict(self) -> dict:
-        result = {"available_modes": self.available_modes}
+        result: dict[str, object] = {"available_modes": self.available_modes}
         aggregate = self.primary_aggregate()
         if aggregate is not None:
             result.update({
@@ -715,7 +715,7 @@ class IntensityResult:
             raise ValueError("mean_db must be finite when provided")
 
     def to_dict(self) -> dict:
-        result = {}
+        result: dict[str, object] = {}
         if self.mean_db is not None:
             result["mean_db"] = self.mean_db
         return result
@@ -826,7 +826,7 @@ class VoiceQualityResult:
         return self.raw_h1_h2_db
 
     def to_dict(self) -> dict:
-        result = {}
+        result: dict[str, object] = {}
         if self.raw_h1_h2_db is not None:
             result["raw_h1_h2_db"] = self.raw_h1_h2_db
         if self.corrected_h1_h2_db is not None:
@@ -866,6 +866,7 @@ class VoiceQualityResult:
                 raw_preferred,
             )
             raw_preferred = None
+        preferred_metric = cast(PreferredMetricName | None, raw_preferred)
 
         raw_h1_h2_db = _deserialize_optional_finite(data.get("raw_h1_h2_db"))
         corrected_h1_h2_db = _deserialize_optional_finite(
@@ -892,22 +893,22 @@ class VoiceQualityResult:
         )
         correction_failed = bool(data.get("correction_failed", False))
 
-        if raw_preferred is not None:
+        if preferred_metric is not None:
             backing = {
                 "residual_h1": residual_h1_db,
                 "h1_a3": h1_a3_db,
                 "corrected_h1_h2": corrected_h1_h2_db,
                 "raw_h1_h2": raw_h1_h2_db,
-            }[raw_preferred]
+            }[preferred_metric]
             if backing is None:
                 logger.warning(
                     "preferred_metric %r has no backing value after "
                     "deserialization; treating as None.",
-                    raw_preferred,
+                    preferred_metric,
                 )
-                raw_preferred = None
+                preferred_metric = None
 
-        if raw_h1_h2_suppressed_at_high_f0 and raw_preferred is not None:
+        if raw_h1_h2_suppressed_at_high_f0 and preferred_metric is not None:
             # Mirror the __post_init__ cross-check as a degradation instead of
             # a crash so a single corrupt legacy entry cannot take down
             # `history` or `compare`. Matches the style of the
@@ -915,9 +916,9 @@ class VoiceQualityResult:
             logger.warning(
                 "Ignoring preferred_metric %r because "
                 "raw_h1_h2_suppressed_at_high_f0 is True; suppression wins.",
-                raw_preferred,
+                preferred_metric,
             )
-            raw_preferred = None
+            preferred_metric = None
 
         return cls(
             raw_h1_h2_db=raw_h1_h2_db,
@@ -930,7 +931,7 @@ class VoiceQualityResult:
             alpha_ratio_db=alpha_ratio_db,
             hammarberg_index_db=hammarberg_index_db,
             spectral_slope_db_per_oct=spectral_slope_db_per_oct,
-            preferred_metric=raw_preferred,
+            preferred_metric=preferred_metric,
             raw_h1_h2_suppressed_at_high_f0=raw_h1_h2_suppressed_at_high_f0,
             correction_failed=correction_failed,
         )
@@ -1071,6 +1072,7 @@ class MetricEvidence:
                 raw_confidence,
             )
             raw_confidence = "unavailable"
+        confidence = cast(ConfidenceLevel, raw_confidence)
         raw_reasons = data.get("reasons") or []
         if not isinstance(raw_reasons, list):
             logger.warning(
@@ -1081,7 +1083,7 @@ class MetricEvidence:
         reasons = tuple(
             str(r) for r in raw_reasons if isinstance(r, (str, int, float))
         )
-        return cls(confidence=raw_confidence, reasons=reasons)
+        return cls(confidence=confidence, reasons=reasons)
 
 
 @dataclass(frozen=True)
@@ -1132,9 +1134,15 @@ class F0TiltCoherence:
         drop only this record.
         """
         raw_score = data.get("score")
+        if not isinstance(raw_score, (int, float, str)):
+            logger.warning(
+                "Ignoring malformed F0TiltCoherence score %r; dropping record.",
+                raw_score,
+            )
+            return None
         try:
             score = float(raw_score)
-        except (TypeError, ValueError):
+        except ValueError:
             logger.warning(
                 "Ignoring malformed F0TiltCoherence score %r; dropping record.",
                 raw_score,
@@ -1154,7 +1162,8 @@ class F0TiltCoherence:
                 raw_classification,
             )
             return None
-        return cls(score=score, classification=raw_classification)
+        classification = cast(F0TiltCoherenceClass, raw_classification)
+        return cls(score=score, classification=classification)
 
 
 @dataclass(frozen=True)
@@ -1296,7 +1305,7 @@ class AnalysisResult:
                 self.spectral_tilt = self.voice_quality.raw_h1_h2_db
 
     def to_dict(self) -> dict:
-        result = {
+        result: dict[str, object] = {
             "audio_info": self.audio_info.to_dict(),
             "pitch": self.pitch.to_dict(),
             "formants": self.formants.to_dict(),

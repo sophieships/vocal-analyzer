@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
-from typing import Final, Literal, NamedTuple
+from typing import Final, Literal, NamedTuple, cast
 
 import numpy as np
 import parselmouth
@@ -65,7 +65,7 @@ class _SibilantSegment:
 def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
     values = np.asarray(sound.values, dtype=float)
     samples = values if values.ndim == 1 else np.mean(values, axis=0)
-    return samples[np.isfinite(samples)]
+    return cast(np.ndarray, samples[np.isfinite(samples)])
 
 
 def _zero_crossing_rate(frame: np.ndarray, sample_rate_hz: float) -> float:

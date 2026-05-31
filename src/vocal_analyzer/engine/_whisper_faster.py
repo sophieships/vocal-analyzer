@@ -11,10 +11,13 @@ This module is a private implementation detail of
 
 from __future__ import annotations
 
+import importlib
 import threading
 from collections import OrderedDict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Protocol, cast
 
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
@@ -33,9 +36,33 @@ _MODEL_CACHE_MAX_SIZE = 1
 _ModelCacheKey = tuple[str, str, str]
 
 
+class _WhisperModelProtocol(Protocol):
+    def transcribe(
+        self,
+        audio: str,
+        *,
+        word_timestamps: bool,
+        beam_size: int,
+    ) -> tuple[Iterable[Any], Any]: ...
+
+
+class _WhisperModelFactory(Protocol):
+    def __call__(
+        self,
+        model_name: str,
+        *,
+        device: str,
+        compute_type: str,
+    ) -> _WhisperModelProtocol: ...
+
+
+class _FasterWhisperModule(Protocol):
+    WhisperModel: _WhisperModelFactory
+
+
 @dataclass(frozen=True)
 class _CachedWhisperModel:
-    model: object
+    model: _WhisperModelProtocol
     transcribe_lock: threading.Lock
 
 
@@ -44,12 +71,10 @@ _MODEL_CACHE_LOCK = threading.Lock()
 _MODEL_CONSTRUCTION_LOCKS: dict[_ModelCacheKey, threading.Lock] = {}
 
 
-def _require_faster_whisper():
+def _require_faster_whisper() -> _FasterWhisperModule:
     """Import and return faster_whisper, raising a clear error if missing."""
     try:
-        import faster_whisper  # type: ignore[import-untyped]
-
-        return faster_whisper
+        return cast(_FasterWhisperModule, importlib.import_module("faster_whisper"))
     except ImportError as e:
         raise WhisperNotAvailableError(
             "faster-whisper is not installed. Install it with:\n"
