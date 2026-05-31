@@ -262,6 +262,7 @@ def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
 
     assert manifest.name == "pvqd-pilot"
     assert manifest.version == "pvqd-pilot-v0.1"
+    assert manifest.metric_tolerances == {}
     assert archive.format == "mendeley_public_dataset"
     assert archive.license_spdx == "CC-BY-4.0"
     assert archive.commercial_use is True
