@@ -95,6 +95,7 @@ def _write_release_bundles(tmp_path: Path) -> tuple[Path, Path]:
     baseline_root = tmp_path / "public"
     mapping = {
         "gold-standard": "gold-standard-v1",
+        "pvqd-pilot": "pvqd-pilot-v1",
         "public-seed": "public-seed-v1",
         "sustained-vowel": "sustained-vowel-v1",
     }
