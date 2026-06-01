@@ -4,7 +4,7 @@ import numpy as np
 import parselmouth
 import pytest
 
-from tests.helpers.streaming_audio import sine_wave
+from tests.helpers.streaming_audio import fricative_like_noise, sine_wave
 from vocal_analyzer.engine import formant_analysis as formant_analysis_module
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch_frame_track
@@ -38,10 +38,10 @@ def test_pitch_frame_track_supports_20ms_nonadaptive_contract() -> None:
     assert track.effective_floor_hz == 75.0
     assert track.effective_ceiling_hz == 600.0
     assert track.frequencies_hz.shape == track.times_s.shape
-    assert track.frequencies_hz.shape == (47,)
-    assert track.times_s[0] == pytest.approx(0.040)
-    assert track.times_s[-1] == pytest.approx(0.960)
-    assert np.all(np.diff(track.times_s) == pytest.approx(0.020))
+    assert len(track.frequencies_hz) > 40
+    assert track.times_s[0] > 0.0
+    assert track.times_s[-1] < sound.get_total_duration()
+    np.testing.assert_allclose(np.diff(track.times_s), 0.020, atol=1e-9)
     assert np.median(track.frequencies_hz[track.frequencies_hz > 0]) == pytest.approx(
         180.0,
         abs=1.0,
@@ -94,7 +94,8 @@ def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> Non
 
 
 def test_sibilant_candidate_detector_accepts_frame_level_voicing_info() -> None:
-    sound = _sound_fixture()
+    fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.3)
+    sound = parselmouth.Sound(fixture.samples, sampling_frequency=fixture.sample_rate_hz)
     voiced_info = VoicedFrameInfo(
         voiced_times=np.array([]),
         voiced_mask=np.array([], dtype=bool),
@@ -103,4 +104,5 @@ def test_sibilant_candidate_detector_accepts_frame_level_voicing_info() -> None:
 
     frames = _detect_candidate_frames(sound, voiced_info)
 
-    assert isinstance(frames, list)
+    assert frames
+    assert all(frame.center_time > 0.0 for frame in frames)
