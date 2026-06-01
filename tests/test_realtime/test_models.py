@@ -1,6 +1,7 @@
 """Tests for realtime DTO validation and serialization."""
 
 import json
+from typing import get_args
 
 import pytest
 
@@ -9,11 +10,14 @@ from vocal_analyzer.realtime.models import (
     REALTIME_PACKET_SCHEMA,
     REALTIME_REASON_CODES,
     REALTIME_SUMMARY_SCHEMA,
+    RealtimeConfidenceLabel,
     RealtimeConfig,
     RealtimeFrameMetrics,
     RealtimeInputMetrics,
+    RealtimeMetricName,
     RealtimePacket,
     RealtimeQualityEstimate,
+    RealtimeReasonCode,
     RealtimeResonanceEstimate,
     RealtimeRollingMetrics,
     RealtimeSessionSummary,
@@ -119,6 +123,11 @@ def test_config_rejects_impossible_values(kwargs: dict, message: str) -> None:
         RealtimeConfig(**kwargs)
 
 
+def test_config_rejects_packet_schema_version() -> None:
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeConfig(schema_version=REALTIME_PACKET_SCHEMA)
+
+
 def test_packet_round_trip_and_json_serializes() -> None:
     packet = _make_packet()
 
@@ -150,6 +159,18 @@ def test_packet_rejects_invalid_packet_index() -> None:
         )
 
 
+def test_packet_rejects_config_schema_version() -> None:
+    packet = _make_packet()
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimePacket(
+            schema_version=REALTIME_CONFIG_SCHEMA,
+            packet_index=packet.packet_index,
+            timestamp_s=packet.timestamp_s,
+            input=packet.input,
+            frame=packet.frame,
+        )
+
+
 def test_metrics_reject_unsupported_confidence_label() -> None:
     with pytest.raises(ValueError, match="confidence must be one of"):
         RealtimeFrameMetrics(
@@ -158,6 +179,31 @@ def test_metrics_reject_unsupported_confidence_label() -> None:
             voiced=False,
             confidence="certain",  # type: ignore[arg-type]
         )
+
+
+def test_rolling_metrics_reject_invalid_percentage_voiced() -> None:
+    with pytest.raises(ValueError, match="percentage_voiced"):
+        RealtimeRollingMetrics(
+            window_duration_s=1.0,
+            confidence="low",
+            reasons=("trailing_window",),
+            percentage_voiced=1.5,
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"analysis_latency_ms": -1.0},
+        {"queue_depth": -1},
+        {"dropped_packets": -1},
+        {"dropped_samples": -1},
+        {"reasons": ("not_a_reason",)},
+    ],
+)
+def test_status_rejects_invalid_transport_invariants(kwargs: dict) -> None:
+    with pytest.raises(ValueError):
+        RealtimeStatus(**kwargs)
 
 
 def test_metrics_reject_unknown_reason_code() -> None:
@@ -185,6 +231,24 @@ def test_reason_codes_are_stable_analyzer_data() -> None:
     )
 
 
+def test_literal_type_aliases_match_exported_constant_tuples() -> None:
+    assert set(get_args(RealtimeReasonCode)) == set(REALTIME_REASON_CODES)
+    assert set(get_args(RealtimeConfidenceLabel)) == {
+        "high",
+        "moderate",
+        "low",
+        "unavailable",
+    }
+    assert set(get_args(RealtimeMetricName)) == {
+        "levels",
+        "pitch",
+        "rolling_pitch",
+        "sibilants",
+        "quality",
+        "resonance",
+    }
+
+
 def test_session_summary_round_trip() -> None:
     summary = RealtimeSessionSummary(
         duration_s=2.4,
@@ -200,6 +264,16 @@ def test_session_summary_round_trip() -> None:
     assert data["schema_version"] == REALTIME_SUMMARY_SCHEMA
     assert json.loads(json.dumps(data)) == data
     assert RealtimeSessionSummary.from_dict(data) == summary
+
+
+def test_summary_rejects_packet_schema_version() -> None:
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeSessionSummary(
+            schema_version=REALTIME_PACKET_SCHEMA,
+            duration_s=1.0,
+            sample_rate_hz=16_000,
+            packet_count=50,
+        )
 
 
 def test_input_metrics_reject_invalid_probability() -> None:

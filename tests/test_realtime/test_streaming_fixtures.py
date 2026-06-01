@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import (
+    alternating_voiced_unvoiced,
     awkward_chunks,
     chunk_20ms,
     clipped_sine,
@@ -47,6 +48,23 @@ def test_noise_fixture_is_seeded() -> None:
 
     np.testing.assert_array_equal(first.samples, second.samples)
     assert not np.array_equal(first.samples, different.samples)
+
+
+@pytest.mark.parametrize(
+    ("factory", "kwargs"),
+    [
+        (sine_wave, {"duration_s": 0.25}),
+        (deterministic_noise, {"duration_s": 0.25}),
+        (fricative_like_noise, {"duration_s": 0.25}),
+        (vowel_like_harmonic, {"duration_s": 0.25}),
+        (alternating_voiced_unvoiced, {"segment_duration_s": 0.05, "repetitions": 2}),
+    ],
+)
+def test_fixture_bytes_are_deterministic(factory, kwargs: dict) -> None:
+    first = factory(sample_rate_hz=16_000, **kwargs)
+    second = factory(sample_rate_hz=16_000, **kwargs)
+
+    assert first.samples.tobytes() == second.samples.tobytes()
 
 
 def test_vowel_like_fixture_has_harmonic_energy() -> None:
