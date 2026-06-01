@@ -351,6 +351,15 @@
     emptyState.style.display = 'none';
   }
 
+  function handleRealtimeFinalJob(jobId) {
+    eventGeneration += 1;
+    currentJobId = jobId;
+    currentSessionId = null;
+    setStatus('Final analysis running...');
+    showLoading(true);
+    subscribeToJob(jobId, { generation: eventGeneration });
+  }
+
   // ── History sidebar ────────────────────────────────
 
   const history = new HistorySidebar(
@@ -812,6 +821,7 @@
   window.VocalAnalyzerApp = {
     beginRealtimePreview,
     getRealtimeConfig,
+    handleRealtimeFinalJob,
     readApiError,
     setStatus,
   };

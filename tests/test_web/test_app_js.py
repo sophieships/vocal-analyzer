@@ -171,6 +171,18 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     assert "window.RealtimeDashboard" in source
 
 
+def test_realtime_handoff_uses_existing_job_event_stream() -> None:
+    app_js = APP_JS_PATH.read_text()
+    dashboard_js = REALTIME_DASHBOARD_JS_PATH.read_text()
+
+    assert "function handleRealtimeFinalJob(jobId)" in app_js
+    assert "setStatus('Final analysis running...')" in app_js
+    assert "showLoading(true)" in app_js
+    assert "subscribeToJob(jobId, { generation: eventGeneration })" in app_js
+    assert "handleRealtimeFinalJob(jobId)" in dashboard_js
+    assert "window.VocalAnalyzerApp.handleRealtimeFinalJob" in dashboard_js
+
+
 def test_eventsource_transport_error_does_not_stop_job() -> None:
     app_js = APP_JS_PATH.read_text()
 

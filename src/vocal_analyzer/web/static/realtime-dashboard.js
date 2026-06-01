@@ -145,7 +145,11 @@
         },
         onStopped: (jobId) => {
           setRunning(false);
-          setStatus(jobId ? 'Final analysis running...' : 'Live preview stopped.');
+          if (jobId && window.VocalAnalyzerApp && window.VocalAnalyzerApp.handleRealtimeFinalJob) {
+            window.VocalAnalyzerApp.handleRealtimeFinalJob(jobId);
+          } else {
+            setStatus(jobId ? 'Final analysis running...' : 'Live preview stopped.');
+          }
         },
       });
       const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
