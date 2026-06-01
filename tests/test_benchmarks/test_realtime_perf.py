@@ -14,10 +14,11 @@ def test_measure_realtime_stream_reports_latency_percentiles() -> None:
     assert result["p50_ms"] >= 0
     assert result["p95_ms"] >= result["p50_ms"]
     assert result["p99_ms"] >= result["p95_ms"]
-    drop = result["drop_simulation"]
-    assert isinstance(drop, dict)
-    assert drop["budget_ms"] == 20.0
-    assert drop["max_queue_depth"] == 0
+    cadence = result["cadence"]
+    assert isinstance(cadence, dict)
+    assert cadence["budget_ms"] == 20.0
+    assert cadence["over_budget_packets"] >= 0
+    assert cadence["fell_behind_budget"] is (cadence["over_budget_packets"] > 0)
 
 
 def test_measure_realtime_stream_rejects_invalid_runs() -> None:

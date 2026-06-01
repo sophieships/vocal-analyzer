@@ -194,8 +194,10 @@ def _render_summary_md(
     marker = "linear" if scaling_linear else "NON-LINEAR"
     lines.extend(["", f"Scaling: **{marker}**", ""])
     if realtime:
-        drop = realtime.get("drop_simulation", {})
-        over_budget = drop.get("over_budget_packets") if isinstance(drop, dict) else None
+        cadence = realtime.get("cadence", {})
+        over_budget = (
+            cadence.get("over_budget_packets") if isinstance(cadence, dict) else None
+        )
         lines.extend([
             "## Realtime Engine",
             "",

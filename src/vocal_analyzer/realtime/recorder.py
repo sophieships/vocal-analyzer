@@ -104,6 +104,7 @@ class PcmRecorder:
         self._validate_recording()
         destination = Path(destination) if destination is not None else self._default_wav_path()
         destination.parent.mkdir(parents=True, exist_ok=True)
+        self._final_wav_path = destination
         self._raw_handle.flush()
         self._raw_handle.close()
         with wave.open(str(destination), "wb") as wav:
@@ -114,7 +115,6 @@ class PcmRecorder:
                 while chunk := source.read(1024 * 1024):
                     wav.writeframesraw(chunk)
         self._safe_unlink(self._raw_path)
-        self._final_wav_path = destination
         self._finalized = True
         return destination
 

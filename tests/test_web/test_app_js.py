@@ -130,12 +130,17 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "No microphone was found." in source
     assert "This browser does not support AudioWorklet." in source
     assert "Realtime connection closed." in source
+    assert "STOP_HINT_MS" in source
     assert "STOP_TIMEOUT_MS" in source
     assert "DISCARD_TIMEOUT_MS" in source
     assert "Final analysis is still running. Keep this tab open or check History." in source
+    assert "Final analysis did not finish. Check History before recording again." in source
+    assert "Realtime startup was cancelled before the connection was ready." in source
     assert "Realtime start failed before the session was ready." in source
     assert "Realtime connection was lost while streaming audio." in source
     assert "Unable to load the microphone capture worklet. Refresh and try again." in source
+    assert "error.realtimeCancelled = true" in source
+    assert "console.warn('Failed to close realtime AudioContext:'" in source
     assert "sendControl('stop')" in source
     assert "sendControl('discard')" in source
 
@@ -168,6 +173,7 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     source = REALTIME_DASHBOARD_JS_PATH.read_text()
 
     assert "requestAnimationFrame" in source
+    assert "if (client) return;" in source
     assert "renderPacket(latestPacket)" in source
     assert "realtime-level-fill" in source
     assert "realtime-pitch-value" in source
