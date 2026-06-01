@@ -6,6 +6,7 @@ import atexit
 import json
 import logging
 import mimetypes
+import os
 import queue
 import shutil
 import tempfile
@@ -15,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -116,7 +117,43 @@ from vocal_analyzer.web.events import JobEvent, JobEventBus
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-_executor = ThreadPoolExecutor(max_workers=2)
+ANALYSIS_WORKERS_ENV_VAR: Final[str] = "VOCAL_ANALYZER_ANALYSIS_WORKERS"
+DEFAULT_ANALYSIS_WORKERS: Final[int] = 2
+
+
+def _resolve_analysis_workers() -> int:
+    """Resolve the analysis thread-pool size from the environment.
+
+    Both uploaded jobs and (later) finalized realtime sessions submit
+    analysis to this shared pool, so a deployment expecting concurrent
+    live + upload use can raise the worker count via
+    ``VOCAL_ANALYZER_ANALYSIS_WORKERS``. Unset, non-integer, or
+    non-positive values fall back to ``DEFAULT_ANALYSIS_WORKERS`` rather
+    than failing import.
+    """
+    raw = os.environ.get(ANALYSIS_WORKERS_ENV_VAR, "").strip()
+    if not raw:
+        return DEFAULT_ANALYSIS_WORKERS
+    try:
+        workers = int(raw)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid %s=%r; expected a positive integer.",
+            ANALYSIS_WORKERS_ENV_VAR,
+            raw,
+        )
+        return DEFAULT_ANALYSIS_WORKERS
+    if workers < 1:
+        logger.warning(
+            "Ignoring %s=%r; worker count must be >= 1.",
+            ANALYSIS_WORKERS_ENV_VAR,
+            raw,
+        )
+        return DEFAULT_ANALYSIS_WORKERS
+    return workers
+
+
+_executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
 _upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
