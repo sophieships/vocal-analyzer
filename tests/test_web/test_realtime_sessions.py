@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from threading import Event, Thread
 
 import numpy as np
@@ -39,6 +40,15 @@ class _BlockingAnalyzer:
 def _pcm_frame(*, duration_s: float = 0.040) -> bytes:
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=duration_s)
     return fixture.samples.astype("<f4").tobytes()
+
+
+def _wait_for(predicate, *, timeout_s: float = 1.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.005)
+    assert predicate()
 
 
 def test_realtime_session_drops_stale_pcm_when_analyzer_is_slow() -> None:
@@ -94,6 +104,47 @@ def test_realtime_session_close_cleans_queues_and_releases_manager_slot() -> Non
 
     replacement = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
     replacement.close()
+    assert manager.active_count == 0
+
+
+def test_realtime_session_close_releases_manager_slot_before_worker_join() -> None:
+    started = Event()
+    release = Event()
+
+    def analyzer_factory(config: RealtimeConfig) -> _BlockingAnalyzer:
+        return _BlockingAnalyzer(config, started=started, release=release)
+
+    def session_factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
+        return RealtimeSession(config, analyzer_factory=analyzer_factory, **kwargs)
+
+    manager = RealtimeSessionManager(
+        max_active_sessions=1,
+        session_factory=session_factory,
+    )
+    session = manager.create_session(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+    )
+    close_thread = Thread(
+        target=lambda: session.close(discard=True, timeout_s=1.0),
+        daemon=True,
+    )
+    replacement: RealtimeSession | None = None
+    try:
+        session.enqueue_pcm(_pcm_frame())
+        assert started.wait(timeout=1.0)
+        close_thread.start()
+
+        _wait_for(lambda: manager.active_count == 0, timeout_s=0.5)
+        replacement = manager.create_session(
+            RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+        )
+    finally:
+        release.set()
+        close_thread.join(timeout=2.0)
+        session.close()
+        if replacement is not None:
+            replacement.close()
+
     assert manager.active_count == 0
 
 

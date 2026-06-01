@@ -288,6 +288,47 @@ def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> No
         _wait_for_active_count(manager, 0)
 
 
+def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
+    manager = RealtimeSessionManager(max_active_sessions=1)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    original_sender = realtime_api._send_session_packets
+    sender_calls = 0
+
+    async def finish_first_sender(*args, **kwargs) -> None:
+        nonlocal sender_calls
+        sender_calls += 1
+        if sender_calls == 1:
+            return
+        await original_sender(*args, **kwargs)
+
+    monkeypatch.setattr(realtime_api, "_send_session_packets", finish_first_sender)
+
+    with TestClient(create_app()) as client:
+        with client.websocket_connect("/api/v1/realtime/ws") as websocket:
+            websocket.send_json(
+                {
+                    "type": "start",
+                    "config": RealtimeConfig(sample_rate_hz=16_000).to_dict(),
+                }
+            )
+            assert websocket.receive_json()["type"] == "started"
+            assert manager.active_count == 1
+            _wait_for_active_count(manager, 0)
+
+        with client.websocket_connect("/api/v1/realtime/ws") as replacement:
+            replacement.send_json(
+                {
+                    "type": "start",
+                    "config": RealtimeConfig(sample_rate_hz=16_000).to_dict(),
+                }
+            )
+            assert replacement.receive_json()["type"] == "started"
+            replacement.send_json({"type": "discard"})
+            assert _receive_until(replacement, "discarded")["type"] == "discarded"
+
+    _wait_for_active_count(manager, 0)
+
+
 def test_realtime_finalization_failure_discards_temp_audio(
     tmp_path: Path,
     monkeypatch,

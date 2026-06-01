@@ -184,14 +184,14 @@ class RealtimeSession:
                 self._enqueue_sentinel_lossy()
             else:
                 self._enqueue_sentinel_gracefully(timeout_s=timeout_s)
+        if should_notify:
+            self._notify_closed_once()
         if self._worker is not current_thread():
             self._worker.join(timeout=timeout_s)
         if discard:
             with self._lock:
                 self._clear_input_unlocked()
             self._clear_output()
-        if should_notify:
-            self._notify_closed_once()
 
     def _worker_loop(self) -> None:
         while True:

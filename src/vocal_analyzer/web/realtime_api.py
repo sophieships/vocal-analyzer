@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -10,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
+from anyio import BrokenResourceError, ClosedResourceError
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 from starlette.websockets import WebSocketState
@@ -64,6 +66,10 @@ class _RealtimeReceiveTimeoutError(RuntimeError):
     """Raised when a realtime WebSocket receive deadline expires."""
 
 
+class _RealtimeSenderClosedError(RuntimeError):
+    """Raised when the realtime packet sender finishes before a receive."""
+
+
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
     """Stream browser PCM into the realtime analyzer and emit preview packets."""
@@ -77,6 +83,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
             try:
                 message = await _receive_realtime_message(
                     websocket,
+                    sender_task=sender_task,
                     wall_deadline_s=wall_deadline_s,
                 )
             except _RealtimeReceiveTimeoutError as exc:
@@ -87,6 +94,11 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     code=CODE_REALTIME_TIMEOUT,
                     message=str(exc),
                 )
+                return
+            except _RealtimeSenderClosedError:
+                if sender_task is not None:
+                    await _finish_sender_task(sender_task)
+                    sender_task = None
                 return
             if message.get("type") == "websocket.disconnect":
                 return
@@ -388,20 +400,54 @@ def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> s
 async def _receive_realtime_message(
     websocket: WebSocket,
     *,
+    sender_task: asyncio.Task[None] | None = None,
     wall_deadline_s: float,
 ) -> dict[str, Any]:
     remaining_wall_s = wall_deadline_s - time.monotonic()
     if remaining_wall_s <= 0:
         raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.")
     timeout_s = min(REALTIME_IDLE_TIMEOUT_S, remaining_wall_s)
+    if sender_task is None:
+        try:
+            return await asyncio.wait_for(websocket.receive(), timeout=timeout_s)
+        except TimeoutError as exc:
+            if time.monotonic() >= wall_deadline_s:
+                raise _RealtimeReceiveTimeoutError(
+                    "Realtime session duration exceeded."
+                ) from exc
+            raise _RealtimeReceiveTimeoutError(
+                "Realtime session timed out waiting for audio."
+            ) from exc
+
+    receive_task = asyncio.create_task(websocket.receive())
     try:
-        return await asyncio.wait_for(websocket.receive(), timeout=timeout_s)
-    except TimeoutError as exc:
+        done, _pending = await asyncio.wait(
+            {receive_task, sender_task},
+            timeout=timeout_s,
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+    except BaseException:
+        receive_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await receive_task
+        raise
+
+    if not done:
+        receive_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await receive_task
         if time.monotonic() >= wall_deadline_s:
-            raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.") from exc
+            raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.")
         raise _RealtimeReceiveTimeoutError(
             "Realtime session timed out waiting for audio."
-        ) from exc
+        )
+    if sender_task in done:
+        if not receive_task.done():
+            receive_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await receive_task
+        raise _RealtimeSenderClosedError
+    return receive_task.result()
 
 
 async def _discard_connection(connection: _RealtimeConnection) -> None:
@@ -447,7 +493,15 @@ async def _send_session_packets(
         for packet in session.drain_packets():
             if websocket.application_state != WebSocketState.CONNECTED:
                 return
-            await websocket.send_json({"type": "packet", "packet": packet.to_dict()})
+            try:
+                await websocket.send_json({"type": "packet", "packet": packet.to_dict()})
+            except (
+                BrokenResourceError,
+                ClosedResourceError,
+                RuntimeError,
+                WebSocketDisconnect,
+            ):
+                return
         error = session.error
         if error is not None:
             await _send_error_and_close(
@@ -504,9 +558,9 @@ async def _send_error_and_close(
                 ).to_payload(),
             }
         )
-    except (RuntimeError, WebSocketDisconnect):
+    except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
         return
     try:
         await websocket.close(code=close_code)
-    except (RuntimeError, WebSocketDisconnect):
+    except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
         return
