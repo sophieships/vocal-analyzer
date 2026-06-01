@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from threading import Event
+from threading import Event, Thread
 
 import numpy as np
 import pytest
@@ -95,6 +95,39 @@ def test_realtime_session_close_cleans_queues_and_releases_manager_slot() -> Non
     replacement = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
     replacement.close()
     assert manager.active_count == 0
+
+
+def test_realtime_session_graceful_close_does_not_drop_full_queue() -> None:
+    started = Event()
+    release = Event()
+    closed = Event()
+
+    def factory(config: RealtimeConfig) -> _BlockingAnalyzer:
+        return _BlockingAnalyzer(config, started=started, release=release)
+
+    session = RealtimeSession(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)),
+        analyzer_factory=factory,
+        max_queue_chunks=1,
+    )
+    try:
+        session.enqueue_pcm(_pcm_frame())
+        assert started.wait(timeout=1.0)
+        session.enqueue_pcm(_pcm_frame())
+
+        close_thread = Thread(
+            target=lambda: (session.close(discard=False), closed.set()),
+            daemon=True,
+        )
+        close_thread.start()
+
+        assert session.stats().dropped_packets == 0
+        release.set()
+        assert closed.wait(timeout=2.0)
+        assert session.stats().dropped_packets == 0
+    finally:
+        release.set()
+        session.close()
 
 
 def test_realtime_session_manager_enforces_active_session_limit() -> None:

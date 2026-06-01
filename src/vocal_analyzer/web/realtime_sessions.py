@@ -178,7 +178,11 @@ class RealtimeSession:
                 should_notify = True
                 if discard:
                     self._clear_input_unlocked()
-                self._enqueue_sentinel_unlocked()
+        if should_notify and self._worker.is_alive():
+            if discard:
+                self._enqueue_sentinel_lossy()
+            else:
+                self._enqueue_sentinel_gracefully(timeout_s=timeout_s)
         if self._worker is not current_thread():
             self._worker.join(timeout=timeout_s)
         if discard:
@@ -268,7 +272,13 @@ class RealtimeSession:
             self._dropped_packets += 1
         self._output_queue.put_nowait(packet)
 
-    def _enqueue_sentinel_unlocked(self) -> None:
+    def _enqueue_sentinel_gracefully(self, *, timeout_s: float) -> None:
+        try:
+            self._input_queue.put(None, timeout=timeout_s)
+        except queue.Full:
+            self._enqueue_sentinel_lossy()
+
+    def _enqueue_sentinel_lossy(self) -> None:
         while True:
             try:
                 self._input_queue.put_nowait(None)
@@ -280,8 +290,11 @@ class RealtimeSession:
                     continue
                 if isinstance(stale, _PcmChunk):
                     self._input_queue.task_done()
-                    self._dropped_packets += 1
-                    self._dropped_samples += len(stale.samples)
+                    with self._lock:
+                        self._dropped_packets += 1
+                        self._dropped_samples += len(stale.samples)
+                elif stale is None:
+                    self._input_queue.task_done()
 
     def _clear_input_unlocked(self) -> None:
         while True:

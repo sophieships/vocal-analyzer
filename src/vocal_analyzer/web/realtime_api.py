@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, cast
@@ -34,6 +34,7 @@ from vocal_analyzer.web.realtime_sessions import (
 
 realtime_router = APIRouter()
 realtime_session_manager = RealtimeSessionManager()
+logger = logging.getLogger(__name__)
 
 REALTIME_WS_PATH: Final[str] = "/realtime/ws"
 CODE_REALTIME_PROTOCOL = "realtime_protocol_error"
@@ -50,6 +51,7 @@ class _RealtimeConnection:
     session: RealtimeSession
     recorder: PcmRecorder
     settings: AnalysisSettings
+    final_audio_submitted: bool = False
 
 
 @realtime_router.websocket(REALTIME_WS_PATH)
@@ -93,7 +95,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     return
                 try:
                     frame = message.get("bytes") or b""
-                    connection.recorder.append_float32_pcm(frame)
+                    await asyncio.to_thread(connection.recorder.append_float32_pcm, frame)
                     connection.session.enqueue_pcm(frame)
                 except (
                     RealtimeSessionClosedError,
@@ -112,12 +114,9 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     finally:
         sender_stop.set()
         if connection is not None:
-            connection.session.close(discard=True)
-            connection.recorder.discard()
+            await _close_connection(connection, discard=True)
         if sender_task is not None:
-            sender_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await sender_task
+            await _finish_sender_task(sender_task, cancel=True)
 
 
 async def _handle_text_message(
@@ -214,12 +213,9 @@ async def _handle_text_message(
     if message_type == "discard":
         sender_stop.set()
         if connection is not None:
-            connection.session.close(discard=True)
-            connection.recorder.discard()
+            await _close_connection(connection, discard=True)
         if sender_task is not None:
-            sender_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await sender_task
+            await _finish_sender_task(sender_task, cancel=True)
         await websocket.send_json({"type": "discarded"})
         await websocket.close(code=1000)
         return True, connection
@@ -227,19 +223,17 @@ async def _handle_text_message(
     sender_stop.set()
     job_id = None
     if connection is not None:
-        connection.session.close(discard=False)
+        await asyncio.to_thread(connection.session.close, discard=False)
     if sender_task is not None:
-        with contextlib.suppress(asyncio.TimeoutError):
-            await asyncio.wait_for(sender_task, timeout=2.0)
+        await _finish_sender_task(sender_task, timeout_s=2.0)
     if connection is not None:
         try:
-            wav_path = connection.recorder.finalize_wav()
-            job_id = submit_analysis_job_from_audio(
-                wav_path,
-                filename=_FINAL_FILENAME,
-                settings=connection.settings,
-                move_audio=True,
+            job_id = await asyncio.to_thread(
+                _finalize_and_submit,
+                connection.recorder,
+                connection.settings,
             )
+            connection.final_audio_submitted = True
         except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
             await _send_error_and_close(
                 websocket,
@@ -329,6 +323,47 @@ def _copy_if_present(
 ) -> None:
     if source_key in source:
         destination[destination_key] = source[source_key]
+
+
+def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> str:
+    wav_path = recorder.finalize_wav()
+    return submit_analysis_job_from_audio(
+        wav_path,
+        filename=_FINAL_FILENAME,
+        settings=settings,
+        move_audio=True,
+    )
+
+
+async def _close_connection(
+    connection: _RealtimeConnection,
+    *,
+    discard: bool,
+) -> None:
+    await asyncio.to_thread(connection.session.close, discard=discard)
+    if discard and not connection.final_audio_submitted:
+        await asyncio.to_thread(connection.recorder.discard)
+
+
+async def _finish_sender_task(
+    sender_task: asyncio.Task[None],
+    *,
+    cancel: bool = False,
+    timeout_s: float | None = None,
+) -> None:
+    if cancel:
+        sender_task.cancel()
+    try:
+        if timeout_s is None:
+            await sender_task
+        else:
+            await asyncio.wait_for(sender_task, timeout=timeout_s)
+    except asyncio.CancelledError:
+        return
+    except TimeoutError:
+        logger.warning("Timed out waiting for realtime sender task to finish.")
+    except Exception:
+        logger.exception("Realtime sender task failed during cleanup.")
 
 
 async def _send_session_packets(

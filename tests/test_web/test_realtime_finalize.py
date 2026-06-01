@@ -11,8 +11,14 @@ from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api
+from vocal_analyzer.web import api, realtime_api
 from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
+
+
+class _FailingAnalyzer:
+    def accept_samples(self, *_args, **_kwargs):
+        raise RuntimeError("analyzer exploded")
 
 
 def _receive_until(websocket, message_type: str) -> dict:
@@ -113,3 +119,88 @@ def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) 
 
     assert message["error"]["code"] == "realtime_audio_invalid"
     assert "too short" in message["error"]["message"]
+
+
+def test_realtime_websocket_reports_active_session_limit(monkeypatch) -> None:
+    manager = RealtimeSessionManager(max_active_sessions=1)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as first,
+    ):
+        first.send_json({"type": "start", "config": config.to_dict()})
+        assert first.receive_json()["type"] == "started"
+
+        with client.websocket_connect("/api/v1/realtime/ws") as second:
+            second.send_json({"type": "start", "config": config.to_dict()})
+            message = second.receive_json()
+
+        assert message["type"] == "error"
+        assert message["error"]["code"] == "realtime_session_limit"
+        first.send_json({"type": "discard"})
+        assert _receive_until(first, "discarded")["type"] == "discarded"
+
+
+def test_realtime_websocket_reports_duration_limit(monkeypatch) -> None:
+    def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
+        return RealtimeSession(config, max_duration_s=0.05, **kwargs)
+
+    manager = RealtimeSessionManager(session_factory=factory)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.1)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        message = websocket.receive_json()
+
+    assert message["type"] == "error"
+    assert message["error"]["code"] == "realtime_audio_invalid"
+    assert "duration exceeded" in message["error"]["message"]
+
+
+def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
+    def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
+        return RealtimeSession(
+            config,
+            analyzer_factory=lambda _config: _FailingAnalyzer(),
+            **kwargs,
+        )
+
+    manager = RealtimeSessionManager(session_factory=factory)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.04)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        message = _receive_until(websocket, "error")
+
+    assert message["error"]["code"] == "realtime_audio_invalid"
+    assert "analyzer exploded" in message["error"]["message"]
