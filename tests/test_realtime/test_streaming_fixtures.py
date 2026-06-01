@@ -7,6 +7,7 @@ from tests.helpers.streaming_audio import (
     alternating_voiced_unvoiced,
     awkward_chunks,
     chunk_20ms,
+    chunk_samples,
     clipped_sine,
     deterministic_noise,
     fricative_like_noise,
@@ -83,6 +84,16 @@ def test_vowel_like_fixture_rejects_non_positive_f0(f0_hz: float) -> None:
         vowel_like_harmonic(f0_hz=f0_hz)
 
 
+def test_vowel_like_fixture_rejects_f0_at_or_above_nyquist() -> None:
+    with pytest.raises(ValueError, match="f0_hz"):
+        vowel_like_harmonic(f0_hz=8_000.0, sample_rate_hz=16_000)
+
+
+def test_vowel_like_fixture_rejects_empty_formants() -> None:
+    with pytest.raises(ValueError, match="formants_hz"):
+        vowel_like_harmonic(formants_hz=())
+
+
 def test_fricative_fixture_emphasizes_high_band() -> None:
     fixture = fricative_like_noise(sample_rate_hz=16_000, duration_s=0.3)
     spectrum = np.square(np.abs(np.fft.rfft(fixture.samples)))
@@ -115,6 +126,14 @@ def test_awkward_chunks_split_non_20ms_boundaries() -> None:
     assert len({len(chunk) for chunk in chunks[:4]}) > 1
     assert not all(len(chunk) == 320 for chunk in chunks)
     np.testing.assert_array_equal(np.concatenate(chunks), fixture.samples)
+
+
+def test_chunk_samples_rejects_empty_and_non_positive_patterns() -> None:
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.06)
+    with pytest.raises(ValueError, match="chunk_sizes"):
+        chunk_samples(fixture.samples, ())
+    with pytest.raises(ValueError, match="chunk sizes"):
+        chunk_samples(fixture.samples, (320, 0))
 
 
 def test_timestamped_chunks_are_monotonic() -> None:

@@ -100,6 +100,8 @@ def vowel_like_harmonic(
     sample_count = round(sample_rate_hz * duration_s)
     t = np.arange(sample_count, dtype=np.float64) / sample_rate_hz
     nyquist = sample_rate_hz / 2.0
+    if f0_hz >= nyquist:
+        raise ValueError("f0_hz must be below Nyquist")
     samples = np.zeros(sample_count, dtype=np.float64)
     harmonic = 1
     while harmonic * f0_hz < nyquist:

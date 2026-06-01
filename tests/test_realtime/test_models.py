@@ -151,6 +151,15 @@ def test_config_rejects_impossible_values(kwargs: dict, message: str) -> None:
         RealtimeConfig(**kwargs)
 
 
+@pytest.mark.parametrize("enabled_metrics", [None, 42, "levels", (1,)])
+def test_config_from_dict_rejects_non_array_enabled_metrics(enabled_metrics) -> None:
+    data = RealtimeConfig().to_dict()
+    data["enabled_metrics"] = enabled_metrics
+
+    with pytest.raises(ValueError, match="enabled_metrics"):
+        RealtimeConfig.from_dict(data)
+
+
 def test_config_rejects_packet_schema_version() -> None:
     with pytest.raises(ValueError, match="schema_version"):
         RealtimeConfig(schema_version=REALTIME_PACKET_SCHEMA)
@@ -378,6 +387,25 @@ def test_packet_from_dict_rejects_non_mapping_nested_payloads(key: str) -> None:
 @pytest.mark.parametrize(
     ("loader", "data"),
     [
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict()),
+        (RealtimeRollingMetrics.from_dict, _make_packet().rolling.to_dict()),
+        (RealtimeSibilantEstimate.from_dict, _make_packet().sibilants.to_dict()),
+        (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict()),
+        (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict()),
+        (RealtimeStatus.from_dict, _make_packet().status.to_dict()),
+    ],
+)
+@pytest.mark.parametrize("reasons", [None, 42, "live_preview", (1,)])
+def test_from_dict_rejects_non_array_reasons(loader, data: dict, reasons) -> None:
+    data["reasons"] = reasons
+
+    with pytest.raises(ValueError, match="reasons"):
+        loader(data)
+
+
+@pytest.mark.parametrize(
+    ("loader", "data"),
+    [
         (RealtimeConfig.from_dict, RealtimeConfig().to_dict()),
         (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict()),
         (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict()),
@@ -433,6 +461,15 @@ def test_optional_metric_validation_names_the_field() -> None:
         )
     with pytest.raises(ValueError, match="f1_median_hz"):
         RealtimeResonanceEstimate(confidence="low", f1_median_hz=float("inf"))
+    with pytest.raises(ValueError, match="f1_median_hz"):
+        RealtimeResonanceEstimate.from_dict({
+            "confidence": "low",
+            "reasons": [],
+            "f1_median_hz": "not-a-number",
+            "f2_median_hz": None,
+            "f3_median_hz": None,
+            "formant_dispersion_hz": None,
+        })
 
 
 @pytest.mark.parametrize(
@@ -590,6 +627,16 @@ def test_summary_rejects_packet_schema_version() -> None:
             duration_s=1.0,
             sample_rate_hz=16_000,
             packet_count=50,
+        )
+
+
+def test_summary_rejects_non_string_finalized_job_id() -> None:
+    with pytest.raises(ValueError, match="finalized_job_id"):
+        RealtimeSessionSummary(
+            duration_s=1.0,
+            sample_rate_hz=16_000,
+            packet_count=50,
+            finalized_job_id=123,  # type: ignore[arg-type]
         )
 
 

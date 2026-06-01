@@ -67,12 +67,23 @@ VALID_REALTIME_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
     "quality",
     "resonance",
 )
+_DEFAULT_ENABLED_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
+    "levels",
+    "pitch",
+    "rolling_pitch",
+    "sibilants",
+    "quality",
+)
 
 
-def _validate_finite(name: str, value: float) -> float:
-    if not isfinite(value):
+def _validate_finite(name: str, value: Any) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be numeric") from exc
+    if not isfinite(numeric):
         raise ValueError(f"{name} must be finite")
-    return float(value)
+    return 0.0 if numeric == 0 else numeric
 
 
 def _validate_non_negative(name: str, value: float) -> float:
@@ -106,6 +117,8 @@ def _validate_confidence(value: str) -> RealtimeConfidenceLabel:
 
 
 def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
+    if isinstance(reasons, str | bytes):
+        raise ValueError("reasons must be an array of reason codes")
     coerced: list[RealtimeReasonCode] = []
     for reason in reasons:
         if reason not in REALTIME_REASON_CODES:
@@ -114,6 +127,22 @@ def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
                 + ", ".join(repr(code) for code in REALTIME_REASON_CODES)
             )
         coerced.append(reason)
+    return tuple(coerced)
+
+
+def _coerce_enabled_metrics(metrics: Iterable[str]) -> tuple[RealtimeMetricName, ...]:
+    if isinstance(metrics, str | bytes):
+        raise ValueError("enabled_metrics must be an array of metric names")
+    coerced: list[RealtimeMetricName] = []
+    for metric in metrics:
+        if not isinstance(metric, str):
+            raise ValueError("enabled_metrics must contain strings")
+        if metric not in VALID_REALTIME_METRICS:
+            raise ValueError(
+                "enabled_metrics contains unsupported metrics: "
+                + ", ".join(repr(name) for name in VALID_REALTIME_METRICS)
+            )
+        coerced.append(metric)
     return tuple(coerced)
 
 
@@ -168,33 +197,48 @@ def _optional_mapping(
     return value
 
 
+def _optional_string_sequence(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+    default: tuple[str, ...],
+) -> tuple[str, ...]:
+    if key not in data:
+        return default
+    value = data[key]
+    if value is None or isinstance(value, str | bytes) or not isinstance(value, Iterable):
+        raise ValueError(f"{dto_name} field {key!r} must be an array")
+    items = tuple(value)
+    if not all(isinstance(item, str) for item in items):
+        raise ValueError(f"{dto_name} field {key!r} must contain strings")
+    return items
+
+
 def _optional_float(name: str, value: Any) -> float | None:
     if value is None:
         return None
-    return _validate_finite(name, float(value))
+    return _validate_finite(name, value)
 
 
 def _optional_non_negative(name: str, value: Any) -> float | None:
     if value is None:
         return None
-    return _validate_non_negative(name, float(value))
+    return _validate_non_negative(name, value)
 
 
 @dataclass(frozen=True)
 class RealtimeConfig:
-    """Client-selected realtime analysis settings."""
+    """Client-selected realtime analysis settings.
+
+    ``enabled_metrics=()`` is valid for transport/recorder-only tests that
+    should accept PCM without running preview metric modules.
+    """
 
     sample_rate_hz: int = 16_000
     channel_count: int = 1
     pitch_floor_hz: float = 75.0
     pitch_ceiling_hz: float = 600.0
-    enabled_metrics: tuple[RealtimeMetricName, ...] = (
-        "levels",
-        "pitch",
-        "rolling_pitch",
-        "sibilants",
-        "quality",
-    )
+    enabled_metrics: tuple[RealtimeMetricName, ...] = _DEFAULT_ENABLED_METRICS
     rolling_window_s: float = 2.0
     packet_duration_s: float = 0.020
     schema_version: str = REALTIME_CONFIG_SCHEMA
@@ -210,19 +254,10 @@ class RealtimeConfig:
         ceiling = _validate_positive("pitch_ceiling_hz", self.pitch_ceiling_hz)
         if floor >= ceiling:
             raise ValueError("pitch_floor_hz must be lower than pitch_ceiling_hz")
-        if self.enabled_metrics:
-            invalid = [
-                metric for metric in self.enabled_metrics
-                if metric not in VALID_REALTIME_METRICS
-            ]
-            if invalid:
-                raise ValueError(
-                    "enabled_metrics contains unsupported metrics: "
-                    + ", ".join(sorted(invalid))
-                )
+        enabled_metrics = _coerce_enabled_metrics(self.enabled_metrics)
         object.__setattr__(self, "pitch_floor_hz", floor)
         object.__setattr__(self, "pitch_ceiling_hz", ceiling)
-        object.__setattr__(self, "enabled_metrics", tuple(self.enabled_metrics))
+        object.__setattr__(self, "enabled_metrics", enabled_metrics)
         object.__setattr__(
             self,
             "rolling_window_s",
@@ -271,10 +306,12 @@ class RealtimeConfig:
             channel_count=int(data.get("channel_count", 1)),
             pitch_floor_hz=float(data.get("pitch_floor_hz", 75.0)),
             pitch_ceiling_hz=float(data.get("pitch_ceiling_hz", 600.0)),
-            enabled_metrics=tuple(
-                data.get(
+            enabled_metrics=_coerce_enabled_metrics(
+                _optional_string_sequence(
+                    "RealtimeConfig",
+                    data,
                     "enabled_metrics",
-                    ("levels", "pitch", "rolling_pitch", "sibilants", "quality"),
+                    _DEFAULT_ENABLED_METRICS,
                 )
             ),
             rolling_window_s=float(data.get("rolling_window_s", 2.0)),
@@ -433,7 +470,9 @@ class RealtimeFrameMetrics:
             duration_s=float(data["duration_s"]),
             voiced=bool(data["voiced"]),
             confidence=_validate_confidence(str(data["confidence"])),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence("RealtimeFrameMetrics", data, "reasons", ())
+            ),
             f0_hz=_optional_non_negative("f0_hz", data.get("f0_hz")),
             rms_dbfs=_optional_float("rms_dbfs", data.get("rms_dbfs")),
             peak_dbfs=_optional_float("peak_dbfs", data.get("peak_dbfs")),
@@ -536,7 +575,9 @@ class RealtimeRollingMetrics:
         return cls(
             window_duration_s=float(data["window_duration_s"]),
             confidence=_validate_confidence(str(data["confidence"])),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence("RealtimeRollingMetrics", data, "reasons", ())
+            ),
             median_f0_hz=data.get("median_f0_hz"),
             p5_f0_hz=data.get("p5_f0_hz"),
             p25_f0_hz=data.get("p25_f0_hz"),
@@ -608,7 +649,14 @@ class RealtimeSibilantEstimate:
         _require_wire_key("RealtimeSibilantEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(str(data["confidence"])),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence(
+                    "RealtimeSibilantEstimate",
+                    data,
+                    "reasons",
+                    (),
+                )
+            ),
             center_of_gravity_hz=data.get("center_of_gravity_hz"),
             spread_hz=data.get("spread_hz"),
             skewness=data.get("skewness"),
@@ -676,7 +724,9 @@ class RealtimeQualityEstimate:
         _require_wire_key("RealtimeQualityEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(str(data["confidence"])),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence("RealtimeQualityEstimate", data, "reasons", ())
+            ),
             periodicity=data.get("periodicity"),
             brightness=data.get("brightness"),
             spectral_slope_db_per_octave=data.get("spectral_slope_db_per_octave"),
@@ -736,7 +786,14 @@ class RealtimeResonanceEstimate:
         _require_wire_key("RealtimeResonanceEstimate", data, "confidence")
         return cls(
             confidence=_validate_confidence(str(data["confidence"])),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence(
+                    "RealtimeResonanceEstimate",
+                    data,
+                    "reasons",
+                    (),
+                )
+            ),
             f1_median_hz=data.get("f1_median_hz"),
             f2_median_hz=data.get("f2_median_hz"),
             f3_median_hz=data.get("f3_median_hz"),
@@ -795,7 +852,9 @@ class RealtimeStatus:
             queue_depth=int(data.get("queue_depth", 0)),
             dropped_packets=int(data.get("dropped_packets", 0)),
             dropped_samples=int(data.get("dropped_samples", 0)),
-            reasons=tuple(data.get("reasons", ())),
+            reasons=_coerce_reasons(
+                _optional_string_sequence("RealtimeStatus", data, "reasons", ())
+            ),
         )
 
 
@@ -925,6 +984,8 @@ class RealtimeSessionSummary:
         for name in ("packet_count", "dropped_packets", "dropped_samples", "clipped_frame_count"):
             if getattr(self, name) < 0:
                 raise ValueError(f"{name} must be non-negative")
+        if self.finalized_job_id is not None and not isinstance(self.finalized_job_id, str):
+            raise ValueError("finalized_job_id must be a string or None")
 
     def to_dict(self) -> dict[str, Any]:
         return {
