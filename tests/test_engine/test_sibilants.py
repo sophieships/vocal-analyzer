@@ -13,9 +13,14 @@ from vocal_analyzer.engine.sibilants import (
     _form_sibilant_segments,
     _is_sibilant_word,
     _spectral_center_of_gravity,
+    aggregate_sibilant_segments,
+    build_sibilant_frame_view,
+    decide_sibilant_candidate_frame,
+    detect_sibilant_candidate_frames,
     extract_sibilant_moments,
     extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
+    form_sibilant_segments,
 )
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -67,6 +72,37 @@ def test_detect_candidate_frames_finds_high_frequency_frication() -> None:
     assert all(frame.center_of_gravity_hz > 5_000.0 for frame in frames)
     assert all(frame.high_band_ratio > 0.5 for frame in frames)
     assert all(frame.zero_crossing_rate > 3_000.0 for frame in frames)
+
+
+def test_promoted_sibilant_helpers_match_batch_energy_result() -> None:
+    sound = _sound(_tone(6_500.0))
+    voiced_info = _voiced_info()
+
+    frames = detect_sibilant_candidate_frames(sound, voiced_info)
+    segments = form_sibilant_segments(frames)
+    helper_result = aggregate_sibilant_segments(segments, method="energy")
+
+    assert frames == _detect_candidate_frames(sound, voiced_info)
+    assert segments == _form_sibilant_segments(frames)
+    assert helper_result == extract_sibilant_moments(sound, voiced_info)
+
+
+def test_promoted_frame_view_and_decision_match_detector_frame() -> None:
+    sample_rate_hz = 44_100
+    frame = _tone(6_500.0, duration_s=0.025, sample_rate=sample_rate_hz)
+
+    view = build_sibilant_frame_view(frame, sample_rate_hz, start_time_s=0.0)
+    assert view is not None
+    candidate = decide_sibilant_candidate_frame(
+        view,
+        peak_high_power=view.high_power,
+        voiced_times=np.array([]),
+    )
+
+    assert candidate is not None
+    assert candidate.start_time == 0.0
+    assert candidate.end_time == pytest.approx(len(frame) / sample_rate_hz)
+    assert candidate.center_of_gravity_hz > 5_000.0
 
 
 def test_detect_candidate_frames_rejects_silence() -> None:
