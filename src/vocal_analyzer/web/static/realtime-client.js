@@ -52,6 +52,7 @@
     let stopRequested = false;
     let controlTimer = null;
     let lifecycleToken = 0;
+    let pendingStartReject = null;
 
     function emit(name, payload) {
       if (typeof callbacks[name] === 'function') callbacks[name](payload);
@@ -67,6 +68,7 @@
     function armControlTimeout(timeoutMs, onTimeout) {
       clearControlTimer();
       controlTimer = window.setTimeout(() => {
+        controlTimer = null;
         onTimeout();
       }, timeoutMs);
     }
@@ -74,6 +76,11 @@
     function cleanup() {
       lifecycleToken += 1;
       clearControlTimer();
+      if (pendingStartReject) {
+        const rejectStart = pendingStartReject;
+        pendingStartReject = null;
+        rejectStart(new Error('Realtime capture was cancelled.'));
+      }
       if (workletNode) {
         workletNode.port.onmessage = null;
         workletNode.disconnect();
@@ -92,7 +99,8 @@
         stream = null;
       }
       if (audioContext) {
-        audioContext.close();
+        const closePromise = audioContext.close();
+        if (closePromise && closePromise.catch) closePromise.catch(() => {});
         audioContext = null;
       }
       if (socket) {
@@ -139,8 +147,10 @@
         function rejectStart(error) {
           if (settled) return;
           settled = true;
+          if (pendingStartReject === rejectStart) pendingStartReject = null;
           reject(error);
         }
+        pendingStartReject = rejectStart;
         ws.onopen = () => {
           try {
             ws.send(JSON.stringify({ type: 'start', config: startConfig }));
@@ -154,7 +164,14 @@
           try {
             message = JSON.parse(event.data);
           } catch (_err) {
-            emit('onError', 'Realtime server sent an invalid message.');
+            const error = new Error('Realtime server sent an invalid message.');
+            if (!settled) {
+              rejectStart(error);
+              cleanup();
+            } else {
+              cleanup();
+              emit('onError', error.message);
+            }
             return;
           }
           if (message.type === 'packet') {
@@ -162,6 +179,7 @@
           } else if (message.type === 'started') {
             if (!settled) {
               settled = true;
+              if (pendingStartReject === rejectStart) pendingStartReject = null;
               resolve(ws);
             }
           } else if (message.type === 'stopped') {
@@ -173,8 +191,14 @@
             emit('onDiscarded');
           } else if (message.type === 'error') {
             const error = message.error || {};
+            const messageText = error.message || error.error || 'Realtime session failed.';
+            if (!settled) {
+              rejectStart(new Error(messageText));
+              cleanup();
+              return;
+            }
             cleanup();
-            emit('onError', error.message || error.error || 'Realtime session failed.');
+            emit('onError', messageText);
           }
         };
         ws.onclose = () => {
@@ -251,6 +275,7 @@
         muteNode = audioContext.createGain();
         muteNode.gain.value = 0;
         workletNode.port.onmessage = (event) => {
+          if (state !== 'running') return;
           if (!socket || socket.readyState !== WebSocket.OPEN) return;
           if (!event.data || event.data.type !== 'pcm') return;
           if (!sendPacket(event.data.buffer)) {
@@ -278,8 +303,9 @@
         return;
       }
       armControlTimeout(STOP_TIMEOUT_MS, () => {
-        cleanup();
-        emit('onError', 'Realtime stop timed out. Discard this preview and try again.');
+        if (state === 'stopping') {
+          emit('onStatus', 'Final analysis is still running. Keep this tab open or check History.');
+        }
       });
       if (stream) stream.getTracks().forEach((track) => track.stop());
       emit('onStatus', 'Final analysis running...');

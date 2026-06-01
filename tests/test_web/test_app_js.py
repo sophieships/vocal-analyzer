@@ -132,7 +132,7 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "Realtime connection closed." in source
     assert "STOP_TIMEOUT_MS" in source
     assert "DISCARD_TIMEOUT_MS" in source
-    assert "Realtime stop timed out." in source
+    assert "Final analysis is still running. Keep this tab open or check History." in source
     assert "Realtime start failed before the session was ready." in source
     assert "Realtime connection was lost while streaming audio." in source
     assert "Unable to load the microphone capture worklet. Refresh and try again." in source
@@ -175,6 +175,7 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     assert "realtime-backpressure-value" in source
     assert "realtime-resonance-panel" in source
     assert "resetReadouts" in source
+    assert "sessionToken" in source
     assert "realtime-panel-warn" in source
     assert "dropping stale audio" in source
     assert "window.RealtimeDashboard" in source

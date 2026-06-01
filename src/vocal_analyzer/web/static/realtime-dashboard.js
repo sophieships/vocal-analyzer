@@ -51,6 +51,11 @@
     let client = null;
     let latestPacket = null;
     let renderPending = false;
+    let sessionToken = 0;
+
+    function isCurrent(token) {
+      return token === sessionToken;
+    }
 
     function setVisible(visible) {
       panel.classList.toggle('hidden', !visible);
@@ -157,20 +162,34 @@
       resetReadouts();
       setRunning(true);
       setStatus('Starting live preview...');
+      const token = sessionToken + 1;
+      sessionToken = token;
       client = window.RealtimeClient.create({
-        onStatus: (message) => setStatus(message),
-        onPacket: scheduleRender,
+        onStatus: (message) => {
+          if (!isCurrent(token)) return;
+          setStatus(message);
+        },
+        onPacket: (packet) => {
+          if (!isCurrent(token)) return;
+          scheduleRender(packet);
+        },
         onError: (message) => {
+          if (!isCurrent(token)) return;
+          client = null;
           setRunning(false);
           resetReadouts();
           setStatus(message, true);
         },
         onDiscarded: () => {
+          if (!isCurrent(token)) return;
+          client = null;
           setRunning(false);
           resetReadouts();
           setStatus('Live preview discarded.');
         },
         onStopped: (jobId) => {
+          if (!isCurrent(token)) return;
+          client = null;
           setRunning(false);
           resetReadouts();
           if (jobId && window.VocalAnalyzerApp && window.VocalAnalyzerApp.handleRealtimeFinalJob) {
@@ -186,6 +205,9 @@
       try {
         await client.start({ config });
       } catch (error) {
+        if (!isCurrent(token)) return;
+        if (error.message === 'Realtime capture was cancelled.') return;
+        client = null;
         setRunning(false);
         resetReadouts();
         setStatus(error.message, true);
@@ -194,12 +216,10 @@
 
     function stop() {
       if (client) client.stop();
-      setStatus('Final analysis running...');
     }
 
     function discard() {
       if (client) client.discard();
-      client = null;
       setRunning(false);
     }
 
