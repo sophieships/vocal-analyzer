@@ -113,8 +113,7 @@ existing job status and SSE routes used by regular uploads.
       "f0_hz": 180.0,
       "rms_dbfs": -18.0,
       "peak_dbfs": -10.0,
-      "clipping_fraction": 0.0,
-      "window_duration_s": 0.08
+      "clipping_fraction": 0.0
     },
     "rolling": null,
     "sibilants": null,
@@ -180,6 +179,8 @@ field. Current realtime-specific codes are:
   empty recording, or too-short recording.
 - `realtime_session_limit`: the conservative active-session limit is already in
   use.
+- `realtime_timeout`: the client exceeded the idle or absolute realtime session
+  timeout.
 - `audio_save_failed`: final WAV or durable job creation failed.
 - `validation_failed`: the `start` config or final analysis settings are
   invalid.

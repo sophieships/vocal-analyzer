@@ -10,7 +10,6 @@ from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
     REALTIME_REASON_CODES,
-    REALTIME_SUMMARY_SCHEMA,
     RealtimeConfidenceLabel,
     RealtimeConfig,
     RealtimeFrameMetrics,
@@ -21,7 +20,6 @@ from vocal_analyzer.realtime.models import (
     RealtimeReasonCode,
     RealtimeResonanceEstimate,
     RealtimeRollingMetrics,
-    RealtimeSessionSummary,
     RealtimeSibilantEstimate,
     RealtimeStatus,
 )
@@ -47,7 +45,6 @@ def _make_packet() -> RealtimePacket:
             f0_hz=180.0,
             rms_dbfs=-18.2,
             peak_dbfs=-6.4,
-            window_duration_s=0.080,
         ),
         rolling=RealtimeRollingMetrics(
             window_duration_s=2.0,
@@ -110,7 +107,6 @@ def test_config_round_trip_and_json_serializes() -> None:
 def test_schema_literals_are_stable_wire_contracts() -> None:
     assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
     assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
-    assert REALTIME_SUMMARY_SCHEMA == "realtime-summary-v1"
 
 
 def test_package_reexports_literal_aliases() -> None:
@@ -240,7 +236,6 @@ def test_sub_dto_wire_key_sets_are_stable() -> None:
         "rms_dbfs",
         "peak_dbfs",
         "clipping_fraction",
-        "window_duration_s",
     }
     assert packet.rolling is not None
     assert set(packet.rolling.to_dict()) == {
@@ -339,22 +334,6 @@ def test_packet_rejects_negative_timestamp() -> None:
         lambda: RealtimeStatus(queue_depth=True),
         lambda: RealtimeStatus(dropped_packets=True),
         lambda: RealtimeStatus(dropped_samples=True),
-        lambda: RealtimeSessionSummary(
-            duration_s=1.0,
-            sample_rate_hz=True,
-            packet_count=50,
-        ),
-        lambda: RealtimeSessionSummary(
-            duration_s=1.0,
-            sample_rate_hz=16_000,
-            packet_count=True,
-        ),
-        lambda: RealtimeSessionSummary(
-            duration_s=1.0,
-            sample_rate_hz=16_000,
-            packet_count=50,
-            discarded=0,
-        ),
     ],
 )
 def test_constructors_reject_collapsed_bool_int_fields(factory) -> None:
@@ -419,15 +398,6 @@ def test_packet_from_dict_rejects_missing_status() -> None:
         (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict(), "confidence"),
         (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict(), "confidence"),
         (RealtimePacket.from_dict, _make_packet().to_dict(), "packet_index"),
-        (
-            RealtimeSessionSummary.from_dict,
-            RealtimeSessionSummary(
-                duration_s=1.0,
-                sample_rate_hz=16_000,
-                packet_count=50,
-            ).to_dict(),
-            "packet_count",
-        ),
     ],
 )
 def test_from_dict_rejects_missing_required_wire_keys(
@@ -486,26 +456,6 @@ def test_from_dict_rejects_non_array_reasons(loader, data: dict, reasons) -> Non
         (RealtimeStatus.from_dict, _make_packet().status.to_dict(), "queue_depth", True),
         (RealtimePacket.from_dict, _make_packet().to_dict(), "packet_index", True),
         (RealtimePacket.from_dict, _make_packet().to_dict(), "timestamp_s", "0.06"),
-        (
-            RealtimeSessionSummary.from_dict,
-            RealtimeSessionSummary(
-                duration_s=1.0,
-                sample_rate_hz=16_000,
-                packet_count=50,
-            ).to_dict(),
-            "sample_rate_hz",
-            "16000",
-        ),
-        (
-            RealtimeSessionSummary.from_dict,
-            RealtimeSessionSummary(
-                duration_s=1.0,
-                sample_rate_hz=16_000,
-                packet_count=50,
-            ).to_dict(),
-            "discarded",
-            0,
-        ),
     ],
 )
 def test_from_dict_rejects_collapsed_json_types(
@@ -532,14 +482,6 @@ def test_from_dict_rejects_collapsed_json_types(
         (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict()),
         (RealtimeStatus.from_dict, _make_packet().status.to_dict()),
         (RealtimePacket.from_dict, _make_packet().to_dict()),
-        (
-            RealtimeSessionSummary.from_dict,
-            RealtimeSessionSummary(
-                duration_s=1.0,
-                sample_rate_hz=16_000,
-                packet_count=50,
-            ).to_dict(),
-        ),
     ],
 )
 def test_from_dict_rejects_unknown_wire_keys(loader, data: dict) -> None:
@@ -698,87 +640,6 @@ def test_literal_type_aliases_match_exported_constant_tuples() -> None:
         "quality",
         "resonance",
     }
-
-
-def test_session_summary_round_trip() -> None:
-    summary = RealtimeSessionSummary(
-        duration_s=2.4,
-        sample_rate_hz=16_000,
-        packet_count=120,
-        dropped_packets=2,
-        dropped_samples=640,
-        clipped_frame_count=1,
-        finalized_job_id="job-123",
-    )
-
-    data = summary.to_dict()
-    assert data["schema_version"] == REALTIME_SUMMARY_SCHEMA
-    assert json.loads(json.dumps(data)) == data
-    assert RealtimeSessionSummary.from_dict(data) == summary
-
-
-def test_summary_wire_key_set_is_stable() -> None:
-    data = RealtimeSessionSummary(
-        duration_s=1.0,
-        sample_rate_hz=16_000,
-        packet_count=50,
-    ).to_dict()
-
-    assert set(data) == {
-        "schema_version",
-        "duration_s",
-        "sample_rate_hz",
-        "packet_count",
-        "dropped_packets",
-        "dropped_samples",
-        "clipped_frame_count",
-        "finalized_job_id",
-        "discarded",
-    }
-
-
-def test_summary_rejects_packet_schema_version() -> None:
-    with pytest.raises(ValueError, match="schema_version"):
-        RealtimeSessionSummary(
-            schema_version=REALTIME_PACKET_SCHEMA,
-            duration_s=1.0,
-            sample_rate_hz=16_000,
-            packet_count=50,
-        )
-
-
-def test_summary_rejects_non_string_finalized_job_id() -> None:
-    with pytest.raises(ValueError, match="finalized_job_id"):
-        RealtimeSessionSummary(
-            duration_s=1.0,
-            sample_rate_hz=16_000,
-            packet_count=50,
-            finalized_job_id=123,  # type: ignore[arg-type]
-        )
-
-
-def test_summary_from_dict_rejects_packet_schema_version() -> None:
-    data = RealtimeSessionSummary(
-        duration_s=1.0,
-        sample_rate_hz=16_000,
-        packet_count=50,
-    ).to_dict()
-    data["schema_version"] = REALTIME_PACKET_SCHEMA
-
-    with pytest.raises(ValueError, match="schema_version"):
-        RealtimeSessionSummary.from_dict(data)
-
-
-def test_summary_from_dict_rejects_missing_schema_version() -> None:
-    data = RealtimeSessionSummary(
-        duration_s=1.0,
-        sample_rate_hz=16_000,
-        packet_count=50,
-    ).to_dict()
-    del data["schema_version"]
-
-    with pytest.raises(ValueError, match="schema_version"):
-        RealtimeSessionSummary.from_dict(data)
 
 
 def test_input_metrics_reject_invalid_probability() -> None:
