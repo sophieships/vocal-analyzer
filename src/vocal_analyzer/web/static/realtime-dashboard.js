@@ -86,6 +86,7 @@
       elements.levelValue.textContent = '-inf dBFS';
       elements.pitchValue.textContent = '-- Hz';
       elements.voicingValue.textContent = 'idle';
+      elements.voicingValue.title = '';
       elements.rollingValue.textContent = 'warming up';
       elements.rollingDetail.textContent = '2.0 s window';
       elements.backpressureValue.textContent = 'queue 0';
@@ -118,9 +119,10 @@
       elements.levelFill.style.width = level + '%';
       elements.levelValue.textContent = formatDb(frame.peak_dbfs);
       elements.pitchValue.textContent = frame.voiced ? formatHz(frame.f0_hz) : '-- Hz';
-      elements.voicingValue.textContent = frame.voiced
-        ? (frame.confidence || 'voiced')
-        : 'unvoiced';
+      elements.voicingValue.textContent = frame.voiced ? 'voiced' : 'unvoiced';
+      elements.voicingValue.title = frame.confidence
+        ? frame.confidence + ' confidence'
+        : '';
 
       if (rolling && rolling.median_f0_hz) {
         elements.rollingValue.textContent = formatHz(rolling.median_f0_hz);
@@ -132,9 +134,12 @@
       }
 
       const droppedPackets = status.dropped_packets || 0;
+      const droppedSamples = status.dropped_samples || 0;
       panel.classList.toggle(LIVE_WARN_CLASS, droppedPackets > 0);
       if (droppedPackets) {
-        elements.backpressureValue.textContent = 'dropping stale audio (' + droppedPackets + ' dropped)';
+        elements.backpressureValue.textContent = 'dropping stale audio ('
+          + droppedPackets + ' packets, '
+          + droppedSamples + ' samples dropped)';
       } else {
         elements.backpressureValue.textContent = 'queue ' + (status.queue_depth || 0);
       }
@@ -220,8 +225,13 @@
     }
 
     function discard() {
-      if (client) client.discard();
+      const currentClient = client;
+      sessionToken += 1;
+      client = null;
+      resetReadouts();
       setRunning(false);
+      setStatus('Live preview discarded.');
+      if (currentClient) currentClient.discard();
     }
 
     if (elements.liveModeBtn) {
