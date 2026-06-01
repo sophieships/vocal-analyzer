@@ -38,7 +38,9 @@ MIN_SIBILANT_COG_HZ: Final[float] = 4_500.0
 
 
 @dataclass(frozen=True)
-class _CandidateFrame:
+class SibilantCandidateFrame:
+    """One accepted high-frequency fricative candidate frame."""
+
     start_time: float
     end_time: float
     center_time: float
@@ -52,10 +54,26 @@ class _CandidateFrame:
 
 
 @dataclass(frozen=True)
-class _SibilantSegment:
+class SibilantFrameSpectralView:
+    """Reusable spectral view for one fixed-duration sibilant frame."""
+
     start_time: float
     end_time: float
-    frames: tuple[_CandidateFrame, ...]
+    center_time: float
+    freqs: np.ndarray
+    power: np.ndarray
+    high_power: float
+    total_power: float
+    zero_crossing_rate: float
+
+
+@dataclass(frozen=True)
+class SibilantSegment:
+    """Merged candidate frames that form one sibilant-like segment."""
+
+    start_time: float
+    end_time: float
+    frames: tuple[SibilantCandidateFrame, ...]
 
     @property
     def duration(self) -> float:
@@ -76,10 +94,11 @@ def _zero_crossing_rate(frame: np.ndarray, sample_rate_hz: float) -> float:
     return crossings / (len(frame) / sample_rate_hz)
 
 
-def _frame_frequency_view(
+def sibilant_frame_frequency_view(
     frame: np.ndarray,
     sample_rate_hz: float,
 ) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return finite frequency/power vectors for one frame."""
     windowed = frame * np.hamming(len(frame))
     power = np.square(np.abs(np.fft.rfft(windowed)))
     freqs = np.fft.rfftfreq(len(frame), d=1.0 / sample_rate_hz)
@@ -95,12 +114,13 @@ def _band_power(freqs: np.ndarray, power: np.ndarray, low_hz: float, high_hz: fl
     return float(np.sum(power[mask]))
 
 
-def _spectral_center_of_gravity(
+def sibilant_spectral_moments(
     freqs: np.ndarray,
     power: np.ndarray,
     low_hz: float,
     high_hz: float,
 ) -> tuple[float, float, float, float] | None:
+    """Return CoG, spread, skewness, and kurtosis for a frequency band."""
     mask = (freqs >= low_hz) & (freqs <= high_hz)
     if not np.any(mask):
         return None
@@ -124,10 +144,91 @@ def _spectral_center_of_gravity(
     return cog, spread, skewness, kurtosis
 
 
-def _detect_candidate_frames(
+def build_sibilant_frame_view(
+    frame: np.ndarray,
+    sample_rate_hz: float,
+    *,
+    start_time_s: float,
+) -> SibilantFrameSpectralView | None:
+    """Build the reusable spectral view for one candidate frame."""
+    nyquist_hz = sample_rate_hz / 2.0
+    high_band_high_hz = min(HIGH_BAND_HIGH_HZ, nyquist_hz)
+    moment_band_high_hz = min(MOMENT_BAND_HIGH_HZ, nyquist_hz)
+    if high_band_high_hz <= HIGH_BAND_LOW_HZ or moment_band_high_hz <= MOMENT_BAND_LOW_HZ:
+        return None
+
+    view = sibilant_frame_frequency_view(frame, sample_rate_hz)
+    if view is None:
+        return None
+    freqs, power = view
+    high_power = _band_power(freqs, power, HIGH_BAND_LOW_HZ, high_band_high_hz)
+    if high_power <= 0:
+        return None
+    total_power = _band_power(freqs, power, 0.0, nyquist_hz)
+    if total_power <= 0:
+        return None
+
+    duration_s = len(frame) / sample_rate_hz
+    return SibilantFrameSpectralView(
+        start_time=start_time_s,
+        end_time=start_time_s + duration_s,
+        center_time=start_time_s + (duration_s / 2.0),
+        freqs=freqs,
+        power=power,
+        high_power=high_power,
+        total_power=total_power,
+        zero_crossing_rate=_zero_crossing_rate(frame, sample_rate_hz),
+    )
+
+
+def decide_sibilant_candidate_frame(
+    view: SibilantFrameSpectralView,
+    *,
+    peak_high_power: float,
+    voiced_times: np.ndarray,
+) -> SibilantCandidateFrame | None:
+    """Apply the heuristic candidate decision to one frame spectral view."""
+    if peak_high_power <= 0:
+        return None
+    if is_near_voiced_time(view.center_time, voiced_times, tolerance_s=0.015):
+        return None
+
+    high_ratio = view.high_power / view.total_power
+    high_db_relative = 10.0 * np.log10(view.high_power / peak_high_power)
+    moments = sibilant_spectral_moments(
+        view.freqs,
+        view.power,
+        MOMENT_BAND_LOW_HZ,
+        min(MOMENT_BAND_HIGH_HZ, view.freqs[-1]),
+    )
+    if moments is None:
+        return None
+    cog, spread, skewness, kurtosis = moments
+    if high_ratio < MIN_HIGH_BAND_RATIO:
+        return None
+    if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
+        return None
+    if view.zero_crossing_rate < MIN_ZERO_CROSSING_RATE:
+        return None
+    return SibilantCandidateFrame(
+        start_time=view.start_time,
+        end_time=view.end_time,
+        center_time=view.center_time,
+        center_of_gravity_hz=cog,
+        spread_hz=spread,
+        skewness=skewness,
+        kurtosis=kurtosis,
+        high_band_ratio=high_ratio,
+        high_band_db_relative=float(high_db_relative),
+        zero_crossing_rate=view.zero_crossing_rate,
+    )
+
+
+def detect_sibilant_candidate_frames(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
-) -> list[_CandidateFrame]:
+) -> list[SibilantCandidateFrame]:
+    """Return candidate frames for the batch energy detector."""
     sample_rate_hz = float(sound.sampling_frequency)
     if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
         return []
@@ -141,84 +242,46 @@ def _detect_candidate_frames(
     if len(samples) < frame_size:
         return []
 
-    nyquist_hz = sample_rate_hz / 2.0
-    high_band_high_hz = min(HIGH_BAND_HIGH_HZ, nyquist_hz)
-    moment_band_high_hz = min(MOMENT_BAND_HIGH_HZ, nyquist_hz)
-    if high_band_high_hz <= HIGH_BAND_LOW_HZ or moment_band_high_hz <= MOMENT_BAND_LOW_HZ:
-        return []
-
-    frame_views: list[tuple[int, np.ndarray, np.ndarray, np.ndarray, float, float]] = []
-    high_band_powers: list[float] = []
+    frame_views: list[SibilantFrameSpectralView] = []
     for start in range(0, len(samples) - frame_size + 1, hop_size):
         frame = samples[start:start + frame_size]
-        view = _frame_frequency_view(frame, sample_rate_hz)
+        view = build_sibilant_frame_view(
+            frame,
+            sample_rate_hz,
+            start_time_s=start / sample_rate_hz,
+        )
         if view is None:
             continue
-        freqs, power = view
-        high_power = _band_power(freqs, power, HIGH_BAND_LOW_HZ, high_band_high_hz)
-        if high_power <= 0:
-            continue
-        total_power = _band_power(freqs, power, 0.0, nyquist_hz)
-        if total_power <= 0:
-            continue
-        frame_views.append((start, frame, freqs, power, high_power, total_power))
-        high_band_powers.append(high_power)
+        frame_views.append(view)
 
-    if not high_band_powers:
+    if not frame_views:
         return []
-    peak_high_power = max(high_band_powers)
+    peak_high_power = max(view.high_power for view in frame_views)
     if peak_high_power <= 0:
         return []
 
-    candidates: list[_CandidateFrame] = []
-    for start, frame, freqs, power, high_power, total_power in frame_views:
-        center_time = (start + frame_size / 2.0) / sample_rate_hz
-        if is_near_voiced_time(center_time, voiced_info.voiced_times, tolerance_s=0.015):
-            continue
-        high_ratio = high_power / total_power
-        high_db_relative = 10.0 * np.log10(high_power / peak_high_power)
-        zcr = _zero_crossing_rate(frame, sample_rate_hz)
-        moments = _spectral_center_of_gravity(
-            freqs,
-            power,
-            MOMENT_BAND_LOW_HZ,
-            moment_band_high_hz,
+    candidates: list[SibilantCandidateFrame] = []
+    for view in frame_views:
+        candidate = decide_sibilant_candidate_frame(
+            view,
+            peak_high_power=peak_high_power,
+            voiced_times=voiced_info.voiced_times,
         )
-        if moments is None:
-            continue
-        cog, spread, skewness, kurtosis = moments
-        if high_ratio < MIN_HIGH_BAND_RATIO:
-            continue
-        if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
-            continue
-        if zcr < MIN_ZERO_CROSSING_RATE:
-            continue
-        candidates.append(
-            _CandidateFrame(
-                start_time=start / sample_rate_hz,
-                end_time=(start + frame_size) / sample_rate_hz,
-                center_time=center_time,
-                center_of_gravity_hz=cog,
-                spread_hz=spread,
-                skewness=skewness,
-                kurtosis=kurtosis,
-                high_band_ratio=high_ratio,
-                high_band_db_relative=float(high_db_relative),
-                zero_crossing_rate=zcr,
-            )
-        )
+        if candidate is not None:
+            candidates.append(candidate)
 
     return candidates
 
 
-def _merge_candidate_frames(
-    frames: list[_CandidateFrame],
-) -> list[tuple[_CandidateFrame, ...]]:
+def merge_sibilant_candidate_frames(
+    frames: list[SibilantCandidateFrame],
+) -> list[tuple[SibilantCandidateFrame, ...]]:
+    """Merge candidate frames across small gaps."""
     if not frames:
         return []
 
     ordered = sorted(frames, key=lambda frame: frame.start_time)
-    groups: list[list[_CandidateFrame]] = [[ordered[0]]]
+    groups: list[list[SibilantCandidateFrame]] = [[ordered[0]]]
     for frame in ordered[1:]:
         previous = groups[-1][-1]
         if frame.start_time - previous.end_time <= MAX_SEGMENT_GAP_S + 1e-9:
@@ -228,11 +291,12 @@ def _merge_candidate_frames(
     return [tuple(group) for group in groups]
 
 
-def _form_sibilant_segments(
-    frames: list[_CandidateFrame],
-) -> list[_SibilantSegment]:
-    segments: list[_SibilantSegment] = []
-    for group in _merge_candidate_frames(frames):
+def form_sibilant_segments(
+    frames: list[SibilantCandidateFrame],
+) -> list[SibilantSegment]:
+    """Form accepted sibilant segments from candidate frames."""
+    segments: list[SibilantSegment] = []
+    for group in merge_sibilant_candidate_frames(frames):
         start_time = group[0].start_time
         end_time = group[-1].end_time
         duration = end_time - start_time
@@ -244,7 +308,7 @@ def _form_sibilant_segments(
             continue
 
         segments.append(
-            _SibilantSegment(
+            SibilantSegment(
                 start_time=start_time,
                 end_time=end_time,
                 frames=group,
@@ -253,12 +317,12 @@ def _form_sibilant_segments(
     return segments
 
 
-def _segment_median(segment: _SibilantSegment, attr: str) -> float:
+def _segment_median(segment: SibilantSegment, attr: str) -> float:
     return float(np.median([getattr(frame, attr) for frame in segment.frames]))
 
 
-def _aggregate_sibilant_segments(
-    segments: list[_SibilantSegment],
+def aggregate_sibilant_segments(
+    segments: list[SibilantSegment],
     *,
     method: SibilantMethodName,
 ) -> SibilantResult | None:
@@ -310,8 +374,8 @@ def extract_sibilant_moments(
     voiced_info: VoicedFrameInfo,
 ) -> SibilantResult | None:
     """Return aggregate heuristic sibilant-like fricative moments."""
-    segments = _form_sibilant_segments(_detect_candidate_frames(sound, voiced_info))
-    return _aggregate_sibilant_segments(segments, method="energy")
+    segments = form_sibilant_segments(detect_sibilant_candidate_frames(sound, voiced_info))
+    return aggregate_sibilant_segments(segments, method="energy")
 
 
 # When a transcript is available, we raise confidence above the
@@ -370,13 +434,13 @@ def extract_sibilant_moments_word_gated(
     if not windows:
         return WordGatedSibilantOutcome(None, "no_sibilant_words")
 
-    candidates = _detect_candidate_frames(sound, voiced_info)
+    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
         frame for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
-    segments = _form_sibilant_segments(in_window)
-    result = _aggregate_sibilant_segments(segments, method="word_gated")
+    segments = form_sibilant_segments(in_window)
+    result = aggregate_sibilant_segments(segments, method="word_gated")
     if result is None:
         return WordGatedSibilantOutcome(None, "no_frames_detected")
     return WordGatedSibilantOutcome(result, "ok")
@@ -404,13 +468,13 @@ def extract_sibilant_moments_phone_gated(
     if not windows:
         return WordGatedSibilantOutcome(None, "no_sibilant_phones")
 
-    candidates = _detect_candidate_frames(sound, voiced_info)
+    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
         frame for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
-    segments = _form_sibilant_segments(in_window)
-    result = _aggregate_sibilant_segments(segments, method="phone_gated")
+    segments = form_sibilant_segments(in_window)
+    result = aggregate_sibilant_segments(segments, method="phone_gated")
     if result is None:
         return WordGatedSibilantOutcome(None, "no_sibilant_frames_in_phones")
     return WordGatedSibilantOutcome(result, "ok")
