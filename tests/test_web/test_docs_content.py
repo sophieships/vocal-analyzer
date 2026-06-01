@@ -11,6 +11,13 @@ from pathlib import Path
 
 import pytest
 
+# build_docs raises SystemExit at import time when its optional rendering deps
+# are missing (the docs dependency group: `uv sync --group docs`). Skip this
+# module cleanly in that case instead of aborting the whole pytest session with
+# a collection-time INTERNALERROR.
+pytest.importorskip("mistune")
+pytest.importorskip("yaml")
+
 from scripts import build_docs
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
