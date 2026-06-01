@@ -29,6 +29,26 @@ def test_ring_buffer_keeps_tail_when_single_append_overflows() -> None:
     assert buffer.total_samples_written == 12
 
 
+def test_ring_buffer_returns_window_ending_at_absolute_sample() -> None:
+    buffer = MonoRingBuffer(sample_rate_hz=10, max_duration_s=1.0)
+
+    buffer.append(np.arange(6, dtype=np.float32), timestamp_s=0.0)
+    buffer.append(np.arange(6, 12, dtype=np.float32), timestamp_s=0.6)
+
+    np.testing.assert_array_equal(
+        buffer.window_ending_at(7, 0.3),
+        np.array([4, 5, 6], dtype=np.float32),
+    )
+    np.testing.assert_array_equal(
+        buffer.window_ending_at(12, 0.5),
+        np.array([7, 8, 9, 10, 11], dtype=np.float32),
+    )
+    np.testing.assert_array_equal(
+        buffer.window_ending_at(2, 0.5),
+        np.array([], dtype=np.float32),
+    )
+
+
 def test_ring_buffer_rejects_bad_input() -> None:
     buffer = MonoRingBuffer(sample_rate_hz=16_000, max_duration_s=1.0)
 
@@ -39,6 +59,8 @@ def test_ring_buffer_rejects_bad_input() -> None:
     buffer.append(np.zeros(10, dtype=np.float32), timestamp_s=0.1)
     with pytest.raises(ValueError, match="monotonic"):
         buffer.append(np.zeros(10, dtype=np.float32), timestamp_s=0.05)
+    with pytest.raises(ValueError, match="sample_index"):
+        buffer.window_ending_at(True, 0.1)
 
 
 def test_frame_scheduler_emits_exact_20ms_positions() -> None:

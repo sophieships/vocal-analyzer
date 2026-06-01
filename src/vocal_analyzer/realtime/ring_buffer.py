@@ -84,6 +84,31 @@ class MonoRingBuffer:
         sample_count = min(round(duration_s * self.sample_rate_hz), self._size)
         return self.latest_samples(sample_count)
 
+    def window_ending_at(self, sample_index: int, duration_s: float) -> np.ndarray:
+        """Return up to ``duration_s`` samples ending before an absolute sample index."""
+        if isinstance(sample_index, bool) or not isinstance(sample_index, int):
+            raise ValueError("sample_index must be an integer")
+        if sample_index < 0:
+            raise ValueError("sample_index must be non-negative")
+        if duration_s <= 0:
+            raise ValueError("duration_s must be positive")
+        sample_count = round(duration_s * self.sample_rate_hz)
+        if sample_count <= 0 or self._size == 0:
+            return np.array([], dtype=np.float32)
+
+        earliest_index = self._total_samples_written - self._size
+        end_index = min(sample_index, self._total_samples_written)
+        available = end_index - earliest_index
+        if available <= 0:
+            return np.array([], dtype=np.float32)
+        count = min(sample_count, available)
+        start_index = end_index - count
+        return self._absolute_slice(
+            start_index,
+            count,
+            earliest_index=earliest_index,
+        )
+
     def latest_samples(self, sample_count: int) -> np.ndarray:
         if sample_count < 0:
             raise ValueError("sample_count must be non-negative")
@@ -95,6 +120,23 @@ class MonoRingBuffer:
             return self._buffer[start:start + sample_count].copy()
         first = self.capacity_samples - start
         return np.concatenate((self._buffer[start:], self._buffer[:sample_count - first])).copy()
+
+    def _absolute_slice(
+        self,
+        start_index: int,
+        sample_count: int,
+        *,
+        earliest_index: int,
+    ) -> np.ndarray:
+        earliest_pos = (self._write_pos - self._size) % self.capacity_samples
+        offset = start_index - earliest_index
+        start = (earliest_pos + offset) % self.capacity_samples
+        if start + sample_count <= self.capacity_samples:
+            return self._buffer[start:start + sample_count].copy()
+        first = self.capacity_samples - start
+        return np.concatenate(
+            (self._buffer[start:], self._buffer[:sample_count - first])
+        ).copy()
 
 
 class FrameScheduler:
