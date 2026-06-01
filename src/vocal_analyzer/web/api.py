@@ -578,6 +578,58 @@ async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
     return upload_too_large
 
 
+def submit_analysis_job_from_audio(
+    audio_path: Path,
+    *,
+    filename: str,
+    settings: AnalysisSettings | None = None,
+    move_audio: bool = False,
+) -> str:
+    """Create a durable analysis job from an existing local audio artifact."""
+    settings = AnalysisSettings() if settings is None else settings
+    user_config = load_config()
+    config = settings.to_analysis_config(
+        default_goal_profile=user_config.goal_profile,
+    )
+    whisper_model = settings.resolved_whisper_model(
+        default=user_config.whisper_model,
+    )
+
+    job_id = str(uuid.uuid4())[:8]
+    safe_filename = Path(filename).name or "realtime-session.wav"
+    store = _get_job_store()
+    durable_audio = store.artifact_path(job_id, safe_filename)
+    durable_audio.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if move_audio:
+            shutil.move(str(audio_path), durable_audio)
+        else:
+            shutil.copy2(audio_path, durable_audio)
+        store.create(
+            Job.new(
+                id=job_id,
+                input=settings.model_dump(mode="json", exclude_none=True),
+                audio_path=str(durable_audio),
+                filename=safe_filename,
+            )
+        )
+    except Exception:
+        _safe_unlink(durable_audio)
+        logger.exception("Failed to create analysis job from %s.", audio_path)
+        raise
+
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        durable_audio,
+        config,
+        whisper_model,
+        settings.resolved_alignment_backend(),
+        settings.resolved_alignment_language(),
+    )
+    return job_id
+
+
 atexit.register(shutdown_resources)
 
 

@@ -1,0 +1,115 @@
+"""Tests for realtime WebSocket finalization into normal analysis jobs."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+
+from tests.helpers.streaming_audio import sine_wave
+from vocal_analyzer.engine.audio import load_audio, validate_audio
+from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.web import api
+from vocal_analyzer.web.app import create_app
+
+
+def _receive_until(websocket, message_type: str) -> dict:
+    while True:
+        message = websocket.receive_json()
+        if message["type"] == message_type:
+            return message
+        assert message["type"] == "packet"
+
+
+def test_realtime_stop_finalizes_wav_and_submits_existing_job(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    store = JobStore(tmp_path / "jobs")
+    submitted: list[tuple[object, tuple]] = []
+
+    def submit_spy(fn, *args):
+        submitted.append((fn, args))
+        return SimpleNamespace(result=lambda: None)
+
+    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(api._executor, "submit", submit_spy)
+
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels",),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": {
+                    **config.to_dict(),
+                    "profile": "masculine_reference",
+                },
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+
+        stopped = _receive_until(websocket, "stopped")
+
+    job_id = stopped["job_id"]
+    job = store.get(job_id)
+
+    assert job is not None
+    assert job.filename == "realtime-session.wav"
+    assert job.input == {
+        "goal_profile": "masculine_reference",
+        "pitch_floor": 75.0,
+        "pitch_ceiling": 600.0,
+    }
+    assert job.audio_path is not None
+    audio_path = Path(job.audio_path)
+    assert audio_path.exists()
+    info = validate_audio(load_audio(audio_path), audio_path)
+    assert info.duration_seconds == 1.1
+    assert submitted
+    assert submitted[0][0] is api._run_analysis
+    assert submitted[0][1][0] == job_id
+    assert submitted[0][1][1] == audio_path
+
+
+def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(
+        api._executor,
+        "submit",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.2)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+
+        message = _receive_until(websocket, "error")
+
+    assert message["error"]["code"] == "realtime_audio_invalid"
+    assert "too short" in message["error"]["message"]

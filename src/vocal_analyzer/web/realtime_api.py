@@ -6,13 +6,24 @@ import asyncio
 import contextlib
 import json
 from collections.abc import Mapping
-from typing import Any, Final
+from dataclasses import dataclass
+from typing import Any, Final, cast
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 
+from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 from vocal_analyzer.realtime.models import REALTIME_CONFIG_SCHEMA, RealtimeConfig
-from vocal_analyzer.web.errors import CODE_VALIDATION_FAILED, ApiError
+from vocal_analyzer.realtime.recorder import PcmRecorder
+from vocal_analyzer.web.api import submit_analysis_job_from_audio
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.errors import (
+    CODE_AUDIO_SAVE_FAILED,
+    CODE_VALIDATION_FAILED,
+    ApiError,
+    format_pydantic_message,
+)
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
@@ -31,13 +42,21 @@ CODE_REALTIME_SESSION_LIMIT = "realtime_session_limit"
 
 _PROFILE_KEYS: Final[frozenset[str]] = frozenset({"profile", "goal_profile"})
 _CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
+_FINAL_FILENAME: Final[str] = "realtime-session.wav"
+
+
+@dataclass
+class _RealtimeConnection:
+    session: RealtimeSession
+    recorder: PcmRecorder
+    settings: AnalysisSettings
 
 
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
     """Stream browser PCM into the realtime analyzer and emit preview packets."""
     await websocket.accept()
-    session: RealtimeSession | None = None
+    connection: _RealtimeConnection | None = None
     sender_task: asyncio.Task[None] | None = None
     sender_stop = asyncio.Event()
     try:
@@ -46,22 +65,26 @@ async def realtime_websocket(websocket: WebSocket) -> None:
             if message.get("type") == "websocket.disconnect":
                 return
             if "text" in message:
-                should_close, session = await _handle_text_message(
+                should_close, connection = await _handle_text_message(
                     websocket,
                     message.get("text") or "",
-                    session,
+                    connection,
                     sender_task,
                     sender_stop,
                 )
-                if session is not None and sender_task is None:
+                if connection is not None and sender_task is None:
                     sender_task = asyncio.create_task(
-                        _send_session_packets(websocket, session, sender_stop)
+                        _send_session_packets(
+                            websocket,
+                            connection.session,
+                            sender_stop,
+                        )
                     )
                 if should_close:
                     return
                 continue
             if "bytes" in message:
-                if session is None:
+                if connection is None:
                     await _send_error_and_close(
                         websocket,
                         CODE_REALTIME_PROTOCOL,
@@ -69,10 +92,13 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     )
                     return
                 try:
-                    session.enqueue_pcm(message.get("bytes") or b"")
+                    frame = message.get("bytes") or b""
+                    connection.recorder.append_float32_pcm(frame)
+                    connection.session.enqueue_pcm(frame)
                 except (
                     RealtimeSessionClosedError,
                     RealtimeSessionDurationExceededError,
+                    UnusableAudioError,
                     ValueError,
                 ) as exc:
                     await _send_error_and_close(
@@ -85,8 +111,9 @@ async def realtime_websocket(websocket: WebSocket) -> None:
         return
     finally:
         sender_stop.set()
-        if session is not None:
-            session.close(discard=True)
+        if connection is not None:
+            connection.session.close(discard=True)
+            connection.recorder.discard()
         if sender_task is not None:
             sender_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -96,10 +123,10 @@ async def realtime_websocket(websocket: WebSocket) -> None:
 async def _handle_text_message(
     websocket: WebSocket,
     text: str,
-    session: RealtimeSession | None,
+    connection: _RealtimeConnection | None,
     sender_task: asyncio.Task[None] | None,
     sender_stop: asyncio.Event,
-) -> tuple[bool, RealtimeSession | None]:
+) -> tuple[bool, _RealtimeConnection | None]:
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
@@ -108,14 +135,14 @@ async def _handle_text_message(
             CODE_REALTIME_PROTOCOL,
             "Realtime control messages must be JSON objects.",
         )
-        return True, session
+        return True, connection
     if not isinstance(payload, Mapping):
         await _send_error_and_close(
             websocket,
             CODE_REALTIME_PROTOCOL,
             "Realtime control messages must be JSON objects.",
         )
-        return True, session
+        return True, connection
 
     message_type = payload.get("type")
     if message_type not in _CONTROL_TYPES:
@@ -124,20 +151,42 @@ async def _handle_text_message(
             CODE_REALTIME_PROTOCOL,
             "Realtime control message type must be start, stop, or discard.",
         )
-        return True, session
+        return True, connection
 
     if message_type == "start":
-        if session is not None:
+        if connection is not None:
             await _send_error_and_close(
                 websocket,
                 CODE_REALTIME_PROTOCOL,
                 "Realtime session has already started.",
             )
-            return True, session
+            return True, connection
         try:
-            session = realtime_session_manager.create_session(
-                _config_from_start_message(payload)
+            config = _config_from_start_message(payload)
+            settings = _settings_from_start_message(payload)
+            recorder = PcmRecorder(
+                sample_rate_hz=config.sample_rate_hz,
+                channel_count=config.channel_count,
             )
+            try:
+                session = realtime_session_manager.create_session(config)
+            except Exception:
+                recorder.discard()
+                raise
+            connection = _RealtimeConnection(
+                session=session,
+                recorder=recorder,
+                settings=settings,
+            )
+        except ValidationError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_VALIDATION_FAILED,
+                format_pydantic_message(cast(list[dict[str, Any]], exc.errors()))
+                or "validation failed",
+                details={"message_type": "start"},
+            )
+            return True, connection
         except ValueError as exc:
             await _send_error_and_close(
                 websocket,
@@ -145,7 +194,7 @@ async def _handle_text_message(
                 str(exc),
                 details={"message_type": "start"},
             )
-            return True, session
+            return True, connection
         except ActiveRealtimeSessionLimitError as exc:
             await _send_error_and_close(
                 websocket,
@@ -153,36 +202,75 @@ async def _handle_text_message(
                 str(exc),
                 close_code=1013,
             )
-            return True, session
+            return True, connection
         await websocket.send_json(
             {
                 "type": "started",
-                "config": session.config.to_dict(),
+                "config": connection.session.config.to_dict(),
             }
         )
-        return False, session
+        return False, connection
 
     if message_type == "discard":
         sender_stop.set()
-        if session is not None:
-            session.close(discard=True)
+        if connection is not None:
+            connection.session.close(discard=True)
+            connection.recorder.discard()
         if sender_task is not None:
             sender_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await sender_task
         await websocket.send_json({"type": "discarded"})
         await websocket.close(code=1000)
-        return True, session
+        return True, connection
 
     sender_stop.set()
-    if session is not None:
-        session.close(discard=False)
+    job_id = None
+    if connection is not None:
+        connection.session.close(discard=False)
     if sender_task is not None:
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(sender_task, timeout=2.0)
-    await websocket.send_json({"type": "stopped"})
+    if connection is not None:
+        try:
+            wav_path = connection.recorder.finalize_wav()
+            job_id = submit_analysis_job_from_audio(
+                wav_path,
+                filename=_FINAL_FILENAME,
+                settings=connection.settings,
+                move_audio=True,
+            )
+        except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_REALTIME_AUDIO_INVALID,
+                str(exc),
+            )
+            return True, connection
+        except OSError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_AUDIO_SAVE_FAILED,
+                "Failed to save realtime session audio.",
+                details={"error": str(exc)},
+                close_code=1011,
+            )
+            return True, connection
+        except Exception as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_AUDIO_SAVE_FAILED,
+                "Failed to create realtime analysis job.",
+                details={"error": str(exc)},
+                close_code=1011,
+            )
+            return True, connection
+    message: dict[str, Any] = {"type": "stopped"}
+    if job_id is not None:
+        message["job_id"] = job_id
+    await websocket.send_json(message)
     await websocket.close(code=1000)
-    return True, session
+    return True, connection
 
 
 def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
@@ -202,6 +290,45 @@ def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
     }
     config_payload.setdefault("schema_version", REALTIME_CONFIG_SCHEMA)
     return RealtimeConfig.from_dict(config_payload)
+
+
+def _settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings:
+    raw_config = payload.get("config")
+    sources = [payload]
+    if isinstance(raw_config, Mapping):
+        sources.insert(0, raw_config)
+    settings_payload: dict[str, Any] = {}
+    for source in sources:
+        _copy_if_present(source, settings_payload, "profile", "goal_profile")
+        _copy_if_present(source, settings_payload, "goal_profile", "goal_profile")
+        _copy_if_present(source, settings_payload, "pitch_floor_hz", "pitch_floor")
+        _copy_if_present(source, settings_payload, "pitch_ceiling_hz", "pitch_ceiling")
+        for key in (
+            "pitch_floor",
+            "pitch_ceiling",
+            "formant_mode",
+            "adaptive_pitch",
+            "optimize_formant_ceiling",
+            "model",
+            "goal_profile",
+            "sibilant_method",
+            "alignment_backend",
+            "alignment_language",
+            "speaker_similarity_method",
+            "speaker_reference",
+        ):
+            _copy_if_present(source, settings_payload, key, key)
+    return AnalysisSettings(**settings_payload)
+
+
+def _copy_if_present(
+    source: Mapping[str, Any],
+    destination: dict[str, Any],
+    source_key: str,
+    destination_key: str,
+) -> None:
+    if source_key in source:
+        destination[destination_key] = source[source_key]
 
 
 async def _send_session_packets(

@@ -51,10 +51,10 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
         assert packet.frame.f0_hz == pytest.approx(180.0, abs=2.0)
         assert packet.rolling is not None
 
-        websocket.send_json({"type": "stop"})
+        websocket.send_json({"type": "discard"})
         while True:
             message = websocket.receive_json()
-            if message["type"] == "stopped":
+            if message["type"] == "discarded":
                 break
             assert message["type"] == "packet"
 
