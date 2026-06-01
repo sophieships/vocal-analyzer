@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import vocal_analyzer.realtime.recorder as recorder_module
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import (
     AudioTooShortError,
@@ -62,6 +63,32 @@ def test_pcm_recorder_discard_removes_raw_and_final_wav(tmp_path: Path) -> None:
     raw_path = recorder.raw_path
     wav_path = recorder.finalize_wav(tmp_path / "discard-me.wav")
 
+    assert wav_path.exists()
+    recorder.discard()
+
+    assert not raw_path.exists()
+    assert not wav_path.exists()
+
+
+def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
+    recorder.append_samples(sine_wave(sample_rate_hz=16_000, duration_s=1.0).samples)
+    raw_path = recorder.raw_path
+    wav_path = tmp_path / "partial.wav"
+
+    def fail_open(path: str, mode: str):
+        Path(path).write_bytes(b"partial wav")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(recorder_module.wave, "open", fail_open)
+
+    with pytest.raises(OSError, match="disk full"):
+        recorder.finalize_wav(wav_path)
+
+    assert raw_path.exists()
     assert wav_path.exists()
     recorder.discard()
 

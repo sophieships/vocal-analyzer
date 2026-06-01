@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from threading import Event
+from queue import Empty, Queue
+from threading import Event, Thread
 from types import SimpleNamespace
 
 import pytest
@@ -38,12 +39,38 @@ def _pcm_frame(*, duration_s: float = 0.040) -> bytes:
     return fixture.samples.astype("<f4").tobytes()
 
 
-def _receive_until(websocket, message_type: str) -> dict:
+def _receive_until(websocket, message_type: str, *, timeout_s: float = 2.0) -> dict:
+    deadline = time.monotonic() + timeout_s
     while True:
-        message = websocket.receive_json()
+        remaining_s = deadline - time.monotonic()
+        if remaining_s <= 0:
+            raise AssertionError(f"Timed out waiting for {message_type!r}")
+        message = _receive_json_with_timeout(websocket, timeout_s=remaining_s)
         if message["type"] == message_type:
             return message
         assert message["type"] == "packet"
+
+
+def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict:
+    results: Queue[tuple[bool, object]] = Queue(maxsize=1)
+
+    def receive() -> None:
+        try:
+            results.put((True, websocket.receive_json()))
+        except BaseException as exc:
+            results.put((False, exc))
+
+    Thread(target=receive, daemon=True).start()
+    try:
+        ok, value = results.get(timeout=timeout_s)
+    except Empty as exc:
+        raise AssertionError("Timed out waiting for realtime WebSocket JSON.") from exc
+    if ok:
+        assert isinstance(value, dict)
+        return value
+    if isinstance(value, BaseException):
+        raise value
+    raise AssertionError(f"Realtime WebSocket receive failed: {value!r}")
 
 
 def _wait_for_active_count(manager: RealtimeSessionManager, expected: int) -> None:
@@ -181,6 +208,7 @@ def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> No
             assert websocket.receive_json()["type"] == "started"
             websocket.send_bytes(_pcm_frame())
             assert manager.active_count == 1
+            websocket.close()
 
         _wait_for_active_count(manager, 0)
 

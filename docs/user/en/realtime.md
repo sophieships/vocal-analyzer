@@ -17,8 +17,14 @@ analysis pipeline.
 Live preview needs a browser that supports microphone capture,
 AudioWorklet, and same-origin WebSockets. It works on `localhost` and
 `127.0.0.1` without HTTPS because browsers treat local origins as
-trusted for microphone access. If you expose the app from another host,
-use HTTPS and an authenticating reverse proxy.
+trusted for microphone access. Use the same origin consistently:
+`http://localhost:8642` and `http://127.0.0.1:8642` are separate sites
+for browser permissions.
+
+If you expose the app from another host name, LAN address, or public
+domain, local-origin exceptions no longer apply. Use HTTPS, an
+authenticating reverse proxy, and the deployment hardening controls in
+the Docker docs before allowing microphone capture from that origin.
 
 When the browser asks for permission, choose the microphone you intend
 to use. If permission is denied, the dashboard will show an error and

@@ -7,6 +7,8 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
+from queue import Empty, Queue
+from threading import Thread
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,6 +21,7 @@ from vocal_analyzer.web import api as web_api
 from vocal_analyzer.web.app import create_app
 
 REALTIME_WS_URL = "/api/v1/realtime/ws"
+DEFAULT_RECEIVE_TIMEOUT_S = 5.0
 
 
 def measure_realtime_websocket_loopback(
@@ -30,6 +33,7 @@ def measure_realtime_websocket_loopback(
     budget_ms: float = 20.0,
     finalize: bool = True,
     isolate_jobs: bool = True,
+    receive_timeout_s: float = DEFAULT_RECEIVE_TIMEOUT_S,
     app_factory: Callable[[], Any] = create_app,
 ) -> dict[str, object]:
     """Measure synthetic PCM streaming through the local WebSocket endpoint."""
@@ -41,6 +45,8 @@ def measure_realtime_websocket_loopback(
         raise ValueError("duration_s must be positive")
     if packet_duration_s <= 0:
         raise ValueError("packet_duration_s must be positive")
+    if receive_timeout_s <= 0:
+        raise ValueError("receive_timeout_s must be positive")
 
     samples = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=duration_s)
     packet_samples = max(1, round(packet_duration_s * sample_rate_hz))
@@ -67,14 +73,20 @@ def measure_realtime_websocket_loopback(
                 client.websocket_connect(REALTIME_WS_URL) as websocket,
             ):
                 websocket.send_json({"type": "start", "config": config.to_dict()})
-                started = websocket.receive_json()
+                started = _receive_json_with_timeout(
+                    websocket,
+                    timeout_s=receive_timeout_s,
+                )
                 if started.get("type") != "started":
                     raise RuntimeError(f"Realtime WebSocket did not start: {started}")
 
                 for chunk in chunks:
                     started_at = time.perf_counter()
                     websocket.send_bytes(chunk.astype("<f4", copy=False).tobytes())
-                    packet = _receive_until_packet(websocket)
+                    packet = _receive_until_packet(
+                        websocket,
+                        timeout_s=receive_timeout_s,
+                    )
                     packet_latencies_ms.append((time.perf_counter() - started_at) * 1000.0)
                     status = packet.get("status", {})
                     if isinstance(status, dict):
@@ -86,7 +98,11 @@ def measure_realtime_websocket_loopback(
 
                 started_at = time.perf_counter()
                 websocket.send_json({"type": "stop" if finalize else "discard"})
-                final_message = _receive_until(websocket, "stopped" if finalize else "discarded")
+                final_message = _receive_until(
+                    websocket,
+                    "stopped" if finalize else "discarded",
+                    timeout_s=receive_timeout_s,
+                )
                 stop_latencies_ms.append((time.perf_counter() - started_at) * 1000.0)
                 if final_message.get("job_id"):
                     job_ids += 1
@@ -126,8 +142,8 @@ def measure_realtime_websocket_loopback(
     }
 
 
-def _receive_until_packet(websocket) -> dict[str, object]:
-    message = _receive_until(websocket, "packet")
+def _receive_until_packet(websocket, *, timeout_s: float) -> dict[str, object]:
+    message = _receive_until(websocket, "packet", timeout_s=timeout_s)
     packet = message.get("packet")
     if not isinstance(packet, dict):
         raise RuntimeError(f"Realtime WebSocket packet payload was invalid: {message}")
@@ -154,13 +170,47 @@ def _isolated_realtime_jobs(*, enabled: bool):
             web_api._executor.submit = original_submit
 
 
-def _receive_until(websocket, message_type: str) -> dict[str, object]:
+def _receive_until(
+    websocket,
+    message_type: str,
+    *,
+    timeout_s: float,
+) -> dict[str, object]:
+    deadline = time.monotonic() + timeout_s
     while True:
-        message = websocket.receive_json()
+        remaining_s = deadline - time.monotonic()
+        if remaining_s <= 0:
+            raise TimeoutError(
+                f"Timed out waiting for realtime WebSocket message {message_type!r}"
+            )
+        message = _receive_json_with_timeout(websocket, timeout_s=remaining_s)
         if message.get("type") == "error":
             raise RuntimeError(f"Realtime WebSocket error: {message}")
         if message.get("type") == message_type:
             return message
+
+
+def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict[str, object]:
+    results: Queue[tuple[bool, object]] = Queue(maxsize=1)
+
+    def receive() -> None:
+        try:
+            results.put((True, websocket.receive_json()))
+        except BaseException as exc:
+            results.put((False, exc))
+
+    Thread(target=receive, daemon=True).start()
+    try:
+        ok, value = results.get(timeout=timeout_s)
+    except Empty as exc:
+        raise TimeoutError("Timed out waiting for realtime WebSocket JSON.") from exc
+    if ok:
+        if not isinstance(value, dict):
+            raise RuntimeError(f"Realtime WebSocket JSON was not an object: {value!r}")
+        return value
+    if isinstance(value, BaseException):
+        raise value
+    raise RuntimeError(f"Realtime WebSocket receive failed: {value!r}")
 
 
 def _synthetic_stream(*, sample_rate_hz: int, duration_s: float) -> np.ndarray:

@@ -114,7 +114,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     finally:
         sender_stop.set()
         if connection is not None:
-            await _close_connection(connection, discard=True)
+            await _discard_connection(connection)
         if sender_task is not None:
             await _finish_sender_task(sender_task, cancel=True)
 
@@ -213,7 +213,7 @@ async def _handle_text_message(
     if message_type == "discard":
         sender_stop.set()
         if connection is not None:
-            await _close_connection(connection, discard=True)
+            await _discard_connection(connection)
         if sender_task is not None:
             await _finish_sender_task(sender_task, cancel=True)
         await websocket.send_json({"type": "discarded"})
@@ -335,13 +335,9 @@ def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> s
     )
 
 
-async def _close_connection(
-    connection: _RealtimeConnection,
-    *,
-    discard: bool,
-) -> None:
-    await asyncio.to_thread(connection.session.close, discard=discard)
-    if discard and not connection.final_audio_submitted:
+async def _discard_connection(connection: _RealtimeConnection) -> None:
+    await asyncio.to_thread(connection.session.close, discard=True)
+    if not connection.final_audio_submitted:
         await asyncio.to_thread(connection.recorder.discard)
 
 
@@ -362,6 +358,13 @@ async def _finish_sender_task(
         return
     except TimeoutError:
         logger.warning("Timed out waiting for realtime sender task to finish.")
+        sender_task.cancel()
+        try:
+            await sender_task
+        except asyncio.CancelledError:
+            return
+        except Exception:
+            logger.exception("Realtime sender task failed after cancellation.")
     except Exception:
         logger.exception("Realtime sender task failed during cleanup.")
 

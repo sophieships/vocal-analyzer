@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -204,3 +205,39 @@ def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
 
     assert message["error"]["code"] == "realtime_audio_invalid"
     assert "analyzer exploded" in message["error"]["message"]
+
+
+def test_finish_sender_task_cancels_after_timeout() -> None:
+    async def run() -> None:
+        cancelled = False
+
+        async def stubborn_sender() -> None:
+            nonlocal cancelled
+            try:
+                await asyncio.sleep(10)
+            finally:
+                cancelled = True
+
+        task = asyncio.create_task(stubborn_sender())
+        await realtime_api._finish_sender_task(task, timeout_s=0.001)
+
+        assert task.done()
+        assert cancelled is True
+
+    asyncio.run(run())
+
+
+def test_finish_sender_task_swallows_post_cancel_failure() -> None:
+    async def run() -> None:
+        async def stubborn_sender() -> None:
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError as exc:
+                raise RuntimeError("cleanup exploded") from exc
+
+        task = asyncio.create_task(stubborn_sender())
+        await realtime_api._finish_sender_task(task, timeout_s=0.001)
+
+        assert task.done()
+
+    asyncio.run(run())

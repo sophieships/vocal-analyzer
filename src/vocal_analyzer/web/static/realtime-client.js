@@ -6,7 +6,8 @@
   const DEFAULT_PACKET_MS = 20;
   const DEFAULT_METRICS = ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality'];
   const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
-  const STOP_TIMEOUT_MS = 30000;
+  const STOP_HINT_MS = 30000;
+  const STOP_TIMEOUT_MS = 120000;
   const DISCARD_TIMEOUT_MS = 5000;
 
   function detectSupport() {
@@ -51,6 +52,7 @@
     let socket = null;
     let stopRequested = false;
     let controlTimer = null;
+    let stopHintTimer = null;
     let lifecycleToken = 0;
     let pendingStartReject = null;
 
@@ -62,6 +64,10 @@
       if (controlTimer) {
         window.clearTimeout(controlTimer);
         controlTimer = null;
+      }
+      if (stopHintTimer) {
+        window.clearTimeout(stopHintTimer);
+        stopHintTimer = null;
       }
     }
 
@@ -79,7 +85,7 @@
       if (pendingStartReject) {
         const rejectStart = pendingStartReject;
         pendingStartReject = null;
-        rejectStart(new Error('Realtime capture was cancelled.'));
+        rejectStart(createCancellationError());
       }
       if (workletNode) {
         workletNode.port.onmessage = null;
@@ -100,7 +106,11 @@
       }
       if (audioContext) {
         const closePromise = audioContext.close();
-        if (closePromise && closePromise.catch) closePromise.catch(() => {});
+        if (closePromise && closePromise.catch) {
+          closePromise.catch((error) => {
+            console.warn('Failed to close realtime AudioContext:', error);
+          });
+        }
         audioContext = null;
       }
       if (socket) {
@@ -126,6 +136,12 @@
       } catch (_err) {
         return false;
       }
+    }
+
+    function createCancellationError() {
+      const error = new Error('Realtime capture was cancelled.');
+      error.realtimeCancelled = true;
+      return error;
     }
 
     function sendPacket(buffer) {
@@ -283,9 +299,9 @@
             emit('onError', 'Realtime connection was lost while streaming audio.');
           }
         };
+        state = 'running';
         sourceNode.connect(workletNode);
         workletNode.connect(muteNode).connect(audioContext.destination);
-        state = 'running';
         emit('onStatus', 'Live preview running.');
       } catch (error) {
         cleanup();
@@ -295,16 +311,28 @@
 
     function stop() {
       if (state === 'idle') return;
+      const wasStarting = state === 'starting';
       stopRequested = true;
       state = 'stopping';
       if (!sendControl('stop')) {
         cleanup();
-        emit('onError', 'Realtime connection was not ready to finalize.');
+        emit(
+          'onError',
+          wasStarting
+            ? 'Realtime startup was cancelled before the connection was ready.'
+            : 'Realtime connection was not ready to finalize.'
+        );
         return;
       }
-      armControlTimeout(STOP_TIMEOUT_MS, () => {
+      stopHintTimer = window.setTimeout(() => {
         if (state === 'stopping') {
           emit('onStatus', 'Final analysis is still running. Keep this tab open or check History.');
+        }
+      }, STOP_HINT_MS);
+      armControlTimeout(STOP_TIMEOUT_MS, () => {
+        if (state === 'stopping') {
+          cleanup();
+          emit('onError', 'Final analysis did not finish. Check History before recording again.');
         }
       });
       if (stream) stream.getTracks().forEach((track) => track.stop());
@@ -313,6 +341,7 @@
 
     function discard() {
       if (state === 'idle') return;
+      if (state === 'discarding') return;
       stopRequested = true;
       state = 'discarding';
       if (stream) stream.getTracks().forEach((track) => track.stop());

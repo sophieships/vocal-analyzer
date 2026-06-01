@@ -150,6 +150,7 @@
     }
 
     async function start() {
+      if (client) return;
       setVisible(true);
       const support = window.RealtimeClient.isSupported();
       if (!support.ok) {
@@ -206,7 +207,7 @@
         await client.start({ config });
       } catch (error) {
         if (!isCurrent(token)) return;
-        if (error.message === 'Realtime capture was cancelled.') return;
+        if (error.realtimeCancelled) return;
         client = null;
         setRunning(false);
         resetReadouts();

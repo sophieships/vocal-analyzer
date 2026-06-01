@@ -52,7 +52,7 @@ def measure_realtime_stream(
             )
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             for _packet in packets:
-                timings_ms.append(elapsed_ms / max(1, len(packets)))
+                timings_ms.append(elapsed_ms)
                 packet_count += 1
                 if elapsed_ms > budget_ms:
                     over_budget += 1
@@ -69,10 +69,10 @@ def measure_realtime_stream(
         "p50_ms": round(float(np.percentile(timings_ms, 50)), 3),
         "p95_ms": round(float(np.percentile(timings_ms, 95)), 3),
         "p99_ms": round(float(np.percentile(timings_ms, 99)), 3),
-        "drop_simulation": {
+        "cadence": {
             "budget_ms": budget_ms,
             "over_budget_packets": over_budget,
-            "max_queue_depth": 0,
+            "fell_behind_budget": over_budget > 0,
         },
     }
 

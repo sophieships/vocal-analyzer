@@ -62,3 +62,5 @@ def test_websocket_loopback_validates_inputs() -> None:
         realtime_ws.measure_realtime_websocket_loopback(sample_rate_hz=0)
     with pytest.raises(ValueError, match="duration_s"):
         realtime_ws.measure_realtime_websocket_loopback(duration_s=0.0)
+    with pytest.raises(ValueError, match="receive_timeout_s"):
+        realtime_ws.measure_realtime_websocket_loopback(receive_timeout_s=0.0)
