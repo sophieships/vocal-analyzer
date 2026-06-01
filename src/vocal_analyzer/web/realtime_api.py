@@ -1,0 +1,411 @@
+"""Realtime WebSocket transport for local browser capture."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final, cast
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+from starlette.websockets import WebSocketState
+
+from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
+from vocal_analyzer.realtime.models import REALTIME_CONFIG_SCHEMA, RealtimeConfig
+from vocal_analyzer.realtime.recorder import PcmRecorder
+from vocal_analyzer.web.api import submit_analysis_job_from_audio
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.errors import (
+    CODE_AUDIO_SAVE_FAILED,
+    CODE_VALIDATION_FAILED,
+    ApiError,
+    format_pydantic_message,
+)
+from vocal_analyzer.web.realtime_sessions import (
+    ActiveRealtimeSessionLimitError,
+    RealtimeSession,
+    RealtimeSessionClosedError,
+    RealtimeSessionDurationExceededError,
+    RealtimeSessionManager,
+)
+
+realtime_router = APIRouter()
+realtime_session_manager = RealtimeSessionManager()
+logger = logging.getLogger(__name__)
+
+REALTIME_WS_PATH: Final[str] = "/realtime/ws"
+CODE_REALTIME_PROTOCOL = "realtime_protocol_error"
+CODE_REALTIME_AUDIO_INVALID = "realtime_audio_invalid"
+CODE_REALTIME_SESSION_LIMIT = "realtime_session_limit"
+
+_PROFILE_KEYS: Final[frozenset[str]] = frozenset({"profile", "goal_profile"})
+_CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
+_FINAL_FILENAME: Final[str] = "realtime-session.wav"
+
+
+@dataclass
+class _RealtimeConnection:
+    session: RealtimeSession
+    recorder: PcmRecorder
+    settings: AnalysisSettings
+    final_audio_submitted: bool = False
+
+
+@realtime_router.websocket(REALTIME_WS_PATH)
+async def realtime_websocket(websocket: WebSocket) -> None:
+    """Stream browser PCM into the realtime analyzer and emit preview packets."""
+    await websocket.accept()
+    connection: _RealtimeConnection | None = None
+    sender_task: asyncio.Task[None] | None = None
+    sender_stop = asyncio.Event()
+    try:
+        while True:
+            message = await websocket.receive()
+            if message.get("type") == "websocket.disconnect":
+                return
+            if "text" in message:
+                should_close, connection = await _handle_text_message(
+                    websocket,
+                    message.get("text") or "",
+                    connection,
+                    sender_task,
+                    sender_stop,
+                )
+                if connection is not None and sender_task is None:
+                    sender_task = asyncio.create_task(
+                        _send_session_packets(
+                            websocket,
+                            connection.session,
+                            sender_stop,
+                        )
+                    )
+                if should_close:
+                    return
+                continue
+            if "bytes" in message:
+                if connection is None:
+                    await _send_error_and_close(
+                        websocket,
+                        CODE_REALTIME_PROTOCOL,
+                        "Send a start message before streaming audio.",
+                    )
+                    return
+                try:
+                    frame = message.get("bytes") or b""
+                    await asyncio.to_thread(connection.recorder.append_float32_pcm, frame)
+                    connection.session.enqueue_pcm(frame)
+                except (
+                    RealtimeSessionClosedError,
+                    RealtimeSessionDurationExceededError,
+                    UnusableAudioError,
+                    ValueError,
+                ) as exc:
+                    await _send_error_and_close(
+                        websocket,
+                        CODE_REALTIME_AUDIO_INVALID,
+                        str(exc),
+                    )
+                    return
+    except WebSocketDisconnect:
+        return
+    finally:
+        sender_stop.set()
+        if connection is not None:
+            await _close_connection(connection, discard=True)
+        if sender_task is not None:
+            await _finish_sender_task(sender_task, cancel=True)
+
+
+async def _handle_text_message(
+    websocket: WebSocket,
+    text: str,
+    connection: _RealtimeConnection | None,
+    sender_task: asyncio.Task[None] | None,
+    sender_stop: asyncio.Event,
+) -> tuple[bool, _RealtimeConnection | None]:
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        await _send_error_and_close(
+            websocket,
+            CODE_REALTIME_PROTOCOL,
+            "Realtime control messages must be JSON objects.",
+        )
+        return True, connection
+    if not isinstance(payload, Mapping):
+        await _send_error_and_close(
+            websocket,
+            CODE_REALTIME_PROTOCOL,
+            "Realtime control messages must be JSON objects.",
+        )
+        return True, connection
+
+    message_type = payload.get("type")
+    if message_type not in _CONTROL_TYPES:
+        await _send_error_and_close(
+            websocket,
+            CODE_REALTIME_PROTOCOL,
+            "Realtime control message type must be start, stop, or discard.",
+        )
+        return True, connection
+
+    if message_type == "start":
+        if connection is not None:
+            await _send_error_and_close(
+                websocket,
+                CODE_REALTIME_PROTOCOL,
+                "Realtime session has already started.",
+            )
+            return True, connection
+        try:
+            config = _config_from_start_message(payload)
+            settings = _settings_from_start_message(payload)
+            recorder = PcmRecorder(
+                sample_rate_hz=config.sample_rate_hz,
+                channel_count=config.channel_count,
+            )
+            try:
+                session = realtime_session_manager.create_session(config)
+            except Exception:
+                recorder.discard()
+                raise
+            connection = _RealtimeConnection(
+                session=session,
+                recorder=recorder,
+                settings=settings,
+            )
+        except ValidationError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_VALIDATION_FAILED,
+                format_pydantic_message(cast(list[dict[str, Any]], exc.errors()))
+                or "validation failed",
+                details={"message_type": "start"},
+            )
+            return True, connection
+        except ValueError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_VALIDATION_FAILED,
+                str(exc),
+                details={"message_type": "start"},
+            )
+            return True, connection
+        except ActiveRealtimeSessionLimitError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_REALTIME_SESSION_LIMIT,
+                str(exc),
+                close_code=1013,
+            )
+            return True, connection
+        await websocket.send_json(
+            {
+                "type": "started",
+                "config": connection.session.config.to_dict(),
+            }
+        )
+        return False, connection
+
+    if message_type == "discard":
+        sender_stop.set()
+        if connection is not None:
+            await _close_connection(connection, discard=True)
+        if sender_task is not None:
+            await _finish_sender_task(sender_task, cancel=True)
+        await websocket.send_json({"type": "discarded"})
+        await websocket.close(code=1000)
+        return True, connection
+
+    sender_stop.set()
+    job_id = None
+    if connection is not None:
+        await asyncio.to_thread(connection.session.close, discard=False)
+    if sender_task is not None:
+        await _finish_sender_task(sender_task, timeout_s=2.0)
+    if connection is not None:
+        try:
+            job_id = await asyncio.to_thread(
+                _finalize_and_submit,
+                connection.recorder,
+                connection.settings,
+            )
+            connection.final_audio_submitted = True
+        except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_REALTIME_AUDIO_INVALID,
+                str(exc),
+            )
+            return True, connection
+        except OSError as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_AUDIO_SAVE_FAILED,
+                "Failed to save realtime session audio.",
+                details={"error": str(exc)},
+                close_code=1011,
+            )
+            return True, connection
+        except Exception as exc:
+            await _send_error_and_close(
+                websocket,
+                CODE_AUDIO_SAVE_FAILED,
+                "Failed to create realtime analysis job.",
+                details={"error": str(exc)},
+                close_code=1011,
+            )
+            return True, connection
+    message: dict[str, Any] = {"type": "stopped"}
+    if job_id is not None:
+        message["job_id"] = job_id
+    await websocket.send_json(message)
+    await websocket.close(code=1000)
+    return True, connection
+
+
+def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
+    raw_config = payload.get("config")
+    if raw_config is None:
+        raw_config = {
+            key: value
+            for key, value in payload.items()
+            if key != "type" and key not in _PROFILE_KEYS
+        }
+    if not isinstance(raw_config, Mapping):
+        raise ValueError("config must be an object")
+    config_payload = {
+        key: value
+        for key, value in raw_config.items()
+        if key not in _PROFILE_KEYS
+    }
+    config_payload.setdefault("schema_version", REALTIME_CONFIG_SCHEMA)
+    return RealtimeConfig.from_dict(config_payload)
+
+
+def _settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings:
+    raw_config = payload.get("config")
+    sources = [payload]
+    if isinstance(raw_config, Mapping):
+        sources.insert(0, raw_config)
+    settings_payload: dict[str, Any] = {}
+    for source in sources:
+        _copy_if_present(source, settings_payload, "profile", "goal_profile")
+        _copy_if_present(source, settings_payload, "goal_profile", "goal_profile")
+        _copy_if_present(source, settings_payload, "pitch_floor_hz", "pitch_floor")
+        _copy_if_present(source, settings_payload, "pitch_ceiling_hz", "pitch_ceiling")
+        for key in (
+            "pitch_floor",
+            "pitch_ceiling",
+            "formant_mode",
+            "adaptive_pitch",
+            "optimize_formant_ceiling",
+            "model",
+            "goal_profile",
+            "sibilant_method",
+            "alignment_backend",
+            "alignment_language",
+            "speaker_similarity_method",
+            "speaker_reference",
+        ):
+            _copy_if_present(source, settings_payload, key, key)
+    return AnalysisSettings(**settings_payload)
+
+
+def _copy_if_present(
+    source: Mapping[str, Any],
+    destination: dict[str, Any],
+    source_key: str,
+    destination_key: str,
+) -> None:
+    if source_key in source:
+        destination[destination_key] = source[source_key]
+
+
+def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> str:
+    wav_path = recorder.finalize_wav()
+    return submit_analysis_job_from_audio(
+        wav_path,
+        filename=_FINAL_FILENAME,
+        settings=settings,
+        move_audio=True,
+    )
+
+
+async def _close_connection(
+    connection: _RealtimeConnection,
+    *,
+    discard: bool,
+) -> None:
+    await asyncio.to_thread(connection.session.close, discard=discard)
+    if discard and not connection.final_audio_submitted:
+        await asyncio.to_thread(connection.recorder.discard)
+
+
+async def _finish_sender_task(
+    sender_task: asyncio.Task[None],
+    *,
+    cancel: bool = False,
+    timeout_s: float | None = None,
+) -> None:
+    if cancel:
+        sender_task.cancel()
+    try:
+        if timeout_s is None:
+            await sender_task
+        else:
+            await asyncio.wait_for(sender_task, timeout=timeout_s)
+    except asyncio.CancelledError:
+        return
+    except TimeoutError:
+        logger.warning("Timed out waiting for realtime sender task to finish.")
+    except Exception:
+        logger.exception("Realtime sender task failed during cleanup.")
+
+
+async def _send_session_packets(
+    websocket: WebSocket,
+    session: RealtimeSession,
+    stop_event: asyncio.Event,
+) -> None:
+    while not stop_event.is_set() or session.has_pending_output:
+        for packet in session.drain_packets():
+            if websocket.client_state != WebSocketState.CONNECTED:
+                return
+            await websocket.send_json({"type": "packet", "packet": packet.to_dict()})
+        error = session.error
+        if error is not None:
+            await _send_error_and_close(
+                websocket,
+                CODE_REALTIME_AUDIO_INVALID,
+                f"Realtime analysis failed: {error}",
+                close_code=1011,
+            )
+            return
+        await asyncio.sleep(0.005)
+
+
+async def _send_error_and_close(
+    websocket: WebSocket,
+    code: str,
+    message: str,
+    *,
+    details: dict[str, Any] | None = None,
+    close_code: int = 1008,
+) -> None:
+    if websocket.client_state == WebSocketState.CONNECTED:
+        await websocket.send_json(
+            {
+                "type": "error",
+                "error": ApiError(
+                    code=code,
+                    message=message,
+                    status=400,
+                    details=details,
+                ).to_payload(),
+            }
+        )
+        await websocket.close(code=close_code)

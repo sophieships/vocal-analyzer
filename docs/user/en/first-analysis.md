@@ -15,7 +15,8 @@ end. For the *what do the numbers mean?* version, see
 - Vocal Analyzer running locally. The easiest path is
   `make up` (Docker, all optional extras baked in) and opening
   <http://localhost:8642>. The `make sync && make dev-serve` path works
-  too if you prefer `uv` directly.
+  too if you prefer `uv` directly; the `web` extra includes the
+  WebSocket runtime needed for live microphone feedback.
 - A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif`, prepared per
   [Recording tips](/docs/recording-tips).
 

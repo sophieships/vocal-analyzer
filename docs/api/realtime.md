@@ -1,0 +1,192 @@
+# Realtime WebSocket API
+
+The realtime API is a local, same-origin WebSocket used by the browser
+microphone flow. It publishes transient preview packets while recording and
+submits the final WAV through the normal durable job pipeline on stop.
+
+WebSocket routes do not appear in `docs/api/openapi.json`; that artifact only
+documents HTTP routes.
+
+## Endpoint
+
+`WS /api/v1/realtime/ws`
+
+The server accepts one realtime session per WebSocket connection. A connection
+must send a JSON `start` message before any binary audio frame.
+
+## Client Messages
+
+### `start`
+
+```json
+{
+  "type": "start",
+  "config": {
+    "schema_version": "realtime-config-v1",
+    "sample_rate_hz": 16000,
+    "channel_count": 1,
+    "pitch_floor_hz": 75.0,
+    "pitch_ceiling_hz": 600.0,
+    "enabled_metrics": ["levels", "pitch", "rolling_pitch"],
+    "rolling_window_s": 2.0,
+    "packet_duration_s": 0.02,
+    "profile": "feminine_reference"
+  }
+}
+```
+
+`schema_version` defaults to `realtime-config-v1` when omitted. `profile` and
+`goal_profile` are accepted aliases for final batch analysis. `pitch_floor_hz`
+and `pitch_ceiling_hz` also seed the final job's batch pitch bounds.
+
+Supported `enabled_metrics` values are `levels`, `pitch`, `rolling_pitch`,
+`sibilants`, `quality`, and `resonance`.
+
+### Binary PCM
+
+After `start`, send binary frames containing interleaved little-endian
+`float32` PCM samples normalized to roughly `[-1.0, 1.0]`. For stereo input,
+frames are interleaved by channel. The realtime analyzer downmixes to mono for
+preview; the final WAV recorder preserves the configured channel count.
+
+### `stop`
+
+```json
+{ "type": "stop" }
+```
+
+`stop` drains queued preview work, writes the recorded PCM to a WAV file, creates
+a normal analysis job, and returns a `job_id`. Clients should then follow the
+existing job status and SSE routes used by regular uploads.
+
+### `discard`
+
+```json
+{ "type": "discard" }
+```
+
+`discard` closes the session and removes temporary audio without creating a job.
+
+## Server Messages
+
+### `started`
+
+```json
+{
+  "type": "started",
+  "config": {
+    "schema_version": "realtime-config-v1",
+    "sample_rate_hz": 16000,
+    "channel_count": 1,
+    "pitch_floor_hz": 75.0,
+    "pitch_ceiling_hz": 600.0,
+    "enabled_metrics": ["levels", "pitch", "rolling_pitch"],
+    "rolling_window_s": 2.0,
+    "packet_duration_s": 0.02
+  }
+}
+```
+
+### `packet`
+
+```json
+{
+  "type": "packet",
+  "packet": {
+    "schema_version": "realtime-packet-v1",
+    "packet_index": 0,
+    "timestamp_s": 0.0,
+    "input": {
+      "sample_count": 320,
+      "duration_s": 0.02,
+      "rms": 0.12,
+      "peak": 0.31,
+      "clipping_fraction": 0.0,
+      "is_silence": false
+    },
+    "frame": {
+      "timestamp_s": 0.0,
+      "duration_s": 0.02,
+      "voiced": true,
+      "confidence": "moderate",
+      "reasons": ["live_preview"],
+      "f0_hz": 180.0,
+      "rms_dbfs": -18.0,
+      "peak_dbfs": -10.0,
+      "clipping_fraction": 0.0,
+      "window_duration_s": 0.08
+    },
+    "rolling": null,
+    "sibilants": null,
+    "quality": null,
+    "resonance": null,
+    "status": {
+      "analysis_latency_ms": 1.2,
+      "queue_depth": 0,
+      "dropped_packets": 0,
+      "dropped_samples": 0,
+      "reasons": []
+    }
+  }
+}
+```
+
+`rolling`, `sibilants`, `quality`, and `resonance` are `null` when disabled or
+unavailable. Preview packets are transient and are not saved as analysis
+history.
+
+`status.queue_depth`, `status.dropped_packets`, `status.dropped_samples`, and
+`status.reasons` expose server-side backpressure. When stale audio is dropped,
+packets include the `dropped_packets` reason; when queued work remains, packets
+include `queue_backpressure`.
+
+### `stopped`
+
+```json
+{
+  "type": "stopped",
+  "job_id": "abc123ef"
+}
+```
+
+The `job_id` belongs to the same durable job model returned by
+`POST /api/v1/jobs`.
+
+### `discarded`
+
+```json
+{ "type": "discarded" }
+```
+
+### `error`
+
+```json
+{
+  "type": "error",
+  "error": {
+    "code": "validation_failed",
+    "message": "sample_rate_hz must be between 8000 and 192000",
+    "error": "sample_rate_hz must be between 8000 and 192000"
+  }
+}
+```
+
+Realtime errors reuse the HTTP structured error envelope inside the `error`
+field. Current realtime-specific codes are:
+
+- `realtime_protocol_error`: missing `start`, invalid JSON control message, or
+  unsupported control message type.
+- `realtime_audio_invalid`: malformed PCM, non-finite samples, duration limit,
+  empty recording, or too-short recording.
+- `realtime_session_limit`: the conservative active-session limit is already in
+  use.
+- `audio_save_failed`: final WAV or durable job creation failed.
+- `validation_failed`: the `start` config or final analysis settings are
+  invalid.
+
+## Final-Only Work
+
+Transcription, alignment, speaker similarity, saved reports, history, and final
+metric rendering remain final-only. They run after `stop` through the existing
+job worker and can be observed through the same status/event flow as uploaded
+audio.

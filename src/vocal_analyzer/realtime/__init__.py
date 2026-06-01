@@ -21,6 +21,7 @@ from vocal_analyzer.realtime.models import (
     RealtimeSibilantEstimate,
     RealtimeStatus,
 )
+from vocal_analyzer.realtime.recorder import PcmRecorder
 
 __all__ = [
     "REALTIME_CONFIG_SCHEMA",
@@ -29,6 +30,7 @@ __all__ = [
     "REALTIME_SUMMARY_SCHEMA",
     "VALID_REALTIME_CONFIDENCE_LABELS",
     "VALID_REALTIME_METRICS",
+    "PcmRecorder",
     "RealtimeConfidenceLabel",
     "RealtimeConfig",
     "RealtimeFrameMetrics",

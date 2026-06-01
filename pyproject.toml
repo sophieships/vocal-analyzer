@@ -19,6 +19,7 @@ transcribe = [
 web = [
     "fastapi>=0.115.0",
     "uvicorn>=0.34.0",
+    "websockets>=12",
     "python-multipart>=0.0.9",
 ]
 neural = ["onnxruntime>=1.17.0"]
