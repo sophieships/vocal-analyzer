@@ -14,6 +14,7 @@ import pytest
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
 API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
 REALTIME_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-client.js")
+REALTIME_DASHBOARD_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-dashboard.js")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -131,6 +132,43 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "Realtime connection closed." in source
     assert "sendControl('stop')" in source
     assert "sendControl('discard')" in source
+
+
+def test_realtime_dashboard_panel_is_present_and_scripts_load_before_app() -> None:
+    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
+
+    assert 'id="live-mode-btn"' in index_html
+    assert 'id="realtime-panel"' in index_html
+    assert 'id="realtime-start-btn"' in index_html
+    assert 'id="realtime-stop-btn"' in index_html
+    assert 'id="realtime-discard-btn"' in index_html
+    assert 'id="realtime-resonance-panel"' in index_html
+    assert index_html.index('src="realtime-client.js"') < index_html.index('src="app.js"')
+    assert index_html.index('src="realtime-dashboard.js"') < index_html.index('src="app.js"')
+
+
+def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "function getRealtimeConfig()" in app_js
+    assert "function beginRealtimePreview()" in app_js
+    assert "window.VocalAnalyzerApp = {" in app_js
+    assert "RealtimeDashboard.init()" in app_js
+    assert "appendSettingsToFormData(formData)" in app_js
+    assert "window.apiClient.uploadAnalysis()" in app_js
+
+
+def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() -> None:
+    source = REALTIME_DASHBOARD_JS_PATH.read_text()
+
+    assert "requestAnimationFrame" in source
+    assert "renderPacket(latestPacket)" in source
+    assert "realtime-level-fill" in source
+    assert "realtime-pitch-value" in source
+    assert "realtime-rolling-value" in source
+    assert "realtime-backpressure-value" in source
+    assert "realtime-resonance-panel" in source
+    assert "window.RealtimeDashboard" in source
 
 
 def test_eventsource_transport_error_does_not_stop_job() -> None:
