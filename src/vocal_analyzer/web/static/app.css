@@ -1162,6 +1162,42 @@ body {
   border-bottom-color: var(--accent);
 }
 
+@media (max-width: 620px) {
+  .header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .header h1 {
+    flex: 1 1 auto;
+  }
+
+  .header-tabs {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .header-tab {
+    padding-inline: 0.5rem;
+  }
+
+  .upload-area {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-left: 0;
+    min-width: 0;
+  }
+
+  .status-text {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* ── Benchmark dashboard ──────────────────────────── */
 
 .bench-dashboard {
