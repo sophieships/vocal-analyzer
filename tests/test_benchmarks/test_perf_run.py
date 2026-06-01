@@ -30,6 +30,27 @@ class TestBuildHistoryRecord:
         assert record["both_median_ms"] is None
         assert record["artifact_dir"] == "/tmp/run"
 
+    def test_records_realtime_websocket_metrics(self):
+        record = perf_run._build_history_record(
+            timestamp="20260401T180000Z",
+            git={},
+            env={},
+            file_info={},
+            analysis={"modes": {}},
+            memory={},
+            scaling_linear=True,
+            artifact_dir="/tmp/run",
+            realtime_websocket={
+                "p95_ms": 2.5,
+                "packet_count": 55,
+                "finalization": {"p95_ms": 12.0},
+            },
+        )
+
+        assert record["realtime_ws_p95_ms"] == 2.5
+        assert record["realtime_ws_packet_count"] == 55
+        assert record["realtime_ws_finalization_p95_ms"] == 12.0
+
 
 class TestAppendHistory:
     def test_writes_jsonl_record(self, tmp_path, monkeypatch):
@@ -246,6 +267,21 @@ class TestMainValidation:
             perf_run,
             "check_scaling_linearity",
             lambda _rows: True,
+        )
+        monkeypatch.setattr(
+            perf_run,
+            "measure_realtime_stream",
+            lambda runs: {"status": "ok", "p95_ms": 1.0, "packet_count": runs},
+        )
+        monkeypatch.setattr(
+            perf_run,
+            "measure_realtime_websocket_loopback",
+            lambda runs: {
+                "status": "ok",
+                "p95_ms": 2.0,
+                "packet_count": runs,
+                "finalization": {"p95_ms": 3.0},
+            },
         )
         monkeypatch.setattr(
             perf_run,

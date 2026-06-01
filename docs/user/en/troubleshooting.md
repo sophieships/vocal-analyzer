@@ -75,6 +75,42 @@ the metric is usable but less reliable than usual. Common reasons:
 - **Status shows "error" immediately.** The recording failed to
   load. Most likely the file is corrupt, unsupported, or zero-length.
 
+## Live microphone preview will not start
+
+- **The browser asks for permission every time.** Allow microphone
+  access for the exact origin you are using, such as
+  `http://127.0.0.1:8642`. If you switch between `localhost` and
+  `127.0.0.1`, the browser treats them as different sites.
+- **Permission was denied.** Re-enable microphone access in browser
+  site settings, then reload the dashboard and try **Live Mic** again.
+- **No microphone was found.** Check the operating-system input device,
+  then restart the browser if a newly attached USB interface does not
+  appear.
+- **AudioWorklet or WebSocket is unsupported.** Use a current desktop
+  browser. Live preview depends on both APIs; upload mode still works
+  without them.
+- **The realtime connection closes during Stop.** The final job may
+  still be running if it was already submitted. Check the dashboard
+  history before recording the same take again.
+
+See [Live microphone preview](/docs/realtime) for the full lifecycle,
+storage, and live-vs-final explanation.
+
+## Live preview feels delayed or drops packets
+
+The app drops stale live packets rather than letting memory grow without
+bound. If the Status tile reports dropped packets or the display lags:
+
+- close other CPU-heavy apps;
+- keep takes short while testing microphone placement;
+- prefer running the browser and server on the same machine;
+- use upload mode for canonical analysis when the live preview is under
+  load.
+
+Dropped live packets are a preview-quality warning. A stopped final
+report is produced from the recorded WAV through the normal batch
+pipeline.
+
 ## The numbers jump between takes
 
 Most variability across short, back-to-back takes is real — voice is

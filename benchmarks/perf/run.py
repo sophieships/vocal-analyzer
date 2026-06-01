@@ -34,6 +34,7 @@ from benchmarks.perf.paths import (
     resolve_default_fixture,
 )
 from benchmarks.perf.realtime import measure_realtime_stream
+from benchmarks.perf.realtime_websocket import measure_realtime_websocket_loopback
 from benchmarks.reporting import (
     environment_metadata,
     git_metadata,
@@ -69,6 +70,7 @@ def _build_history_record(
     scaling_linear: bool,
     artifact_dir: str,
     realtime: dict[str, object] | None = None,
+    realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> dict[str, object]:
@@ -93,6 +95,13 @@ def _build_history_record(
     if realtime:
         record["realtime_p95_ms"] = realtime.get("p95_ms")
         record["realtime_packet_count"] = realtime.get("packet_count")
+    if realtime_websocket:
+        record["realtime_ws_p95_ms"] = realtime_websocket.get("p95_ms")
+        record["realtime_ws_packet_count"] = realtime_websocket.get("packet_count")
+        finalization = realtime_websocket.get("finalization", {})
+        record["realtime_ws_finalization_p95_ms"] = (
+            finalization.get("p95_ms") if isinstance(finalization, dict) else None
+        )
     if web_pipeline:
         phases = web_pipeline.get("phases", {})
         total = phases.get("total", {}) if isinstance(phases, dict) else {}
@@ -125,6 +134,7 @@ def _render_summary_md(
     scaling: list[dict[str, object]],
     scaling_linear: bool,
     realtime: dict[str, object] | None = None,
+    realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> str:
@@ -196,6 +206,30 @@ def _render_summary_md(
             f"- Over-budget packets: {over_budget}",
             "",
         ])
+    if realtime_websocket:
+        cadence = realtime_websocket.get("cadence", {})
+        queue = realtime_websocket.get("queue_depth", {})
+        finalization = realtime_websocket.get("finalization", {})
+        lines.extend([
+            "## Realtime WebSocket Loopback",
+            "",
+            f"- Status: {realtime_websocket.get('status')}",
+            f"- p50/p95/p99: {realtime_websocket.get('p50_ms')}ms / "
+            f"{realtime_websocket.get('p95_ms')}ms / "
+            f"{realtime_websocket.get('p99_ms')}ms",
+            f"- Packets: {realtime_websocket.get('packet_count')}",
+            f"- Max queue depth: {queue.get('max') if isinstance(queue, dict) else None}",
+            f"- Dropped packets: "
+            f"{queue.get('dropped_packets') if isinstance(queue, dict) else None}",
+            f"- Over-budget packets: "
+            f"{cadence.get('over_budget_packets') if isinstance(cadence, dict) else None}",
+            f"- Fell behind cadence: "
+            f"{cadence.get('fell_behind') if isinstance(cadence, dict) else None}",
+            f"- Finalization p50/p95: "
+            f"{finalization.get('p50_ms') if isinstance(finalization, dict) else None}ms / "
+            f"{finalization.get('p95_ms') if isinstance(finalization, dict) else None}ms",
+            "",
+        ])
     if web_pipeline:
         lines.extend([
             "## Web-equivalent Pipeline",
@@ -250,6 +284,7 @@ def _print_summary(
     scaling_linear: bool,
     run_dir: Path,
     realtime: dict[str, object] | None = None,
+    realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> None:
@@ -299,6 +334,22 @@ def _print_summary(
             f"p95 {realtime.get('p95_ms')}ms, "
             f"p99 {realtime.get('p99_ms')}ms"
         )
+    if realtime_websocket:
+        cadence = realtime_websocket.get("cadence", {})
+        finalization = realtime_websocket.get("finalization", {})
+        print()
+        print(
+            "Realtime WebSocket: "
+            f"p50 {realtime_websocket.get('p50_ms')}ms, "
+            f"p95 {realtime_websocket.get('p95_ms')}ms, "
+            f"fell behind {cadence.get('fell_behind') if isinstance(cadence, dict) else '?'}"
+        )
+        if isinstance(finalization, dict):
+            print(
+                "  Finalization: "
+                f"p95 {finalization.get('p95_ms')}ms, "
+                f"job ids {finalization.get('job_ids')}"
+            )
     if web_pipeline:
         print()
         print("Web-equivalent pipeline:")
@@ -514,6 +565,15 @@ def main() -> None:
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
+    print("Measuring realtime WebSocket loopback...")
+    try:
+        realtime_websocket = _measure_step(
+            "realtime websocket",
+            lambda: measure_realtime_websocket_loopback(runs=args.runs),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
     include_web = bool(getattr(args, "include_web", False))
     include_cli = bool(getattr(args, "include_cli", False))
     include_transcription = bool(getattr(args, "include_transcription", False))
@@ -569,6 +629,7 @@ def main() -> None:
         scaling_linear=scaling_linear,
         run_dir=run_dir,
         realtime=realtime,
+        realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,
     )
@@ -585,6 +646,7 @@ def main() -> None:
         "scaling": scaling,
         "scaling_linear": scaling_linear,
         "realtime": realtime,
+        "realtime_websocket": realtime_websocket,
         "web_pipeline": web_pipeline,
         "cli": cli,
     }
@@ -600,6 +662,7 @@ def main() -> None:
         scaling=scaling,
         scaling_linear=scaling_linear,
         realtime=realtime,
+        realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,
     )
@@ -615,6 +678,7 @@ def main() -> None:
         scaling_linear=scaling_linear,
         artifact_dir=str(run_dir),
         realtime=realtime,
+        realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,
     )
