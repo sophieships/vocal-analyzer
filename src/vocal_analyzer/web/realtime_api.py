@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 from collections.abc import Mapping
@@ -360,8 +359,12 @@ async def _finish_sender_task(
     except TimeoutError:
         logger.warning("Timed out waiting for realtime sender task to finish.")
         sender_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        try:
             await sender_task
+        except asyncio.CancelledError:
+            return
+        except Exception:
+            logger.exception("Realtime sender task failed after cancellation.")
     except Exception:
         logger.exception("Realtime sender task failed during cleanup.")
 
