@@ -19,6 +19,7 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
     scrub_pydantic_errors,
 )
+from vocal_analyzer.web.realtime_api import realtime_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
+    app.include_router(realtime_router, prefix="/api/v1")
 
     app.router.on_startup.append(reconcile_abandoned_jobs)
     # The docs router must land before the root StaticFiles mount below.
