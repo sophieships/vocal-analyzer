@@ -8,24 +8,15 @@ import pytest
 
 import benchmarks.perf.realtime_websocket as realtime_ws
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api, realtime_api
+from vocal_analyzer.web import api
 
 
 def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        api._executor,
-        "submit",
-        lambda *_args, **_kwargs: type("Result", (), {"result": lambda self: None})(),
-    )
-    monkeypatch.setattr(
-        realtime_api,
-        "submit_analysis_job_from_audio",
-        lambda *_args, **_kwargs: "job-loopback",
-    )
+    durable_store = JobStore(tmp_path / "durable-jobs")
+    monkeypatch.setattr(api, "_job_store", durable_store)
 
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
@@ -40,6 +31,8 @@ def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
     assert result["cadence"]["fell_behind"] is False
     assert result["finalization"]["enabled"] is True
     assert result["finalization"]["job_ids"] == 1
+    assert durable_store.list()[0] == []
+    assert api._job_store is durable_store
 
 
 def test_websocket_loopback_reports_cadence_over_budget(
@@ -47,11 +40,6 @@ def test_websocket_loopback_reports_cadence_over_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
-    monkeypatch.setattr(
-        realtime_api,
-        "submit_analysis_job_from_audio",
-        lambda *_args, **_kwargs: "job-loopback",
-    )
 
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
