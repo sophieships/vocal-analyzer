@@ -23,6 +23,7 @@ from vocal_analyzer.realtime.models import (
 DEFAULT_MAX_QUEUE_CHUNKS: Final[int] = 8
 DEFAULT_MAX_OUTPUT_PACKETS: Final[int] = 128
 DEFAULT_MAX_SESSION_DURATION_S: Final[float] = 10 * 60.0
+DEFAULT_IDLE_TIMEOUT_S: Final[float] = 30.0
 DEFAULT_MAX_ACTIVE_SESSIONS: Final[int] = 2
 
 AnalyzerFactory = Callable[[RealtimeConfig], StreamingAnalyzer]

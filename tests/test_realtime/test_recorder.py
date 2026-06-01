@@ -90,6 +90,8 @@ def test_pcm_recorder_discard_removes_partial_wav_after_finalize_failure(
 
     assert raw_path.exists()
     assert wav_path.exists()
+    with pytest.raises(ValueError, match="finalization failed"):
+        recorder.finalize_wav(wav_path)
     recorder.discard()
 
     assert not raw_path.exists()

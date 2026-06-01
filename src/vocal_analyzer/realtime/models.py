@@ -9,7 +9,6 @@ from typing import Any, Final, Literal, TypeAlias
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
-REALTIME_SUMMARY_SCHEMA: Final[str] = "realtime-summary-v1"
 
 RealtimeConfidenceLabel: TypeAlias = Literal[
     "high",
@@ -502,7 +501,6 @@ class RealtimeFrameMetrics:
     rms_dbfs: float | None = None
     peak_dbfs: float | None = None
     clipping_fraction: float = 0.0
-    window_duration_s: float | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -526,12 +524,6 @@ class RealtimeFrameMetrics:
             "clipping_fraction",
             _validate_probability("clipping_fraction", self.clipping_fraction),
         )
-        if self.window_duration_s is not None:
-            object.__setattr__(
-                self,
-                "window_duration_s",
-                _validate_positive("window_duration_s", self.window_duration_s),
-            )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -544,7 +536,6 @@ class RealtimeFrameMetrics:
             "rms_dbfs": self.rms_dbfs,
             "peak_dbfs": self.peak_dbfs,
             "clipping_fraction": self.clipping_fraction,
-            "window_duration_s": self.window_duration_s,
         }
 
     @classmethod
@@ -562,7 +553,6 @@ class RealtimeFrameMetrics:
                 "rms_dbfs",
                 "peak_dbfs",
                 "clipping_fraction",
-                "window_duration_s",
             },
         )
         _require_wire_keys(
@@ -588,10 +578,6 @@ class RealtimeFrameMetrics:
                 data,
                 "clipping_fraction",
                 0.0,
-            ),
-            window_duration_s=_optional_non_negative(
-                "window_duration_s",
-                data.get("window_duration_s"),
             ),
         )
 
@@ -1103,102 +1089,4 @@ class RealtimePacket:
             status=RealtimeStatus.from_dict(
                 _require_mapping("RealtimePacket", data, "status")
             ),
-        )
-
-
-@dataclass(frozen=True)
-class RealtimeSessionSummary:
-    """Terminal summary for a realtime recording session."""
-
-    duration_s: float
-    sample_rate_hz: int
-    packet_count: int
-    dropped_packets: int = 0
-    dropped_samples: int = 0
-    clipped_frame_count: int = 0
-    finalized_job_id: str | None = None
-    discarded: bool = False
-    schema_version: str = REALTIME_SUMMARY_SCHEMA
-
-    def __post_init__(self) -> None:
-        if self.schema_version != REALTIME_SUMMARY_SCHEMA:
-            raise ValueError(f"schema_version must be {REALTIME_SUMMARY_SCHEMA!r}")
-        sample_rate_hz = _validate_strict_int("sample_rate_hz", self.sample_rate_hz)
-        object.__setattr__(
-            self,
-            "duration_s",
-            _validate_non_negative("duration_s", self.duration_s),
-        )
-        if not 8_000 <= sample_rate_hz <= 192_000:
-            raise ValueError("sample_rate_hz must be between 8000 and 192000")
-        object.__setattr__(self, "sample_rate_hz", sample_rate_hz)
-        for name in ("packet_count", "dropped_packets", "dropped_samples", "clipped_frame_count"):
-            value = _validate_strict_int(name, getattr(self, name))
-            if value < 0:
-                raise ValueError(f"{name} must be non-negative")
-            object.__setattr__(self, name, value)
-        if self.finalized_job_id is not None and not isinstance(self.finalized_job_id, str):
-            raise ValueError("finalized_job_id must be a string or None")
-        object.__setattr__(self, "discarded", _validate_bool("discarded", self.discarded))
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "schema_version": self.schema_version,
-            "duration_s": self.duration_s,
-            "sample_rate_hz": self.sample_rate_hz,
-            "packet_count": self.packet_count,
-            "dropped_packets": self.dropped_packets,
-            "dropped_samples": self.dropped_samples,
-            "clipped_frame_count": self.clipped_frame_count,
-            "finalized_job_id": self.finalized_job_id,
-            "discarded": self.discarded,
-        }
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> RealtimeSessionSummary:
-        _reject_unknown_keys(
-            "RealtimeSessionSummary",
-            data,
-            {
-                "schema_version",
-                "duration_s",
-                "sample_rate_hz",
-                "packet_count",
-                "dropped_packets",
-                "dropped_samples",
-                "clipped_frame_count",
-                "finalized_job_id",
-                "discarded",
-            },
-        )
-        _require_wire_keys(
-            "RealtimeSessionSummary",
-            data,
-            ("schema_version", "duration_s", "sample_rate_hz", "packet_count"),
-        )
-        return cls(
-            schema_version=_require_string("RealtimeSessionSummary", data, "schema_version"),
-            duration_s=_require_number("RealtimeSessionSummary", data, "duration_s"),
-            sample_rate_hz=_require_int("RealtimeSessionSummary", data, "sample_rate_hz"),
-            packet_count=_require_int("RealtimeSessionSummary", data, "packet_count"),
-            dropped_packets=_optional_int(
-                "RealtimeSessionSummary",
-                data,
-                "dropped_packets",
-                0,
-            ),
-            dropped_samples=_optional_int(
-                "RealtimeSessionSummary",
-                data,
-                "dropped_samples",
-                0,
-            ),
-            clipped_frame_count=_optional_int(
-                "RealtimeSessionSummary",
-                data,
-                "clipped_frame_count",
-                0,
-            ),
-            finalized_job_id=data.get("finalized_job_id"),
-            discarded=_optional_bool("RealtimeSessionSummary", data, "discarded", False),
         )

@@ -29,8 +29,12 @@ def estimate_live_resonance(
         raise ValueError("sample_rate_hz must be positive")
     if not isfinite(formant_ceiling_hz) or formant_ceiling_hz <= 0:
         raise ValueError("formant_ceiling_hz must be finite and positive")
-    if isinstance(min_voiced_frames, bool) or min_voiced_frames <= 0:
-        raise ValueError("min_voiced_frames must be positive")
+    if (
+        isinstance(min_voiced_frames, bool)
+        or not isinstance(min_voiced_frames, int)
+        or min_voiced_frames <= 0
+    ):
+        raise ValueError("min_voiced_frames must be a positive integer")
     mono = np.asarray(samples, dtype=np.float64)
     if mono.ndim != 1:
         raise ValueError("samples must be a mono 1-D array")

@@ -10,6 +10,7 @@ import pytest
 from tests.helpers.streaming_audio import awkward_chunks, sine_wave, timestamped_chunks
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime.pitch import PitchEstimate
 
 
 def _normalized_packets(packets):
@@ -77,6 +78,49 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
     assert len(packets) == 5
     assert packets[-1].timestamp_s == pytest.approx(0.080)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
+
+
+def test_streaming_analyzer_windows_multi_hop_chunks_by_frame_position(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import vocal_analyzer.realtime.analyzer as analyzer_module
+
+    observed_tail_values: list[float] = []
+
+    def estimate_from_window_tail(samples, *, sample_rate_hz: int, **_kwargs):
+        assert sample_rate_hz == 16_000
+        assert len(samples) > 0
+        observed_tail_values.append(float(samples[-1]))
+        return PitchEstimate(
+            f0_hz=round(float(samples[-1]) * 1000.0, 1),
+            confidence=1.0,
+            voiced=True,
+            window_duration_s=len(samples) / sample_rate_hz,
+        )
+
+    monkeypatch.setattr(analyzer_module, "estimate_f0", estimate_from_window_tail)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            packet_duration_s=0.020,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+        )
+    )
+    samples = np.concatenate(
+        (
+            np.full(320, 0.1, dtype=np.float32),
+            np.full(320, 0.2, dtype=np.float32),
+            np.full(320, 0.3, dtype=np.float32),
+        )
+    )
+
+    packets = analyzer.accept_samples(samples, sample_rate_hz=16_000, timestamp_s=0.0)
+
+    assert [packet.frame.f0_hz for packet in packets] == [100.0, 200.0, 300.0]
+    assert [packet.input.peak for packet in packets] == pytest.approx([0.1, 0.2, 0.3])
+    assert packets[-1].rolling is not None
+    assert packets[-1].rolling.median_f0_hz == pytest.approx(200.0)
+    assert observed_tail_values == pytest.approx([0.1, 0.2, 0.3])
 
 
 def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyPatch) -> None:

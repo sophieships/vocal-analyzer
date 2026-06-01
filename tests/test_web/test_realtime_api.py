@@ -42,12 +42,17 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
         assert websocket.receive_json()["type"] == "started"
 
         websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
-        message = websocket.receive_json()
+        packets: list[RealtimePacket] = []
+        while len(packets) < 5:
+            message = websocket.receive_json()
+            assert message["type"] == "packet"
+            packets.append(RealtimePacket.from_dict(message["packet"]))
 
-        assert message["type"] == "packet"
-        packet = RealtimePacket.from_dict(message["packet"])
+        packet = packets[-1]
         assert packet.schema_version == REALTIME_PACKET_SCHEMA
-        assert packet.input.sample_count == len(fixture.samples)
+        assert {packet.input.sample_count for packet in packets} == {
+            round(config.packet_duration_s * fixture.sample_rate_hz)
+        }
         assert packet.frame.f0_hz == pytest.approx(180.0, abs=2.0)
         assert packet.rolling is not None
 

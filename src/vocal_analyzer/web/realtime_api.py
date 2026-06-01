@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, cast
@@ -25,6 +26,8 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
 )
 from vocal_analyzer.web.realtime_sessions import (
+    DEFAULT_IDLE_TIMEOUT_S,
+    DEFAULT_MAX_SESSION_DURATION_S,
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
     RealtimeSessionClosedError,
@@ -40,10 +43,13 @@ REALTIME_WS_PATH: Final[str] = "/realtime/ws"
 CODE_REALTIME_PROTOCOL = "realtime_protocol_error"
 CODE_REALTIME_AUDIO_INVALID = "realtime_audio_invalid"
 CODE_REALTIME_SESSION_LIMIT = "realtime_session_limit"
+CODE_REALTIME_TIMEOUT = "realtime_timeout"
 
 _PROFILE_KEYS: Final[frozenset[str]] = frozenset({"profile", "goal_profile"})
 _CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
 _FINAL_FILENAME: Final[str] = "realtime-session.wav"
+REALTIME_IDLE_TIMEOUT_S: Final[float] = DEFAULT_IDLE_TIMEOUT_S
+REALTIME_WALL_TIMEOUT_S: Final[float] = DEFAULT_MAX_SESSION_DURATION_S
 
 
 @dataclass
@@ -54,6 +60,10 @@ class _RealtimeConnection:
     final_audio_submitted: bool = False
 
 
+class _RealtimeReceiveTimeoutError(RuntimeError):
+    """Raised when a realtime WebSocket receive deadline expires."""
+
+
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
     """Stream browser PCM into the realtime analyzer and emit preview packets."""
@@ -61,9 +71,23 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     connection: _RealtimeConnection | None = None
     sender_task: asyncio.Task[None] | None = None
     sender_stop = asyncio.Event()
+    wall_deadline_s = time.monotonic() + REALTIME_WALL_TIMEOUT_S
     try:
         while True:
-            message = await websocket.receive()
+            try:
+                message = await _receive_realtime_message(
+                    websocket,
+                    wall_deadline_s=wall_deadline_s,
+                )
+            except _RealtimeReceiveTimeoutError as exc:
+                await _send_control_error_and_close(
+                    websocket,
+                    sender_task=sender_task,
+                    sender_stop=sender_stop,
+                    code=CODE_REALTIME_TIMEOUT,
+                    message=str(exc),
+                )
+                return
             if message.get("type") == "websocket.disconnect":
                 return
             if "text" in message:
@@ -87,10 +111,12 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                 continue
             if "bytes" in message:
                 if connection is None:
-                    await _send_error_and_close(
+                    await _send_control_error_and_close(
                         websocket,
-                        CODE_REALTIME_PROTOCOL,
-                        "Send a start message before streaming audio.",
+                        sender_task=sender_task,
+                        sender_stop=sender_stop,
+                        code=CODE_REALTIME_PROTOCOL,
+                        message="Send a start message before streaming audio.",
                     )
                     return
                 try:
@@ -103,10 +129,12 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     UnusableAudioError,
                     ValueError,
                 ) as exc:
-                    await _send_error_and_close(
+                    await _send_control_error_and_close(
                         websocket,
-                        CODE_REALTIME_AUDIO_INVALID,
-                        str(exc),
+                        sender_task=sender_task,
+                        sender_stop=sender_stop,
+                        code=CODE_REALTIME_AUDIO_INVALID,
+                        message=str(exc),
                     )
                     return
     except WebSocketDisconnect:
@@ -129,35 +157,43 @@ async def _handle_text_message(
     try:
         payload = json.loads(text)
     except json.JSONDecodeError:
-        await _send_error_and_close(
+        await _send_control_error_and_close(
             websocket,
-            CODE_REALTIME_PROTOCOL,
-            "Realtime control messages must be JSON objects.",
+            sender_task=sender_task,
+            sender_stop=sender_stop,
+            code=CODE_REALTIME_PROTOCOL,
+            message="Realtime control messages must be JSON objects.",
         )
         return True, connection
     if not isinstance(payload, Mapping):
-        await _send_error_and_close(
+        await _send_control_error_and_close(
             websocket,
-            CODE_REALTIME_PROTOCOL,
-            "Realtime control messages must be JSON objects.",
+            sender_task=sender_task,
+            sender_stop=sender_stop,
+            code=CODE_REALTIME_PROTOCOL,
+            message="Realtime control messages must be JSON objects.",
         )
         return True, connection
 
     message_type = payload.get("type")
     if message_type not in _CONTROL_TYPES:
-        await _send_error_and_close(
+        await _send_control_error_and_close(
             websocket,
-            CODE_REALTIME_PROTOCOL,
-            "Realtime control message type must be start, stop, or discard.",
+            sender_task=sender_task,
+            sender_stop=sender_stop,
+            code=CODE_REALTIME_PROTOCOL,
+            message="Realtime control message type must be start, stop, or discard.",
         )
         return True, connection
 
     if message_type == "start":
         if connection is not None:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_REALTIME_PROTOCOL,
-                "Realtime session has already started.",
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_REALTIME_PROTOCOL,
+                message="Realtime session has already started.",
             )
             return True, connection
         try:
@@ -178,27 +214,35 @@ async def _handle_text_message(
                 settings=settings,
             )
         except ValidationError as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_VALIDATION_FAILED,
-                format_pydantic_message(cast(list[dict[str, Any]], exc.errors()))
-                or "validation failed",
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_VALIDATION_FAILED,
+                message=(
+                    format_pydantic_message(cast(list[dict[str, Any]], exc.errors()))
+                    or "validation failed"
+                ),
                 details={"message_type": "start"},
             )
             return True, connection
         except ValueError as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_VALIDATION_FAILED,
-                str(exc),
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_VALIDATION_FAILED,
+                message=str(exc),
                 details={"message_type": "start"},
             )
             return True, connection
         except ActiveRealtimeSessionLimitError as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_REALTIME_SESSION_LIMIT,
-                str(exc),
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_REALTIME_SESSION_LIMIT,
+                message=str(exc),
                 close_code=1013,
             )
             return True, connection
@@ -235,26 +279,32 @@ async def _handle_text_message(
             )
             connection.final_audio_submitted = True
         except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_REALTIME_AUDIO_INVALID,
-                str(exc),
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_REALTIME_AUDIO_INVALID,
+                message=str(exc),
             )
             return True, connection
         except OSError as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_AUDIO_SAVE_FAILED,
-                "Failed to save realtime session audio.",
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to save realtime session audio.",
                 details={"error": str(exc)},
                 close_code=1011,
             )
             return True, connection
         except Exception as exc:
-            await _send_error_and_close(
+            await _send_control_error_and_close(
                 websocket,
-                CODE_AUDIO_SAVE_FAILED,
-                "Failed to create realtime analysis job.",
+                sender_task=sender_task,
+                sender_stop=sender_stop,
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to create realtime analysis job.",
                 details={"error": str(exc)},
                 close_code=1011,
             )
@@ -335,6 +385,25 @@ def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> s
     )
 
 
+async def _receive_realtime_message(
+    websocket: WebSocket,
+    *,
+    wall_deadline_s: float,
+) -> dict[str, Any]:
+    remaining_wall_s = wall_deadline_s - time.monotonic()
+    if remaining_wall_s <= 0:
+        raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.")
+    timeout_s = min(REALTIME_IDLE_TIMEOUT_S, remaining_wall_s)
+    try:
+        return await asyncio.wait_for(websocket.receive(), timeout=timeout_s)
+    except TimeoutError as exc:
+        if time.monotonic() >= wall_deadline_s:
+            raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.") from exc
+        raise _RealtimeReceiveTimeoutError(
+            "Realtime session timed out waiting for audio."
+        ) from exc
+
+
 async def _discard_connection(connection: _RealtimeConnection) -> None:
     await asyncio.to_thread(connection.session.close, discard=True)
     if not connection.final_audio_submitted:
@@ -376,7 +445,7 @@ async def _send_session_packets(
 ) -> None:
     while not stop_event.is_set() or session.has_pending_output:
         for packet in session.drain_packets():
-            if websocket.client_state != WebSocketState.CONNECTED:
+            if websocket.application_state != WebSocketState.CONNECTED:
                 return
             await websocket.send_json({"type": "packet", "packet": packet.to_dict()})
         error = session.error
@@ -391,6 +460,28 @@ async def _send_session_packets(
         await asyncio.sleep(0.005)
 
 
+async def _send_control_error_and_close(
+    websocket: WebSocket,
+    code: str,
+    message: str,
+    *,
+    sender_task: asyncio.Task[None] | None,
+    sender_stop: asyncio.Event,
+    details: dict[str, Any] | None = None,
+    close_code: int = 1008,
+) -> None:
+    sender_stop.set()
+    if sender_task is not None:
+        await _finish_sender_task(sender_task, cancel=True)
+    await _send_error_and_close(
+        websocket,
+        code,
+        message,
+        details=details,
+        close_code=close_code,
+    )
+
+
 async def _send_error_and_close(
     websocket: WebSocket,
     code: str,
@@ -399,7 +490,9 @@ async def _send_error_and_close(
     details: dict[str, Any] | None = None,
     close_code: int = 1008,
 ) -> None:
-    if websocket.client_state == WebSocketState.CONNECTED:
+    if websocket.application_state != WebSocketState.CONNECTED:
+        return
+    try:
         await websocket.send_json(
             {
                 "type": "error",
@@ -411,4 +504,9 @@ async def _send_error_and_close(
                 ).to_payload(),
             }
         )
+    except (RuntimeError, WebSocketDisconnect):
+        return
+    try:
         await websocket.close(code=close_code)
+    except (RuntimeError, WebSocketDisconnect):
+        return
