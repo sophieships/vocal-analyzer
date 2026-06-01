@@ -19,12 +19,12 @@ from vocal_analyzer.engine.sibilants import (
     MIN_SAMPLE_RATE_HZ,
     MOMENT_BAND_HIGH_HZ,
     MOMENT_BAND_LOW_HZ,
-    _aggregate_sibilant_segments,
-    _detect_candidate_frames,
-    _form_sibilant_segments,
-    _frame_frequency_view,
-    _merge_candidate_frames,
-    _spectral_center_of_gravity,
+    aggregate_sibilant_segments,
+    detect_sibilant_candidate_frames,
+    form_sibilant_segments,
+    merge_sibilant_candidate_frames,
+    sibilant_frame_frequency_view,
+    sibilant_spectral_moments,
 )
 
 
@@ -77,9 +77,9 @@ def test_prepare_formant_analysis_can_skip_corridor_search(
 
 
 def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> None:
-    # These are intentional private seams: the realtime sibilant accumulator
-    # reuses the batch detector's frame decisions instead of reimplementing
-    # another spectral detector with subtly different thresholds.
+    # The realtime accumulator reuses the batch detector's frame decisions
+    # instead of reimplementing another spectral detector with subtly
+    # different thresholds.
     assert MIN_SAMPLE_RATE_HZ == 16_000
     assert FRAME_DURATION_S == 0.025
     assert HOP_DURATION_S == 0.010
@@ -89,12 +89,12 @@ def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> Non
     assert MOMENT_BAND_HIGH_HZ == 11_000.0
 
     for helper in (
-        _frame_frequency_view,
-        _spectral_center_of_gravity,
-        _detect_candidate_frames,
-        _merge_candidate_frames,
-        _form_sibilant_segments,
-        _aggregate_sibilant_segments,
+        sibilant_frame_frequency_view,
+        sibilant_spectral_moments,
+        detect_sibilant_candidate_frames,
+        merge_sibilant_candidate_frames,
+        form_sibilant_segments,
+        aggregate_sibilant_segments,
     ):
         assert callable(helper)
 
@@ -108,7 +108,7 @@ def test_sibilant_candidate_detector_accepts_frame_level_voicing_info() -> None:
         total_frames=0,
     )
 
-    frames = _detect_candidate_frames(sound, voiced_info)
+    frames = detect_sibilant_candidate_frames(sound, voiced_info)
 
     assert frames
     assert all(frame.center_time > 0.0 for frame in frames)
