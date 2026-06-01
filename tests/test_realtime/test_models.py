@@ -151,6 +151,18 @@ def test_config_rejects_impossible_values(kwargs: dict, message: str) -> None:
         RealtimeConfig(**kwargs)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"sample_rate_hz": True},
+        {"channel_count": False},
+    ],
+)
+def test_config_constructor_rejects_bool_int_fields(kwargs: dict) -> None:
+    with pytest.raises(ValueError):
+        RealtimeConfig(**kwargs)
+
+
 @pytest.mark.parametrize("enabled_metrics", [None, 42, "levels", (1,)])
 def test_config_from_dict_rejects_non_array_enabled_metrics(enabled_metrics) -> None:
     data = RealtimeConfig().to_dict()
@@ -291,6 +303,63 @@ def test_packet_rejects_negative_timestamp() -> None:
             input=packet.input,
             frame=packet.frame,
         )
+
+
+@pytest.mark.parametrize(
+    "factory",
+    [
+        lambda: RealtimeInputMetrics(
+            sample_count=True,
+            duration_s=0.020,
+            rms=0.1,
+            peak=0.2,
+            clipping_fraction=0.0,
+        ),
+        lambda: RealtimeInputMetrics(
+            sample_count=320,
+            duration_s=0.020,
+            rms=0.1,
+            peak=0.2,
+            clipping_fraction=0.0,
+            is_silence=0,
+        ),
+        lambda: RealtimeFrameMetrics(
+            timestamp_s=0.0,
+            duration_s=0.020,
+            voiced=1,
+            confidence="low",
+        ),
+        lambda: RealtimePacket(
+            packet_index=True,
+            timestamp_s=0.0,
+            input=_make_packet().input,
+            frame=_make_packet().frame,
+        ),
+        lambda: RealtimeSibilantEstimate(confidence="low", segment_count=True),
+        lambda: RealtimeStatus(queue_depth=True),
+        lambda: RealtimeStatus(dropped_packets=True),
+        lambda: RealtimeStatus(dropped_samples=True),
+        lambda: RealtimeSessionSummary(
+            duration_s=1.0,
+            sample_rate_hz=True,
+            packet_count=50,
+        ),
+        lambda: RealtimeSessionSummary(
+            duration_s=1.0,
+            sample_rate_hz=16_000,
+            packet_count=True,
+        ),
+        lambda: RealtimeSessionSummary(
+            duration_s=1.0,
+            sample_rate_hz=16_000,
+            packet_count=50,
+            discarded=0,
+        ),
+    ],
+)
+def test_constructors_reject_collapsed_bool_int_fields(factory) -> None:
+    with pytest.raises(ValueError):
+        factory()
 
 
 def test_packet_rejects_invalid_packet_index() -> None:

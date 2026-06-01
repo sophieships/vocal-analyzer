@@ -109,6 +109,18 @@ def _validate_probability(name: str, value: float) -> float:
     return value
 
 
+def _validate_strict_int(name: str, value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an integer")
+    return value
+
+
+def _validate_bool(name: str, value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be a boolean")
+    return value
+
+
 def _validate_confidence(value: str) -> RealtimeConfidenceLabel:
     if value not in VALID_REALTIME_CONFIDENCE_LABELS:
         raise ValueError(
@@ -184,10 +196,7 @@ def _require_string(dto_name: str, data: Mapping[str, Any], key: str) -> str:
 
 def _require_int(dto_name: str, data: Mapping[str, Any], key: str) -> int:
     _require_wire_key(dto_name, data, key)
-    value = data[key]
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{dto_name} field {key!r} must be an integer")
-    return value
+    return _validate_strict_int(f"{dto_name} field {key!r}", data[key])
 
 
 def _optional_int(
@@ -203,10 +212,7 @@ def _optional_int(
 
 def _require_bool(dto_name: str, data: Mapping[str, Any], key: str) -> bool:
     _require_wire_key(dto_name, data, key)
-    value = data[key]
-    if not isinstance(value, bool):
-        raise ValueError(f"{dto_name} field {key!r} must be a boolean")
-    return value
+    return _validate_bool(f"{dto_name} field {key!r}", data[key])
 
 
 def _optional_bool(
@@ -313,15 +319,19 @@ class RealtimeConfig:
     def __post_init__(self) -> None:
         if self.schema_version != REALTIME_CONFIG_SCHEMA:
             raise ValueError(f"schema_version must be {REALTIME_CONFIG_SCHEMA!r}")
-        if not 8_000 <= self.sample_rate_hz <= 192_000:
+        sample_rate_hz = _validate_strict_int("sample_rate_hz", self.sample_rate_hz)
+        channel_count = _validate_strict_int("channel_count", self.channel_count)
+        if not 8_000 <= sample_rate_hz <= 192_000:
             raise ValueError("sample_rate_hz must be between 8000 and 192000")
-        if not 1 <= self.channel_count <= 2:
+        if not 1 <= channel_count <= 2:
             raise ValueError("channel_count must be 1 or 2")
         floor = _validate_positive("pitch_floor_hz", self.pitch_floor_hz)
         ceiling = _validate_positive("pitch_ceiling_hz", self.pitch_ceiling_hz)
         if floor >= ceiling:
             raise ValueError("pitch_floor_hz must be lower than pitch_ceiling_hz")
         enabled_metrics = _coerce_enabled_metrics(self.enabled_metrics)
+        object.__setattr__(self, "sample_rate_hz", sample_rate_hz)
+        object.__setattr__(self, "channel_count", channel_count)
         object.__setattr__(self, "pitch_floor_hz", floor)
         object.__setattr__(self, "pitch_ceiling_hz", ceiling)
         object.__setattr__(self, "enabled_metrics", enabled_metrics)
@@ -413,8 +423,10 @@ class RealtimeInputMetrics:
     is_silence: bool = False
 
     def __post_init__(self) -> None:
-        if self.sample_count < 0:
+        sample_count = _validate_strict_int("sample_count", self.sample_count)
+        if sample_count < 0:
             raise ValueError("sample_count must be non-negative")
+        object.__setattr__(self, "sample_count", sample_count)
         object.__setattr__(
             self,
             "duration_s",
@@ -427,6 +439,7 @@ class RealtimeInputMetrics:
             "clipping_fraction",
             _validate_probability("clipping_fraction", self.clipping_fraction),
         )
+        object.__setattr__(self, "is_silence", _validate_bool("is_silence", self.is_silence))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -498,6 +511,7 @@ class RealtimeFrameMetrics:
             _validate_non_negative("timestamp_s", self.timestamp_s),
         )
         object.__setattr__(self, "duration_s", _validate_positive("duration_s", self.duration_s))
+        object.__setattr__(self, "voiced", _validate_bool("voiced", self.voiced))
         object.__setattr__(self, "confidence", _validate_confidence(self.confidence))
         object.__setattr__(self, "reasons", _coerce_reasons(self.reasons))
         object.__setattr__(self, "f0_hz", _optional_non_negative("f0_hz", self.f0_hz))
@@ -708,8 +722,10 @@ class RealtimeSibilantEstimate:
     total_duration_s: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.segment_count < 0:
+        segment_count = _validate_strict_int("segment_count", self.segment_count)
+        if segment_count < 0:
             raise ValueError("segment_count must be non-negative")
+        object.__setattr__(self, "segment_count", segment_count)
         object.__setattr__(self, "confidence", _validate_confidence(self.confidence))
         object.__setattr__(self, "reasons", _coerce_reasons(self.reasons))
         for name in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"):
@@ -932,12 +948,18 @@ class RealtimeStatus:
     reasons: tuple[RealtimeReasonCode, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
-        if self.queue_depth < 0:
+        queue_depth = _validate_strict_int("queue_depth", self.queue_depth)
+        dropped_packets = _validate_strict_int("dropped_packets", self.dropped_packets)
+        dropped_samples = _validate_strict_int("dropped_samples", self.dropped_samples)
+        if queue_depth < 0:
             raise ValueError("queue_depth must be non-negative")
-        if self.dropped_packets < 0:
+        if dropped_packets < 0:
             raise ValueError("dropped_packets must be non-negative")
-        if self.dropped_samples < 0:
+        if dropped_samples < 0:
             raise ValueError("dropped_samples must be non-negative")
+        object.__setattr__(self, "queue_depth", queue_depth)
+        object.__setattr__(self, "dropped_packets", dropped_packets)
+        object.__setattr__(self, "dropped_samples", dropped_samples)
         object.__setattr__(
             self,
             "analysis_latency_ms",
@@ -1001,8 +1023,10 @@ class RealtimePacket:
     def __post_init__(self) -> None:
         if self.schema_version != REALTIME_PACKET_SCHEMA:
             raise ValueError(f"schema_version must be {REALTIME_PACKET_SCHEMA!r}")
-        if self.packet_index < 0:
+        packet_index = _validate_strict_int("packet_index", self.packet_index)
+        if packet_index < 0:
             raise ValueError("packet_index must be non-negative")
+        object.__setattr__(self, "packet_index", packet_index)
         object.__setattr__(
             self,
             "timestamp_s",
@@ -1099,18 +1123,23 @@ class RealtimeSessionSummary:
     def __post_init__(self) -> None:
         if self.schema_version != REALTIME_SUMMARY_SCHEMA:
             raise ValueError(f"schema_version must be {REALTIME_SUMMARY_SCHEMA!r}")
+        sample_rate_hz = _validate_strict_int("sample_rate_hz", self.sample_rate_hz)
         object.__setattr__(
             self,
             "duration_s",
             _validate_non_negative("duration_s", self.duration_s),
         )
-        if not 8_000 <= self.sample_rate_hz <= 192_000:
+        if not 8_000 <= sample_rate_hz <= 192_000:
             raise ValueError("sample_rate_hz must be between 8000 and 192000")
+        object.__setattr__(self, "sample_rate_hz", sample_rate_hz)
         for name in ("packet_count", "dropped_packets", "dropped_samples", "clipped_frame_count"):
-            if getattr(self, name) < 0:
+            value = _validate_strict_int(name, getattr(self, name))
+            if value < 0:
                 raise ValueError(f"{name} must be non-negative")
+            object.__setattr__(self, name, value)
         if self.finalized_job_id is not None and not isinstance(self.finalized_job_id, str):
             raise ValueError("finalized_job_id must be a string or None")
+        object.__setattr__(self, "discarded", _validate_bool("discarded", self.discarded))
 
     def to_dict(self) -> dict[str, Any]:
         return {
