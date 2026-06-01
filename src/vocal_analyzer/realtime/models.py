@@ -77,6 +77,8 @@ _DEFAULT_ENABLED_METRICS: Final[tuple[RealtimeMetricName, ...]] = (
 
 
 def _validate_finite(name: str, value: Any) -> float:
+    if isinstance(value, bool | str | bytes):
+        raise ValueError(f"{name} must be numeric")
     try:
         numeric = float(value)
     except (TypeError, ValueError) as exc:
@@ -117,7 +119,7 @@ def _validate_confidence(value: str) -> RealtimeConfidenceLabel:
 
 
 def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
-    if isinstance(reasons, str | bytes):
+    if reasons is None or isinstance(reasons, str | bytes) or not isinstance(reasons, Iterable):
         raise ValueError("reasons must be an array of reason codes")
     coerced: list[RealtimeReasonCode] = []
     for reason in reasons:
@@ -131,7 +133,7 @@ def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
 
 
 def _coerce_enabled_metrics(metrics: Iterable[str]) -> tuple[RealtimeMetricName, ...]:
-    if isinstance(metrics, str | bytes):
+    if metrics is None or isinstance(metrics, str | bytes) or not isinstance(metrics, Iterable):
         raise ValueError("enabled_metrics must be an array of metric names")
     coerced: list[RealtimeMetricName] = []
     for metric in metrics:
@@ -172,6 +174,71 @@ def _require_wire_keys(
         _require_wire_key(dto_name, data, key)
 
 
+def _require_string(dto_name: str, data: Mapping[str, Any], key: str) -> str:
+    _require_wire_key(dto_name, data, key)
+    value = data[key]
+    if not isinstance(value, str):
+        raise ValueError(f"{dto_name} field {key!r} must be a string")
+    return value
+
+
+def _require_int(dto_name: str, data: Mapping[str, Any], key: str) -> int:
+    _require_wire_key(dto_name, data, key)
+    value = data[key]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{dto_name} field {key!r} must be an integer")
+    return value
+
+
+def _optional_int(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+    default: int,
+) -> int:
+    if key not in data:
+        return default
+    return _require_int(dto_name, data, key)
+
+
+def _require_bool(dto_name: str, data: Mapping[str, Any], key: str) -> bool:
+    _require_wire_key(dto_name, data, key)
+    value = data[key]
+    if not isinstance(value, bool):
+        raise ValueError(f"{dto_name} field {key!r} must be a boolean")
+    return value
+
+
+def _optional_bool(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+    default: bool,
+) -> bool:
+    if key not in data:
+        return default
+    return _require_bool(dto_name, data, key)
+
+
+def _require_number(dto_name: str, data: Mapping[str, Any], key: str) -> float:
+    _require_wire_key(dto_name, data, key)
+    try:
+        return _validate_finite(key, data[key])
+    except ValueError as exc:
+        raise ValueError(f"{dto_name} field {key!r}: {exc}") from exc
+
+
+def _optional_number(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+    default: float,
+) -> float:
+    if key not in data:
+        return default
+    return _require_number(dto_name, data, key)
+
+
 def _require_mapping(
     dto_name: str,
     data: Mapping[str, Any],
@@ -206,7 +273,7 @@ def _optional_string_sequence(
     if key not in data:
         return default
     value = data[key]
-    if value is None or isinstance(value, str | bytes) or not isinstance(value, Iterable):
+    if value is None or not isinstance(value, list | tuple):
         raise ValueError(f"{dto_name} field {key!r} must be an array")
     items = tuple(value)
     if not all(isinstance(item, str) for item in items):
@@ -301,11 +368,21 @@ class RealtimeConfig:
         )
         _require_wire_key("RealtimeConfig", data, "schema_version")
         return cls(
-            schema_version=str(data["schema_version"]),
-            sample_rate_hz=int(data.get("sample_rate_hz", 16_000)),
-            channel_count=int(data.get("channel_count", 1)),
-            pitch_floor_hz=float(data.get("pitch_floor_hz", 75.0)),
-            pitch_ceiling_hz=float(data.get("pitch_ceiling_hz", 600.0)),
+            schema_version=_require_string("RealtimeConfig", data, "schema_version"),
+            sample_rate_hz=_optional_int("RealtimeConfig", data, "sample_rate_hz", 16_000),
+            channel_count=_optional_int("RealtimeConfig", data, "channel_count", 1),
+            pitch_floor_hz=_optional_number(
+                "RealtimeConfig",
+                data,
+                "pitch_floor_hz",
+                75.0,
+            ),
+            pitch_ceiling_hz=_optional_number(
+                "RealtimeConfig",
+                data,
+                "pitch_ceiling_hz",
+                600.0,
+            ),
             enabled_metrics=_coerce_enabled_metrics(
                 _optional_string_sequence(
                     "RealtimeConfig",
@@ -314,8 +391,13 @@ class RealtimeConfig:
                     _DEFAULT_ENABLED_METRICS,
                 )
             ),
-            rolling_window_s=float(data.get("rolling_window_s", 2.0)),
-            packet_duration_s=float(data.get("packet_duration_s", 0.020)),
+            rolling_window_s=_optional_number("RealtimeConfig", data, "rolling_window_s", 2.0),
+            packet_duration_s=_optional_number(
+                "RealtimeConfig",
+                data,
+                "packet_duration_s",
+                0.020,
+            ),
         )
 
 
@@ -376,12 +458,21 @@ class RealtimeInputMetrics:
             ("sample_count", "duration_s", "rms", "peak", "clipping_fraction"),
         )
         return cls(
-            sample_count=int(data["sample_count"]),
-            duration_s=float(data["duration_s"]),
-            rms=float(data["rms"]),
-            peak=float(data["peak"]),
-            clipping_fraction=float(data["clipping_fraction"]),
-            is_silence=bool(data.get("is_silence", False)),
+            sample_count=_require_int("RealtimeInputMetrics", data, "sample_count"),
+            duration_s=_require_number("RealtimeInputMetrics", data, "duration_s"),
+            rms=_require_number("RealtimeInputMetrics", data, "rms"),
+            peak=_require_number("RealtimeInputMetrics", data, "peak"),
+            clipping_fraction=_require_number(
+                "RealtimeInputMetrics",
+                data,
+                "clipping_fraction",
+            ),
+            is_silence=_optional_bool(
+                "RealtimeInputMetrics",
+                data,
+                "is_silence",
+                False,
+            ),
         )
 
 
@@ -466,17 +557,24 @@ class RealtimeFrameMetrics:
             ("timestamp_s", "duration_s", "voiced", "confidence"),
         )
         return cls(
-            timestamp_s=float(data["timestamp_s"]),
-            duration_s=float(data["duration_s"]),
-            voiced=bool(data["voiced"]),
-            confidence=_validate_confidence(str(data["confidence"])),
+            timestamp_s=_require_number("RealtimeFrameMetrics", data, "timestamp_s"),
+            duration_s=_require_number("RealtimeFrameMetrics", data, "duration_s"),
+            voiced=_require_bool("RealtimeFrameMetrics", data, "voiced"),
+            confidence=_validate_confidence(
+                _require_string("RealtimeFrameMetrics", data, "confidence")
+            ),
             reasons=_coerce_reasons(
                 _optional_string_sequence("RealtimeFrameMetrics", data, "reasons", ())
             ),
             f0_hz=_optional_non_negative("f0_hz", data.get("f0_hz")),
             rms_dbfs=_optional_float("rms_dbfs", data.get("rms_dbfs")),
             peak_dbfs=_optional_float("peak_dbfs", data.get("peak_dbfs")),
-            clipping_fraction=float(data.get("clipping_fraction", 0.0)),
+            clipping_fraction=_optional_number(
+                "RealtimeFrameMetrics",
+                data,
+                "clipping_fraction",
+                0.0,
+            ),
             window_duration_s=_optional_non_negative(
                 "window_duration_s",
                 data.get("window_duration_s"),
@@ -573,8 +671,14 @@ class RealtimeRollingMetrics:
             ("window_duration_s", "confidence"),
         )
         return cls(
-            window_duration_s=float(data["window_duration_s"]),
-            confidence=_validate_confidence(str(data["confidence"])),
+            window_duration_s=_require_number(
+                "RealtimeRollingMetrics",
+                data,
+                "window_duration_s",
+            ),
+            confidence=_validate_confidence(
+                _require_string("RealtimeRollingMetrics", data, "confidence")
+            ),
             reasons=_coerce_reasons(
                 _optional_string_sequence("RealtimeRollingMetrics", data, "reasons", ())
             ),
@@ -648,7 +752,9 @@ class RealtimeSibilantEstimate:
         )
         _require_wire_key("RealtimeSibilantEstimate", data, "confidence")
         return cls(
-            confidence=_validate_confidence(str(data["confidence"])),
+            confidence=_validate_confidence(
+                _require_string("RealtimeSibilantEstimate", data, "confidence")
+            ),
             reasons=_coerce_reasons(
                 _optional_string_sequence(
                     "RealtimeSibilantEstimate",
@@ -661,8 +767,18 @@ class RealtimeSibilantEstimate:
             spread_hz=data.get("spread_hz"),
             skewness=data.get("skewness"),
             kurtosis=data.get("kurtosis"),
-            segment_count=int(data.get("segment_count", 0)),
-            total_duration_s=float(data.get("total_duration_s", 0.0)),
+            segment_count=_optional_int(
+                "RealtimeSibilantEstimate",
+                data,
+                "segment_count",
+                0,
+            ),
+            total_duration_s=_optional_number(
+                "RealtimeSibilantEstimate",
+                data,
+                "total_duration_s",
+                0.0,
+            ),
         )
 
 
@@ -723,7 +839,9 @@ class RealtimeQualityEstimate:
         )
         _require_wire_key("RealtimeQualityEstimate", data, "confidence")
         return cls(
-            confidence=_validate_confidence(str(data["confidence"])),
+            confidence=_validate_confidence(
+                _require_string("RealtimeQualityEstimate", data, "confidence")
+            ),
             reasons=_coerce_reasons(
                 _optional_string_sequence("RealtimeQualityEstimate", data, "reasons", ())
             ),
@@ -785,7 +903,9 @@ class RealtimeResonanceEstimate:
         )
         _require_wire_key("RealtimeResonanceEstimate", data, "confidence")
         return cls(
-            confidence=_validate_confidence(str(data["confidence"])),
+            confidence=_validate_confidence(
+                _require_string("RealtimeResonanceEstimate", data, "confidence")
+            ),
             reasons=_coerce_reasons(
                 _optional_string_sequence(
                     "RealtimeResonanceEstimate",
@@ -848,10 +968,15 @@ class RealtimeStatus:
             },
         )
         return cls(
-            analysis_latency_ms=float(data.get("analysis_latency_ms", 0.0)),
-            queue_depth=int(data.get("queue_depth", 0)),
-            dropped_packets=int(data.get("dropped_packets", 0)),
-            dropped_samples=int(data.get("dropped_samples", 0)),
+            analysis_latency_ms=_optional_number(
+                "RealtimeStatus",
+                data,
+                "analysis_latency_ms",
+                0.0,
+            ),
+            queue_depth=_optional_int("RealtimeStatus", data, "queue_depth", 0),
+            dropped_packets=_optional_int("RealtimeStatus", data, "dropped_packets", 0),
+            dropped_samples=_optional_int("RealtimeStatus", data, "dropped_samples", 0),
             reasons=_coerce_reasons(
                 _optional_string_sequence("RealtimeStatus", data, "reasons", ())
             ),
@@ -926,9 +1051,9 @@ class RealtimePacket:
         quality = _optional_mapping("RealtimePacket", data, "quality")
         resonance = _optional_mapping("RealtimePacket", data, "resonance")
         return cls(
-            schema_version=str(data["schema_version"]),
-            packet_index=int(data["packet_index"]),
-            timestamp_s=float(data["timestamp_s"]),
+            schema_version=_require_string("RealtimePacket", data, "schema_version"),
+            packet_index=_require_int("RealtimePacket", data, "packet_index"),
+            timestamp_s=_require_number("RealtimePacket", data, "timestamp_s"),
             input=RealtimeInputMetrics.from_dict(
                 _require_mapping("RealtimePacket", data, "input")
             ),
@@ -1023,13 +1148,28 @@ class RealtimeSessionSummary:
             ("schema_version", "duration_s", "sample_rate_hz", "packet_count"),
         )
         return cls(
-            schema_version=str(data["schema_version"]),
-            duration_s=float(data["duration_s"]),
-            sample_rate_hz=int(data["sample_rate_hz"]),
-            packet_count=int(data["packet_count"]),
-            dropped_packets=int(data.get("dropped_packets", 0)),
-            dropped_samples=int(data.get("dropped_samples", 0)),
-            clipped_frame_count=int(data.get("clipped_frame_count", 0)),
+            schema_version=_require_string("RealtimeSessionSummary", data, "schema_version"),
+            duration_s=_require_number("RealtimeSessionSummary", data, "duration_s"),
+            sample_rate_hz=_require_int("RealtimeSessionSummary", data, "sample_rate_hz"),
+            packet_count=_require_int("RealtimeSessionSummary", data, "packet_count"),
+            dropped_packets=_optional_int(
+                "RealtimeSessionSummary",
+                data,
+                "dropped_packets",
+                0,
+            ),
+            dropped_samples=_optional_int(
+                "RealtimeSessionSummary",
+                data,
+                "dropped_samples",
+                0,
+            ),
+            clipped_frame_count=_optional_int(
+                "RealtimeSessionSummary",
+                data,
+                "clipped_frame_count",
+                0,
+            ),
             finalized_job_id=data.get("finalized_job_id"),
-            discarded=bool(data.get("discarded", False)),
+            discarded=_optional_bool("RealtimeSessionSummary", data, "discarded", False),
         )

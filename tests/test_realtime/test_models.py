@@ -404,6 +404,54 @@ def test_from_dict_rejects_non_array_reasons(loader, data: dict, reasons) -> Non
 
 
 @pytest.mark.parametrize(
+    ("loader", "data", "field", "bad_value"),
+    [
+        (RealtimeConfig.from_dict, RealtimeConfig().to_dict(), "sample_rate_hz", "16000"),
+        (RealtimeConfig.from_dict, RealtimeConfig().to_dict(), "channel_count", True),
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict(), "sample_count", True),
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict(), "sample_count", 12.5),
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict(), "duration_s", "0.02"),
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict(), "is_silence", 0),
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict(), "voiced", 1),
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict(), "timestamp_s", "0.06"),
+        (RealtimeStatus.from_dict, _make_packet().status.to_dict(), "queue_depth", True),
+        (RealtimePacket.from_dict, _make_packet().to_dict(), "packet_index", True),
+        (RealtimePacket.from_dict, _make_packet().to_dict(), "timestamp_s", "0.06"),
+        (
+            RealtimeSessionSummary.from_dict,
+            RealtimeSessionSummary(
+                duration_s=1.0,
+                sample_rate_hz=16_000,
+                packet_count=50,
+            ).to_dict(),
+            "sample_rate_hz",
+            "16000",
+        ),
+        (
+            RealtimeSessionSummary.from_dict,
+            RealtimeSessionSummary(
+                duration_s=1.0,
+                sample_rate_hz=16_000,
+                packet_count=50,
+            ).to_dict(),
+            "discarded",
+            0,
+        ),
+    ],
+)
+def test_from_dict_rejects_collapsed_json_types(
+    loader,
+    data: dict,
+    field: str,
+    bad_value,
+) -> None:
+    data[field] = bad_value
+
+    with pytest.raises(ValueError, match=field):
+        loader(data)
+
+
+@pytest.mark.parametrize(
     ("loader", "data"),
     [
         (RealtimeConfig.from_dict, RealtimeConfig().to_dict()),
