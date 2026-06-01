@@ -52,6 +52,19 @@ A completed session remains on disk until you delete it or remove the
 underlying data directory/volume. The application currently does not
 apply an automatic age-based retention policy.
 
+Live microphone preview has two storage paths:
+
+- **Discard** clears the realtime session and removes temporary audio;
+  it does not create a saved history entry.
+- **Stop** writes the captured audio to a WAV file and submits it
+  through the same job pipeline as an uploaded file. From that point on,
+  storage and deletion behave like any other completed dashboard
+  session.
+
+Preview packets and rolling live metrics are not saved as
+`AnalysisResult` records. The saved report is the final batch analysis,
+not the transient live display.
+
 In the dashboard, deleting a saved session calls
 `DELETE /api/v1/sessions/{session_id}`. That removes the job record and
 its per-job artifacts, including the uploaded audio sidecar and result

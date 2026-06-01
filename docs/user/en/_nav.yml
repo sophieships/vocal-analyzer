@@ -41,6 +41,7 @@ sections:
     category: how-to
     pages:
       - dashboard
+      - realtime
       - profiles
       - configuration
       - storage-privacy

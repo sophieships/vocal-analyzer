@@ -47,6 +47,11 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Plain-English summaries** - actionable feedback without requiring an acoustics background
 - **Progress tracking** - save sessions and view trends over time
 - **Session comparison** - compare recordings side by side
+- **Live microphone preview** - local browser microphone streaming for
+  level, pitch, rolling F0, backpressure, clipping, and experimental
+  resonance preview before a stopped take is finalized through the
+  normal batch report pipeline. See
+  [Live microphone preview](docs/user/en/realtime.md).
 - **Local-first storage** - recordings, result JSON, and speaker enrollments stay on the machine or Docker volume you run; there is no built-in account, authentication, or encryption-at-rest layer. See [Storage and privacy](docs/user/en/storage-privacy.md).
 
 ## Requirements
@@ -109,6 +114,12 @@ validates freshness).
 Every metric tile on the dashboard carries a "Learn more →" link into
 the matching reference page, so users can get from a surprising
 number to the explanation in one click.
+
+The Live Mic panel is documented in
+[Live microphone preview](docs/user/en/realtime.md), including
+microphone permission requirements, local-only streaming behavior,
+Discard versus Stop storage behavior, and why live preview values can
+legitimately differ from the final report.
 
 ## Usage
 
