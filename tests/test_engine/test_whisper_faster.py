@@ -5,7 +5,6 @@ mock the faster_whisper module import and verify the mapping from
 ``Segment.words`` into ``TranscriptSegment``.
 """
 
-import builtins
 from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -60,15 +59,15 @@ def _clear_whisper_cache():
 
 
 def test_require_faster_whisper_raises_when_not_installed():
-    real_import = builtins.__import__
-
-    def _broken_import(name, *args, **kwargs):
-        if name == "faster_whisper":
-            raise ImportError("not installed")
-        return real_import(name, *args, **kwargs)
-
+    # ``_require_faster_whisper`` imports via ``importlib.import_module``, which
+    # bypasses ``builtins.__import__``. Patch the import_module call the impl
+    # actually uses so the missing-dependency path is exercised regardless of
+    # whether faster-whisper happens to be installed in this environment.
     with (
-        patch("builtins.__import__", side_effect=_broken_import),
+        patch(
+            "vocal_analyzer.engine._whisper_faster.importlib.import_module",
+            side_effect=ImportError("not installed"),
+        ),
         pytest.raises(WhisperNotAvailableError, match="faster-whisper is not installed"),
     ):
         _require_faster_whisper()
