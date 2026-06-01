@@ -1,0 +1,154 @@
+"""Streaming sibilant candidate accumulation for realtime previews."""
+
+from __future__ import annotations
+
+from collections import deque
+from math import isfinite
+
+import numpy as np
+
+from vocal_analyzer.engine.sibilants import (
+    MIN_SAMPLE_RATE_HZ,
+    SibilantCandidateFrame,
+    aggregate_sibilant_segments,
+    build_sibilant_frame_view,
+    decide_sibilant_candidate_frame,
+    form_sibilant_segments,
+)
+from vocal_analyzer.realtime.models import RealtimeReasonCode, RealtimeSibilantEstimate
+
+
+class StreamingSibilantAccumulator:
+    """Accumulate frame-level sibilant decisions over a trailing window."""
+
+    def __init__(self, *, sample_rate_hz: int, window_duration_s: float = 1.0) -> None:
+        if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
+            raise ValueError("sample_rate_hz must be an integer")
+        if sample_rate_hz <= 0:
+            raise ValueError("sample_rate_hz must be positive")
+        if not isfinite(window_duration_s) or window_duration_s <= 0:
+            raise ValueError("window_duration_s must be finite and positive")
+        self.sample_rate_hz = sample_rate_hz
+        self.window_duration_s = float(window_duration_s)
+        self._frame_windows: deque[tuple[float, float]] = deque()
+        self._candidate_frames: deque[SibilantCandidateFrame] = deque()
+        self._last_start_time_s: float | None = None
+
+    @property
+    def frame_count(self) -> int:
+        return len(self._frame_windows)
+
+    @property
+    def candidate_count(self) -> int:
+        return len(self._candidate_frames)
+
+    def add_decision(
+        self,
+        *,
+        start_time_s: float,
+        end_time_s: float,
+        candidate: SibilantCandidateFrame | None,
+    ) -> None:
+        """Add one frame decision and advance the trailing window."""
+        start_time_s = _validate_time("start_time_s", start_time_s)
+        end_time_s = _validate_time("end_time_s", end_time_s)
+        if end_time_s <= start_time_s:
+            raise ValueError("end_time_s must be greater than start_time_s")
+        if self._last_start_time_s is not None and start_time_s < self._last_start_time_s:
+            raise ValueError("start_time_s must be monotonic")
+        self._last_start_time_s = start_time_s
+
+        if candidate is not None:
+            _validate_candidate_matches_frame(candidate, start_time_s, end_time_s)
+            self._candidate_frames.append(candidate)
+        self._frame_windows.append((start_time_s, end_time_s))
+        self._trim_expired(end_time_s)
+
+    def add_candidate(self, candidate: SibilantCandidateFrame) -> None:
+        """Add a candidate frame using its embedded timing."""
+        self.add_decision(
+            start_time_s=candidate.start_time,
+            end_time_s=candidate.end_time,
+            candidate=candidate,
+        )
+
+    def metrics(self) -> RealtimeSibilantEstimate:
+        """Return the current rolling sibilant estimate."""
+        if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+            return _unavailable("insufficient_signal")
+        if not self._frame_windows:
+            return _unavailable("warming_up")
+
+        segments = form_sibilant_segments(list(self._candidate_frames))
+        result = aggregate_sibilant_segments(segments, method="energy")
+        if result is None:
+            return _unavailable("insufficient_signal")
+        return RealtimeSibilantEstimate(
+            confidence="moderate" if result.segment_count >= 3 else "low",
+            reasons=("trailing_window",),
+            center_of_gravity_hz=result.center_of_gravity_hz,
+            spread_hz=result.spread_hz,
+            skewness=result.skewness,
+            kurtosis=result.kurtosis,
+            segment_count=result.segment_count,
+            total_duration_s=result.total_duration_s,
+        )
+
+    def _trim_expired(self, latest_end_time_s: float) -> None:
+        cutoff_s = latest_end_time_s - self.window_duration_s
+        while self._frame_windows and self._frame_windows[0][1] < cutoff_s:
+            self._frame_windows.popleft()
+        while self._candidate_frames and self._candidate_frames[0].end_time < cutoff_s:
+            self._candidate_frames.popleft()
+
+
+def sibilant_candidate_from_samples(
+    frame: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    start_time_s: float,
+    peak_high_power: float | None = None,
+    voiced_times: np.ndarray | None = None,
+) -> SibilantCandidateFrame | None:
+    """Classify one raw frame into a reusable sibilant candidate decision."""
+    if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+        return None
+    view = build_sibilant_frame_view(
+        np.asarray(frame, dtype=np.float64),
+        float(sample_rate_hz),
+        start_time_s=start_time_s,
+    )
+    if view is None:
+        return None
+    return decide_sibilant_candidate_frame(
+        view,
+        peak_high_power=view.high_power if peak_high_power is None else peak_high_power,
+        voiced_times=np.array([]) if voiced_times is None else voiced_times,
+    )
+
+
+def _unavailable(reason: RealtimeReasonCode) -> RealtimeSibilantEstimate:
+    return RealtimeSibilantEstimate(
+        confidence="unavailable",
+        reasons=(reason,),
+        segment_count=0,
+        total_duration_s=0.0,
+    )
+
+
+def _validate_time(name: str, value: float) -> float:
+    numeric = float(value)
+    if not isfinite(numeric) or numeric < 0:
+        raise ValueError(f"{name} must be finite and non-negative")
+    return numeric
+
+
+def _validate_candidate_matches_frame(
+    candidate: SibilantCandidateFrame,
+    start_time_s: float,
+    end_time_s: float,
+) -> None:
+    if abs(candidate.start_time - start_time_s) > 1e-9:
+        raise ValueError("candidate start_time must match start_time_s")
+    if abs(candidate.end_time - end_time_s) > 1e-9:
+        raise ValueError("candidate end_time must match end_time_s")
