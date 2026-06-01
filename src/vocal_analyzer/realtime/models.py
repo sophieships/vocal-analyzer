@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import Any, Final, Literal, TypeAlias, cast
+from typing import Any, Final, Literal, TypeAlias
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
@@ -102,7 +102,7 @@ def _validate_confidence(value: str) -> RealtimeConfidenceLabel:
             "confidence must be one of "
             + ", ".join(repr(label) for label in VALID_REALTIME_CONFIDENCE_LABELS)
         )
-    return cast(RealtimeConfidenceLabel, value)
+    return value
 
 
 def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
@@ -113,7 +113,7 @@ def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
                 "reason codes must be one of "
                 + ", ".join(repr(code) for code in REALTIME_REASON_CODES)
             )
-        coerced.append(cast(RealtimeReasonCode, reason))
+        coerced.append(reason)
     return tuple(coerced)
 
 
@@ -134,16 +134,50 @@ def _require_wire_key(dto_name: str, data: Mapping[str, Any], key: str) -> None:
         raise ValueError(f"{dto_name} requires {key!r}")
 
 
-def _optional_float(value: Any) -> float | None:
-    if value is None:
-        return None
-    return _validate_finite("optional metric", float(value))
+def _require_wire_keys(
+    dto_name: str,
+    data: Mapping[str, Any],
+    keys: Iterable[str],
+) -> None:
+    for key in keys:
+        _require_wire_key(dto_name, data, key)
 
 
-def _optional_non_negative(value: Any) -> float | None:
+def _require_mapping(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+) -> Mapping[str, Any]:
+    _require_wire_key(dto_name, data, key)
+    value = data[key]
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{dto_name} field {key!r} must be an object")
+    return value
+
+
+def _optional_mapping(
+    dto_name: str,
+    data: Mapping[str, Any],
+    key: str,
+) -> Mapping[str, Any] | None:
+    value = data.get(key)
     if value is None:
         return None
-    return _validate_non_negative("optional metric", float(value))
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{dto_name} field {key!r} must be an object or null")
+    return value
+
+
+def _optional_float(name: str, value: Any) -> float | None:
+    if value is None:
+        return None
+    return _validate_finite(name, float(value))
+
+
+def _optional_non_negative(name: str, value: Any) -> float | None:
+    if value is None:
+        return None
+    return _validate_non_negative(name, float(value))
 
 
 @dataclass(frozen=True)
@@ -237,7 +271,12 @@ class RealtimeConfig:
             channel_count=int(data.get("channel_count", 1)),
             pitch_floor_hz=float(data.get("pitch_floor_hz", 75.0)),
             pitch_ceiling_hz=float(data.get("pitch_ceiling_hz", 600.0)),
-            enabled_metrics=tuple(data.get("enabled_metrics", cls.enabled_metrics)),
+            enabled_metrics=tuple(
+                data.get(
+                    "enabled_metrics",
+                    ("levels", "pitch", "rolling_pitch", "sibilants", "quality"),
+                )
+            ),
             rolling_window_s=float(data.get("rolling_window_s", 2.0)),
             packet_duration_s=float(data.get("packet_duration_s", 0.020)),
         )
@@ -294,6 +333,11 @@ class RealtimeInputMetrics:
                 "is_silence",
             },
         )
+        _require_wire_keys(
+            "RealtimeInputMetrics",
+            data,
+            ("sample_count", "duration_s", "rms", "peak", "clipping_fraction"),
+        )
         return cls(
             sample_count=int(data["sample_count"]),
             duration_s=float(data["duration_s"]),
@@ -328,9 +372,13 @@ class RealtimeFrameMetrics:
         object.__setattr__(self, "duration_s", _validate_positive("duration_s", self.duration_s))
         object.__setattr__(self, "confidence", _validate_confidence(self.confidence))
         object.__setattr__(self, "reasons", _coerce_reasons(self.reasons))
-        object.__setattr__(self, "f0_hz", _optional_non_negative(self.f0_hz))
-        object.__setattr__(self, "rms_dbfs", _optional_float(self.rms_dbfs))
-        object.__setattr__(self, "peak_dbfs", _optional_float(self.peak_dbfs))
+        object.__setattr__(self, "f0_hz", _optional_non_negative("f0_hz", self.f0_hz))
+        object.__setattr__(self, "rms_dbfs", _optional_float("rms_dbfs", self.rms_dbfs))
+        object.__setattr__(
+            self,
+            "peak_dbfs",
+            _optional_float("peak_dbfs", self.peak_dbfs),
+        )
         object.__setattr__(
             self,
             "clipping_fraction",
@@ -375,17 +423,25 @@ class RealtimeFrameMetrics:
                 "window_duration_s",
             },
         )
+        _require_wire_keys(
+            "RealtimeFrameMetrics",
+            data,
+            ("timestamp_s", "duration_s", "voiced", "confidence"),
+        )
         return cls(
             timestamp_s=float(data["timestamp_s"]),
             duration_s=float(data["duration_s"]),
             voiced=bool(data["voiced"]),
-            confidence=str(data["confidence"]),
+            confidence=_validate_confidence(str(data["confidence"])),
             reasons=tuple(data.get("reasons", ())),
-            f0_hz=_optional_non_negative(data.get("f0_hz")),
-            rms_dbfs=_optional_float(data.get("rms_dbfs")),
-            peak_dbfs=_optional_float(data.get("peak_dbfs")),
+            f0_hz=_optional_non_negative("f0_hz", data.get("f0_hz")),
+            rms_dbfs=_optional_float("rms_dbfs", data.get("rms_dbfs")),
+            peak_dbfs=_optional_float("peak_dbfs", data.get("peak_dbfs")),
             clipping_fraction=float(data.get("clipping_fraction", 0.0)),
-            window_duration_s=_optional_non_negative(data.get("window_duration_s")),
+            window_duration_s=_optional_non_negative(
+                "window_duration_s",
+                data.get("window_duration_s"),
+            ),
         )
 
 
@@ -424,7 +480,11 @@ class RealtimeRollingMetrics:
             "std_dev_semitones",
             "pitch_dynamism_quotient",
         ):
-            object.__setattr__(self, name, _optional_non_negative(getattr(self, name)))
+            object.__setattr__(
+                self,
+                name,
+                _optional_non_negative(name, getattr(self, name)),
+            )
         if self.percentage_voiced is not None:
             object.__setattr__(
                 self,
@@ -468,9 +528,14 @@ class RealtimeRollingMetrics:
                 "percentage_voiced",
             },
         )
+        _require_wire_keys(
+            "RealtimeRollingMetrics",
+            data,
+            ("window_duration_s", "confidence"),
+        )
         return cls(
             window_duration_s=float(data["window_duration_s"]),
-            confidence=str(data["confidence"]),
+            confidence=_validate_confidence(str(data["confidence"])),
             reasons=tuple(data.get("reasons", ())),
             median_f0_hz=data.get("median_f0_hz"),
             p5_f0_hz=data.get("p5_f0_hz"),
@@ -505,7 +570,7 @@ class RealtimeSibilantEstimate:
         for name in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"):
             value = getattr(self, name)
             validate = _optional_non_negative if name.endswith("_hz") else _optional_float
-            object.__setattr__(self, name, validate(value))
+            object.__setattr__(self, name, validate(name, value))
         object.__setattr__(
             self,
             "total_duration_s",
@@ -540,8 +605,9 @@ class RealtimeSibilantEstimate:
                 "total_duration_s",
             },
         )
+        _require_wire_key("RealtimeSibilantEstimate", data, "confidence")
         return cls(
-            confidence=str(data["confidence"]),
+            confidence=_validate_confidence(str(data["confidence"])),
             reasons=tuple(data.get("reasons", ())),
             center_of_gravity_hz=data.get("center_of_gravity_hz"),
             spread_hz=data.get("spread_hz"),
@@ -571,11 +637,18 @@ class RealtimeQualityEstimate:
                 "periodicity",
                 _validate_probability("periodicity", self.periodicity),
             )
-        object.__setattr__(self, "brightness", _optional_non_negative(self.brightness))
+        object.__setattr__(
+            self,
+            "brightness",
+            _optional_non_negative("brightness", self.brightness),
+        )
         object.__setattr__(
             self,
             "spectral_slope_db_per_octave",
-            _optional_float(self.spectral_slope_db_per_octave),
+            _optional_float(
+                "spectral_slope_db_per_octave",
+                self.spectral_slope_db_per_octave,
+            ),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -600,8 +673,9 @@ class RealtimeQualityEstimate:
                 "spectral_slope_db_per_octave",
             },
         )
+        _require_wire_key("RealtimeQualityEstimate", data, "confidence")
         return cls(
-            confidence=str(data["confidence"]),
+            confidence=_validate_confidence(str(data["confidence"])),
             reasons=tuple(data.get("reasons", ())),
             periodicity=data.get("periodicity"),
             brightness=data.get("brightness"),
@@ -629,7 +703,11 @@ class RealtimeResonanceEstimate:
             "f3_median_hz",
             "formant_dispersion_hz",
         ):
-            object.__setattr__(self, name, _optional_non_negative(getattr(self, name)))
+            object.__setattr__(
+                self,
+                name,
+                _optional_non_negative(name, getattr(self, name)),
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -655,8 +733,9 @@ class RealtimeResonanceEstimate:
                 "formant_dispersion_hz",
             },
         )
+        _require_wire_key("RealtimeResonanceEstimate", data, "confidence")
         return cls(
-            confidence=str(data["confidence"]),
+            confidence=_validate_confidence(str(data["confidence"])),
             reasons=tuple(data.get("reasons", ())),
             f1_median_hz=data.get("f1_median_hz"),
             f2_median_hz=data.get("f2_median_hz"),
@@ -778,36 +857,43 @@ class RealtimePacket:
                 "status",
             },
         )
-        _require_wire_key("RealtimePacket", data, "schema_version")
-        _require_wire_key("RealtimePacket", data, "status")
-        rolling = data.get("rolling")
-        sibilants = data.get("sibilants")
-        quality = data.get("quality")
-        resonance = data.get("resonance")
+        _require_wire_keys(
+            "RealtimePacket",
+            data,
+            ("schema_version", "packet_index", "timestamp_s", "input", "frame", "status"),
+        )
+        rolling = _optional_mapping("RealtimePacket", data, "rolling")
+        sibilants = _optional_mapping("RealtimePacket", data, "sibilants")
+        quality = _optional_mapping("RealtimePacket", data, "quality")
+        resonance = _optional_mapping("RealtimePacket", data, "resonance")
         return cls(
             schema_version=str(data["schema_version"]),
             packet_index=int(data["packet_index"]),
             timestamp_s=float(data["timestamp_s"]),
-            input=RealtimeInputMetrics.from_dict(cast(Mapping[str, Any], data["input"])),
-            frame=RealtimeFrameMetrics.from_dict(cast(Mapping[str, Any], data["frame"])),
+            input=RealtimeInputMetrics.from_dict(
+                _require_mapping("RealtimePacket", data, "input")
+            ),
+            frame=RealtimeFrameMetrics.from_dict(
+                _require_mapping("RealtimePacket", data, "frame")
+            ),
             rolling=(
-                RealtimeRollingMetrics.from_dict(cast(Mapping[str, Any], rolling))
+                RealtimeRollingMetrics.from_dict(rolling)
                 if rolling is not None else None
             ),
             sibilants=(
-                RealtimeSibilantEstimate.from_dict(cast(Mapping[str, Any], sibilants))
+                RealtimeSibilantEstimate.from_dict(sibilants)
                 if sibilants is not None else None
             ),
             quality=(
-                RealtimeQualityEstimate.from_dict(cast(Mapping[str, Any], quality))
+                RealtimeQualityEstimate.from_dict(quality)
                 if quality is not None else None
             ),
             resonance=(
-                RealtimeResonanceEstimate.from_dict(cast(Mapping[str, Any], resonance))
+                RealtimeResonanceEstimate.from_dict(resonance)
                 if resonance is not None else None
             ),
             status=RealtimeStatus.from_dict(
-                cast(Mapping[str, Any], data["status"])
+                _require_mapping("RealtimePacket", data, "status")
             ),
         )
 
@@ -870,7 +956,11 @@ class RealtimeSessionSummary:
                 "discarded",
             },
         )
-        _require_wire_key("RealtimeSessionSummary", data, "schema_version")
+        _require_wire_keys(
+            "RealtimeSessionSummary",
+            data,
+            ("schema_version", "duration_s", "sample_rate_hz", "packet_count"),
+        )
         return cls(
             schema_version=str(data["schema_version"]),
             duration_s=float(data["duration_s"]),

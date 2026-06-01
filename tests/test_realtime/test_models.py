@@ -325,6 +325,50 @@ def test_packet_from_dict_rejects_missing_status() -> None:
 
 
 @pytest.mark.parametrize(
+    ("loader", "data", "missing_key"),
+    [
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict(), "sample_count"),
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict(), "timestamp_s"),
+        (RealtimeRollingMetrics.from_dict, _make_packet().rolling.to_dict(), "window_duration_s"),
+        (RealtimeSibilantEstimate.from_dict, _make_packet().sibilants.to_dict(), "confidence"),
+        (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict(), "confidence"),
+        (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict(), "confidence"),
+        (RealtimePacket.from_dict, _make_packet().to_dict(), "packet_index"),
+        (
+            RealtimeSessionSummary.from_dict,
+            RealtimeSessionSummary(
+                duration_s=1.0,
+                sample_rate_hz=16_000,
+                packet_count=50,
+            ).to_dict(),
+            "packet_count",
+        ),
+    ],
+)
+def test_from_dict_rejects_missing_required_wire_keys(
+    loader,
+    data: dict,
+    missing_key: str,
+) -> None:
+    del data[missing_key]
+
+    with pytest.raises(ValueError, match=missing_key):
+        loader(data)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["input", "frame", "rolling", "sibilants", "quality", "resonance", "status"],
+)
+def test_packet_from_dict_rejects_non_mapping_nested_payloads(key: str) -> None:
+    data = _make_packet().to_dict()
+    data[key] = "not-an-object"
+
+    with pytest.raises(ValueError, match=key):
+        RealtimePacket.from_dict(data)
+
+
+@pytest.mark.parametrize(
     ("loader", "data"),
     [
         (RealtimeConfig.from_dict, RealtimeConfig().to_dict()),
@@ -371,6 +415,17 @@ def test_rolling_metrics_reject_invalid_percentage_voiced() -> None:
             reasons=("trailing_window",),
             percentage_voiced=1.5,
         )
+
+
+def test_optional_metric_validation_names_the_field() -> None:
+    with pytest.raises(ValueError, match="median_f0_hz"):
+        RealtimeRollingMetrics(
+            window_duration_s=1.0,
+            confidence="low",
+            median_f0_hz=float("inf"),
+        )
+    with pytest.raises(ValueError, match="f1_median_hz"):
+        RealtimeResonanceEstimate(confidence="low", f1_median_hz=float("inf"))
 
 
 @pytest.mark.parametrize(

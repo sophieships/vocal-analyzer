@@ -6,7 +6,10 @@ import pytest
 
 from tests.helpers.streaming_audio import fricative_like_noise, sine_wave
 from vocal_analyzer.engine import formant_analysis as formant_analysis_module
-from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.formant_analysis import (
+    HIGH_FORMANT_CEILING_HZ,
+    prepare_formant_analysis,
+)
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch_frame_track
 from vocal_analyzer.engine.sibilants import (
     FRAME_DURATION_S,
@@ -70,10 +73,13 @@ def test_prepare_formant_analysis_can_skip_corridor_search(
     )
 
     assert prepared.formant is not None
-    assert prepared.formant_ceiling_hz == 5500.0
+    assert prepared.formant_ceiling_hz == HIGH_FORMANT_CEILING_HZ
 
 
 def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> None:
+    # These are intentional private seams: the realtime sibilant accumulator
+    # reuses the batch detector's frame decisions instead of reimplementing
+    # another spectral detector with subtly different thresholds.
     assert MIN_SAMPLE_RATE_HZ == 16_000
     assert FRAME_DURATION_S == 0.025
     assert HOP_DURATION_S == 0.010
