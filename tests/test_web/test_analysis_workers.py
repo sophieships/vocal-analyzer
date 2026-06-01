@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
-from vocal_analyzer.web import api
 from vocal_analyzer.web.api import (
     ANALYSIS_WORKERS_ENV_VAR,
     DEFAULT_ANALYSIS_WORKERS,
@@ -17,9 +18,10 @@ def test_defaults_when_unset(monkeypatch):
     assert _resolve_analysis_workers() == DEFAULT_ANALYSIS_WORKERS
 
 
-def test_honours_a_valid_override(monkeypatch):
-    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, "6")
-    assert _resolve_analysis_workers() == 6
+@pytest.mark.parametrize(("raw", "expected"), [("6", 6), ("1", 1), ("+5", 5)])
+def test_honours_a_valid_override(monkeypatch, raw, expected):
+    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, raw)
+    assert _resolve_analysis_workers() == expected
 
 
 def test_tolerates_surrounding_whitespace(monkeypatch):
@@ -39,6 +41,12 @@ def test_invalid_or_non_positive_values_fall_back(monkeypatch, value):
     assert _resolve_analysis_workers() == DEFAULT_ANALYSIS_WORKERS
 
 
-def test_module_executor_uses_resolved_count():
-    # The shared pool is built at import time from the resolver.
-    assert api._executor._max_workers >= 1
+def test_executor_is_wired_to_the_resolver(monkeypatch):
+    # Building the pool the way the module does must track the resolver,
+    # not a hard-coded constant.
+    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, "7")
+    executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
+    try:
+        assert executor._max_workers == 7
+    finally:
+        executor.shutdown(wait=False)

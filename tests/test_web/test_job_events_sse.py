@@ -1,13 +1,15 @@
 """Coverage for the Server-Sent Events job stream (``/jobs/{id}/events``).
 
-The streamed generator in ``web.api.job_events`` (the ``_iter_events``
-body, ~api.py:1177-1244) was the largest single untested branch in the
-web layer (issue #206). These tests drive every exit of that generator
-through ``TestClient`` without waiting on the real 15 s keepalive timeout:
-snapshot fast-paths (done / error), the live-event loop (progress → done,
-live error), the ``queue.Empty`` keepalive branch, and the
-job-vanished-mid-stream guard. The event bus is replaced per test so a
-pre-filled or fake subscriber queue makes the stream deterministic.
+The streamed ``_iter_events`` generator inside ``web.api.job_events`` was
+the largest single untested branch in the web layer (issue #206). These
+tests drive every exit of that generator through ``TestClient`` without
+waiting on the real 15 s keepalive timeout: snapshot fast-paths (done /
+error), the live-event loop (progress → done, live error), the
+``queue.Empty`` keepalive branch, and the job-vanished-mid-stream guard.
+The event bus is replaced per test so a pre-filled or fake subscriber
+queue makes the stream deterministic. A second group pins the
+producer→consumer contract end-to-end: the real ``_publish_job_update``
+emits onto the real bus and the stream forwards exactly those frames.
 """
 
 from __future__ import annotations
@@ -28,9 +30,15 @@ EVENTS_URL = "/api/v1/jobs/{job_id}/events"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    """A TestClient with an isolated job store and a fresh event bus."""
+    """A TestClient with an isolated job store and a fresh event bus.
+
+    ``_expire_jobs`` is neutralised so the stale-job watchdog can never
+    flip a freshly-seeded ``analyzing`` job to ``error`` mid-test if the
+    timeout is ever tuned down toward test timescales.
+    """
     monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobstore"))
     monkeypatch.setattr(api, "_event_bus", JobEventBus())
+    monkeypatch.setattr(api, "_expire_jobs", lambda *a, **k: None)
     with TestClient(create_app()) as test_client:
         yield test_client
 
@@ -145,6 +153,60 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
     assert [name for name, _ in events] == ["snapshot", "keepalive", "done"]
 
 
+# ── Producer → consumer contract ────────────────────────────────────
+# The live tests above hand-roll JobEvents to isolate the consumer. These
+# instead drive the real producer (`_publish_job_update`) onto the real
+# bus and read the stream, so a drift between the event shape the producer
+# emits and the shape the stream forwards is caught.
+
+
+def _publish_through_real_bus(job_id: str, *statuses, error: str | None = None) -> queue.Queue:
+    """Subscribe to the real bus, then publish each status via the real
+    producer. Returns the subscriber so the stream can consume it."""
+    subscriber = api._event_bus.subscribe(job_id)
+    for status in statuses:
+        job = Job.new(id=job_id, input={}, filename="voice.wav").with_updates(
+            status=status,
+            phase=status,
+            error=({"code": "job_not_complete", "message": error} if error else None),
+        )
+        api._publish_job_update(job_id, job)
+    return subscriber
+
+
+def test_producer_to_consumer_forwards_done(client, monkeypatch):
+    _seed("e2e", status="analyzing")
+    subscriber = _publish_through_real_bus("e2e", "done")
+    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+
+    events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
+
+    assert [name for name, _ in events] == ["snapshot", "done"]
+    assert events[1][1] == {"job_id": "e2e"}
+
+
+def test_producer_to_consumer_forwards_error_message(client, monkeypatch):
+    _seed("e2e", status="analyzing")
+    subscriber = _publish_through_real_bus("e2e", "error", error="kaboom")
+    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+
+    events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
+
+    assert [name for name, _ in events] == ["snapshot", "error"]
+    assert events[1][1] == {"code": "job_not_complete", "message": "kaboom"}
+
+
+def test_producer_to_consumer_forwards_progress_then_done(client, monkeypatch):
+    _seed("e2e", status="analyzing")
+    subscriber = _publish_through_real_bus("e2e", "analyzing", "done")
+    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+
+    events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
+
+    assert [name for name, _ in events] == ["snapshot", "progress", "done"]
+    assert events[1][1]["phase"] == "analyzing"
+
+
 class _SequencedStore:
     """Returns a scripted sequence of jobs on successive ``get`` calls.
 
@@ -200,7 +262,6 @@ def test_repoll_after_keepalive_detects_terminal_state(client, monkeypatch, repo
     """After an empty subscriber, the re-poll branch reports done / error /
     deleted from the store rather than emitting another keepalive."""
     store = _SequencedStore([_running("j"), _running("j"), repoll()])
-    monkeypatch.setattr(api, "_expire_jobs", lambda *a, **k: None)
     monkeypatch.setattr(api, "_get_job_store", lambda: store)
     monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: _EmptyOnceSubscriber())
 
@@ -248,7 +309,6 @@ def test_job_vanishes_after_snapshot_lookup(client, monkeypatch):
             return present if self.calls == 1 else None
 
     store = _VanishingStore()
-    monkeypatch.setattr(api, "_expire_jobs", lambda *a, **k: None)
     monkeypatch.setattr(api, "_get_job_store", lambda: store)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="ghost")).text)
