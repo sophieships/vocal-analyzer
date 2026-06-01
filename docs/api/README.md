@@ -38,6 +38,9 @@ saved report.
 
 The full design boundary, metric tiers, and initial reason-code vocabulary are
 documented in [`docs/design/realtime-feedback.md`](../design/realtime-feedback.md).
+The concrete WebSocket wire format is documented in
+[`docs/api/realtime.md`](realtime.md). WebSocket routes are not represented in
+OpenAPI, so `docs/api/openapi.json` remains the HTTP route contract only.
 
 ## Local storage and privacy boundary
 
