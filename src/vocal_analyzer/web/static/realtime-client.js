@@ -6,6 +6,8 @@
   const DEFAULT_PACKET_MS = 20;
   const DEFAULT_METRICS = ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality'];
   const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+  const STOP_TIMEOUT_MS = 30000;
+  const DISCARD_TIMEOUT_MS = 5000;
 
   function detectSupport() {
     if (!window.isSecureContext && !LOCAL_HOSTS.has(window.location.hostname)) {
@@ -48,12 +50,30 @@
     let muteNode = null;
     let socket = null;
     let stopRequested = false;
+    let controlTimer = null;
+    let lifecycleToken = 0;
 
     function emit(name, payload) {
       if (typeof callbacks[name] === 'function') callbacks[name](payload);
     }
 
+    function clearControlTimer() {
+      if (controlTimer) {
+        window.clearTimeout(controlTimer);
+        controlTimer = null;
+      }
+    }
+
+    function armControlTimeout(timeoutMs, onTimeout) {
+      clearControlTimer();
+      controlTimer = window.setTimeout(() => {
+        onTimeout();
+      }, timeoutMs);
+    }
+
     function cleanup() {
+      lifecycleToken += 1;
+      clearControlTimer();
       if (workletNode) {
         workletNode.port.onmessage = null;
         workletNode.disconnect();
@@ -75,27 +95,60 @@
         audioContext.close();
         audioContext = null;
       }
-      socket = null;
+      if (socket) {
+        const ws = socket;
+        socket = null;
+        ws.onopen = null;
+        ws.onerror = null;
+        ws.onmessage = null;
+        ws.onclose = null;
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
+        }
+      }
       state = 'idle';
       stopRequested = false;
     }
 
     function sendControl(type) {
-      if (socket && socket.readyState === WebSocket.OPEN) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      try {
         socket.send(JSON.stringify({ type }));
+        return true;
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    function sendPacket(buffer) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      try {
+        socket.send(buffer);
+        return true;
+      } catch (_err) {
+        return false;
       }
     }
 
     function openSocket(startConfig) {
       return new Promise((resolve, reject) => {
         const ws = new WebSocket(window.apiClient.realtimeWebSocket());
+        let settled = false;
         socket = ws;
         ws.binaryType = 'arraybuffer';
+        function rejectStart(error) {
+          if (settled) return;
+          settled = true;
+          reject(error);
+        }
         ws.onopen = () => {
-          ws.send(JSON.stringify({ type: 'start', config: startConfig }));
-          resolve(ws);
+          try {
+            ws.send(JSON.stringify({ type: 'start', config: startConfig }));
+          } catch (_err) {
+            rejectStart(new Error('Realtime start failed before the session was ready.'));
+          }
         };
-        ws.onerror = () => reject(new Error('Realtime connection failed.'));
+        ws.onerror = () => rejectStart(new Error('Realtime connection failed.'));
         ws.onmessage = (event) => {
           let message;
           try {
@@ -107,7 +160,10 @@
           if (message.type === 'packet') {
             emit('onPacket', message.packet);
           } else if (message.type === 'started') {
-            emit('onStatus', 'Live preview running.');
+            if (!settled) {
+              settled = true;
+              resolve(ws);
+            }
           } else if (message.type === 'stopped') {
             const jobId = message.job_id || null;
             cleanup();
@@ -122,7 +178,15 @@
           }
         };
         ws.onclose = () => {
-          if (state !== 'idle' && !stopRequested) {
+          if (!settled) {
+            rejectStart(new Error('Realtime connection closed before preview started.'));
+          } else if (state === 'stopping') {
+            cleanup();
+            emit('onError', 'Realtime connection closed before finalization completed.');
+          } else if (state === 'discarding') {
+            cleanup();
+            emit('onDiscarded');
+          } else if (state !== 'idle' && !stopRequested) {
             cleanup();
             emit('onError', 'Realtime connection closed.');
           }
@@ -134,6 +198,8 @@
       if (state !== 'idle') throw new Error('Realtime capture is already running.');
       const support = detectSupport();
       if (!support.ok) throw new Error(support.reason);
+      const token = lifecycleToken + 1;
+      lifecycleToken = token;
       state = 'starting';
       emit('onStatus', 'Requesting microphone...');
 
@@ -145,12 +211,18 @@
             autoGainControl: false,
           },
         });
+        if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
         const AudioCtor = window.AudioContext || window.webkitAudioContext;
         audioContext = new AudioCtor();
         if (!audioContext.audioWorklet || !audioContext.audioWorklet.addModule) {
           throw new Error('This browser does not support AudioWorklet.');
         }
-        await audioContext.audioWorklet.addModule('mic-capture-worklet.js');
+        try {
+          await audioContext.audioWorklet.addModule('mic-capture-worklet.js');
+        } catch (_err) {
+          throw new Error('Unable to load the microphone capture worklet. Refresh and try again.');
+        }
+        if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
         const packetDurationMs = (options && options.packetDurationMs) || DEFAULT_PACKET_MS;
         const config = Object.assign(
           {
@@ -169,6 +241,7 @@
         config.channel_count = 1;
 
         await openSocket(config);
+        if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
         sourceNode = audioContext.createMediaStreamSource(stream);
         workletNode = new AudioWorkletNode(
           audioContext,
@@ -180,7 +253,10 @@
         workletNode.port.onmessage = (event) => {
           if (!socket || socket.readyState !== WebSocket.OPEN) return;
           if (!event.data || event.data.type !== 'pcm') return;
-          socket.send(event.data.buffer);
+          if (!sendPacket(event.data.buffer)) {
+            cleanup();
+            emit('onError', 'Realtime connection was lost while streaming audio.');
+          }
         };
         sourceNode.connect(workletNode);
         workletNode.connect(muteNode).connect(audioContext.destination);
@@ -195,7 +271,16 @@
     function stop() {
       if (state === 'idle') return;
       stopRequested = true;
-      sendControl('stop');
+      state = 'stopping';
+      if (!sendControl('stop')) {
+        cleanup();
+        emit('onError', 'Realtime connection was not ready to finalize.');
+        return;
+      }
+      armControlTimeout(STOP_TIMEOUT_MS, () => {
+        cleanup();
+        emit('onError', 'Realtime stop timed out. Discard this preview and try again.');
+      });
       if (stream) stream.getTracks().forEach((track) => track.stop());
       emit('onStatus', 'Final analysis running...');
     }
@@ -203,9 +288,18 @@
     function discard() {
       if (state === 'idle') return;
       stopRequested = true;
-      sendControl('discard');
-      cleanup();
-      emit('onDiscarded');
+      state = 'discarding';
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      if (!sendControl('discard')) {
+        cleanup();
+        emit('onDiscarded');
+        return;
+      }
+      armControlTimeout(DISCARD_TIMEOUT_MS, () => {
+        cleanup();
+        emit('onDiscarded');
+      });
+      emit('onStatus', 'Discarding live preview...');
     }
 
     return {

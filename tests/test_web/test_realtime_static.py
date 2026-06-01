@@ -80,3 +80,15 @@ def test_upload_only_flow_remains_referenced() -> None:
     assert "emptyUploadBtn.addEventListener('click', triggerUpload)" in source
     assert "window.apiClient.uploadAnalysis()" in source
     assert "appendSettingsToFormData(formData)" in source
+
+
+def test_mobile_header_controls_have_realtime_overflow_guard() -> None:
+    source = (STATIC_DIR / "app.css").read_text()
+
+    assert "@media (max-width: 620px)" in source
+    assert ".header {" in source
+    assert "flex-wrap: wrap;" in source
+    assert ".upload-area {" in source
+    assert "flex: 1 1 100%;" in source
+    assert ".status-text {" in source
+    assert "overflow-wrap: anywhere;" in source

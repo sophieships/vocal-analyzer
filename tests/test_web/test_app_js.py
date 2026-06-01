@@ -125,11 +125,17 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
     assert "new AudioWorkletNode(" in source
     assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
-    assert "socket.send(event.data.buffer)" in source
+    assert "sendPacket(event.data.buffer)" in source
     assert "Microphone permission was denied." in source
     assert "No microphone was found." in source
     assert "This browser does not support AudioWorklet." in source
     assert "Realtime connection closed." in source
+    assert "STOP_TIMEOUT_MS" in source
+    assert "DISCARD_TIMEOUT_MS" in source
+    assert "Realtime stop timed out." in source
+    assert "Realtime start failed before the session was ready." in source
+    assert "Realtime connection was lost while streaming audio." in source
+    assert "Unable to load the microphone capture worklet. Refresh and try again." in source
     assert "sendControl('stop')" in source
     assert "sendControl('discard')" in source
 
@@ -168,6 +174,9 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     assert "realtime-rolling-value" in source
     assert "realtime-backpressure-value" in source
     assert "realtime-resonance-panel" in source
+    assert "resetReadouts" in source
+    assert "realtime-panel-warn" in source
+    assert "dropping stale audio" in source
     assert "window.RealtimeDashboard" in source
 
 

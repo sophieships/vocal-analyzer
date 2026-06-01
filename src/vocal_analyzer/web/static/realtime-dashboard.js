@@ -5,6 +5,7 @@
 
   const LIVE_ERROR_CLASS = 'realtime-panel-error';
   const LIVE_ACTIVE_CLASS = 'realtime-panel-active';
+  const LIVE_WARN_CLASS = 'realtime-panel-warn';
 
   function byId(id) {
     return document.getElementById(id);
@@ -74,6 +75,22 @@
       }
     }
 
+    function resetReadouts() {
+      latestPacket = null;
+      elements.levelFill.style.width = '0%';
+      elements.levelValue.textContent = '-inf dBFS';
+      elements.pitchValue.textContent = '-- Hz';
+      elements.voicingValue.textContent = 'idle';
+      elements.rollingValue.textContent = 'warming up';
+      elements.rollingDetail.textContent = '2.0 s window';
+      elements.backpressureValue.textContent = 'queue 0';
+      elements.clippingValue.textContent = 'no clipping';
+      elements.f1Value.textContent = '-- Hz';
+      elements.f2Value.textContent = '-- Hz';
+      elements.dispersionValue.textContent = '-- Hz';
+      panel.classList.remove(LIVE_WARN_CLASS);
+    }
+
     function scheduleRender(packet) {
       latestPacket = packet;
       if (renderPending) return;
@@ -109,9 +126,12 @@
         elements.rollingDetail.textContent = '2.0 s window';
       }
 
-      elements.backpressureValue.textContent = 'queue ' + (status.queue_depth || 0);
-      if (status.dropped_packets) {
-        elements.backpressureValue.textContent += ' / dropped ' + status.dropped_packets;
+      const droppedPackets = status.dropped_packets || 0;
+      panel.classList.toggle(LIVE_WARN_CLASS, droppedPackets > 0);
+      if (droppedPackets) {
+        elements.backpressureValue.textContent = 'dropping stale audio (' + droppedPackets + ' dropped)';
+      } else {
+        elements.backpressureValue.textContent = 'queue ' + (status.queue_depth || 0);
       }
       elements.clippingValue.textContent = input.clipping_fraction > 0
         ? 'clipping ' + (input.clipping_fraction * 100).toFixed(1) + '%'
@@ -134,6 +154,7 @@
       if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.beginRealtimePreview) {
         window.VocalAnalyzerApp.beginRealtimePreview();
       }
+      resetReadouts();
       setRunning(true);
       setStatus('Starting live preview...');
       client = window.RealtimeClient.create({
@@ -141,14 +162,17 @@
         onPacket: scheduleRender,
         onError: (message) => {
           setRunning(false);
+          resetReadouts();
           setStatus(message, true);
         },
         onDiscarded: () => {
           setRunning(false);
+          resetReadouts();
           setStatus('Live preview discarded.');
         },
         onStopped: (jobId) => {
           setRunning(false);
+          resetReadouts();
           if (jobId && window.VocalAnalyzerApp && window.VocalAnalyzerApp.handleRealtimeFinalJob) {
             window.VocalAnalyzerApp.handleRealtimeFinalJob(jobId);
           } else {
@@ -163,6 +187,7 @@
         await client.start({ config });
       } catch (error) {
         setRunning(false);
+        resetReadouts();
         setStatus(error.message, true);
       }
     }
@@ -193,6 +218,7 @@
       renderPacket,
       markFinalComplete: () => setStatus('Final report ready.', false, { syncApp: false }),
       markFinalError: (message) => setStatus(message, true, { syncApp: false }),
+      resetReadouts,
     };
   }
 
