@@ -33,6 +33,7 @@ from benchmarks.perf.paths import (
     ensure_perf_layout,
     resolve_default_fixture,
 )
+from benchmarks.perf.realtime import measure_realtime_stream
 from benchmarks.reporting import (
     environment_metadata,
     git_metadata,
@@ -67,6 +68,7 @@ def _build_history_record(
     memory: dict[str, float],
     scaling_linear: bool,
     artifact_dir: str,
+    realtime: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> dict[str, object]:
@@ -88,6 +90,9 @@ def _build_history_record(
         "scaling_linear": scaling_linear,
         "artifact_dir": artifact_dir,
     }
+    if realtime:
+        record["realtime_p95_ms"] = realtime.get("p95_ms")
+        record["realtime_packet_count"] = realtime.get("packet_count")
     if web_pipeline:
         phases = web_pipeline.get("phases", {})
         total = phases.get("total", {}) if isinstance(phases, dict) else {}
@@ -119,6 +124,7 @@ def _render_summary_md(
     memory: dict[str, float],
     scaling: list[dict[str, object]],
     scaling_linear: bool,
+    realtime: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> str:
@@ -177,6 +183,19 @@ def _render_summary_md(
         )
     marker = "linear" if scaling_linear else "NON-LINEAR"
     lines.extend(["", f"Scaling: **{marker}**", ""])
+    if realtime:
+        drop = realtime.get("drop_simulation", {})
+        over_budget = drop.get("over_budget_packets") if isinstance(drop, dict) else None
+        lines.extend([
+            "## Realtime Engine",
+            "",
+            f"- Status: {realtime.get('status')}",
+            f"- p50/p95/p99: {realtime.get('p50_ms')}ms / "
+            f"{realtime.get('p95_ms')}ms / {realtime.get('p99_ms')}ms",
+            f"- Packets: {realtime.get('packet_count')}",
+            f"- Over-budget packets: {over_budget}",
+            "",
+        ])
     if web_pipeline:
         lines.extend([
             "## Web-equivalent Pipeline",
@@ -230,6 +249,7 @@ def _print_summary(
     scaling: list[dict[str, object]],
     scaling_linear: bool,
     run_dir: Path,
+    realtime: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
 ) -> None:
@@ -271,6 +291,14 @@ def _print_summary(
         print(f"  {row['duration_s']:>5.0f}s -> {row['both_ms']:>7.0f}ms  ({row['ms_per_s']} ms/s)")
     marker = "linear" if scaling_linear else "NON-LINEAR"
     print(f"  Scaling: {marker}")
+    if realtime:
+        print()
+        print(
+            "Realtime: "
+            f"p50 {realtime.get('p50_ms')}ms, "
+            f"p95 {realtime.get('p95_ms')}ms, "
+            f"p99 {realtime.get('p99_ms')}ms"
+        )
     if web_pipeline:
         print()
         print("Web-equivalent pipeline:")
@@ -477,6 +505,15 @@ def main() -> None:
         raise SystemExit(str(exc)) from exc
     scaling_linear = check_scaling_linearity(scaling)
 
+    print("Measuring realtime engine...")
+    try:
+        realtime = _measure_step(
+            "realtime",
+            lambda: measure_realtime_stream(runs=args.runs),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
     include_web = bool(getattr(args, "include_web", False))
     include_cli = bool(getattr(args, "include_cli", False))
     include_transcription = bool(getattr(args, "include_transcription", False))
@@ -531,6 +568,7 @@ def main() -> None:
         scaling=scaling,
         scaling_linear=scaling_linear,
         run_dir=run_dir,
+        realtime=realtime,
         cli=cli,
         web_pipeline=web_pipeline,
     )
@@ -546,6 +584,7 @@ def main() -> None:
         "memory": memory,
         "scaling": scaling,
         "scaling_linear": scaling_linear,
+        "realtime": realtime,
         "web_pipeline": web_pipeline,
         "cli": cli,
     }
@@ -560,6 +599,7 @@ def main() -> None:
         memory=memory,
         scaling=scaling,
         scaling_linear=scaling_linear,
+        realtime=realtime,
         cli=cli,
         web_pipeline=web_pipeline,
     )
@@ -574,6 +614,7 @@ def main() -> None:
         memory=memory,
         scaling_linear=scaling_linear,
         artifact_dir=str(run_dir),
+        realtime=realtime,
         cli=cli,
         web_pipeline=web_pipeline,
     )
