@@ -1,0 +1,99 @@
+"""Tests for realtime preview pitch estimation."""
+
+import time
+
+import numpy as np
+import pytest
+
+from tests.helpers.streaming_audio import deterministic_noise, silence, sine_wave
+from vocal_analyzer.realtime.pitch import PITCH_PREVIEW_SOURCE, estimate_f0
+
+
+@pytest.mark.parametrize("frequency_hz", [100.0, 180.0, 240.0])
+def test_estimates_synthetic_tones_within_tolerance(frequency_hz: float) -> None:
+    fixture = sine_wave(
+        frequency_hz=frequency_hz,
+        sample_rate_hz=16_000,
+        duration_s=0.080,
+        amplitude=0.5,
+    )
+
+    estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(frequency_hz, abs=2.0)
+    assert estimate.confidence >= 0.3
+    assert estimate.window_duration_s == pytest.approx(0.080)
+    assert estimate.source == PITCH_PREVIEW_SOURCE
+
+
+def test_silence_returns_unvoiced() -> None:
+    fixture = silence(sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+    assert estimate.confidence == 0.0
+
+
+def test_noise_returns_unvoiced_with_default_threshold() -> None:
+    fixture = deterministic_noise(sample_rate_hz=16_000, duration_s=0.080, amplitude=0.1)
+
+    estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_pitch_bounds_are_honored() -> None:
+    fixture = sine_wave(frequency_hz=100.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=140.0,
+        pitch_ceiling_hz=400.0,
+    )
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_rejects_invalid_input() -> None:
+    with pytest.raises(ValueError, match="pitch_floor"):
+        estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=600, pitch_ceiling_hz=75)
+    with pytest.raises(ValueError, match="mono"):
+        estimate_f0(np.zeros((2, 100)), sample_rate_hz=16_000)
+    with pytest.raises(ValueError, match="finite"):
+        estimate_f0(np.array([0.0, np.nan]), sample_rate_hz=16_000)
+    with pytest.raises(ValueError, match="finite"):
+        estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=np.nan)
+    with pytest.raises(ValueError, match="min_rms"):
+        estimate_f0(np.zeros(100), sample_rate_hz=16_000, min_rms=-1.0)
+
+
+def test_pitch_runtime_records_p50_p95_under_budget() -> None:
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.080)
+    timings = []
+    for _ in range(50):
+        start = time.perf_counter()
+        estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+        timings.append((time.perf_counter() - start) * 1000)
+
+    assert np.percentile(timings, 50) < 2.0
+    assert np.percentile(timings, 95) < 5.0
+
+
+def test_pitch_runtime_stays_bounded_for_browser_sample_rates() -> None:
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=48_000, duration_s=0.080)
+    timings = []
+    for _ in range(50):
+        start = time.perf_counter()
+        estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+        timings.append((time.perf_counter() - start) * 1000)
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(180.0, abs=2.0)
+    assert 0.0 <= estimate.confidence <= 1.0
+    assert np.percentile(timings, 95) < 5.0
