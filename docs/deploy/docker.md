@@ -164,6 +164,12 @@ entrypoint fills in `OMP_NUM_THREADS`, `MKL_NUM_THREADS`,
 you have not set them yourself. Override them in `compose.override.yml`
 if you want tighter CPU control.
 
+The web server runs analysis jobs in a small thread pool (default 2
+workers, shared by uploaded jobs). Raise it with
+`VOCAL_ANALYZER_ANALYSIS_WORKERS=<n>` if you expect several concurrent
+analyses on a multi-core host; unset, non-integer, or non-positive
+values fall back to the default of 2.
+
 On Docker Desktop, transcription wall-clock time is often limited by
 the CPU allocation assigned to the Linux VM. If transcription feels
 slow, check Docker Desktop -> Settings -> Resources -> CPUs before
