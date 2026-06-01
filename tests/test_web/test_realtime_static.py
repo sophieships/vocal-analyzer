@@ -244,3 +244,147 @@ def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -
         "status": "Live preview discarded.",
         "discardCalls": 1,
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
+    """The 30s "still running" hint must survive arming the 120s control timeout.
+
+    ``stop()`` arms a 30s reassurance hint and a 120s give-up timeout. Because
+    ``armControlTimeout`` clears any pending control timers first, the hint must
+    be scheduled *after* the control timeout or it gets cancelled the instant it
+    is set — leaving the user with no feedback during a long finalization.
+
+    The browser globals are injected as closure parameters (``navigator``,
+    ``WebSocket``, ``AudioWorkletNode``) and a fake ``window`` rather than
+    assigned onto ``globalThis``: modern Node ships a read-only ``navigator``
+    global that silently ignores reassignment.
+    """
+    source = (STATIC_DIR / "realtime-client.js").read_text()
+    harness = textwrap.dedent(
+        """
+        function FakeAudioContext() {
+          this.sampleRate = 48000;
+          this.destination = {};
+          this.audioWorklet = { addModule: async () => {} };
+        }
+        FakeAudioContext.prototype.createMediaStreamSource = function () {
+          return { connect() { return this; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.createGain = function () {
+          return { gain: { value: 1 }, connect(target) { return target; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.close = function () { return Promise.resolve(); };
+
+        function FakeAudioWorkletNode() {
+          this.port = { onmessage: null, postMessage() {} };
+          this.connect = (target) => target;
+          this.disconnect = () => {};
+        }
+
+        // Microtask-driven WebSocket: completes the start handshake without timers.
+        function FakeWebSocket() {
+          this.readyState = 1;
+          this.binaryType = '';
+          this.onopen = null;
+          this.onerror = null;
+          this.onmessage = null;
+          this.onclose = null;
+          const socket = this;
+          Promise.resolve()
+            .then(() => { if (socket.onopen) socket.onopen(); })
+            .then(() => {
+              if (socket.onmessage) {
+                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+              }
+            });
+        }
+        FakeWebSocket.OPEN = 1;
+        FakeWebSocket.CONNECTING = 0;
+        FakeWebSocket.CLOSED = 3;
+        FakeWebSocket.prototype.send = function () {};
+        FakeWebSocket.prototype.close = function () {
+          this.readyState = 3;
+          if (this.onclose) this.onclose();
+        };
+
+        const fakeNavigator = {
+          mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+        };
+
+        (function (navigator, WebSocket, AudioWorkletNode) {
+          let timerSeq = 0;
+          const timers = new Map();
+          const window = {
+            isSecureContext: true,
+            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            AudioContext: FakeAudioContext,
+            AudioWorkletNode: AudioWorkletNode,
+            WebSocket: WebSocket,
+            apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
+            setTimeout: (fn, delay) => {
+              const id = ++timerSeq;
+              timers.set(id, { delay, fn, cleared: false });
+              return id;
+            },
+            clearTimeout: (id) => {
+              const timer = timers.get(id);
+              if (timer) timer.cleared = true;
+            },
+          };
+          const statuses = [];
+
+          __SOURCE__
+
+          (async () => {
+            const client = window.RealtimeClient.create({
+              onStatus: (message) => statuses.push(message),
+              onError: (message) => statuses.push('ERR:' + message),
+            });
+            await client.start({ config: {} });
+            const stateAfterStart = client.getState();
+            client.stop();
+            const stateAfterStop = client.getState();
+
+            const hintTimers = [...timers.values()].filter(
+              (timer) => timer.delay === 30000 && !timer.cleared
+            );
+            const hintScheduled = hintTimers.length === 1;
+            if (hintScheduled) hintTimers[0].fn();
+
+            console.log(JSON.stringify({
+              stateAfterStart,
+              stateAfterStop,
+              hintScheduled,
+              hintEmitted: statuses.includes(
+                'Final analysis is still running. Keep this tab open or check History.'
+              ),
+              controlTimerScheduled: [...timers.values()].some(
+                (timer) => timer.delay === 120000 && !timer.cleared
+              ),
+            }));
+          })().catch((error) => {
+            console.error(error);
+            process.exit(1);
+          });
+        })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
+        """
+    )
+    script = harness.replace("__SOURCE__", source)
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {
+        "stateAfterStart": "running",
+        "stateAfterStop": "stopping",
+        "hintScheduled": True,
+        "hintEmitted": True,
+        "controlTimerScheduled": True,
+    }

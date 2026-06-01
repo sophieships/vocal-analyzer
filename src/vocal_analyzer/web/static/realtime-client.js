@@ -324,17 +324,20 @@
         );
         return;
       }
-      stopHintTimer = window.setTimeout(() => {
-        if (state === 'stopping') {
-          emit('onStatus', 'Final analysis is still running. Keep this tab open or check History.');
-        }
-      }, STOP_HINT_MS);
+      // Arm the give-up timeout first: armControlTimeout() clears any pending
+      // control timers, so the reassurance hint must be scheduled afterwards or
+      // it would be cancelled the instant it is set.
       armControlTimeout(STOP_TIMEOUT_MS, () => {
         if (state === 'stopping') {
           cleanup();
           emit('onError', 'Final analysis did not finish. Check History before recording again.');
         }
       });
+      stopHintTimer = window.setTimeout(() => {
+        if (state === 'stopping') {
+          emit('onStatus', 'Final analysis is still running. Keep this tab open or check History.');
+        }
+      }, STOP_HINT_MS);
       if (stream) stream.getTracks().forEach((track) => track.stop());
       emit('onStatus', 'Final analysis running...');
     }
