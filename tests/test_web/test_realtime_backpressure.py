@@ -312,8 +312,8 @@ def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
                 }
             )
             assert websocket.receive_json()["type"] == "started"
-            assert manager.active_count == 1
             _wait_for_active_count(manager, 0)
+            assert sender_calls >= 1
 
         with client.websocket_connect("/api/v1/realtime/ws") as replacement:
             replacement.send_json(
