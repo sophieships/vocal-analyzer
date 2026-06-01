@@ -33,7 +33,9 @@ variants.
 
 Realtime payloads use schemas whose names start with `realtime-`, such as
 `realtime-config-v1`, `realtime-packet-v1`, and `realtime-summary-v1`. They are
-separate from the durable `AnalysisResult` schema.
+separate from the durable `AnalysisResult` schema. The Python DTOs are frozen
+dataclasses with explicit `to_dict()` and `from_dict()` methods, not Pydantic
+models.
 
 Realtime packets carry machine-readable confidence and reason codes. Reason
 codes are analyzer data, not UI prose. Clients may translate them into copy,

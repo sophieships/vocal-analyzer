@@ -93,6 +93,10 @@ def vowel_like_harmonic(
     bandwidth_hz: float = 180.0,
 ) -> AudioFixture:
     """Return a deterministic harmonic tone with rough vowel-like emphasis."""
+    if f0_hz <= 0:
+        raise ValueError("f0_hz must be positive")
+    if not formants_hz:
+        raise ValueError("formants_hz must not be empty")
     sample_count = round(sample_rate_hz * duration_s)
     t = np.arange(sample_count, dtype=np.float64) / sample_rate_hz
     nyquist = sample_rate_hz / 2.0

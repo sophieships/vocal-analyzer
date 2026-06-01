@@ -77,6 +77,12 @@ def test_vowel_like_fixture_has_harmonic_energy() -> None:
     assert np.max(np.abs(fixture.samples)) == pytest.approx(0.5)
 
 
+@pytest.mark.parametrize("f0_hz", [0.0, -120.0])
+def test_vowel_like_fixture_rejects_non_positive_f0(f0_hz: float) -> None:
+    with pytest.raises(ValueError, match="f0_hz"):
+        vowel_like_harmonic(f0_hz=f0_hz)
+
+
 def test_fricative_fixture_emphasizes_high_band() -> None:
     fixture = fricative_like_noise(sample_rate_hz=16_000, duration_s=0.3)
     spectrum = np.square(np.abs(np.fft.rfft(fixture.samples)))

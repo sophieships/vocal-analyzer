@@ -5,6 +5,7 @@ from typing import get_args
 
 import pytest
 
+import vocal_analyzer.realtime as realtime
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
@@ -110,6 +111,12 @@ def test_schema_literals_are_stable_wire_contracts() -> None:
     assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
     assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
     assert REALTIME_SUMMARY_SCHEMA == "realtime-summary-v1"
+
+
+def test_package_reexports_literal_aliases() -> None:
+    assert hasattr(realtime, "RealtimeConfidenceLabel")
+    assert hasattr(realtime, "RealtimeReasonCode")
+    assert hasattr(realtime, "RealtimeMetricName")
 
 
 def test_config_wire_key_set_is_stable() -> None:
