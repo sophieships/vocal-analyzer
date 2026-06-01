@@ -107,9 +107,6 @@ def sibilant_frame_frequency_view(
     return freqs, power
 
 
-_frame_frequency_view = sibilant_frame_frequency_view
-
-
 def _band_power(freqs: np.ndarray, power: np.ndarray, low_hz: float, high_hz: float) -> float:
     mask = (freqs >= low_hz) & (freqs <= high_hz)
     if not np.any(mask):
@@ -145,9 +142,6 @@ def sibilant_spectral_moments(
     if not all(isfinite(v) for v in (spread, skewness, kurtosis)):
         return None
     return cog, spread, skewness, kurtosis
-
-
-_spectral_center_of_gravity = sibilant_spectral_moments
 
 
 def build_sibilant_frame_view(
@@ -279,9 +273,6 @@ def detect_sibilant_candidate_frames(
     return candidates
 
 
-_detect_candidate_frames = detect_sibilant_candidate_frames
-
-
 def merge_sibilant_candidate_frames(
     frames: list[SibilantCandidateFrame],
 ) -> list[tuple[SibilantCandidateFrame, ...]]:
@@ -298,9 +289,6 @@ def merge_sibilant_candidate_frames(
         else:
             groups.append([frame])
     return [tuple(group) for group in groups]
-
-
-_merge_candidate_frames = merge_sibilant_candidate_frames
 
 
 def form_sibilant_segments(
@@ -327,11 +315,6 @@ def form_sibilant_segments(
             )
         )
     return segments
-
-
-_form_sibilant_segments = form_sibilant_segments
-_CandidateFrame = SibilantCandidateFrame
-_SibilantSegment = SibilantSegment
 
 
 def _segment_median(segment: SibilantSegment, attr: str) -> float:
@@ -384,9 +367,6 @@ def aggregate_sibilant_segments(
         total_duration_s=round(total_duration_s, 3),
         method=method,
     )
-
-
-_aggregate_sibilant_segments = aggregate_sibilant_segments
 
 
 def extract_sibilant_moments(
@@ -454,13 +434,13 @@ def extract_sibilant_moments_word_gated(
     if not windows:
         return WordGatedSibilantOutcome(None, "no_sibilant_words")
 
-    candidates = _detect_candidate_frames(sound, voiced_info)
+    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
         frame for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
-    segments = _form_sibilant_segments(in_window)
-    result = _aggregate_sibilant_segments(segments, method="word_gated")
+    segments = form_sibilant_segments(in_window)
+    result = aggregate_sibilant_segments(segments, method="word_gated")
     if result is None:
         return WordGatedSibilantOutcome(None, "no_frames_detected")
     return WordGatedSibilantOutcome(result, "ok")
@@ -488,13 +468,13 @@ def extract_sibilant_moments_phone_gated(
     if not windows:
         return WordGatedSibilantOutcome(None, "no_sibilant_phones")
 
-    candidates = _detect_candidate_frames(sound, voiced_info)
+    candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
         frame for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
-    segments = _form_sibilant_segments(in_window)
-    result = _aggregate_sibilant_segments(segments, method="phone_gated")
+    segments = form_sibilant_segments(in_window)
+    result = aggregate_sibilant_segments(segments, method="phone_gated")
     if result is None:
         return WordGatedSibilantOutcome(None, "no_sibilant_frames_in_phones")
     return WordGatedSibilantOutcome(result, "ok")

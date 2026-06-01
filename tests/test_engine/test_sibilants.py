@@ -8,11 +8,8 @@ import pytest
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
-    _CandidateFrame,
-    _detect_candidate_frames,
-    _form_sibilant_segments,
+    SibilantCandidateFrame,
     _is_sibilant_word,
-    _spectral_center_of_gravity,
     aggregate_sibilant_segments,
     build_sibilant_frame_view,
     decide_sibilant_candidate_frame,
@@ -21,6 +18,7 @@ from vocal_analyzer.engine.sibilants import (
     extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
     form_sibilant_segments,
+    sibilant_spectral_moments,
 )
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -49,9 +47,9 @@ def _candidate(
     *,
     end: float | None = None,
     cog_hz: float = 6_500.0,
-) -> _CandidateFrame:
+) -> SibilantCandidateFrame:
     resolved_end = start + 0.025 if end is None else end
-    return _CandidateFrame(
+    return SibilantCandidateFrame(
         start_time=start,
         end_time=resolved_end,
         center_time=(start + resolved_end) / 2,
@@ -66,7 +64,7 @@ def _candidate(
 
 
 def test_detect_candidate_frames_finds_high_frequency_frication() -> None:
-    frames = _detect_candidate_frames(_sound(_tone(6_500.0)), _voiced_info())
+    frames = detect_sibilant_candidate_frames(_sound(_tone(6_500.0)), _voiced_info())
 
     assert frames
     assert all(frame.center_of_gravity_hz > 5_000.0 for frame in frames)
@@ -82,8 +80,6 @@ def test_promoted_sibilant_helpers_match_batch_energy_result() -> None:
     segments = form_sibilant_segments(frames)
     helper_result = aggregate_sibilant_segments(segments, method="energy")
 
-    assert frames == _detect_candidate_frames(sound, voiced_info)
-    assert segments == _form_sibilant_segments(frames)
     assert helper_result == extract_sibilant_moments(sound, voiced_info)
 
 
@@ -108,17 +104,17 @@ def test_promoted_frame_view_and_decision_match_detector_frame() -> None:
 def test_detect_candidate_frames_rejects_silence() -> None:
     samples = np.zeros(44_100 // 2)
 
-    assert _detect_candidate_frames(_sound(samples), _voiced_info()) == []
+    assert detect_sibilant_candidate_frames(_sound(samples), _voiced_info()) == []
 
 
 def test_detect_candidate_frames_rejects_low_band_signal() -> None:
-    frames = _detect_candidate_frames(_sound(_tone(2_500.0)), _voiced_info())
+    frames = detect_sibilant_candidate_frames(_sound(_tone(2_500.0)), _voiced_info())
 
     assert frames == []
 
 
 def test_detect_candidate_frames_rejects_voiced_tone() -> None:
-    frames = _detect_candidate_frames(_sound(_tone(200.0)), _voiced_info())
+    frames = detect_sibilant_candidate_frames(_sound(_tone(200.0)), _voiced_info())
 
     assert frames == []
 
@@ -126,14 +122,20 @@ def test_detect_candidate_frames_rejects_voiced_tone() -> None:
 def test_detect_candidate_frames_rejects_low_sample_rate() -> None:
     samples = _tone(6_000.0, sample_rate=12_000)
 
-    assert _detect_candidate_frames(_sound(samples, sample_rate=12_000), _voiced_info()) == []
+    assert (
+        detect_sibilant_candidate_frames(
+            _sound(samples, sample_rate=12_000),
+            _voiced_info(),
+        )
+        == []
+    )
 
 
 def test_detect_candidate_frames_respects_voiced_frame_gating() -> None:
     samples = _tone(6_500.0)
     voiced_times = np.arange(0.0, 0.3, 0.01)
 
-    assert _detect_candidate_frames(_sound(samples), _voiced_info(voiced_times)) == []
+    assert detect_sibilant_candidate_frames(_sound(samples), _voiced_info(voiced_times)) == []
 
 
 def test_detect_candidate_frames_rejects_low_band_dominant_mix() -> None:
@@ -141,7 +143,7 @@ def test_detect_candidate_frames_rejects_low_band_dominant_mix() -> None:
     t = np.arange(int(0.3 * sample_rate)) / sample_rate
     samples = 0.5 * np.sin(2 * np.pi * 1_000 * t) + 0.02 * np.sin(2 * np.pi * 6_000 * t)
 
-    assert _detect_candidate_frames(_sound(samples), _voiced_info()) == []
+    assert detect_sibilant_candidate_frames(_sound(samples), _voiced_info()) == []
 
 
 def test_detect_candidate_frames_drops_frames_below_peak_db() -> None:
@@ -150,14 +152,14 @@ def test_detect_candidate_frames_drops_frames_below_peak_db() -> None:
     half = len(samples) // 2
     samples[half:] *= 0.001
 
-    frames = _detect_candidate_frames(_sound(samples), _voiced_info())
+    frames = detect_sibilant_candidate_frames(_sound(samples), _voiced_info())
 
     assert frames
     assert all(frame.start_time < 0.15 for frame in frames)
 
 
 def test_form_sibilant_segments_merges_contiguous_frames() -> None:
-    segments = _form_sibilant_segments([
+    segments = form_sibilant_segments([
         _candidate(0.000),
         _candidate(0.010),
         _candidate(0.020),
@@ -169,7 +171,7 @@ def test_form_sibilant_segments_merges_contiguous_frames() -> None:
 
 
 def test_form_sibilant_segments_fills_small_gap() -> None:
-    segments = _form_sibilant_segments([
+    segments = form_sibilant_segments([
         _candidate(0.000),
         _candidate(0.010),
         _candidate(0.045),
@@ -179,7 +181,7 @@ def test_form_sibilant_segments_fills_small_gap() -> None:
 
 
 def test_form_sibilant_segments_splits_large_gap() -> None:
-    segments = _form_sibilant_segments([
+    segments = form_sibilant_segments([
         _candidate(0.000),
         _candidate(0.010),
         _candidate(0.020),
@@ -193,22 +195,22 @@ def test_form_sibilant_segments_splits_large_gap() -> None:
 
 
 def test_form_sibilant_segments_rejects_too_short_burst() -> None:
-    assert _form_sibilant_segments([_candidate(0.000, end=0.025)]) == []
+    assert form_sibilant_segments([_candidate(0.000, end=0.025)]) == []
 
 
 def test_form_sibilant_segments_accepts_duration_exactly_at_threshold() -> None:
-    segments = _form_sibilant_segments([_candidate(0.000, end=0.040)])
+    segments = form_sibilant_segments([_candidate(0.000, end=0.040)])
 
     assert len(segments) == 1
     assert segments[0].end_time == 0.040
 
 
 def test_form_sibilant_segments_rejects_duration_just_below_threshold() -> None:
-    assert _form_sibilant_segments([_candidate(0.000, end=0.039)]) == []
+    assert form_sibilant_segments([_candidate(0.000, end=0.039)]) == []
 
 
 def test_form_sibilant_segments_merges_gap_exactly_at_threshold() -> None:
-    segments = _form_sibilant_segments([
+    segments = form_sibilant_segments([
         _candidate(0.000, end=0.025),
         _candidate(0.035, end=0.060),
     ])
@@ -217,7 +219,7 @@ def test_form_sibilant_segments_merges_gap_exactly_at_threshold() -> None:
 
 
 def test_form_sibilant_segments_splits_gap_just_above_threshold() -> None:
-    segments = _form_sibilant_segments([
+    segments = form_sibilant_segments([
         _candidate(0.000, end=0.050),
         _candidate(0.061, end=0.110),
     ])
@@ -232,7 +234,7 @@ def test_form_sibilant_segments_rejects_non_s_only_candidates() -> None:
         _candidate(0.020, cog_hz=4_200.0),
     ]
 
-    assert _form_sibilant_segments(frames) == []
+    assert form_sibilant_segments(frames) == []
 
 
 def test_form_sibilant_segments_accepts_median_cog_exactly_at_threshold() -> None:
@@ -241,7 +243,7 @@ def test_form_sibilant_segments_accepts_median_cog_exactly_at_threshold() -> Non
         _candidate(0.015, end=0.040, cog_hz=4_500.0),
     ]
 
-    assert len(_form_sibilant_segments(frames)) == 1
+    assert len(form_sibilant_segments(frames)) == 1
 
 
 def test_form_sibilant_segments_rejects_median_cog_just_below_threshold() -> None:
@@ -250,7 +252,7 @@ def test_form_sibilant_segments_rejects_median_cog_just_below_threshold() -> Non
         _candidate(0.015, end=0.040, cog_hz=4_499.0),
     ]
 
-    assert _form_sibilant_segments(frames) == []
+    assert form_sibilant_segments(frames) == []
 
 
 def test_extract_sibilant_moments_returns_finite_rounded_result() -> None:
@@ -297,7 +299,7 @@ def test_spectral_center_of_gravity_symmetric_spectrum() -> None:
     freqs = np.array([4_000.0, 8_000.0])
     power = np.array([1.0, 1.0])
 
-    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+    result = sibilant_spectral_moments(freqs, power, 1_000.0, 11_000.0)
 
     assert result is not None
     cog, spread, skewness, kurtosis = result
@@ -311,7 +313,7 @@ def test_spectral_center_of_gravity_high_tail_yields_positive_skew() -> None:
     freqs = np.array([4_000.0, 5_000.0, 10_000.0])
     power = np.array([2.0, 2.0, 1.0])
 
-    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+    result = sibilant_spectral_moments(freqs, power, 1_000.0, 11_000.0)
 
     assert result is not None
     cog, _, skewness, _ = result
@@ -323,7 +325,7 @@ def test_spectral_center_of_gravity_low_tail_yields_negative_skew() -> None:
     freqs = np.array([2_000.0, 7_000.0, 8_000.0])
     power = np.array([1.0, 2.0, 2.0])
 
-    result = _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0)
+    result = sibilant_spectral_moments(freqs, power, 1_000.0, 11_000.0)
 
     assert result is not None
     _, _, skewness, _ = result
@@ -334,7 +336,7 @@ def test_spectral_center_of_gravity_returns_none_for_zero_variance() -> None:
     freqs = np.array([6_000.0])
     power = np.array([1.0])
 
-    assert _spectral_center_of_gravity(freqs, power, 1_000.0, 11_000.0) is None
+    assert sibilant_spectral_moments(freqs, power, 1_000.0, 11_000.0) is None
 
 
 # ── Word-gated path ────────────────────────────────────────────────────
