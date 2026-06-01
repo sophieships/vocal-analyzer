@@ -13,6 +13,7 @@ import pytest
 
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
 API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
+REALTIME_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-client.js")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -105,6 +106,31 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     assert "new EventSource(window.apiClient.getJobEvents(jobId))" in app_js
     assert "function pollStatus" not in app_js
     assert "POLL_INTERVAL_MS" not in app_js
+
+
+def test_api_client_exposes_realtime_websocket_url_helper() -> None:
+    api_client_js = API_CLIENT_JS_PATH.read_text()
+
+    assert "function websocketUrl(path)" in api_client_js
+    assert "window.location.protocol === 'https:' ? 'wss:' : 'ws:'" in api_client_js
+    assert "realtimeWebSocket: () => websocketUrl('/realtime/ws')" in api_client_js
+
+
+def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
+    source = REALTIME_CLIENT_JS_PATH.read_text()
+
+    assert "navigator.mediaDevices.getUserMedia" in source
+    assert "new AudioCtor()" in source
+    assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
+    assert "new AudioWorkletNode(" in source
+    assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
+    assert "socket.send(event.data.buffer)" in source
+    assert "Microphone permission was denied." in source
+    assert "No microphone was found." in source
+    assert "This browser does not support AudioWorklet." in source
+    assert "Realtime connection closed." in source
+    assert "sendControl('stop')" in source
+    assert "sendControl('discard')" in source
 
 
 def test_eventsource_transport_error_does_not_stop_job() -> None:
