@@ -106,6 +106,27 @@ def test_config_round_trip_and_json_serializes() -> None:
     assert RealtimeConfig.from_dict(data) == config
 
 
+def test_schema_literals_are_stable_wire_contracts() -> None:
+    assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
+    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
+    assert REALTIME_SUMMARY_SCHEMA == "realtime-summary-v1"
+
+
+def test_config_wire_key_set_is_stable() -> None:
+    data = RealtimeConfig().to_dict()
+
+    assert set(data) == {
+        "schema_version",
+        "sample_rate_hz",
+        "channel_count",
+        "pitch_floor_hz",
+        "pitch_ceiling_hz",
+        "enabled_metrics",
+        "rolling_window_s",
+        "packet_duration_s",
+    }
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
@@ -128,6 +149,14 @@ def test_config_rejects_packet_schema_version() -> None:
         RealtimeConfig(schema_version=REALTIME_PACKET_SCHEMA)
 
 
+def test_config_from_dict_rejects_packet_schema_version() -> None:
+    data = RealtimeConfig().to_dict()
+    data["schema_version"] = REALTIME_PACKET_SCHEMA
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeConfig.from_dict(data)
+
+
 def test_packet_round_trip_and_json_serializes() -> None:
     packet = _make_packet()
 
@@ -135,6 +164,98 @@ def test_packet_round_trip_and_json_serializes() -> None:
     assert data["schema_version"] == REALTIME_PACKET_SCHEMA
     assert json.loads(json.dumps(data)) == data
     assert RealtimePacket.from_dict(data) == packet
+
+
+def test_packet_wire_key_set_is_stable() -> None:
+    data = _make_packet().to_dict()
+
+    assert set(data) == {
+        "schema_version",
+        "packet_index",
+        "timestamp_s",
+        "input",
+        "frame",
+        "rolling",
+        "sibilants",
+        "quality",
+        "resonance",
+        "status",
+    }
+
+
+def test_sub_dto_wire_key_sets_are_stable() -> None:
+    packet = _make_packet()
+
+    assert set(packet.input.to_dict()) == {
+        "sample_count",
+        "duration_s",
+        "rms",
+        "peak",
+        "clipping_fraction",
+        "is_silence",
+    }
+    assert set(packet.frame.to_dict()) == {
+        "timestamp_s",
+        "duration_s",
+        "voiced",
+        "confidence",
+        "reasons",
+        "f0_hz",
+        "rms_dbfs",
+        "peak_dbfs",
+        "clipping_fraction",
+        "window_duration_s",
+    }
+    assert packet.rolling is not None
+    assert set(packet.rolling.to_dict()) == {
+        "window_duration_s",
+        "confidence",
+        "reasons",
+        "median_f0_hz",
+        "p5_f0_hz",
+        "p25_f0_hz",
+        "p75_f0_hz",
+        "p95_f0_hz",
+        "iqr_f0_hz",
+        "std_dev_semitones",
+        "pitch_dynamism_quotient",
+        "percentage_voiced",
+    }
+    assert packet.sibilants is not None
+    assert set(packet.sibilants.to_dict()) == {
+        "confidence",
+        "reasons",
+        "center_of_gravity_hz",
+        "spread_hz",
+        "skewness",
+        "kurtosis",
+        "segment_count",
+        "total_duration_s",
+    }
+    assert packet.quality is not None
+    assert set(packet.quality.to_dict()) == {
+        "confidence",
+        "reasons",
+        "periodicity",
+        "brightness",
+        "spectral_slope_db_per_octave",
+    }
+    assert packet.resonance is not None
+    assert set(packet.resonance.to_dict()) == {
+        "confidence",
+        "reasons",
+        "f1_median_hz",
+        "f2_median_hz",
+        "f3_median_hz",
+        "formant_dispersion_hz",
+    }
+    assert set(packet.status.to_dict()) == {
+        "analysis_latency_ms",
+        "queue_depth",
+        "dropped_packets",
+        "dropped_samples",
+        "reasons",
+    }
 
 
 def test_packet_rejects_negative_timestamp() -> None:
@@ -171,6 +292,14 @@ def test_packet_rejects_config_schema_version() -> None:
         )
 
 
+def test_packet_from_dict_rejects_config_schema_version() -> None:
+    data = _make_packet().to_dict()
+    data["schema_version"] = REALTIME_CONFIG_SCHEMA
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimePacket.from_dict(data)
+
+
 def test_metrics_reject_unsupported_confidence_label() -> None:
     with pytest.raises(ValueError, match="confidence must be one of"):
         RealtimeFrameMetrics(
@@ -204,6 +333,59 @@ def test_rolling_metrics_reject_invalid_percentage_voiced() -> None:
 def test_status_rejects_invalid_transport_invariants(kwargs: dict) -> None:
     with pytest.raises(ValueError):
         RealtimeStatus(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"segment_count": -1},
+        {"total_duration_s": -0.1},
+        {"center_of_gravity_hz": -1.0},
+        {"confidence": "certain"},
+        {"reasons": ("not_a_reason",)},
+    ],
+)
+def test_sibilant_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
+    params = {"confidence": "low"}
+    params.update(kwargs)
+    with pytest.raises(ValueError):
+        RealtimeSibilantEstimate(**params)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"periodicity": 1.1},
+        {"periodicity": -0.1},
+        {"brightness": -1.0},
+        {"spectral_slope_db_per_octave": float("inf")},
+        {"confidence": "certain"},
+        {"reasons": ("not_a_reason",)},
+    ],
+)
+def test_quality_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
+    params = {"confidence": "low"}
+    params.update(kwargs)
+    with pytest.raises(ValueError):
+        RealtimeQualityEstimate(**params)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"f1_median_hz": -1.0},
+        {"f2_median_hz": -1.0},
+        {"f3_median_hz": -1.0},
+        {"formant_dispersion_hz": -1.0},
+        {"confidence": "certain"},
+        {"reasons": ("not_a_reason",)},
+    ],
+)
+def test_resonance_estimate_rejects_invalid_invariants(kwargs: dict) -> None:
+    params = {"confidence": "low"}
+    params.update(kwargs)
+    with pytest.raises(ValueError):
+        RealtimeResonanceEstimate(**params)
 
 
 def test_metrics_reject_unknown_reason_code() -> None:
@@ -266,6 +448,26 @@ def test_session_summary_round_trip() -> None:
     assert RealtimeSessionSummary.from_dict(data) == summary
 
 
+def test_summary_wire_key_set_is_stable() -> None:
+    data = RealtimeSessionSummary(
+        duration_s=1.0,
+        sample_rate_hz=16_000,
+        packet_count=50,
+    ).to_dict()
+
+    assert set(data) == {
+        "schema_version",
+        "duration_s",
+        "sample_rate_hz",
+        "packet_count",
+        "dropped_packets",
+        "dropped_samples",
+        "clipped_frame_count",
+        "finalized_job_id",
+        "discarded",
+    }
+
+
 def test_summary_rejects_packet_schema_version() -> None:
     with pytest.raises(ValueError, match="schema_version"):
         RealtimeSessionSummary(
@@ -274,6 +476,18 @@ def test_summary_rejects_packet_schema_version() -> None:
             sample_rate_hz=16_000,
             packet_count=50,
         )
+
+
+def test_summary_from_dict_rejects_packet_schema_version() -> None:
+    data = RealtimeSessionSummary(
+        duration_s=1.0,
+        sample_rate_hz=16_000,
+        packet_count=50,
+    ).to_dict()
+    data["schema_version"] = REALTIME_PACKET_SCHEMA
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeSessionSummary.from_dict(data)
 
 
 def test_input_metrics_reject_invalid_probability() -> None:
