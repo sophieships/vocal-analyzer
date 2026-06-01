@@ -117,7 +117,7 @@ class FrameScheduler:
         return self._samples_seen
 
     def accept(self, sample_count: int, *, timestamp_s: float) -> list[FramePosition]:
-        """Advance by one input chunk and return newly crossed frame positions."""
+        """Advance by one chunk whose timestamp is the first sample time."""
         if sample_count < 0:
             raise ValueError("sample_count must be non-negative")
         if not isfinite(timestamp_s) or timestamp_s < 0:

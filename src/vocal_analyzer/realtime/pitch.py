@@ -52,7 +52,7 @@ def estimate_f0(
     min_confidence: float = 0.30,
     min_rms: float = 1e-4,
 ) -> PitchEstimate:
-    """Estimate preview F0 with normalized autocorrelation."""
+    """Estimate preview F0 with FFT-based normalized autocorrelation."""
     if sample_rate_hz <= 0:
         raise ValueError("sample_rate_hz must be positive")
     pitch_floor_hz = _require_finite("pitch_floor_hz", pitch_floor_hz)
