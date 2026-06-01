@@ -295,6 +295,45 @@
     }
   }
 
+  function collectSettingsObject() {
+    const settings = {};
+    if (!settingsForm) return settings;
+    for (const element of settingsForm.elements) {
+      if (!element.name || element.disabled) continue;
+      if (element.type === 'checkbox') {
+        settings[element.name] = element.checked;
+      } else if (element.value !== '') {
+        settings[element.name] = element.value;
+      }
+    }
+    return settings;
+  }
+
+  function getRealtimeConfig() {
+    const settings = collectSettingsObject();
+    const pitchFloor = Number(settings.pitch_floor || 75);
+    const pitchCeiling = Number(settings.pitch_ceiling || 600);
+    return {
+      schema_version: 'realtime-config-v1',
+      channel_count: 1,
+      pitch_floor_hz: Number.isFinite(pitchFloor) ? pitchFloor : 75,
+      pitch_ceiling_hz: Number.isFinite(pitchCeiling) ? pitchCeiling : 600,
+      enabled_metrics: [
+        'levels',
+        'pitch',
+        'rolling_pitch',
+        'sibilants',
+        'quality',
+        'resonance',
+      ],
+      rolling_window_s: 2.0,
+      packet_duration_s: 0.02,
+      profile: persistedConfig && persistedConfig.goal_profile
+        ? persistedConfig.goal_profile
+        : undefined,
+    };
+  }
+
   // Controllers
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
@@ -302,6 +341,25 @@
   let currentJobId = null;
   let currentSessionId = null;
   let eventGeneration = 0;
+  let realtimeDashboard = null;
+
+  function beginRealtimePreview() {
+    eventGeneration += 1;
+    currentJobId = null;
+    currentSessionId = null;
+    showLoading(false);
+    hideResults();
+    emptyState.style.display = 'none';
+  }
+
+  function handleRealtimeFinalJob(jobId) {
+    eventGeneration += 1;
+    currentJobId = jobId;
+    currentSessionId = null;
+    setStatus('Final analysis running...');
+    showLoading(true);
+    subscribeToJob(jobId, { generation: eventGeneration });
+  }
 
   // ── History sidebar ────────────────────────────────
 
@@ -570,7 +628,10 @@
       source.close();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents('Analysis done', false);
-      await loadResults(jobId);
+      const loaded = await loadResults(jobId);
+      if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
+        realtimeDashboard.markFinalComplete();
+      }
     });
     source.addEventListener('error', (event) => {
       if (!isEventCurrent(jobId, eventState)) return;
@@ -586,6 +647,9 @@
         message = 'Analysis failed';
       }
       stopJobEvents(message, true);
+      if (realtimeDashboard && realtimeDashboard.markFinalError) {
+        realtimeDashboard.markFinalError(message);
+      }
     });
   }
 
@@ -664,7 +728,7 @@
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to fetch analysis results: ' + err.message, true);
-      return;
+      return false;
     }
 
     await renderResultPayload(data.result);
@@ -677,6 +741,7 @@
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to load audio: ' + err.message, true);
     }
+    return true;
   }
 
   // ── Player controls ─────────────────────────────────
@@ -759,6 +824,18 @@
   const storedTab = safeStorageGet(TAB_STORAGE_KEY);
   if (storedTab === 'benchmarks') {
     switchTab('benchmarks');
+  }
+
+  window.VocalAnalyzerApp = {
+    beginRealtimePreview,
+    getRealtimeConfig,
+    handleRealtimeFinalJob,
+    readApiError,
+    setStatus,
+  };
+
+  if (window.RealtimeDashboard && typeof window.RealtimeDashboard.init === 'function') {
+    realtimeDashboard = window.RealtimeDashboard.init();
   }
 
   // ── Keyboard shortcuts ──────────────────────────────

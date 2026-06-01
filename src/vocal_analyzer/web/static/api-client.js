@@ -9,10 +9,17 @@
     return url('/benchmarks' + path);
   }
 
+  function websocketUrl(path) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return protocol + '//' + window.location.host + API_PREFIX + path;
+  }
+
   window.apiClient = {
     url,
     benchmarkUrl,
+    websocketUrl,
     uploadAnalysis: () => url('/jobs'),
+    realtimeWebSocket: () => websocketUrl('/realtime/ws'),
     getConfig: () => url('/config'),
     listProfiles: () => url('/profiles'),
     listReferences: () => url('/references'),

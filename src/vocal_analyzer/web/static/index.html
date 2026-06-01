@@ -17,6 +17,7 @@
     <div class="upload-area">
       <span class="status-text" id="status-text"></span>
       <a class="header-docs-link" id="header-docs-link" href="/docs/">Docs</a>
+      <button class="upload-btn live-mode-btn" id="live-mode-btn">Live Mic</button>
       <button class="upload-btn" id="upload-btn">Upload Audio</button>
       <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
     </div>
@@ -157,6 +158,53 @@
 
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
+
+      <!-- Realtime microphone preview -->
+      <section class="realtime-panel hidden" id="realtime-panel" aria-label="Live microphone preview">
+        <div class="realtime-header">
+          <div>
+            <h2>Live Microphone</h2>
+            <p id="realtime-status">Ready</p>
+          </div>
+          <div class="realtime-actions">
+            <button class="settings-action" id="realtime-start-btn" type="button">Start</button>
+            <button class="settings-action" id="realtime-stop-btn" type="button" disabled>Stop</button>
+            <button class="settings-action" id="realtime-discard-btn" type="button" disabled>Discard</button>
+          </div>
+        </div>
+        <div class="realtime-grid">
+          <div class="realtime-meter" aria-label="Input level">
+            <span>Input</span>
+            <div class="realtime-meter-track">
+              <div class="realtime-meter-fill" id="realtime-level-fill"></div>
+            </div>
+            <strong id="realtime-level-value">-inf dBFS</strong>
+          </div>
+          <div class="realtime-stat">
+            <span>Pitch</span>
+            <strong id="realtime-pitch-value">-- Hz</strong>
+            <small id="realtime-voicing-value">unvoiced</small>
+          </div>
+          <div class="realtime-stat">
+            <span>Rolling F0</span>
+            <strong id="realtime-rolling-value">warming up</strong>
+            <small id="realtime-rolling-detail">2.0 s window</small>
+          </div>
+          <div class="realtime-stat">
+            <span>Status</span>
+            <strong id="realtime-backpressure-value">queue 0</strong>
+            <small id="realtime-clipping-value">no clipping</small>
+          </div>
+        </div>
+        <details class="realtime-experimental" id="realtime-resonance-panel">
+          <summary>Experimental resonance preview</summary>
+          <dl>
+            <div><dt>F1</dt><dd id="realtime-f1-value">-- Hz</dd></div>
+            <div><dt>F2</dt><dd id="realtime-f2-value">-- Hz</dd></div>
+            <div><dt>Dispersion</dt><dd id="realtime-dispersion-value">-- Hz</dd></div>
+          </dl>
+        </details>
+      </section>
 
       <!-- Player bar -->
       <div class="player-bar hidden" id="player-bar">
@@ -359,6 +407,8 @@
   <script src="summary.js"></script>
   <script src="transcript.js"></script>
   <script src="history.js"></script>
+  <script src="realtime-client.js"></script>
+  <script src="realtime-dashboard.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

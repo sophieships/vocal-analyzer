@@ -13,6 +13,8 @@ import pytest
 
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
 API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
+REALTIME_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-client.js")
+REALTIME_DASHBOARD_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-dashboard.js")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -105,6 +107,92 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     assert "new EventSource(window.apiClient.getJobEvents(jobId))" in app_js
     assert "function pollStatus" not in app_js
     assert "POLL_INTERVAL_MS" not in app_js
+
+
+def test_api_client_exposes_realtime_websocket_url_helper() -> None:
+    api_client_js = API_CLIENT_JS_PATH.read_text()
+
+    assert "function websocketUrl(path)" in api_client_js
+    assert "window.location.protocol === 'https:' ? 'wss:' : 'ws:'" in api_client_js
+    assert "realtimeWebSocket: () => websocketUrl('/realtime/ws')" in api_client_js
+
+
+def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
+    source = REALTIME_CLIENT_JS_PATH.read_text()
+
+    assert "navigator.mediaDevices.getUserMedia" in source
+    assert "new AudioCtor()" in source
+    assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
+    assert "new AudioWorkletNode(" in source
+    assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
+    assert "sendPacket(event.data.buffer)" in source
+    assert "Microphone permission was denied." in source
+    assert "No microphone was found." in source
+    assert "This browser does not support AudioWorklet." in source
+    assert "Realtime connection closed." in source
+    assert "STOP_TIMEOUT_MS" in source
+    assert "DISCARD_TIMEOUT_MS" in source
+    assert "Final analysis is still running. Keep this tab open or check History." in source
+    assert "Realtime start failed before the session was ready." in source
+    assert "Realtime connection was lost while streaming audio." in source
+    assert "Unable to load the microphone capture worklet. Refresh and try again." in source
+    assert "sendControl('stop')" in source
+    assert "sendControl('discard')" in source
+
+
+def test_realtime_dashboard_panel_is_present_and_scripts_load_before_app() -> None:
+    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
+
+    assert 'id="live-mode-btn"' in index_html
+    assert 'id="realtime-panel"' in index_html
+    assert 'id="realtime-start-btn"' in index_html
+    assert 'id="realtime-stop-btn"' in index_html
+    assert 'id="realtime-discard-btn"' in index_html
+    assert 'id="realtime-resonance-panel"' in index_html
+    assert index_html.index('src="realtime-client.js"') < index_html.index('src="app.js"')
+    assert index_html.index('src="realtime-dashboard.js"') < index_html.index('src="app.js"')
+
+
+def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
+    app_js = APP_JS_PATH.read_text()
+
+    assert "function getRealtimeConfig()" in app_js
+    assert "function beginRealtimePreview()" in app_js
+    assert "window.VocalAnalyzerApp = {" in app_js
+    assert "RealtimeDashboard.init()" in app_js
+    assert "appendSettingsToFormData(formData)" in app_js
+    assert "window.apiClient.uploadAnalysis()" in app_js
+
+
+def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() -> None:
+    source = REALTIME_DASHBOARD_JS_PATH.read_text()
+
+    assert "requestAnimationFrame" in source
+    assert "renderPacket(latestPacket)" in source
+    assert "realtime-level-fill" in source
+    assert "realtime-pitch-value" in source
+    assert "realtime-rolling-value" in source
+    assert "realtime-backpressure-value" in source
+    assert "realtime-resonance-panel" in source
+    assert "resetReadouts" in source
+    assert "sessionToken" in source
+    assert "realtime-panel-warn" in source
+    assert "dropping stale audio" in source
+    assert "window.RealtimeDashboard" in source
+
+
+def test_realtime_handoff_uses_existing_job_event_stream() -> None:
+    app_js = APP_JS_PATH.read_text()
+    dashboard_js = REALTIME_DASHBOARD_JS_PATH.read_text()
+
+    assert "function handleRealtimeFinalJob(jobId)" in app_js
+    assert "setStatus('Final analysis running...')" in app_js
+    assert "showLoading(true)" in app_js
+    assert "subscribeToJob(jobId, { generation: eventGeneration })" in app_js
+    assert "realtimeDashboard.markFinalComplete()" in app_js
+    assert "handleRealtimeFinalJob(jobId)" in dashboard_js
+    assert "markFinalComplete" in dashboard_js
+    assert "window.VocalAnalyzerApp.handleRealtimeFinalJob" in dashboard_js
 
 
 def test_eventsource_transport_error_does_not_stop_job() -> None:
