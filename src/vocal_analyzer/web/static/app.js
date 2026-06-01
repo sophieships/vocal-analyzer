@@ -341,6 +341,7 @@
   let currentJobId = null;
   let currentSessionId = null;
   let eventGeneration = 0;
+  let realtimeDashboard = null;
 
   function beginRealtimePreview() {
     eventGeneration += 1;
@@ -627,7 +628,10 @@
       source.close();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents('Analysis done', false);
-      await loadResults(jobId);
+      const loaded = await loadResults(jobId);
+      if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
+        realtimeDashboard.markFinalComplete();
+      }
     });
     source.addEventListener('error', (event) => {
       if (!isEventCurrent(jobId, eventState)) return;
@@ -643,6 +647,9 @@
         message = 'Analysis failed';
       }
       stopJobEvents(message, true);
+      if (realtimeDashboard && realtimeDashboard.markFinalError) {
+        realtimeDashboard.markFinalError(message);
+      }
     });
   }
 
@@ -721,7 +728,7 @@
     } catch (err) {
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to fetch analysis results: ' + err.message, true);
-      return;
+      return false;
     }
 
     await renderResultPayload(data.result);
@@ -734,6 +741,7 @@
       playBtn.innerHTML = '&#9654;';
       setStatus('Failed to load audio: ' + err.message, true);
     }
+    return true;
   }
 
   // ── Player controls ─────────────────────────────────
@@ -827,7 +835,7 @@
   };
 
   if (window.RealtimeDashboard && typeof window.RealtimeDashboard.init === 'function') {
-    window.RealtimeDashboard.init();
+    realtimeDashboard = window.RealtimeDashboard.init();
   }
 
   // ── Keyboard shortcuts ──────────────────────────────

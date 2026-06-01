@@ -62,10 +62,14 @@
       elements.discardBtn.disabled = !running;
     }
 
-    function setStatus(message, isError) {
+    function setStatus(message, isError, options) {
       elements.status.textContent = message;
       panel.classList.toggle(LIVE_ERROR_CLASS, Boolean(isError));
-      if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.setStatus) {
+      if (
+        (!options || options.syncApp !== false)
+        && window.VocalAnalyzerApp
+        && window.VocalAnalyzerApp.setStatus
+      ) {
         window.VocalAnalyzerApp.setStatus(message, isError);
       }
     }
@@ -187,6 +191,8 @@
       stop,
       discard,
       renderPacket,
+      markFinalComplete: () => setStatus('Final report ready.', false, { syncApp: false }),
+      markFinalError: (message) => setStatus(message, true, { syncApp: false }),
     };
   }
 

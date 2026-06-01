@@ -179,7 +179,9 @@ def test_realtime_handoff_uses_existing_job_event_stream() -> None:
     assert "setStatus('Final analysis running...')" in app_js
     assert "showLoading(true)" in app_js
     assert "subscribeToJob(jobId, { generation: eventGeneration })" in app_js
+    assert "realtimeDashboard.markFinalComplete()" in app_js
     assert "handleRealtimeFinalJob(jobId)" in dashboard_js
+    assert "markFinalComplete" in dashboard_js
     assert "window.VocalAnalyzerApp.handleRealtimeFinalJob" in dashboard_js
 
 
