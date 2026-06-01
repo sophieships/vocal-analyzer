@@ -180,6 +180,81 @@ def test_realtime_websocket_rejects_duplicate_start() -> None:
     assert "already started" in message["error"]["message"]
 
 
+def test_realtime_websocket_rejects_duplicate_start_after_sender_is_live() -> None:
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        start = {
+            "type": "start",
+            "config": RealtimeConfig(sample_rate_hz=16_000).to_dict(),
+        }
+        websocket.send_json(start)
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(_pcm_frame())
+        websocket.send_json(start)
+        message = _receive_until(websocket, "error")
+
+    assert message["error"]["code"] == "realtime_protocol_error"
+    assert "already started" in message["error"]["message"]
+
+
+def test_realtime_websocket_idle_timeout_releases_session_slot(monkeypatch) -> None:
+    manager = RealtimeSessionManager(max_active_sessions=1)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 0.02)
+    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 5.0)
+    config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+
+    with TestClient(create_app()) as client:
+        with client.websocket_connect("/api/v1/realtime/ws") as websocket:
+            websocket.send_json({"type": "start", "config": config.to_dict()})
+            assert websocket.receive_json()["type"] == "started"
+            message = _receive_json_with_timeout(websocket, timeout_s=1.0)
+
+        assert message["type"] == "error"
+        assert message["error"]["code"] == "realtime_timeout"
+        assert "timed out" in message["error"]["message"]
+        _wait_for_active_count(manager, 0)
+
+        with client.websocket_connect("/api/v1/realtime/ws") as replacement:
+            replacement.send_json({"type": "start", "config": config.to_dict()})
+            assert replacement.receive_json()["type"] == "started"
+            replacement.send_json({"type": "discard"})
+            assert _receive_until(replacement, "discarded")["type"] == "discarded"
+
+    _wait_for_active_count(manager, 0)
+
+
+def test_realtime_websocket_wall_timeout_releases_session_slot(monkeypatch) -> None:
+    manager = RealtimeSessionManager(max_active_sessions=1)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
+    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.05)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        time.sleep(0.08)
+        message = _receive_json_with_timeout(websocket, timeout_s=1.0)
+
+    assert message["type"] == "error"
+    assert message["error"]["code"] == "realtime_timeout"
+    assert "duration exceeded" in message["error"]["message"]
+    _wait_for_active_count(manager, 0)
+
+
 def test_realtime_websocket_stop_without_start_is_graceful() -> None:
     with (
         TestClient(create_app()) as client,
