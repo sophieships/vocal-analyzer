@@ -117,6 +117,23 @@ def _coerce_reasons(reasons: Iterable[str]) -> tuple[RealtimeReasonCode, ...]:
     return tuple(coerced)
 
 
+def _reject_unknown_keys(
+    dto_name: str,
+    data: Mapping[str, Any],
+    allowed_keys: set[str],
+) -> None:
+    unknown = sorted(set(data) - allowed_keys)
+    if unknown:
+        raise ValueError(
+            f"{dto_name} contains unsupported keys: " + ", ".join(unknown)
+        )
+
+
+def _require_wire_key(dto_name: str, data: Mapping[str, Any], key: str) -> None:
+    if key not in data:
+        raise ValueError(f"{dto_name} requires {key!r}")
+
+
 def _optional_float(value: Any) -> float | None:
     if value is None:
         return None
@@ -199,8 +216,23 @@ class RealtimeConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeConfig:
+        _reject_unknown_keys(
+            "RealtimeConfig",
+            data,
+            {
+                "schema_version",
+                "sample_rate_hz",
+                "channel_count",
+                "pitch_floor_hz",
+                "pitch_ceiling_hz",
+                "enabled_metrics",
+                "rolling_window_s",
+                "packet_duration_s",
+            },
+        )
+        _require_wire_key("RealtimeConfig", data, "schema_version")
         return cls(
-            schema_version=str(data.get("schema_version", REALTIME_CONFIG_SCHEMA)),
+            schema_version=str(data["schema_version"]),
             sample_rate_hz=int(data.get("sample_rate_hz", 16_000)),
             channel_count=int(data.get("channel_count", 1)),
             pitch_floor_hz=float(data.get("pitch_floor_hz", 75.0)),
@@ -250,6 +282,18 @@ class RealtimeInputMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeInputMetrics:
+        _reject_unknown_keys(
+            "RealtimeInputMetrics",
+            data,
+            {
+                "sample_count",
+                "duration_s",
+                "rms",
+                "peak",
+                "clipping_fraction",
+                "is_silence",
+            },
+        )
         return cls(
             sample_count=int(data["sample_count"]),
             duration_s=float(data["duration_s"]),
@@ -315,6 +359,22 @@ class RealtimeFrameMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeFrameMetrics:
+        _reject_unknown_keys(
+            "RealtimeFrameMetrics",
+            data,
+            {
+                "timestamp_s",
+                "duration_s",
+                "voiced",
+                "confidence",
+                "reasons",
+                "f0_hz",
+                "rms_dbfs",
+                "peak_dbfs",
+                "clipping_fraction",
+                "window_duration_s",
+            },
+        )
         return cls(
             timestamp_s=float(data["timestamp_s"]),
             duration_s=float(data["duration_s"]),
@@ -390,6 +450,24 @@ class RealtimeRollingMetrics:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeRollingMetrics:
+        _reject_unknown_keys(
+            "RealtimeRollingMetrics",
+            data,
+            {
+                "window_duration_s",
+                "confidence",
+                "reasons",
+                "median_f0_hz",
+                "p5_f0_hz",
+                "p25_f0_hz",
+                "p75_f0_hz",
+                "p95_f0_hz",
+                "iqr_f0_hz",
+                "std_dev_semitones",
+                "pitch_dynamism_quotient",
+                "percentage_voiced",
+            },
+        )
         return cls(
             window_duration_s=float(data["window_duration_s"]),
             confidence=str(data["confidence"]),
@@ -448,6 +526,20 @@ class RealtimeSibilantEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeSibilantEstimate:
+        _reject_unknown_keys(
+            "RealtimeSibilantEstimate",
+            data,
+            {
+                "confidence",
+                "reasons",
+                "center_of_gravity_hz",
+                "spread_hz",
+                "skewness",
+                "kurtosis",
+                "segment_count",
+                "total_duration_s",
+            },
+        )
         return cls(
             confidence=str(data["confidence"]),
             reasons=tuple(data.get("reasons", ())),
@@ -497,6 +589,17 @@ class RealtimeQualityEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeQualityEstimate:
+        _reject_unknown_keys(
+            "RealtimeQualityEstimate",
+            data,
+            {
+                "confidence",
+                "reasons",
+                "periodicity",
+                "brightness",
+                "spectral_slope_db_per_octave",
+            },
+        )
         return cls(
             confidence=str(data["confidence"]),
             reasons=tuple(data.get("reasons", ())),
@@ -540,6 +643,18 @@ class RealtimeResonanceEstimate:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeResonanceEstimate:
+        _reject_unknown_keys(
+            "RealtimeResonanceEstimate",
+            data,
+            {
+                "confidence",
+                "reasons",
+                "f1_median_hz",
+                "f2_median_hz",
+                "f3_median_hz",
+                "formant_dispersion_hz",
+            },
+        )
         return cls(
             confidence=str(data["confidence"]),
             reasons=tuple(data.get("reasons", ())),
@@ -585,6 +700,17 @@ class RealtimeStatus:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeStatus:
+        _reject_unknown_keys(
+            "RealtimeStatus",
+            data,
+            {
+                "analysis_latency_ms",
+                "queue_depth",
+                "dropped_packets",
+                "dropped_samples",
+                "reasons",
+            },
+        )
         return cls(
             analysis_latency_ms=float(data.get("analysis_latency_ms", 0.0)),
             queue_depth=int(data.get("queue_depth", 0)),
@@ -636,12 +762,30 @@ class RealtimePacket:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimePacket:
+        _reject_unknown_keys(
+            "RealtimePacket",
+            data,
+            {
+                "schema_version",
+                "packet_index",
+                "timestamp_s",
+                "input",
+                "frame",
+                "rolling",
+                "sibilants",
+                "quality",
+                "resonance",
+                "status",
+            },
+        )
+        _require_wire_key("RealtimePacket", data, "schema_version")
+        _require_wire_key("RealtimePacket", data, "status")
         rolling = data.get("rolling")
         sibilants = data.get("sibilants")
         quality = data.get("quality")
         resonance = data.get("resonance")
         return cls(
-            schema_version=str(data.get("schema_version", REALTIME_PACKET_SCHEMA)),
+            schema_version=str(data["schema_version"]),
             packet_index=int(data["packet_index"]),
             timestamp_s=float(data["timestamp_s"]),
             input=RealtimeInputMetrics.from_dict(cast(Mapping[str, Any], data["input"])),
@@ -663,7 +807,7 @@ class RealtimePacket:
                 if resonance is not None else None
             ),
             status=RealtimeStatus.from_dict(
-                cast(Mapping[str, Any], data.get("status", {}))
+                cast(Mapping[str, Any], data["status"])
             ),
         )
 
@@ -711,8 +855,24 @@ class RealtimeSessionSummary:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RealtimeSessionSummary:
+        _reject_unknown_keys(
+            "RealtimeSessionSummary",
+            data,
+            {
+                "schema_version",
+                "duration_s",
+                "sample_rate_hz",
+                "packet_count",
+                "dropped_packets",
+                "dropped_samples",
+                "clipped_frame_count",
+                "finalized_job_id",
+                "discarded",
+            },
+        )
+        _require_wire_key("RealtimeSessionSummary", data, "schema_version")
         return cls(
-            schema_version=str(data.get("schema_version", REALTIME_SUMMARY_SCHEMA)),
+            schema_version=str(data["schema_version"]),
             duration_s=float(data["duration_s"]),
             sample_rate_hz=int(data["sample_rate_hz"]),
             packet_count=int(data["packet_count"]),

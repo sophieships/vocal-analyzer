@@ -157,6 +157,14 @@ def test_config_from_dict_rejects_packet_schema_version() -> None:
         RealtimeConfig.from_dict(data)
 
 
+def test_config_from_dict_rejects_missing_schema_version() -> None:
+    data = RealtimeConfig().to_dict()
+    del data["schema_version"]
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeConfig.from_dict(data)
+
+
 def test_packet_round_trip_and_json_serializes() -> None:
     packet = _make_packet()
 
@@ -298,6 +306,51 @@ def test_packet_from_dict_rejects_config_schema_version() -> None:
 
     with pytest.raises(ValueError, match="schema_version"):
         RealtimePacket.from_dict(data)
+
+
+def test_packet_from_dict_rejects_missing_schema_version() -> None:
+    data = _make_packet().to_dict()
+    del data["schema_version"]
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimePacket.from_dict(data)
+
+
+def test_packet_from_dict_rejects_missing_status() -> None:
+    data = _make_packet().to_dict()
+    del data["status"]
+
+    with pytest.raises(ValueError, match="status"):
+        RealtimePacket.from_dict(data)
+
+
+@pytest.mark.parametrize(
+    ("loader", "data"),
+    [
+        (RealtimeConfig.from_dict, RealtimeConfig().to_dict()),
+        (RealtimeInputMetrics.from_dict, _make_packet().input.to_dict()),
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict()),
+        (RealtimeRollingMetrics.from_dict, _make_packet().rolling.to_dict()),
+        (RealtimeSibilantEstimate.from_dict, _make_packet().sibilants.to_dict()),
+        (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict()),
+        (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict()),
+        (RealtimeStatus.from_dict, _make_packet().status.to_dict()),
+        (RealtimePacket.from_dict, _make_packet().to_dict()),
+        (
+            RealtimeSessionSummary.from_dict,
+            RealtimeSessionSummary(
+                duration_s=1.0,
+                sample_rate_hz=16_000,
+                packet_count=50,
+            ).to_dict(),
+        ),
+    ],
+)
+def test_from_dict_rejects_unknown_wire_keys(loader, data: dict) -> None:
+    data["future_field"] = "surprise"
+
+    with pytest.raises(ValueError, match="unsupported keys"):
+        loader(data)
 
 
 def test_metrics_reject_unsupported_confidence_label() -> None:
@@ -485,6 +538,18 @@ def test_summary_from_dict_rejects_packet_schema_version() -> None:
         packet_count=50,
     ).to_dict()
     data["schema_version"] = REALTIME_PACKET_SCHEMA
+
+    with pytest.raises(ValueError, match="schema_version"):
+        RealtimeSessionSummary.from_dict(data)
+
+
+def test_summary_from_dict_rejects_missing_schema_version() -> None:
+    data = RealtimeSessionSummary(
+        duration_s=1.0,
+        sample_rate_hz=16_000,
+        packet_count=50,
+    ).to_dict()
+    del data["schema_version"]
 
     with pytest.raises(ValueError, match="schema_version"):
         RealtimeSessionSummary.from_dict(data)
