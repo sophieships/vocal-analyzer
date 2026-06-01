@@ -82,8 +82,20 @@ def test_rolling_window_expires_frames_while_session_keeps_them() -> None:
     assert rolling.median_f0_hz == 250.0
     assert rolling.p5_f0_hz == 205.0
     assert session.window_duration_s == pytest.approx(0.15)
+    assert session.reasons == ("live_preview",)
     assert session.median_f0_hz == 200.0
     assert session.p5_f0_hz == 110.0
+
+
+def test_session_metrics_use_estimate_window_for_single_frame_duration() -> None:
+    stats = RollingPitchStats(window_duration_s=2.0, min_voiced_frames=1)
+    stats.add(0.0, _voiced(180.0))
+
+    metrics = stats.session_metrics()
+
+    assert metrics.window_duration_s == pytest.approx(0.080)
+    assert metrics.reasons == ("live_preview",)
+    assert metrics.median_f0_hz == 180.0
 
 
 def test_mixed_voicing_reports_percentage_voiced_and_confidence_label() -> None:
@@ -121,3 +133,5 @@ def test_rejects_invalid_or_non_monotonic_frames() -> None:
         stats.add(0.03, PitchEstimate(None, 0.9, True, 0.080))
     with pytest.raises(ValueError, match="confidence"):
         stats.add(0.03, PitchEstimate(180.0, 1.5, True, 0.080))
+    with pytest.raises(ValueError, match="window_duration_s"):
+        stats.add(0.03, PitchEstimate(180.0, 0.9, True, 0.0))

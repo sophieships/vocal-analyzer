@@ -83,3 +83,17 @@ def test_pitch_runtime_records_p50_p95_under_budget() -> None:
 
     assert np.percentile(timings, 50) < 2.0
     assert np.percentile(timings, 95) < 5.0
+
+
+def test_pitch_runtime_stays_bounded_for_browser_sample_rates() -> None:
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=48_000, duration_s=0.080)
+    timings = []
+    for _ in range(50):
+        start = time.perf_counter()
+        estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+        timings.append((time.perf_counter() - start) * 1000)
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(180.0, abs=2.0)
+    assert 0.0 <= estimate.confidence <= 1.0
+    assert np.percentile(timings, 95) < 5.0

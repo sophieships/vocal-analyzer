@@ -8,7 +8,11 @@ from math import isfinite
 
 import numpy as np
 
-from vocal_analyzer.realtime.models import RealtimeConfidenceLabel, RealtimeRollingMetrics
+from vocal_analyzer.realtime.models import (
+    RealtimeConfidenceLabel,
+    RealtimeReasonCode,
+    RealtimeRollingMetrics,
+)
 from vocal_analyzer.realtime.pitch import PitchEstimate
 
 
@@ -20,6 +24,7 @@ class PitchFrame:
     f0_hz: float | None
     voiced: bool
     confidence: float
+    window_duration_s: float
 
 
 class RollingPitchStats:
@@ -42,6 +47,7 @@ class RollingPitchStats:
         self._session_confidences: list[float] = []
         self._first_timestamp_s: float | None = None
         self._last_timestamp_s: float | None = None
+        self._last_window_duration_s: float | None = None
 
     @property
     def rolling_frame_count(self) -> int:
@@ -66,6 +72,7 @@ class RollingPitchStats:
         if self._first_timestamp_s is None:
             self._first_timestamp_s = frame.timestamp_s
         self._last_timestamp_s = frame.timestamp_s
+        self._last_window_duration_s = frame.window_duration_s
 
         self._frames.append(frame)
         self._session_total_frames += 1
@@ -80,21 +87,23 @@ class RollingPitchStats:
             tuple(self._frames),
             window_duration_s=self.window_duration_s,
             min_voiced_frames=self.min_voiced_frames,
+            success_reasons=("trailing_window",),
         )
 
     def session_metrics(self) -> RealtimeRollingMetrics:
         """Return stats for every frame accepted by this tracker."""
-        duration_s = (
-            self.session_duration_s
-            if self.session_duration_s > 0
-            else self.window_duration_s
-        )
+        duration_s = self.session_duration_s
+        if self._last_window_duration_s is not None:
+            duration_s = max(duration_s, self._last_window_duration_s)
+        if duration_s <= 0:
+            duration_s = self.window_duration_s
         return _summarize_values(
             self._session_voiced_f0,
             total_frames=self._session_total_frames,
             confidences=self._session_confidences,
             window_duration_s=duration_s,
             min_voiced_frames=self.min_voiced_frames,
+            success_reasons=("live_preview",),
         )
 
     def _frame_from_estimate(self, timestamp_s: float, estimate: PitchEstimate) -> PitchFrame:
@@ -103,6 +112,9 @@ class RollingPitchStats:
         confidence = float(estimate.confidence)
         if not isfinite(confidence) or not 0.0 <= confidence <= 1.0:
             raise ValueError("confidence must be between 0.0 and 1.0")
+        window_duration_s = float(estimate.window_duration_s)
+        if not isfinite(window_duration_s) or window_duration_s <= 0:
+            raise ValueError("window_duration_s must be finite and positive")
         voiced = bool(estimate.voiced)
         f0_hz = estimate.f0_hz
         if voiced:
@@ -118,6 +130,7 @@ class RollingPitchStats:
             f0_hz=f0_hz,
             voiced=voiced,
             confidence=confidence,
+            window_duration_s=window_duration_s,
         )
 
     def _trim_expired(self, latest_timestamp_s: float) -> None:
@@ -131,6 +144,7 @@ def _summarize_frames(
     *,
     window_duration_s: float,
     min_voiced_frames: int,
+    success_reasons: tuple[RealtimeReasonCode, ...],
 ) -> RealtimeRollingMetrics:
     voiced_f0 = [frame.f0_hz for frame in frames if frame.voiced and frame.f0_hz is not None]
     confidences = [frame.confidence for frame in frames]
@@ -140,6 +154,7 @@ def _summarize_frames(
         confidences=confidences,
         window_duration_s=window_duration_s,
         min_voiced_frames=min_voiced_frames,
+        success_reasons=success_reasons,
     )
 
 
@@ -150,6 +165,7 @@ def _summarize_values(
     confidences: list[float],
     window_duration_s: float,
     min_voiced_frames: int,
+    success_reasons: tuple[RealtimeReasonCode, ...],
 ) -> RealtimeRollingMetrics:
     if total_frames == 0:
         return RealtimeRollingMetrics(
@@ -176,7 +192,7 @@ def _summarize_values(
     return RealtimeRollingMetrics(
         window_duration_s=window_duration_s,
         confidence=_confidence_label(percentage_voiced, confidences),
-        reasons=("trailing_window",),
+        reasons=success_reasons,
         median_f0_hz=round(median, 1),
         p5_f0_hz=round(p5, 1),
         p25_f0_hz=round(p25, 1),

@@ -72,3 +72,12 @@ def test_frame_scheduler_handles_awkward_packet_boundaries() -> None:
 
     assert [frame.sample_index for frame in frames] == [0, 960, 1920, 2880, 3840, 4800]
     assert frames[-1].timestamp_s == pytest.approx(0.1)
+
+
+def test_frame_scheduler_rejects_non_monotonic_timestamps() -> None:
+    scheduler = FrameScheduler(sample_rate_hz=16_000)
+
+    scheduler.accept(320, timestamp_s=0.020)
+
+    with pytest.raises(ValueError, match="monotonic"):
+        scheduler.accept(320, timestamp_s=0.010)

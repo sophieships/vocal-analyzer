@@ -30,6 +30,19 @@ def _require_finite(name: str, value: float) -> float:
     return numeric
 
 
+def _clamp_confidence(value: float) -> float:
+    if not isfinite(value):
+        return 0.0
+    return min(1.0, max(0.0, value))
+
+
+def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
+    fft_size = 1 << ((2 * len(samples) - 1).bit_length())
+    spectrum = np.fft.rfft(samples, n=fft_size)
+    power = spectrum * np.conjugate(spectrum)
+    return np.fft.irfft(power, n=fft_size)[: len(samples)]
+
+
 def estimate_f0(
     samples: np.ndarray,
     *,
@@ -74,7 +87,7 @@ def estimate_f0(
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
     windowed = mono * np.hanning(len(mono))
-    autocorr = np.correlate(windowed, windowed, mode="full")[len(windowed) - 1:]
+    autocorr = _autocorrelate_nonnegative(windowed)
     if autocorr[0] <= 0 or not isfinite(float(autocorr[0])):
         return PitchEstimate(None, 0.0, False, window_duration_s)
     normalized = autocorr / autocorr[0]
@@ -83,7 +96,7 @@ def estimate_f0(
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
     lag_index = min_lag + int(np.argmax(search))
-    confidence = float(normalized[lag_index])
+    confidence = _clamp_confidence(float(normalized[lag_index]))
     lag_estimate = float(lag_index)
     if 1 <= lag_index < len(normalized) - 1:
         denominator = (
@@ -99,9 +112,9 @@ def estimate_f0(
             )
 
     if confidence < min_confidence:
-        return PitchEstimate(None, max(0.0, confidence), False, window_duration_s)
+        return PitchEstimate(None, confidence, False, window_duration_s)
 
     f0_hz = sample_rate_hz / lag_estimate
     if not pitch_floor_hz <= f0_hz <= pitch_ceiling_hz:
-        return PitchEstimate(None, max(0.0, confidence), False, window_duration_s)
-    return PitchEstimate(round(float(f0_hz), 2), max(0.0, confidence), True, window_duration_s)
+        return PitchEstimate(None, confidence, False, window_duration_s)
+    return PitchEstimate(round(float(f0_hz), 2), confidence, True, window_duration_s)

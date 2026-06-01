@@ -110,6 +110,7 @@ class FrameScheduler:
         self._samples_seen = 0
         self._next_frame_sample = 0
         self._packet_index = 0
+        self._last_timestamp_s: float | None = None
 
     @property
     def samples_seen(self) -> int:
@@ -121,6 +122,9 @@ class FrameScheduler:
             raise ValueError("sample_count must be non-negative")
         if not isfinite(timestamp_s) or timestamp_s < 0:
             raise ValueError("timestamp_s must be finite and non-negative")
+        if self._last_timestamp_s is not None and timestamp_s < self._last_timestamp_s:
+            raise ValueError("timestamp_s must be monotonic")
+        self._last_timestamp_s = timestamp_s
         chunk_start = self._samples_seen
         chunk_end = chunk_start + sample_count
         frames: list[FramePosition] = []
