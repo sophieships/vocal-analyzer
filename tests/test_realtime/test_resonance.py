@@ -75,3 +75,5 @@ def test_live_resonance_rejects_invalid_input() -> None:
         estimate_live_resonance(np.array([0.0, np.nan]), sample_rate_hz=16_000)
     with pytest.raises(ValueError, match="formant_ceiling_hz"):
         estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, formant_ceiling_hz=0.0)
+    with pytest.raises(ValueError, match="min_voiced_frames"):
+        estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, min_voiced_frames=2.5)

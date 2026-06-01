@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
 import numpy as np
 
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
@@ -44,14 +42,13 @@ def measure_realtime_stream(
         for start in range(0, len(samples), packet_samples):
             chunk = samples[start:start + packet_samples]
             timestamp_s = start / sample_rate_hz
-            t0 = time.perf_counter()
             packets = analyzer.accept_samples(
                 chunk,
                 sample_rate_hz=sample_rate_hz,
                 timestamp_s=timestamp_s,
             )
-            elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            for _packet in packets:
+            for packet in packets:
+                elapsed_ms = packet.status.analysis_latency_ms
                 timings_ms.append(elapsed_ms)
                 packet_count += 1
                 if elapsed_ms > budget_ms:

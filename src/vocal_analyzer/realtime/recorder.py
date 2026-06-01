@@ -55,6 +55,7 @@ class PcmRecorder:
         self._final_wav_path: Path | None = None
         self._discarded = False
         self._finalized = False
+        self._finalize_failed = False
 
     @property
     def raw_path(self) -> Path:
@@ -105,15 +106,19 @@ class PcmRecorder:
         destination = Path(destination) if destination is not None else self._default_wav_path()
         destination.parent.mkdir(parents=True, exist_ok=True)
         self._final_wav_path = destination
-        self._raw_handle.flush()
-        self._raw_handle.close()
-        with wave.open(str(destination), "wb") as wav:
-            wav.setnchannels(self.channel_count)
-            wav.setsampwidth(2)
-            wav.setframerate(self.sample_rate_hz)
-            with self._raw_path.open("rb") as source:
-                while chunk := source.read(1024 * 1024):
-                    wav.writeframesraw(chunk)
+        try:
+            self._raw_handle.flush()
+            self._raw_handle.close()
+            with wave.open(str(destination), "wb") as wav:
+                wav.setnchannels(self.channel_count)
+                wav.setsampwidth(2)
+                wav.setframerate(self.sample_rate_hz)
+                with self._raw_path.open("rb") as source:
+                    while chunk := source.read(1024 * 1024):
+                        wav.writeframesraw(chunk)
+        except Exception:
+            self._finalize_failed = True
+            raise
         self._safe_unlink(self._raw_path)
         self._finalized = True
         return destination
@@ -152,6 +157,8 @@ class PcmRecorder:
     def _ensure_open(self) -> None:
         if self._discarded:
             raise ValueError("recorder has been discarded")
+        if self._finalize_failed:
+            raise ValueError("recorder finalization failed; discard it before retrying")
         if self._finalized:
             raise ValueError("recorder has already been finalized")
 
