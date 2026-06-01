@@ -80,6 +80,60 @@
       </div>
     </aside>
     <main class="dashboard-main" id="dashboard-main">
+      <section aria-label="Live microphone preview" class="realtime-panel hidden" id="realtime-panel">
+        <div class="realtime-header">
+          <div>
+            <h2>Live Microphone</h2>
+            <p id="realtime-status">Ready</p>
+          </div>
+          <div class="realtime-actions">
+            <button class="settings-action" id="realtime-start-btn" type="button">Start</button>
+            <button class="settings-action" disabled="" id="realtime-stop-btn" type="button">Stop</button>
+            <button class="settings-action" disabled="" id="realtime-discard-btn" type="button">Discard</button>
+          </div>
+        </div>
+        <div class="realtime-grid">
+          <div aria-label="Input level" class="realtime-meter">
+            <span>Input</span>
+            <div class="realtime-meter-track">
+              <div class="realtime-meter-fill" id="realtime-level-fill"></div>
+            </div>
+            <strong id="realtime-level-value">-inf dBFS</strong>
+          </div>
+          <div class="realtime-stat">
+            <span>Pitch</span>
+            <strong id="realtime-pitch-value">-- Hz</strong>
+            <small id="realtime-voicing-value">unvoiced</small>
+          </div>
+          <div class="realtime-stat">
+            <span>Rolling F0</span>
+            <strong id="realtime-rolling-value">warming up</strong>
+            <small id="realtime-rolling-detail">2.0 s window</small>
+          </div>
+          <div class="realtime-stat">
+            <span>Status</span>
+            <strong id="realtime-backpressure-value">queue 0</strong>
+            <small id="realtime-clipping-value">no clipping</small>
+          </div>
+        </div>
+        <details class="realtime-experimental" id="realtime-resonance-panel">
+          <summary>Experimental resonance preview</summary>
+          <dl>
+            <div>
+              <dt>F1</dt>
+              <dd id="realtime-f1-value">-- Hz</dd>
+            </div>
+            <div>
+              <dt>F2</dt>
+              <dd id="realtime-f2-value">-- Hz</dd>
+            </div>
+            <div>
+              <dt>Dispersion</dt>
+              <dd id="realtime-dispersion-value">-- Hz</dd>
+            </div>
+          </dl>
+        </details>
+      </section>
       <div class="player-bar" id="player-bar">
         <button class="play-btn" id="play-btn" title="Play/Pause">▶</button>
         <span class="time-display" id="time-display">00:00 / 00:00</span>
