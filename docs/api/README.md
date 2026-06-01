@@ -18,6 +18,27 @@ Errors use the structured envelope from `vocal_analyzer.web.errors.ApiError`:
 The committed OpenAPI contract lives at `docs/api/openapi.json`. Regenerate it
 with `make openapi`; CI fails if the artifact drifts from the application.
 
+## Realtime live-preview contract
+
+Realtime microphone feedback is a separate transient protocol from saved
+analysis results. The live WebSocket contract uses `realtime-*` schemas and
+publishes preview packets for UI feedback. Those packets are not
+`AnalysisResult` payloads and are not durable history records.
+
+The target microphone hop is 20 ms, but that is an input and display cadence,
+not a guarantee that every metric is meaningful at 20 ms. Level, peak, clipping,
+and silence can update immediately. Preview F0 uses a longer backend analysis
+window. Rolling pitch, sibilant, quality, and experimental resonance estimates
+publish over trailing windows with confidence labels and reason codes.
+
+Stopping a realtime session finalizes captured PCM as a WAV file and submits a
+normal analysis job. The returned `job_id` is followed through the existing job
+event stream, and the completed batch `AnalysisResult` remains the canonical
+saved report.
+
+The full design boundary, metric tiers, and initial reason-code vocabulary are
+documented in [`docs/design/realtime-feedback.md`](../design/realtime-feedback.md).
+
 ## Local storage and privacy boundary
 
 The API is local-first. It does not implement accounts, authentication,

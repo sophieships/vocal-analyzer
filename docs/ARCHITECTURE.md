@@ -33,7 +33,10 @@ Diagram design rule:
 | **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`) |
 | **Regression / QA** | **Local-first** `benchmarks/` package; installed with the wheel for dashboard imports while generated/private benchmark payloads stay excluded |
 
-Non-goals today: multi-tenant storage, cloud sync, real-time streaming analysis, or clinical certification.
+Non-goals today: multi-tenant storage, cloud sync, hosted real-time streaming
+service, or clinical certification. Local realtime microphone feedback is a
+separate live-preview subsystem with its own transient packet schema; saved
+reports continue to come from the batch analyzer.
 
 ---
 
@@ -102,6 +105,7 @@ flowchart TB
 |------|------|
 | `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `enroll-reference`, `list-references`), Rich/JSON/Markdown/HTML output |
 | `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality (`extract_hnr`, `extract_corrected_voice_quality`), and heuristic sibilant moments (`engine.sibilants`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.realtime` | Transient live-preview DTOs and streaming engine primitives. Packets are separate from `AnalysisResult`; finalization submits captured audio back through the normal job pipeline. |
 | `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult` and formant substructures; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
 | `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
 | `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars |
@@ -206,6 +210,13 @@ Parselmouth objects remain in the workspace only, while result models contain
 plain payload data. Timeline extraction and transcript segment formants consume
 that workspace so the web UI does not recompute pitch or Burg formants after
 the main analysis step.
+
+Realtime microphone feedback follows the contract in
+[`docs/design/realtime-feedback.md`](design/realtime-feedback.md). It publishes
+transient live and rolling packets for UI feedback, then writes a WAV and
+submits a normal job on stop. Realtime packets are never stored as
+`AnalysisResult` payloads, and the batch report remains the canonical source
+for history, comparisons, and benchmark calibration.
 
 Whisper transcription uses a process-local faster-whisper model cache keyed by
 `(model_name, device, compute_type)`, with locking around construction and
