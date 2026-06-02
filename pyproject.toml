@@ -27,6 +27,11 @@ validation-comparators = [
     "librosa>=0.10",
     "opensmile>=2.6.0",
 ]
+perception = [
+    "openpyxl>=3.1.0",
+    "scikit-learn>=1.4.0",
+    "statsmodels>=0.14.0",
+]
 
 [project.scripts]
 vocal-analyzer = "vocal_analyzer.cli.app:app"
@@ -87,6 +92,10 @@ module = [
     "opensmile.*",
     "parselmouth",
     "parselmouth.*",
+    "sklearn",
+    "sklearn.*",
+    "statsmodels",
+    "statsmodels.*",
 ]
 ignore_missing_imports = true
 
@@ -94,6 +103,7 @@ ignore_missing_imports = true
 module = [
     "vocal_analyzer.engine.*",
     "vocal_analyzer.models.*",
+    "vocal_analyzer.perception.*",
 ]
 disallow_untyped_defs = true
 warn_return_any = true
