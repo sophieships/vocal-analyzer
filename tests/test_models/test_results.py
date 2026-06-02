@@ -23,6 +23,7 @@ from vocal_analyzer.models.results import (
     PreferredMetricName,
     SibilantResult,
     SpeakerSimilarityResult,
+    VoiceQualityPerceptionResult,
     VoiceQualityResult,
     VowelClassName,
     VowelClassSummary,
@@ -163,6 +164,37 @@ def test_sibilant_result_round_trip(method: str) -> None:
     assert SibilantResult.from_dict(data) == original
 
 
+def test_voice_quality_perception_result_round_trip() -> None:
+    original = VoiceQualityPerceptionResult(
+        severity=14.5,
+        roughness=9.5,
+        breathiness=4.5,
+        strain=4.5,
+        uncertainty_mae=6.2,
+        model_name="pvqd-voice-quality",
+        model_version="v1",
+    )
+
+    data = original.to_dict()
+
+    assert data["evidence_status"] == "externally_validated"
+    assert "not perceived gender" in data["validation_boundary"]
+    assert VoiceQualityPerceptionResult.from_dict(data) == original
+
+
+def test_voice_quality_perception_result_rejects_nonfinite_values() -> None:
+    with pytest.raises(ValueError, match="severity must be finite"):
+        VoiceQualityPerceptionResult(
+            severity=float("nan"),
+            roughness=9.5,
+            breathiness=4.5,
+            strain=4.5,
+            uncertainty_mae=6.2,
+            model_name="pvqd-voice-quality",
+            model_version="v1",
+        )
+
+
 @pytest.mark.parametrize(
     ("field_name", "bad_value"),
     [
@@ -259,6 +291,25 @@ def test_analysis_result_round_trip_with_sibilants() -> None:
 
     restored = AnalysisResult.from_dict(data)
     assert restored.sibilants == result.sibilants
+
+
+def test_analysis_result_round_trip_with_voice_quality_perception() -> None:
+    result = _make_result()
+    result.voice_quality_perception = VoiceQualityPerceptionResult(
+        severity=14.5,
+        roughness=9.5,
+        breathiness=4.5,
+        strain=4.5,
+        uncertainty_mae=6.2,
+        model_name="pvqd-voice-quality",
+        model_version="v1",
+    )
+
+    data = result.to_dict()
+    restored = AnalysisResult.from_dict(data)
+
+    assert data["voice_quality_perception"]["severity"] == 14.5
+    assert restored.voice_quality_perception == result.voice_quality_perception
 
 
 def test_analysis_result_from_dict_backward_compat_without_sibilants() -> None:

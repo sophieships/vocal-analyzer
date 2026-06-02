@@ -1024,6 +1024,76 @@ class SibilantResult:
 
 
 @dataclass(frozen=True)
+class VoiceQualityPerceptionResult:
+    """PVQD-validated CAPE-V voice-quality perception predictions."""
+
+    severity: float
+    roughness: float
+    breathiness: float
+    strain: float
+    uncertainty_mae: float
+    model_name: str
+    model_version: str
+    evidence_status: str = "externally_validated"
+
+    def __post_init__(self) -> None:
+        for name, value in {
+            "severity": self.severity,
+            "roughness": self.roughness,
+            "breathiness": self.breathiness,
+            "strain": self.strain,
+            "uncertainty_mae": self.uncertainty_mae,
+        }.items():
+            if not isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if self.uncertainty_mae < 0.0:
+            raise ValueError("uncertainty_mae must be non-negative")
+        if not self.model_name:
+            raise ValueError("model_name must be non-empty")
+        if not self.model_version:
+            raise ValueError("model_version must be non-empty")
+        if self.evidence_status != "externally_validated":
+            raise ValueError("voice-quality perception evidence_status is fixed")
+
+    def to_dict(self) -> dict:
+        return {
+            "severity": self.severity,
+            "roughness": self.roughness,
+            "breathiness": self.breathiness,
+            "strain": self.strain,
+            "uncertainty_mae": self.uncertainty_mae,
+            "model_name": self.model_name,
+            "model_version": self.model_version,
+            "evidence_status": self.evidence_status,
+            "validation_boundary": (
+                "PVQD CAPE-V voice-quality ratings only; not perceived gender, "
+                "clinical diagnosis, or treatment outcome validation."
+            ),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> VoiceQualityPerceptionResult | None:
+        try:
+            return cls(
+                severity=float(data["severity"]),
+                roughness=float(data["roughness"]),
+                breathiness=float(data["breathiness"]),
+                strain=float(data["strain"]),
+                uncertainty_mae=float(data["uncertainty_mae"]),
+                model_name=str(data["model_name"]),
+                model_version=str(data["model_version"]),
+                evidence_status=str(data.get("evidence_status", "externally_validated")),
+            )
+        except (KeyError, TypeError, ValueError):
+            logger.warning(
+                "Ignoring malformed VoiceQualityPerceptionResult payload; "
+                "dropping record.",
+                exc_info=True,
+            )
+            return None
+
+
+@dataclass(frozen=True)
 class MetricEvidence:
     """Per-metric confidence and rationale for UI surfacing.
 
@@ -1251,6 +1321,7 @@ class AnalysisResult:
     intensity: IntensityResult | None = None
     voice_quality: VoiceQualityResult | None = None
     sibilants: SibilantResult | None = None
+    voice_quality_perception: VoiceQualityPerceptionResult | None = None
     speaker_similarity: SpeakerSimilarityResult | None = None
     measurement_warnings: list[str] = field(default_factory=list)
     # Structured per-metric confidence — parallel to
@@ -1318,6 +1389,8 @@ class AnalysisResult:
             result["voice_quality"] = self.voice_quality.to_dict()
         if self.sibilants is not None:
             result["sibilants"] = self.sibilants.to_dict()
+        if self.voice_quality_perception is not None:
+            result["voice_quality_perception"] = self.voice_quality_perception.to_dict()
         if self.speaker_similarity is not None:
             result["speaker_similarity"] = self.speaker_similarity.to_dict()
         if self.measurement_warnings:
@@ -1370,6 +1443,20 @@ class AnalysisResult:
         sibilants = (
             SibilantResult.from_dict(sibilants_payload)
             if isinstance(sibilants_payload, dict)
+            else None
+        )
+        voice_quality_perception_payload = data.get("voice_quality_perception")
+        if (
+            voice_quality_perception_payload is not None
+            and not isinstance(voice_quality_perception_payload, dict)
+        ):
+            logger.warning(
+                "voice_quality_perception payload is %s, not dict; ignoring.",
+                type(voice_quality_perception_payload).__name__,
+            )
+        voice_quality_perception = (
+            VoiceQualityPerceptionResult.from_dict(voice_quality_perception_payload)
+            if isinstance(voice_quality_perception_payload, dict)
             else None
         )
         speaker_similarity_payload = data.get("speaker_similarity")
@@ -1463,6 +1550,7 @@ class AnalysisResult:
             intensity=intensity,
             voice_quality=voice_quality,
             sibilants=sibilants,
+            voice_quality_perception=voice_quality_perception,
             speaker_similarity=speaker_similarity,
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
