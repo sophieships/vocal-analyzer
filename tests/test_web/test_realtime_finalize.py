@@ -221,6 +221,41 @@ def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
     assert "duration exceeded" in message["error"]["message"]
 
 
+def test_realtime_cap_non_too_short_error_is_not_a_timeout(monkeypatch) -> None:
+    """A non-too-short finalize error on a cap stays an invalid-recording error."""
+    def boom(*_args, **_kwargs):
+        raise ValueError("corrupt recording state")
+
+    monkeypatch.setattr(realtime_api, "_finalize_and_submit", boom)
+
+    def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
+        return RealtimeSession(config, max_duration_s=1.0, **kwargs)
+
+    manager = RealtimeSessionManager(session_factory=factory)
+    monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.2)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        message = _receive_until(websocket, "error")
+
+    assert message["error"]["code"] == "realtime_audio_invalid"
+    assert "corrupt recording state" in message["error"]["message"]
+
+
 def test_realtime_idle_timeout_finalizes_when_enough_audio(
     tmp_path: Path,
     monkeypatch,

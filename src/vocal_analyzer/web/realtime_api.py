@@ -417,10 +417,13 @@ async def _finalize_and_send_stop(
     sender is finished first, so error branches can send directly. ``on_too_short``
     selects what happens when the recording is too short to analyze:
 
-    - ``"error"`` (explicit stop): surface ``realtime_audio_invalid`` ("too short").
-    - ``"discard"`` (caps): drop the recording — the caller's ``finally`` discards
-      the recorder — and report ``realtime_timeout`` with ``timeout_message``,
-      rather than a confusing "recording too short" on an automatic cap.
+    - ``"error"`` (explicit stop): surface ``realtime_audio_invalid`` for a
+      too-short, empty, or otherwise invalid recording.
+    - ``"discard"`` (caps): drop a too-short/empty recording — the caller's
+      ``finally`` discards the recorder — and report ``realtime_timeout`` with
+      ``timeout_message``, rather than a confusing "recording too short" on an
+      automatic cap. Other invalid-recording errors are still surfaced as
+      ``realtime_audio_invalid`` so they are not mislabeled as a timeout.
 
     ``stopped_fields`` are merged into a successful ``stopped`` frame (e.g. the
     cap ``reason``).
@@ -441,21 +444,23 @@ async def _finalize_and_send_stop(
             connection.settings,
         )
         connection.final_audio_submitted = True
-    except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
+    except (AudioTooShortError, UnusableAudioError) as exc:
+        # Too short / empty to analyze. On a cap, drop it (the caller's finally
+        # discards the recorder) and report the timeout that triggered the cap;
+        # on an explicit stop, report it as an invalid recording.
         if on_too_short == "discard":
-            await _send_error_and_close(
-                websocket,
-                CODE_REALTIME_TIMEOUT,
-                timeout_message or str(exc),
-            )
+            code, error_message = CODE_REALTIME_TIMEOUT, timeout_message or str(exc)
         else:
-            await _send_error_and_close(
-                websocket,
-                CODE_REALTIME_AUDIO_INVALID,
-                str(exc),
-            )
+            code, error_message = CODE_REALTIME_AUDIO_INVALID, str(exc)
+        await _send_error_and_close(websocket, code, error_message)
+        return
+    except ValueError as exc:
+        # An invalid recording that is not a too-short/empty cap — surface it as
+        # an invalid recording rather than mislabeling it as a timeout.
+        await _send_error_and_close(websocket, CODE_REALTIME_AUDIO_INVALID, str(exc))
         return
     except OSError as exc:
+        logger.exception("Failed to save realtime session audio.")
         await _send_error_and_close(
             websocket,
             CODE_AUDIO_SAVE_FAILED,
@@ -465,6 +470,7 @@ async def _finalize_and_send_stop(
         )
         return
     except Exception as exc:
+        logger.exception("Failed to create realtime analysis job.")
         await _send_error_and_close(
             websocket,
             CODE_AUDIO_SAVE_FAILED,
@@ -472,6 +478,10 @@ async def _finalize_and_send_stop(
             details={"error": str(exc)},
             close_code=1011,
         )
+        return
+    if websocket.application_state != WebSocketState.CONNECTED:
+        # A sender-initiated close during the drain (e.g. a worker error closing
+        # the socket) may have already closed it; the job is submitted, so stop.
         return
     message: dict[str, Any] = {"type": "stopped", "job_id": job_id}
     if stopped_fields:
