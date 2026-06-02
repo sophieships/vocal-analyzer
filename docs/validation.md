@@ -49,9 +49,11 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v1` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
-  validation and runtime uncertainty. This is voice-quality perception only:
-  not perceived gender, diagnosis, pathology screening, clinical, or outcome
-  validation.
+  validation and runtime uncertainty. The evidence tier means external
+  published human ratings with PVQD-internal speaker-grouped held-out/CV
+  scoring, not cross-corpus validation on a second voice-quality dataset. This
+  is voice-quality perception only: not perceived gender, diagnosis, pathology
+  screening, clinical, or outcome validation.
 
 ### Continuity-tested
 
