@@ -373,11 +373,11 @@ class JobStore:
         for row in rows[:limit]:
             try:
                 job = self.get(row["id"])
-            except JobReadError:
+            except (JobReadError, UnsupportedSchemaVersionError):
                 if not skip_read_errors:
                     raise
                 logger.warning(
-                    "Skipping unreadable job %s while listing jobs.",
+                    "Skipping unreadable or unsupported-schema job %s while listing jobs.",
                     row["id"],
                     exc_info=True,
                 )

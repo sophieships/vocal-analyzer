@@ -123,3 +123,25 @@ def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
+
+
+def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    stale = store.create(Job.new(id="stale", input={}))
+    good = store.create(Job.new(id="good", input={}))
+    store.update(stale.id, status="done", phase="done", result={"analysis": {}})
+    store.update(good.id, status="done", phase="done", result={"analysis": {}})
+    stale_path = tmp_path / "jobs" / stale.id / "job.json"
+    stale_path.write_text(
+        stale_path.read_text().replace('"schema_version": "2"', '"schema_version": "99"')
+    )
+
+    # Schema-stale jobs are unreadable into the current schema and must be skipped
+    # by the same opt-in that skips corrupt blobs, not crash the whole listing.
+    with pytest.raises(UnsupportedSchemaVersionError):
+        store.list(status="done", limit=10)
+
+    jobs, cursor = store.list(status="done", limit=10, skip_read_errors=True)
+
+    assert [job.id for job in jobs] == ["good"]
+    assert cursor is None
