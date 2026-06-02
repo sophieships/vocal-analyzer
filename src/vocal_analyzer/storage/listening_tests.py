@@ -30,6 +30,7 @@ RATINGS_FILENAME: Final[str] = "ratings.v1.jsonl"
 
 RatingResponse = Literal["masculine", "feminine", "androgynous", "uncertain"]
 TrialKind = Literal["calibration", "rating", "attention_check"]
+CollectionMode = Literal["research", "community_validation"]
 
 RATING_RESPONSES: Final[frozenset[str]] = frozenset(
     {"masculine", "feminine", "androgynous", "uncertain"}
@@ -37,7 +38,14 @@ RATING_RESPONSES: Final[frozenset[str]] = frozenset(
 RATER_GROUPS: Final[frozenset[str]] = frozenset(
     {"cis", "trans", "nonbinary", "prefer_not_to_say"}
 )
+COLLECTION_MODES: Final[frozenset[str]] = frozenset(
+    {"research", "community_validation"}
+)
+DEFAULT_COMMUNITY_BALANCE_METADATA_KEY: Final[str] = "sampling_bucket"
+DEFAULT_COMMUNITY_MAX_RATING_TRIALS: Final[int] = 12
+DEFAULT_COMMUNITY_SESSIONS_PER_DAY: Final[int] = 1
 _ID_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")
+_METADATA_KEY_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
 
 class ListeningTestError(Exception):
@@ -73,6 +81,10 @@ class AttentionCheckFailedError(ListeningTestError):
 
 class DuplicateRatingError(ListeningTestError):
     """Raised when a trial already has an accepted rating."""
+
+
+class SessionRateLimitError(ListeningTestError):
+    """Raised when a participant has started too many local sessions."""
 
 
 @dataclass(frozen=True)
@@ -138,6 +150,9 @@ class ListeningSession:
     rated_trial_ids: tuple[str, ...] = ()
     attention_failures: tuple[str, ...] = ()
     completed_at: str | None = None
+    collection_mode: CollectionMode = "research"
+    max_rating_trials: int | None = None
+    balance_by_metadata_key: str | None = None
     schema_version: str = SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -153,6 +168,9 @@ class ListeningSession:
             "rated_trial_ids": list(self.rated_trial_ids),
             "attention_failures": list(self.attention_failures),
             "completed_at": self.completed_at,
+            "collection_mode": self.collection_mode,
+            "max_rating_trials": self.max_rating_trials,
+            "balance_by_metadata_key": self.balance_by_metadata_key,
         }
 
     @classmethod
@@ -177,6 +195,19 @@ class ListeningSession:
             completed_at=(
                 str(data["completed_at"]) if data.get("completed_at") is not None else None
             ),
+            collection_mode=_validate_collection_mode(
+                str(data.get("collection_mode", "research"))
+            ),
+            max_rating_trials=(
+                int(data["max_rating_trials"])
+                if data.get("max_rating_trials") is not None
+                else None
+            ),
+            balance_by_metadata_key=(
+                str(data["balance_by_metadata_key"])
+                if data.get("balance_by_metadata_key") is not None
+                else None
+            ),
             schema_version=found,
         )
 
@@ -196,6 +227,7 @@ class RatingRecord:
     confidence: int
     created_at: str
     reaction_time_ms: int | None = None
+    collection_mode: CollectionMode = "research"
     schema_version: str = SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -211,6 +243,7 @@ class RatingRecord:
             "perceived_gender": self.perceived_gender,
             "confidence": self.confidence,
             "reaction_time_ms": self.reaction_time_ms,
+            "collection_mode": self.collection_mode,
             "created_at": self.created_at,
         }
 
@@ -235,6 +268,9 @@ class RatingRecord:
                 int(data["reaction_time_ms"])
                 if data.get("reaction_time_ms") is not None
                 else None
+            ),
+            collection_mode=_validate_collection_mode(
+                str(data.get("collection_mode", "research"))
             ),
             created_at=str(data["created_at"]),
             schema_version=found,
@@ -273,6 +309,29 @@ def _validate_rater_group(value: str | None) -> str | None:
     if value not in RATER_GROUPS:
         raise ValueError(
             "rater_group must be one of: " + ", ".join(sorted(RATER_GROUPS))
+        )
+    return value
+
+
+def _validate_collection_mode(value: str) -> CollectionMode:
+    value = value.strip()
+    if value not in COLLECTION_MODES:
+        raise ValueError(
+            "collection_mode must be one of: " + ", ".join(sorted(COLLECTION_MODES))
+        )
+    return value  # type: ignore[return-value]
+
+
+def _validate_metadata_key(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    if not _METADATA_KEY_RE.fullmatch(value):
+        raise ValueError(
+            "balance_by_metadata_key must contain only letters, digits, dot, "
+            "underscore, or hyphen"
         )
     return value
 
@@ -332,6 +391,57 @@ def randomize_trials(
         main.extend(attention)
 
     return [*calibration, *main]
+
+
+def select_balanced_rating_stimuli(
+    stimuli: list[ListeningStimulus],
+    *,
+    seed: str,
+    max_rating_trials: int | None = None,
+    balance_by_metadata_key: str | None = None,
+) -> list[ListeningStimulus]:
+    """Limit rating trials while balancing across a manifest metadata bucket.
+
+    Calibration and attention-check stimuli are always retained. The limit only
+    applies to ordinary rating stimuli, letting community sessions stay short
+    without biasing toward whichever speaker bucket happens to appear first in
+    the manifest.
+    """
+    if max_rating_trials is None:
+        return list(stimuli)
+    if max_rating_trials < 1:
+        raise ValueError("max_rating_trials must be positive")
+
+    calibration = [stimulus for stimulus in stimuli if stimulus.kind == "calibration"]
+    ratings = [stimulus for stimulus in stimuli if stimulus.kind == "rating"]
+    attention = [stimulus for stimulus in stimuli if stimulus.kind == "attention_check"]
+    if len(ratings) <= max_rating_trials:
+        return list(stimuli)
+
+    rng = random.Random(f"{seed}:balanced")
+    if balance_by_metadata_key is None:
+        shuffled_ratings = list(ratings)
+        rng.shuffle(shuffled_ratings)
+        return [*calibration, *shuffled_ratings[:max_rating_trials], *attention]
+
+    buckets: dict[str, list[ListeningStimulus]] = {}
+    for stimulus in ratings:
+        raw_bucket = stimulus.metadata.get(balance_by_metadata_key, "unspecified")
+        bucket = str(raw_bucket).strip() or "unspecified"
+        buckets.setdefault(bucket, []).append(stimulus)
+    bucket_names = list(buckets)
+    rng.shuffle(bucket_names)
+    for bucket_stimuli in buckets.values():
+        rng.shuffle(bucket_stimuli)
+
+    selected: list[ListeningStimulus] = []
+    while len(selected) < max_rating_trials and any(buckets[name] for name in bucket_names):
+        for name in bucket_names:
+            if len(selected) >= max_rating_trials:
+                break
+            if buckets[name]:
+                selected.append(buckets[name].pop(0))
+    return [*calibration, *selected, *attention]
 
 
 class ListeningTestStore:
@@ -421,19 +531,41 @@ class ListeningTestStore:
         rater_group: str | None = None,
         participant_token: str | None = None,
         randomization_seed: str | None = None,
+        collection_mode: CollectionMode = "research",
+        max_rating_trials: int | None = None,
+        balance_by_metadata_key: str | None = None,
+        max_sessions_per_day: int | None = None,
     ) -> ListeningSession:
         stimuli = self.load_stimuli()
         if not stimuli:
             raise StimulusManifestError(
                 f"No listening-test stimuli are configured at {self.manifest_path}"
             )
+        collection_mode = _validate_collection_mode(collection_mode)
+        balance_by_metadata_key = _validate_metadata_key(balance_by_metadata_key)
+        if max_rating_trials is not None and max_rating_trials < 1:
+            raise ValueError("max_rating_trials must be positive")
+        if max_sessions_per_day is not None and max_sessions_per_day < 1:
+            raise ValueError("max_sessions_per_day must be positive")
 
         seed = randomization_seed or secrets.token_hex(16)
         session_id = secrets.token_hex(8)
         participant_hash = _hash_participant_token(
             participant_token or secrets.token_urlsafe(32)
         )
-        ordered = randomize_trials(stimuli, seed=seed)
+        if max_sessions_per_day is not None:
+            self._enforce_session_rate_limit(
+                participant_hash=participant_hash,
+                collection_mode=collection_mode,
+                max_sessions_per_day=max_sessions_per_day,
+            )
+        selected_stimuli = select_balanced_rating_stimuli(
+            stimuli,
+            seed=seed,
+            max_rating_trials=max_rating_trials,
+            balance_by_metadata_key=balance_by_metadata_key,
+        )
+        ordered = randomize_trials(selected_stimuli, seed=seed)
         trials = tuple(
             SessionTrial(
                 id=f"trial-{position:03d}-{secrets.token_hex(3)}",
@@ -451,9 +583,38 @@ class ListeningTestStore:
             created_at=_now_iso(),
             randomization_seed=seed,
             trials=trials,
+            collection_mode=collection_mode,
+            max_rating_trials=max_rating_trials,
+            balance_by_metadata_key=balance_by_metadata_key,
         )
         _write_json_atomic(self._session_path(session.id), session.to_dict())
         return session
+
+    def _enforce_session_rate_limit(
+        self,
+        *,
+        participant_hash: str,
+        collection_mode: CollectionMode,
+        max_sessions_per_day: int,
+    ) -> None:
+        today = datetime.now(UTC).date()
+        count = 0
+        for path in self.sessions_dir.glob("*.json"):
+            try:
+                session = ListeningSession.from_dict(json.loads(path.read_text()))
+                created_at = datetime.fromisoformat(session.created_at)
+            except (OSError, json.JSONDecodeError, ValueError):
+                continue
+            if (
+                session.participant_hash == participant_hash
+                and session.collection_mode == collection_mode
+                and created_at.date() == today
+            ):
+                count += 1
+        if count >= max_sessions_per_day:
+            raise SessionRateLimitError(
+                "This participant has already started today's validation task."
+            )
 
     def get_session(self, session_id: str) -> ListeningSession:
         path = self._session_path(session_id)
@@ -538,6 +699,7 @@ class ListeningTestStore:
             perceived_gender=response,
             confidence=confidence,
             reaction_time_ms=reaction_time_ms,
+            collection_mode=session.collection_mode,
             created_at=_now_iso(),
         )
         self.ratings_path.parent.mkdir(parents=True, exist_ok=True)
@@ -569,6 +731,10 @@ class ListeningTestStore:
 
 
 __all__ = [
+    "COLLECTION_MODES",
+    "DEFAULT_COMMUNITY_BALANCE_METADATA_KEY",
+    "DEFAULT_COMMUNITY_MAX_RATING_TRIALS",
+    "DEFAULT_COMMUNITY_SESSIONS_PER_DAY",
     "DEFAULT_CONSENT_VERSION",
     "MANIFEST_FILENAME",
     "RATER_GROUPS",
@@ -582,9 +748,11 @@ __all__ = [
     "ListeningTestStore",
     "RatingRecord",
     "SessionNotFoundError",
+    "SessionRateLimitError",
     "SessionTrial",
     "StimulusManifestError",
     "TrialNotFoundError",
     "UnsupportedSchemaVersionError",
     "randomize_trials",
+    "select_balanced_rating_stimuli",
 ]

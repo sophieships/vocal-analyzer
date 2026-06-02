@@ -111,6 +111,11 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   (`benchmarks.perception.simulated_gender_ratings`) with cohort validation and
   reliability checks. It is labeled synthetic-only and does not raise any
   evidence tier.
+- Opt-in perceived-gender validation tasks can collect local, consented,
+  anonymized ratings in `community_validation` mode. These rows are research
+  inputs only; the runtime perceived-gender payload remains unavailable until
+  `benchmarks.perception.gender_perception_gate` blesses a real non-synthetic
+  report and a matching model artifact is installed.
 
 ## Runtime evidence status
 
@@ -122,6 +127,10 @@ benchmark or documentation support the metric has. All tiers remain
 acoustic-only except the explicit `externally validated perception` PVQD
 voice-quality tier. No tier claims perceived-gender, listener-outcome,
 speaker-identity, diagnostic, clinical, or treatment-outcome validation.
+Completed web-analysis payloads include a `perceived_gender` availability
+object; without a blessed `gender-perception-v1` artifact it contains only an
+experimental unavailable reason and no score, label, probability, or listener
+classification.
 
 ## Tolerance policy
 

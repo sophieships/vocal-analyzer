@@ -304,6 +304,66 @@
         "title": "Body_upload_audio_api_v1_jobs_post",
         "type": "object"
       },
+      "CommunityListeningSessionCreate": {
+        "additionalProperties": false,
+        "description": "Request body for an opt-in community validation listening task.",
+        "properties": {
+          "consent_version": {
+            "default": "perceived-gender-listening-v1",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "consented": {
+            "title": "Consented",
+            "type": "boolean"
+          },
+          "max_rating_trials": {
+            "default": 12,
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Max Rating Trials",
+            "type": "integer"
+          },
+          "participant_token": {
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Participant Token",
+            "type": "string"
+          },
+          "randomization_seed": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Randomization Seed"
+          },
+          "rater_group": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rater Group"
+          }
+        },
+        "required": [
+          "consented",
+          "participant_token"
+        ],
+        "title": "CommunityListeningSessionCreate",
+        "type": "object"
+      },
       "ConfigUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -1052,6 +1112,60 @@
           }
         },
         "summary": "Job Events"
+      }
+    },
+    "/api/v1/listening-tests/community/sessions": {
+      "post": {
+        "description": "Create a short opt-in validation task with local rate limiting.",
+        "operationId": "create_community_validation_session_api_v1_listening_tests_community_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityListeningSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Community Validation Session"
+      }
+    },
+    "/api/v1/listening-tests/community/status": {
+      "get": {
+        "description": "Return public availability metadata for opt-in validation tasks.",
+        "operationId": "get_community_validation_status_api_v1_listening_tests_community_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Community Validation Status"
       }
     },
     "/api/v1/listening-tests/sessions": {

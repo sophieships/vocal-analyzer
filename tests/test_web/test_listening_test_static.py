@@ -16,6 +16,7 @@ def test_listening_test_tab_view_and_script_are_present() -> None:
     assert 'data-tab="listening"' in index_html
     assert 'id="listening-view"' in index_html
     assert 'id="listening-consent-form"' in index_html
+    assert 'id="listening-community-task"' in index_html
     assert 'id="listening-rating-form"' in index_html
     assert index_html.index('src="listening-test.js"') < index_html.index('src="app.js"')
 
@@ -27,10 +28,14 @@ def test_listening_test_static_assets_are_wired_to_api_client() -> None:
 
     assert "listeningStimuli: () => url('/listening-tests/stimuli')" in api_client
     assert "createListeningSession: () => url('/listening-tests/sessions')" in api_client
+    assert "communityListeningStatus" in api_client
+    assert "createCommunityListeningSession" in api_client
     assert "createListeningRating" in api_client
     assert "const listeningView = document.getElementById('listening-view')" in app_js
     assert "window.ListeningTest.activate()" in app_js
     assert "window.apiClient.createListeningSession()" in listening_js
+    assert "window.apiClient.createCommunityListeningSession()" in listening_js
+    assert "vocalAnalyzer.communityListeningToken.v1" in listening_js
     assert "window.apiClient.createListeningRating" in listening_js
     assert "reaction_time_ms" in listening_js
     assert "listening_attention_check_failed" in listening_js

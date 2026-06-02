@@ -69,11 +69,16 @@ Perceived-gender modeling remains `experimental` until there is a blessed model
 trained on consented perceived-gender ratings, with rater reliability floors and
 held-out uncertainty recorded. The product must not surface a perceived-gender
 score, percent feminine/masculine, or equivalent listener verdict without that
-blessed model and uncertainty.
+blessed model and uncertainty. The runtime gate lives in
+`vocal_analyzer.perception.gender`; until the artifact is blessed it returns an
+unavailable status with no score, label, probability, or classification fields.
 
 The local blind listening-test platform follows the study, consent, and data
 governance boundary in
 [`docs/design/perceived-gender-study-protocol.md`](perceived-gender-study-protocol.md).
+Its opt-in community validation mode limits session length, balances rating
+stimuli by manifest `metadata.sampling_bucket`, hashes the browser-local
+participant token, and rate-limits repeat tasks locally.
 
 ## Rater Groups
 
@@ -106,3 +111,7 @@ The synthetic perceived-gender dry run in
 pipeline. It creates simulated speaker/rater rows, runs pooled and rater-group
 cross-validation, and computes reliability. Its report is always
 `synthetic_dry_run_only` and does not validate perceived-gender predictions.
+`benchmarks/perception/gender_perception_gate.py` is the blessing gate for a
+future real report; it blocks synthetic reports and any report below the
+pre-registered rating-count, speaker-count, rater-count, reliability, or
+held-out MAE floors.
