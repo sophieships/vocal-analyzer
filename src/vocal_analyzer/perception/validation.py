@@ -287,12 +287,20 @@ def held_out_ridge_score(
 
 
 def _as_group_array(groups: npt.ArrayLike) -> npt.NDArray[np.str_]:
-    array = np.asarray(groups, dtype=str)
+    array = np.asarray(groups, dtype=object)
     if array.ndim != 1:
         raise ValueError("groups must be a 1D array")
     if array.size == 0:
         raise ValueError("groups must not be empty")
-    return array
+    normalized: list[str] = []
+    for value in array:
+        if not isinstance(value, str):
+            raise ValueError("groups must contain non-empty string speaker IDs")
+        group_id = value.strip()
+        if not group_id:
+            raise ValueError("groups must contain non-empty string speaker IDs")
+        normalized.append(group_id)
+    return np.asarray(normalized, dtype=str)
 
 
 def _as_feature_matrix(values: npt.ArrayLike, n_features: int) -> FloatArray:

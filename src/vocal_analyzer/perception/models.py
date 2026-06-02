@@ -99,7 +99,7 @@ class RidgeModel:
             raise ValueError("targets column count must match target_names")
         if not np.isfinite(y).all():
             raise ValueError("targets must be finite")
-        imputation_values = _column_nan_means(x)
+        imputation_values = _column_nan_means(x, feature_names)
         x_imputed = _impute_nan_features(x, imputation_values)
         x_augmented = np.column_stack([
             np.ones(x_imputed.shape[0], dtype=np.float64),
@@ -205,9 +205,22 @@ def _as_target_matrix(values: npt.ArrayLike) -> FloatArray:
     return array
 
 
-def _column_nan_means(features: FloatArray) -> FloatArray:
+def _column_nan_means(
+    features: FloatArray,
+    feature_names: tuple[str, ...],
+) -> FloatArray:
+    all_nan_columns = np.isnan(features).all(axis=0)
+    if all_nan_columns.any():
+        missing_names = [
+            feature_names[int(column_index)]
+            for column_index in np.flatnonzero(all_nan_columns)
+        ]
+        raise ValueError(
+            "Cannot impute all-NaN feature columns from training-set means: "
+            + ", ".join(missing_names)
+        )
     means = np.nanmean(features, axis=0)
-    return np.where(np.isfinite(means), means, 0.0)
+    return np.asarray(means, dtype=np.float64)
 
 
 def _impute_nan_features(features: FloatArray, imputation_values: FloatArray) -> FloatArray:

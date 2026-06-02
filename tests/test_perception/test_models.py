@@ -99,3 +99,13 @@ def test_ridge_model_rejects_nonfinite_targets() -> None:
             feature_names=FEATURE_NAMES,
             target_names=TARGET_NAMES,
         )
+
+
+def test_ridge_model_rejects_all_nan_feature_column() -> None:
+    with pytest.raises(ValueError, match=r"all-NaN feature columns.*x1"):
+        RidgeModel.train(
+            [[1.0, np.nan], [2.0, np.nan], [3.0, np.nan]],
+            [1.0, 2.0, 3.0],
+            feature_names=FEATURE_NAMES,
+            target_names=TARGET_NAMES,
+        )

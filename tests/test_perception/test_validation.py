@@ -42,6 +42,20 @@ def test_grouped_train_test_split_prevents_speaker_leakage() -> None:
     assert set(groups[train_indices]).isdisjoint(set(groups[test_indices]))
 
 
+@pytest.mark.parametrize(
+    "groups",
+    [
+        ["speaker-a", ""],
+        ["speaker-a", "   "],
+        ["speaker-a", None],
+        ["speaker-a", 12],
+    ],
+)
+def test_grouped_splits_reject_invalid_group_ids(groups: list[object]) -> None:
+    with pytest.raises(ValueError, match="non-empty string speaker IDs"):
+        grouped_train_test_split(groups)
+
+
 def test_cross_validate_ridge_recovers_known_grouped_synthetic_regression() -> None:
     speaker_ids = np.repeat([f"speaker-{idx:02d}" for idx in range(12)], 2)
     x0 = np.arange(speaker_ids.size, dtype=np.float64)
