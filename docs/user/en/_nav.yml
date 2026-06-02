@@ -43,6 +43,7 @@ sections:
       - dashboard
       - realtime
       - exercises
+      - prom
       - profiles
       - configuration
       - storage-privacy
