@@ -2,7 +2,10 @@
 
 Vocal Analyzer is a descriptive acoustic analysis tool. Its metrics are useful
 for tracking pitch, resonance proxies, voice quality, and recording conditions
-over time; they are not a validated perceptual prediction model.
+over time. The one runtime perceptual model today is the PVQD CAPE-V
+voice-quality readout, validated only against published PVQD
+severity/roughness/breathiness/strain ratings with held-out MAE uncertainty. It
+is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ## Evidence tiers
 
@@ -37,6 +40,21 @@ over time; they are not a validated perceptual prediction model.
 - The sustained-vowel suite is an acoustic continuity anchor for formant
   behavior, not a listener-outcome claim.
 
+### Externally validated perception
+
+- PVQD v4 supplies published human CAPE-V and GRBAS ratings for 296
+  connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
+  promoted to that full rated cohort using a committed metadata manifest of
+  Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v1` model
+  predicts CAPE-V severity, roughness, breathiness, and strain from the
+  analyzer's deterministic acoustic feature vector, with grouped held-out
+  validation and runtime uncertainty. The evidence tier means external
+  published human ratings with PVQD-internal speaker-grouped held-out/CV
+  scoring, not cross-corpus validation on a second voice-quality dataset. This
+  is voice-quality perception only: not perceived gender, diagnosis, pathology
+  screening, clinical, or outcome validation.
+
 ### Continuity-tested
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
@@ -68,12 +86,11 @@ over time; they are not a validated perceptual prediction model.
   still has no MATLAB/openSMILE runtime dependency, CPPS is not externally
   anchored yet, and these rows do not constitute natural-speech or perceptual
   validation.
-- PVQD v4 now has an opt-in `pvqd-pilot` suite with three connected-speech
-  WAV files downloaded from Mendeley Data on demand and verified against
-  file-level SHA256/size metadata. It adds licensed natural-speech coverage
-  for descriptive voice-quality/timbre behavior through the registry-pinned
-  `pvqd-pilot-v0.1` baseline; it is not perceptual, listener, diagnostic,
-  pathology, clinical, or outcome validation.
+- PVQD v4 natural-speech acoustic drift is tracked through the same
+  download-on-demand `pvqd-pilot` suite used by the perception model. The
+  acoustic benchmark rows remain continuity checks; the perceptual claim lives
+  only in the blessed `pvqd-perception-v1` model artifact and its held-out
+  validation report.
 - `public-seed` remains the whole-recording continuity baseline for history,
   comparisons, and regression wrappers.
 
@@ -97,9 +114,10 @@ The API and dashboard surface these tiers per metric in completed analysis
 payloads as `evidence_status`. This is separate from per-recording
 `metric_evidence` confidence: confidence describes whether a measurement in
 this recording is degraded, while evidence status describes what kind of
-benchmark or documentation support the metric has. Both remain acoustic-only
-labels and do not claim perceptual, listener, gender-classification, or
-clinical validation.
+benchmark or documentation support the metric has. All tiers remain
+acoustic-only except the explicit `externally validated perception` PVQD
+voice-quality tier. No tier claims perceived-gender, listener-outcome,
+speaker-identity, diagnostic, clinical, or treatment-outcome validation.
 
 ## Tolerance policy
 
@@ -111,8 +129,9 @@ reference. Gold-standard suites may override tolerance values in their
 manifest when an external acoustic reference is less repeatable than ordinary
 same-pipeline baseline drift; those manifest overrides apply to both external
 reference deviations and any later same-suite baseline comparisons. The
-`pvqd-pilot` natural-speech baseline currently uses the global tolerances
-unchanged; pre-bless repeated runs were stable under those limits.
+`pvqd-pilot` natural-speech acoustic baseline currently uses the global
+tolerances unchanged. The PVQD perception model has separate file-count and
+held-out MAE gates before a runtime artifact can be blessed.
 
 ## Baseline provenance
 

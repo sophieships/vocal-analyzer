@@ -653,15 +653,19 @@ def test_evidence_status_endpoint_returns_catalog(client):
     assert resp.status_code == 200
     payload = resp.json()
     assert payload["schema_version"] == "metric-evidence-status-v1"
-    assert "not claim perceptual" in payload["validation_boundary"]
+    assert "do not claim perceived gender" in payload["validation_boundary"]
     assert set(payload["tiers"]) == {
         "externally anchored",
+        "externally validated perception",
         "continuity-tested",
         "descriptive only",
         "experimental",
     }
     by_key = {row["key"]: row for row in payload["metrics"]}
     assert by_key["f0"]["tier"] == "externally anchored"
+    assert by_key["voice_quality_perception"]["tier"] == (
+        "externally validated perception"
+    )
     assert by_key["speaker_similarity"]["tier"] == "experimental"
     anchored = payload["tiers"]["externally anchored"]["description"]
     assert "Selected acoustic pitch/formant checks" in anchored
@@ -1394,7 +1398,7 @@ def test_upload_happy_path_returns_completed_result(client):
     # Evidence status is a separate acoustic-boundary payload, distinct
     # from per-recording measurement confidence.
     assert payload["evidence_status"]["schema_version"] == "metric-evidence-status-v1"
-    assert "not claim perceptual" in payload["evidence_status"]["validation_boundary"]
+    assert "do not claim perceived gender" in payload["evidence_status"]["validation_boundary"]
     assert payload["evidence_status"]["counts"]["externally anchored"] >= 4
     evidence_by_key = {
         row["key"]: row for row in payload["evidence_status"]["metrics"]

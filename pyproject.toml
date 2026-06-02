@@ -59,6 +59,11 @@ exclude = [
     "/benchmarks/**/.gitkeep",
 ]
 
+[tool.hatch.build.targets.wheel.force-include]
+"benchmarks/perception/pvqd_voice_quality_v1_report.json" = "benchmarks/perception/pvqd_voice_quality_v1_report.json"
+"benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]

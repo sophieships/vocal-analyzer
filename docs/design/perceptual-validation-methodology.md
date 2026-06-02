@@ -59,6 +59,12 @@ the model is pinned to a registry baseline trained and scored against an
 external human-rated corpus such as PVQD, with clean provenance and a fresh-run
 compare gate.
 
+In this project, `externally_validated` for PVQD voice quality means the
+supervised targets come from a published external human-rating corpus and the
+reported scores use speaker-grouped PVQD-internal held-out/CV splits. It does
+not mean cross-corpus validation on a second independent voice-quality corpus;
+that stronger claim must be named separately if added later.
+
 Perceived-gender modeling remains `experimental` until there is a blessed model
 trained on consented perceived-gender ratings, with rater reliability floors and
 held-out uncertainty recorded. The product must not surface a perceived-gender

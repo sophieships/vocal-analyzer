@@ -1,0 +1,3880 @@
+{
+  "schema_version": "pvqd-rated-natural-speech-manifest-v1",
+  "dataset": "PVQD",
+  "dataset_doi": "10.17632/9dz247gnyb.4",
+  "dataset_version": 4,
+  "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
+  "rating_schema_version": "pvqd-human-ratings-v1",
+  "rated_file_count": 296,
+  "provenance": {
+    "schema_version": 1,
+    "generated_at": "2026-06-02T08:31:00Z",
+    "generator_commit": "9dd1dca0a95e2b5a8593004a91510b0dce9ee8d0",
+    "license": "CC-BY-4.0",
+    "file_count": 296,
+    "selection": "All PVQD v4 natural-speech ENSS WAV files with complete CAPE-V severity, roughness, breathiness, and strain targets.",
+    "rater_aggregation": "Mean of all published CAPE-V ratings across raters and time points from Ratings_both_scales.xlsx.",
+    "ratings_workbook": {
+      "filename": "Ratings_both_scales.xlsx",
+      "file_id": "c3aa3086-097c-4354-a88c-310158712b7a",
+      "sha256": "74d42027200f2d383d497e7e44639b3059ec97fd67f8f03f1be4eee0d68aa596",
+      "size_bytes": 211886
+    },
+    "demographics_workbook": {
+      "filename": "Demographics.xlsx",
+      "file_id": "81b8f741-c300-4be4-98d6-7f023690b5eb",
+      "sha256": "881b2ad4f25ffdcf47766e54881de87ebb7a75b2c454c31fa4f14238b6df4a6c",
+      "size_bytes": 28668
+    }
+  },
+  "entries": [
+    {
+      "entry_id": "pvqd-bl01-enss",
+      "file_id": "5183cb8f-77ff-418d-a4cc-e2eca48cb6a5",
+      "filename": "BL01 ENSS.wav",
+      "rating_file_id": "BL01",
+      "sha256": "c98e50f90453ec26cfe2e61acaf7a166848bfbbb2f4788c6e2f49281cee37e62",
+      "size_bytes": 2417152,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl02-enss",
+      "file_id": "73f751bc-10cd-4551-9f07-479e1ef2a8ac",
+      "filename": "BL02 ENSS.wav",
+      "rating_file_id": "BL02",
+      "sha256": "a1603f9d04b9c004b4f886c6eee8397d530c8f6a79eea2962f7b096f533b2b3b",
+      "size_bytes": 2976816,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl03-enss",
+      "file_id": "7be55d9e-a714-4aaa-a34f-f342c26adbf5",
+      "filename": "BL03 ENSS.wav",
+      "rating_file_id": "BL03",
+      "sha256": "989a72597e06da51d6da550812ebcd9f757bb5c1df98e5551015c5cd1ea9206c",
+      "size_bytes": 2905488,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl04-enss",
+      "file_id": "b2fc6003-7066-41f2-b7d1-099775f92591",
+      "filename": "BL04 ENSS.wav",
+      "rating_file_id": "BL04",
+      "sha256": "1b9cbe68110865a7412b553f0ea18d47af0bc91a567b071e7081d539430ed70c",
+      "size_bytes": 2281572,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl05-enss",
+      "file_id": "88f84814-555e-43e7-85e3-c6bf4af5d367",
+      "filename": "BL05_ENSS.wav",
+      "rating_file_id": "BL05",
+      "sha256": "0542fd172c21dd645144553d2274ef245c1aa66d871985d050f9193485b94643",
+      "size_bytes": 2260012,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl06-enss",
+      "file_id": "3b9f163f-b186-4cf2-aff7-293cfc4fc7a2",
+      "filename": "BL06_ENSS.wav",
+      "rating_file_id": "BL06",
+      "sha256": "591cb47e7db61b8ccc4316f7509c432826fe8bb3afb9f515a2569a8ac6ca6c17",
+      "size_bytes": 2083884,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl07-enss",
+      "file_id": "d86b7e96-4989-40be-b62f-2cb6f37da3dc",
+      "filename": "BL07_ENSS.wav",
+      "rating_file_id": "BL07",
+      "sha256": "7761e6dc85db2b08ca8d10d8236631bdeca1ebfa867785f9e79a6d2d65bf662d",
+      "size_bytes": 2107436,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl08-enss",
+      "file_id": "5da66896-afd3-4597-ae65-2d21379f3140",
+      "filename": "BL08_ENSS.wav",
+      "rating_file_id": "BL08",
+      "sha256": "88de2e6466e1676ea95bcd65d7ca2e19670bd65dbf136f15b4943dc847e7a8dd",
+      "size_bytes": 1950764,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl09-enss",
+      "file_id": "02f3193a-368c-4607-a00c-6747a8fc0f84",
+      "filename": "BL09_ENSS.wav",
+      "rating_file_id": "BL09",
+      "sha256": "4c9140643678054737cfc282effabaecf7b0bf1dc695507602f5fc4dee3b7ece",
+      "size_bytes": 6259306,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl10-enss",
+      "file_id": "ccf014a4-125a-45b9-84c8-4cf3081555d1",
+      "filename": "BL10_ENSS.wav",
+      "rating_file_id": "BL10",
+      "sha256": "2ae4e3cf018602bd3fe8c68b3c3d0f78060ae5f0d7ea6d72630ca622d2f2bb7d",
+      "size_bytes": 3416100,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl11-enss",
+      "file_id": "6de1ee64-4cd8-450c-8639-f65d1649faf8",
+      "filename": "BL11_ENSS.wav",
+      "rating_file_id": "BL11",
+      "sha256": "d71ec65566ce15ed595249e6420d4f401c15ab61fbc9842f85bdcf1f91391df2",
+      "size_bytes": 4761060,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl12-enss",
+      "file_id": "5c968f89-0dbf-45f6-acd4-33f7c739dbab",
+      "filename": "BL12_ENSS.wav",
+      "rating_file_id": "BL12",
+      "sha256": "985c4c45bb5c4946037046a2a91ff7c93140a1d5a5efb3518cce6782377de9ca",
+      "size_bytes": 5508808,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl13-enss",
+      "file_id": "8c733a42-7592-401c-8d23-e324bd458b1a",
+      "filename": "BL13_ENSS.wav",
+      "rating_file_id": "BL13",
+      "sha256": "d3aac7ffb5c59f94aa9f1b7d4ab4ebcdc03e62ac6fb0131d82ff2c1f62b57529",
+      "size_bytes": 2117620,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl14-enss",
+      "file_id": "ca40c649-e1d6-48d4-8a92-1044475cce34",
+      "filename": "BL14_ENSS.wav",
+      "rating_file_id": "BL14",
+      "sha256": "e86b5bced9e9278de2981d6b294eac9e245243d1258f4788758f4008edc917ec",
+      "size_bytes": 1441140,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl16-enss",
+      "file_id": "f21083c6-07ea-445e-980b-330552fc2be8",
+      "filename": "BL16_ENSS.wav",
+      "rating_file_id": "BL16",
+      "sha256": "f189fd38b77e63383a21efc44979207155754f374a90852fae557cb08ac83660",
+      "size_bytes": 1655372,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl17-enss",
+      "file_id": "d0b49099-2427-463c-8c06-813b185d71d3",
+      "filename": "BL17_ENSS.wav",
+      "rating_file_id": "BL17",
+      "sha256": "d50c5cd48a62a118155d3ce865b730368334c4d3db3f76ee9d69a5f009fc6aab",
+      "size_bytes": 2454610,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl18-enss",
+      "file_id": "ece9a6a1-5ef9-43d5-923c-cb736e1351e3",
+      "filename": "BL18_ENSS.wav",
+      "rating_file_id": "BL18",
+      "sha256": "41b110ab241e1c5a7312bf7863a6271a7e97b346ac55c57ddc134dad06818248",
+      "size_bytes": 2612098,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl19-enss",
+      "file_id": "f2a947de-8a49-471b-a82f-e4f40cab3446",
+      "filename": "BL19_ENSS.wav",
+      "rating_file_id": "BL19",
+      "sha256": "747dbc871abbb097fc16d2e65c82f66d04d7ba22ba9b9ef7cc7559c5ed4474d0",
+      "size_bytes": 2929814,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl20-enss",
+      "file_id": "7054f57e-36dc-489e-9017-ad911c01ae30",
+      "filename": "BL20_ENSS.wav",
+      "rating_file_id": "BL20",
+      "sha256": "95a2f1e3271c42965cf9b7fd7afa537bd7de581280d79bda2d8de52db21858e0",
+      "size_bytes": 2998230,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-bl21-enss",
+      "file_id": "be209316-dbfc-41d7-9aa7-11c727e0cabd",
+      "filename": "BL21_ENSS.wav",
+      "rating_file_id": "BL21",
+      "sha256": "0b6a5ab278e8cb2a0472954c5a9a4941931aef7816f9248e38ba1775f65c421f",
+      "size_bytes": 2570534,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la10001-enss",
+      "file_id": "f1dbebd0-631d-498f-a9a2-7ed20411fd1b",
+      "filename": "LA10001_ENSS.wav",
+      "rating_file_id": "LA10001",
+      "sha256": "5d01f7c0249e285b4260b322393c3371a6eb4dc6010b9d439dba70a515f47320",
+      "size_bytes": 2508726,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la1001-enss",
+      "file_id": "db232774-b4bb-4d2a-a74f-ed149a2a0f1c",
+      "filename": "LA1001ENSS.wav",
+      "rating_file_id": "LA1001",
+      "sha256": "a026fb60ca2ec95054471eae5ec28d63b06eb1936e7ade3d5be43359c123484b",
+      "size_bytes": 2422854,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la1002-enss",
+      "file_id": "1b6ad2b3-7689-40af-8834-d62b35d665e9",
+      "filename": "LA1002ENSS.wav",
+      "rating_file_id": "LA1002",
+      "sha256": "829977b618c2061b8d84870d07d84cebe71731271c1f00d32c04b86eaf99a850",
+      "size_bytes": 2331090,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la1003-enss",
+      "file_id": "2fd074b7-5732-4892-914a-041459569439",
+      "filename": "LA1003ENSS.wav",
+      "rating_file_id": "LA1003",
+      "sha256": "5bea6d40743a8a4b665807b402405de8c8fb6304fb4ceda7d5e4ecc77f7d8ca5",
+      "size_bytes": 2503708,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la1005-enss",
+      "file_id": "3faf3179-924c-46c0-b068-3f081cc6bd07",
+      "filename": "LA1005_ENSS.wav",
+      "rating_file_id": "LA1005",
+      "sha256": "0a74e6676fcbd1ea24909eedfa5b4c30abb2c77481a9ee18e57cdcd1871d4349",
+      "size_bytes": 2135632,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la1009-enss",
+      "file_id": "45048a93-dbf4-40c1-9662-209805516fec",
+      "filename": "LA1009_ENSS.wav",
+      "rating_file_id": "LA1009",
+      "sha256": "f09dcf8f1291dad6245b6f885b3f6242b2aef7d22436265ded734f38c6ac9010",
+      "size_bytes": 2720012,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la2001-enss",
+      "file_id": "2726c567-9a00-459c-9027-dc0d49961340",
+      "filename": "LA2001_ENSS.wav",
+      "rating_file_id": "LA2001",
+      "sha256": "64ce6079c9e493664aa38b358a1307152607e4983d98b4bab8a6a0877ddc0bf2",
+      "size_bytes": 2484132,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la2004-enss",
+      "file_id": "31911162-b123-4967-9df5-48c32c08f542",
+      "filename": "LA2004_ENSS.wav",
+      "rating_file_id": "LA2004",
+      "sha256": "ef62caf5dda545f859c8a22abf4d22f492f39cf5f92a2530412a7fbf2b41a633",
+      "size_bytes": 2919586,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la2007-enss",
+      "file_id": "f7328528-59dc-4277-84a1-6578e7fe03f3",
+      "filename": "LA2007_ENSS.wav",
+      "rating_file_id": "LA2007",
+      "sha256": "6b966b8145f50cfad93fe0be137b1918780787d15d51fc3826e381c5649847a7",
+      "size_bytes": 1799144,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la5003-enss",
+      "file_id": "c0b1e8b5-a038-4b43-8cf0-f65f2bcc1528",
+      "filename": "LA5003 ENSS.wav",
+      "rating_file_id": "LA5003",
+      "sha256": "827b70042db1c8e050eedd0593223b2b5705d81024ff5ec5178410b8eb4de874",
+      "size_bytes": 2508348,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7003-enss",
+      "file_id": "4a11d7a7-0ba8-4a0e-850e-f2c09bcc1b3e",
+      "filename": "LA7003_ENSS.wav",
+      "rating_file_id": "LA7003",
+      "sha256": "cdad087eb7f1d04436aaec3055cd8ad4bb1454c3c824214d0449e861aeed6869",
+      "size_bytes": 1905620,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7004-enss",
+      "file_id": "50d5ed71-9c3e-4fa8-b44d-9be976b8d2fa",
+      "filename": "LA7004_ENSS.wav",
+      "rating_file_id": "LA7004",
+      "sha256": "baf7e6790f0851da217a6f15e3700131e79be0b59eb1d30c3ecafdcf4dda6f06",
+      "size_bytes": 1914668,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7005-enss",
+      "file_id": "6bf7da2d-e2a8-4ad6-b87a-01c2c74c9bf1",
+      "filename": "LA7005_ENSS.wav",
+      "rating_file_id": "LA7005",
+      "sha256": "10875bed69c54bf293b9eda0ecc7221892ac290217c575ed56c3cd81182761c3",
+      "size_bytes": 1857346,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7006-enss",
+      "file_id": "0fb6f3d1-44c6-403b-846c-af58ee78a0c9",
+      "filename": "LA7006_ENSS.wav",
+      "rating_file_id": "LA7006",
+      "sha256": "460466364900908a62fed44f5ce17dccfbbfdaf61a132c460885680c0f0333ff",
+      "size_bytes": 2668792,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7007-enss",
+      "file_id": "240a342a-3c92-4d1d-a51d-996779282e25",
+      "filename": "LA7007_ENSS.wav",
+      "rating_file_id": "LA7007",
+      "sha256": "cf80207ceff7a3b7939fa10f2a14508a3f7c76f53b8fb66710967feb23b6678e",
+      "size_bytes": 1464730,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7008-enss",
+      "file_id": "068c814e-5135-4946-9852-18c6285d8a5c",
+      "filename": "LA7008_ENSS.wav",
+      "rating_file_id": "LA7008",
+      "sha256": "ba38976b27929b91c244a064e371667b8c63ace9433913fa735a3e0a4f0d99ec",
+      "size_bytes": 1595954,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7009-enss",
+      "file_id": "f3073c97-2527-4169-8fb5-c0866349534d",
+      "filename": "LA7009_ENSS.wav",
+      "rating_file_id": "LA7009",
+      "sha256": "bcdf8a4fd4c665cc89d8623335ac44789663ed165613c4163def06e5c057e4e5",
+      "size_bytes": 1338886,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7011-enss",
+      "file_id": "90432f69-0d84-44d7-a7d9-91374789e6d8",
+      "filename": "LA7011_ENSS.wav",
+      "rating_file_id": "LA7011",
+      "sha256": "73e6ce3c5b909f290495a9a6764885e44aed8f5ac288232eefb3ba6b57cadae3",
+      "size_bytes": 1705506,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la7012-enss",
+      "file_id": "81ce0552-320b-4609-b0ae-6340a1a7e562",
+      "filename": "LA7012_ENSS.wav",
+      "rating_file_id": "LA7012",
+      "sha256": "c2279674be379dc8ff7c51e1068d21ab3ae113386ce1337be4f232893a729368",
+      "size_bytes": 4111562,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la8001-enss",
+      "file_id": "c882e0ed-aad5-4b7b-9dac-bd8c9f4cf3ac",
+      "filename": "LA8001_ENSS.wav",
+      "rating_file_id": "LA8001",
+      "sha256": "d442480e7d9e0e835b1c8b43eb508cf1b7e4b9d921c834f8fa7fd109ad793d89",
+      "size_bytes": 3439238,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la8002-enss",
+      "file_id": "a9314b7b-bcf0-4f16-844d-fee0aeff76c4",
+      "filename": "LA8002_ENSS.wav",
+      "rating_file_id": "LA8002",
+      "sha256": "bd3589c4677bd2ff0d547a4723a468f2d8698d4cf443726761adbb573104447d",
+      "size_bytes": 3826414,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9002-enss",
+      "file_id": "b0a7426a-9119-4cf7-807a-436499a3988a",
+      "filename": "LA9002_ENSS.wav",
+      "rating_file_id": "LA9002",
+      "sha256": "201477b39ce8a33746b4aae386ac150f4a4b5c7ae1f30c3889344bbd1498fef2",
+      "size_bytes": 2099046,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la90026-enss",
+      "file_id": "d7a83496-efe3-4c5d-9af5-193fba72f454",
+      "filename": "LA90026_ENSS.wav",
+      "rating_file_id": "LA90026",
+      "sha256": "d1aa27d212f273b59526a704c9e76b9659ca694efbdb2523de55c5a27b206c9f",
+      "size_bytes": 4054690,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9003-enss",
+      "file_id": "e4c1b413-ca9e-4329-b999-e6eaadaab0fe",
+      "filename": "LA9003_ENSS.wav",
+      "rating_file_id": "LA9003",
+      "sha256": "a971a7f76b4261fda54b5165236f15cba3ca1b3cc65e62b91a79ad7d26ff1950",
+      "size_bytes": 2372562,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9004-enss",
+      "file_id": "31032705-5c50-4d25-a7fb-cff1a158fbe9",
+      "filename": "LA9004_ENSS.wav",
+      "rating_file_id": "LA9004",
+      "sha256": "32b00f21c875b2ace179643bf046ff947fcbc342d71d6a2e0b245d87120c92f4",
+      "size_bytes": 1854010,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9006-enss",
+      "file_id": "fb78e45e-7829-490d-a3b8-5ecea5722246",
+      "filename": "LA9006_ENSS.wav",
+      "rating_file_id": "LA9006",
+      "sha256": "bd3c9e52635700093c2df225ed02b8e645570e75e1a91848a31faaeba09b11da",
+      "size_bytes": 4437826,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9007-enss",
+      "file_id": "2f7cbc8e-4c83-43a1-bde5-28064175e39d",
+      "filename": "LA9007_ENSS.wav",
+      "rating_file_id": "LA9007",
+      "sha256": "9bc5717c34008b18a9ce4755d31980c276af21645e5266a422b929825b70495a",
+      "size_bytes": 4037528,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9008-enss",
+      "file_id": "479f1a3c-9f16-45de-9b60-3d1e77417953",
+      "filename": "LA9008_ENSS.wav",
+      "rating_file_id": "LA9008",
+      "sha256": "8406561825768a5503715edb5ce94a3a8ce48b586ff3dce42605f0180ff29bc1",
+      "size_bytes": 3794242,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9009-enss",
+      "file_id": "b0360a9d-3272-4086-8266-6ff22f91ca97",
+      "filename": "LA9009_ENSS.wav",
+      "rating_file_id": "LA9009",
+      "sha256": "b7216b12e9ebaced188e405bd7636c8fc138b20ae6a57d7d07555d777a131cdb",
+      "size_bytes": 3575524,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9010-enss",
+      "file_id": "e6bb32cf-fc41-415d-84de-c8781400d66b",
+      "filename": "LA9010_ENSS.wav",
+      "rating_file_id": "LA9010",
+      "sha256": "88e419893a68b620e7763d13042b0d3f73fbab6bbc9e9210bc343b58b71fbf8c",
+      "size_bytes": 2674460,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9011-enss",
+      "file_id": "eee901c9-3776-4852-8af2-c9163db782f8",
+      "filename": "LA9011_ENSS.wav",
+      "rating_file_id": "LA9011",
+      "sha256": "a7b705c7da368af33a0f4d3c8c37f9590ba6dd95b0251adba883fcba6bb8666b",
+      "size_bytes": 2393108,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9012-enss",
+      "file_id": "f0f93fa1-b807-40ac-828b-5e962aae3c1d",
+      "filename": "LA9012_ENSS.wav",
+      "rating_file_id": "LA9012",
+      "sha256": "8e7a4f74b59e32b7e64aba9580eef444e2afbd4d90bec4be4a5691cc6b55faf0",
+      "size_bytes": 3007822,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9013-enss",
+      "file_id": "a273d873-1f06-4333-9033-5440d7776f1d",
+      "filename": "LA9013_ENSS.wav",
+      "rating_file_id": "LA9013",
+      "sha256": "f99411bd02c2d30461c91e0739fdbba4c4938d2a6e889852ac4a4d15672f7378",
+      "size_bytes": 2845694,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9014-enss",
+      "file_id": "9efee80e-5d02-46f6-8b74-0fe9b5f69fe2",
+      "filename": "LA9014_ENSS.wav",
+      "rating_file_id": "LA9014",
+      "sha256": "12bff304b04112e255836c48f59a21d324c63ad65d576ae303a67ae1279411b4",
+      "size_bytes": 2800740,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9015-enss",
+      "file_id": "b068deb9-8b35-4d87-8f73-4dac621fc1d9",
+      "filename": "LA9015_ENSS.wav",
+      "rating_file_id": "LA9015",
+      "sha256": "b21c1e8810e3e4e028cb93d4305a939064ef33794ad9ec1702d3e8c3946146fb",
+      "size_bytes": 2681596,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9016-enss",
+      "file_id": "4f1a66fb-d3a4-4f12-92bb-536eeceb5b0d",
+      "filename": "LA9016_ENSS.wav",
+      "rating_file_id": "LA9016",
+      "sha256": "83d31dd4a8d765defe9fb67e6d498304ce99bdfc77f3795a6aa3e29c91fad00d",
+      "size_bytes": 2592502,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9017-enss",
+      "file_id": "1ed4ee4b-cb2c-4051-b9f0-790a360a119e",
+      "filename": "LA9017_ENSS.wav",
+      "rating_file_id": "LA9017",
+      "sha256": "4155bbb73b4bcc7977b55ff808e8f3a5d2cbf3519b13c59378477b721469f681",
+      "size_bytes": 2466084,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9018-enss",
+      "file_id": "b3a2c8d0-245f-4e6b-a682-72314f1aa6f7",
+      "filename": "LA9018_ENSS.wav",
+      "rating_file_id": "LA9018",
+      "sha256": "612e769d3f2ca2e8d6d4421d6095b12a8989c7abd66799450aaaed438c8eae04",
+      "size_bytes": 2952712,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9019-enss",
+      "file_id": "b0dc2cda-7971-4d0e-97cf-b1355f9b48fb",
+      "filename": "LA9019_ENSS.wav",
+      "rating_file_id": "LA9019",
+      "sha256": "e75874e684d5540fdcb8d226fa523196c54e02450c338c6f68782029f12f226d",
+      "size_bytes": 2645572,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9020-enss",
+      "file_id": "94cefb66-1663-430d-a75d-7605d4fe7ec5",
+      "filename": "LA9020_ENSS.wav",
+      "rating_file_id": "LA9020",
+      "sha256": "889e63d6ea931a225605e20dac87375da0a2343d9ad5d37ad87654501d57c136",
+      "size_bytes": 1769096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9021-enss",
+      "file_id": "12617e7e-2c47-4d59-ae41-3dac50a58f78",
+      "filename": "LA9021_ENSS.wav",
+      "rating_file_id": "LA9021",
+      "sha256": "f2107f5de6c7f303402b474cc0878b0de4f7ace9424a7cfe1501cee952f037bf",
+      "size_bytes": 1642352,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9022-enss",
+      "file_id": "edc27cd9-adb8-4f33-973e-43b2c8225229",
+      "filename": "LA9022_ENSS.wav",
+      "rating_file_id": "LA9022",
+      "sha256": "b7bdd103d88c6e5ee1385c3b626f552aff64a1fe19968731f8ebd62dc6daf081",
+      "size_bytes": 1945496,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9023-enss",
+      "file_id": "ed9480ee-80f0-4c90-8066-aef01b582f0a",
+      "filename": "LA9023_ENSS.wav",
+      "rating_file_id": "LA9023",
+      "sha256": "399b3897ba983850e1cb81a9996b5514cf1b8b27b71c223f1f732bbe168d59f7",
+      "size_bytes": 1785886,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9024-enss",
+      "file_id": "5bb71b38-d3f5-46f3-9a1a-2dc84cc84ac0",
+      "filename": "LA9024_ENSS.wav",
+      "rating_file_id": "LA9024",
+      "sha256": "501b30b39ceb09837549e3de2b20d90a9456f2943f7a9a5745d3d5603829450a",
+      "size_bytes": 1790684,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9025-enss",
+      "file_id": "b9728124-ba4a-4000-a9fa-7b6e35cc18e0",
+      "filename": "LA9025_ENSS.wav",
+      "rating_file_id": "LA9025",
+      "sha256": "1cca7c865b8c89ee1873f48f418056913e62b90dd5a85ab87dff14c0c7726cbb",
+      "size_bytes": 2008412,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9026-enss",
+      "file_id": "e3558085-11b5-4784-89ff-bff41dfff4e7",
+      "filename": "LA9026_ENSS.wav",
+      "rating_file_id": "LA9026",
+      "sha256": "82f28806e9e9b96cf65bc21ea3764cc0debfca62c6a61c780b4f27db05b1432a",
+      "size_bytes": 1926510,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-la9027-enss",
+      "file_id": "cd3463d4-3660-4b85-869c-58c52d36178c",
+      "filename": "LA9027_ENSS.wav",
+      "rating_file_id": "LA9027",
+      "sha256": "2b818a2a7af91a7cc11794976b8deafdfa79f84599a35e49fd23ee30ac4d274f",
+      "size_bytes": 1877086,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1001-enss",
+      "file_id": "b5fcd0d7-8ead-4425-b299-33419a95c53d",
+      "filename": "NYU1001_ENSS.wav",
+      "rating_file_id": "NYU1001",
+      "sha256": "df98be58a8523d289e988a00e691288167d1c6bd127faec681bfabc07c6ae71c",
+      "size_bytes": 2004642,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1002-enss",
+      "file_id": "9ad13669-c74d-474d-9d9b-b318274d50d2",
+      "filename": "NYU1002_ENSS.wav",
+      "rating_file_id": "NYU1002",
+      "sha256": "9319a06958b44e65d9ce305aaab5ae9c377020beab6037fa958135d49c5c8365",
+      "size_bytes": 2329000,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1003-enss",
+      "file_id": "2d4a71fa-39ad-4f22-bbb4-c13c5d6880d2",
+      "filename": "NYU1003_ENSS.wav",
+      "rating_file_id": "NYU1003",
+      "sha256": "7c1c5f0c82dcbb7c02759c399c84283da4a585bf2b358ccfbb2f482148106f50",
+      "size_bytes": 2088436,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1004-enss",
+      "file_id": "3b9f2674-8424-42e7-89c3-9185c8321634",
+      "filename": "NYU1004_ENSS.wav",
+      "rating_file_id": "NYU1004",
+      "sha256": "4ac1943a1fc8f960533164a381a607601bfb2410d57ca9bb861e6748327b3b52",
+      "size_bytes": 2354220,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1005-enss",
+      "file_id": "5e769c34-3e07-4644-ac59-cd305fd0d310",
+      "filename": "NYU1005_ENSS.wav",
+      "rating_file_id": "NYU1005",
+      "sha256": "a13cc9094e65ac2415042b01d05413d4ff8f7c198b9bc044ee682dd3eea53f78",
+      "size_bytes": 1942572,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1006-enss",
+      "file_id": "78232d76-46ea-4e93-8e1c-972e37436902",
+      "filename": "NYU1006_ENSS.wav",
+      "rating_file_id": "NYU1006",
+      "sha256": "10e379c692cec6cc5732e91ce12640d716004fc9931eaa41e2dc179881ea1113",
+      "size_bytes": 1926188,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1007-enss",
+      "file_id": "a8b12b99-925c-42f5-8dd9-dfb1255e88ae",
+      "filename": "NYU1007_ENSS.wav",
+      "rating_file_id": "NYU1007",
+      "sha256": "fe1ad6ab666143d9d47fdc8d77aa3e18f64813ebf1c03ca2eefc1ca204b8b035",
+      "size_bytes": 1752108,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1008-enss",
+      "file_id": "405c35f3-d1e6-4fbb-b5b7-c26f4d7e0d81",
+      "filename": "NYU1008_ENSS.wav",
+      "rating_file_id": "NYU1008",
+      "sha256": "502a150d019252cae9b9106cdc459861d4d401dea1e40da15cbab897f74223d2",
+      "size_bytes": 1801260,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1009-enss",
+      "file_id": "a2edce4a-a813-4161-971b-567f23557ee6",
+      "filename": "NYU1009_ENSS.wav",
+      "rating_file_id": "NYU1009",
+      "sha256": "0ed7ec5fd01311ad75f3d199848cabdef3ec3ebf7e367e2e5e2235dc983b936f",
+      "size_bytes": 2505268,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1010-enss",
+      "file_id": "d66b1c7b-8386-43e4-b643-60a62ca40917",
+      "filename": "NYU1010_ENSS.wav",
+      "rating_file_id": "NYU1010",
+      "sha256": "98a7a3a419c46f871ee6ab10454a0220315cd2e16497a3ca747658ae72b0f3a5",
+      "size_bytes": 2267220,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1011-enss",
+      "file_id": "390f5bcf-feac-4e3c-a483-f45be7f4dddf",
+      "filename": "NYU1011_ENSS.wav",
+      "rating_file_id": "NYU1011",
+      "sha256": "1324427b9d3c6ad3eda09cd280b65ec4fd56f59d1b765384411bfed4e6da9d08",
+      "size_bytes": 3032720,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1012-enss",
+      "file_id": "1be9f12f-709c-42d8-af10-adb8fe2cff42",
+      "filename": "NYU1012_ENSS.wav",
+      "rating_file_id": "NYU1012",
+      "sha256": "bb978142c623ea2fdd5fbe3a9d281e254f8966012818841b3e7af1010538d262",
+      "size_bytes": 2734004,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1013-enss",
+      "file_id": "4fa8e9af-3765-4ceb-b42c-2f7870b0c4ac",
+      "filename": "NYU1013_ENSS.wav",
+      "rating_file_id": "NYU1013",
+      "sha256": "638ea470851a93d3080347ab0b9670d9c3d78370a192840acdd577f753caa678",
+      "size_bytes": 1489708,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1014-enss",
+      "file_id": "da8cbfe4-a850-4042-97b3-df42718e8b92",
+      "filename": "NYU1014_ENSS.wav",
+      "rating_file_id": "NYU1014",
+      "sha256": "8a0df447b63f5f9d6c6b444f9fe387010aa16a4a6aa74a37bb61311cb01b43b9",
+      "size_bytes": 1587890,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1015-enss",
+      "file_id": "944ca8d8-a7f7-4fa9-9076-1eb6af4b94a8",
+      "filename": "NYU1015_ENSS.wav",
+      "rating_file_id": "NYU1015",
+      "sha256": "a41e74ccb25b4eae5c07fbe3e0c481e4cd86dd5c40a2178b61ec913a330410c2",
+      "size_bytes": 2824884,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1016-enss",
+      "file_id": "bf25e8db-742d-4e6d-b589-bee7bc743c79",
+      "filename": "NYU1016_ENSS.wav",
+      "rating_file_id": "NYU1016",
+      "sha256": "dda3e5a33fbe146307dc461d7e85096d2e4555da9974638888f0cd8badad41ed",
+      "size_bytes": 1974490,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1017-enss",
+      "file_id": "655452fc-c57e-4279-b662-bbd1cdab059b",
+      "filename": "NYU1017_ENSS.wav",
+      "rating_file_id": "NYU1017",
+      "sha256": "a46ac68b943119578a3aa059b152ade892203ed49a755dce4bfe1aff0d59178f",
+      "size_bytes": 2326860,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1018-enss",
+      "file_id": "2e99aed3-5a34-44da-9184-1714a7d3f605",
+      "filename": "NYU1018_ENSS.wav",
+      "rating_file_id": "NYU1018",
+      "sha256": "58532cc1c96ea35e5189c4238df1e02f149e690e365d6bd660ecc8d876121602",
+      "size_bytes": 2465664,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1019-enss",
+      "file_id": "2461a42c-6a43-474d-9861-b7f32f9aa2da",
+      "filename": "NYU1019_ENSS.wav",
+      "rating_file_id": "NYU1019",
+      "sha256": "9c949ed577e2221df42bddfdb89d4d2db471b179231de9a53ccea04f7bb5b34c",
+      "size_bytes": 1869300,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1020-enss",
+      "file_id": "bb621880-930e-4db8-ad0f-6ce34be7d57a",
+      "filename": "NYU1020_ENSS.wav",
+      "rating_file_id": "NYU1020",
+      "sha256": "8f25cfdbda3ebbe69fc534a49450ebef3217bf261802c2befd6e7ab123b1c2cc",
+      "size_bytes": 2535340,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1022-enss",
+      "file_id": "abd53794-dbd3-42ba-868c-2ccd9a2f93f8",
+      "filename": "NYU1022_ENSS.wav",
+      "rating_file_id": "NYU1022",
+      "sha256": "ae35a8d79267f89e0b16c4e24fa59a3323628fc87bb20fdb2562051b2d036b57",
+      "size_bytes": 2986174,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1023-enss",
+      "file_id": "be2e3bc4-e243-42cc-850c-0525d4c0dcb5",
+      "filename": "NYU1023_ENSS.wav",
+      "rating_file_id": "NYU1023",
+      "sha256": "6aaa4e37c3e9375216cc87771b2e19e05491c552ef01004359b960fd758fdb05",
+      "size_bytes": 2111798,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1024-enss",
+      "file_id": "079ff63e-647b-42a8-bb81-41da4dc1d41f",
+      "filename": "NYU1024_ENSS.wav",
+      "rating_file_id": "NYU1024",
+      "sha256": "f6d01fa069b7ff519e43a05c93abc9149329852cf932be604ba48fe41a6f39ef",
+      "size_bytes": 1774344,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1025-enss",
+      "file_id": "758c5dcf-46fd-4315-a3b2-66b871b94217",
+      "filename": "NYU1025_ENSS.wav",
+      "rating_file_id": "NYU1025",
+      "sha256": "f2aac1b2dd544c6eaec444cb7491b4309bea7f1fb3ac90156e530ccc604a1427",
+      "size_bytes": 1831422,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1026-enss",
+      "file_id": "6b7db1e7-2120-4b2f-9e4c-4219fbeaa743",
+      "filename": "NYU1026_ENSS.wav",
+      "rating_file_id": "NYU1026",
+      "sha256": "b90348678a7c272b14090b14e18e2f500f6f5f1b8db0b1559184a22612d76ed0",
+      "size_bytes": 2173390,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1027-enss",
+      "file_id": "a4123a2a-df7c-434e-b65d-4f5892940d73",
+      "filename": "NYU1027_ENSS.wav",
+      "rating_file_id": "NYU1027",
+      "sha256": "0a60b42bd240423243cde12c91454c1e0f468eab06635e4c2f0f50c01aad96ba",
+      "size_bytes": 1602226,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1028-enss",
+      "file_id": "0a1d2229-a535-4707-8e44-231b606bbeff",
+      "filename": "NYU1028_ENSS.wav",
+      "rating_file_id": "NYU1028",
+      "sha256": "d515bd6d37bf0a47893831535b4bec91ee6ce44cf485c320e2171ba17a9ca4a9",
+      "size_bytes": 1750330,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1029-enss",
+      "file_id": "17a52ba5-8e78-4732-8b7c-11836725e1dd",
+      "filename": "NYU1029_ENSS.wav",
+      "rating_file_id": "NYU1029",
+      "sha256": "211394561a495db4c03adee67f0692c7d605ddc5d9ad2942d8929425a9d01fd4",
+      "size_bytes": 2031308,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-nyu1030-enss",
+      "file_id": "9740f539-4f23-46b7-be42-6c535c548e2b",
+      "filename": "NYU1030_ENSS.wav",
+      "rating_file_id": "NYU1030",
+      "sha256": "e0d5fc25c5270c4318206ffeeac4109c5b6baf461de9498ba8710eadf72b80ba",
+      "size_bytes": 2000822,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt001-enss",
+      "file_id": "c5390edc-1636-4f13-b860-b2b32136e52d",
+      "filename": "PT001_enss.wav",
+      "rating_file_id": "PT001",
+      "sha256": "a418ed2c92b179d40582c1953dacfde756080fda869c742e8c0d82bbd05c8d70",
+      "size_bytes": 1262516,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt002-enss",
+      "file_id": "f9ed5b5c-ce1f-43e9-a997-6f8f2a638de6",
+      "filename": "PT002_enss.wav",
+      "rating_file_id": "PT002",
+      "sha256": "9383a5da0de16c174b17b3cef078599b535705f9ca9db6c093fecd34aa09ac39",
+      "size_bytes": 2081910,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt003-enss",
+      "file_id": "5ed6cb35-d675-4c8b-a8de-305743ad2ce7",
+      "filename": "PT003_ENSS.wav",
+      "rating_file_id": "PT003",
+      "sha256": "ed9f72faa3c879574e03e1804c14978fe81175882d21c26a53f85f6461697be8",
+      "size_bytes": 814332,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt004-enss",
+      "file_id": "0940779e-65cb-4944-aa8a-3302ed58366d",
+      "filename": "PT004_ENSS.wav",
+      "rating_file_id": "PT004",
+      "sha256": "bba3e283a66dfc2018c15ffde0048fba1ad02641f841b80ba4074866ffdef186",
+      "size_bytes": 754608,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt005-enss",
+      "file_id": "c7da7edf-6166-4b22-ba7b-a1de497e5be2",
+      "filename": "PT005_ENSS.wav",
+      "rating_file_id": "PT005",
+      "sha256": "ec4f18bfd8b51912cc4fc9ae66c3c56132496e0485f3322cd832027c9495029f",
+      "size_bytes": 981060,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt006-enss",
+      "file_id": "15fa77ec-0b80-4065-ac77-8c4ab7c312a8",
+      "filename": "PT006_ENSS.wav",
+      "rating_file_id": "PT006",
+      "sha256": "22d708cee683b2e5c8658c988e7700157ea334272a90fcc91aa34931f2295a76",
+      "size_bytes": 705854,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt007-enss",
+      "file_id": "e6df3012-97b2-4ecc-8acc-252eec4571f1",
+      "filename": "PT007_ENSS.wav",
+      "rating_file_id": "PT007",
+      "sha256": "b88b30d07bcde89372eeced696da9f65bce01ac7d10508545ab255148902c3d6",
+      "size_bytes": 1257106,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt008-enss",
+      "file_id": "fdbeb72a-bf71-4388-9b2b-250d4212df68",
+      "filename": "PT008_ENSS.wav",
+      "rating_file_id": "PT008",
+      "sha256": "ca4ee9a9ce8a32868447438639ea3acd99d18d8b97d8b22c9cb22e430e8c1982",
+      "size_bytes": 1149558,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt009-enss",
+      "file_id": "a38922c4-65c9-4467-a71f-f156952bf5ae",
+      "filename": "PT009_ENSS.wav",
+      "rating_file_id": "PT009",
+      "sha256": "839848d200547b6d2480df4a1b275097a8d1ae9c65c9055212c163ba9419e931",
+      "size_bytes": 1240188,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt010-enss",
+      "file_id": "8665c562-edbf-4578-813f-e2e1b3fc0374",
+      "filename": "PT010ENSS.wav",
+      "rating_file_id": "PT010",
+      "sha256": "baaaf60adc0acf1cb5df0bdf70101776277f7dce2217cd9fce6b927a072c0a18",
+      "size_bytes": 1265670,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt011-enss",
+      "file_id": "a92237c9-54f2-4040-8bf5-002f935165f6",
+      "filename": "PT011ENSS.wav",
+      "rating_file_id": "PT011",
+      "sha256": "58fa2150da89b331177cbde0459e79517d39ca37827b830c86e87fe5f65a08fc",
+      "size_bytes": 954672,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt012-enss",
+      "file_id": "bb54d551-cf11-4ec4-ae2f-947b6c824ce6",
+      "filename": "PT012ENSS.wav",
+      "rating_file_id": "PT012",
+      "sha256": "b0006735b6b22e0bf5ae990e4ccc0f49317e70ace88ae9888c7f2d072ad01eaa",
+      "size_bytes": 814376,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt013-enss",
+      "file_id": "9a883943-f217-4c39-ac3b-6feb411979d5",
+      "filename": "PT013ENSS.wav",
+      "rating_file_id": "PT013",
+      "sha256": "6a57917016cdc9716bb5179cb8cd2dd66a4f9ab8306983a9fabcd87df99de515",
+      "size_bytes": 1023708,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt014-enss",
+      "file_id": "4ac6f06c-2e6e-4686-b992-fb18896d96e9",
+      "filename": "PT014ENSS.wav",
+      "rating_file_id": "PT014",
+      "sha256": "33429180eee91733dcc72593781193d19aee5496fd3120d03b92722c2c73b9c0",
+      "size_bytes": 1355516,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt015-enss",
+      "file_id": "8c7b0833-61b7-4995-b010-2faedf330b35",
+      "filename": "PT015ENSS.wav",
+      "rating_file_id": "PT015",
+      "sha256": "6fc954978250619a8f7413b9790e2d0c7896f88fa55618b19b821104d99de106",
+      "size_bytes": 1211262,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt016-enss",
+      "file_id": "e06d84a5-fce8-4bbc-a141-288dc3136946",
+      "filename": "PT016ENSS.wav",
+      "rating_file_id": "PT016",
+      "sha256": "9c7abc17accd4dc9b2f7767635e3845ad6ca530641cccccea959b12d473a964b",
+      "size_bytes": 1039322,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt017-enss",
+      "file_id": "a1f37256-b69a-4dfc-8d60-2985ad9e37e4",
+      "filename": "PT017ENSS.wav",
+      "rating_file_id": "PT017",
+      "sha256": "36630c1906b72b6dc8851f0a7f1af015a1a42648fce16363cf718404d70c4972",
+      "size_bytes": 1443338,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt018-enss",
+      "file_id": "ae154c24-9dca-451f-86a7-c2efe1e76149",
+      "filename": "PT018ENSS.wav",
+      "rating_file_id": "PT018",
+      "sha256": "d7915566d22710a0b7e52ee0889a06ceb760fb56a03267624b65bdc6f8d5722d",
+      "size_bytes": 1119672,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt019-enss",
+      "file_id": "e83f812d-f4df-4f6c-971d-b264eab2a005",
+      "filename": "PT019ENSS.wav",
+      "rating_file_id": "PT019",
+      "sha256": "1bee5a60f839079cb205060d5f533ee68d1f48551d356c1048db861d5fab0ade",
+      "size_bytes": 956772,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt020-enss",
+      "file_id": "29794489-0cee-41b1-b087-b05e715bb66a",
+      "filename": "PT020ENSS.wav",
+      "rating_file_id": "PT020",
+      "sha256": "9d8a0d2bbfd0dd5f3535fdff107cc2ca70c7b6957e91a8a8c347cffab0272ea4",
+      "size_bytes": 1123300,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt022-enss",
+      "file_id": "c5731071-f43e-4c97-9697-376343591709",
+      "filename": "PT022ENSS.wav",
+      "rating_file_id": "PT022",
+      "sha256": "15864e068e0798a39f17c36d9cc363f8f2af5b07a1306f80de57db276a350e40",
+      "size_bytes": 1060244,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt023-enss",
+      "file_id": "7dd8b9a5-9d5b-4a00-9158-49354534815b",
+      "filename": "PT023ENSS.wav",
+      "rating_file_id": "PT023",
+      "sha256": "2798c86b86e6beaf821dd4eaa0bf1a5ffe0e26d7894995ce2e7fda78f3d09431",
+      "size_bytes": 1077118,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt024-enss",
+      "file_id": "80943df6-c129-484e-adbb-e5f0ef4edc15",
+      "filename": "PT024ENSS.wav",
+      "rating_file_id": "PT024",
+      "sha256": "e39f0c238f140f9be79b2f276009233b6dcbbca0699994029462f62a058e6a30",
+      "size_bytes": 1088494,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt025-enss",
+      "file_id": "a5912bca-a181-49ad-94ca-c7c07304d91b",
+      "filename": "PT025ENSS.wav",
+      "rating_file_id": "PT025",
+      "sha256": "c558457c4efc82adfd6e1958880cd24f0c28482dc64822b333c630811cd45181",
+      "size_bytes": 1207246,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt026-enss",
+      "file_id": "df8788b2-027f-4dab-a13d-580198d14974",
+      "filename": "PT026ENSS.wav",
+      "rating_file_id": "PT026",
+      "sha256": "6c2f6288967aa0d52fe11870122c11a7c7eeafd5196232db83d8b81133688463",
+      "size_bytes": 1247036,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt027-enss",
+      "file_id": "54d656c5-ac09-4763-972e-517f3abf247b",
+      "filename": "PT027ENSS.wav",
+      "rating_file_id": "PT027",
+      "sha256": "157ef769ee758dea7e862f49318f28d150ffeeb76ad9e642ef08582d800f19c4",
+      "size_bytes": 1372934,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt028-enss",
+      "file_id": "0a3a259e-d829-4b01-a01a-0fff49ce7db7",
+      "filename": "PT028ENSS.wav",
+      "rating_file_id": "PT028",
+      "sha256": "d3bd3aca55a67af331124b2a75a1784a5488c04f77df21973c35e7949e9987d8",
+      "size_bytes": 1058822,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt029-enss",
+      "file_id": "3c3cff02-64b9-440e-89f4-3994adcc1b0e",
+      "filename": "PT029ENSS.wav",
+      "rating_file_id": "PT029",
+      "sha256": "b8b1e411321b0dfc205b1315cd561f2ca9d13403d349646e46b8a7c197d87b51",
+      "size_bytes": 1081094,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt030-enss",
+      "file_id": "bc521c4f-9b02-42c6-a750-0aeb4a9dbfcb",
+      "filename": "PT030ENSS.wav",
+      "rating_file_id": "PT030",
+      "sha256": "7cd53f33f814981751e644070dc2735ef6caaace80e70acfeb2b1e380dfe10a9",
+      "size_bytes": 1099908,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt031-enss",
+      "file_id": "361b25a6-5300-4195-8909-e504632e6465",
+      "filename": "PT031ENSS.wav",
+      "rating_file_id": "PT031",
+      "sha256": "5ffe0da548c2bfe5e7002d94f855d32b7f1a2371ca2bc78477b77f02d41b2aa1",
+      "size_bytes": 953060,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt032-enss",
+      "file_id": "f9223acc-952e-473e-a0cd-38ce9a9cb74c",
+      "filename": "PT032ENSS.wav",
+      "rating_file_id": "PT032",
+      "sha256": "e32c0f47256149eb30dbc5467ae6a14b9afe60355d56f3e427cf7402700b549d",
+      "size_bytes": 1409456,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt033-enss",
+      "file_id": "c18c9f09-17a4-46f1-abeb-b8ea2e830948",
+      "filename": "PT033ENSS.wav",
+      "rating_file_id": "PT033",
+      "sha256": "117c5d5daee711aa5f5a822bf27f123041c758c57f6eda49870018ce43695099",
+      "size_bytes": 885798,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt034-enss",
+      "file_id": "54cfdbd2-50f5-4112-8dbc-3a81ee9d0067",
+      "filename": "PT034ENSS.wav",
+      "rating_file_id": "PT034",
+      "sha256": "77e86d43e32bb27e0c82860b1c8000dbfe13f9bf34525d25eaeefd5bd249e3ca",
+      "size_bytes": 1081082,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt036-enss",
+      "file_id": "7c3f85cd-3d64-4632-b725-42ce9f9042f4",
+      "filename": "PT036_ENSS.wav",
+      "rating_file_id": "PT036",
+      "sha256": "dbb953229731ba20e3fe65d8c97abb9857e26f31f1be65109fd41bccd3460964",
+      "size_bytes": 1364216,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt037-enss",
+      "file_id": "35f435af-82b7-4f4b-9592-49dd6fdb0e1a",
+      "filename": "PT037_ENSS.wav",
+      "rating_file_id": "PT037",
+      "sha256": "b266c4f81c0b407eb53ceb5572a9475910f5d26105232a57e1847485a7a73d7a",
+      "size_bytes": 909686,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt038-enss",
+      "file_id": "a34d6932-0516-4a24-8c05-6e230bd1977f",
+      "filename": "PT038_ENSS.wav",
+      "rating_file_id": "PT038",
+      "sha256": "e1fa2919fbe0e6bcf5ae2ced54bf980691056120a0b939d5fc5538584e142283",
+      "size_bytes": 1100138,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt039-enss",
+      "file_id": "5e1c8926-782b-4dd2-b4e3-55043c73f091",
+      "filename": "PT039_ENSS.wav",
+      "rating_file_id": "PT039",
+      "sha256": "e67c5e0c0dac128f62d4e5c7d54842eae555313d4b40ddf8a77f0edb1344191b",
+      "size_bytes": 1905822,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt040-enss",
+      "file_id": "161660e7-ae7d-4271-9ef3-ad82e9adf663",
+      "filename": "PT040_ENSS.wav",
+      "rating_file_id": "PT040",
+      "sha256": "99873b0f134dce4016208b8e2b33a49f50deec6bf5420d13161bae6eac0d1972",
+      "size_bytes": 779200,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt041-enss",
+      "file_id": "31ae217c-ae61-43c4-9c1d-be2bf0b166f7",
+      "filename": "PT041_ENSS.wav",
+      "rating_file_id": "PT041",
+      "sha256": "9a05d039fd5b8e6747c836a05dbce09d3389e37da158fa558252c3e2229fd9df",
+      "size_bytes": 1261530,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt042-enss",
+      "file_id": "499bab36-e0cd-432f-9fdb-b069810ae2da",
+      "filename": "PT042_ENSS.wav",
+      "rating_file_id": "PT042",
+      "sha256": "97aafb9c1da991c047072e35b0248b32ded16b6aec1b1c29811b4ea47b770fdf",
+      "size_bytes": 979484,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt043-enss",
+      "file_id": "19efc41f-e706-4ec7-8726-14494b7968d0",
+      "filename": "PT043_ENSS.wav",
+      "rating_file_id": "PT043",
+      "sha256": "f702dd4dac4bddc26a78d42b9717f026bb6faec68145d15c803b2e4176f9b98c",
+      "size_bytes": 1205228,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt044-enss",
+      "file_id": "c523ebdf-d6d1-4e8d-84be-9219b5dc8f01",
+      "filename": "PT044_ENSS.wav",
+      "rating_file_id": "PT044",
+      "sha256": "b9940f095f79ac965bae30c6b4bc08cfa30c324f1ff3bdf1dff505d3a74fd030",
+      "size_bytes": 1212126,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt045-enss",
+      "file_id": "d8185f4e-a02e-498a-b9bf-f45551f84571",
+      "filename": "PT045_ENSS.wav",
+      "rating_file_id": "PT045",
+      "sha256": "600387290a3cb34f5e522438c66c96da14b20626d5396f235614e2c6610dd40c",
+      "size_bytes": 1394982,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt046-enss",
+      "file_id": "87d7973c-287b-4c5a-9fe9-ea3f596dde0d",
+      "filename": "PT046_ENSS.wav",
+      "rating_file_id": "PT046",
+      "sha256": "c1d992b66f2a54f77a991189276cb96ad5aa04f057a0b269f7cd24fc70d29aee",
+      "size_bytes": 1229540,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt047-enss",
+      "file_id": "b239b7d1-690e-436a-a3eb-1460e9261f01",
+      "filename": "PT047_ENSS.wav",
+      "rating_file_id": "PT047",
+      "sha256": "b9f044e00ca96715a2bc9dae124afbae87d0d5a90628c83861ce056bc932aa50",
+      "size_bytes": 1127954,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt048-enss",
+      "file_id": "2cab5d97-2fe1-4682-990a-fb77fdfa438e",
+      "filename": "PT048_ENSS.wav",
+      "rating_file_id": "PT048",
+      "sha256": "96d3bd4b85954ee5fac1264522dcd8ddcb678fc9edf67054774f4452f1b06f00",
+      "size_bytes": 932326,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt049-enss",
+      "file_id": "0c8a8a2d-0c96-4169-b9be-7c12ada29cde",
+      "filename": "PT049_ENSS.wav",
+      "rating_file_id": "PT049",
+      "sha256": "dea78781227951f79404f28d040078f0c6c5a9a18addf7e7582d8377c1a8e969",
+      "size_bytes": 1055972,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt050-enss",
+      "file_id": "1d625a90-1be6-4c84-8d50-afb99611560c",
+      "filename": "PT050_ENSS.wav",
+      "rating_file_id": "PT050",
+      "sha256": "823055907517a989591bcca0d1b2c85987227774415db715aeb87718720b3c6f",
+      "size_bytes": 1237088,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt051-enss",
+      "file_id": "2e63ae2d-a2c6-4a5e-9350-22d6506ea480",
+      "filename": "PT051_ENSS.wav",
+      "rating_file_id": "PT051",
+      "sha256": "d1edefc9cc7d101f0beab207d58787f2d60e29d426a5d0bc4381b00ec7f15bf4",
+      "size_bytes": 1096574,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt052-enss",
+      "file_id": "89eeb5cb-5d4e-4443-a13a-bec5abffede2",
+      "filename": "PT052_ENSS.wav",
+      "rating_file_id": "PT052",
+      "sha256": "8528f444d3e4f79f9b35e3251b75b09dcb95a3918742ce6857f503d3ac04b7e3",
+      "size_bytes": 1105096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt053-enss",
+      "file_id": "7b4b5579-79bf-420d-a536-849a7f323405",
+      "filename": "PT053_ENSS.wav",
+      "rating_file_id": "PT053",
+      "sha256": "0bc1b3f4b5a4339e164e71f40fe7cb04a698c542c1c0b7be0c49289bada98ec5",
+      "size_bytes": 1155096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt054-enss",
+      "file_id": "88ec6291-3006-4bc6-8b29-1ad2c04175eb",
+      "filename": "PT054_ENSS.wav",
+      "rating_file_id": "PT054",
+      "sha256": "b98dd2223947f92326b52441e38fd5cfcabe7df537cf82d50a9b686de4b60035",
+      "size_bytes": 1605096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt055-enss",
+      "file_id": "ff64dbfd-697c-49a2-b7eb-b73089b9410b",
+      "filename": "PT055_ENSS.wav",
+      "rating_file_id": "PT055",
+      "sha256": "4b91f1bf64aa89ac6dedba9a45bc1b5f038d27e1d96eb4413a332ebb24bc527d",
+      "size_bytes": 1025014,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt056-enss",
+      "file_id": "1fbed6c7-fa67-447a-8a40-1d03b2ee9c95",
+      "filename": "PT056_ENSS.wav",
+      "rating_file_id": "PT056",
+      "sha256": "30db8b3efa842823b12124092ea4d705303c57e54cba5e32418f0ca445c2b898",
+      "size_bytes": 1514816,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt057-enss",
+      "file_id": "9ea7f0eb-98f6-4739-ad0a-993408c54116",
+      "filename": "PT057_ENSS.wav",
+      "rating_file_id": "PT057",
+      "sha256": "21c495fd4e0485320bde87b9f6e8f7b952a9ca16237e4e2ddc6d665340e0127a",
+      "size_bytes": 889368,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt058-enss",
+      "file_id": "142bb6c2-1003-4c04-8c85-3e99cc6eec02",
+      "filename": "PT058_ENSS.wav",
+      "rating_file_id": "PT058",
+      "sha256": "d57e3ade0aba367ff8483ee3d53ee32cc49b024756e15a11d7912e81d9803e92",
+      "size_bytes": 1428350,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt060-enss",
+      "file_id": "367160fd-66cf-4510-aca4-47d2f65a7fe8",
+      "filename": "PT060_ENSS.wav",
+      "rating_file_id": "PT060",
+      "sha256": "3637e208398b08d3390bc5a8d2944e0ef5dcdf4c8555f71d0adde07ce879f4ad",
+      "size_bytes": 1100090,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt061-enss",
+      "file_id": "7db85308-ebfa-49e1-9100-0a3bbaf64ced",
+      "filename": "PT061_ENSS.wav",
+      "rating_file_id": "PT061",
+      "sha256": "8e495514623f9c31ea81b252af9e0493c4850cbc21359bfb14a4d0b893d18e8e",
+      "size_bytes": 1002600,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt062-enss",
+      "file_id": "0912990d-d46f-48c5-9ae5-3e93134a59ea",
+      "filename": "PT062_ENSS.wav",
+      "rating_file_id": "PT062",
+      "sha256": "26408fe5b0756d3033bba2765851e4dfeda885348bead6acc6bb6540cc0d9324",
+      "size_bytes": 754090,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt063-enss",
+      "file_id": "351a3a36-fb29-4750-92cf-2ba486f9f736",
+      "filename": "PT063_ENSS.wav",
+      "rating_file_id": "PT063",
+      "sha256": "86f33edb414ece687de6318859f62d2adbcd8cabba33ee7c8e34792697ab3f2c",
+      "size_bytes": 1115504,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt064-enss",
+      "file_id": "56570ed2-cca2-4977-9c5c-0a3ffc91fa9d",
+      "filename": "PT064_ENSS.wav",
+      "rating_file_id": "PT064",
+      "sha256": "987db78e1e50fef39f25fa81b0491268088f9afb80b6f797b8e658e173c074be",
+      "size_bytes": 1056922,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt065-enss",
+      "file_id": "4d4df84c-2b74-4308-bb8c-18a6fe102ccf",
+      "filename": "PT065_ENSS.wav",
+      "rating_file_id": "PT065",
+      "sha256": "445d7d7c09e31672b8ac0e12a00d68633614b91afedad9ccac711334f4063193",
+      "size_bytes": 1277654,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt066-enss",
+      "file_id": "05d344dd-0dab-49ed-bc63-51221c4ab18a",
+      "filename": "PT066_ENSS.wav",
+      "rating_file_id": "PT066",
+      "sha256": "8347f953efe78dd530fc05a173a04b94df4ec16f0cf13f7edec4334f33a29ac5",
+      "size_bytes": 1061820,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt067-enss",
+      "file_id": "4121055c-b731-412d-b9d8-c8fedd1beec9",
+      "filename": "PT067_ENSS.wav",
+      "rating_file_id": "PT067",
+      "sha256": "21dc012866c279af87383d980f07c69c5ec1306a799b05c3dc2a2b0c4fd88f70",
+      "size_bytes": 1239160,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt068-enss",
+      "file_id": "194c8307-963d-4cc5-98de-2f367c8331b9",
+      "filename": "PT068_ENSS.wav",
+      "rating_file_id": "PT068",
+      "sha256": "e1bc7955bee417fc9ba10ef2cd3118130fec84bd79992f6092e079f11f88d4ab",
+      "size_bytes": 1115814,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt069-enss",
+      "file_id": "18dda335-5d6b-4136-83d0-aadf685e7758",
+      "filename": "PT069_ENSS.wav",
+      "rating_file_id": "PT069",
+      "sha256": "5bd43700d80ee912e4077764699fac73135c670e0f153671d39131b416e0ec92",
+      "size_bytes": 824084,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt070-enss",
+      "file_id": "4d279588-1997-4d17-805d-2c0cfdc05121",
+      "filename": "PT070_ENSS.wav",
+      "rating_file_id": "PT070",
+      "sha256": "913633a53c0ec110d424169e71f7f4e8ad6a6cc4d3218912320c8a443c90f6f9",
+      "size_bytes": 1157746,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt071-enss",
+      "file_id": "875c6a71-8235-4028-b926-c082bdb9c235",
+      "filename": "PT071_ENSS.wav",
+      "rating_file_id": "PT071",
+      "sha256": "b96d6b23bc952ac09b6103de6d8fc47b4889d15b9aed683a9426ed4a986c166c",
+      "size_bytes": 931006,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt072-enss",
+      "file_id": "f167d8bc-cb2b-4158-9cd2-44539311e584",
+      "filename": "PT072_ENSS.wav",
+      "rating_file_id": "PT072",
+      "sha256": "55f537dacf2d0a4f33ffdeff33a86b44a5c0a7c59a018436c5c8f47f500548c4",
+      "size_bytes": 1056108,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt073-enss",
+      "file_id": "ec906861-b536-477b-b9e2-9448811e4e13",
+      "filename": "PT073_ENSS.wav",
+      "rating_file_id": "PT073",
+      "sha256": "be8bb307ae893d7eed136a0bb6a83ae04046916b719e92397b59a67d045fb4f6",
+      "size_bytes": 849148,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt074-enss",
+      "file_id": "cc77bb30-07b4-492e-9979-b357175826d4",
+      "filename": "PT074_ENSS.wav",
+      "rating_file_id": "PT074",
+      "sha256": "cb1c9b62c0db6147aae793ea308f220d0bdf1f57f90f06f3f4b8c9ffaf64b6a3",
+      "size_bytes": 1150352,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt075-enss",
+      "file_id": "a6170da7-76a5-489e-8a10-527f64bb6fad",
+      "filename": "PT075_ENSS.wav",
+      "rating_file_id": "PT075",
+      "sha256": "0ad3b02ab33326a7528f92183ca4b8920c959e1b7ee9a380ac9e5a5e83a904d0",
+      "size_bytes": 1111524,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt076-enss",
+      "file_id": "ba88a86a-96e4-4d94-ac89-775e21ecf308",
+      "filename": "PT076_ENSS.wav",
+      "rating_file_id": "PT076",
+      "sha256": "315c42adf0dc812220a16cffb489c2022d471a9ccbe261459fa1eb4b71419148",
+      "size_bytes": 1255296,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt077-enss",
+      "file_id": "a080f758-714e-4f54-870c-b9269472ca4d",
+      "filename": "PT077_ENSS.wav",
+      "rating_file_id": "PT077",
+      "sha256": "5a3d6932b73d246641ad15a1f5a80c52186a827bb8056f5b3576d582b043aec6",
+      "size_bytes": 1165512,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt078-enss",
+      "file_id": "f69e7dae-8d69-4c32-b27a-c1c4fd1a1253",
+      "filename": "PT078_ENSS.wav",
+      "rating_file_id": "PT078",
+      "sha256": "14338a3143e7309702c7a829656debf8e9c6d621780b19585f4d6f68feb4c146",
+      "size_bytes": 813580,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt079-enss",
+      "file_id": "08a71f6c-af0c-4ac7-b583-092c855d9728",
+      "filename": "PT079_ENSS.wav",
+      "rating_file_id": "PT079",
+      "sha256": "ab2239616b123e01272404430ca5e893bb81e13cf4c093da8aa306d96dc0eda7",
+      "size_bytes": 731288,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt080-enss",
+      "file_id": "93906cf0-0cec-43a1-9b2d-6fdc5b85cbe7",
+      "filename": "PT080_ENSS.wav",
+      "rating_file_id": "PT080",
+      "sha256": "1361f40a7fa85d9aceb8ba60bc398577e1d2a63b1629abf3a4c400d02a9adacd",
+      "size_bytes": 1015472,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt081-enss",
+      "file_id": "a92a168f-d16e-4344-85a1-37168e15191d",
+      "filename": "PT081_ENSS.wav",
+      "rating_file_id": "PT081",
+      "sha256": "cac11afc49d3d3240b7c5213abe1f50beeb050857228ee56a71390f2eead2296",
+      "size_bytes": 1256490,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt082-enss",
+      "file_id": "202d32c5-94b6-4a6b-be41-378ef1619e80",
+      "filename": "PT082_ENSS.wav",
+      "rating_file_id": "PT082",
+      "sha256": "f402342619413b5eb29548aab21d4fa83072074fc243ca3f7be59a7103b230de",
+      "size_bytes": 938728,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt083-enss",
+      "file_id": "83341ab2-bb6a-460b-b7e1-0c86f1cb65ed",
+      "filename": "PT083_ENSS.wav",
+      "rating_file_id": "PT083",
+      "sha256": "bd42bcffdb6da798685af7a09ce576803f5706322a70e23e9e37ebf895bfa0e8",
+      "size_bytes": 906694,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt084-enss",
+      "file_id": "276712df-2733-4ce1-a538-419cc321fac0",
+      "filename": "PT084_ENSS.wav",
+      "rating_file_id": "PT084",
+      "sha256": "d19659784c643f852ca1c953dc29087260bef784aaa857fe4c7e0210240c9cc6",
+      "size_bytes": 1051496,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt085-enss",
+      "file_id": "7a857709-61f1-4bf2-9359-c5f3f8977c4e",
+      "filename": "PT085_ENSS.wav",
+      "rating_file_id": "PT085",
+      "sha256": "cb8acef0415547ffdeb9fe61050232f70088a682b065bb6a8a94a8888ff6862f",
+      "size_bytes": 971682,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt086-enss",
+      "file_id": "d5197f34-5f9d-40db-8e05-eb5dea9a2520",
+      "filename": "PT086_ENSS.wav",
+      "rating_file_id": "PT086",
+      "sha256": "378e1d38338b449e4aea94b05629cccd99a76b956175b7bfc352b114506610c9",
+      "size_bytes": 827266,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt087-enss",
+      "file_id": "8c840498-f613-44eb-9801-fdfb5cd19f66",
+      "filename": "PT087_ENSS.wav",
+      "rating_file_id": "PT087",
+      "sha256": "3975cf5d4bbec2dc2c502d59777af95449fb28e347b03dc227ca4fbaf5e0d261",
+      "size_bytes": 1315422,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt088-enss",
+      "file_id": "3881d073-cbe3-455f-b203-a314a04aa0a8",
+      "filename": "PT088_ENSS.wav",
+      "rating_file_id": "PT088",
+      "sha256": "7b8cd000247c92e718427285d3678be365bc039e6ac634d298534660f72fa13c",
+      "size_bytes": 1019106,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt089-enss",
+      "file_id": "4f6bffd7-d2b0-42a8-8ba3-8554e5fcc550",
+      "filename": "PT089_ENSS.wav",
+      "rating_file_id": "PT089",
+      "sha256": "1395d37532c8447dc985bb60acba7eeb1227d91146e88a7f409b21c45c0dfd91",
+      "size_bytes": 1446038,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt090-enss",
+      "file_id": "4f1d49b3-9df4-4602-80f4-0f65aa479c1a",
+      "filename": "PT090_ENSS.wav",
+      "rating_file_id": "PT090",
+      "sha256": "cddee3ccc81cec886f0a60776d6b11a7bb65a0ebecc879fcaa628199ffb9831b",
+      "size_bytes": 799662,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt091-enss",
+      "file_id": "d3105e87-1a72-4f1a-a5bc-a4f4cd458478",
+      "filename": "PT091_ENSS.wav",
+      "rating_file_id": "PT091",
+      "sha256": "97c9971a91687af1b441496a0d8bb0515948fbd4a3d203728816183afa82ffb7",
+      "size_bytes": 1139664,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt092-enss",
+      "file_id": "f1388f53-4285-4f98-b263-d66780b2f0dc",
+      "filename": "PT092_ENSS.wav",
+      "rating_file_id": "PT092",
+      "sha256": "84b76d1b8f3898e378eed9cc258108d5cc19183a2dae718336ab76ca7605a5aa",
+      "size_bytes": 1036246,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt093-enss",
+      "file_id": "27004323-c201-4e15-b9fa-1e12053578c3",
+      "filename": "PT093_ENSS.wav",
+      "rating_file_id": "PT093",
+      "sha256": "2ec1c49156ada1257777e3a8e6a8e8b13127cde177ba0aa85a6121d52f1be8bc",
+      "size_bytes": 888884,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt094-enss",
+      "file_id": "98dd359f-ee10-4758-a32c-d6d9d50f497b",
+      "filename": "PT094_ENSS.wav",
+      "rating_file_id": "PT094",
+      "sha256": "845021a517c470f7396dc1e9c21beecf959a297e0e8568919fada5a2f81eadf4",
+      "size_bytes": 806514,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt095-enss",
+      "file_id": "dedcb8af-bab4-430b-8102-75167df85aee",
+      "filename": "PT095_ENSS.wav",
+      "rating_file_id": "PT095",
+      "sha256": "5c4c42139eef0e5be2af742a7a88e9e0f5037ba2d3dde87ad11a2a4cfbcdb652",
+      "size_bytes": 879310,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt096-enss",
+      "file_id": "6954d09d-b12d-4028-b97d-5b62fe82b099",
+      "filename": "PT096_ENSS.wav",
+      "rating_file_id": "PT096",
+      "sha256": "2e9566759bcbf77c634b4bee00e80e681d2c2d46d7eff73f63c76afe460efd2a",
+      "size_bytes": 693758,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt097-enss",
+      "file_id": "896dfbf3-5ec7-479f-95d8-7198f19396d6",
+      "filename": "PT097_ENSS.wav",
+      "rating_file_id": "PT097",
+      "sha256": "7eea12ad622d1ddff5d986f16eaa2364fa3082e5ec70c3436ab028bc0fb7d185",
+      "size_bytes": 971462,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt098-enss",
+      "file_id": "83bf6b4a-6a58-48aa-b1b1-26d0fc0954ba",
+      "filename": "PT098_ENSS.wav",
+      "rating_file_id": "PT098",
+      "sha256": "b6fcf12e62877c8ec15c483177a1362e33d67ba7e7bb90ced735a2c45e61b063",
+      "size_bytes": 933920,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt099-enss",
+      "file_id": "91e528d6-741c-4d9c-9211-1aca9ca558b3",
+      "filename": "PT099_ENSS.wav",
+      "rating_file_id": "PT099",
+      "sha256": "218e2640e46c55361c86b51b7ed27a98fb755d51855e1f38c340a569a92ffe9d",
+      "size_bytes": 1107934,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt100-enss",
+      "file_id": "e6323a9b-c510-4efc-a0ee-bd461191c147",
+      "filename": "PT100_ENSS.wav",
+      "rating_file_id": "PT100",
+      "sha256": "eebc687031faa260ed9384e65ea14cbca8c99716bf4d3a11ba328bcff2ba2c40",
+      "size_bytes": 1016036,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt101-enss",
+      "file_id": "a3015414-1113-4c1a-82ec-1ec264386ffe",
+      "filename": "PT101_ENSS.wav",
+      "rating_file_id": "PT101",
+      "sha256": "4c3c625511d2e4cff2b236388b208bfdfb1692fd980e3136afdec3ea892ae5f3",
+      "size_bytes": 842660,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt102-enss",
+      "file_id": "db18ff8c-96de-4485-950e-330286ed2d77",
+      "filename": "PT102_ENSS.wav",
+      "rating_file_id": "PT102",
+      "sha256": "d94fb6df31dc242f51c6eefe4344c4073d187134a359e7e90f8b3d18dd67cc66",
+      "size_bytes": 993356,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt103-enss",
+      "file_id": "c8ea9412-ae6b-48f5-94c3-b6c0c0afc209",
+      "filename": "PT103_ENSS.wav",
+      "rating_file_id": "PT103",
+      "sha256": "39ea8d3314abb845334e0b0b5041b8efe6ce02247a5f4abf82a6c4b7f904df36",
+      "size_bytes": 661690,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt104-enss",
+      "file_id": "0a032234-c13d-4b95-a854-57ef7daa9360",
+      "filename": "PT104_ENSS.wav",
+      "rating_file_id": "PT104",
+      "sha256": "1671251eb7f8fa21659a4bb45c880e4da1063cd336c1eeb254d6012ae866b1d3",
+      "size_bytes": 1725796,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt106-enss",
+      "file_id": "43971a16-a7bd-4896-b70a-1e065469d41e",
+      "filename": "PT106_ENSS.wav",
+      "rating_file_id": "PT106",
+      "sha256": "dc51b228644c38bf2103e4eb8c4662159ba95a28409faf6b659089b6dfb6f333",
+      "size_bytes": 930474,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt107-enss",
+      "file_id": "15ca872a-cf41-47a0-8348-ecc537884803",
+      "filename": "PT107_ENSS.wav",
+      "rating_file_id": "PT107",
+      "sha256": "e01bb3a60148f3caf7a4c0413d73cb68a6c93be4259f3a850c5d751d9b022098",
+      "size_bytes": 805648,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt108-enss",
+      "file_id": "5598251a-6bd2-4ffa-916f-d5de487af603",
+      "filename": "PT108_ENSS.wav",
+      "rating_file_id": "PT108",
+      "sha256": "c81c71a92ffdc604db5ba9f4e3ab4eb8624435818f3364723a319a09a380ebf7",
+      "size_bytes": 1023836,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt109-enss",
+      "file_id": "de1b0564-dfc6-4216-abba-18140fb8bdf2",
+      "filename": "PT109_ENSS.wav",
+      "rating_file_id": "PT109",
+      "sha256": "2960cbfcfb61beb0b4f3de0f89cdef5c9705bccff82bc6bb13edfeed79f4a08b",
+      "size_bytes": 871354,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt110-enss",
+      "file_id": "ff1b5d3d-bc19-4f2a-909c-4f9eee1dd539",
+      "filename": "PT110_ENSS.wav",
+      "rating_file_id": "PT110",
+      "sha256": "3ff4a97159ef6984f85cbf6a5b952770137cd979b4906122500dc7c660513147",
+      "size_bytes": 1055998,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt111-enss",
+      "file_id": "39726236-96e0-4a12-8cb8-9aa25f0cf772",
+      "filename": "PT111_ENSS.wav",
+      "rating_file_id": "PT111",
+      "sha256": "652bb0b3183b2e3ecd1a5a6c3d5a3b593204d12df587e7ff976976e4c62eb058",
+      "size_bytes": 826898,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt112-enss",
+      "file_id": "45251b6a-9ccd-4dfe-bf6a-cc67818e0ea0",
+      "filename": "PT112_ENSS.wav",
+      "rating_file_id": "PT112",
+      "sha256": "8ca9e8b9587447e1c462d4ffa58acdbb3bc47df2b45d34bbe5da7ae844b53eb1",
+      "size_bytes": 709028,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt113-enss",
+      "file_id": "8e4dccac-2994-47d9-9f5c-0439e210f7db",
+      "filename": "PT113_ENSS.wav",
+      "rating_file_id": "PT113",
+      "sha256": "a3f22c54f2f3ba550c50110154e780cc47b9562dc85a0979fd1889906f6b629b",
+      "size_bytes": 924402,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt114-enss",
+      "file_id": "ddeb187e-63e0-4ca3-b6f7-7d8b292aa090",
+      "filename": "PT114_ENSS.wav",
+      "rating_file_id": "PT114",
+      "sha256": "3b82a09474e77675b1aceb3bf465a0e77d839625fb16fc68b1c19d94c0aea472",
+      "size_bytes": 793432,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt115-enss",
+      "file_id": "db31b9d0-fafb-47f1-b090-e82a59a0d410",
+      "filename": "PT115_ENSS.wav",
+      "rating_file_id": "PT115",
+      "sha256": "77764b897b28f1d3933d9fc77c935181c996bae16798482971fa21baaa95aadd",
+      "size_bytes": 999924,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt116-enss",
+      "file_id": "8c3b6734-b41b-4a19-ba40-dcf0ef4f29dd",
+      "filename": "PT116_ENSS.wav",
+      "rating_file_id": "PT116",
+      "sha256": "c88999a9a05e22597d775f99e831d5e2493c25dccdf22be21fe20bedd8dada7e",
+      "size_bytes": 839218,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt117-enss",
+      "file_id": "d6566b0a-3f03-4b50-88d7-784a00a28fbd",
+      "filename": "PT117_ENSS.wav",
+      "rating_file_id": "PT117",
+      "sha256": "6c555eb87277778aa537df5fe69266d7d8eb755e1948604d39c627e3b2f6f8c9",
+      "size_bytes": 1015670,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt118-enss",
+      "file_id": "f0b75c2c-12be-47b9-b6e9-316205c29a71",
+      "filename": "PT118_ENSS.wav",
+      "rating_file_id": "PT118",
+      "sha256": "a1837d5de800d9442c256d10fb90a8680bcc5ef365267bff0e6d0b23d6ac3f03",
+      "size_bytes": 624080,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt119-enss",
+      "file_id": "4724f7b8-d3ed-45bf-a148-70ddfe2fa6c4",
+      "filename": "PT119_ENSS.wav",
+      "rating_file_id": "PT119",
+      "sha256": "e5eff7d714b838b0654e5464ee93f2433784600df9dce7361a30de4eac2c086a",
+      "size_bytes": 1123160,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt120-enss",
+      "file_id": "040df25a-6e0f-4c59-b0ee-e2943fd1310c",
+      "filename": "PT120_ENSS.wav",
+      "rating_file_id": "PT120",
+      "sha256": "ae60ecf493b4b182ed166a56b9231052aceecc82d986e912fca011c4c096731f",
+      "size_bytes": 776224,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt121-enss",
+      "file_id": "db5d013c-58f6-4c48-b2f4-89cd60385b7d",
+      "filename": "PT121_ENSS.wav",
+      "rating_file_id": "PT121",
+      "sha256": "4f58776ac641ada53cc8ebb71d6e2a678ca965842810c07ee45920e26ca43aa9",
+      "size_bytes": 822506,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt122-enss",
+      "file_id": "e7a982ff-da78-406e-8634-f02ea9808f4d",
+      "filename": "PT122_ENSS.wav",
+      "rating_file_id": "PT122",
+      "sha256": "04b1177bfb17c4f6554b236a8c31f3d0600154f1081f065f5af27243ae2b66f4",
+      "size_bytes": 770162,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt123-enss",
+      "file_id": "e0d9bb64-ce64-48f1-81e3-297de91e4748",
+      "filename": "PT123_ENSS.wav",
+      "rating_file_id": "PT123",
+      "sha256": "573218eb5dead0c54cad4df512dc2798be0ecec8918d1eb4e6d949eaadbf8978",
+      "size_bytes": 219076,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt124-enss",
+      "file_id": "44602c20-e820-470e-bf22-f4d61d7294b5",
+      "filename": "PT124_ENSS.wav",
+      "rating_file_id": "PT124",
+      "sha256": "8eb0d8dadf62059d8c3decb805a65410a714dd957a0ae23cb2861ad32de8abb8",
+      "size_bytes": 1017802,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt125-enss",
+      "file_id": "729ccf38-c023-4413-94c9-38beb72c9731",
+      "filename": "PT125_ENSS.wav",
+      "rating_file_id": "PT125",
+      "sha256": "2006a1ef7aafdcc9393c6fdf3b455381ea295fb979adae4f3e827912e2a706ed",
+      "size_bytes": 946276,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt126-enss",
+      "file_id": "0674ad88-03aa-458d-8d17-94ac47e66261",
+      "filename": "PT126_ENSS.wav",
+      "rating_file_id": "PT126",
+      "sha256": "f8d94b22ee70a89ec2a9e0bd31224502bf47bd21799a0795311fd970a1289846",
+      "size_bytes": 788558,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt127-enss",
+      "file_id": "92fc654f-ec5e-4d99-955f-c2803aeb9f3b",
+      "filename": "PT127_ENSS.wav",
+      "rating_file_id": "PT127",
+      "sha256": "2a2fdf34ebceb5c2f86ebcaab682677451a5f2fe20018d9964fdcb87ae826f81",
+      "size_bytes": 765702,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt128-enss",
+      "file_id": "2317c6ad-e368-4dfa-acbb-b8ffefc4f528",
+      "filename": "PT128_ENSS.wav",
+      "rating_file_id": "PT128",
+      "sha256": "5b73c29b81352c856193ba1fd2d956839c8d5f21e894916967da93b6b146ff49",
+      "size_bytes": 543110,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt129-enss",
+      "file_id": "917b61af-b02b-439f-8ae1-8aeff95ca145",
+      "filename": "PT129_ENSS.wav",
+      "rating_file_id": "PT129",
+      "sha256": "2ae2eaa12c345f243f4bd46e1544e60bf967151f6b81449e19b96bdd1a1fe0e8",
+      "size_bytes": 671302,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt130-enss",
+      "file_id": "3c15d104-f9c3-4bbe-b7a8-b7a0b1af7ef6",
+      "filename": "PT130_ENSS.wav",
+      "rating_file_id": "PT130",
+      "sha256": "f97a76250e70cdbd07f66c1e7f8942e8dd51f7942abd2fdc1e9c2e8528ab0d71",
+      "size_bytes": 691726,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt131-enss",
+      "file_id": "4f7618f7-0db0-4492-9627-1fb60d686517",
+      "filename": "PT131_ENSS.wav",
+      "rating_file_id": "PT131",
+      "sha256": "e5d82fe211ea5ef62b55e50a334ec8a59c6cc9bc853e5dbd6e8b19a533102b79",
+      "size_bytes": 1011900,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt132-enss",
+      "file_id": "8ace647a-44cc-4cac-ae8c-44b0caebc5b5",
+      "filename": "PT132_ENSS.wav",
+      "rating_file_id": "PT132",
+      "sha256": "6437dec6b8ce271f29623b50e1f7e4fded7e0f00a61116bc0461f1a5af008a8c",
+      "size_bytes": 799208,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt133-enss",
+      "file_id": "2b4808b1-1d04-477c-8b76-3c2ab1e7f415",
+      "filename": "PT133_ENSS.wav",
+      "rating_file_id": "PT133",
+      "sha256": "812b2980f1d6133f5600dd831c3d20c08b0a36e6e56f01d1555fe3c28ac62d48",
+      "size_bytes": 629024,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt134-enss",
+      "file_id": "d0dc031a-d6c2-4f50-8bdf-c1dc3d3a7aa6",
+      "filename": "PT134_ENSS.wav",
+      "rating_file_id": "PT134",
+      "sha256": "6e2e4620e707d7b190a7323a87f6a8819c4afce61fe56c2770296d4e465e4953",
+      "size_bytes": 766268,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt135-enss",
+      "file_id": "2890e20e-476b-4f32-8a11-f010f599524e",
+      "filename": "PT135_ENSS.wav",
+      "rating_file_id": "PT135",
+      "sha256": "27718423decfd0676243b9345c1ee2651a5a7431ef7a55e5076551238636ae77",
+      "size_bytes": 727810,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt136-enss",
+      "file_id": "4db6d587-e7e2-449e-bcb8-a2a62fe63216",
+      "filename": "PT136_ENSS.wav",
+      "rating_file_id": "PT136",
+      "sha256": "cbf1d0ea3e09165c2aac1ba66af9de5cf08e1d9feab0d0c2ba624ae0c1fb55c8",
+      "size_bytes": 758668,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-pt137-enss",
+      "file_id": "ea57d752-b780-48b2-b7b0-e61cb832237c",
+      "filename": "PT137_ENSS.wav",
+      "rating_file_id": "PT137",
+      "sha256": "43c8afc226d1dd2b5bafe66f0de37287adc88e214d73b5c45af0415b91ab8800",
+      "size_bytes": 723726,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj1002-enss",
+      "file_id": "bfcd4c66-f9f9-4c0a-ada6-93f919ecff30",
+      "filename": "SJ1002_ENSS.wav",
+      "rating_file_id": "SJ1002",
+      "sha256": "f106fb1d5dd9d44e42ff8e16c337c31a3d238f387f5e3e50bf6426d17be0aab8",
+      "size_bytes": 2443826,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj1003-enss",
+      "file_id": "b75fde4d-a404-4b11-ba7b-2075f2a1da45",
+      "filename": "SJ1003_ENSS.wav",
+      "rating_file_id": "SJ1003",
+      "sha256": "b1c9b37839cac55d34e064bb6d24082411885ecc83a24ea49102568f590c0fb6",
+      "size_bytes": 2916662,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj1004-enss",
+      "file_id": "49e8e9a5-60ce-447d-ac98-7a265350a199",
+      "filename": "SJ1004._ENSS.wav",
+      "rating_file_id": "SJ1004",
+      "sha256": "734a6ada3c2b7023d3f38fc2420974fdc72fa74308f6177bc434fd368ff7683a",
+      "size_bytes": 2386952,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2001-enss",
+      "file_id": "75ff97e4-1a82-4f2e-a32e-2604107dd5de",
+      "filename": "SJ2001_ENSS.wav",
+      "rating_file_id": "SJ2001",
+      "sha256": "c07c49d6253de4b0b14201de6eb16a7498cc7c67fc219a6c0c9ec1363222d5b3",
+      "size_bytes": 2246918,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2002-enss",
+      "file_id": "956f6363-3b61-415e-9d59-195b926052d8",
+      "filename": "SJ2002_ENSS.wav",
+      "rating_file_id": "SJ2002",
+      "sha256": "6d9a45259c9738355bae7835d7461ce55601829c71fcc06e1c90bc5d10f87ed2",
+      "size_bytes": 2185618,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2003-enss",
+      "file_id": "0d4c93f2-2e32-4a43-a041-4c60d93d1332",
+      "filename": "SJ2003_ENSS.wav",
+      "rating_file_id": "SJ2003",
+      "sha256": "9ce772a7678cb91344b21620d3617b2eb1629815203282fde44f9ffb0a92599f",
+      "size_bytes": 2372428,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2005-enss",
+      "file_id": "35df323a-9249-4235-b294-68db7608057c",
+      "filename": "SJ2005_ENSS.wav",
+      "rating_file_id": "SJ2005",
+      "sha256": "40c9a7f9065316618ba929875cba565490754d3cbffa3f9c8ada367c0a86ab23",
+      "size_bytes": 2183104,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2006-enss",
+      "file_id": "50117130-ed3e-4020-b438-968972fbecff",
+      "filename": "SJ2006_ENSS.wav",
+      "rating_file_id": "SJ2006",
+      "sha256": "b6441a9f3e1818bdbc16b94166888c65f363810d845c1a4fca3c84bb492273ad",
+      "size_bytes": 2651096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2007-enss",
+      "file_id": "9a18653a-3f07-409e-a30b-10c763f96149",
+      "filename": "SJ2007_ENSS.wav",
+      "rating_file_id": "SJ2007",
+      "sha256": "5d8d923f0a5bfc70d5d76161116b90cd4b82be24d87fdf110897765515053eca",
+      "size_bytes": 3054180,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2008-enss",
+      "file_id": "ee25fe68-1e50-4247-b0bd-91cc31ce5b05",
+      "filename": "SJ2008_ENSS.wav",
+      "rating_file_id": "SJ2008",
+      "sha256": "a198238d6ba537c667e7f7a62d61bc96d18343e45cfee300c9bf16dc67243585",
+      "size_bytes": 3086400,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2009-enss",
+      "file_id": "8811de72-e633-40b1-b8b2-059478483fa6",
+      "filename": "SJ2009_ENSS.wav",
+      "rating_file_id": "SJ2009",
+      "sha256": "b80a165d7af6c74835c6bb2df9aae7f1949cc90ee76cb899a6eaaa565224f0e3",
+      "size_bytes": 2297142,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2010-enss",
+      "file_id": "8b325239-313d-4d52-aecc-08555c66e9e7",
+      "filename": "SJ2010_ENSS.wav",
+      "rating_file_id": "SJ2010",
+      "sha256": "6a1eaa7b6141520fd008f71d2cc8b39b54d0904ccd6483ab348f2d2b183ebd81",
+      "size_bytes": 2761900,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2011-enss",
+      "file_id": "c6cef740-07a3-47a3-a401-37faf02c7dcf",
+      "filename": "SJ2011_ENSS.wav",
+      "rating_file_id": "SJ2011",
+      "sha256": "948a8dd1895709a4f1f634eb99d53e3e834aed6e5d9df25bac7a45810db04b27",
+      "size_bytes": 2550260,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2012-enss",
+      "file_id": "2e1c81fb-f2bc-4a1e-984a-7a7e9a2ed489",
+      "filename": "SJ2012_ENSS.wav",
+      "rating_file_id": "SJ2012",
+      "sha256": "fcea0995b9d503300cb4aa79a8d6ae164cc4d2762a279891bd58b53ad1710ce0",
+      "size_bytes": 2661702,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2013-enss",
+      "file_id": "bb1ff042-5289-4584-a618-3e1c786c8cf6",
+      "filename": "SJ2013_ENSS.wav",
+      "rating_file_id": "SJ2013",
+      "sha256": "8e9ae8dcac271642652bffc3dc915511bfcb8a49c446764aad2574e9192ae1f2",
+      "size_bytes": 2305350,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2014-enss",
+      "file_id": "b807791d-b312-4979-88ae-72aa4fbe5b8a",
+      "filename": "SJ2014_ENSS.wav",
+      "rating_file_id": "SJ2014",
+      "sha256": "903cfac5a4798dbe8daaf691f44f6015d4da70a6ccc41a61f5c14e9ec0f16a8b",
+      "size_bytes": 2151664,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2015-enss",
+      "file_id": "d07f8b2d-e0da-4785-99f7-1a66ca0ffe2f",
+      "filename": "SJ2015_ENSS.wav",
+      "rating_file_id": "SJ2015",
+      "sha256": "c036e78040c26de059381b12a2d79b8efca43b1298a53a0a8422d5397329886d",
+      "size_bytes": 2231018,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2016-enss",
+      "file_id": "41d9c56c-bdbe-45fd-8e84-6348045c68b8",
+      "filename": "SJ2016_ENSS.wav",
+      "rating_file_id": "SJ2016",
+      "sha256": "2ec26805a70cb0647cdcb93a2db0cf78768f849854370fefaa355ff16b94bdcf",
+      "size_bytes": 2418396,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj2017-enss",
+      "file_id": "e6429b76-6abd-4f26-8b80-53e2efdd3c8f",
+      "filename": "SJ2017_ENSS.wav",
+      "rating_file_id": "SJ2017",
+      "sha256": "cf834164411e1410ed6ea783af8c59326268c54b8d2f62b99832bf299bc123b0",
+      "size_bytes": 2537588,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30001-enss",
+      "file_id": "83a10b7c-cc56-47e9-a36c-7d2359f5b3ac",
+      "filename": "Sj30001_E_NSS.wav",
+      "rating_file_id": "SJ30001",
+      "sha256": "edc61604bb0b8693277ada3cc763c6be929c151e18bd85f8e54ac7670aed2812",
+      "size_bytes": 1847340,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30002-enss",
+      "file_id": "df4fde7f-c68c-4ecf-afcd-1b3532e93eaa",
+      "filename": "Sj30002_E_NSS.wav",
+      "rating_file_id": "SJ30002",
+      "sha256": "3e610fd85ac1fc0710e15d5ac1a95366c0772d1f5013e66c5bec5057a6d0f6b2",
+      "size_bytes": 1809452,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30003-enss",
+      "file_id": "452911e1-0578-4aa9-9820-56d7c214bb63",
+      "filename": "Sj30003_E_NSS.wav",
+      "rating_file_id": "SJ30003",
+      "sha256": "11d7c187645e594c78e77209eb79bb89a17065ca1a79fb6199f3c5a5931eed17",
+      "size_bytes": 2116652,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30004-enss",
+      "file_id": "4dbcde7d-1205-4e4d-a628-2abba80650b4",
+      "filename": "Sj30004_E_NSS.wav",
+      "rating_file_id": "SJ30004",
+      "sha256": "45da57251d9c037637422e67646ebf0926d5cd29827f5d229a5d5adcf15126ef",
+      "size_bytes": 2121896,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30005-enss",
+      "file_id": "21d76a9f-d023-4290-92da-88ce283b8fd9",
+      "filename": "Sj30005_E_NSS.wav",
+      "rating_file_id": "SJ30005",
+      "sha256": "9149227f10a0865d3317f344aabdd92504a706ae84e03712469cb1a53a326454",
+      "size_bytes": 2269228,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30006-enss",
+      "file_id": "caf9523e-0b0e-4033-817a-90fe6f449c1b",
+      "filename": "Sj30006_E_NSS.wav",
+      "rating_file_id": "SJ30006",
+      "sha256": "c88e0775e3047ef4b5fbf74dfd20f9d78eb5b7f399ace360ea4a7f8feab695b7",
+      "size_bytes": 2320428,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30007-enss",
+      "file_id": "d62d2c6c-42a3-4125-b143-3132e7efab4c",
+      "filename": "Sj30007_E_NSS.wav",
+      "rating_file_id": "SJ30007",
+      "sha256": "469b6e8321e5b46f068d6d16105de806fb12c118e1d70a794f9f863e93906fdb",
+      "size_bytes": 2314702,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj30008-enss",
+      "file_id": "e0ea9a6f-ce81-462f-9876-bf4f22d9e5a4",
+      "filename": "Sj30008_E_NSS.wav",
+      "rating_file_id": "SJ30008",
+      "sha256": "539ab10bfb7311a17d664d60d24a629cccbfbf3c315e4d3e77455a9563807bc6",
+      "size_bytes": 2534444,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4001-enss",
+      "file_id": "9853e1fe-2b04-461e-bbce-ffd7421bccd1",
+      "filename": "SJ4001_eNSS.wav",
+      "rating_file_id": "SJ4001",
+      "sha256": "f2278306b8d42dda560cc811958e9c9e8eddf69cd704356294ad29fd04e1d788",
+      "size_bytes": 2049192,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4002-enss",
+      "file_id": "ca4111aa-8d50-4948-b935-4276325fa477",
+      "filename": "SJ4002_eNSS.wav",
+      "rating_file_id": "SJ4002",
+      "sha256": "03a8c45013f6d6261f7d9a25b0b26b1fca9333be47b7e4705450d4454a556bb5",
+      "size_bytes": 2631988,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4003-enss",
+      "file_id": "20a3840a-cde2-478e-9844-689ee9a58294",
+      "filename": "Sj4003_eNSS.wav",
+      "rating_file_id": "SJ4003",
+      "sha256": "0ebbe5cd2af639803cd8d745207072d35ea53827109289322834c5adfe339051",
+      "size_bytes": 2803198,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4004-enss",
+      "file_id": "b30f95db-033b-4308-ba09-800655d1fd18",
+      "filename": "Sj4004_eNSS.wav",
+      "rating_file_id": "SJ4004",
+      "sha256": "9ad7bb2d5f25e92221dae59a7928bad4b35ec4a43f09a0b9bb551e1be8b96254",
+      "size_bytes": 2646176,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4005-enss",
+      "file_id": "10b11871-0cbd-4dfe-bc97-c2108a960046",
+      "filename": "Sj4005_eNSS.wav",
+      "rating_file_id": "SJ4005",
+      "sha256": "1de3e08b85099778b41eddf618b1d5c4f080854d56431a00c321e839551cb916",
+      "size_bytes": 2919096,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4006-enss",
+      "file_id": "b4419486-7a50-4d92-8556-6ef2eea7961d",
+      "filename": "Sj4006_eNSS.wav",
+      "rating_file_id": "SJ4006",
+      "sha256": "204b705ca8e50e3f072d66bd01504fe48f15bacb81d28d22fb865fa260c6d831",
+      "size_bytes": 2854286,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4007-enss",
+      "file_id": "99767c07-cbed-4714-a6bf-2e1b6d9124e9",
+      "filename": "Sj4007_eNSS.wav",
+      "rating_file_id": "SJ4007",
+      "sha256": "17bcba7f6cc09bd05c931808618fd2723c28ac550a90c887d0db7d711d5cc53b",
+      "size_bytes": 2192760,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4008-enss",
+      "file_id": "6c7f325e-3158-4bc6-9974-bb21eb526200",
+      "filename": "Sj4008_ENSS.wav",
+      "rating_file_id": "SJ4008",
+      "sha256": "ec82e79c98214b1797b5718112ed82bde233c0bf4012ba1710727e2b3173a917",
+      "size_bytes": 2231158,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj4009-enss",
+      "file_id": "e0902152-ba42-4895-9faf-1e772d77b4dd",
+      "filename": "sj4009_ENSS.wav",
+      "rating_file_id": "SJ4009",
+      "sha256": "8666c7f5af18d4818e9beb998ba9eb0e30f9608afab0d921f7e2d9e6e003877b",
+      "size_bytes": 2546142,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5001-enss",
+      "file_id": "63babe55-9d44-4fcb-bd69-15f1f7ea8411",
+      "filename": "Sj5001ENSS.wav",
+      "rating_file_id": "SJ5001",
+      "sha256": "0052d14c80fbf65e3cc156a329a0f6adb2ad0202bceafde1759f2c94a8d58da6",
+      "size_bytes": 2673194,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5002-enss",
+      "file_id": "3ae5496f-8613-4ced-87a5-8731fb583285",
+      "filename": "SJ5002ENSS.wav",
+      "rating_file_id": "SJ5002",
+      "sha256": "0c4e5b29467dc3b3f75ad0938367c784057ddcbdc6a00bc4b46e102a6bf050f7",
+      "size_bytes": 2350312,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5003-enss",
+      "file_id": "4f48e421-e4e1-483a-b237-2bde093396f4",
+      "filename": "SJ5003ENSS.wav",
+      "rating_file_id": "SJ5003",
+      "sha256": "51fe4c27e7307bcad43d7202672bd2dac676074e3fb1c4a6b7dd193683190aa1",
+      "size_bytes": 2915860,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5004-enss",
+      "file_id": "016b5d3e-830d-4f48-b7fa-8dd40fbef617",
+      "filename": "SJ5004ENSS.wav",
+      "rating_file_id": "SJ5004",
+      "sha256": "6f80170e269f86ec6407b7654134fed8277bd347c38d2b88d394437b997ff084",
+      "size_bytes": 2632720,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5005-enss",
+      "file_id": "5b1cf574-bb87-453a-890c-a4213899e2c2",
+      "filename": "SJ5005ENSS.wav",
+      "rating_file_id": "SJ5005",
+      "sha256": "58ea8a188e197b66446b267beae99630f6f093dc809ba48c247a6343c5f58846",
+      "size_bytes": 2091922,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5006-enss",
+      "file_id": "2f09cc97-e51a-472e-a1e4-d9a54011c38b",
+      "filename": "SJ5006ENSS.wav",
+      "rating_file_id": "SJ5006",
+      "sha256": "2f8512d7d6b70d8a6fd084a7480e92b701737f1ffe0936a56ca4d13c911a40ac",
+      "size_bytes": 2001448,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5007-enss",
+      "file_id": "eff3d8ae-68b1-4f3c-ad1c-697d4dff8f07",
+      "filename": "Sj5007ENSS.wav",
+      "rating_file_id": "SJ5007",
+      "sha256": "9035498c10b79047ddf83836050b657173311c5ec7992192cac1dd9b3600d2a5",
+      "size_bytes": 2058424,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5008-enss",
+      "file_id": "9d9bb766-c563-4991-8b39-e876b8c92ccd",
+      "filename": "SJ5008ENSS.wav",
+      "rating_file_id": "SJ5008",
+      "sha256": "7e0cf3c95377fdb2f0e2885172357bb08aebfb7d4f077a48746918e676ae81c0",
+      "size_bytes": 2244002,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5009-enss",
+      "file_id": "2638404d-6a7b-4b11-bbc3-8edba51d1954",
+      "filename": "SJ5009ENSS.wav",
+      "rating_file_id": "SJ5009",
+      "sha256": "76b946ff37831d0a4eae9da69c24e56207d52a1c9578fda583457515dbb1af8e",
+      "size_bytes": 2645140,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5010-enss",
+      "file_id": "877c7122-e435-44b2-9381-2faf4ed7199d",
+      "filename": "SJ5010ENSS.wav",
+      "rating_file_id": "SJ5010",
+      "sha256": "0c9d099fcf69fbd89be237917f8bd3007c55fe046a3a34acbb816439e13cfad3",
+      "size_bytes": 1899198,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5011-enss",
+      "file_id": "0c15633c-6814-4cca-a1dc-357eb18830d0",
+      "filename": "SJ5011ENSS.wav",
+      "rating_file_id": "SJ5011",
+      "sha256": "d79535fce15c26dd45d4638e3cd405a2cef42757330fe45b075585ac0bde3729",
+      "size_bytes": 2247076,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5012-enss",
+      "file_id": "ef5b654c-f6f3-4adc-93bd-f94606c0eae3",
+      "filename": "SJ5012ENSS.wav",
+      "rating_file_id": "SJ5012",
+      "sha256": "9ba0e7a5853f17d0d2539aa0703ae41883eed33ddb7c86def216c8849c6ed3e4",
+      "size_bytes": 2751756,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5014-enss",
+      "file_id": "058b455d-284c-49f8-af20-46651293808a",
+      "filename": "SJ5014ENSS.wav",
+      "rating_file_id": "SJ5014",
+      "sha256": "eb11d0a680ba68af24e7ba1aa75e633a344bb0e967201d4e0d00aa851099b45a",
+      "size_bytes": 2696884,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5015-enss",
+      "file_id": "a6e5b2a4-4c28-4067-92ff-d92dddde02d6",
+      "filename": "SJ5015ENSS.wav",
+      "rating_file_id": "SJ5015",
+      "sha256": "2ad10ba38c5125946e70baf67bff5e44bc152d42f817006c59ef67ce772b8f82",
+      "size_bytes": 2929014,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5016-enss",
+      "file_id": "67f96de7-8f31-4267-8344-395d95ac1a91",
+      "filename": "SJ5016ENSS.wav",
+      "rating_file_id": "SJ5016",
+      "sha256": "6dc64e8fda849af8274f63dbeff5056f8d55046f962f6805be0fa95cec38a9e5",
+      "size_bytes": 2816374,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5017-enss",
+      "file_id": "82b78f9f-2ede-430d-b3ec-a88c0eaf555a",
+      "filename": "SJ5017ENSS.wav",
+      "rating_file_id": "SJ5017",
+      "sha256": "3ec76bd4279aecc9620e4f659e74d47e65f340d54afe31de0ed8cb08bf0f28fd",
+      "size_bytes": 2604908,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5018-enss",
+      "file_id": "edd6dbe6-6ddf-4610-80e2-0b3234d57767",
+      "filename": "SJ5018ENSS.wav",
+      "rating_file_id": "SJ5018",
+      "sha256": "0c27f6d607fbfc6570d467186cadbd4cb250d355690515cc0dfed4c87a383a08",
+      "size_bytes": 2834508,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5019-enss",
+      "file_id": "c8264df7-eb0b-454a-a833-f5e6c4d52bc9",
+      "filename": "SJ5019ENSS.wav",
+      "rating_file_id": "SJ5019",
+      "sha256": "b2e946070df40d0a2f18425bd021da110c2674aa9255312da96014e423fec2d6",
+      "size_bytes": 2859210,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5020-enss",
+      "file_id": "9a7253e7-ee94-418b-96cb-a833dd64c66e",
+      "filename": "SJ5020ENSS.wav",
+      "rating_file_id": "SJ5020",
+      "sha256": "fe224806a66b648dc942d0846ce04983a626197e6499fa86091c2e4342334963",
+      "size_bytes": 2646754,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj5021-enss",
+      "file_id": "ba20eccc-591a-4eb8-a465-a946ae84517c",
+      "filename": "SJ5021ENSS.wav",
+      "rating_file_id": "SJ5021",
+      "sha256": "dc0098524d72496508a250d2f246a7535230a5959a69e04c9b2ddfcd3bd250bc",
+      "size_bytes": 2717170,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6001-enss",
+      "file_id": "94ed5b36-84d8-4116-910f-8ce82dc9a8ed",
+      "filename": "Sj6001_ENSS.wav",
+      "rating_file_id": "SJ6001",
+      "sha256": "c499bd150d4af796538f1553dc73813e60812305d1c3d50d6274e27a4c8c974e",
+      "size_bytes": 2267734,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6002-enss",
+      "file_id": "59381fbb-31b1-47c3-be81-5aef62558ea6",
+      "filename": "Sj6002_ENSS.wav",
+      "rating_file_id": "SJ6002",
+      "sha256": "f399a89d6f635aa93e095cad742f345e391205997552541b32526ea0e20515c6",
+      "size_bytes": 2340914,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6003-enss",
+      "file_id": "204201c6-dc53-4b05-931b-d9c9a42d1832",
+      "filename": "Sj6003_ENSS.wav",
+      "rating_file_id": "SJ6003",
+      "sha256": "b1147303b3ac89fc49bc2199370200e179a26dc868d96fef24a329b91a6f190d",
+      "size_bytes": 2161680,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6004-enss",
+      "file_id": "91ec44ad-4e96-4697-95ea-175c4b827705",
+      "filename": "Sj6004_ENSS.wav",
+      "rating_file_id": "SJ6004",
+      "sha256": "3568d23881c47922390d2515ea8a04b97ddf0a90b0e8d6bb4b438b79d8f3516a",
+      "size_bytes": 2441590,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6005-enss",
+      "file_id": "e36e0422-a9be-422f-a718-3e735f1e5133",
+      "filename": "Sj6005_ENSS.wav",
+      "rating_file_id": "SJ6005",
+      "sha256": "e63630c23b6c7e5b78059e329465143ab6e38ff6bd3c60581c66f48524c42c2b",
+      "size_bytes": 2337054,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6006-enss",
+      "file_id": "2e17c3aa-8841-4ab5-9e28-abe1c0c81959",
+      "filename": "Sj6006_ENSS.wav",
+      "rating_file_id": "SJ6006",
+      "sha256": "b29dbe533f9051e36028345a640e6a06819dd47b4502c0fb40e515fd8d7e7f3f",
+      "size_bytes": 2489630,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6007-enss",
+      "file_id": "e6917aab-404b-422c-8414-fd3f7cac53c3",
+      "filename": "Sj6007_ENSS.wav",
+      "rating_file_id": "SJ6007",
+      "sha256": "59bba3a5cd8d67dbb41cf317e9e8b3a43435a462f044d590710abc0f7dd2c2c2",
+      "size_bytes": 2093998,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj6008-enss",
+      "file_id": "02bf9681-40cd-4790-ac61-353f2e5141b8",
+      "filename": "sj6008_ENSS.wav",
+      "rating_file_id": "SJ6008",
+      "sha256": "f7bc21062861aea527c1515593a09e7fe7f3b88c345f6d1960e3a7c024f5e718",
+      "size_bytes": 2024448,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-sj7001-enss",
+      "file_id": "b58a5b9f-4401-4060-a818-cd62326bfd8a",
+      "filename": "SJ7001_ENSS.wav",
+      "rating_file_id": "SJ7001",
+      "sha256": "f81b58f4556e9c7e2b719e6b8f646a80a7c212d8f142135cebf146d81d2d0603",
+      "size_bytes": 2870662,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-st1001-enss",
+      "file_id": "cc8a7c46-dd57-43db-8a55-29add0a281b3",
+      "filename": "SJ1001_ENSS.wav",
+      "rating_file_id": "ST1001",
+      "sha256": "8478218beebc3171f4dd8246b314034c92d68a80d9d88299fdff48b02a593c85",
+      "size_bytes": 2251818,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    },
+    {
+      "entry_id": "pvqd-st2004-enss",
+      "file_id": "6e03ed97-0abc-4d47-8309-35fbfd77b77d",
+      "filename": "SJ2004_ENSS.wav",
+      "rating_file_id": "ST2004",
+      "sha256": "6626c1ea43ceb59039117719932303506b49593d8c8953f8b71b205fed690bfe",
+      "size_bytes": 2626832,
+      "tags": [
+        "human_rated",
+        "connected_speech",
+        "cape_v_sentence_set"
+      ]
+    }
+  ]
+}

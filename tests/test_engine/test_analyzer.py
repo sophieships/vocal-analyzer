@@ -26,6 +26,7 @@ from vocal_analyzer.models.results import (
     IntensityResult,
     PitchResult,
     SibilantResult,
+    VoiceQualityPerceptionResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -69,6 +70,74 @@ def test_prepared_workspace_matches_public_analyze_sound_output(
     assert workspace.pitch_frame_track.frequencies_hz.size == workspace.voiced_info.total_frames
     assert workspace.formant_analysis is not None
     json.dumps(prepared_payload)
+
+
+def test_analyze_workspace_attaches_voice_quality_perception_when_enabled(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    expected = VoiceQualityPerceptionResult(
+        severity=12.0,
+        roughness=13.0,
+        breathiness=14.0,
+        strain=15.0,
+        uncertainty_mae=6.0,
+        model_name="pvqd-voice-quality",
+        model_version="pvqd-perception-v1",
+    )
+
+    def fake_predict(result):
+        assert result.voice_quality_perception is None
+        return expected
+
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fake_predict)
+
+    result = analyze_workspace(workspace, config=config)
+
+    assert result.voice_quality_perception is expected
+
+
+def test_analyze_workspace_skips_voice_quality_perception_when_disabled(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config = AnalysisConfig(
+        adaptive_pitch=False,
+        optimize_formant_ceiling=False,
+        enable_voice_quality_perception=False,
+    )
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+
+    def fail_predict(_result):
+        raise AssertionError("voice-quality perception should be gated off")
+
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fail_predict)
+
+    result = analyze_workspace(workspace, config=config)
+
+    assert result.voice_quality_perception is None
+
+
+def test_analyze_workspace_isolates_voice_quality_perception_failure(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+
+    def fail_predict(_result):
+        raise ValueError("schema mismatch")
+
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fail_predict)
+
+    with caplog.at_level("ERROR"):
+        result = analyze_workspace(workspace, config=config)
+
+    assert result.voice_quality_perception is None
+    assert "PVQD voice-quality perception failed" in caplog.text
 
 
 @pytest.mark.parametrize("method", ["energy", "off", "word_gated"])

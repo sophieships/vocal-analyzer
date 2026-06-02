@@ -81,8 +81,9 @@ class MetricDisplay:
 
 EVIDENCE_STATUS_SCHEMA_VERSION: Final = "metric-evidence-status-v1"
 EVIDENCE_VALIDATION_BOUNDARY: Final = (
-    "Acoustic evidence status only. These tiers do not claim perceptual, "
-    "listener, gender-classification, or clinical validation."
+    "Evidence status for acoustic metrics and explicitly labeled PVQD "
+    "voice-quality perception metrics only. These tiers do not claim perceived "
+    "gender, listener-gender classification, clinical, or outcome validation."
 )
 EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
     "externally anchored": {
@@ -113,6 +114,13 @@ EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
             "evidence than the acoustic baseline metrics."
         ),
     },
+    "externally validated perception": {
+        "label": "Externally validated perception",
+        "description": (
+            "Predicted human voice-quality ratings validated against PVQD "
+            "CAPE-V listener/SLP ratings with held-out uncertainty."
+        ),
+    },
 }
 
 _DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
@@ -127,6 +135,7 @@ _DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
     "vtl_cm": "continuity-tested",
     "hnr_db": "continuity-tested",
     "voice_quality": "continuity-tested",
+    "voice_quality_perception": "externally validated perception",
     "cpps_db": "continuity-tested",
     "sibilant_cog": "continuity-tested",
     "sibilant_spread": "continuity-tested",
@@ -314,6 +323,11 @@ _TOOLTIPS: dict[str, str] = {
     "voice_quality_high_f0": (
         "Voice quality shown as a descriptive cue. At higher F0, this "
         "measure loses some gender-discrimination power."
+    ),
+    "voice_quality_perception": (
+        "PVQD-validated model prediction of CAPE-V voice-quality ratings. "
+        "This is a voice-quality perception estimate with held-out uncertainty, "
+        "not a perceived-gender score."
     ),
     "f1_median": "Median first-formant frequency across voiced frames.",
     "f2_median": "Median second-formant frequency across voiced frames.",
@@ -622,6 +636,37 @@ def build_metric_displays(
                 formatted_value=f"{voice_quality_value:.1f} dB",
                 tooltip=tooltip,
                 extras=vq_extras,
+            )
+        )
+
+    if result.voice_quality_perception is not None:
+        perception = result.voice_quality_perception
+        displays.append(
+            MetricDisplay(
+                key="voice_quality_perception",
+                label="PVQD Voice-Quality Perception",
+                category=MetricCategory.SECONDARY,
+                value=perception.severity,
+                unit="CAPE-V VAS",
+                formatted_value=(
+                    f"Severity {perception.severity:.1f} "
+                    f"(MAE ±{perception.uncertainty_mae:.1f})"
+                ),
+                tooltip=_TOOLTIPS["voice_quality_perception"],
+                extras={
+                    "model_name": perception.model_name,
+                    "model_version": perception.model_version,
+                    "model_evidence_status": perception.evidence_status,
+                    "severity": perception.severity,
+                    "roughness": perception.roughness,
+                    "breathiness": perception.breathiness,
+                    "strain": perception.strain,
+                    "uncertainty_mae": perception.uncertainty_mae,
+                    "validation_boundary": (
+                        "PVQD CAPE-V voice-quality ratings only; not perceived "
+                        "gender, clinical diagnosis, or treatment outcome validation."
+                    ),
+                },
             )
         )
 

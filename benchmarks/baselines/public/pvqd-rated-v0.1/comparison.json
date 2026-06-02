@@ -1,0 +1,12 @@
+{
+  "baseline_name": "pvqd-rated-v0.1",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20260602T085008Z-283c04f",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 296,
+  "warnings": []
+}

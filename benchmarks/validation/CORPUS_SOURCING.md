@@ -16,7 +16,7 @@ of those default lanes until the terms are captured here.
 | Thorsten-Voice 44 kHz | https://datacollective.mozillafoundation.org/datasets/cmm4de9w500ntmh073nx14k7p | `CC0-1.0` | Yes | Yes | `public-open` eligible |
 | SpAA-LAB Vowels | https://zenodo.org/records/17611711 | `CC-BY-4.0` | Yes | Yes | `public-open` eligible |
 | PTDB-TUG | https://www.spsc.tugraz.at/databases-and-tools/ptdb-tug-pitch-tracking-database-from-graz-university-of-technology.html — ODbL-1.0 (database) plus DbCL-1.0 (contents) per the project page | `ODbL-1.0` | Yes (ODbL §3.1: "These rights explicitly include commercial use, and do not exclude any field of endeavour.") | Attribution + share-alike on publicly redistributed derivative databases (ODbL §4.4) | **Eligible under our reading** that per-entry `expected_values` tables shipped next to code are "Produced Works" (§4.5), not a "Derivative Database" (§4.4(b)). Manifest-side mapping: `license_spdx="ODbL-1.0"`, `commercial_use=True`, `redistribution="attribution"` — the `suite_lane()` classifier has no ODbL-specific branch, so share-alike is enforced by our usage pattern (download-on-demand), not by the classifier. Any future PR that ships a bulk derivative database must release it under ODbL or a compatible license. |
-| PVQD | https://data.mendeley.com/datasets/9dz247gnyb/4 (Walden, Monmouth University, Voice Foundation) | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible.** A `pvqd-pilot` suite now downloads three v4 connected-speech WAV files through the Mendeley public API and verifies file-level SHA256/size metadata. |
+| PVQD | https://data.mendeley.com/datasets/9dz247gnyb/4 (Walden, Monmouth University, Voice Foundation) | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible.** The `pvqd-pilot` suite now downloads the full 296-file human-rated connected-speech cohort through the Mendeley public API and verifies file-level SHA256/size metadata. |
 | Saarbrücken Voice Database (SVD) | Zenodo mirror https://zenodo.org/records/16874898 — original creators Manfred Pützer (project leader) and William J. Barry at the Institute of Phonetics, Saarland University (the institute itself has since been dissolved); Zenodo record contributed by René Hosch, Essen University Hospital; browse UI at https://stimmdb.coli.uni-saarland.de | `CC-BY-4.0` | Yes | Yes (attribution required) | **Gold-standard lane eligible** via the Zenodo archive. Prefer the Zenodo record for reproducible download; the stimmdb.coli.uni-saarland.de site is a browse interface. |
 | Stable Vowel Corpus | https://zenodo.org/records/10228174 | `CC-BY-NC-ND-4.0` | No | Non-commercial, no derivatives | **Blocked from the default gold-standard lane.** Private-local review only unless a separate license permits commercial redistribution and derivative fixture use. |
 | Hillenbrand 1995 vowels | http://homepages.wmich.edu/~hillenbr/voweldata.html (TLS certificate currently broken; data also hosted with-permission at https://github.com/santiagobarreda/hillenbrand_et_al_1995) | **unresolved — no formal license on the primary site; third-party R packages (phonTools, soundgen) redistribute the data under their own GPL terms but that license belongs to the package, not the underlying data** | Unknown | Unknown | **Blocked from the default gold-standard lane.** Two unblock paths: (a) obtain explicit written permission from James Hillenbrand covering redistribution of the audio and table data, or (b) swap in **SpAA-LAB Vowels** or another CC-BY-licensed vowel corpus as the formant anchor after evaluating vowel coverage. |
@@ -34,15 +34,17 @@ of those default lanes until the terms are captured here.
   files stay in local cache. The REF checks are acoustic F0 extraction checks,
   not perceptual, listener, gender-classification, clinical, speaker-identity,
   or outcome validation.
-- Voice-quality cross-check: **PVQD** (CC-BY-4.0), with **SVD** (CC-BY-4.0) as an extended-severity companion.
-- Natural-speech voice-quality/timbre pilot: **PVQD v4** (CC-BY-4.0), via
-  Mendeley Data public API metadata. The `pvqd-pilot` suite starts with three
-  connected-speech rows (`BL01 ENSS.wav`, `BL02 ENSS.wav`, `BL03 ENSS.wav`).
-  It commits only manifest metadata, file IDs, SHA256 hashes, sizes, source
-  DOI/version, and provenance-writing code; raw audio remains in the local
-  benchmark cache. These rows are descriptive acoustic coverage only, not
-  perceptual, listener, diagnostic, pathology, clinical, or outcome
-  validation.
+- Voice-quality cross-check and perception model: **PVQD** (CC-BY-4.0), with
+  **SVD** (CC-BY-4.0) as an extended-severity companion candidate.
+- Natural-speech voice-quality/timbre cohort: **PVQD v4** (CC-BY-4.0), via
+  Mendeley Data public API metadata. The `pvqd-pilot` suite now carries all
+  296 files with published human CAPE-V/GRBAS ratings. It commits only
+  manifest metadata, file IDs, SHA256 hashes, sizes, source DOI/version,
+  rating-file aliases, and provenance-writing code; raw audio remains in the
+  local benchmark cache. The acoustic benchmark rows are continuity coverage;
+  the perceptual claim is limited to the separately blessed PVQD CAPE-V
+  voice-quality model artifact and is not perceived-gender, diagnostic,
+  pathology, clinical, or outcome validation.
 - Formant anchor for gold-standard lanes: **SpAA-LAB Vowels** (CC-BY-4.0),
   via the Zenodo archive already used by the sustained-vowel continuity lane.
   The v0.3 gold-standard rows compare review-pinned whole-recording acoustic
@@ -58,9 +60,10 @@ of those default lanes until the terms are captured here.
   perceptual, listener, gender-classification, diagnostic, pathology, or
   clinical validation.
 - External voice-quality corpora: **PVQD** and the **SVD Zenodo mirror** are
-  license-clean candidates for later default or extended voice-quality lanes.
-  PVQD has an initial opt-in pilot lane; it is not yet registry-pinned as a
-  baseline and does not add external expected values.
+  license-clean candidates for default or extended voice-quality lanes. PVQD
+  now supplies the first external human-rating target set for a voice-quality
+  perception model; SVD remains a future companion for broader severity
+  coverage.
   **Stable Vowel Corpus** remains blocked from public/gold defaults because
   CC-BY-NC-ND forbids commercial and derivative use. **VoiceSauce** remains a
   methodology/cross-tool reference with no MATLAB dependency in the benchmark

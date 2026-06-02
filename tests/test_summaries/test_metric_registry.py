@@ -16,6 +16,7 @@ from vocal_analyzer.models.results import (
     PitchResult,
     SibilantResult,
     SpeakerSimilarityResult,
+    VoiceQualityPerceptionResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
@@ -50,6 +51,7 @@ def _make_result(
     duration_seconds: float = 5.0,
     metric_evidence: dict[str, MetricEvidence] | None = None,
     sibilants: SibilantResult | None = None,
+    voice_quality_perception: VoiceQualityPerceptionResult | None = None,
     speaker_similarity: SpeakerSimilarityResult | None = None,
 ) -> AnalysisResult:
     # Note: WholeRecordingFormantAnalysis enforces that formant_dispersion_hz
@@ -110,6 +112,7 @@ def _make_result(
         harmonicity=HarmonicityResult(mean_hnr_db=hnr_db),
         voice_quality=voice_quality,
         sibilants=sibilants,
+        voice_quality_perception=voice_quality_perception,
         speaker_similarity=speaker_similarity,
         measurement_warnings=measurement_warnings or [],
         metric_evidence=metric_evidence or {},
@@ -236,15 +239,19 @@ def test_evidence_status_catalog_exposes_tiers_and_boundary():
     catalog = build_evidence_status_catalog()
 
     assert catalog["schema_version"] == "metric-evidence-status-v1"
-    assert "not claim perceptual" in catalog["validation_boundary"]
+    assert "do not claim perceived gender" in catalog["validation_boundary"]
     assert set(catalog["tiers"]) == {
         "externally anchored",
+        "externally validated perception",
         "continuity-tested",
         "descriptive only",
         "experimental",
     }
     by_key = {row["key"]: row for row in catalog["metrics"]}
     assert by_key["f0"]["tier"] == "externally anchored"
+    assert by_key["voice_quality_perception"]["tier"] == (
+        "externally validated perception"
+    )
     assert by_key["speaker_similarity"]["tier"] == "experimental"
 
 
@@ -255,7 +262,7 @@ def test_build_evidence_status_summarizes_current_result_metrics():
     status = build_evidence_status(displays)
 
     assert status["schema_version"] == "metric-evidence-status-v1"
-    assert "not claim perceptual" in status["validation_boundary"]
+    assert "do not claim perceived gender" in status["validation_boundary"]
     assert status["counts"]["externally anchored"] >= 4
     assert status["counts"]["continuity-tested"] >= 1
     keys = {row["key"] for row in status["metrics"]}
@@ -351,6 +358,35 @@ def test_secondary_metrics_include_voice_quality_when_present():
     assert vq_metric.value == pytest.approx(32.4)
     assert "H1*-A3*" in vq_metric.label
     assert vq_metric.formatted_value == "32.4 dB"
+
+
+def test_voice_quality_perception_display_is_externally_validated_when_present():
+    result = _make_result(
+        voice_quality_perception=VoiceQualityPerceptionResult(
+            severity=14.5,
+            roughness=9.5,
+            breathiness=4.5,
+            strain=4.5,
+            uncertainty_mae=6.2,
+            model_name="pvqd-voice-quality",
+            model_version="v1",
+        )
+    )
+
+    display = next(
+        metric
+        for metric in build_metric_displays(result)
+        if metric.key == "voice_quality_perception"
+    )
+    payload = metric_display_to_dict(display)
+
+    assert display.formatted_value == "Severity 14.5 (MAE ±6.2)"
+    assert "not a perceived-gender score" in display.tooltip
+    assert payload["extras"]["model_evidence_status"] == "externally_validated"
+    assert payload["extras"]["evidence_status"]["tier"] == (
+        "externally validated perception"
+    )
+    assert "not perceived gender" in payload["extras"]["validation_boundary"]
 
 
 def test_voice_quality_tooltip_changes_at_high_f0():

@@ -81,7 +81,8 @@ responses are added to the route annotations.
 Completed analysis payloads include an `evidence_status` object alongside the
 `metrics` array. Each metric dictionary also carries
 `extras.evidence_status` when the metric maps to a documented evidence tier.
-The tiers are acoustic evidence labels only: `externally anchored`,
+The tiers are acoustic evidence labels plus one explicit PVQD voice-quality
+perception tier: `externally anchored`, `externally validated perception`,
 `continuity-tested`, `descriptive only`, and `experimental`.
 For v0.1, `externally anchored` is intentionally narrow: selected acoustic
 pitch checks against PTDB-TUG REF F0 tracks, selected formant reproducibility
@@ -89,9 +90,9 @@ checks on licensed SpAA-LAB sustained vowels, and project-generated synthetic
 acoustic formant checks. Project-generated seeded-noise voice-quality rows are
 continuity-tested acoustic smoke checks, not external anchors; their optional
 offline comparator CSV is a parser/mapping fixture until a real external-tool
-export is added, not a runtime VoiceSauce/openSMILE dependency. It is not a
-perceptual, listener,
-gender-classification, clinical, speaker-identity, or outcome-validation claim.
+export is added, not a runtime VoiceSauce/openSMILE dependency. The PVQD tier is
+limited to CAPE-V voice-quality ratings; it is not a perceived-gender,
+clinical, speaker-identity, or outcome-validation claim.
 
 Benchmark validation reports may include synthetic recording-stressor
 aggregates for warning behavior, missing rates, confidence downgrades, and

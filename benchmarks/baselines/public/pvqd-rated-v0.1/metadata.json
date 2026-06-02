@@ -1,0 +1,31 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "pvqd-rated-v0.1",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "feat/pvqd-perception-validation",
+    "dirty": false,
+    "sha": "283c04f4f938b52e6d0247f8f0c325825191918a",
+    "short_sha": "283c04f"
+  },
+  "pvqd_perception_artifacts": {
+    "rated_manifest": {
+      "file_count": 296,
+      "path": "benchmarks/validation/pvqd_rated_manifest_v1.json",
+      "sha256": "bf94183f4524bacae3ae9295a0c29e3aa3c4e4f53fdac8b7d5d789a583da0c9b"
+    },
+    "runtime_artifact": {
+      "model_version": "pvqd-perception-v1",
+      "path": "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json",
+      "sha256": "3abc9ed1480c1287ef1a3b05e7ca6de98aa93b86567589694c43e09b3eeed689"
+    }
+  },
+  "subset": "all",
+  "suite": "pvqd-pilot",
+  "timestamp": "2026-06-02T08:50:08.717116+00:00"
+}

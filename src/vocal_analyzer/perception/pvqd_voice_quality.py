@@ -1,0 +1,182 @@
+"""Runtime PVQD CAPE-V voice-quality perception predictions."""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from functools import lru_cache
+from importlib.resources import files
+from pathlib import Path
+from typing import cast
+
+import numpy as np
+
+from vocal_analyzer.models.results import AnalysisResult, VoiceQualityPerceptionResult
+from vocal_analyzer.perception.features import (
+    FEATURE_SCHEMA_VERSION,
+    export_feature_vector,
+)
+from vocal_analyzer.perception.models import RidgeModel
+
+logger = logging.getLogger(__name__)
+
+PVQD_VOICE_QUALITY_MODEL_NAME = "pvqd-voice-quality"
+PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v1"
+PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION = "pvqd-voice-quality-artifact-v1"
+PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v1.json"
+PVQD_VOICE_QUALITY_TARGET_NAMES = (
+    "cape_v_severity",
+    "cape_v_roughness",
+    "cape_v_breathiness",
+    "cape_v_strain",
+)
+PVQD_VALIDATION_BOUNDARY = (
+    "PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical "
+    "diagnosis, or treatment outcome validation."
+)
+
+
+@dataclass(frozen=True)
+class PVQDVoiceQualityArtifact:
+    """Blessed runtime model artifact with validation uncertainty metadata."""
+
+    model_name: str
+    model_version: str
+    model: RidgeModel
+    uncertainty_mae: float
+    target_mae: dict[str, float]
+    file_count: int
+    schema_version: str = PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION
+    feature_schema_version: str = FEATURE_SCHEMA_VERSION
+    evidence_status: str = "externally_validated"
+    validation_boundary: str = PVQD_VALIDATION_BOUNDARY
+
+    def __post_init__(self) -> None:
+        if self.schema_version != PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION:
+            raise ValueError(f"Unsupported PVQD artifact schema {self.schema_version!r}")
+        if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
+            raise ValueError(
+                f"Unsupported feature schema {self.feature_schema_version!r}"
+            )
+        if self.model_name != PVQD_VOICE_QUALITY_MODEL_NAME:
+            raise ValueError("PVQD voice-quality artifact has unexpected model_name")
+        if self.model_version != PVQD_VOICE_QUALITY_MODEL_VERSION:
+            raise ValueError("PVQD voice-quality artifact has unexpected model_version")
+        if self.evidence_status != "externally_validated":
+            raise ValueError("PVQD voice-quality artifact must be externally validated")
+        if self.validation_boundary != PVQD_VALIDATION_BOUNDARY:
+            raise ValueError("PVQD voice-quality artifact boundary text drifted")
+        if self.file_count <= 0:
+            raise ValueError("file_count must be positive")
+        if not np.isfinite(self.uncertainty_mae) or self.uncertainty_mae < 0.0:
+            raise ValueError("uncertainty_mae must be finite and non-negative")
+        if self.model.target_names != PVQD_VOICE_QUALITY_TARGET_NAMES:
+            raise ValueError("PVQD model target_names do not match CAPE-V targets")
+        if set(self.target_mae) != set(PVQD_VOICE_QUALITY_TARGET_NAMES):
+            raise ValueError("target_mae must contain every PVQD CAPE-V target")
+        for target_name, mae in self.target_mae.items():
+            if not np.isfinite(mae) or mae < 0.0:
+                raise ValueError(f"target_mae[{target_name!r}] must be non-negative")
+
+    @classmethod
+    def from_dict(cls, data: dict[str, object]) -> PVQDVoiceQualityArtifact:
+        """Deserialize a committed PVQD voice-quality model artifact."""
+        raw_model = data.get("model")
+        if not isinstance(raw_model, dict):
+            raise ValueError("PVQD voice-quality artifact requires a model mapping")
+        raw_target_mae = data.get("target_mae")
+        if not isinstance(raw_target_mae, dict):
+            raise ValueError("PVQD voice-quality artifact requires target_mae")
+        return cls(
+            model_name=str(data.get("model_name", "")),
+            model_version=str(data.get("model_version", "")),
+            model=RidgeModel.from_dict(cast(dict[str, object], raw_model)),
+            uncertainty_mae=_required_float(data, "uncertainty_mae"),
+            target_mae={
+                str(target_name): _coerce_float_value(mae, f"target_mae[{target_name!r}]")
+                for target_name, mae in raw_target_mae.items()
+            },
+            file_count=_required_int(data, "file_count"),
+            schema_version=str(
+                data.get(
+                    "schema_version",
+                    PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION,
+                )
+            ),
+            feature_schema_version=str(
+                data.get("feature_schema_version", FEATURE_SCHEMA_VERSION)
+            ),
+            evidence_status=str(data.get("evidence_status", "externally_validated")),
+            validation_boundary=str(
+                data.get("validation_boundary", PVQD_VALIDATION_BOUNDARY)
+            ),
+        )
+
+
+def load_pvqd_voice_quality_artifact(
+    artifact_path: Path | None = None,
+) -> PVQDVoiceQualityArtifact | None:
+    """Load the blessed PVQD voice-quality artifact, if one is available."""
+    if artifact_path is not None:
+        return PVQDVoiceQualityArtifact.from_dict(
+            cast(dict[str, object], json.loads(artifact_path.read_text()))
+        )
+    return _load_default_pvqd_voice_quality_artifact()
+
+
+@lru_cache(maxsize=1)
+def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | None:
+    try:
+        artifact = files("vocal_analyzer.perception").joinpath(
+            PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
+        )
+        payload = cast(dict[str, object], json.loads(artifact.read_text()))
+        return PVQDVoiceQualityArtifact.from_dict(payload)
+    except FileNotFoundError:
+        logger.info("No blessed PVQD voice-quality perception artifact is installed.")
+        return None
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+        logger.exception("Failed to load blessed PVQD voice-quality perception artifact.")
+        return None
+
+
+def predict_pvqd_voice_quality(
+    result: AnalysisResult,
+    artifact: PVQDVoiceQualityArtifact | None = None,
+) -> VoiceQualityPerceptionResult | None:
+    """Predict PVQD-validated CAPE-V voice-quality ratings for one result."""
+    resolved_artifact = artifact if artifact is not None else load_pvqd_voice_quality_artifact()
+    if resolved_artifact is None:
+        return None
+    vector = export_feature_vector(result)
+    if vector.names != resolved_artifact.model.feature_names:
+        raise ValueError("PVQD voice-quality feature schema does not match artifact")
+    prediction = resolved_artifact.model.predict(vector.as_array())[0]
+    severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
+    return VoiceQualityPerceptionResult(
+        severity=float(severity),
+        roughness=float(roughness),
+        breathiness=float(breathiness),
+        strain=float(strain),
+        uncertainty_mae=resolved_artifact.uncertainty_mae,
+        model_name=resolved_artifact.model_name,
+        model_version=resolved_artifact.model_version,
+    )
+
+
+def _required_float(data: dict[str, object], field_name: str) -> float:
+    return _coerce_float_value(data[field_name], field_name)
+
+
+def _required_int(data: dict[str, object], field_name: str) -> int:
+    value = data[field_name]
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{field_name} must be an integer")
+    return value
+
+
+def _coerce_float_value(value: object, field_name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field_name} must be numeric")
+    return float(value)

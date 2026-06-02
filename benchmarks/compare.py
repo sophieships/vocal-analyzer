@@ -104,6 +104,11 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # have different (or no) enrollments, so keeping it in the exact-row
     # payload would turn benchmarks into an enrollment-presence test.
     result.pop("speaker_similarity", None)
+    # PVQD voice-quality perception is a derived model prediction. The model
+    # artifact is gated by its own held-out validation report; exact acoustic
+    # row stability should not fail just because a legacy baseline predates
+    # the perception field or because a model artifact is installed locally.
+    result.pop("voice_quality_perception", None)
     formants = result.get("formants")
     if isinstance(formants, dict):
         formants.pop("vowel_segments", None)

@@ -1,8 +1,9 @@
 """PVQD connected-speech pilot suite.
 
 The pilot suite adds a tiny, license-clean natural-speech lane for checking
-voice-quality/timbre extraction on real CAPE-V sentence recordings. It ships
-only manifest metadata and downloads selected Mendeley files on demand.
+voice-quality/timbre extraction on real CAPE-V sentence recordings. The suite
+now uses the full PVQD human-rated natural-speech cohort; it ships only pinned
+manifest metadata and downloads selected Mendeley files on demand.
 """
 
 from __future__ import annotations
@@ -19,14 +20,22 @@ ARCHIVES: dict[str, ArchiveSpec] = {
         commercial_use=True,
         redistribution="attribution",
         note=(
-            "PVQD Mendeley Data v4 public API; selected WAV files are downloaded "
-            "on demand and verified against file-level SHA256/size metadata."
+            "PVQD Mendeley Data v4 public API; rated natural-speech WAV files "
+            "are downloaded on demand and verified against file-level SHA256/size "
+            "metadata."
         ),
     )
 }
 
 
 def _natural_speech_entry(anchor: pvqd.PVQDNaturalSpeechAnchor) -> CorpusEntry:
+    human_rated = "human_rated" in anchor.tags
+    bucket = "pvqd_rated_natural_speech" if human_rated else "pvqd_natural_speech_pilot"
+    expected_stressor = (
+        "human-rated PVQD connected-speech CAPE-V voice-quality validation"
+        if human_rated
+        else "natural connected-speech voice-quality/timbre coverage"
+    )
     return CorpusEntry(
         entry_id=anchor.entry_id,
         dataset="pvqd",
@@ -34,17 +43,36 @@ def _natural_speech_entry(anchor: pvqd.PVQDNaturalSpeechAnchor) -> CorpusEntry:
         source_name=anchor.filename,
         speaker_id=anchor.entry_id.removeprefix("pvqd-"),
         language="en",
-        bucket="pvqd_natural_speech_pilot",
-        expected_stressor="natural connected-speech voice-quality/timbre coverage",
-        tags=("pvqd", "natural_speech_pilot", *anchor.tags),
+        bucket=bucket,
+        expected_stressor=expected_stressor,
+        tags=_dedupe_tags(("pvqd", "natural_speech", *anchor.tags)),
         license_note=f"PVQD {pvqd.PVQD_LICENSE}; attribution required",
         reference_source=pvqd.reference_source(anchor),
     )
 
 
+def rated_cohort_manifest(
+    anchors: tuple[pvqd.PVQDNaturalSpeechAnchor, ...],
+) -> SuiteManifest:
+    """Return a PVQD manifest for the full human-rated cohort."""
+    return SuiteManifest(
+        name="pvqd-pilot",
+        version="pvqd-rated-v0.1",
+        archives=ARCHIVES,
+        entries=tuple(_natural_speech_entry(anchor) for anchor in anchors),
+    )
+
+
+def _dedupe_tags(tags: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(tags))
+
+
 PVQD_PILOT_MANIFEST = SuiteManifest(
     name="pvqd-pilot",
-    version="pvqd-pilot-v0.1",
+    version="pvqd-rated-v0.1",
     archives=ARCHIVES,
-    entries=tuple(_natural_speech_entry(anchor) for anchor in pvqd.NATURAL_SPEECH_ANCHORS),
+    entries=tuple(
+        _natural_speech_entry(anchor)
+        for anchor in pvqd.load_rated_natural_speech_anchors()
+    ),
 )
