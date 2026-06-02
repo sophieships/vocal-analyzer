@@ -151,6 +151,21 @@ include `queue_backpressure`.
 The `job_id` belongs to the same durable job model returned by
 `POST /api/v1/jobs`.
 
+A `stopped` frame is also emitted automatically when an active session hits a
+cap with analyzable audio (see [Session Limits](#session-limits)). In that case
+it carries a `reason`:
+
+```json
+{
+  "type": "stopped",
+  "job_id": "abc123ef",
+  "reason": "duration_cap"
+}
+```
+
+`reason` is `duration_cap` (absolute or stream-duration cap) or `idle_timeout`
+(client stopped sending audio). An explicit `stop` has no `reason` field.
+
 ### `discarded`
 
 ```json
@@ -175,15 +190,35 @@ field. Current realtime-specific codes are:
 
 - `realtime_protocol_error`: missing `start`, invalid JSON control message, or
   unsupported control message type.
-- `realtime_audio_invalid`: malformed PCM, non-finite samples, duration limit,
-  empty recording, or too-short recording.
+- `realtime_audio_invalid`: malformed PCM, non-finite samples, empty recording,
+  or too-short recording on an explicit `stop`. (Reaching a cap with too-short
+  audio is reported as `realtime_timeout` instead — see [Session Limits](#session-limits).)
 - `realtime_session_limit`: the conservative active-session limit is already in
   use.
-- `realtime_timeout`: the client exceeded the idle or absolute realtime session
-  timeout.
+- `realtime_timeout`: the idle or absolute session cap was reached before there
+  was enough audio to analyze, so the partial recording was discarded. When a
+  cap is reached with analyzable audio the session is finalized instead and a
+  `stopped` frame (with a `reason`) is sent — see [Session Limits](#session-limits).
 - `audio_save_failed`: final WAV or durable job creation failed.
 - `validation_failed`: the `start` config or final analysis settings are
   invalid.
+
+## Session Limits
+
+A realtime session is bounded so a forgotten or stalled tab cannot hold a slot
+indefinitely:
+
+- **Idle cap** (`idle_timeout`): the client stopped sending audio for longer
+  than the idle window.
+- **Absolute cap** (`duration_cap`): the session reached the maximum wall-clock
+  duration, or the streamed audio reached the maximum recording length.
+
+When a cap is reached the server finalizes the audio already captured exactly
+like an explicit `stop` — it writes the WAV, submits the normal analysis job,
+and sends a `stopped` frame carrying the matching `reason` — so the user still
+gets a final report for what they recorded. If the captured audio is too short
+to analyze, the recording is discarded and a `realtime_timeout` error is sent
+instead.
 
 ## Final-Only Work
 

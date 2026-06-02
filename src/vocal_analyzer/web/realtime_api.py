@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ from vocal_analyzer.web.realtime_sessions import (
     RealtimeSessionClosedError,
     RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
+    decode_pcm_frame,
 )
 
 realtime_router = APIRouter()
@@ -63,7 +65,16 @@ class _RealtimeConnection:
 
 
 class _RealtimeReceiveTimeoutError(RuntimeError):
-    """Raised when a realtime WebSocket receive deadline expires."""
+    """Raised when a realtime WebSocket receive deadline expires.
+
+    ``kind`` is ``"duration"`` for the absolute session/wall cap and ``"idle"``
+    when the client simply stopped sending audio; callers use it to label the
+    finalized session.
+    """
+
+    def __init__(self, message: str, *, kind: str) -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class _RealtimeSenderClosedError(RuntimeError):
@@ -87,6 +98,24 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     wall_deadline_s=wall_deadline_s,
                 )
             except _RealtimeReceiveTimeoutError as exc:
+                if connection is not None:
+                    # An active session that hits the idle or absolute cap still
+                    # finalizes the audio it already captured instead of dropping
+                    # it; whichever cap fires, the recording is kept only when it
+                    # is long enough to analyze (otherwise discarded as a timeout).
+                    reason = (
+                        "duration_cap" if exc.kind == "duration" else "idle_timeout"
+                    )
+                    await _finalize_and_send_stop(
+                        websocket,
+                        connection,
+                        sender_task,
+                        sender_stop,
+                        on_too_short="discard",
+                        timeout_message=str(exc),
+                        stopped_fields={"reason": reason},
+                    )
+                    return
                 await _send_control_error_and_close(
                     websocket,
                     sender_task=sender_task,
@@ -133,11 +162,29 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     return
                 try:
                     frame = message.get("bytes") or b""
-                    await asyncio.to_thread(connection.recorder.append_float32_pcm, frame)
-                    connection.session.enqueue_pcm(frame)
+                    interleaved, mono = decode_pcm_frame(
+                        frame,
+                        channel_count=connection.session.config.channel_count,
+                    )
+                    await asyncio.to_thread(
+                        connection.recorder.append_samples, interleaved
+                    )
+                    connection.session.enqueue_samples(mono)
+                except RealtimeSessionDurationExceededError as exc:
+                    # Cap reached mid-stream: finalize what we captured rather
+                    # than discarding the user's recording.
+                    await _finalize_and_send_stop(
+                        websocket,
+                        connection,
+                        sender_task,
+                        sender_stop,
+                        on_too_short="discard",
+                        timeout_message=str(exc),
+                        stopped_fields={"reason": "duration_cap"},
+                    )
+                    return
                 except (
                     RealtimeSessionClosedError,
-                    RealtimeSessionDurationExceededError,
                     UnusableAudioError,
                     ValueError,
                 ) as exc:
@@ -153,10 +200,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
         return
     finally:
         sender_stop.set()
-        if connection is not None:
-            await _discard_connection(connection)
-        if sender_task is not None:
-            await _finish_sender_task(sender_task, cancel=True)
+        await _drain_disconnect_cleanup(connection, sender_task)
 
 
 async def _handle_text_message(
@@ -276,56 +320,13 @@ async def _handle_text_message(
         await websocket.close(code=1000)
         return True, connection
 
-    sender_stop.set()
-    job_id = None
-    if connection is not None:
-        await asyncio.to_thread(connection.session.close, discard=False)
-    if sender_task is not None:
-        await _finish_sender_task(sender_task, timeout_s=2.0)
-    if connection is not None:
-        try:
-            job_id = await asyncio.to_thread(
-                _finalize_and_submit,
-                connection.recorder,
-                connection.settings,
-            )
-            connection.final_audio_submitted = True
-        except (AudioTooShortError, UnusableAudioError, ValueError) as exc:
-            await _send_control_error_and_close(
-                websocket,
-                sender_task=sender_task,
-                sender_stop=sender_stop,
-                code=CODE_REALTIME_AUDIO_INVALID,
-                message=str(exc),
-            )
-            return True, connection
-        except OSError as exc:
-            await _send_control_error_and_close(
-                websocket,
-                sender_task=sender_task,
-                sender_stop=sender_stop,
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to save realtime session audio.",
-                details={"error": str(exc)},
-                close_code=1011,
-            )
-            return True, connection
-        except Exception as exc:
-            await _send_control_error_and_close(
-                websocket,
-                sender_task=sender_task,
-                sender_stop=sender_stop,
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to create realtime analysis job.",
-                details={"error": str(exc)},
-                close_code=1011,
-            )
-            return True, connection
-    message: dict[str, Any] = {"type": "stopped"}
-    if job_id is not None:
-        message["job_id"] = job_id
-    await websocket.send_json(message)
-    await websocket.close(code=1000)
+    await _finalize_and_send_stop(
+        websocket,
+        connection,
+        sender_task,
+        sender_stop,
+        on_too_short="error",
+    )
     return True, connection
 
 
@@ -397,6 +398,95 @@ def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> s
     )
 
 
+async def _finalize_and_send_stop(
+    websocket: WebSocket,
+    connection: _RealtimeConnection | None,
+    sender_task: asyncio.Task[None] | None,
+    sender_stop: asyncio.Event,
+    *,
+    on_too_short: str = "error",
+    timeout_message: str | None = None,
+    stopped_fields: dict[str, Any] | None = None,
+) -> None:
+    """Drain queued work, finalize the WAV, submit the job, and send ``stopped``.
+
+    Shared by the explicit ``stop`` control and the idle/duration caps. The
+    sender is finished first, so error branches can send directly. ``on_too_short``
+    selects what happens when the recording is too short to analyze:
+
+    - ``"error"`` (explicit stop): surface ``realtime_audio_invalid`` for a
+      too-short, empty, or otherwise invalid recording.
+    - ``"discard"`` (caps): drop a too-short/empty recording — the caller's
+      ``finally`` discards the recorder — and report ``realtime_timeout`` with
+      ``timeout_message``, rather than a confusing "recording too short" on an
+      automatic cap. Other invalid-recording errors are still surfaced as
+      ``realtime_audio_invalid`` so they are not mislabeled as a timeout.
+
+    ``stopped_fields`` are merged into a successful ``stopped`` frame (e.g. the
+    cap ``reason``).
+    """
+    sender_stop.set()
+    if connection is not None:
+        await asyncio.to_thread(connection.session.close, discard=False)
+    if sender_task is not None:
+        await _finish_sender_task(sender_task, timeout_s=2.0)
+    if connection is None:
+        await websocket.send_json({"type": "stopped"})
+        await websocket.close(code=1000)
+        return
+    try:
+        job_id = await asyncio.to_thread(
+            _finalize_and_submit,
+            connection.recorder,
+            connection.settings,
+        )
+        connection.final_audio_submitted = True
+    except (AudioTooShortError, UnusableAudioError) as exc:
+        # Too short / empty to analyze. On a cap, drop it (the caller's finally
+        # discards the recorder) and report the timeout that triggered the cap;
+        # on an explicit stop, report it as an invalid recording.
+        if on_too_short == "discard":
+            code, error_message = CODE_REALTIME_TIMEOUT, timeout_message or str(exc)
+        else:
+            code, error_message = CODE_REALTIME_AUDIO_INVALID, str(exc)
+        await _send_error_and_close(websocket, code, error_message)
+        return
+    except ValueError as exc:
+        # An invalid recording that is not a too-short/empty cap — surface it as
+        # an invalid recording rather than mislabeling it as a timeout.
+        await _send_error_and_close(websocket, CODE_REALTIME_AUDIO_INVALID, str(exc))
+        return
+    except OSError as exc:
+        logger.exception("Failed to save realtime session audio.")
+        await _send_error_and_close(
+            websocket,
+            CODE_AUDIO_SAVE_FAILED,
+            "Failed to save realtime session audio.",
+            details={"error": str(exc)},
+            close_code=1011,
+        )
+        return
+    except Exception as exc:
+        logger.exception("Failed to create realtime analysis job.")
+        await _send_error_and_close(
+            websocket,
+            CODE_AUDIO_SAVE_FAILED,
+            "Failed to create realtime analysis job.",
+            details={"error": str(exc)},
+            close_code=1011,
+        )
+        return
+    if websocket.application_state != WebSocketState.CONNECTED:
+        # A sender-initiated close during the drain (e.g. a worker error closing
+        # the socket) may have already closed it; the job is submitted, so stop.
+        return
+    message: dict[str, Any] = {"type": "stopped", "job_id": job_id}
+    if stopped_fields:
+        message.update(stopped_fields)
+    await websocket.send_json(message)
+    await websocket.close(code=1000)
+
+
 async def _receive_realtime_message(
     websocket: WebSocket,
     *,
@@ -405,7 +495,9 @@ async def _receive_realtime_message(
 ) -> dict[str, Any]:
     remaining_wall_s = wall_deadline_s - time.monotonic()
     if remaining_wall_s <= 0:
-        raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.")
+        raise _RealtimeReceiveTimeoutError(
+            "Realtime session duration exceeded.", kind="duration"
+        )
     timeout_s = min(REALTIME_IDLE_TIMEOUT_S, remaining_wall_s)
     if sender_task is None:
         try:
@@ -413,10 +505,10 @@ async def _receive_realtime_message(
         except TimeoutError as exc:
             if time.monotonic() >= wall_deadline_s:
                 raise _RealtimeReceiveTimeoutError(
-                    "Realtime session duration exceeded."
+                    "Realtime session duration exceeded.", kind="duration"
                 ) from exc
             raise _RealtimeReceiveTimeoutError(
-                "Realtime session timed out waiting for audio."
+                "Realtime session timed out waiting for audio.", kind="idle"
             ) from exc
 
     receive_task = asyncio.create_task(websocket.receive())
@@ -437,9 +529,11 @@ async def _receive_realtime_message(
         with contextlib.suppress(asyncio.CancelledError):
             await receive_task
         if time.monotonic() >= wall_deadline_s:
-            raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.")
+            raise _RealtimeReceiveTimeoutError(
+                "Realtime session duration exceeded.", kind="duration"
+            )
         raise _RealtimeReceiveTimeoutError(
-            "Realtime session timed out waiting for audio."
+            "Realtime session timed out waiting for audio.", kind="idle"
         )
     if sender_task in done:
         if not receive_task.done():
@@ -450,10 +544,62 @@ async def _receive_realtime_message(
     return receive_task.result()
 
 
-async def _discard_connection(connection: _RealtimeConnection) -> None:
-    await asyncio.to_thread(connection.session.close, discard=True)
+def _release_connection_resources(connection: _RealtimeConnection) -> None:
+    """Close the session (releasing its slot) and discard unsubmitted audio.
+
+    Thread-safe and idempotent, so it is safe to call from the event loop (via
+    ``_discard_connection``) or from a detached teardown thread.
+    """
+    connection.session.close(discard=True)
     if not connection.final_audio_submitted:
-        await asyncio.to_thread(connection.recorder.discard)
+        connection.recorder.discard()
+
+
+async def _discard_connection(connection: _RealtimeConnection) -> None:
+    await asyncio.to_thread(_release_connection_resources, connection)
+
+
+def _teardown_connection_thread(connection: _RealtimeConnection) -> None:
+    """Detached-thread entry point for teardown that logs failures.
+
+    A bare thread target would route any exception to the default thread
+    excepthook (stderr, no context); wrap it so a rare recorder-discard failure
+    on the disconnect path is logged through the module logger instead.
+    """
+    try:
+        _release_connection_resources(connection)
+    except Exception:
+        logger.exception("Realtime detached connection teardown failed.")
+
+
+async def _drain_disconnect_cleanup(
+    connection: _RealtimeConnection | None,
+    sender_task: asyncio.Task[None] | None,
+) -> None:
+    """Release connection resources, surviving handler cancellation.
+
+    On a clean exit the teardown is awaited normally (so unsubmitted audio is
+    discarded synchronously before the handler returns). On client disconnect
+    the ASGI server cancels this handler task, which cancels the awaited
+    ``to_thread(_release_connection_resources, ...)`` (session close + recorder
+    discard) before it runs — permanently leaking the session slot. Catch that
+    cancellation and finish the (thread-safe, idempotent) teardown on a detached
+    daemon thread asyncio cannot cancel, then propagate.
+    """
+    try:
+        if connection is not None:
+            await _discard_connection(connection)
+        if sender_task is not None:
+            await _finish_sender_task(sender_task, cancel=True)
+    except asyncio.CancelledError:
+        if connection is not None:
+            threading.Thread(
+                target=_teardown_connection_thread,
+                args=(connection,),
+                name="realtime-teardown",
+                daemon=True,
+            ).start()
+        raise
 
 
 async def _finish_sender_task(

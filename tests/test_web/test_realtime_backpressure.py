@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
 import time
 from pathlib import Path
 from queue import Empty, Queue
@@ -266,6 +268,48 @@ def test_realtime_websocket_stop_without_start_is_graceful() -> None:
         assert message == {"type": "stopped"}
         with pytest.raises(WebSocketDisconnect):
             websocket.receive_json()
+
+
+def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> None:
+    """Cancelling teardown mid-await must still release the slot via the thread.
+
+    Deterministic unit guard for the cancelled-disconnect fix: the end-to-end
+    disconnect test only reproduces the leak probabilistically (it depends on the
+    cancellation landing before ``to_thread`` dispatches). Here ``_discard_connection``
+    is patched to block, so cancelling the task always raises ``CancelledError``
+    at the await and exercises the detached-thread fallback.
+    """
+
+    async def never_returns(_connection: object) -> None:
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(realtime_api, "_discard_connection", never_returns)
+
+    async def run() -> RealtimeSessionManager:
+        manager = RealtimeSessionManager(max_active_sessions=1)
+        session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
+        assert manager.active_count == 1
+        connection = realtime_api._RealtimeConnection(
+            session=session,
+            recorder=SimpleNamespace(),  # type: ignore[arg-type]
+            settings=SimpleNamespace(),  # type: ignore[arg-type]
+            final_audio_submitted=True,
+        )
+        task = asyncio.ensure_future(
+            realtime_api._drain_disconnect_cleanup(connection, None)
+        )
+        await asyncio.sleep(0.05)  # let the task park at the patched await
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return manager
+
+    manager = asyncio.run(run())
+
+    for thread in threading.enumerate():
+        if thread.name == "realtime-teardown":
+            thread.join(timeout=2.0)
+    _wait_for_active_count(manager, 0)
 
 
 def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> None:
