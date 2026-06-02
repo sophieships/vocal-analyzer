@@ -477,7 +477,11 @@ def _watchdog_check(now: float | None = None) -> None:
         datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
     )
     cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
-    active, _ = _get_job_store().list(kind="analyze", limit=10_000)
+    try:
+        active, _ = _get_job_store().list(kind="analyze", limit=10_000)
+    except (JobSchemaError, OSError, json.JSONDecodeError, ValueError):
+        logger.exception("Watchdog skipped job scan after a storage read failure.")
+        return
     flipped_job_ids: list[str] = []
     for job in active:
         if job.status in TERMINAL_JOB_STATUSES:

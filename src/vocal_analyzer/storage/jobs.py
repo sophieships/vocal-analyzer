@@ -41,7 +41,7 @@ class UnsupportedSchemaVersionError(Exception):
         self.expected = expected
 
 
-class JobReadError(Exception):
+class JobReadError(OSError):
     """A persisted job blob exists but cannot be read as a valid job."""
 
     def __init__(self, job_id: str, path: Path, message: str) -> None:

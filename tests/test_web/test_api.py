@@ -1365,6 +1365,25 @@ def test_sessions_endpoint_handles_bad_cursor(client):
     assert "Failed to load saved sessions" in body["message"]
 
 
+def test_sessions_endpoint_wraps_corrupt_job_result(client):
+    """Corrupt result blobs should keep the dashboard on structured errors."""
+    _seed_job(
+        "session-1",
+        status="done",
+        filename="voice.wav",
+        result={"analysis": {"pitch": {}}},
+    )
+    result_path = api._get_job_store().jobs_dir / "session-1" / "result.json"
+    result_path.write_text("{not-json}\n")
+
+    resp = client.get("/api/v1/sessions")
+
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == "session_read_failed"
+    assert "Failed to load saved sessions" in body["message"]
+
+
 def test_static_index(client):
     """The index.html should be served at root."""
     resp = client.get("/")
