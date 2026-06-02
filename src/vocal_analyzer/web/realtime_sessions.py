@@ -401,6 +401,11 @@ def decode_pcm_frame(
     channel layout for the recorder, while ``mono`` is the downmix the realtime
     analyzer consumes. Decoding both from a single ``frombuffer``/finiteness
     pass avoids decoding each frame twice on the WebSocket hot path.
+
+    For ``channel_count == 1`` the two results are the same read-only view over
+    the source frame buffer (no copy), so callers must treat ``mono`` as
+    read-only and must not mutate it in place. For multi-channel input ``mono``
+    is a fresh writable array.
     """
     if not frame:
         raise ValueError("audio frame must not be empty")
