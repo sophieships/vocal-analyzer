@@ -26,9 +26,13 @@ class MicCaptureProcessor extends AudioWorkletProcessor {
 
       if (this.offset === this.packetFrames) {
         const packet = this.buffer;
+        // The packet's ArrayBuffer must be included in the message data, not
+        // only in the transfer list, or the receiver reads `event.data.buffer`
+        // as undefined and ends up sending an invalid frame.
         this.port.postMessage(
           {
             type: 'pcm',
+            buffer: packet.buffer,
             sampleRate,
             channelCount: 1,
             frameCount: packet.length,

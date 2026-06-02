@@ -294,6 +294,9 @@
           if (state !== 'running') return;
           if (!socket || socket.readyState !== WebSocket.OPEN) return;
           if (!event.data || event.data.type !== 'pcm') return;
+          // Guard against ever passing a non-ArrayBuffer to socket.send(), which
+          // would be coerced to a text frame the server rejects as a protocol error.
+          if (!(event.data.buffer instanceof ArrayBuffer)) return;
           if (!sendPacket(event.data.buffer)) {
             cleanup();
             emit('onError', 'Realtime connection was lost while streaming audio.');
@@ -302,6 +305,13 @@
         state = 'running';
         sourceNode.connect(workletNode);
         workletNode.connect(muteNode).connect(audioContext.destination);
+        // The AudioContext is created after the getUserMedia await, so browsers
+        // (esp. with strict autoplay policies) start it suspended — the worklet's
+        // process() never runs and no audio is captured. Resume it explicitly.
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+          if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
+        }
         emit('onStatus', 'Live preview running.');
       } catch (error) {
         cleanup();
