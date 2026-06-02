@@ -6,11 +6,15 @@ import numpy as np
 import pytest
 
 from vocal_analyzer.perception.validation import (
+    RATER_GROUP_CIS,
+    RATER_GROUP_TRANS_NONBINARY,
     VALIDATION_SCHEMA_VERSION,
     cross_validate_ridge,
+    cross_validate_ridge_by_rater_group,
     grouped_k_fold_indices,
     grouped_train_test_split,
     held_out_ridge_score,
+    normalize_rater_group,
     score_predictions,
 )
 
@@ -115,3 +119,78 @@ def test_score_predictions_rejects_shape_mismatch() -> None:
             [[1.0]],
             target_names=("severity",),
         )
+
+
+def test_normalize_rater_group_collapses_trans_nonbinary_cohort() -> None:
+    assert normalize_rater_group("cis") == RATER_GROUP_CIS
+    assert normalize_rater_group("trans") == RATER_GROUP_TRANS_NONBINARY
+    assert normalize_rater_group("non-binary") == RATER_GROUP_TRANS_NONBINARY
+    assert normalize_rater_group("prefer_not_to_say") == "unspecified"
+    assert normalize_rater_group(None) == "unspecified"
+
+
+def test_cross_validate_ridge_by_rater_group_scores_cohorts_separately() -> None:
+    speaker_ids: list[str] = []
+    rater_groups: list[str] = []
+    features: list[tuple[float, float]] = []
+    targets: list[float] = []
+    for speaker_index in range(12):
+        x0 = float(speaker_index)
+        x1 = float(np.sin(speaker_index / 3.0))
+        for rater_group, intercept, slope in [
+            ("cis", 5.0, 1.2),
+            ("trans", 8.0, 1.5),
+        ]:
+            speaker_ids.append(f"speaker-{speaker_index:02d}")
+            rater_groups.append(rater_group)
+            features.append((x0, x1))
+            targets.append(intercept + slope * x0 - 0.2 * x1)
+
+    report = cross_validate_ridge_by_rater_group(
+        np.asarray(features, dtype=np.float64),
+        np.asarray(targets, dtype=np.float64),
+        speaker_groups=speaker_ids,
+        rater_groups=rater_groups,
+        feature_names=("x0", "x1"),
+        target_names=("perceived_femininity",),
+        n_splits=4,
+        alpha=1e-9,
+        bootstrap_iterations=10,
+        random_seed=9,
+    )
+
+    assert report.schema_version == VALIDATION_SCHEMA_VERSION
+    assert report.pooled.score.macro_mae < 2.5
+    assert {score.rater_group for score in report.rater_group_scores} == {
+        RATER_GROUP_CIS,
+        RATER_GROUP_TRANS_NONBINARY,
+    }
+    assert not report.skipped_groups
+    for group_score in report.rater_group_scores:
+        assert group_score.n_speaker_groups == 12
+        assert group_score.cross_validation.score.macro_mae < 1e-5
+
+
+def test_cross_validate_ridge_by_rater_group_skips_undersized_group() -> None:
+    speaker_ids = ["a", "b", "c", "d", "a", "b"]
+    rater_groups = ["cis", "cis", "cis", "cis", "trans", "trans"]
+    features = np.asarray([[float(idx), 1.0] for idx in range(len(speaker_ids))])
+    targets = np.asarray([float(idx) for idx in range(len(speaker_ids))])
+
+    report = cross_validate_ridge_by_rater_group(
+        features,
+        targets,
+        speaker_groups=speaker_ids,
+        rater_groups=rater_groups,
+        feature_names=("x0", "x1"),
+        target_names=("perceived_femininity",),
+        n_splits=3,
+        alpha=0.1,
+        bootstrap_iterations=5,
+        random_seed=1,
+    )
+
+    assert [group.rater_group for group in report.skipped_groups] == [
+        RATER_GROUP_TRANS_NONBINARY
+    ]
+    assert report.skipped_groups[0].reason == "insufficient_speaker_groups_for_requested_splits"
