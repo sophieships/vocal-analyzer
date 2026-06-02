@@ -100,8 +100,11 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                 if connection is not None:
                     # An active session that hits the idle or absolute cap still
                     # finalizes the audio it already captured instead of dropping
-                    # it; an idle session keeps the recording only when it is long
-                    # enough to analyze (otherwise it is discarded as a timeout).
+                    # it; whichever cap fires, the recording is kept only when it
+                    # is long enough to analyze (otherwise discarded as a timeout).
+                    reason = (
+                        "duration_cap" if exc.kind == "duration" else "idle_timeout"
+                    )
                     await _finalize_and_send_stop(
                         websocket,
                         connection,
@@ -109,11 +112,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         sender_stop,
                         on_too_short="discard",
                         timeout_message=str(exc),
-                        stopped_fields={
-                            "reason": "duration_cap"
-                            if exc.kind == "duration"
-                            else "idle_timeout"
-                        },
+                        stopped_fields={"reason": reason},
                     )
                     return
                 await _send_control_error_and_close(

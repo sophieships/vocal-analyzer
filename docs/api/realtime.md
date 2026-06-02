@@ -190,8 +190,9 @@ field. Current realtime-specific codes are:
 
 - `realtime_protocol_error`: missing `start`, invalid JSON control message, or
   unsupported control message type.
-- `realtime_audio_invalid`: malformed PCM, non-finite samples, duration limit,
-  empty recording, or too-short recording.
+- `realtime_audio_invalid`: malformed PCM, non-finite samples, empty recording,
+  or too-short recording on an explicit `stop`. (Reaching a cap with too-short
+  audio is reported as `realtime_timeout` instead — see [Session Limits](#session-limits).)
 - `realtime_session_limit`: the conservative active-session limit is already in
   use.
 - `realtime_timeout`: the idle or absolute session cap was reached before there
