@@ -2,7 +2,10 @@
 
 import pytest
 
-from benchmarks.perf.realtime import measure_realtime_stream
+from benchmarks.perf.realtime import (
+    measure_exercise_scoring_latency,
+    measure_realtime_stream,
+)
 from benchmarks.perf.run import _build_history_record
 
 
@@ -24,6 +27,15 @@ def test_measure_realtime_stream_reports_latency_percentiles() -> None:
 def test_measure_realtime_stream_rejects_invalid_runs() -> None:
     with pytest.raises(ValueError, match="runs"):
         measure_realtime_stream(runs=0)
+
+
+def test_measure_exercise_scoring_latency_reports_exercise_packets() -> None:
+    result = measure_exercise_scoring_latency(runs=1, duration_s=0.120)
+
+    assert result["status"] == "ok"
+    assert result["exercise_id"] == "constant-pitch"
+    assert result["packet_count"] == 6
+    assert result["p95_ms"] >= 0
 
 
 def test_perf_history_record_includes_realtime_summary() -> None:

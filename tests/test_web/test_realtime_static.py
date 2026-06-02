@@ -56,6 +56,7 @@ def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
         console.log(JSON.stringify({{
           ws: window.apiClient.realtimeWebSocket(),
           upload: window.apiClient.uploadAnalysis(),
+          exercises: window.apiClient.listExercises(),
         }}));
         """
     )
@@ -71,6 +72,20 @@ def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
 
     assert result["ws"] == "wss://localhost:8642/api/v1/realtime/ws"
     assert result["upload"] == "/api/v1/jobs"
+    assert result["exercises"] == "/api/v1/exercises"
+
+
+def test_realtime_exercise_controls_are_rendered_and_styled() -> None:
+    html = (STATIC_DIR / "index.html").read_text()
+    css = (STATIC_DIR / "app.css").read_text()
+    dashboard = (STATIC_DIR / "realtime-dashboard.js").read_text()
+
+    assert 'id="realtime-exercise-select"' in html
+    assert 'id="realtime-exercise-score"' in html
+    assert 'id="realtime-exercise-detail"' in html
+    assert ".realtime-exercise-select" in css
+    assert "config.exercise = exercise" in dashboard
+    assert "renderExerciseSessionSummary" in dashboard
 
 
 def test_upload_only_flow_remains_referenced() -> None:
@@ -244,6 +259,311 @@ def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -
         "status": "Live preview discarded.",
         "discardCalls": 1,
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
+    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    script = textwrap.dedent(
+        f"""
+        const elements = new Map();
+        function makeElement(id) {{
+          const classes = new Set();
+          return {{
+            id,
+            disabled: false,
+            value: '',
+            textContent: '',
+            title: '',
+            style: {{}},
+            classList: {{
+              toggle(name, enabled) {{
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+              }},
+              remove(name) {{
+                classes.delete(name);
+              }},
+            }},
+            addEventListener() {{}},
+          }};
+        }}
+
+        [
+          'realtime-panel',
+          'live-mode-btn',
+          'realtime-start-btn',
+          'realtime-stop-btn',
+          'realtime-discard-btn',
+          'realtime-status',
+          'realtime-level-fill',
+          'realtime-level-value',
+          'realtime-pitch-value',
+          'realtime-voicing-value',
+          'realtime-rolling-value',
+          'realtime-rolling-detail',
+          'realtime-backpressure-value',
+          'realtime-clipping-value',
+          'realtime-resonance-panel',
+          'realtime-f1-value',
+          'realtime-f2-value',
+          'realtime-dispersion-value',
+          'realtime-exercise-select',
+          'realtime-exercise-score',
+          'realtime-exercise-detail',
+        ].forEach((id) => elements.set(id, makeElement(id)));
+
+        globalThis.window = globalThis;
+        globalThis.document = {{
+          getElementById(id) {{
+            return elements.get(id) || null;
+          }},
+        }};
+        globalThis.requestAnimationFrame = (callback) => callback();
+        globalThis.VocalAnalyzerApp = {{
+          beginRealtimePreview() {{}},
+          getRealtimeConfig() {{
+            return {{}};
+          }},
+          setStatus() {{}},
+        }};
+
+        let discardCalls = 0;
+        globalThis.RealtimeClient = {{
+          isSupported() {{
+            return {{ ok: true }};
+          }},
+          create() {{
+            return {{
+              start: async () => {{}},
+              discard() {{
+                discardCalls += 1;
+              }},
+            }};
+          }},
+        }};
+
+        {source}
+
+        const dashboard = window.RealtimeDashboard.init();
+        (async () => {{
+          await dashboard.start();
+          const disabledWhileRunning = elements.get('realtime-exercise-select').disabled;
+          dashboard.discard();
+          console.log(JSON.stringify({{
+            disabledWhileRunning,
+            disabledAfterDiscard: elements.get('realtime-exercise-select').disabled,
+            discardCalls,
+          }}));
+        }})().catch((error) => {{
+          console.error(error);
+          process.exit(1);
+        }});
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {
+        "disabledWhileRunning": True,
+        "disabledAfterDiscard": False,
+        "discardCalls": 1,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> None:
+    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    script = textwrap.dedent(
+        f"""
+        const elements = new Map();
+        function makeElement(id) {{
+          const classes = new Set();
+          return {{
+            id,
+            disabled: false,
+            value: '',
+            textContent: '',
+            title: '',
+            style: {{}},
+            options: [],
+            appendChild(child) {{
+              this.options.push(child);
+            }},
+            remove(index) {{
+              this.options.splice(index, 1);
+            }},
+            classList: {{
+              toggle(name, enabled) {{
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+              }},
+              remove(name) {{
+                classes.delete(name);
+              }},
+              contains(name) {{
+                return classes.has(name);
+              }},
+            }},
+            addEventListener() {{}},
+          }};
+        }}
+
+        [
+          'realtime-panel',
+          'live-mode-btn',
+          'realtime-start-btn',
+          'realtime-stop-btn',
+          'realtime-discard-btn',
+          'realtime-status',
+          'realtime-level-fill',
+          'realtime-level-value',
+          'realtime-pitch-value',
+          'realtime-voicing-value',
+          'realtime-rolling-value',
+          'realtime-rolling-detail',
+          'realtime-backpressure-value',
+          'realtime-clipping-value',
+          'realtime-resonance-panel',
+          'realtime-f1-value',
+          'realtime-f2-value',
+          'realtime-dispersion-value',
+          'realtime-exercise-select',
+          'realtime-exercise-score',
+          'realtime-exercise-detail',
+        ].forEach((id) => elements.set(id, makeElement(id)));
+        elements.get('realtime-exercise-select').options.push({{
+          value: '',
+          textContent: 'Live preview',
+        }});
+
+        globalThis.window = globalThis;
+        globalThis.document = {{
+          getElementById(id) {{
+            return elements.get(id) || null;
+          }},
+          createElement(tagName) {{
+            return {{ tagName, value: '', textContent: '' }};
+          }},
+        }};
+        globalThis.requestAnimationFrame = (callback) => callback();
+        globalThis.apiClient = {{
+          listExercises() {{
+            return '/api/v1/exercises';
+          }},
+        }};
+        globalThis.fetch = async () => ({{
+          ok: true,
+          json: async () => ({{
+            items: [{{
+              id: 'constant-pitch',
+              title: 'Constant Pitch',
+              schema_version: 'exercise-definition-v1',
+              kind: 'constant_pitch',
+              metric: 'pitch_hz',
+              duration_s: 8,
+              tolerance: 12,
+              targets: [
+                {{ time_s: 0, value: 180 }},
+                {{ time_s: 8, value: 180 }},
+              ],
+              summary: 'Hold steady.',
+            }}],
+          }}),
+        }});
+        globalThis.VocalAnalyzerApp = {{
+          beginRealtimePreview() {{}},
+          getRealtimeConfig() {{
+            return {{ enabled_metrics: ['levels', 'pitch'] }};
+          }},
+          setStatus() {{}},
+        }};
+
+        let startConfig = null;
+        globalThis.RealtimeClient = {{
+          isSupported() {{
+            return {{ ok: true }};
+          }},
+          create(callbacks) {{
+            return {{
+              start: async (payload) => {{
+                startConfig = payload.config;
+                callbacks.onPacket({{
+                  input: {{ peak: 0.4, clipping_fraction: 0 }},
+                  frame: {{ voiced: true, f0_hz: 181, peak_dbfs: -9, confidence: 'high' }},
+                  status: {{}},
+                  exercise: {{
+                    exercise_id: 'constant-pitch',
+                    observed_value: 181,
+                    target_value: 180,
+                    error: 1,
+                    within_target: true,
+                    score: 0.95,
+                    reasons: ['live_preview', 'target_met'],
+                  }},
+                }});
+                callbacks.onPacket({{
+                  input: {{ peak: 0.4, clipping_fraction: 0 }},
+                  frame: {{ voiced: true, f0_hz: 199, peak_dbfs: -9, confidence: 'high' }},
+                  status: {{}},
+                  exercise: {{
+                    exercise_id: 'constant-pitch',
+                    observed_value: 199,
+                    target_value: 180,
+                    error: 19,
+                    within_target: false,
+                    score: 0.2,
+                    reasons: ['live_preview', 'above_target'],
+                  }},
+                }});
+                callbacks.onStopped(null);
+              }},
+            }};
+          }},
+        }};
+
+        {source}
+
+        const dashboard = window.RealtimeDashboard.init();
+        (async () => {{
+          await Promise.resolve();
+          await Promise.resolve();
+          await Promise.resolve();
+          elements.get('realtime-exercise-select').value = 'constant-pitch';
+          await dashboard.start();
+          console.log(JSON.stringify({{
+            selected: startConfig.exercise.id,
+            options: elements.get('realtime-exercise-select').options.length,
+            score: elements.get('realtime-exercise-score').textContent,
+            detail: elements.get('realtime-exercise-detail').textContent,
+          }}));
+        }})().catch((error) => {{
+          console.error(error);
+          process.exit(1);
+        }});
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result["selected"] == "constant-pitch"
+    assert result["options"] == 2
+    assert result["score"] == "50%"
+    assert "mean error 10.0" in result["detail"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required")

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from vocal_analyzer.exercises.library import build_exercise_library
+from vocal_analyzer.exercises.models import ExerciseDefinition
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
@@ -15,6 +18,7 @@ def measure_realtime_stream(
     duration_s: float = 1.0,
     packet_duration_s: float = 0.020,
     budget_ms: float = 20.0,
+    exercise: ExerciseDefinition | None = None,
 ) -> dict[str, object]:
     """Measure synthetic realtime stream processing latency."""
     if runs < 1:
@@ -37,6 +41,7 @@ def measure_realtime_stream(
             RealtimeConfig(
                 sample_rate_hz=sample_rate_hz,
                 packet_duration_s=packet_duration_s,
+                exercise=exercise,
             )
         )
         for start in range(0, len(samples), packet_samples):
@@ -79,3 +84,32 @@ def _synthetic_stream(*, sample_rate_hz: int, duration_s: float) -> np.ndarray:
     voiced = 0.35 * np.sin(2.0 * np.pi * 180.0 * t)
     harmonic = 0.12 * np.sin(2.0 * np.pi * 360.0 * t)
     return (voiced + harmonic).astype(np.float32)
+
+
+def measure_exercise_scoring_latency(
+    *,
+    runs: int = 5,
+    sample_rate_hz: int = 16_000,
+    duration_s: float = 1.0,
+    packet_duration_s: float = 0.020,
+    budget_ms: float = 20.0,
+) -> dict[str, object]:
+    """Measure realtime packet latency with pitch exercise scoring enabled."""
+    profile = ExerciseTargetProfile(
+        pitch_anchor_hz=180.0,
+        pitch_low_hz=150.0,
+        pitch_high_hz=220.0,
+        resonance_anchor_hz=1100.0,
+        history_count=3,
+    )
+    exercise = build_exercise_library(profile)[0]
+    result = measure_realtime_stream(
+        runs=runs,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=duration_s,
+        packet_duration_s=packet_duration_s,
+        budget_ms=budget_ms,
+        exercise=exercise,
+    )
+    result["exercise_id"] = exercise.id
+    return result

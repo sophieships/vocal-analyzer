@@ -1,0 +1,66 @@
+"""Adaptive exercise target derivation from the user's own history."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from statistics import median
+from typing import Final
+
+from vocal_analyzer.models.results import AnalysisResult
+
+DEFAULT_PITCH_ANCHOR_HZ: Final[float] = 180.0
+DEFAULT_RESONANCE_ANCHOR_HZ: Final[float] = 1100.0
+
+
+@dataclass(frozen=True)
+class ExerciseTargetProfile:
+    """User-specific anchors used to materialize exercise definitions."""
+
+    pitch_anchor_hz: float
+    pitch_low_hz: float
+    pitch_high_hz: float
+    resonance_anchor_hz: float
+    history_count: int
+
+    def to_dict(self) -> dict[str, float | int]:
+        return {
+            "pitch_anchor_hz": self.pitch_anchor_hz,
+            "pitch_low_hz": self.pitch_low_hz,
+            "pitch_high_hz": self.pitch_high_hz,
+            "resonance_anchor_hz": self.resonance_anchor_hz,
+            "history_count": self.history_count,
+        }
+
+
+def derive_exercise_target_profile(
+    results: Iterable[AnalysisResult],
+) -> ExerciseTargetProfile:
+    """Derive exercise anchors from saved user results, never gender thresholds."""
+    result_list = list(results)
+    pitch_medians = [result.pitch.median for result in result_list if result.pitch.median > 0]
+    pitch_lows = [result.pitch.min for result in result_list if result.pitch.min > 0]
+    pitch_highs = [result.pitch.max for result in result_list if result.pitch.max > 0]
+    dispersions = [
+        whole.formant_dispersion_hz
+        for result in result_list
+        if (whole := result.formants.whole_recording) is not None
+        and whole.formant_dispersion_hz is not None
+    ]
+
+    anchor = float(median(pitch_medians)) if pitch_medians else DEFAULT_PITCH_ANCHOR_HZ
+    observed_low = float(median(pitch_lows)) if pitch_lows else anchor - 20.0
+    observed_high = float(median(pitch_highs)) if pitch_highs else anchor + 20.0
+    if observed_high - observed_low < 24.0:
+        observed_low = anchor - 12.0
+        observed_high = anchor + 12.0
+    resonance_anchor = (
+        float(median(dispersions)) if dispersions else DEFAULT_RESONANCE_ANCHOR_HZ
+    )
+    return ExerciseTargetProfile(
+        pitch_anchor_hz=round(anchor, 2),
+        pitch_low_hz=round(max(60.0, observed_low), 2),
+        pitch_high_hz=round(min(700.0, observed_high), 2),
+        resonance_anchor_hz=round(max(300.0, resonance_anchor), 2),
+        history_count=len(result_list),
+    )

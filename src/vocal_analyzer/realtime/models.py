@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any, Final, Literal, TypeAlias
 
+from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameScore
+
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
 
@@ -313,6 +315,7 @@ class RealtimeConfig:
     enabled_metrics: tuple[RealtimeMetricName, ...] = _DEFAULT_ENABLED_METRICS
     rolling_window_s: float = 2.0
     packet_duration_s: float = 0.020
+    exercise: ExerciseDefinition | None = None
     schema_version: str = REALTIME_CONFIG_SCHEMA
 
     def __post_init__(self) -> None:
@@ -346,6 +349,8 @@ class RealtimeConfig:
         if packet_duration_s > self.rolling_window_s:
             raise ValueError("packet_duration_s must not exceed rolling_window_s")
         object.__setattr__(self, "packet_duration_s", packet_duration_s)
+        if self.exercise is not None and not isinstance(self.exercise, ExerciseDefinition):
+            raise ValueError("exercise must be an ExerciseDefinition or None")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -357,6 +362,7 @@ class RealtimeConfig:
             "enabled_metrics": list(self.enabled_metrics),
             "rolling_window_s": self.rolling_window_s,
             "packet_duration_s": self.packet_duration_s,
+            "exercise": self.exercise.to_dict() if self.exercise is not None else None,
         }
 
     @classmethod
@@ -373,6 +379,7 @@ class RealtimeConfig:
                 "enabled_metrics",
                 "rolling_window_s",
                 "packet_duration_s",
+                "exercise",
             },
         )
         _require_wire_key("RealtimeConfig", data, "schema_version")
@@ -406,6 +413,12 @@ class RealtimeConfig:
                 data,
                 "packet_duration_s",
                 0.020,
+            ),
+            exercise=(
+                ExerciseDefinition.from_dict(exercise_data)
+                if (exercise_data := _optional_mapping("RealtimeConfig", data, "exercise"))
+                is not None
+                else None
             ),
         )
 
@@ -1003,6 +1016,7 @@ class RealtimePacket:
     sibilants: RealtimeSibilantEstimate | None = None
     quality: RealtimeQualityEstimate | None = None
     resonance: RealtimeResonanceEstimate | None = None
+    exercise: ExerciseFrameScore | None = None
     status: RealtimeStatus = field(default_factory=RealtimeStatus)
     schema_version: str = REALTIME_PACKET_SCHEMA
 
@@ -1030,6 +1044,7 @@ class RealtimePacket:
             "sibilants": self.sibilants.to_dict() if self.sibilants is not None else None,
             "quality": self.quality.to_dict() if self.quality is not None else None,
             "resonance": self.resonance.to_dict() if self.resonance is not None else None,
+            "exercise": self.exercise.to_dict() if self.exercise is not None else None,
             "status": self.status.to_dict(),
         }
 
@@ -1048,6 +1063,7 @@ class RealtimePacket:
                 "sibilants",
                 "quality",
                 "resonance",
+                "exercise",
                 "status",
             },
         )
@@ -1060,6 +1076,7 @@ class RealtimePacket:
         sibilants = _optional_mapping("RealtimePacket", data, "sibilants")
         quality = _optional_mapping("RealtimePacket", data, "quality")
         resonance = _optional_mapping("RealtimePacket", data, "resonance")
+        exercise = _optional_mapping("RealtimePacket", data, "exercise")
         return cls(
             schema_version=_require_string("RealtimePacket", data, "schema_version"),
             packet_index=_require_int("RealtimePacket", data, "packet_index"),
@@ -1085,6 +1102,10 @@ class RealtimePacket:
             resonance=(
                 RealtimeResonanceEstimate.from_dict(resonance)
                 if resonance is not None else None
+            ),
+            exercise=(
+                ExerciseFrameScore.from_dict(exercise)
+                if exercise is not None else None
             ),
             status=RealtimeStatus.from_dict(
                 _require_mapping("RealtimePacket", data, "status")
