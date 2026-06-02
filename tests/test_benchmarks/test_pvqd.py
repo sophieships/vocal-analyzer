@@ -221,7 +221,7 @@ def test_rated_natural_speech_anchors_build_manifest_entries(
                 "content_details": {"sha256_hash": "a" * 64, "size": 12},
             },
             {
-                "filename": "BL02 ENSS.wav",
+                "filename": "BL02_ENSS.wav",
                 "id": "wav-2",
                 "status": "COMPLETED",
                 "content_details": {"sha256_hash": "b" * 64, "size": 13},
@@ -240,7 +240,7 @@ def test_rated_natural_speech_anchors_build_manifest_entries(
     assert manifest.version == "pvqd-rated-v0.1"
     assert [entry.source_name for entry in manifest.entries] == [
         "BL01 ENSS.wav",
-        "BL02 ENSS.wav",
+        "BL02_ENSS.wav",
     ]
     assert manifest.entries[0].reference_source["file_id"] == "wav-1"
 
@@ -251,5 +251,29 @@ def test_rated_natural_speech_anchors_reject_missing_wavs(
     monkeypatch.setattr(pvqd, "PVQD_RATED_FILE_COUNT", 1)
     targets = (pvqd.PVQDVoiceQualityTargets("BL01", 10.0, 11.0, 12.0, 13.0),)
 
-    with pytest.raises(FileNotFoundError, match=r"BL01 ENSS\.wav"):
+    with pytest.raises(FileNotFoundError, match="BL01"):
         pvqd.rated_natural_speech_anchors(targets, {"files": []})
+
+
+def test_rated_natural_speech_anchors_preserve_rating_id_alias(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pvqd, "PVQD_RATED_FILE_COUNT", 1)
+    targets = (pvqd.PVQDVoiceQualityTargets("ST1001", 10.0, 11.0, 12.0, 13.0),)
+    payload = {
+        "files": [
+            {
+                "filename": "SJ1001_ENSS.wav",
+                "id": "wav-sj1001",
+                "status": "COMPLETED",
+                "content_details": {"sha256_hash": "c" * 64, "size": 14},
+            },
+        ]
+    }
+
+    anchors = pvqd.rated_natural_speech_anchors(targets, payload)
+    source = pvqd.reference_source(anchors[0])
+
+    assert anchors[0].entry_id == "pvqd-st1001-enss"
+    assert anchors[0].filename == "SJ1001_ENSS.wav"
+    assert source["rating_file_id"] == "ST1001"

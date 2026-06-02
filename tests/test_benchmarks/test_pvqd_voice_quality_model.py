@@ -22,7 +22,7 @@ FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 
 def _analysis_payload(file_id: str) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
-    offset = int(file_id.removeprefix("BL"))
+    offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
     pitch["mean"] = 170.0 + offset
     pitch["median"] = 168.0 + offset
@@ -31,7 +31,8 @@ def _analysis_payload(file_id: str) -> dict[str, object]:
     return payload
 
 
-def _row(file_id: str) -> BenchmarkResultRow:
+def _row(file_id: str, *, wav_file_id: str | None = None) -> BenchmarkResultRow:
+    source_file_id = wav_file_id or file_id
     return cast(
         BenchmarkResultRow,
         {
@@ -46,7 +47,7 @@ def _row(file_id: str) -> BenchmarkResultRow:
                 "entry_id": f"pvqd-{file_id.lower()}-enss",
                 "dataset": "pvqd",
                 "archive_key": "pvqd_v4",
-                "source_name": f"{file_id} ENSS.wav",
+                "source_name": f"{source_file_id} ENSS.wav",
                 "speaker_id": file_id,
                 "language": "en",
                 "bucket": "pvqd_rated_natural_speech",
@@ -57,7 +58,8 @@ def _row(file_id: str) -> BenchmarkResultRow:
                 "license_note": "PVQD CC-BY-4.0; attribution required",
                 "reference_source": {
                     "kind": "mendeley_public_file",
-                    "filename": f"{file_id} ENSS.wav",
+                    "filename": f"{source_file_id} ENSS.wav",
+                    "rating_file_id": file_id,
                 },
             },
             "result": _analysis_payload(file_id),
@@ -97,6 +99,15 @@ def test_build_feature_target_table_aligns_rows_to_pvqd_targets() -> None:
 def test_build_feature_target_table_rejects_missing_targets() -> None:
     with pytest.raises(ValueError, match="Missing PVQD CAPE-V targets"):
         build_feature_target_table((_row("BL01"),), (_target("BL02", 20.0),))
+
+
+def test_build_feature_target_table_prefers_rating_file_id_alias() -> None:
+    table = build_feature_target_table(
+        (_row("ST1001", wav_file_id="SJ1001"),),
+        (_target("ST1001", 10.0),),
+    )
+
+    assert table.file_ids == ("ST1001",)
 
 
 def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:

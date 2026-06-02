@@ -176,6 +176,9 @@ def _pvqd_file_id_from_row(row: BenchmarkResultRow) -> str:
     metadata = row["metadata"]
     reference_source = metadata.get("reference_source")
     if isinstance(reference_source, dict):
+        rating_file_id = reference_source.get("rating_file_id")
+        if isinstance(rating_file_id, str) and rating_file_id.strip():
+            return rating_file_id.strip()
         filename = reference_source.get("filename")
         if isinstance(filename, str) and filename.strip():
             return Path(filename).stem.split()[0]

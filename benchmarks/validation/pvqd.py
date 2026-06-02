@@ -27,7 +27,7 @@ PVQD_DATASET_URL = f"https://data.mendeley.com/datasets/{PVQD_DATASET_ID}/{PVQD_
 PVQD_PUBLIC_API_URL = f"https://data.mendeley.com/public-api/datasets/{PVQD_DATASET_ID}"
 PVQD_LICENSE = "CC-BY-4.0"
 PVQD_RATED_FILE_COUNT = 296
-PVQD_DEMOGRAPHICS_ROW_COUNT = 303
+PVQD_DEMOGRAPHICS_ROW_COUNT = 297
 PVQD_CAPE_V_ROW_COUNT = PVQD_RATED_FILE_COUNT * 6
 PVQD_GRBAS_ROW_COUNT = PVQD_RATED_FILE_COUNT * 5
 PVQD_RATING_SCHEMA_VERSION = "pvqd-human-ratings-v1"
@@ -111,6 +111,7 @@ class PVQDNaturalSpeechAnchor:
     sha256: str
     size_bytes: int
     tags: tuple[str, ...]
+    rating_file_id: str | None = None
 
 
 NATURAL_SPEECH_ANCHORS: tuple[PVQDNaturalSpeechAnchor, ...] = (
@@ -162,11 +163,17 @@ _CAPE_V_TARGET_CHARACTERISTICS = {
     "breathiness": "breathiness",
     "strain": "strain",
 }
+PVQD_RATING_TO_WAV_FILE_ID_ALIASES = {
+    # Ratings/Demographics disagree for these two rows: ratings use ST...,
+    # while demographics and WAV filenames use SJ....
+    "ST1001": "SJ1001",
+    "ST2004": "SJ2004",
+}
 
 
 def reference_source(anchor: PVQDNaturalSpeechAnchor) -> dict[str, object]:
     """Return the pinned source identity for one PVQD Mendeley file."""
-    return {
+    result: dict[str, object] = {
         "kind": "mendeley_public_file",
         "dataset": "PVQD",
         "dataset_doi": PVQD_DATASET_DOI,
@@ -181,6 +188,9 @@ def reference_source(anchor: PVQDNaturalSpeechAnchor) -> dict[str, object]:
             "diagnostic, pathology, clinical, or outcome validation."
         ),
     }
+    if anchor.rating_file_id is not None:
+        result["rating_file_id"] = anchor.rating_file_id
+    return result
 
 
 def workbook_reference_source(workbook: PVQDWorkbookFile) -> dict[str, object]:
@@ -275,7 +285,7 @@ def parse_demographics_workbook(path: Path) -> tuple[PVQDDemographicRecord, ...]
     records = [
         _demographic_record_from_row(header, row)
         for row in rows[1:]
-        if any(value is not None for value in row)
+        if _cell(row, header["participant id"]) is not None
     ]
     if len(records) != PVQD_DEMOGRAPHICS_ROW_COUNT:
         raise ValueError(
@@ -326,23 +336,27 @@ def rated_natural_speech_anchors(
 ) -> tuple[PVQDNaturalSpeechAnchor, ...]:
     """Build pinned natural-speech anchors for every rated PVQD target."""
     files = _validated_dataset_files(dataset_payload)
-    by_filename = {
-        file_payload.get("filename"): file_payload
+    by_file_id = {
+        _rated_file_id_from_filename(filename): file_payload
         for file_payload in files
-        if isinstance(file_payload.get("filename"), str)
+        if isinstance(filename := file_payload.get("filename"), str)
+        and filename.lower().endswith(".wav")
     }
     anchors: list[PVQDNaturalSpeechAnchor] = []
     missing: list[str] = []
     for target in targets:
-        filename = f"{target.file_id} ENSS.wav"
-        file_payload = by_filename.get(filename)
+        wav_file_id = PVQD_RATING_TO_WAV_FILE_ID_ALIASES.get(
+            target.file_id.upper(),
+            target.file_id.upper(),
+        )
+        file_payload = by_file_id.get(wav_file_id)
         if file_payload is None:
-            missing.append(filename)
+            missing.append(target.file_id)
             continue
         anchors.append(_natural_speech_anchor_from_payload(target.file_id, file_payload))
     if missing:
         raise FileNotFoundError(
-            "Could not find rated PVQD WAV file(s) in Mendeley payload: "
+            "Could not find rated PVQD WAV file id(s) in Mendeley payload: "
             + ", ".join(missing)
         )
     if len(anchors) != PVQD_RATED_FILE_COUNT:
@@ -430,10 +444,16 @@ def _natural_speech_anchor_from_payload(
     file_id: str,
     file_payload: dict[str, object],
 ) -> PVQDNaturalSpeechAnchor:
-    filename = f"{file_id} ENSS.wav"
-    if file_payload.get("filename") != filename:
+    filename = file_payload.get("filename")
+    if not isinstance(filename, str) or not filename:
+        raise ValueError(f"PVQD WAV metadata for {file_id} is missing filename")
+    expected_wav_file_id = PVQD_RATING_TO_WAV_FILE_ID_ALIASES.get(
+        file_id.upper(),
+        file_id.upper(),
+    )
+    if _rated_file_id_from_filename(filename) != expected_wav_file_id:
         raise ValueError(
-            f"PVQD WAV filename mismatch for {file_id}: expected {filename!r}, "
+            f"PVQD WAV filename mismatch for {file_id}: expected matching id, "
             f"got {file_payload.get('filename')!r}"
         )
     if file_payload.get("status") not in {None, "COMPLETED"}:
@@ -457,7 +477,17 @@ def _natural_speech_anchor_from_payload(
         sha256=sha256,
         size_bytes=size,
         tags=("human_rated", "connected_speech", "cape_v_sentence_set"),
+        rating_file_id=file_id,
     )
+
+
+def _rated_file_id_from_filename(filename: str) -> str:
+    compact = "".join(
+        character for character in Path(filename).stem.upper() if character.isalnum()
+    )
+    if compact.endswith("ENSS"):
+        compact = compact.removesuffix("ENSS")
+    return compact
 
 
 def _workbook_download_url(
