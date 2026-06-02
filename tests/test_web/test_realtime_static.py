@@ -449,3 +449,106 @@ def test_mic_capture_worklet_posts_pcm_buffer_in_message_data() -> None:
         "bufferInData": True,
         "bufferTransferred": True,
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_client_resumes_suspended_audio_context() -> None:
+    """A suspended AudioContext must be resumed, or the worklet never captures audio."""
+    source = (STATIC_DIR / "realtime-client.js").read_text()
+    harness = textwrap.dedent(
+        """
+        let resumeCalls = 0;
+        function FakeAudioContext() {
+          this.sampleRate = 48000;
+          this.state = 'suspended';
+          this.destination = {};
+          this.audioWorklet = { addModule: async () => {} };
+        }
+        FakeAudioContext.prototype.createMediaStreamSource = function () {
+          return { connect() { return this; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.createGain = function () {
+          return { gain: { value: 1 }, connect(target) { return target; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.close = function () { return Promise.resolve(); };
+        FakeAudioContext.prototype.resume = function () {
+          resumeCalls += 1;
+          this.state = 'running';
+          return Promise.resolve();
+        };
+
+        function FakeAudioWorkletNode() {
+          this.port = { onmessage: null, postMessage() {} };
+          this.connect = (target) => target;
+          this.disconnect = () => {};
+        }
+
+        function FakeWebSocket() {
+          this.readyState = 1;
+          this.binaryType = '';
+          this.onopen = null;
+          this.onerror = null;
+          this.onmessage = null;
+          this.onclose = null;
+          const socket = this;
+          Promise.resolve()
+            .then(() => { if (socket.onopen) socket.onopen(); })
+            .then(() => {
+              if (socket.onmessage) {
+                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+              }
+            });
+        }
+        FakeWebSocket.OPEN = 1;
+        FakeWebSocket.CONNECTING = 0;
+        FakeWebSocket.CLOSED = 3;
+        FakeWebSocket.prototype.send = function () {};
+        FakeWebSocket.prototype.close = function () {
+          this.readyState = 3;
+          if (this.onclose) this.onclose();
+        };
+
+        const fakeNavigator = {
+          mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+        };
+
+        (function (navigator, WebSocket, AudioWorkletNode) {
+          const window = {
+            isSecureContext: true,
+            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            AudioContext: FakeAudioContext,
+            AudioWorkletNode: AudioWorkletNode,
+            WebSocket: WebSocket,
+            apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
+            setTimeout: () => 0,
+            clearTimeout: () => {},
+          };
+
+          __SOURCE__
+
+          (async () => {
+            const client = window.RealtimeClient.create({
+              onStatus: () => {},
+              onError: () => {},
+            });
+            await client.start({ config: {} });
+            console.log(JSON.stringify({ resumeCalls, state: client.getState() }));
+          })().catch((error) => {
+            console.error(error);
+            process.exit(1);
+          });
+        })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
+        """
+    )
+    script = harness.replace("__SOURCE__", source)
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {"resumeCalls": 1, "state": "running"}

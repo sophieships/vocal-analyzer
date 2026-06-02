@@ -305,6 +305,13 @@
         state = 'running';
         sourceNode.connect(workletNode);
         workletNode.connect(muteNode).connect(audioContext.destination);
+        // The AudioContext is created after the getUserMedia await, so browsers
+        // (esp. with strict autoplay policies) start it suspended — the worklet's
+        // process() never runs and no audio is captured. Resume it explicitly.
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+          if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
+        }
         emit('onStatus', 'Live preview running.');
       } catch (error) {
         cleanup();
