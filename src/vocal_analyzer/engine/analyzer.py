@@ -77,6 +77,7 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
+from vocal_analyzer.perception.pvqd_voice_quality import predict_pvqd_voice_quality
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
@@ -127,6 +128,7 @@ class AnalysisConfig:
     # docs/neural/wespeaker.md for the enrollment workflow.
     speaker_similarity_method: SpeakerSimilarityMethod = "off"
     speaker_reference_name: str | None = None
+    enable_voice_quality_perception: bool = True
 
     def __post_init__(self) -> None:
         validate_profile_key(self.goal_profile)
@@ -870,7 +872,7 @@ def analyze_workspace(
             "Intensity measurement was unsuccessful for this recording."
         )
 
-    return AnalysisResult(
+    result = AnalysisResult(
         audio_info=audio_info,
         pitch=pitch_result,
         formants=formant_result,
@@ -891,6 +893,9 @@ def analyze_workspace(
         ),
         voiced_times=voiced_info.voiced_times,
     )
+    if config.enable_voice_quality_perception:
+        result.voice_quality_perception = predict_pvqd_voice_quality(result)
+    return result
 
 
 def analyze_sound(

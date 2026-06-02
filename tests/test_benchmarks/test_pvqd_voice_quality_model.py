@@ -11,7 +11,9 @@ from benchmarks.models import BenchmarkResultRow
 from benchmarks.perception.pvqd_voice_quality import (
     PVQD_PERCEPTION_MODEL_SCHEMA_VERSION,
     PVQD_VOICE_QUALITY_TARGET_NAMES,
+    assert_perception_gates_pass,
     build_feature_target_table,
+    perception_gate_summary,
     train_pvqd_voice_quality_model,
 )
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
@@ -129,6 +131,52 @@ def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:
     assert report.file_count == 6
     assert "not perceived gender" in report.validation_boundary
     assert payload["schema_version"] == PVQD_PERCEPTION_MODEL_SCHEMA_VERSION
+    assert payload["model_name"] == "pvqd-voice-quality"
+    assert payload["model_version"] == "pvqd-perception-v1"
     assert payload["target_names"] == list(PVQD_VOICE_QUALITY_TARGET_NAMES)
     assert payload["cross_validation"]["n_splits"] == 3
     assert payload["held_out"]["n_samples"] >= 1
+    assert payload["artifact"]["schema_version"] == "pvqd-voice-quality-artifact-v1"
+    assert payload["artifact"]["uncertainty_mae"] == report.held_out.macro_mae
+    assert payload["artifact"]["target_mae"] == {
+        metric.target_name: metric.mae for metric in report.held_out.target_metrics
+    }
+    assert payload["gates"]["passed"] is False
+
+
+def test_pvqd_voice_quality_gate_summary_passes_with_overridden_small_fixture() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(_row(file_id) for file_id in file_ids)
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
+    report = train_pvqd_voice_quality_model(
+        rows,
+        targets,
+        n_splits=3,
+        bootstrap_iterations=5,
+        random_seed=7,
+    )
+
+    gates = perception_gate_summary(
+        report,
+        min_file_count=6,
+        max_macro_mae=100.0,
+        max_target_mae=100.0,
+    )
+
+    assert gates["passed"] is True
+
+
+def test_pvqd_voice_quality_gate_raises_for_unblessable_fixture() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(_row(file_id) for file_id in file_ids)
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
+    report = train_pvqd_voice_quality_model(
+        rows,
+        targets,
+        n_splits=3,
+        bootstrap_iterations=5,
+        random_seed=7,
+    )
+
+    with pytest.raises(ValueError, match="PVQD perception model gates failed"):
+        assert_perception_gates_pass(report)
