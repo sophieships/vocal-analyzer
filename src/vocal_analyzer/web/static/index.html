@@ -12,6 +12,7 @@
     <h1>Vocal Analyzer</h1>
     <div class="header-tabs">
       <button class="header-tab active" data-tab="analyzer" id="tab-analyzer">Analyzer</button>
+      <button class="header-tab" data-tab="listening" id="tab-listening">Listening Test</button>
       <button class="header-tab" data-tab="benchmarks" id="tab-benchmarks">Benchmarks</button>
     </div>
     <div class="upload-area">
@@ -273,6 +274,89 @@
 
   </div><!-- /analyzer-view -->
 
+  <!-- ═══ Blind listening-test view ═══ -->
+  <div id="listening-view" class="hidden">
+    <main class="listening-dashboard" aria-labelledby="listening-title">
+      <header class="listening-header">
+        <div>
+          <h2 id="listening-title">Blind Listening Test</h2>
+          <p id="listening-summary">Loading local stimulus manifest...</p>
+        </div>
+        <div class="listening-status" id="listening-status" role="status"></div>
+      </header>
+
+      <div class="listening-layout">
+        <section class="listening-panel" id="listening-consent-panel">
+          <h3>Participant Setup</h3>
+          <form id="listening-consent-form" autocomplete="off">
+            <label class="settings-checkbox listening-consent-check">
+              <input type="checkbox" id="listening-consent" name="consented" required>
+              <span>I consent to save anonymized ratings on this device.</span>
+            </label>
+            <label class="settings-field">
+              <span class="settings-label">Rater cohort</span>
+              <select id="listening-rater-group" name="rater_group">
+                <option value="">Not specified</option>
+                <option value="cis">Cis</option>
+                <option value="trans">Trans</option>
+                <option value="nonbinary">Nonbinary</option>
+                <option value="prefer_not_to_say">Prefer not to say</option>
+              </select>
+            </label>
+            <button type="submit" class="settings-action" id="listening-start-btn">
+              Start Session
+            </button>
+          </form>
+        </section>
+
+        <section class="listening-panel listening-trial-panel hidden" id="listening-trial-panel">
+          <div class="listening-trial-meta">
+            <span id="listening-trial-kind">Trial</span>
+            <strong id="listening-progress">0 / 0</strong>
+          </div>
+          <audio id="listening-audio" controls preload="none"></audio>
+          <form id="listening-rating-form" class="listening-rating-form">
+            <fieldset class="listening-choice-set">
+              <legend>Perceived gender</legend>
+              <label>
+                <input type="radio" name="perceived_gender" value="masculine" required>
+                <span>Masculine</span>
+              </label>
+              <label>
+                <input type="radio" name="perceived_gender" value="androgynous">
+                <span>Androgynous</span>
+              </label>
+              <label>
+                <input type="radio" name="perceived_gender" value="feminine">
+                <span>Feminine</span>
+              </label>
+              <label>
+                <input type="radio" name="perceived_gender" value="uncertain">
+                <span>Uncertain</span>
+              </label>
+            </fieldset>
+            <label class="listening-confidence">
+              <span>Confidence</span>
+              <input type="range" id="listening-confidence" name="confidence" min="1" max="5" step="1" value="3">
+              <strong id="listening-confidence-value">3</strong>
+            </label>
+            <button type="submit" class="settings-action" id="listening-submit-btn">
+              Save Rating
+            </button>
+          </form>
+        </section>
+
+        <section class="listening-panel listening-complete-panel hidden" id="listening-complete-panel">
+          <h3>Session Complete</h3>
+          <p id="listening-complete-text"></p>
+          <button type="button" class="settings-action" id="listening-new-session-btn">
+            New Session
+          </button>
+        </section>
+      </div>
+    </main>
+  </div>
+
   <!-- ═══ Benchmark dashboard view ═══ -->
   <div id="benchmark-view" class="hidden">
     <div class="bench-dashboard">
@@ -409,6 +493,7 @@
   <script src="history.js"></script>
   <script src="realtime-client.js"></script>
   <script src="realtime-dashboard.js"></script>
+  <script src="listening-test.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

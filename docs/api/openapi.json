@@ -346,6 +346,99 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ListeningRatingCreate": {
+        "additionalProperties": false,
+        "description": "Request body for one listening-test trial rating.",
+        "properties": {
+          "confidence": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "perceived_gender": {
+            "title": "Perceived Gender",
+            "type": "string"
+          },
+          "reaction_time_ms": {
+            "anyOf": [
+              {
+                "maximum": 3600000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction Time Ms"
+          }
+        },
+        "required": [
+          "perceived_gender",
+          "confidence"
+        ],
+        "title": "ListeningRatingCreate",
+        "type": "object"
+      },
+      "ListeningSessionCreate": {
+        "additionalProperties": false,
+        "description": "Request body for starting a consented listening-test session.",
+        "properties": {
+          "consent_version": {
+            "default": "perceived-gender-listening-v1",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "consented": {
+            "title": "Consented",
+            "type": "boolean"
+          },
+          "participant_token": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Token"
+          },
+          "randomization_seed": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Randomization Seed"
+          },
+          "rater_group": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rater Group"
+          }
+        },
+        "required": [
+          "consented"
+        ],
+        "title": "ListeningSessionCreate",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -959,6 +1052,202 @@
           }
         },
         "summary": "Job Events"
+      }
+    },
+    "/api/v1/listening-tests/sessions": {
+      "post": {
+        "description": "Create a consented randomized blind listening-test session.",
+        "operationId": "create_listening_test_session_api_v1_listening_tests_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListeningSessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Listening Test Session"
+      }
+    },
+    "/api/v1/listening-tests/sessions/{session_id}": {
+      "get": {
+        "description": "Return blinded session progress and trial URLs.",
+        "operationId": "get_listening_test_session_api_v1_listening_tests_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Listening Test Session"
+      }
+    },
+    "/api/v1/listening-tests/sessions/{session_id}/trials/{trial_id}/audio": {
+      "get": {
+        "description": "Serve one local stimulus by blinded session trial ID.",
+        "operationId": "get_listening_test_trial_audio_api_v1_listening_tests_sessions__session_id__trials__trial_id__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Listening Test Trial Audio"
+      }
+    },
+    "/api/v1/listening-tests/sessions/{session_id}/trials/{trial_id}/ratings": {
+      "post": {
+        "description": "Accept one rating, rejecting failed attention checks.",
+        "operationId": "create_listening_test_rating_api_v1_listening_tests_sessions__session_id__trials__trial_id__ratings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "title": "Trial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListeningRatingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Listening Test Rating"
+      }
+    },
+    "/api/v1/listening-tests/stimuli": {
+      "get": {
+        "description": "Return public counts for the locally configured stimulus manifest.",
+        "operationId": "get_listening_test_stimulus_summary_api_v1_listening_tests_stimuli_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Listening Test Stimulus Summary"
       }
     },
     "/api/v1/profiles": {
