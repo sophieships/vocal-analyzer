@@ -1,0 +1,72 @@
+{
+  "audio_info": {
+    "duration_seconds": 5.0,
+    "sample_rate": 44100,
+    "num_channels": 1,
+    "file_path": "fixtures/perception.wav",
+    "recording_date": "2026-06-02T00:00:00+00:00",
+    "estimated_snr_db": 38.0
+  },
+  "pitch": {
+    "mean": 180.0,
+    "median": 178.5,
+    "min": 140.0,
+    "max": 220.0,
+    "std_dev": 20.0,
+    "range": 80.0,
+    "percentage_voiced": 0.82,
+    "std_dev_semitones": 2.1,
+    "p5_hz": 150.0,
+    "p25_hz": 165.0,
+    "p75_hz": 195.0,
+    "p95_hz": 215.0,
+    "iqr_hz": 30.0,
+    "pitch_dynamism_quotient": 0.111
+  },
+  "formants": {
+    "available_modes": ["whole_recording", "per_vowel"],
+    "whole_recording": {
+      "f1_median": 550.0,
+      "f2_median": 1650.0,
+      "f3_median": 2800.0,
+      "num_voiced_frames": 100,
+      "f4_median": 3600.0,
+      "formant_ceiling_hz": 5250.0,
+      "formant_dispersion_hz": 1125.0,
+      "vtl_cm": 15.56
+    },
+    "per_vowel": {
+      "aggregate": {
+        "f1_median": 570.0,
+        "f2_median": 1725.0,
+        "f3_median": 2820.0
+      },
+      "evidence": {
+        "segment_count": 6,
+        "vowel_class_count": 3,
+        "mean_stability": 0.88,
+        "language_model": "english_heuristic"
+      }
+    }
+  },
+  "harmonicity": {
+    "mean_hnr_db": 18.4
+  },
+  "intensity": {
+    "mean_db": 70.2
+  },
+  "voice_quality": {
+    "raw_h1_h2_db": 4.8,
+    "corrected_h1_h2_db": 3.9,
+    "h1_a3_db": 2.7,
+    "residual_h1_db": -0.5,
+    "cpps_db": 12.3,
+    "jitter_local_percent": 0.42,
+    "shimmer_local_percent": 3.1,
+    "alpha_ratio_db": -4.0,
+    "hammarberg_index_db": 8.2,
+    "spectral_slope_db_per_oct": -10.5,
+    "preferred_metric": "h1_a3"
+  },
+  "timestamp": "2026-06-02T00:00:00+00:00"
+}
