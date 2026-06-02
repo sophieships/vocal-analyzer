@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -199,10 +200,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
         return
     finally:
         sender_stop.set()
-        if connection is not None:
-            await _discard_connection(connection)
-        if sender_task is not None:
-            await _finish_sender_task(sender_task, cancel=True)
+        await _drain_disconnect_cleanup(connection, sender_task)
 
 
 async def _handle_text_message(
@@ -546,10 +544,48 @@ async def _receive_realtime_message(
     return receive_task.result()
 
 
-async def _discard_connection(connection: _RealtimeConnection) -> None:
-    await asyncio.to_thread(connection.session.close, discard=True)
+def _release_connection_resources(connection: _RealtimeConnection) -> None:
+    """Close the session (releasing its slot) and discard unsubmitted audio.
+
+    Thread-safe and idempotent, so it is safe to call from the event loop (via
+    ``_discard_connection``) or from a detached teardown thread.
+    """
+    connection.session.close(discard=True)
     if not connection.final_audio_submitted:
-        await asyncio.to_thread(connection.recorder.discard)
+        connection.recorder.discard()
+
+
+async def _discard_connection(connection: _RealtimeConnection) -> None:
+    await asyncio.to_thread(_release_connection_resources, connection)
+
+
+async def _drain_disconnect_cleanup(
+    connection: _RealtimeConnection | None,
+    sender_task: asyncio.Task[None] | None,
+) -> None:
+    """Release connection resources, surviving handler cancellation.
+
+    On a clean exit the teardown is awaited normally (so the recorder is
+    discarded before the handler returns). On client disconnect the ASGI server
+    cancels this handler task, which cancels the awaited
+    ``to_thread(session.close, ...)`` before it runs — permanently leaking the
+    session slot. Catch that cancellation and finish the (thread-safe, idempotent)
+    teardown on a detached daemon thread asyncio cannot cancel, then propagate.
+    """
+    try:
+        if connection is not None:
+            await _discard_connection(connection)
+        if sender_task is not None:
+            await _finish_sender_task(sender_task, cancel=True)
+    except asyncio.CancelledError:
+        if connection is not None:
+            threading.Thread(
+                target=_release_connection_resources,
+                args=(connection,),
+                name="realtime-teardown",
+                daemon=True,
+            ).start()
+        raise
 
 
 async def _finish_sender_task(

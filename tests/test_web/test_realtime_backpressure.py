@@ -74,10 +74,7 @@ def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict:
 
 
 def _wait_for_active_count(manager: RealtimeSessionManager, expected: int) -> None:
-    # The slot releases only after RealtimeSession.close() joins its worker
-    # thread (itself up to a 2s join), so allow generous margin under load to
-    # avoid a flaky race with that join.
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + 2.0
     while time.monotonic() < deadline:
         if manager.active_count == expected:
             return
