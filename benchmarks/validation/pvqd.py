@@ -31,6 +31,8 @@ PVQD_DEMOGRAPHICS_ROW_COUNT = 297
 PVQD_CAPE_V_ROW_COUNT = PVQD_RATED_FILE_COUNT * 6
 PVQD_GRBAS_ROW_COUNT = PVQD_RATED_FILE_COUNT * 5
 PVQD_RATING_SCHEMA_VERSION = "pvqd-human-ratings-v1"
+PVQD_RATED_MANIFEST_SCHEMA_VERSION = "pvqd-rated-natural-speech-manifest-v1"
+PVQD_RATED_MANIFEST_PATH = Path(__file__).with_name("pvqd_rated_manifest_v1.json")
 
 PVQDRatingScale = Literal["cape_v", "grbas"]
 
@@ -173,6 +175,16 @@ PVQD_RATING_TO_WAV_FILE_ID_ALIASES = {
 
 def reference_source(anchor: PVQDNaturalSpeechAnchor) -> dict[str, object]:
     """Return the pinned source identity for one PVQD Mendeley file."""
+    validation_boundary = (
+        "Licensed natural-speech acoustic coverage only; not perceptual, listener, "
+        "diagnostic, pathology, clinical, or outcome validation."
+    )
+    if anchor.rating_file_id is not None:
+        validation_boundary = (
+            "Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings "
+            "for voice-quality validation workflows; not perceived gender, "
+            "diagnostic, pathology, clinical, or outcome validation."
+        )
     result: dict[str, object] = {
         "kind": "mendeley_public_file",
         "dataset": "PVQD",
@@ -183,13 +195,11 @@ def reference_source(anchor: PVQDNaturalSpeechAnchor) -> dict[str, object]:
         "filename": anchor.filename,
         "sha256": anchor.sha256,
         "size_bytes": anchor.size_bytes,
-        "validation_boundary": (
-            "Licensed natural-speech acoustic coverage only; not perceptual, listener, "
-            "diagnostic, pathology, clinical, or outcome validation."
-        ),
+        "validation_boundary": validation_boundary,
     }
     if anchor.rating_file_id is not None:
         result["rating_file_id"] = anchor.rating_file_id
+        result["rating_schema_version"] = PVQD_RATING_SCHEMA_VERSION
     return result
 
 
@@ -367,6 +377,39 @@ def rated_natural_speech_anchors(
     return tuple(anchors)
 
 
+def load_rated_natural_speech_anchors(
+    manifest_path: Path | None = None,
+) -> tuple[PVQDNaturalSpeechAnchor, ...]:
+    """Load the committed full PVQD human-rated natural-speech manifest."""
+    path = manifest_path or PVQD_RATED_MANIFEST_PATH
+    payload = json.loads(path.read_text())
+    if not isinstance(payload, dict):
+        raise ValueError("PVQD rated manifest must contain a JSON object")
+    if payload.get("schema_version") != PVQD_RATED_MANIFEST_SCHEMA_VERSION:
+        raise ValueError("Unsupported PVQD rated manifest schema")
+    if payload.get("dataset_doi") != PVQD_DATASET_DOI:
+        raise ValueError("PVQD rated manifest dataset DOI drifted")
+    if payload.get("dataset_version") != PVQD_DATASET_VERSION:
+        raise ValueError("PVQD rated manifest dataset version drifted")
+    if payload.get("rating_schema_version") != PVQD_RATING_SCHEMA_VERSION:
+        raise ValueError("PVQD rated manifest rating schema drifted")
+    if payload.get("rated_file_count") != PVQD_RATED_FILE_COUNT:
+        raise ValueError("PVQD rated manifest file count drifted")
+    entries = payload.get("entries")
+    if not isinstance(entries, list):
+        raise ValueError("PVQD rated manifest entries must be a list")
+    anchors = tuple(_anchor_from_manifest_entry(entry) for entry in entries)
+    if len(anchors) != PVQD_RATED_FILE_COUNT:
+        raise ValueError(
+            f"PVQD rated manifest expected {PVQD_RATED_FILE_COUNT} entries, "
+            f"got {len(anchors)}"
+        )
+    entry_ids = [anchor.entry_id for anchor in anchors]
+    if len(set(entry_ids)) != len(entry_ids):
+        raise ValueError("PVQD rated manifest contains duplicate entry IDs")
+    return anchors
+
+
 def _openpyxl_load_workbook():
     try:
         from openpyxl import load_workbook
@@ -479,6 +522,32 @@ def _natural_speech_anchor_from_payload(
         tags=("human_rated", "connected_speech", "cape_v_sentence_set"),
         rating_file_id=file_id,
     )
+
+
+def _anchor_from_manifest_entry(entry: object) -> PVQDNaturalSpeechAnchor:
+    if not isinstance(entry, dict):
+        raise ValueError("PVQD rated manifest entry must be an object")
+    tags = entry.get("tags")
+    if not isinstance(tags, list) or not tags:
+        raise ValueError("PVQD rated manifest entry tags must be a non-empty list")
+    tag_tuple = tuple(_required_str(tag, "manifest tag") for tag in tags)
+    rating_file_id = _required_str(entry.get("rating_file_id"), "rating_file_id")
+    anchor = PVQDNaturalSpeechAnchor(
+        entry_id=_required_str(entry.get("entry_id"), "entry_id"),
+        filename=_required_str(entry.get("filename"), "filename"),
+        file_id=_required_str(entry.get("file_id"), "file_id"),
+        sha256=_required_str(entry.get("sha256"), "sha256"),
+        size_bytes=_required_positive_int(entry.get("size_bytes"), "size_bytes"),
+        tags=tag_tuple,
+        rating_file_id=rating_file_id,
+    )
+    expected_entry_id = f"pvqd-{rating_file_id.lower()}-enss"
+    if anchor.entry_id != expected_entry_id:
+        raise ValueError(
+            f"PVQD rated manifest entry_id {anchor.entry_id!r} does not match "
+            f"rating_file_id {rating_file_id!r}"
+        )
+    return anchor
 
 
 def _rated_file_id_from_filename(filename: str) -> str:
@@ -668,6 +737,12 @@ def _optional_int(value: object, field_name: str) -> int | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"PVQD {field_name} must be numeric, got {value!r}")
     return int(value)
+
+
+def _required_positive_int(value: object, field_name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"PVQD {field_name} must be a positive integer")
+    return value
 
 
 def _characteristic_key(scale: PVQDRatingScale, value: str) -> str:

@@ -277,3 +277,14 @@ def test_rated_natural_speech_anchors_preserve_rating_id_alias(
     assert anchors[0].entry_id == "pvqd-st1001-enss"
     assert anchors[0].filename == "SJ1001_ENSS.wav"
     assert source["rating_file_id"] == "ST1001"
+
+
+def test_load_rated_natural_speech_anchors_reads_static_manifest() -> None:
+    anchors = pvqd.load_rated_natural_speech_anchors()
+
+    assert len(anchors) == pvqd.PVQD_RATED_FILE_COUNT
+    assert anchors[0].entry_id == "pvqd-bl01-enss"
+    assert anchors[0].rating_file_id == "BL01"
+    assert anchors[-1].entry_id == "pvqd-st2004-enss"
+    assert anchors[-1].filename == "SJ2004_ENSS.wav"
+    assert anchors[-1].rating_file_id == "ST2004"

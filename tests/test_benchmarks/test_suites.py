@@ -261,22 +261,28 @@ def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
     archive = manifest.archive("pvqd_v4")
 
     assert manifest.name == "pvqd-pilot"
-    assert manifest.version == "pvqd-pilot-v0.1"
+    assert manifest.version == "pvqd-rated-v0.1"
     assert manifest.metric_tolerances == {}
     assert archive.format == "mendeley_public_dataset"
     assert archive.license_spdx == "CC-BY-4.0"
     assert archive.commercial_use is True
     assert archive.redistribution == "attribution"
-    assert len(manifest.entries) == 3
-    assert {entry.bucket for entry in manifest.entries} == {"pvqd_natural_speech_pilot"}
-    assert [entry.source_name for entry in manifest.entries] == [
+    assert len(manifest.entries) == 296
+    assert {entry.bucket for entry in manifest.entries} == {"pvqd_rated_natural_speech"}
+    assert [entry.source_name for entry in manifest.entries[:3]] == [
         "BL01 ENSS.wav",
         "BL02 ENSS.wav",
         "BL03 ENSS.wav",
     ]
+    assert manifest.entries[-1].entry_id == "pvqd-st2004-enss"
+    assert manifest.entries[-1].source_name == "SJ2004_ENSS.wav"
+    assert manifest.entries[-1].reference_source is not None
+    assert manifest.entries[-1].reference_source["rating_file_id"] == "ST2004"
 
     for entry in manifest.entries:
-        assert {"pvqd", "natural_speech_pilot", "connected_speech"} <= set(entry.tags)
+        assert {"pvqd", "natural_speech", "human_rated", "connected_speech"} <= set(
+            entry.tags
+        )
         assert entry.license_note == "PVQD CC-BY-4.0; attribution required"
         assert entry.reference_source is not None
         assert entry.reference_source["kind"] == "mendeley_public_file"
@@ -285,9 +291,11 @@ def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
         assert entry.reference_source["file_id"]
         assert entry.reference_source["sha256"]
         assert entry.reference_source["size_bytes"]
+        assert entry.reference_source["rating_file_id"]
+        assert entry.reference_source["rating_schema_version"] == "pvqd-human-ratings-v1"
         boundary = str(entry.reference_source["validation_boundary"])
-        assert "natural-speech acoustic coverage only" in boundary
-        assert "not perceptual" in boundary
+        assert "published human CAPE-V/GRBAS ratings" in boundary
+        assert "not perceived gender" in boundary
         assert "diagnostic" in boundary
         assert "clinical" in boundary
 
