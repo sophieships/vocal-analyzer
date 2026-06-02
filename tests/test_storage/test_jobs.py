@@ -7,6 +7,7 @@ import pytest
 
 from vocal_analyzer.storage.jobs import (
     Job,
+    JobReadError,
     JobStore,
     UnsupportedSchemaVersionError,
 )
@@ -84,4 +85,23 @@ def test_job_store_rejects_unknown_schema_version(tmp_path: Path) -> None:
     path.write_text(payload)
 
     with pytest.raises(UnsupportedSchemaVersionError):
+        store.get(job.id)
+
+
+def test_job_store_wraps_malformed_job_json(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(input={}))
+    (tmp_path / "jobs" / job.id / "job.json").write_text("{not-json}\n")
+
+    with pytest.raises(JobReadError, match=job.id):
+        store.get(job.id)
+
+
+def test_job_store_wraps_malformed_result_json(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(input={}))
+    store.update(job.id, status="done", phase="done", result={"analysis": {}})
+    (tmp_path / "jobs" / job.id / "result.json").write_text("{not-json}\n")
+
+    with pytest.raises(JobReadError, match=job.id):
         store.get(job.id)

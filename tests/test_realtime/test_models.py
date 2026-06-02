@@ -39,6 +39,17 @@ def _exercise():
     return build_exercise_library(profile)[0]
 
 
+def _resonance_exercise():
+    profile = ExerciseTargetProfile(
+        pitch_anchor_hz=180.0,
+        pitch_low_hz=150.0,
+        pitch_high_hz=220.0,
+        resonance_anchor_hz=1120.0,
+        history_count=2,
+    )
+    return build_exercise_library(profile)[-1]
+
+
 def _make_packet() -> RealtimePacket:
     return RealtimePacket(
         packet_index=3,
@@ -126,6 +137,20 @@ def test_config_exercise_round_trip_and_json_serializes() -> None:
     assert data["exercise"]["id"] == "constant-pitch"
     assert json.loads(json.dumps(data)) == data
     assert RealtimeConfig.from_dict(data) == config
+
+
+def test_config_resonance_exercise_requires_resonance_metric_enabled() -> None:
+    with pytest.raises(ValueError, match="resonance exercises"):
+        RealtimeConfig(
+            enabled_metrics=("levels", "pitch"),
+            exercise=_resonance_exercise(),
+        )
+
+    config = RealtimeConfig(
+        enabled_metrics=("levels", "pitch", "resonance"),
+        exercise=_resonance_exercise(),
+    )
+    assert config.exercise == _resonance_exercise()
 
 
 def test_schema_literals_are_stable_wire_contracts() -> None:

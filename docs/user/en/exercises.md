@@ -10,6 +10,7 @@ The Live Mic panel can score short guided exercises while audio is streaming.
 Targets are built from recent saved analyses when history is available, so the
 pitch and resonance goals start from your own measured range rather than from a
 fixed gender threshold.
+The adaptive profile uses the most recent 100 completed analyses.
 
 ## Exercise types
 
@@ -20,6 +21,9 @@ fixed gender threshold.
 - **Intonation Arc** follows a phrase-like rise and return.
 - **Resonance Target** tracks live formant dispersion near your recent
   resonance baseline.
+
+Exercise contours loop after their listed duration while the microphone keeps
+streaming, so a longer practice run repeats the same target path.
 
 ## Reading the score
 

@@ -78,7 +78,7 @@
       window.crypto.getRandomValues(bytes);
       return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
     }
-    return String(Date.now()) + Math.random().toString(36).slice(2).padEnd(16, '0');
+    throw new Error('Secure random token generation is unavailable.');
   }
 
   function communityParticipantToken() {

@@ -41,6 +41,15 @@ class UnsupportedSchemaVersionError(Exception):
         self.expected = expected
 
 
+class JobReadError(Exception):
+    """A persisted job blob exists but cannot be read as a valid job."""
+
+    def __init__(self, job_id: str, path: Path, message: str) -> None:
+        super().__init__(f"Failed to read job {job_id!r} from {path}: {message}")
+        self.job_id = job_id
+        self.path = path
+
+
 def encode_cursor(created_at: str, job_id: str) -> str:
     """Encode a stable value cursor for descending job lists."""
     token = f"{created_at}|{job_id}".encode()
@@ -300,10 +309,21 @@ class JobStore:
         path = self._job_path(job_id)
         if not path.exists():
             return None
-        job = Job.from_dict(json.loads(path.read_text()))
+        try:
+            job = Job.from_dict(json.loads(path.read_text()))
+        except UnsupportedSchemaVersionError:
+            raise
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            raise JobReadError(job_id, path, str(exc)) from exc
         if job.result_path is None:
             return job
-        result_payload = json.loads(self._result_path(job).read_text())
+        result_path = self._result_path(job)
+        try:
+            result_payload = json.loads(result_path.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise JobReadError(job_id, result_path, str(exc)) from exc
+        if not isinstance(result_payload, dict):
+            raise JobReadError(job_id, result_path, "result payload must be an object")
         found = result_payload.pop("schema_version", None)
         if found != SCHEMA_VERSION:
             raise UnsupportedSchemaVersionError(

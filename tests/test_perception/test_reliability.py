@@ -33,6 +33,8 @@ def test_reliability_scores_high_agreement_synthetic_ratings() -> None:
     assert score.schema_version == RELIABILITY_SCHEMA_VERSION
     assert score.n_items == 5
     assert score.n_raters == 3
+    assert score.icc_complete_item_count == 5
+    assert score.to_dict()["icc_complete_item_count"] == 5
     assert score.icc_2_1 > 0.99
     assert score.krippendorff_alpha > 0.99
     assert math.isnan(score.intra_rater_mean_abs_diff)
@@ -64,6 +66,44 @@ def test_reliability_scores_intra_rater_repeat_consistency() -> None:
     assert score.intra_rater_pair_count == 2
     assert score.intra_rater_mean_abs_diff == pytest.approx(0.75)
     assert score.krippendorff_alpha > 0.95
+
+
+def test_reliability_reports_complete_case_items_for_icc() -> None:
+    score = score_reliability(
+        item_ids=["speaker-a", "speaker-a", "speaker-b"],
+        rater_ids=["rater-1", "rater-2", "rater-1"],
+        values=[20.0, 21.0, 60.0],
+        target_name="perceived_femininity",
+    )
+
+    assert score.n_items == 2
+    assert score.n_raters == 2
+    assert score.icc_complete_item_count == 1
+    assert math.isnan(score.icc_2_1)
+
+
+def test_intra_rater_repeat_mae_weights_repeat_cells_equally() -> None:
+    score = score_reliability(
+        item_ids=[
+            "speaker-a",
+            "speaker-a",
+            "speaker-a",
+            "speaker-b",
+            "speaker-b",
+        ],
+        rater_ids=[
+            "rater-1",
+            "rater-1",
+            "rater-1",
+            "rater-1",
+            "rater-1",
+        ],
+        values=[0.0, 10.0, 20.0, 100.0, 102.0],
+        target_name="perceived_femininity",
+    )
+
+    assert score.intra_rater_pair_count == 4
+    assert score.intra_rater_mean_abs_diff == pytest.approx(23.0 / 3.0)
 
 
 def test_reliability_scores_low_agreement_lower_than_high_agreement() -> None:

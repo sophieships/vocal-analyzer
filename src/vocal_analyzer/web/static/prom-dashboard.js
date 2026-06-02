@@ -31,7 +31,10 @@
   async function readJsonResponse(resp) {
     try {
       return await resp.json();
-    } catch (_err) {
+    } catch (err) {
+      if (window.console && window.console.warn) {
+        window.console.warn('Failed to parse PROM JSON response:', err);
+      }
       return null;
     }
   }

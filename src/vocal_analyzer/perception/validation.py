@@ -330,7 +330,7 @@ def normalize_rater_group(value: str | None) -> str:
         "trans_non_binary",
     }:
         return RATER_GROUP_TRANS_NONBINARY
-    return normalized
+    return RATER_GROUP_UNSPECIFIED
 
 
 def cross_validate_ridge_by_rater_group(

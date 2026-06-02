@@ -126,6 +126,7 @@ def test_normalize_rater_group_collapses_trans_nonbinary_cohort() -> None:
     assert normalize_rater_group("trans") == RATER_GROUP_TRANS_NONBINARY
     assert normalize_rater_group("non-binary") == RATER_GROUP_TRANS_NONBINARY
     assert normalize_rater_group("prefer_not_to_say") == "unspecified"
+    assert normalize_rater_group("rare free text cohort") == "unspecified"
     assert normalize_rater_group(None) == "unspecified"
 
 
@@ -165,7 +166,7 @@ def test_cross_validate_ridge_by_rater_group_scores_cohorts_separately() -> None
         RATER_GROUP_CIS,
         RATER_GROUP_TRANS_NONBINARY,
     }
-    assert not report.skipped_groups
+    assert report.skipped_groups == ()
     for group_score in report.rater_group_scores:
         assert group_score.n_speaker_groups == 12
         assert group_score.cross_validation.score.macro_mae < 1e-5
@@ -194,3 +195,5 @@ def test_cross_validate_ridge_by_rater_group_skips_undersized_group() -> None:
         RATER_GROUP_TRANS_NONBINARY
     ]
     assert report.skipped_groups[0].reason == "insufficient_speaker_groups_for_requested_splits"
+    assert report.skipped_groups[0].n_samples == 2
+    assert report.skipped_groups[0].n_speaker_groups == 2

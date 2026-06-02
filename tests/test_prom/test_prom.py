@@ -93,6 +93,24 @@ def test_prom_store_appends_and_lists_tvq_mtf_responses(tmp_path) -> None:
     assert json.loads(store.tvq_mtf_path.read_text().splitlines()[0])["id"] == "older"
 
 
+def test_prom_store_sorts_responses_by_parsed_datetime(tmp_path) -> None:
+    store = PromStore(tmp_path)
+    later = store.create_tvq_mtf_response(
+        response_id="later",
+        created_at="2026-06-02T12:00:00+00:00",
+        responses=_responses(2),
+    )
+    earlier_with_larger_clock_hour = store.create_tvq_mtf_response(
+        response_id="earlier",
+        created_at="2026-06-02T13:00:00+02:00",
+        responses=_responses(1),
+    )
+
+    rows = store.list_tvq_mtf_responses()
+
+    assert rows == [later, earlier_with_larger_clock_hour]
+
+
 def test_prom_store_rejects_unsupported_schema(tmp_path) -> None:
     store = PromStore(tmp_path)
     store.tvq_mtf_path.write_text(
@@ -165,6 +183,7 @@ def test_prom_trend_report_correlates_scores_with_analysis_metrics() -> None:
 
     assert report["schema_version"] == "prom-longitudinal-v1"
     assert report["paired_count"] == 2
+    assert report["max_pairing_days"] == 30
     assert report["correlations"] == [
         {
             "metric": "pitch_median_hz",
@@ -214,6 +233,30 @@ def test_prom_trend_pairing_uses_timezone_normalized_nearest_timestamps() -> Non
     assert report["paired_count"] == 2
     by_metric = {row["metric"]: row for row in report["correlations"]}
     assert by_metric["pitch_median_hz"]["pearson_r"] == -1.0
+
+
+def test_prom_trend_pairing_skips_analyses_outside_window() -> None:
+    response = TVQMtfResponse(
+        id="row-1",
+        created_at="2026-06-01T12:00:00+00:00",
+        responses=_responses(3),
+    )
+    analysis = AnalysisMetricPoint(
+        job_id="job-1",
+        created_at="2026-05-01T12:00:00+00:00",
+        metrics={"pitch_median_hz": 150.0},
+    )
+
+    report = build_prom_trend_report(
+        responses=[response],
+        analysis_points=[analysis],
+        max_pairing_days=7,
+    )
+
+    assert report["paired_count"] == 0
+    assert report["pairing_policy"] == (
+        "nearest_unused_analysis_within_window_earlier_timestamp_wins_ties"
+    )
 
 
 def test_analysis_point_from_result_extracts_acoustic_and_perception_metrics() -> None:

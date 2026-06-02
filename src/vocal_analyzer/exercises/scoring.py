@@ -13,7 +13,7 @@ from vocal_analyzer.exercises.models import (
 
 
 def target_value_at(exercise: ExerciseDefinition, timestamp_s: float) -> float:
-    """Interpolate the target value for an exercise at a timestamp."""
+    """Interpolate the target value, looping after the exercise duration."""
     t = timestamp_s % exercise.duration_s
     previous = exercise.targets[0]
     for current in exercise.targets[1:]:

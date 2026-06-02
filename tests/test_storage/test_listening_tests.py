@@ -172,6 +172,78 @@ def test_select_balanced_rating_stimuli_limits_rating_trials_by_bucket() -> None
     assert sorted(selected_buckets) == ["high", "low"]
 
 
+def test_select_balanced_rating_stimuli_handles_missing_and_uneven_buckets() -> None:
+    stimuli = [
+        ListeningStimulus(
+            id="low-1",
+            audio_path=Path("low-1.wav"),
+            metadata={"sampling_bucket": "low"},
+        ),
+        ListeningStimulus(
+            id="low-2",
+            audio_path=Path("low-2.wav"),
+            metadata={"sampling_bucket": "low"},
+        ),
+        ListeningStimulus(
+            id="low-3",
+            audio_path=Path("low-3.wav"),
+            metadata={"sampling_bucket": "low"},
+        ),
+        ListeningStimulus(id="missing", audio_path=Path("missing.wav")),
+        ListeningStimulus(
+            id="blank",
+            audio_path=Path("blank.wav"),
+            metadata={"sampling_bucket": " "},
+        ),
+        ListeningStimulus(
+            id="high-1",
+            audio_path=Path("high-1.wav"),
+            metadata={"sampling_bucket": "high"},
+        ),
+    ]
+
+    first = select_balanced_rating_stimuli(
+        stimuli,
+        seed="alpha",
+        max_rating_trials=4,
+        balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+    )
+    second = select_balanced_rating_stimuli(
+        stimuli,
+        seed="alpha",
+        max_rating_trials=4,
+        balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+    )
+
+    first_ids = [stimulus.id for stimulus in first]
+    assert first_ids == [stimulus.id for stimulus in second]
+    assert len(first_ids) == 4
+    assert "high-1" in first_ids
+    assert any(stimulus.id in {"missing", "blank"} for stimulus in first)
+
+
+def test_select_balanced_rating_stimuli_keeps_all_ratings_when_limit_exceeds_available() -> None:
+    stimuli = [
+        ListeningStimulus(id="cal", audio_path=Path("cal.wav"), calibration=True),
+        ListeningStimulus(id="a", audio_path=Path("a.wav")),
+        ListeningStimulus(id="b", audio_path=Path("b.wav")),
+        ListeningStimulus(
+            id="check",
+            audio_path=Path("check.wav"),
+            attention_expected_response="masculine",
+        ),
+    ]
+
+    selected = select_balanced_rating_stimuli(
+        stimuli,
+        seed="alpha",
+        max_rating_trials=10,
+        balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+    )
+
+    assert selected == stimuli
+
+
 def test_community_session_is_rate_limited_and_records_collection_mode(
     tmp_path: Path,
 ) -> None:
@@ -209,6 +281,26 @@ def test_community_session_is_rate_limited_and_records_collection_mode(
         )
 
 
+def test_community_rate_limit_isolated_by_collection_mode(tmp_path: Path) -> None:
+    _write_manifest(tmp_path)
+    store = ListeningTestStore(tmp_path)
+
+    research = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        participant_token="participant-token",
+        collection_mode="research",
+    )
+    community = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        participant_token="participant-token",
+        collection_mode="community_validation",
+        max_sessions_per_day=1,
+    )
+
+    assert research.collection_mode == "research"
+    assert community.collection_mode == "community_validation"
+
+
 def test_rate_limit_scan_skips_future_session_schema(tmp_path: Path) -> None:
     _write_manifest(tmp_path)
     store = ListeningTestStore(tmp_path)
@@ -236,3 +328,22 @@ def test_rate_limit_scan_skips_future_session_schema(tmp_path: Path) -> None:
     )
 
     assert session.collection_mode == "community_validation"
+
+
+def test_rate_limit_scan_logs_skipped_malformed_session(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _write_manifest(tmp_path)
+    store = ListeningTestStore(tmp_path)
+    (store.sessions_dir / "malformed.json").write_text("{not-json}\n")
+
+    session = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        participant_token="participant-token",
+        collection_mode="community_validation",
+        max_sessions_per_day=1,
+    )
+
+    assert session.collection_mode == "community_validation"
+    assert "Skipping malformed listening-test session" in caplog.text

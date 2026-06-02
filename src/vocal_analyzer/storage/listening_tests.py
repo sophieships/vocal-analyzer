@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import random
 import re
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from platformdirs import user_data_dir
+
+logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION: Final[str] = "1"
 MANIFEST_SCHEMA_VERSION: Final[str] = "1"
@@ -65,6 +68,10 @@ class UnsupportedSchemaVersionError(ListeningTestError):
 
 class StimulusManifestError(ListeningTestError):
     """The local stimulus manifest is missing or malformed."""
+
+    def __init__(self, message: str, *, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class SessionNotFoundError(ListeningTestError):
@@ -539,7 +546,8 @@ class ListeningTestStore:
         stimuli = self.load_stimuli()
         if not stimuli:
             raise StimulusManifestError(
-                f"No listening-test stimuli are configured at {self.manifest_path}"
+                f"No listening-test stimuli are configured at {self.manifest_path}",
+                reason="no_stimuli",
             )
         collection_mode = _validate_collection_mode(collection_mode)
         balance_by_metadata_key = _validate_metadata_key(balance_by_metadata_key)
@@ -608,7 +616,13 @@ class ListeningTestStore:
                 json.JSONDecodeError,
                 UnsupportedSchemaVersionError,
                 ValueError,
-            ):
+            ) as exc:
+                logger.warning(
+                    "Skipping malformed listening-test session %s while enforcing "
+                    "local rate limits.",
+                    path,
+                    exc_info=exc,
+                )
                 continue
             if (
                 session.participant_hash == participant_hash
@@ -664,7 +678,7 @@ class ListeningTestStore:
         session = self.get_session(session_id)
         if session.attention_failures:
             raise AttentionCheckFailedError(
-                "Session failed an attention check and is excluded."
+                "Session failed an integrity check and is excluded."
             )
         if trial_id in session.rated_trial_ids:
             raise DuplicateRatingError(f"trial {trial_id!r} is already rated")
@@ -690,7 +704,7 @@ class ListeningTestStore:
             )
             self._write_session(failed)
             raise AttentionCheckFailedError(
-                "Attention check failed; this listening-test session is excluded."
+                "Integrity check failed; this listening-test session is excluded."
             )
 
         record = RatingRecord(

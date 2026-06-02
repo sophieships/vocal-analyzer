@@ -54,7 +54,6 @@ from vocal_analyzer.engine.timeline import (
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import (
-    EXERCISE_LIBRARY_SCHEMA_VERSION,
     build_exercise_library,
 )
 from vocal_analyzer.exercises.targets import derive_exercise_target_profile
@@ -97,6 +96,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
+from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
@@ -906,8 +906,8 @@ async def get_evidence_status() -> JSONResponse:
     return JSONResponse(build_evidence_status_catalog())
 
 
-@router.get("/exercises")
-async def get_exercises() -> JSONResponse:
+@router.get("/exercises", response_model=ExerciseLibraryView)
+async def get_exercises() -> ExerciseLibraryView:
     """Return adaptive realtime exercise definitions for the current history."""
     results: list[AnalysisResult] = []
     jobs, _ = _get_job_store().list(kind="analyze", status="done", limit=100)
@@ -920,16 +920,15 @@ async def get_exercises() -> JSONResponse:
         try:
             results.append(AnalysisResult.from_dict(analysis_payload))
         except (KeyError, TypeError, ValueError):
+            logger.warning(
+                "Skipping malformed analysis %s while building realtime exercises.",
+                job.id,
+                exc_info=True,
+            )
             continue
     profile = derive_exercise_target_profile(results)
     exercises = build_exercise_library(profile)
-    return JSONResponse(
-        {
-            "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
-            "profile": profile.to_dict(),
-            "items": [exercise.to_dict() for exercise in exercises],
-        }
-    )
+    return ExerciseLibraryView.from_domain(profile=profile, exercises=exercises)
 
 
 @router.post("/jobs")

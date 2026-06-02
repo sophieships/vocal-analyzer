@@ -49,6 +49,33 @@ def _seed_done_job(
     web_api._get_job_store().create(job)
 
 
+def _seed_raw_done_job(
+    *,
+    job_id: str,
+    created_at: str,
+    result: dict,
+) -> None:
+    path = web_api._get_job_store().artifact_path(job_id, "voice.wav")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"RIFF")
+    job = Job.new(
+        id=job_id,
+        input={},
+        audio_path=str(path),
+        filename="voice.wav",
+    )
+    job = job.with_updates(
+        status="done",
+        phase="done",
+        message="Done",
+        result=result,
+        created_at=created_at,
+        updated_at=created_at,
+        label="voice.wav",
+    )
+    web_api._get_job_store().create(job)
+
+
 def test_prom_instrument_endpoint_returns_scoring_metadata(client) -> None:
     resp = client.get("/api/v1/prom/tvq-mtf")
 
@@ -129,8 +156,66 @@ def test_prom_trends_pair_responses_with_completed_analysis_history(client) -> N
     assert payload["response_count"] == 2
     assert payload["analysis_count"] == 2
     assert payload["paired_count"] == 2
+    assert payload["max_pairing_days"] == 30
     by_metric = {row["metric"]: row for row in payload["correlations"]}
     assert by_metric["pitch_median_hz"]["pearson_r"] == -1.0
     assert by_metric["pitch_median_hz"]["boundary"] == (
         "descriptive_correlation_only_not_causal_or_diagnostic"
     )
+
+
+def test_prom_trends_analysis_limit_is_independent_from_response_limit(client) -> None:
+    for day, score, job_id, pitch in [
+        ("01", 3, "job-1", 150.0),
+        ("02", 2, "job-2", 200.0),
+    ]:
+        client.post(
+            "/api/v1/prom/tvq-mtf/responses",
+            json={
+                "responses": [score] * 30,
+                "created_at": f"2026-06-{day}T12:00:00+00:00",
+            },
+        )
+        _seed_done_job(
+            job_id=job_id,
+            created_at=f"2026-06-{day}T12:05:00+00:00",
+            pitch_median=pitch,
+        )
+
+    resp = client.get("/api/v1/prom/tvq-mtf/trends?limit=2&analysis_limit=1")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["response_count"] == 2
+    assert payload["analysis_count"] == 1
+    assert payload["paired_count"] == 1
+
+
+def test_prom_trends_logs_and_skips_malformed_analysis(
+    client,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client.post(
+        "/api/v1/prom/tvq-mtf/responses",
+        json={
+            "responses": [2] * 30,
+            "created_at": "2026-06-02T12:00:00+00:00",
+        },
+    )
+    _seed_raw_done_job(
+        job_id="broken",
+        created_at="2026-06-02T12:04:00+00:00",
+        result={"analysis": {"not": "a valid result"}},
+    )
+    _seed_done_job(
+        job_id="good",
+        created_at="2026-06-02T12:05:00+00:00",
+        pitch_median=200.0,
+    )
+
+    resp = client.get("/api/v1/prom/tvq-mtf/trends?analysis_limit=2")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["analysis_count"] == 1
+    assert "Skipping malformed analysis broken" in caplog.text

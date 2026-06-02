@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from math import isfinite, sqrt
 from typing import Final
 
@@ -14,6 +14,7 @@ PROM_LONGITUDINAL_SCHEMA_VERSION: Final[str] = "prom-longitudinal-v1"
 PROM_CORRELATION_BOUNDARY: Final[str] = (
     "descriptive_correlation_only_not_causal_or_diagnostic"
 )
+DEFAULT_PROM_PAIRING_WINDOW_DAYS: Final[int] = 30
 
 
 @dataclass(frozen=True)
@@ -89,11 +90,21 @@ def build_prom_trend_report(
     *,
     responses: list[TVQMtfResponse],
     analysis_points: list[AnalysisMetricPoint],
+    max_pairing_days: int = DEFAULT_PROM_PAIRING_WINDOW_DAYS,
 ) -> dict[str, object]:
     """Pair PROM rows with saved analyses and report descriptive correlations."""
-    ordered_responses = sorted(responses, key=lambda row: row.created_at)
-    ordered_analysis = sorted(analysis_points, key=lambda row: row.created_at)
-    pairs = _pair_nearest_by_timestamp(ordered_responses, ordered_analysis)
+    if max_pairing_days < 0:
+        raise ValueError("max_pairing_days must be non-negative")
+    ordered_responses = sorted(responses, key=lambda row: _datetime_sort_key(row.created_at))
+    ordered_analysis = sorted(
+        analysis_points,
+        key=lambda row: (_datetime_sort_key(row.created_at), row.job_id),
+    )
+    pairs = _pair_nearest_by_timestamp(
+        ordered_responses,
+        ordered_analysis,
+        max_pairing_days=max_pairing_days,
+    )
     metric_names = sorted({name for _, point in pairs for name in point.metrics})
     correlations = [
         _correlate_metric(metric_name, pairs)
@@ -105,6 +116,8 @@ def build_prom_trend_report(
         "response_count": len(ordered_responses),
         "analysis_count": len(ordered_analysis),
         "paired_count": len(pairs),
+        "max_pairing_days": max_pairing_days,
+        "pairing_policy": "nearest_unused_analysis_within_window_earlier_timestamp_wins_ties",
         "responses": [response.to_dict() for response in reversed(ordered_responses)],
         "analysis_points": [point.to_dict() for point in reversed(ordered_analysis)],
         "correlations": [correlation.to_dict() for correlation in correlations],
@@ -114,8 +127,15 @@ def build_prom_trend_report(
 def _pair_nearest_by_timestamp(
     responses: list[TVQMtfResponse],
     analysis_points: list[AnalysisMetricPoint],
+    *,
+    max_pairing_days: int,
 ) -> list[tuple[TVQMtfResponse, AnalysisMetricPoint]]:
-    """Pair each PROM row with the nearest unused analysis timestamp."""
+    """Pair each PROM row with the nearest unused analysis timestamp.
+
+    Ties are resolved by the pre-sorted analysis order: earlier timestamp, then
+    job ID. Analyses outside ``max_pairing_days`` are left unpaired.
+    """
+    max_delta = timedelta(days=max_pairing_days)
     remaining = [
         (point, parsed)
         for point in analysis_points
@@ -132,9 +152,11 @@ def _pair_nearest_by_timestamp(
             remaining,
             key=lambda point: abs((point[1] - response_time).total_seconds()),
         )
+        if abs(best[1] - response_time) > max_delta:
+            continue
         remaining.remove(best)
         pairs.append((response, best[0]))
-    pairs.sort(key=lambda pair: pair[0].created_at)
+    pairs.sort(key=lambda pair: _datetime_sort_key(pair[0].created_at))
     return pairs
 
 
@@ -185,3 +207,7 @@ def _parse_iso_datetime_or_none(value: str) -> datetime | None:
         return parse_iso_datetime(value)
     except ValueError:
         return None
+
+
+def _datetime_sort_key(value: str) -> datetime:
+    return _parse_iso_datetime_or_none(value) or datetime.max.replace(tzinfo=UTC)

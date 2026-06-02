@@ -351,6 +351,14 @@ class RealtimeConfig:
         object.__setattr__(self, "packet_duration_s", packet_duration_s)
         if self.exercise is not None and not isinstance(self.exercise, ExerciseDefinition):
             raise ValueError("exercise must be an ExerciseDefinition or None")
+        if (
+            self.exercise is not None
+            and self.exercise.metric == "formant_dispersion_hz"
+            and "resonance" not in enabled_metrics
+        ):
+            raise ValueError(
+                "resonance exercises require 'resonance' in enabled_metrics"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         return {

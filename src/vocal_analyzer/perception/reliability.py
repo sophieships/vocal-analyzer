@@ -25,6 +25,7 @@ class ReliabilityScore:
     n_raters: int
     n_ratings: int
     icc_2_1: float
+    icc_complete_item_count: int
     krippendorff_alpha: float
     intra_rater_mean_abs_diff: float
     intra_rater_pair_count: int
@@ -39,6 +40,10 @@ class ReliabilityScore:
             raise ValueError("n_raters must be positive")
         if self.n_ratings < 1:
             raise ValueError("n_ratings must be positive")
+        if self.icc_complete_item_count < 0:
+            raise ValueError("icc_complete_item_count must be non-negative")
+        if self.icc_complete_item_count > self.n_items:
+            raise ValueError("icc_complete_item_count must not exceed n_items")
         if self.intra_rater_pair_count < 0:
             raise ValueError("intra_rater_pair_count must be non-negative")
 
@@ -50,6 +55,7 @@ class ReliabilityScore:
             "n_raters": self.n_raters,
             "n_ratings": self.n_ratings,
             "icc_2_1": self.icc_2_1,
+            "icc_complete_item_count": self.icc_complete_item_count,
             "krippendorff_alpha": self.krippendorff_alpha,
             "intra_rater_mean_abs_diff": self.intra_rater_mean_abs_diff,
             "intra_rater_pair_count": self.intra_rater_pair_count,
@@ -90,6 +96,7 @@ def score_reliability(
         n_raters=matrix.shape[1],
         n_ratings=int(value_array.shape[0]),
         icc_2_1=_icc_2_1(matrix),
+        icc_complete_item_count=_icc_complete_item_count(matrix),
         krippendorff_alpha=_krippendorff_alpha_interval(matrix),
         intra_rater_mean_abs_diff=intra_mean_abs_diff,
         intra_rater_pair_count=intra_pair_count,
@@ -162,6 +169,10 @@ def _icc_2_1(matrix: FloatArray) -> float:
     return float((ms_items - ms_error) / denominator)
 
 
+def _icc_complete_item_count(matrix: FloatArray) -> int:
+    return int(np.count_nonzero(~np.isnan(matrix).any(axis=1)))
+
+
 def _krippendorff_alpha_interval(matrix: FloatArray) -> float:
     observed = 0.0
     for row in matrix:
@@ -190,18 +201,22 @@ def _intra_rater_repeat_mae(
     for item_id, rater_id, value in zip(item_ids, rater_ids, values, strict=True):
         cells[(str(item_id), str(rater_id))].append(float(value))
 
-    diffs: list[float] = []
+    cell_mean_diffs: list[float] = []
+    pair_count = 0
     for cell_values in cells.values():
         if len(cell_values) < 2:
             continue
+        diffs: list[float] = []
         for left, right in combinations(cell_values, 2):
             diffs.append(abs(left - right))
-    if not diffs:
+        pair_count += len(diffs)
+        cell_mean_diffs.append(float(np.mean(np.asarray(diffs, dtype=np.float64))))
+    if not cell_mean_diffs:
         return float("nan"), 0
-    mean_abs_diff = float(np.mean(np.asarray(diffs, dtype=np.float64)))
+    mean_abs_diff = float(np.mean(np.asarray(cell_mean_diffs, dtype=np.float64)))
     if not isfinite(mean_abs_diff):
         return float("nan"), 0
-    return mean_abs_diff, len(diffs)
+    return mean_abs_diff, pair_count
 
 
 __all__ = [
