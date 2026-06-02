@@ -6,6 +6,8 @@ import time
 
 import numpy as np
 
+from vocal_analyzer.exercises.models import ExerciseFrameScore
+from vocal_analyzer.exercises.scoring import score_exercise_frame
 from vocal_analyzer.realtime.levels import LevelMetrics, compute_level_metrics
 from vocal_analyzer.realtime.models import (
     RealtimeConfidenceLabel,
@@ -98,6 +100,7 @@ class StreamingAnalyzer:
             sibilants = self._sibilants_if_enabled(end_sample)
             quality = self._quality_if_enabled(end_sample)
             resonance = self._resonance_if_enabled(end_sample)
+            exercise = self._exercise_score(position.timestamp_s, frame, resonance)
             latency_ms = (time.perf_counter() - frame_started) * 1000.0
             packets.append(
                 RealtimePacket(
@@ -109,6 +112,7 @@ class StreamingAnalyzer:
                     sibilants=sibilants,
                     quality=quality,
                     resonance=resonance,
+                    exercise=exercise,
                     status=RealtimeStatus(
                         analysis_latency_ms=round(latency_ms, 3),
                         queue_depth=0,
@@ -205,6 +209,24 @@ class StreamingAnalyzer:
         return estimate_live_resonance(
             self._buffer.window_ending_at(end_sample, RESONANCE_WINDOW_S),
             sample_rate_hz=self.config.sample_rate_hz,
+        )
+
+    def _exercise_score(
+        self,
+        timestamp_s: float,
+        frame: RealtimeFrameMetrics,
+        resonance: RealtimeResonanceEstimate | None,
+    ) -> ExerciseFrameScore | None:
+        if self.config.exercise is None:
+            return None
+        return score_exercise_frame(
+            self.config.exercise,
+            timestamp_s=timestamp_s,
+            voiced=frame.voiced,
+            f0_hz=frame.f0_hz,
+            formant_dispersion_hz=(
+                resonance.formant_dispersion_hz if resonance is not None else None
+            ),
         )
 
 

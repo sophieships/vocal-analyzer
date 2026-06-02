@@ -6,6 +6,9 @@ from typing import get_args
 import pytest
 
 import vocal_analyzer.realtime as realtime
+from vocal_analyzer.exercises.library import build_exercise_library
+from vocal_analyzer.exercises.scoring import score_exercise_frame
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
@@ -23,6 +26,17 @@ from vocal_analyzer.realtime.models import (
     RealtimeSibilantEstimate,
     RealtimeStatus,
 )
+
+
+def _exercise():
+    profile = ExerciseTargetProfile(
+        pitch_anchor_hz=180.0,
+        pitch_low_hz=150.0,
+        pitch_high_hz=220.0,
+        resonance_anchor_hz=1120.0,
+        history_count=2,
+    )
+    return build_exercise_library(profile)[0]
 
 
 def _make_packet() -> RealtimePacket:
@@ -104,6 +118,16 @@ def test_config_round_trip_and_json_serializes() -> None:
     assert RealtimeConfig.from_dict(data) == config
 
 
+def test_config_exercise_round_trip_and_json_serializes() -> None:
+    config = RealtimeConfig(exercise=_exercise())
+
+    data = config.to_dict()
+
+    assert data["exercise"]["id"] == "constant-pitch"
+    assert json.loads(json.dumps(data)) == data
+    assert RealtimeConfig.from_dict(data) == config
+
+
 def test_schema_literals_are_stable_wire_contracts() -> None:
     assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
     assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
@@ -127,6 +151,7 @@ def test_config_wire_key_set_is_stable() -> None:
         "enabled_metrics",
         "rolling_window_s",
         "packet_duration_s",
+        "exercise",
     }
 
 
@@ -198,6 +223,34 @@ def test_packet_round_trip_and_json_serializes() -> None:
     assert RealtimePacket.from_dict(data) == packet
 
 
+def test_packet_exercise_score_round_trip_and_json_serializes() -> None:
+    exercise_score = score_exercise_frame(
+        _exercise(),
+        timestamp_s=0.060,
+        voiced=True,
+        f0_hz=181.0,
+    )
+    packet = _make_packet()
+    with_exercise = RealtimePacket(
+        packet_index=packet.packet_index,
+        timestamp_s=packet.timestamp_s,
+        input=packet.input,
+        frame=packet.frame,
+        rolling=packet.rolling,
+        sibilants=packet.sibilants,
+        quality=packet.quality,
+        resonance=packet.resonance,
+        exercise=exercise_score,
+        status=packet.status,
+    )
+
+    data = with_exercise.to_dict()
+
+    assert data["exercise"]["exercise_id"] == "constant-pitch"
+    assert json.loads(json.dumps(data)) == data
+    assert RealtimePacket.from_dict(data) == with_exercise
+
+
 def test_packet_wire_key_set_is_stable() -> None:
     data = _make_packet().to_dict()
 
@@ -211,6 +264,7 @@ def test_packet_wire_key_set_is_stable() -> None:
         "sibilants",
         "quality",
         "resonance",
+        "exercise",
         "status",
     }
 
@@ -413,7 +467,7 @@ def test_from_dict_rejects_missing_required_wire_keys(
 
 @pytest.mark.parametrize(
     "key",
-    ["input", "frame", "rolling", "sibilants", "quality", "resonance", "status"],
+    ["input", "frame", "rolling", "sibilants", "quality", "resonance", "exercise", "status"],
 )
 def test_packet_from_dict_rejects_non_mapping_nested_payloads(key: str) -> None:
     data = _make_packet().to_dict()

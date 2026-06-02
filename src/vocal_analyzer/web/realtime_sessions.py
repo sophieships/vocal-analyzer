@@ -252,6 +252,7 @@ class RealtimeSession:
             sibilants=packet.sibilants,
             quality=packet.quality,
             resonance=packet.resonance,
+            exercise=packet.exercise,
             status=status,
             schema_version=packet.schema_version,
         )
