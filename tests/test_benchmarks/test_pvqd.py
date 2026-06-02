@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from benchmarks.manifest_pvqd_pilot import rated_cohort_manifest
 from benchmarks.validation import pvqd
 
 openpyxl = pytest.importorskip("openpyxl")
@@ -201,3 +202,54 @@ def test_materialize_workbook_verifies_identity_and_writes_provenance(
     assert provenance["file"]["id"] == "file-1"
     assert provenance["file"]["sha256"] == workbook.sha256
     assert provenance["file"]["size_bytes"] == len(payload)
+
+
+def test_rated_natural_speech_anchors_build_manifest_entries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pvqd, "PVQD_RATED_FILE_COUNT", 2)
+    targets = (
+        pvqd.PVQDVoiceQualityTargets("BL01", 10.0, 11.0, 12.0, 13.0),
+        pvqd.PVQDVoiceQualityTargets("BL02", 20.0, 21.0, 22.0, 23.0),
+    )
+    payload = {
+        "files": [
+            {
+                "filename": "BL01 ENSS.wav",
+                "id": "wav-1",
+                "status": "COMPLETED",
+                "content_details": {"sha256_hash": "a" * 64, "size": 12},
+            },
+            {
+                "filename": "BL02 ENSS.wav",
+                "id": "wav-2",
+                "status": "COMPLETED",
+                "content_details": {"sha256_hash": "b" * 64, "size": 13},
+            },
+        ]
+    }
+
+    anchors = pvqd.rated_natural_speech_anchors(targets, payload)
+    manifest = rated_cohort_manifest(anchors)
+
+    assert [anchor.entry_id for anchor in anchors] == [
+        "pvqd-bl01-enss",
+        "pvqd-bl02-enss",
+    ]
+    assert anchors[0].sha256 == "a" * 64
+    assert manifest.version == "pvqd-rated-v0.1"
+    assert [entry.source_name for entry in manifest.entries] == [
+        "BL01 ENSS.wav",
+        "BL02 ENSS.wav",
+    ]
+    assert manifest.entries[0].reference_source["file_id"] == "wav-1"
+
+
+def test_rated_natural_speech_anchors_reject_missing_wavs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(pvqd, "PVQD_RATED_FILE_COUNT", 1)
+    targets = (pvqd.PVQDVoiceQualityTargets("BL01", 10.0, 11.0, 12.0, 13.0),)
+
+    with pytest.raises(FileNotFoundError, match=r"BL01 ENSS\.wav"):
+        pvqd.rated_natural_speech_anchors(targets, {"files": []})

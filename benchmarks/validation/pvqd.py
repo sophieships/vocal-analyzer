@@ -320,6 +320,39 @@ def voice_quality_targets(
     return tuple(targets)
 
 
+def rated_natural_speech_anchors(
+    targets: tuple[PVQDVoiceQualityTargets, ...],
+    dataset_payload: object,
+) -> tuple[PVQDNaturalSpeechAnchor, ...]:
+    """Build pinned natural-speech anchors for every rated PVQD target."""
+    files = _validated_dataset_files(dataset_payload)
+    by_filename = {
+        file_payload.get("filename"): file_payload
+        for file_payload in files
+        if isinstance(file_payload.get("filename"), str)
+    }
+    anchors: list[PVQDNaturalSpeechAnchor] = []
+    missing: list[str] = []
+    for target in targets:
+        filename = f"{target.file_id} ENSS.wav"
+        file_payload = by_filename.get(filename)
+        if file_payload is None:
+            missing.append(filename)
+            continue
+        anchors.append(_natural_speech_anchor_from_payload(target.file_id, file_payload))
+    if missing:
+        raise FileNotFoundError(
+            "Could not find rated PVQD WAV file(s) in Mendeley payload: "
+            + ", ".join(missing)
+        )
+    if len(anchors) != PVQD_RATED_FILE_COUNT:
+        raise ValueError(
+            f"PVQD rated anchors expected {PVQD_RATED_FILE_COUNT} files, "
+            f"got {len(anchors)}"
+        )
+    return tuple(anchors)
+
+
 def _openpyxl_load_workbook():
     try:
         from openpyxl import load_workbook
@@ -391,6 +424,40 @@ def _validate_workbook_metadata(
             f"PVQD workbook {workbook.filename!r} is not completed: "
             f"{file_payload.get('status')}"
         )
+
+
+def _natural_speech_anchor_from_payload(
+    file_id: str,
+    file_payload: dict[str, object],
+) -> PVQDNaturalSpeechAnchor:
+    filename = f"{file_id} ENSS.wav"
+    if file_payload.get("filename") != filename:
+        raise ValueError(
+            f"PVQD WAV filename mismatch for {file_id}: expected {filename!r}, "
+            f"got {file_payload.get('filename')!r}"
+        )
+    if file_payload.get("status") not in {None, "COMPLETED"}:
+        raise ValueError(
+            f"PVQD WAV {filename!r} is not completed: {file_payload.get('status')}"
+        )
+    mendeley_file_id = file_payload.get("id")
+    if not isinstance(mendeley_file_id, str) or not mendeley_file_id:
+        raise ValueError(f"PVQD WAV {filename!r} is missing a Mendeley file id")
+    details = _content_details(file_payload)
+    sha256 = details.get("sha256_hash")
+    if not isinstance(sha256, str) or not sha256:
+        raise ValueError(f"PVQD WAV {filename!r} is missing a SHA256 hash")
+    size = details.get("size", file_payload.get("size"))
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        raise ValueError(f"PVQD WAV {filename!r} is missing a positive size")
+    return PVQDNaturalSpeechAnchor(
+        entry_id=f"pvqd-{file_id.lower()}-enss",
+        filename=filename,
+        file_id=mendeley_file_id,
+        sha256=sha256,
+        size_bytes=size,
+        tags=("human_rated", "connected_speech", "cape_v_sentence_set"),
+    )
 
 
 def _workbook_download_url(

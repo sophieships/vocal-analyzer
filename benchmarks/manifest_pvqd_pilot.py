@@ -42,6 +42,18 @@ def _natural_speech_entry(anchor: pvqd.PVQDNaturalSpeechAnchor) -> CorpusEntry:
     )
 
 
+def rated_cohort_manifest(
+    anchors: tuple[pvqd.PVQDNaturalSpeechAnchor, ...],
+) -> SuiteManifest:
+    """Return a PVQD manifest for the full human-rated cohort."""
+    return SuiteManifest(
+        name="pvqd-pilot",
+        version="pvqd-rated-v0.1",
+        archives=ARCHIVES,
+        entries=tuple(_natural_speech_entry(anchor) for anchor in anchors),
+    )
+
+
 PVQD_PILOT_MANIFEST = SuiteManifest(
     name="pvqd-pilot",
     version="pvqd-pilot-v0.1",
