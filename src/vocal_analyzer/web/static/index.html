@@ -13,6 +13,7 @@
     <div class="header-tabs">
       <button class="header-tab active" data-tab="analyzer" id="tab-analyzer">Analyzer</button>
       <button class="header-tab" data-tab="listening" id="tab-listening">Listening Test</button>
+      <button class="header-tab" data-tab="prom" id="tab-prom">PROM</button>
       <button class="header-tab" data-tab="benchmarks" id="tab-benchmarks">Benchmarks</button>
     </div>
     <div class="upload-area">
@@ -372,6 +373,83 @@
     </main>
   </div>
 
+  <!-- ═══ PROM / longitudinal outcomes view ═══ -->
+  <div id="prom-view" class="hidden">
+    <main class="prom-dashboard" aria-labelledby="prom-title">
+      <header class="prom-header">
+        <div>
+          <h2 id="prom-title">TVQ-MtF / TWVQ</h2>
+          <p id="prom-summary">Loading scoring metadata...</p>
+        </div>
+        <div class="prom-status" id="prom-status" role="status"></div>
+      </header>
+
+      <div class="prom-layout">
+        <section class="prom-panel prom-entry-panel">
+          <div class="prom-panel-header">
+            <h3>Response Entry</h3>
+            <span id="prom-score-range">30-120</span>
+          </div>
+          <form id="prom-tvq-form" autocomplete="off">
+            <div class="prom-response-grid" id="prom-response-grid"></div>
+            <label class="settings-field prom-notes-field">
+              <span class="settings-label">Notes</span>
+              <textarea id="prom-notes" name="notes" rows="3" maxlength="500"></textarea>
+            </label>
+            <button type="submit" class="settings-action" id="prom-save-btn">
+              Save Response
+            </button>
+          </form>
+        </section>
+
+        <section class="prom-panel prom-trend-panel">
+          <div class="prom-score-strip">
+            <div>
+              <span>Latest Score</span>
+              <strong id="prom-latest-score">--</strong>
+            </div>
+            <div>
+              <span>Responses</span>
+              <strong id="prom-response-count">0</strong>
+            </div>
+            <div>
+              <span>Paired Sessions</span>
+              <strong id="prom-paired-count">0</strong>
+            </div>
+          </div>
+          <div class="prom-table-wrap">
+            <h3>Recent Responses</h3>
+            <table class="prom-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Total</th>
+                  <th>Mean</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="prom-responses-body"></tbody>
+            </table>
+          </div>
+          <div class="prom-table-wrap">
+            <h3>Descriptive Correlations</h3>
+            <table class="prom-table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>n</th>
+                  <th>r</th>
+                </tr>
+              </thead>
+              <tbody id="prom-correlations-body"></tbody>
+            </table>
+            <p class="prom-boundary" id="prom-boundary"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
   <!-- ═══ Benchmark dashboard view ═══ -->
   <div id="benchmark-view" class="hidden">
     <div class="bench-dashboard">
@@ -509,6 +587,7 @@
   <script src="realtime-client.js"></script>
   <script src="realtime-dashboard.js"></script>
   <script src="listening-test.js"></script>
+  <script src="prom-dashboard.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
