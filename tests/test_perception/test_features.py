@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -80,3 +81,19 @@ def test_feature_vector_serializes_schema_and_order() -> None:
     assert restored.schema_version == FEATURE_SCHEMA_VERSION
     assert restored.names == FEATURE_NAMES
     np.testing.assert_allclose(restored.as_array(), vector.as_array())
+
+
+def test_feature_vector_does_not_export_suppressed_raw_h1_h2() -> None:
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    voice_quality = result.voice_quality
+    assert voice_quality is not None
+    result.voice_quality = replace(
+        voice_quality,
+        raw_h1_h2_suppressed_at_high_f0=True,
+        preferred_metric=None,
+    )
+
+    vector = export_feature_vector(result)
+
+    raw_h1_h2_index = FEATURE_NAMES.index("voice_raw_h1_h2_db")
+    assert np.isnan(vector.as_array()[raw_h1_h2_index])

@@ -130,6 +130,12 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
     whole = result.formants.whole_recording
     per_vowel = result.formants.per_vowel
     per_aggregate = per_vowel.aggregate if per_vowel is not None else None
+    raw_h1_h2 = (
+        voice_quality.raw_h1_h2_db
+        if voice_quality is not None
+        and not voice_quality.raw_h1_h2_suppressed_at_high_f0
+        else None
+    )
     alpha = voice_quality.alpha_ratio_db if voice_quality is not None else None
     hammarberg = voice_quality.hammarberg_index_db if voice_quality is not None else None
     alpha_minus_hammarberg = (
@@ -153,7 +159,7 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
         result.pitch.iqr_hz,
         result.pitch.pitch_dynamism_quotient,
         result.harmonicity.mean_hnr_db,
-        voice_quality.raw_h1_h2_db if voice_quality is not None else None,
+        raw_h1_h2,
         voice_quality.corrected_h1_h2_db if voice_quality is not None else None,
         voice_quality.h1_a3_db if voice_quality is not None else None,
         voice_quality.residual_h1_db if voice_quality is not None else None,
