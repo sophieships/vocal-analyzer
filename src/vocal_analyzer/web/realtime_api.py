@@ -559,18 +559,32 @@ async def _discard_connection(connection: _RealtimeConnection) -> None:
     await asyncio.to_thread(_release_connection_resources, connection)
 
 
+def _teardown_connection_thread(connection: _RealtimeConnection) -> None:
+    """Detached-thread entry point for teardown that logs failures.
+
+    A bare thread target would route any exception to the default thread
+    excepthook (stderr, no context); wrap it so a rare recorder-discard failure
+    on the disconnect path is logged through the module logger instead.
+    """
+    try:
+        _release_connection_resources(connection)
+    except Exception:
+        logger.exception("Realtime detached connection teardown failed.")
+
+
 async def _drain_disconnect_cleanup(
     connection: _RealtimeConnection | None,
     sender_task: asyncio.Task[None] | None,
 ) -> None:
     """Release connection resources, surviving handler cancellation.
 
-    On a clean exit the teardown is awaited normally (so the recorder is
-    discarded before the handler returns). On client disconnect the ASGI server
-    cancels this handler task, which cancels the awaited
-    ``to_thread(session.close, ...)`` before it runs — permanently leaking the
-    session slot. Catch that cancellation and finish the (thread-safe, idempotent)
-    teardown on a detached daemon thread asyncio cannot cancel, then propagate.
+    On a clean exit the teardown is awaited normally (so unsubmitted audio is
+    discarded synchronously before the handler returns). On client disconnect
+    the ASGI server cancels this handler task, which cancels the awaited
+    ``to_thread(_release_connection_resources, ...)`` (session close + recorder
+    discard) before it runs — permanently leaking the session slot. Catch that
+    cancellation and finish the (thread-safe, idempotent) teardown on a detached
+    daemon thread asyncio cannot cancel, then propagate.
     """
     try:
         if connection is not None:
@@ -580,7 +594,7 @@ async def _drain_disconnect_cleanup(
     except asyncio.CancelledError:
         if connection is not None:
             threading.Thread(
-                target=_release_connection_resources,
+                target=_teardown_connection_thread,
                 args=(connection,),
                 name="realtime-teardown",
                 daemon=True,
