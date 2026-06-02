@@ -100,6 +100,13 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   acoustic cues, not validated gender-perception predictors.
 - CPPS, alpha ratio, Hammarberg index, and spectral slope are descriptive
   timbre cues unless a future comparator lane explicitly anchors them.
+- TVQ-MtF / Trans Woman Voice Questionnaire PROM tracking is validated
+  self-report scoring, not an acoustic or listener-perception model. The app
+  stores numbered 30-item responses on the published 1-4 scale and reports the
+  30-120 total locally. Longitudinal correlations between those totals and
+  acoustic/PVQD-perception metrics are descriptive within-user trend cues only:
+  they are not causal, diagnostic, clinical, treatment-outcome, or
+  perceived-gender validation.
 
 ### Experimental
 
