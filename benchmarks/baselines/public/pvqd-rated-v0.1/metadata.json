@@ -1,0 +1,19 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "pvqd-rated-v0.1",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "feat/pvqd-perception-validation",
+    "dirty": false,
+    "sha": "283c04f4f938b52e6d0247f8f0c325825191918a",
+    "short_sha": "283c04f"
+  },
+  "subset": "all",
+  "suite": "pvqd-pilot",
+  "timestamp": "2026-06-02T08:50:08.717116+00:00"
+}
