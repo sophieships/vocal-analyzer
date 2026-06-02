@@ -122,6 +122,19 @@ tracking, background noise, clipping, short recordings, and sample-rate
 limits, so the dashboard treats them as supporting timbre context
 rather than entries on the H1-H2 / CPPS preferred-metric ladder.
 
+## PVQD perception
+
+When the bundled `pvqd-perception-v1` artifact is available, the
+dashboard can show a PVQD-validated voice-quality perception tile. It
+predicts CAPE-V severity, roughness, breathiness, and strain on the
+same 0-100 rating scale used by the published PVQD human ratings, and
+shows the held-out MAE as its uncertainty.
+
+This tile is deliberately narrow. It is validated only against PVQD
+CAPE-V voice-quality ratings, not perceived gender, diagnosis,
+pathology screening, treatment outcome, or a clinician's judgement for
+an individual recording.
+
 ## Reference bands
 
 Vocal Analyzer **does not** overlay a gender reference band on the

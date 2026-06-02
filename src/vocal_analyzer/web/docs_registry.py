@@ -49,6 +49,7 @@ _RAW: Final[dict[str, str]] = {
     "spectral_slope": "voice-quality#ltas-complements",
     "jitter_local": "voice-quality#perturbation-measures",
     "shimmer_local": "voice-quality#perturbation-measures",
+    "voice_quality_perception": "voice-quality#pvqd-perception",
     # ── HNR ───────────────────────────────────────────────────────
     "hnr_db": "hnr",
     # ── Sibilants ─────────────────────────────────────────────────
