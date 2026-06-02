@@ -107,6 +107,10 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
+- Rater-aware perceived-gender modeling infrastructure has a synthetic dry-run
+  (`benchmarks.perception.simulated_gender_ratings`) with cohort validation and
+  reliability checks. It is labeled synthetic-only and does not raise any
+  evidence tier.
 
 ## Runtime evidence status
 

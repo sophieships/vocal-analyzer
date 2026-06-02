@@ -82,9 +82,27 @@ therefore model and report rater groups separately when data supports it,
 including trans/nonbinary and cis listener groups. Pooled reports are allowed
 only as summaries; they do not erase per-group held-out scores or reliability.
 
+The rater-aware validation helper normalizes rater cohorts into `cis`,
+`trans_nonbinary`, or `unspecified`, then runs speaker-grouped validation for
+the pooled table and every cohort with enough speaker groups. Undersized
+cohorts are reported as skipped rather than folded silently into the pooled
+score.
+
 ## Reliability
 
 For human rating datasets, validation reports should include inter-rater and,
 when repeated items exist, intra-rater reliability. The modeling pipeline can be
 dry-run with synthetic targets, but synthetic reports must be labeled as
 synthetic and cannot raise an evidence tier.
+
+The first reliability implementation reports ICC(2,1), interval
+Krippendorff alpha, and mean absolute within-rater repeat difference. ICC uses
+complete item rows; Krippendorff alpha tolerates missing item/rater cells.
+Repeated ratings by the same rater for the same item are averaged for inter-
+rater scoring and used directly for the intra-rater repeat score.
+
+The synthetic perceived-gender dry run in
+`benchmarks/perception/simulated_gender_ratings.py` exists only to exercise the
+pipeline. It creates simulated speaker/rater rows, runs pooled and rater-group
+cross-validation, and computes reliability. Its report is always
+`synthetic_dry_run_only` and does not validate perceived-gender predictions.

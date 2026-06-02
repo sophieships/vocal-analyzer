@@ -12,6 +12,9 @@ import numpy.typing as npt
 from vocal_analyzer.perception.models import RidgeModel
 
 VALIDATION_SCHEMA_VERSION: Final = "perception-validation-v1"
+RATER_GROUP_CIS: Final = "cis"
+RATER_GROUP_TRANS_NONBINARY: Final = "trans_nonbinary"
+RATER_GROUP_UNSPECIFIED: Final = "unspecified"
 
 FloatArray = npt.NDArray[np.float64]
 IndexArray = npt.NDArray[np.int64]
@@ -102,6 +105,66 @@ class CrossValidationReport:
             "alpha": self.alpha,
             "groups": list(self.groups),
             "score": self.score.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class SkippedRaterGroup:
+    """A rater group that could not be scored independently."""
+
+    rater_group: str
+    reason: str
+    n_samples: int
+    n_speaker_groups: int
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "rater_group": self.rater_group,
+            "reason": self.reason,
+            "n_samples": self.n_samples,
+            "n_speaker_groups": self.n_speaker_groups,
+        }
+
+
+@dataclass(frozen=True)
+class RaterGroupRegressionScore:
+    """Grouped regression report for one normalized rater cohort."""
+
+    rater_group: str
+    cross_validation: CrossValidationReport
+    n_samples: int
+    n_speaker_groups: int
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "rater_group": self.rater_group,
+            "n_samples": self.n_samples,
+            "n_speaker_groups": self.n_speaker_groups,
+            "cross_validation": self.cross_validation.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class RaterGroupValidationReport:
+    """Pooled and per-rater-group grouped validation report."""
+
+    pooled: CrossValidationReport
+    rater_group_scores: tuple[RaterGroupRegressionScore, ...]
+    skipped_groups: tuple[SkippedRaterGroup, ...]
+    schema_version: str = VALIDATION_SCHEMA_VERSION
+
+    def __post_init__(self) -> None:
+        if self.schema_version != VALIDATION_SCHEMA_VERSION:
+            raise ValueError(f"Unsupported validation schema {self.schema_version!r}")
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "schema_version": self.schema_version,
+            "pooled": self.pooled.to_dict(),
+            "rater_group_scores": [
+                group_score.to_dict() for group_score in self.rater_group_scores
+            ],
+            "skipped_groups": [group.to_dict() for group in self.skipped_groups],
         }
 
 
@@ -248,6 +311,104 @@ def cross_validate_ridge(
     )
 
 
+def normalize_rater_group(value: str | None) -> str:
+    """Normalize rater cohorts into cis, trans/nonbinary, or unspecified."""
+    if value is None:
+        return RATER_GROUP_UNSPECIFIED
+    normalized = value.strip().lower().replace("-", "_").replace("/", "_")
+    if not normalized or normalized == "prefer_not_to_say":
+        return RATER_GROUP_UNSPECIFIED
+    if normalized == RATER_GROUP_CIS:
+        return RATER_GROUP_CIS
+    if normalized in {
+        "trans",
+        "nonbinary",
+        "non_binary",
+        "nb",
+        "trans_nb",
+        "trans_nonbinary",
+        "trans_non_binary",
+    }:
+        return RATER_GROUP_TRANS_NONBINARY
+    return normalized
+
+
+def cross_validate_ridge_by_rater_group(
+    features: npt.ArrayLike,
+    targets: npt.ArrayLike,
+    *,
+    speaker_groups: npt.ArrayLike,
+    rater_groups: npt.ArrayLike,
+    feature_names: tuple[str, ...],
+    target_names: tuple[str, ...],
+    n_splits: int = 5,
+    alpha: float = 1.0,
+    bootstrap_iterations: int = 1000,
+    random_seed: int = 0,
+) -> RaterGroupValidationReport:
+    """Run pooled and per-rater-group ridge CV with speaker-grouped folds."""
+    x = _as_feature_matrix(features, len(feature_names))
+    y = _as_target_matrix(targets)
+    speaker_array = _as_group_array(speaker_groups)
+    rater_array = _as_rater_group_array(rater_groups)
+    _validate_row_counts(x, y, speaker_array)
+    if rater_array.shape[0] != x.shape[0]:
+        raise ValueError("rater_groups length must match row count")
+
+    pooled = cross_validate_ridge(
+        x,
+        y,
+        groups=speaker_array,
+        feature_names=feature_names,
+        target_names=target_names,
+        n_splits=n_splits,
+        alpha=alpha,
+        bootstrap_iterations=bootstrap_iterations,
+        random_seed=random_seed,
+    )
+
+    group_scores: list[RaterGroupRegressionScore] = []
+    skipped: list[SkippedRaterGroup] = []
+    for rater_group in sorted(set(rater_array.tolist())):
+        mask = rater_array == rater_group
+        group_speakers = speaker_array[mask]
+        n_speaker_groups = int(np.unique(group_speakers).size)
+        n_samples = int(np.count_nonzero(mask))
+        if n_speaker_groups < n_splits:
+            skipped.append(
+                SkippedRaterGroup(
+                    rater_group=str(rater_group),
+                    reason="insufficient_speaker_groups_for_requested_splits",
+                    n_samples=n_samples,
+                    n_speaker_groups=n_speaker_groups,
+                )
+            )
+            continue
+        group_scores.append(
+            RaterGroupRegressionScore(
+                rater_group=str(rater_group),
+                cross_validation=cross_validate_ridge(
+                    x[mask],
+                    y[mask],
+                    groups=group_speakers,
+                    feature_names=feature_names,
+                    target_names=target_names,
+                    n_splits=n_splits,
+                    alpha=alpha,
+                    bootstrap_iterations=bootstrap_iterations,
+                    random_seed=random_seed,
+                ),
+                n_samples=n_samples,
+                n_speaker_groups=n_speaker_groups,
+            )
+        )
+    return RaterGroupValidationReport(
+        pooled=pooled,
+        rater_group_scores=tuple(group_scores),
+        skipped_groups=tuple(skipped),
+    )
+
+
 def held_out_ridge_score(
     features: npt.ArrayLike,
     targets: npt.ArrayLike,
@@ -300,6 +461,23 @@ def _as_group_array(groups: npt.ArrayLike) -> npt.NDArray[np.str_]:
         if not group_id:
             raise ValueError("groups must contain non-empty string speaker IDs")
         normalized.append(group_id)
+    return np.asarray(normalized, dtype=str)
+
+
+def _as_rater_group_array(groups: npt.ArrayLike) -> npt.NDArray[np.str_]:
+    array = np.asarray(groups, dtype=object)
+    if array.ndim != 1:
+        raise ValueError("rater_groups must be a 1D array")
+    if array.size == 0:
+        raise ValueError("rater_groups must not be empty")
+    normalized: list[str] = []
+    for value in array:
+        if value is None:
+            normalized.append(RATER_GROUP_UNSPECIFIED)
+            continue
+        if not isinstance(value, str):
+            raise ValueError("rater_groups must contain strings or None")
+        normalized.append(normalize_rater_group(value))
     return np.asarray(normalized, dtype=str)
 
 
