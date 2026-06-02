@@ -69,6 +69,7 @@ from vocal_analyzer.models.timeline import (
     TimelineData,
 )
 from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.perception.gender import build_gender_perception_status
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -856,6 +857,7 @@ def _run_analysis(
                 for name, evidence in result.metric_evidence.items()
             },
             "evidence_status": build_evidence_status(metric_displays),
+            "perceived_gender": build_gender_perception_status(),
             "summary": summary,
             "ranges": ranges_data,
             "vowel_space_svg": vowel_space_svg,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -33,9 +34,21 @@ def _write_api_manifest(root: Path) -> None:
                         "audio_path": "stimuli/calibration.wav",
                         "calibration": True,
                     },
-                    {"id": "voice-a", "audio_path": "stimuli/voice-a.wav"},
-                    {"id": "voice-b", "audio_path": "stimuli/voice-b.wav"},
-                    {"id": "voice-c", "audio_path": "stimuli/voice-c.wav"},
+                    {
+                        "id": "voice-a",
+                        "audio_path": "stimuli/voice-a.wav",
+                        "metadata": {"sampling_bucket": "low"},
+                    },
+                    {
+                        "id": "voice-b",
+                        "audio_path": "stimuli/voice-b.wav",
+                        "metadata": {"sampling_bucket": "mid"},
+                    },
+                    {
+                        "id": "voice-c",
+                        "audio_path": "stimuli/voice-c.wav",
+                        "metadata": {"sampling_bucket": "high"},
+                    },
                     {
                         "id": "attention",
                         "audio_path": "stimuli/attention.wav",
@@ -95,6 +108,84 @@ def test_listening_api_rejects_missing_consent(client: TestClient) -> None:
     response = client.post(
         "/api/v1/listening-tests/sessions",
         json={"consented": False},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "consent_required"
+
+
+def test_community_validation_status_reports_task_limits(client: TestClient) -> None:
+    response = client.get("/api/v1/listening-tests/community/status")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["available"] is True
+    assert payload["rating_count"] == 3
+    assert payload["default_max_rating_trials"] == 12
+    assert payload["sessions_per_day"] == 1
+    assert payload["balance_by_metadata_key"] == "sampling_bucket"
+
+
+def test_community_validation_session_is_limited_blind_and_rate_limited(
+    client: TestClient,
+) -> None:
+    participant_token = "community-rater-token"
+
+    response = client.post(
+        "/api/v1/listening-tests/community/sessions",
+        json={
+            "consented": True,
+            "rater_group": "nonbinary",
+            "participant_token": participant_token,
+            "randomization_seed": "alpha",
+            "max_rating_trials": 2,
+        },
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["collection_mode"] == "community_validation"
+    assert payload["max_rating_trials"] == 2
+    assert payload["trial_count"] == 4
+    assert len([trial for trial in payload["trials"] if trial["kind"] == "trial"]) == 3
+    assert "stimulus_id" not in payload["trials"][0]
+    assert "attention_check" not in json.dumps(payload)
+
+    stored_session = listening_test_api._get_listening_store().get_session(
+        payload["session_id"]
+    )
+    session_text = (
+        listening_test_api._get_listening_store().sessions_dir
+        / f"{payload['session_id']}.json"
+    ).read_text()
+    assert stored_session.participant_hash == hashlib.sha256(
+        participant_token.encode()
+    ).hexdigest()
+    assert participant_token not in session_text
+    assert stored_session.balance_by_metadata_key == "sampling_bucket"
+    assert len([trial for trial in stored_session.trials if trial.kind == "rating"]) == 2
+
+    second = client.post(
+        "/api/v1/listening-tests/community/sessions",
+        json={
+            "consented": True,
+            "participant_token": participant_token,
+            "randomization_seed": "beta",
+        },
+    )
+    assert second.status_code == 429
+    assert second.json()["code"] == "listening_rate_limited"
+
+
+def test_community_validation_session_rejects_missing_consent(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/v1/listening-tests/community/sessions",
+        json={
+            "consented": False,
+            "participant_token": "community-rater-token",
+        },
     )
 
     assert response.status_code == 422

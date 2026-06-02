@@ -13,6 +13,7 @@
   const consentPanel = document.getElementById('listening-consent-panel');
   const consentForm = document.getElementById('listening-consent-form');
   const consentCheck = document.getElementById('listening-consent');
+  const communityTask = document.getElementById('listening-community-task');
   const raterGroup = document.getElementById('listening-rater-group');
   const startBtn = document.getElementById('listening-start-btn');
   const trialPanel = document.getElementById('listening-trial-panel');
@@ -26,6 +27,7 @@
   const completePanel = document.getElementById('listening-complete-panel');
   const completeText = document.getElementById('listening-complete-text');
   const newSessionBtn = document.getElementById('listening-new-session-btn');
+  const COMMUNITY_TOKEN_KEY = 'vocalAnalyzer.communityListeningToken.v1';
 
   function readApiError(data, fallback) {
     if (!data) return fallback;
@@ -67,6 +69,27 @@
       summaryEl.textContent = 'Stimulus manifest unavailable.';
       if (startBtn) startBtn.disabled = true;
       setStatus(err.message, true);
+    }
+  }
+
+  function makeParticipantToken() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+    }
+    return String(Date.now()) + Math.random().toString(36).slice(2).padEnd(16, '0');
+  }
+
+  function communityParticipantToken() {
+    try {
+      const existing = window.localStorage && window.localStorage.getItem(COMMUNITY_TOKEN_KEY);
+      if (existing && existing.length >= 16) return existing;
+      const token = makeParticipantToken();
+      if (window.localStorage) window.localStorage.setItem(COMMUNITY_TOKEN_KEY, token);
+      return token;
+    } catch (_err) {
+      return makeParticipantToken();
     }
   }
 
@@ -126,9 +149,12 @@
       audioEl.load();
     }
     if (completeText && state.session) {
+      const noun = state.session.collection_mode === 'community_validation'
+        ? 'validation ratings'
+        : 'ratings';
       completeText.textContent = (
         state.session.rated_count + ' of ' + state.session.trial_count
-        + ' ratings saved locally.'
+        + ' ' + noun + ' saved locally.'
       );
     }
     setStatus('Complete');
@@ -148,7 +174,14 @@
         consented: true,
         rater_group: raterGroup && raterGroup.value ? raterGroup.value : null,
       };
-      const resp = await fetch(window.apiClient.createListeningSession(), {
+      const useCommunityTask = Boolean(communityTask && communityTask.checked);
+      if (useCommunityTask) {
+        body.participant_token = communityParticipantToken();
+      }
+      const endpoint = useCommunityTask
+        ? window.apiClient.createCommunityListeningSession()
+        : window.apiClient.createListeningSession();
+      const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

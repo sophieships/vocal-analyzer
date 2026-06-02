@@ -6,15 +6,19 @@ Prepared 2026-06-02 for the Reception validation track.
 
 This protocol defines the local blind listening-test platform added in Phase 2.
 It supports consented collection of anonymized perceived-gender ratings for
-locally configured audio stimuli. It does not ship a perceived-gender model,
-raise any evidence tier, or claim that acoustic measurements predict listener
-judgement.
+locally configured audio stimuli. Phase 3 adds an opt-in "help validate" task
+mode that keeps sessions short, balances sampled stimuli across manifest
+buckets, and rate-limits each browser-local participant token. It does not ship
+a perceived-gender model, raise any evidence tier, or claim that acoustic
+measurements predict listener judgement.
 
 The software boundary is intentionally modest:
 
 - Stimuli are configured by a local `stimuli.v1.json` manifest under the
   user data directory.
 - Sessions randomize the manifest into blinded trial IDs.
+- Opt-in community validation sessions use the same blinded schedule with a
+  capped, bucket-balanced subset of rating trials.
 - Audio is served by session trial URL, not by stimulus ID or file name.
 - Ratings are appended to a schema-versioned local JSONL file.
 - Calibration and attention-check trials are represented in the same blinded
@@ -38,6 +42,7 @@ The platform stores:
 - A random session ID.
 - A SHA-256 hash of the optional participant token, or a hash of a generated
   random token when none is provided.
+- Collection mode: `research` or `community_validation`.
 - Optional rater cohort: `cis`, `trans`, `nonbinary`, or
   `prefer_not_to_say`.
 - Trial ID, internal stimulus ID, trial kind, perceived-gender response,
@@ -74,7 +79,10 @@ Example:
     },
     {
       "id": "speaker-042-read-001",
-      "audio_path": "stimuli/speaker-042-read-001.wav"
+      "audio_path": "stimuli/speaker-042-read-001.wav",
+      "metadata": {
+        "sampling_bucket": "read-speech"
+      }
     },
     {
       "id": "attention-001",
@@ -91,6 +99,11 @@ Example:
 payloads never expose the manifest `id` or `audio_path`; they expose only a
 session trial ID and an audio URL for that trial.
 
+Community validation sessions use `metadata.sampling_bucket` when present to
+select a balanced subset before final trial randomization. Missing buckets are
+allowed and are grouped as `unspecified`; study owners should choose buckets
+that prevent over-sampling one speaker group, prompt type, or recording source.
+
 ## Randomization
 
 Session creation uses a recorded randomization seed. Calibration stimuli are
@@ -101,6 +114,11 @@ generate a seed.
 
 The randomization seed is stored with the session so downstream audit can
 reconstruct the schedule if needed. It is not a model feature.
+
+Community validation uses the same randomization seed after selecting the
+balanced subset. The default software cap is 12 ordinary rating trials per
+session, plus calibration and attention checks, with one community session per
+browser-local participant token per day.
 
 ## Attention Checks
 
@@ -137,4 +155,5 @@ all of the following are true:
   sample size allows.
 - The model artifact records schema versions, random seeds, target labels,
   exclusions, and uncertainty.
-
+- `benchmarks.perception.gender_perception_gate` reports `blessed: true` for a
+  real, non-synthetic validation report.

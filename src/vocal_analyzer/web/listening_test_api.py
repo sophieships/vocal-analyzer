@@ -12,6 +12,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import Field, field_validator
 
 from vocal_analyzer.storage.listening_tests import (
+    DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+    DEFAULT_COMMUNITY_MAX_RATING_TRIALS,
+    DEFAULT_COMMUNITY_SESSIONS_PER_DAY,
     DEFAULT_CONSENT_VERSION,
     RATER_GROUPS,
     RATING_RESPONSES,
@@ -21,6 +24,7 @@ from vocal_analyzer.storage.listening_tests import (
     ListeningSession,
     ListeningTestStore,
     SessionNotFoundError,
+    SessionRateLimitError,
     StimulusManifestError,
     TrialNotFoundError,
     UnsupportedSchemaVersionError,
@@ -29,6 +33,7 @@ from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.errors import (
     CODE_CONSENT_REQUIRED,
     CODE_LISTENING_ATTENTION_CHECK_FAILED,
+    CODE_LISTENING_RATE_LIMITED,
     CODE_LISTENING_RATING_EXISTS,
     CODE_LISTENING_SESSION_NOT_FOUND,
     CODE_LISTENING_TEST_NO_STIMULI,
@@ -55,6 +60,33 @@ class ListeningSessionCreate(BaseDTO):
     rater_group: str | None = Field(default=None, max_length=32)
     participant_token: str | None = Field(default=None, max_length=128)
     randomization_seed: str | None = Field(default=None, max_length=128)
+
+    @field_validator("rater_group")
+    @classmethod
+    def _validate_rater_group(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if value not in RATER_GROUPS:
+            raise ValueError(
+                "rater_group must be one of: " + ", ".join(sorted(RATER_GROUPS))
+            )
+        return value
+
+
+class CommunityListeningSessionCreate(BaseDTO):
+    """Request body for an opt-in community validation listening task."""
+
+    consented: bool
+    consent_version: str = Field(default=CONSENT_VERSION, min_length=1, max_length=80)
+    rater_group: str | None = Field(default=None, max_length=32)
+    participant_token: str = Field(min_length=16, max_length=128)
+    randomization_seed: str | None = Field(default=None, max_length=128)
+    max_rating_trials: int = Field(
+        default=DEFAULT_COMMUNITY_MAX_RATING_TRIALS,
+        ge=1,
+        le=64,
+    )
 
     @field_validator("rater_group")
     @classmethod
@@ -102,11 +134,13 @@ def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
         "session_id": session.id,
         "consent_version": session.consent_version,
         "rater_group": session.rater_group,
+        "collection_mode": session.collection_mode,
         "trial_count": len(session.trials),
         "rated_count": len(rated),
         "calibration_count": calibration_count,
         "attention_failed": bool(session.attention_failures),
         "completed_at": session.completed_at,
+        "max_rating_trials": session.max_rating_trials,
         "trials": [
             {
                 "trial_id": trial.id,
@@ -178,6 +212,29 @@ async def get_listening_test_stimulus_summary() -> JSONResponse:
     )
 
 
+@listening_test_router.get("/listening-tests/community/status")
+async def get_community_validation_status() -> JSONResponse:
+    """Return public availability metadata for opt-in validation tasks."""
+    try:
+        summary = _get_listening_store().stimulus_summary()
+    except UnsupportedSchemaVersionError as exc:
+        return _unsupported_schema_response(exc)
+    except StimulusManifestError as exc:
+        return _manifest_error_response(exc)
+    return JSONResponse(
+        {
+            "schema_version": SCHEMA_VERSION,
+            "consent_version": CONSENT_VERSION,
+            "available": summary["rating_count"] > 0,
+            "rating_count": summary["rating_count"],
+            "calibration_count": summary["calibration_count"],
+            "default_max_rating_trials": DEFAULT_COMMUNITY_MAX_RATING_TRIALS,
+            "sessions_per_day": DEFAULT_COMMUNITY_SESSIONS_PER_DAY,
+            "balance_by_metadata_key": DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+        }
+    )
+
+
 @listening_test_router.post("/listening-tests/sessions")
 async def create_listening_test_session(
     payload: ListeningSessionCreate,
@@ -197,6 +254,54 @@ async def create_listening_test_session(
             rater_group=payload.rater_group,
             participant_token=payload.participant_token,
             randomization_seed=payload.randomization_seed,
+            collection_mode="research",
+        )
+    except UnsupportedSchemaVersionError as exc:
+        return _unsupported_schema_response(exc)
+    except StimulusManifestError as exc:
+        return _manifest_error_response(exc)
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=str(exc),
+                status=422,
+            )
+        )
+    return JSONResponse(_blind_session_payload(session), status_code=201)
+
+
+@listening_test_router.post("/listening-tests/community/sessions")
+async def create_community_validation_session(
+    payload: CommunityListeningSessionCreate,
+) -> JSONResponse:
+    """Create a short opt-in validation task with local rate limiting."""
+    if not payload.consented:
+        return api_error_response(
+            ApiError(
+                code=CODE_CONSENT_REQUIRED,
+                message="Consent is required before starting a validation task.",
+                status=422,
+            )
+        )
+    try:
+        session = _get_listening_store().create_session(
+            consent_version=payload.consent_version,
+            rater_group=payload.rater_group,
+            participant_token=payload.participant_token,
+            randomization_seed=payload.randomization_seed,
+            collection_mode="community_validation",
+            max_rating_trials=payload.max_rating_trials,
+            balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+            max_sessions_per_day=DEFAULT_COMMUNITY_SESSIONS_PER_DAY,
+        )
+    except SessionRateLimitError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_LISTENING_RATE_LIMITED,
+                message=str(exc),
+                status=429,
+            )
         )
     except UnsupportedSchemaVersionError as exc:
         return _unsupported_schema_response(exc)
@@ -337,6 +442,7 @@ async def create_listening_test_rating(
             "rating_id": record.id,
             "trial_id": record.trial_id,
             "trial_kind": "calibration" if record.trial_kind == "calibration" else "trial",
+            "collection_mode": record.collection_mode,
             "accepted": True,
             "session": _blind_session_payload(session),
         },

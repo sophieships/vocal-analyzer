@@ -38,6 +38,8 @@
     listeningStimuli: () => url('/listening-tests/stimuli'),
     createListeningSession: () => url('/listening-tests/sessions'),
     getListeningSession: (sessionId) => url('/listening-tests/sessions/' + sessionId),
+    communityListeningStatus: () => url('/listening-tests/community/status'),
+    createCommunityListeningSession: () => url('/listening-tests/community/sessions'),
     createListeningRating: (sessionId, trialId) => (
       url('/listening-tests/sessions/' + sessionId
         + '/trials/' + encodeURIComponent(trialId) + '/ratings')

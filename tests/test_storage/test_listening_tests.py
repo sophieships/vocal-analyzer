@@ -7,11 +7,14 @@ from pathlib import Path
 import pytest
 
 from vocal_analyzer.storage.listening_tests import (
+    DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
     DEFAULT_CONSENT_VERSION,
     ListeningStimulus,
     ListeningTestStore,
+    SessionRateLimitError,
     StimulusManifestError,
     randomize_trials,
+    select_balanced_rating_stimuli,
 )
 
 
@@ -116,3 +119,120 @@ def test_listening_store_rejects_manifest_paths_outside_root(tmp_path: Path) -> 
 
     with pytest.raises(StimulusManifestError, match="stay under"):
         store.load_stimuli()
+
+
+def test_select_balanced_rating_stimuli_limits_rating_trials_by_bucket() -> None:
+    stimuli = [
+        ListeningStimulus(id="cal", audio_path=Path("cal.wav"), calibration=True),
+        ListeningStimulus(
+            id="low-1",
+            audio_path=Path("low-1.wav"),
+            metadata={"sampling_bucket": "low"},
+        ),
+        ListeningStimulus(
+            id="low-2",
+            audio_path=Path("low-2.wav"),
+            metadata={"sampling_bucket": "low"},
+        ),
+        ListeningStimulus(
+            id="high-1",
+            audio_path=Path("high-1.wav"),
+            metadata={"sampling_bucket": "high"},
+        ),
+        ListeningStimulus(
+            id="high-2",
+            audio_path=Path("high-2.wav"),
+            metadata={"sampling_bucket": "high"},
+        ),
+        ListeningStimulus(
+            id="check",
+            audio_path=Path("check.wav"),
+            attention_expected_response="masculine",
+        ),
+    ]
+
+    selected = select_balanced_rating_stimuli(
+        stimuli,
+        seed="alpha",
+        max_rating_trials=2,
+        balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+    )
+
+    assert [stimulus.id for stimulus in selected if stimulus.kind == "calibration"] == [
+        "cal"
+    ]
+    assert [stimulus.id for stimulus in selected if stimulus.kind == "attention_check"] == [
+        "check"
+    ]
+    selected_buckets = [
+        stimulus.metadata["sampling_bucket"]
+        for stimulus in selected
+        if stimulus.kind == "rating"
+    ]
+    assert sorted(selected_buckets) == ["high", "low"]
+
+
+def test_community_session_is_rate_limited_and_records_collection_mode(
+    tmp_path: Path,
+) -> None:
+    _write_manifest(tmp_path)
+    store = ListeningTestStore(tmp_path)
+
+    session = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        rater_group="trans",
+        participant_token="participant-token",
+        randomization_seed="alpha",
+        collection_mode="community_validation",
+        max_rating_trials=1,
+        balance_by_metadata_key=DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
+        max_sessions_per_day=1,
+    )
+    rating_trial = next(trial for trial in session.trials if trial.kind == "rating")
+    record = store.record_rating(
+        session_id=session.id,
+        trial_id=rating_trial.id,
+        perceived_gender="androgynous",
+        confidence=4,
+    )
+
+    assert session.collection_mode == "community_validation"
+    assert session.max_rating_trials == 1
+    assert record.collection_mode == "community_validation"
+    assert len([trial for trial in session.trials if trial.kind == "rating"]) == 1
+    with pytest.raises(SessionRateLimitError):
+        store.create_session(
+            consent_version=DEFAULT_CONSENT_VERSION,
+            participant_token="participant-token",
+            collection_mode="community_validation",
+            max_sessions_per_day=1,
+        )
+
+
+def test_rate_limit_scan_skips_future_session_schema(tmp_path: Path) -> None:
+    _write_manifest(tmp_path)
+    store = ListeningTestStore(tmp_path)
+    future_session_path = store.sessions_dir / "future.json"
+    future_session_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "2",
+                "id": "future",
+                "participant_hash": "hash",
+                "consent_version": DEFAULT_CONSENT_VERSION,
+                "rater_group": None,
+                "created_at": "2026-06-02T00:00:00+00:00",
+                "randomization_seed": "seed",
+                "trials": [],
+            }
+        )
+    )
+
+    session = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        participant_token="participant-token",
+        collection_mode="community_validation",
+        max_sessions_per_day=1,
+    )
+
+    assert session.collection_mode == "community_validation"

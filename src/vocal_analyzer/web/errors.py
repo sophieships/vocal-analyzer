@@ -126,6 +126,7 @@ CODE_LISTENING_SESSION_NOT_FOUND = "listening_session_not_found"
 CODE_LISTENING_TRIAL_NOT_FOUND = "listening_trial_not_found"
 CODE_LISTENING_ATTENTION_CHECK_FAILED = "listening_attention_check_failed"
 CODE_LISTENING_RATING_EXISTS = "listening_rating_exists"
+CODE_LISTENING_RATE_LIMITED = "listening_rate_limited"
 
 # 5xx
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
