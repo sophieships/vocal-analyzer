@@ -428,6 +428,11 @@ def _seed_job(
     api._get_job_store().create(job)
 
 
+def _corrupt_job_result(job_id: str) -> None:
+    result_path = api._get_job_store().jobs_dir / job_id / "result.json"
+    result_path.write_text("{not-json}\n")
+
+
 def _session_items(client: TestClient) -> list[dict]:
     payload = client.get("/api/v1/sessions").json()
     return payload["items"]
@@ -1373,8 +1378,7 @@ def test_sessions_endpoint_wraps_corrupt_job_result(client):
         filename="voice.wav",
         result={"analysis": {"pitch": {}}},
     )
-    result_path = api._get_job_store().jobs_dir / "session-1" / "result.json"
-    result_path.write_text("{not-json}\n")
+    _corrupt_job_result("session-1")
 
     resp = client.get("/api/v1/sessions")
 
@@ -1382,6 +1386,72 @@ def test_sessions_endpoint_wraps_corrupt_job_result(client):
     body = resp.json()
     assert body["code"] == "session_read_failed"
     assert "Failed to load saved sessions" in body["message"]
+
+
+def test_exercises_endpoint_skips_unreadable_history_job(client):
+    _seed_job(
+        "broken-analysis",
+        status="done",
+        result={"analysis": _FakeAnalysisResult().to_dict()},
+    )
+    _corrupt_job_result("broken-analysis")
+    _seed_job(
+        "good-analysis",
+        status="done",
+        result={"analysis": _FakeAnalysisResult().to_dict()},
+    )
+
+    resp = client.get("/api/v1/exercises")
+
+    assert resp.status_code == 200
+    assert resp.json()["profile"]["history_count"] == 1
+
+
+def test_get_job_wraps_corrupt_result(client):
+    _seed_job("job-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("job-1")
+
+    resp = client.get("/api/v1/jobs/job-1")
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "job_read_failed"
+
+
+def test_job_events_wraps_corrupt_result(client):
+    _seed_job("job-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("job-1")
+
+    resp = client.get("/api/v1/jobs/job-1/events")
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "job_read_failed"
+
+
+def test_get_audio_wraps_corrupt_result(client):
+    _seed_job("job-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("job-1")
+
+    resp = client.get("/api/v1/jobs/job-1/audio")
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "job_read_failed"
+
+
+def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
+    now = datetime(2026, 6, 2, 12, tzinfo=UTC).timestamp()
+    _seed_job("broken", status="done", result={"analysis": {}}, last_heartbeat=now)
+    _corrupt_job_result("broken")
+    _seed_job(
+        "stuck",
+        status="queued",
+        last_heartbeat=now - api.WATCHDOG_TIMEOUT_SECONDS - 1,
+    )
+
+    api._watchdog_check(now=now)
+
+    stuck = api._get_job_store().get("stuck")
+    assert stuck is not None
+    assert stuck.status == "error"
 
 
 def test_static_index(client):
@@ -2485,6 +2555,16 @@ def test_rerun_session_not_found(client):
     assert resp.status_code == 404
 
 
+def test_rerun_session_wraps_corrupt_result(client):
+    _seed_job("session-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("session-1")
+
+    resp = client.post("/api/v1/sessions/session-1/jobs", data={})
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "session_read_failed"
+
+
 def test_rerun_session_copy_failure_returns_envelope(client, monkeypatch):
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
@@ -2539,6 +2619,16 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
 def test_delete_session_not_found(client):
     resp = client.delete("/api/v1/sessions/nonexistent-id-12345")
     assert resp.status_code == 404
+
+
+def test_delete_session_wraps_corrupt_result(client):
+    _seed_job("session-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("session-1")
+
+    resp = client.delete("/api/v1/sessions/session-1")
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "session_read_failed"
 
 
 def test_delete_session_removes_history_row_even_when_rmtree_fails(

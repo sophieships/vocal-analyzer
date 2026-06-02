@@ -105,6 +105,7 @@ from vocal_analyzer.web.errors import (
     CODE_INVALID_NAME,
     CODE_JOB_NOT_COMPLETE,
     CODE_JOB_NOT_FOUND,
+    CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
     CODE_REFERENCE_EXISTS,
@@ -463,6 +464,30 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
     return None if job is None else _job_to_snapshot(job)
 
 
+def _job_read_error_response(message: str = "Failed to read job data.") -> JSONResponse:
+    logger.exception(message)
+    return api_error_response(
+        ApiError(
+            code=CODE_JOB_READ_FAILED,
+            message=message,
+            status=500,
+        )
+    )
+
+
+def _session_read_error_response(
+    message: str = "Failed to read session data.",
+) -> JSONResponse:
+    logger.exception(message)
+    return api_error_response(
+        ApiError(
+            code=CODE_SESSION_READ_FAILED,
+            message=message,
+            status=500,
+        )
+    )
+
+
 def _watchdog_check(now: float | None = None) -> None:
     """Flip non-terminal jobs with stale heartbeats to ``error``.
 
@@ -478,7 +503,11 @@ def _watchdog_check(now: float | None = None) -> None:
     )
     cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
     try:
-        active, _ = _get_job_store().list(kind="analyze", limit=10_000)
+        active, _ = _get_job_store().list(
+            kind="analyze",
+            limit=10_000,
+            skip_read_errors=True,
+        )
     except (JobSchemaError, OSError, json.JSONDecodeError, ValueError):
         logger.exception("Watchdog skipped job scan after a storage read failure.")
         return
@@ -914,7 +943,12 @@ async def get_evidence_status() -> JSONResponse:
 async def get_exercises() -> ExerciseLibraryView:
     """Return adaptive realtime exercise definitions for the current history."""
     results: list[AnalysisResult] = []
-    jobs, _ = _get_job_store().list(kind="analyze", status="done", limit=100)
+    jobs, _ = _get_job_store().list(
+        kind="analyze",
+        status="done",
+        limit=100,
+        skip_read_errors=True,
+    )
     for job in jobs:
         if job.result is None:
             continue
@@ -1256,6 +1290,8 @@ async def get_job(job_id: str) -> JSONResponse:
                 details={"found": exc.found, "expected": exc.expected},
             ),
         )
+    except (OSError, json.JSONDecodeError, ValueError):
+        return _job_read_error_response("Failed to read job data.")
     if job is None:
         return api_error_response(
             ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
@@ -1290,7 +1326,19 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 async def job_events(job_id: str):
     """Stream job progress events to the dashboard via Server-Sent Events."""
     _expire_jobs()
-    job = _get_job_store().get(job_id)
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (OSError, json.JSONDecodeError, ValueError):
+        return _job_read_error_response("Failed to read job data.")
     if job is None:
         return api_error_response(
             ApiError(
@@ -1378,7 +1426,19 @@ async def get_audio(job_id: str):
     from fastapi.responses import FileResponse
 
     _expire_jobs()
-    job = _get_job_store().get(job_id)
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (OSError, json.JSONDecodeError, ValueError):
+        return _job_read_error_response("Failed to read job data.")
     if job is None:
         return api_error_response(
             ApiError(
@@ -1606,7 +1666,22 @@ async def rerun_session(
             ),
         )
 
-    session = _get_job_store().get(session_id)
+    try:
+        session = _get_job_store().get(session_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message=(
+                    "This session uses an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (OSError, json.JSONDecodeError, ValueError):
+        return _session_read_error_response("Failed to read session data.")
     if (
         session is None
         or session.kind != "analyze"
@@ -1684,7 +1759,22 @@ async def rerun_session(
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str):
     """Remove a saved session job and its persisted artifacts."""
-    session = _get_job_store().get(session_id)
+    try:
+        session = _get_job_store().get(session_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message=(
+                    "This session uses an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (OSError, json.JSONDecodeError, ValueError):
+        return _session_read_error_response("Failed to read session data.")
     if (
         session is None
         or session.kind != "analyze"

@@ -8,6 +8,7 @@ SQLite connections should not cross those thread boundaries.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import sqlite3
@@ -25,6 +26,7 @@ from platformdirs import user_data_dir
 
 SCHEMA_VERSION = "2"
 DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
+logger = logging.getLogger(__name__)
 
 JobKind = Literal["analyze"]
 JobStatus = Literal["queued", "transcribing", "analyzing", "done", "error"]
@@ -339,6 +341,7 @@ class JobStore:
         label_set: bool | None = None,
         limit: int = 50,
         cursor: str | None = None,
+        skip_read_errors: bool = False,
     ) -> tuple[list[Job], str | None]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -366,7 +369,21 @@ class JobStore:
             """,
             [*params, limit + 1],
         ).fetchall()
-        jobs = [job for row in rows[:limit] if (job := self.get(row["id"])) is not None]
+        jobs: list[Job] = []
+        for row in rows[:limit]:
+            try:
+                job = self.get(row["id"])
+            except JobReadError:
+                if not skip_read_errors:
+                    raise
+                logger.warning(
+                    "Skipping unreadable job %s while listing jobs.",
+                    row["id"],
+                    exc_info=True,
+                )
+                continue
+            if job is not None:
+                jobs.append(job)
         next_cursor = None
         if len(rows) > limit and jobs:
             last = jobs[-1]
