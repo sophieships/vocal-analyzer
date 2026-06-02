@@ -68,7 +68,7 @@ lint: ## Lint src/, tests/, benchmarks/
 
 .PHONY: typecheck
 typecheck: ## Run mypy on the typed analysis core
-	uv run mypy src/vocal_analyzer/models src/vocal_analyzer/engine src/vocal_analyzer/perception
+	uv run mypy src/vocal_analyzer/models src/vocal_analyzer/engine src/vocal_analyzer/perception src/vocal_analyzer/exercises src/vocal_analyzer/prom
 
 .PHONY: verify
 verify: check-hooks lint typecheck test ## Run standard local verification
