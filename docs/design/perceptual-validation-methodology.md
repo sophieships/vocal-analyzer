@@ -33,7 +33,9 @@ baseline explicitly proves that change.
 
 Missing acoustic fields are encoded as `NaN` in the feature vector and imputed
 from training-set feature means by the ridge baseline. Perceptual targets must
-be finite; missing human labels are filtered before training.
+be finite; missing human labels are filtered before training. Feature columns
+that are entirely missing in the training split are rejected rather than
+imputed to a synthetic value.
 
 ## Split Discipline
 
