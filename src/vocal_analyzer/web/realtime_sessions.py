@@ -131,17 +131,28 @@ class RealtimeSession:
             frame,
             channel_count=self.config.channel_count,
         )
+        return self.enqueue_samples(samples)
+
+    def enqueue_samples(self, samples: np.ndarray) -> RealtimeSessionStats:
+        """Enqueue already-decoded mono samples for analysis.
+
+        Lets the WebSocket handler decode a frame once and feed both the
+        recorder and the analyzer without re-decoding (see ``decode_pcm_frame``).
+        """
+        mono = np.asarray(samples, dtype=np.float32)
+        if mono.ndim != 1:
+            raise ValueError("samples must be a mono 1-D array")
         with self._lock:
             if self._closed:
                 raise RealtimeSessionClosedError("realtime session is closed")
             timestamp_s = self._received_samples / self.config.sample_rate_hz
-            next_sample_count = self._received_samples + len(samples)
+            next_sample_count = self._received_samples + len(mono)
             if next_sample_count / self.config.sample_rate_hz > self._max_duration_s:
                 raise RealtimeSessionDurationExceededError(
                     "realtime session duration exceeded"
                 )
             self._received_samples = next_sample_count
-            self._put_input_chunk_unlocked(_PcmChunk(samples=samples, timestamp_s=timestamp_s))
+            self._put_input_chunk_unlocked(_PcmChunk(samples=mono, timestamp_s=timestamp_s))
             return self._stats_unlocked()
 
     def drain_packets(self, *, limit: int | None = None) -> list[RealtimePacket]:
@@ -381,21 +392,35 @@ class RealtimeSessionManager:
             raise
 
 
-def decode_float32_pcm(frame: bytes, *, channel_count: int) -> np.ndarray:
-    """Decode interleaved little-endian float32 PCM and downmix to mono."""
+def decode_pcm_frame(
+    frame: bytes, *, channel_count: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Decode interleaved little-endian float32 PCM once.
+
+    Returns ``(interleaved, mono)``: the interleaved array preserves the source
+    channel layout for the recorder, while ``mono`` is the downmix the realtime
+    analyzer consumes. Decoding both from a single ``frombuffer``/finiteness
+    pass avoids decoding each frame twice on the WebSocket hot path.
+    """
     if not frame:
         raise ValueError("audio frame must not be empty")
     if len(frame) % np.dtype("<f4").itemsize:
         raise ValueError("audio frame must contain little-endian float32 PCM samples")
-    samples = np.frombuffer(frame, dtype="<f4")
-    if channel_count > 1:
-        if len(samples) % channel_count:
-            raise ValueError("audio frame sample count must align to channel_count")
-        samples = samples.reshape(-1, channel_count).mean(axis=1)
-    mono = np.asarray(samples, dtype=np.float32)
-    if not np.all(np.isfinite(mono)):
+    interleaved = np.frombuffer(frame, dtype="<f4")
+    if not np.all(np.isfinite(interleaved)):
         raise ValueError("audio frame samples must be finite")
-    return mono
+    if channel_count > 1:
+        if len(interleaved) % channel_count:
+            raise ValueError("audio frame sample count must align to channel_count")
+        mono = interleaved.reshape(-1, channel_count).mean(axis=1).astype(np.float32)
+    else:
+        mono = np.asarray(interleaved, dtype=np.float32)
+    return interleaved, mono
+
+
+def decode_float32_pcm(frame: bytes, *, channel_count: int) -> np.ndarray:
+    """Decode interleaved little-endian float32 PCM and downmix to mono."""
+    return decode_pcm_frame(frame, channel_count=channel_count)[1]
 
 
 def _status_reasons(

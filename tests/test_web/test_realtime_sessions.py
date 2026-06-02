@@ -14,8 +14,10 @@ from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
+    RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
     decode_float32_pcm,
+    decode_pcm_frame,
 )
 
 
@@ -203,3 +205,36 @@ def test_decode_float32_pcm_downmixes_stereo_and_rejects_bad_frames() -> None:
         )
     with pytest.raises(ValueError, match="float32"):
         decode_float32_pcm(b"\x00", channel_count=1)
+
+
+def test_decode_pcm_frame_returns_interleaved_and_mono() -> None:
+    stereo = np.array([1.0, -1.0, 0.25, 0.75], dtype="<f4")
+    interleaved, mono = decode_pcm_frame(stereo.tobytes(), channel_count=2)
+    assert interleaved.tolist() == [1.0, -1.0, 0.25, 0.75]
+    assert mono.tolist() == [0.0, 0.5]
+
+    flat = np.array([0.1, -0.2, 0.3], dtype="<f4")
+    interleaved_mono, mono_only = decode_pcm_frame(flat.tobytes(), channel_count=1)
+    assert interleaved_mono.tolist() == pytest.approx([0.1, -0.2, 0.3])
+    assert mono_only.tolist() == pytest.approx([0.1, -0.2, 0.3])
+
+    with pytest.raises(ValueError, match="finite"):
+        decode_pcm_frame(np.array([np.nan], dtype="<f4").tobytes(), channel_count=1)
+    with pytest.raises(ValueError, match="align to channel_count"):
+        decode_pcm_frame(np.array([1.0, 2.0, 3.0], dtype="<f4").tobytes(), channel_count=2)
+
+
+def test_enqueue_samples_enforces_mono_and_duration_cap() -> None:
+    session = RealtimeSession(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)),
+        max_duration_s=0.05,
+    )
+    try:
+        stats = session.enqueue_samples(np.zeros(400, dtype=np.float32))
+        assert stats.received_samples == 400
+        with pytest.raises(ValueError, match="mono 1-D"):
+            session.enqueue_samples(np.zeros((10, 2), dtype=np.float32))
+        with pytest.raises(RealtimeSessionDurationExceededError):
+            session.enqueue_samples(np.zeros(800, dtype=np.float32))
+    finally:
+        session.close()

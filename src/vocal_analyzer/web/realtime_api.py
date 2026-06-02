@@ -35,6 +35,7 @@ from vocal_analyzer.web.realtime_sessions import (
     RealtimeSessionClosedError,
     RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
+    decode_pcm_frame,
 )
 
 realtime_router = APIRouter()
@@ -161,8 +162,14 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     return
                 try:
                     frame = message.get("bytes") or b""
-                    await asyncio.to_thread(connection.recorder.append_float32_pcm, frame)
-                    connection.session.enqueue_pcm(frame)
+                    interleaved, mono = decode_pcm_frame(
+                        frame,
+                        channel_count=connection.session.config.channel_count,
+                    )
+                    await asyncio.to_thread(
+                        connection.recorder.append_samples, interleaved
+                    )
+                    connection.session.enqueue_samples(mono)
                 except RealtimeSessionDurationExceededError as exc:
                     # Cap reached mid-stream: finalize what we captured rather
                     # than discarding the user's recording.
