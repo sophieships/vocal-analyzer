@@ -12,6 +12,8 @@ import numpy.typing as npt
 
 from vocal_analyzer.perception.reliability import ReliabilityScore, score_reliability
 from vocal_analyzer.perception.validation import (
+    RATER_GROUP_CIS,
+    RATER_GROUP_TRANS_NONBINARY,
     RaterGroupValidationReport,
     cross_validate_ridge_by_rater_group,
 )
@@ -98,7 +100,10 @@ def generate_simulated_gender_rating_table(
     for speaker_index, feature_row in enumerate(speaker_feature_rows):
         latent = _latent_femininity(feature_row)
         speaker_id = f"speaker-{speaker_index:03d}"
-        for group_name, group_bias in [("cis", 0.0), ("trans", 3.0)]:
+        for group_name, group_bias in [
+            (RATER_GROUP_CIS, 0.0),
+            (RATER_GROUP_TRANS_NONBINARY, 3.0),
+        ]:
             for rater_index in range(raters_per_group):
                 rater_id = f"{group_name}-rater-{rater_index:02d}"
                 rater_bias = rng.normal(0.0, 1.0)

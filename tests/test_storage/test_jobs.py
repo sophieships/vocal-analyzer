@@ -7,6 +7,7 @@ import pytest
 
 from vocal_analyzer.storage.jobs import (
     Job,
+    JobReadError,
     JobStore,
     UnsupportedSchemaVersionError,
 )
@@ -85,3 +86,40 @@ def test_job_store_rejects_unknown_schema_version(tmp_path: Path) -> None:
 
     with pytest.raises(UnsupportedSchemaVersionError):
         store.get(job.id)
+
+
+def test_job_store_wraps_malformed_job_json(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(input={}))
+    (tmp_path / "jobs" / job.id / "job.json").write_text("{not-json}\n")
+
+    with pytest.raises(JobReadError, match=job.id):
+        store.get(job.id)
+
+
+def test_job_read_error_is_oserror_for_legacy_handlers() -> None:
+    assert issubclass(JobReadError, OSError)
+
+
+def test_job_store_wraps_malformed_result_json(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(input={}))
+    store.update(job.id, status="done", phase="done", result={"analysis": {}})
+    (tmp_path / "jobs" / job.id / "result.json").write_text("{not-json}\n")
+
+    with pytest.raises(JobReadError, match=job.id):
+        store.get(job.id)
+
+
+def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    bad = store.create(Job.new(id="bad", input={}))
+    good = store.create(Job.new(id="good", input={}))
+    store.update(bad.id, status="done", phase="done", result={"analysis": {}})
+    store.update(good.id, status="done", phase="done", result={"analysis": {}})
+    (tmp_path / "jobs" / bad.id / "result.json").write_text("{not-json}\n")
+
+    jobs, cursor = store.list(status="done", limit=10, skip_read_errors=True)
+
+    assert [job.id for job in jobs] == ["good"]
+    assert cursor is None

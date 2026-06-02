@@ -138,7 +138,7 @@ def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
         "trial_count": len(session.trials),
         "rated_count": len(rated),
         "calibration_count": calibration_count,
-        "attention_failed": bool(session.attention_failures),
+        "session_excluded": bool(session.attention_failures),
         "completed_at": session.completed_at,
         "max_rating_trials": session.max_rating_trials,
         "trials": [
@@ -159,7 +159,7 @@ def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
 
 def _manifest_error_response(exc: StimulusManifestError) -> JSONResponse:
     message = str(exc)
-    if message.startswith("No listening-test stimuli are configured"):
+    if exc.reason == "no_stimuli":
         return api_error_response(
             ApiError(
                 code=CODE_LISTENING_TEST_NO_STIMULI,
@@ -226,8 +226,6 @@ async def get_community_validation_status() -> JSONResponse:
             "schema_version": SCHEMA_VERSION,
             "consent_version": CONSENT_VERSION,
             "available": summary["rating_count"] > 0,
-            "rating_count": summary["rating_count"],
-            "calibration_count": summary["calibration_count"],
             "default_max_rating_trials": DEFAULT_COMMUNITY_MAX_RATING_TRIALS,
             "sessions_per_day": DEFAULT_COMMUNITY_SESSIONS_PER_DAY,
             "balance_by_metadata_key": DEFAULT_COMMUNITY_BALANCE_METADATA_KEY,
@@ -235,7 +233,7 @@ async def get_community_validation_status() -> JSONResponse:
     )
 
 
-@listening_test_router.post("/listening-tests/sessions")
+@listening_test_router.post("/listening-tests/sessions", status_code=201)
 async def create_listening_test_session(
     payload: ListeningSessionCreate,
 ) -> JSONResponse:
@@ -271,7 +269,7 @@ async def create_listening_test_session(
     return JSONResponse(_blind_session_payload(session), status_code=201)
 
 
-@listening_test_router.post("/listening-tests/community/sessions")
+@listening_test_router.post("/listening-tests/community/sessions", status_code=201)
 async def create_community_validation_session(
     payload: CommunityListeningSessionCreate,
 ) -> JSONResponse:
@@ -374,14 +372,15 @@ async def get_listening_test_trial_audio(
 
 
 @listening_test_router.post(
-    "/listening-tests/sessions/{session_id}/trials/{trial_id}/ratings"
+    "/listening-tests/sessions/{session_id}/trials/{trial_id}/ratings",
+    status_code=201,
 )
 async def create_listening_test_rating(
     session_id: str,
     trial_id: str,
     payload: ListeningRatingCreate,
 ) -> JSONResponse:
-    """Accept one rating, rejecting failed attention checks."""
+    """Accept one rating, applying blinded integrity checks."""
     try:
         record = _get_listening_store().record_rating(
             session_id=session_id,

@@ -20,6 +20,9 @@ from vocal_analyzer.prom.tvq_mtf import (
     tvq_mtf_instrument_metadata,
 )
 from vocal_analyzer.storage.jobs import (
+    JobReadError,
+)
+from vocal_analyzer.storage.jobs import (
     UnsupportedSchemaVersionError as JobSchemaVersionError,
 )
 from vocal_analyzer.storage.prom import (
@@ -149,6 +152,8 @@ async def list_tvq_mtf_responses(
 @prom_router.get("/prom/tvq-mtf/trends")
 async def get_tvq_mtf_trends(
     limit: int = Query(default=100, ge=1, le=500),
+    analysis_limit: int = Query(default=200, ge=1, le=500),
+    max_pairing_days: int = Query(default=30, ge=0, le=3650),
 ) -> JSONResponse:
     """Return PROM trajectory plus descriptive acoustic/perceptual correlations."""
     try:
@@ -158,7 +163,7 @@ async def get_tvq_mtf_trends(
     except PromStorageError as exc:
         return _storage_error_response(exc)
     try:
-        analysis_points = _recent_analysis_points(limit=limit)
+        analysis_points = _recent_analysis_points(limit=analysis_limit)
     except JobSchemaVersionError as exc:
         return api_error_response(
             ApiError(
@@ -171,7 +176,7 @@ async def get_tvq_mtf_trends(
                 details={"found": exc.found, "expected": exc.expected},
             )
         )
-    except OSError as exc:
+    except (JobReadError, OSError) as exc:
         logger.exception("Failed to read analysis history for PROM trends.")
         return api_error_response(
             ApiError(
@@ -185,6 +190,7 @@ async def get_tvq_mtf_trends(
         build_prom_trend_report(
             responses=responses,
             analysis_points=analysis_points,
+            max_pairing_days=max_pairing_days,
         )
     )
 

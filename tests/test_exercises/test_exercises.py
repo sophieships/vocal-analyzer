@@ -130,6 +130,22 @@ def test_resonance_exercise_scores_formant_dispersion() -> None:
     assert "target_met" in score.reasons
 
 
+def test_resonance_exercise_missing_metric_is_unscored() -> None:
+    exercise = build_exercise_library(_profile())[-1]
+
+    score = score_exercise_frame(
+        exercise,
+        timestamp_s=2.0,
+        voiced=True,
+        formant_dispersion_hz=None,
+    )
+
+    assert score.observed_value is None
+    assert score.score == 0.0
+    assert "missing_metric" in score.reasons
+    assert "experimental_resonance" in score.reasons
+
+
 def test_exercise_score_from_dict_rejects_non_boolean_within_target() -> None:
     score = score_exercise_frame(
         build_exercise_library(_profile())[0],
@@ -140,6 +156,19 @@ def test_exercise_score_from_dict_rejects_non_boolean_within_target() -> None:
     score["within_target"] = 1
 
     with pytest.raises(ValueError, match="within_target"):
+        ExerciseFrameScore.from_dict(score)
+
+
+def test_exercise_score_from_dict_rejects_out_of_range_score() -> None:
+    score = score_exercise_frame(
+        build_exercise_library(_profile())[0],
+        timestamp_s=0.0,
+        voiced=True,
+        f0_hz=180.0,
+    ).to_dict()
+    score["score"] = 1.2
+
+    with pytest.raises(ValueError, match="score"):
         ExerciseFrameScore.from_dict(score)
 
 
@@ -203,3 +232,19 @@ def test_target_profile_derives_user_anchors_from_history() -> None:
     assert profile.pitch_high_hz == 232.5
     assert profile.resonance_anchor_hz == 1100.0
     assert profile.history_count == 2
+
+
+def test_target_profile_widens_single_sample_history_after_clamping() -> None:
+    results = [
+        SimpleNamespace(
+            pitch=SimpleNamespace(median=700.0, min=700.0, max=700.0),
+            formants=SimpleNamespace(whole_recording=None),
+        )
+    ]
+
+    profile = derive_exercise_target_profile(results)
+
+    assert profile.pitch_anchor_hz == 700.0
+    assert profile.pitch_low_hz == 676.0
+    assert profile.pitch_high_hz == 700.0
+    assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0

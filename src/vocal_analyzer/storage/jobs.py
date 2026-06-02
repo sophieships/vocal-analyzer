@@ -8,6 +8,7 @@ SQLite connections should not cross those thread boundaries.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import sqlite3
@@ -25,6 +26,7 @@ from platformdirs import user_data_dir
 
 SCHEMA_VERSION = "2"
 DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
+logger = logging.getLogger(__name__)
 
 JobKind = Literal["analyze"]
 JobStatus = Literal["queued", "transcribing", "analyzing", "done", "error"]
@@ -39,6 +41,15 @@ class UnsupportedSchemaVersionError(Exception):
         )
         self.found = found
         self.expected = expected
+
+
+class JobReadError(OSError):
+    """A persisted job blob exists but cannot be read as a valid job."""
+
+    def __init__(self, job_id: str, path: Path, message: str) -> None:
+        super().__init__(f"Failed to read job {job_id!r} from {path}: {message}")
+        self.job_id = job_id
+        self.path = path
 
 
 def encode_cursor(created_at: str, job_id: str) -> str:
@@ -300,10 +311,21 @@ class JobStore:
         path = self._job_path(job_id)
         if not path.exists():
             return None
-        job = Job.from_dict(json.loads(path.read_text()))
+        try:
+            job = Job.from_dict(json.loads(path.read_text()))
+        except UnsupportedSchemaVersionError:
+            raise
+        except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            raise JobReadError(job_id, path, str(exc)) from exc
         if job.result_path is None:
             return job
-        result_payload = json.loads(self._result_path(job).read_text())
+        result_path = self._result_path(job)
+        try:
+            result_payload = json.loads(result_path.read_text())
+        except (OSError, json.JSONDecodeError) as exc:
+            raise JobReadError(job_id, result_path, str(exc)) from exc
+        if not isinstance(result_payload, dict):
+            raise JobReadError(job_id, result_path, "result payload must be an object")
         found = result_payload.pop("schema_version", None)
         if found != SCHEMA_VERSION:
             raise UnsupportedSchemaVersionError(
@@ -319,6 +341,7 @@ class JobStore:
         label_set: bool | None = None,
         limit: int = 50,
         cursor: str | None = None,
+        skip_read_errors: bool = False,
     ) -> tuple[list[Job], str | None]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -346,7 +369,21 @@ class JobStore:
             """,
             [*params, limit + 1],
         ).fetchall()
-        jobs = [job for row in rows[:limit] if (job := self.get(row["id"])) is not None]
+        jobs: list[Job] = []
+        for row in rows[:limit]:
+            try:
+                job = self.get(row["id"])
+            except JobReadError:
+                if not skip_read_errors:
+                    raise
+                logger.warning(
+                    "Skipping unreadable job %s while listing jobs.",
+                    row["id"],
+                    exc_info=True,
+                )
+                continue
+            if job is not None:
+                jobs.append(job)
         next_cursor = None
         if len(rows) > limit and jobs:
             last = jobs[-1]

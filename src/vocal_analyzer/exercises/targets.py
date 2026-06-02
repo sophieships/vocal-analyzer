@@ -11,6 +11,9 @@ from vocal_analyzer.models.results import AnalysisResult
 
 DEFAULT_PITCH_ANCHOR_HZ: Final[float] = 180.0
 DEFAULT_RESONANCE_ANCHOR_HZ: Final[float] = 1100.0
+MIN_PITCH_TARGET_HZ: Final[float] = 60.0
+MAX_PITCH_TARGET_HZ: Final[float] = 700.0
+MIN_PITCH_SPAN_HZ: Final[float] = 24.0
 
 
 @dataclass(frozen=True)
@@ -48,12 +51,29 @@ def derive_exercise_target_profile(
         and whole.formant_dispersion_hz is not None
     ]
 
-    anchor = float(median(pitch_medians)) if pitch_medians else DEFAULT_PITCH_ANCHOR_HZ
+    anchor = _clamp(
+        float(median(pitch_medians)) if pitch_medians else DEFAULT_PITCH_ANCHOR_HZ,
+        MIN_PITCH_TARGET_HZ,
+        MAX_PITCH_TARGET_HZ,
+    )
     observed_low = float(median(pitch_lows)) if pitch_lows else anchor - 20.0
     observed_high = float(median(pitch_highs)) if pitch_highs else anchor + 20.0
-    if observed_high - observed_low < 24.0:
+    observed_low, observed_high = sorted((observed_low, observed_high))
+    observed_low = min(observed_low, anchor)
+    observed_high = max(observed_high, anchor)
+    observed_low = _clamp(observed_low, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
+    observed_high = _clamp(observed_high, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
+    if observed_high - observed_low < MIN_PITCH_SPAN_HZ:
         observed_low = anchor - 12.0
         observed_high = anchor + 12.0
+        if observed_low < MIN_PITCH_TARGET_HZ:
+            observed_high += MIN_PITCH_TARGET_HZ - observed_low
+            observed_low = MIN_PITCH_TARGET_HZ
+        if observed_high > MAX_PITCH_TARGET_HZ:
+            observed_low -= observed_high - MAX_PITCH_TARGET_HZ
+            observed_high = MAX_PITCH_TARGET_HZ
+        observed_low = _clamp(observed_low, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
+        observed_high = _clamp(observed_high, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
     resonance_anchor = (
         float(median(dispersions)) if dispersions else DEFAULT_RESONANCE_ANCHOR_HZ
     )
@@ -64,3 +84,7 @@ def derive_exercise_target_profile(
         resonance_anchor_hz=round(max(300.0, resonance_anchor), 2),
         history_count=len(result_list),
     )
+
+
+def _clamp(value: float, lower: float, upper: float) -> float:
+    return max(lower, min(upper, value))

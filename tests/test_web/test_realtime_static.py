@@ -84,8 +84,10 @@ def test_realtime_exercise_controls_are_rendered_and_styled() -> None:
     assert 'id="realtime-exercise-score"' in html
     assert 'id="realtime-exercise-detail"' in html
     assert ".realtime-exercise-select" in css
-    assert "config.exercise = exercise" in dashboard
+    assert "config.exercise = activeExercise" in dashboard
     assert "renderExerciseSessionSummary" in dashboard
+    assert "MAX_EXERCISE_SCORE_FRAMES" in dashboard
+    assert "Exercise library unavailable; live preview only." in dashboard
 
 
 def test_upload_only_flow_remains_referenced() -> None:
@@ -487,6 +489,8 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
         }};
 
         let startConfig = null;
+        let noSignalScore = null;
+        let noSignalDetail = null;
         globalThis.RealtimeClient = {{
           isSupported() {{
             return {{ ok: true }};
@@ -495,6 +499,23 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
             return {{
               start: async (payload) => {{
                 startConfig = payload.config;
+                elements.get('realtime-exercise-select').value = '';
+                callbacks.onPacket({{
+                  input: {{ peak: 0.4, clipping_fraction: 0 }},
+                  frame: {{ voiced: false, f0_hz: null, peak_dbfs: -9, confidence: 'low' }},
+                  status: {{}},
+                  exercise: {{
+                    exercise_id: 'constant-pitch',
+                    observed_value: null,
+                    target_value: 180,
+                    error: null,
+                    within_target: false,
+                    score: 0,
+                    reasons: ['live_preview', 'unvoiced'],
+                  }},
+                }});
+                noSignalScore = elements.get('realtime-exercise-score').textContent;
+                noSignalDetail = elements.get('realtime-exercise-detail').textContent;
                 callbacks.onPacket({{
                   input: {{ peak: 0.4, clipping_fraction: 0 }},
                   frame: {{ voiced: true, f0_hz: 181, peak_dbfs: -9, confidence: 'high' }},
@@ -543,6 +564,8 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
             options: elements.get('realtime-exercise-select').options.length,
             score: elements.get('realtime-exercise-score').textContent,
             detail: elements.get('realtime-exercise-detail').textContent,
+            noSignalScore,
+            noSignalDetail,
           }}));
         }})().catch((error) => {{
           console.error(error);
@@ -564,6 +587,8 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
     assert result["options"] == 2
     assert result["score"] == "50%"
     assert "mean error 10.0" in result["detail"]
+    assert result["noSignalScore"] == "--"
+    assert result["noSignalDetail"] == "live_preview, unvoiced"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required")

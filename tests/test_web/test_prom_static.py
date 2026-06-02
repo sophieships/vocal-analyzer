@@ -28,6 +28,7 @@ def test_prom_tab_and_scripts_are_wired_before_app() -> None:
     html = (STATIC_DIR / "index.html").read_text()
     app_js = (STATIC_DIR / "app.js").read_text()
     api_client = (STATIC_DIR / "api-client.js").read_text()
+    prom_js = (STATIC_DIR / "prom-dashboard.js").read_text()
 
     assert 'id="tab-prom"' in html
     assert 'id="prom-view"' in html
@@ -36,6 +37,7 @@ def test_prom_tab_and_scripts_are_wired_before_app() -> None:
     assert html.index('src="prom-dashboard.js"') < html.index('src="app.js"')
     assert "const promView = document.getElementById('prom-view')" in app_js
     assert "window.PromDashboard.activate()" in app_js
+    assert "Failed to parse PROM JSON response" in prom_js
     assert "getPromInstrument: () => url('/prom/tvq-mtf')" in api_client
     assert "createPromResponse: () => url('/prom/tvq-mtf/responses')" in api_client
     assert "getPromTrends: () => url('/prom/tvq-mtf/trends')" in api_client

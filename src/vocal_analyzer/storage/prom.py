@@ -66,7 +66,10 @@ class PromStore:
         if limit < 1:
             raise ValueError("limit must be positive")
         rows = self._read_all()
-        rows.sort(key=lambda row: (row.created_at, row.id), reverse=True)
+        rows.sort(
+            key=lambda row: (_created_at_sort_key(row.created_at), row.id),
+            reverse=True,
+        )
         return rows[:limit]
 
     def _append(self, row: TVQMtfResponse) -> None:
@@ -106,3 +109,13 @@ class PromStore:
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _created_at_sort_key(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)

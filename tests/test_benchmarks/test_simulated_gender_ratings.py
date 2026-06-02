@@ -29,7 +29,7 @@ def test_simulated_gender_rating_table_contains_repeated_rater_rows() -> None:
         "voice_cpps_db",
         "pitch_std_semitones",
     )
-    assert set(table.rater_groups) == {"cis", "trans"}
+    assert set(table.rater_groups) == {RATER_GROUP_CIS, RATER_GROUP_TRANS_NONBINARY}
     assert len(table.speaker_ids) > 12 * 2 * 2
 
 
@@ -46,6 +46,7 @@ def test_simulated_gender_rating_dry_run_scores_groups_and_reliability() -> None
     assert payload["schema_version"] == SIMULATED_GENDER_RATING_SCHEMA_VERSION
     assert payload["synthetic"] is True
     assert payload["evidence_status"] == "synthetic_dry_run_only"
+    assert set(payload["rater_groups"]) == {RATER_GROUP_CIS, RATER_GROUP_TRANS_NONBINARY}
     assert report.validation.pooled.score.macro_mae < 7.5
     assert {
         score.rater_group for score in report.validation.rater_group_scores

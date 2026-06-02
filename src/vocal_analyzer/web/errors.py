@@ -130,6 +130,7 @@ CODE_LISTENING_RATE_LIMITED = "listening_rate_limited"
 
 # 5xx
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
+CODE_JOB_READ_FAILED = "job_read_failed"
 CODE_SESSION_READ_FAILED = "session_read_failed"
 CODE_SESSION_DELETE_FAILED = "session_delete_failed"
 CODE_SCHEMA_UNSUPPORTED = "schema_unsupported"

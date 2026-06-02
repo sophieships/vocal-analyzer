@@ -6,6 +6,7 @@
   const LIVE_ERROR_CLASS = 'realtime-panel-error';
   const LIVE_ACTIVE_CLASS = 'realtime-panel-active';
   const LIVE_WARN_CLASS = 'realtime-panel-warn';
+  const MAX_EXERCISE_SCORE_FRAMES = 3000;
 
   function byId(id) {
     return document.getElementById(id);
@@ -57,6 +58,8 @@
     let sessionToken = 0;
     let exercisesById = new Map();
     let exerciseScores = [];
+    let activeExercise = null;
+    let exerciseLoadFailed = false;
 
     function isCurrent(token) {
       return token === sessionToken;
@@ -64,6 +67,9 @@
 
     function setVisible(visible) {
       panel.classList.toggle('hidden', !visible);
+      if (visible && exerciseLoadFailed) {
+        showExerciseLoadFailure();
+      }
     }
 
     function setRunning(running) {
@@ -105,11 +111,25 @@
       exerciseScores = [];
       if (elements.exerciseScore) elements.exerciseScore.textContent = '--';
       if (elements.exerciseDetail) {
-        elements.exerciseDetail.textContent = selectedExercise()
+        elements.exerciseDetail.textContent = (activeExercise || selectedExercise())
           ? 'waiting for frames'
           : 'live preview';
       }
       panel.classList.remove(LIVE_WARN_CLASS);
+    }
+
+    function showExerciseLoadFailure() {
+      if (elements.exerciseDetail) {
+        elements.exerciseDetail.textContent = 'exercise library unavailable';
+      }
+      setStatus('Exercise library unavailable; live preview only.', false, { syncApp: false });
+    }
+
+    function markExerciseLoadFailed() {
+      exerciseLoadFailed = true;
+      if (!panel.classList.contains('hidden')) {
+        showExerciseLoadFailure();
+      }
     }
 
     async function loadExercises() {
@@ -119,7 +139,11 @@
       try {
         const response = await fetch(window.apiClient.listExercises());
         const payload = await response.json();
-        if (!response.ok || !Array.isArray(payload.items)) return;
+        if (!response.ok || !Array.isArray(payload.items)) {
+          markExerciseLoadFailed();
+          return;
+        }
+        exerciseLoadFailed = false;
         exercisesById = new Map(payload.items.map((exercise) => [exercise.id, exercise]));
         while (elements.exerciseSelect.options.length > 1) {
           elements.exerciseSelect.remove(1);
@@ -132,6 +156,7 @@
         }
       } catch (_err) {
         exercisesById = new Map();
+        markExerciseLoadFailed();
       }
     }
 
@@ -203,17 +228,21 @@
       if (!elements.exerciseScore || !elements.exerciseDetail) return;
       if (!exercise) {
         elements.exerciseScore.textContent = '--';
-        elements.exerciseDetail.textContent = selectedExercise()
+        elements.exerciseDetail.textContent = (activeExercise || selectedExercise())
           ? 'waiting for frames'
           : 'live preview';
         return;
       }
       exerciseScores.push(exercise);
-      elements.exerciseScore.textContent = Math.round((exercise.score || 0) * 100) + '%';
+      if (exerciseScores.length > MAX_EXERCISE_SCORE_FRAMES) {
+        exerciseScores.splice(0, exerciseScores.length - MAX_EXERCISE_SCORE_FRAMES);
+      }
       if (exercise.observed_value === null || exercise.observed_value === undefined) {
+        elements.exerciseScore.textContent = '--';
         elements.exerciseDetail.textContent = (exercise.reasons || []).join(', ');
         return;
       }
+      elements.exerciseScore.textContent = Math.round((exercise.score || 0) * 100) + '%';
       elements.exerciseDetail.textContent = (
         Math.round(exercise.observed_value) + ' / ' + Math.round(exercise.target_value)
       );
@@ -252,6 +281,7 @@
       if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.beginRealtimePreview) {
         window.VocalAnalyzerApp.beginRealtimePreview();
       }
+      activeExercise = selectedExercise();
       resetReadouts();
       setRunning(true);
       setStatus('Starting live preview...');
@@ -270,6 +300,7 @@
           if (!isCurrent(token)) return;
           client = null;
           setRunning(false);
+          activeExercise = null;
           resetReadouts();
           setStatus(message, true);
         },
@@ -277,6 +308,7 @@
           if (!isCurrent(token)) return;
           client = null;
           setRunning(false);
+          activeExercise = null;
           resetReadouts();
           setStatus('Live preview discarded.');
         },
@@ -295,8 +327,7 @@
       const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
         ? window.VocalAnalyzerApp.getRealtimeConfig()
         : {};
-      const exercise = selectedExercise();
-      if (exercise) config.exercise = exercise;
+      if (activeExercise) config.exercise = activeExercise;
       try {
         await client.start({ config });
       } catch (error) {
@@ -304,6 +335,7 @@
         if (error.realtimeCancelled) return;
         client = null;
         setRunning(false);
+        activeExercise = null;
         resetReadouts();
         setStatus(error.message, true);
       }
@@ -317,6 +349,7 @@
       const currentClient = client;
       sessionToken += 1;
       client = null;
+      activeExercise = null;
       resetReadouts();
       setRunning(false);
       setStatus('Live preview discarded.');
@@ -330,7 +363,10 @@
     elements.stopBtn.addEventListener('click', stop);
     elements.discardBtn.addEventListener('click', discard);
     if (elements.exerciseSelect) {
-      elements.exerciseSelect.addEventListener('change', resetReadouts);
+      elements.exerciseSelect.addEventListener('change', () => {
+        activeExercise = null;
+        resetReadouts();
+      });
     }
     loadExercises();
 

@@ -393,6 +393,142 @@
         "title": "ConfigUpdate",
         "type": "object"
       },
+      "ExerciseDefinitionView": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseTargetPointView"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tolerance": {
+            "title": "Tolerance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "title",
+          "kind",
+          "metric",
+          "duration_s",
+          "tolerance",
+          "targets",
+          "summary"
+        ],
+        "title": "ExerciseDefinitionView",
+        "type": "object"
+      },
+      "ExerciseLibraryView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseDefinitionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ExerciseTargetProfileView"
+          },
+          "schema_version": {
+            "default": "exercise-library-v1",
+            "title": "Schema Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "items"
+        ],
+        "title": "ExerciseLibraryView",
+        "type": "object"
+      },
+      "ExerciseTargetPointView": {
+        "additionalProperties": false,
+        "properties": {
+          "time_s": {
+            "title": "Time S",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "time_s",
+          "value"
+        ],
+        "title": "ExerciseTargetPointView",
+        "type": "object"
+      },
+      "ExerciseTargetProfileView": {
+        "additionalProperties": false,
+        "properties": {
+          "history_count": {
+            "title": "History Count",
+            "type": "integer"
+          },
+          "pitch_anchor_hz": {
+            "title": "Pitch Anchor Hz",
+            "type": "number"
+          },
+          "pitch_high_hz": {
+            "title": "Pitch High Hz",
+            "type": "number"
+          },
+          "pitch_low_hz": {
+            "title": "Pitch Low Hz",
+            "type": "number"
+          },
+          "resonance_anchor_hz": {
+            "title": "Resonance Anchor Hz",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pitch_anchor_hz",
+          "pitch_low_hz",
+          "pitch_high_hz",
+          "resonance_anchor_hz",
+          "history_count"
+        ],
+        "title": "ExerciseTargetProfileView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1005,7 +1141,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseLibraryView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1202,7 +1340,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {}
@@ -1256,7 +1394,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {}
@@ -1365,7 +1503,7 @@
     },
     "/api/v1/listening-tests/sessions/{session_id}/trials/{trial_id}/ratings": {
       "post": {
-        "description": "Accept one rating, rejecting failed attention checks.",
+        "description": "Accept one rating, applying blinded integrity checks.",
         "operationId": "create_listening_test_rating_api_v1_listening_tests_sessions__session_id__trials__trial_id__ratings_post",
         "parameters": [
           {
@@ -1398,7 +1536,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {}
@@ -1561,6 +1699,30 @@
               "maximum": 500,
               "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "analysis_limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Analysis Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_pairing_days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 3650,
+              "minimum": 0,
+              "title": "Max Pairing Days",
               "type": "integer"
             }
           }

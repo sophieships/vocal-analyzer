@@ -120,7 +120,8 @@ def test_community_validation_status_reports_task_limits(client: TestClient) -> 
     assert response.status_code == 200
     payload = response.json()
     assert payload["available"] is True
-    assert payload["rating_count"] == 3
+    assert "rating_count" not in payload
+    assert "calibration_count" not in payload
     assert payload["default_max_rating_trials"] == 12
     assert payload["sessions_per_day"] == 1
     assert payload["balance_by_metadata_key"] == "sampling_bucket"
@@ -214,7 +215,8 @@ def test_listening_attention_check_failure_excludes_session(
     session = client.get(
         f"/api/v1/listening-tests/sessions/{payload['session_id']}"
     ).json()
-    assert session["attention_failed"] is True
+    assert session["session_excluded"] is True
+    assert "attention_failed" not in session
     assert listening_test_api._get_listening_store().list_ratings() == []
 
 
