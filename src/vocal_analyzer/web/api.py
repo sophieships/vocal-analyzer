@@ -53,6 +53,11 @@ from vocal_analyzer.engine.timeline import (
     extract_timeline_from_workspace as _extract_timeline_from_workspace,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.exercises.library import (
+    EXERCISE_LIBRARY_SCHEMA_VERSION,
+    build_exercise_library,
+)
+from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
@@ -62,6 +67,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     MetricRanges,
 )
+from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.timeline import (
     AlignmentData,
     AlignmentLayerState,
@@ -898,6 +904,32 @@ async def get_docs_links() -> JSONResponse:
 async def get_evidence_status() -> JSONResponse:
     """Return the acoustic evidence-status catalog used by analysis payloads."""
     return JSONResponse(build_evidence_status_catalog())
+
+
+@router.get("/exercises")
+async def get_exercises() -> JSONResponse:
+    """Return adaptive realtime exercise definitions for the current history."""
+    results: list[AnalysisResult] = []
+    jobs, _ = _get_job_store().list(kind="analyze", status="done", limit=100)
+    for job in jobs:
+        if job.result is None:
+            continue
+        analysis_payload = job.result.get("analysis")
+        if not isinstance(analysis_payload, dict):
+            continue
+        try:
+            results.append(AnalysisResult.from_dict(analysis_payload))
+        except (KeyError, TypeError, ValueError):
+            continue
+    profile = derive_exercise_target_profile(results)
+    exercises = build_exercise_library(profile)
+    return JSONResponse(
+        {
+            "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
+            "profile": profile.to_dict(),
+            "items": [exercise.to_dict() for exercise in exercises],
+        }
+    )
 
 
 @router.post("/jobs")

@@ -672,6 +672,55 @@ def test_evidence_status_endpoint_returns_catalog(client):
     assert "gold-standard benchmark lane" in anchored
 
 
+def test_exercises_endpoint_returns_default_adaptive_library(client):
+    resp = client.get("/api/v1/exercises")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["schema_version"] == "exercise-library-v1"
+    assert payload["profile"]["history_count"] == 0
+    assert payload["profile"]["pitch_anchor_hz"] == 180.0
+    assert [item["id"] for item in payload["items"]] == [
+        "constant-pitch",
+        "pitch-glide",
+        "pitch-stair",
+        "chant",
+        "intonation-arc",
+        "resonance-target",
+    ]
+
+
+def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client):
+    _seed_job(
+        "done-analysis",
+        status="done",
+        result={"analysis": _FakeAnalysisResult().to_dict()},
+    )
+    _seed_job(
+        "broken-analysis",
+        status="done",
+        result={"analysis": {"not": "a valid result"}},
+    )
+    _seed_job(
+        "queued-analysis",
+        status="queued",
+        result={"analysis": _FakeAnalysisResult().to_dict()},
+    )
+
+    resp = client.get("/api/v1/exercises")
+
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["profile"]["history_count"] == 1
+    assert payload["profile"]["pitch_anchor_hz"] == 205.0
+    assert payload["profile"]["pitch_low_hz"] == 180.0
+    assert payload["profile"]["pitch_high_hz"] == 230.0
+    assert payload["profile"]["resonance_anchor_hz"] == 1125.0
+    by_id = {item["id"]: item for item in payload["items"]}
+    assert by_id["constant-pitch"]["targets"][0]["value"] == 205.0
+    assert by_id["resonance-target"]["targets"][0]["value"] == 1125.0
+
+
 def test_legacy_api_prefix_is_not_mounted(client):
     resp = client.get("/api/health")
     assert resp.status_code == 404

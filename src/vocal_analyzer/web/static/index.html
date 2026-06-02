@@ -167,6 +167,12 @@
             <h2>Live Microphone</h2>
             <p id="realtime-status">Ready</p>
           </div>
+          <label class="realtime-exercise-select">
+            <span>Exercise</span>
+            <select id="realtime-exercise-select">
+              <option value="">Live preview</option>
+            </select>
+          </label>
           <div class="realtime-actions">
             <button class="settings-action" id="realtime-start-btn" type="button">Start</button>
             <button class="settings-action" id="realtime-stop-btn" type="button" disabled>Stop</button>
@@ -195,6 +201,11 @@
             <span>Status</span>
             <strong id="realtime-backpressure-value">queue 0</strong>
             <small id="realtime-clipping-value">no clipping</small>
+          </div>
+          <div class="realtime-stat realtime-exercise-stat">
+            <span>Exercise</span>
+            <strong id="realtime-exercise-score">--</strong>
+            <small id="realtime-exercise-detail">live preview</small>
           </div>
         </div>
         <details class="realtime-experimental" id="realtime-resonance-panel">

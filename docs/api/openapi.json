@@ -941,6 +941,23 @@
         "summary": "Get Evidence Status"
       }
     },
+    "/api/v1/exercises": {
+      "get": {
+        "description": "Return adaptive realtime exercise definitions for the current history.",
+        "operationId": "get_exercises_api_v1_exercises_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Exercises"
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",

@@ -42,6 +42,7 @@ sections:
     pages:
       - dashboard
       - realtime
+      - exercises
       - profiles
       - configuration
       - storage-privacy
