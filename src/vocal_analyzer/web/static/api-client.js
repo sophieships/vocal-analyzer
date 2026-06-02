@@ -35,6 +35,13 @@
     getSessionAudio: (sessionId) => url('/sessions/' + sessionId + '/audio'),
     rerunSession: (sessionId) => url('/sessions/' + sessionId + '/jobs'),
     deleteSession: (sessionId) => url('/sessions/' + sessionId),
+    listeningStimuli: () => url('/listening-tests/stimuli'),
+    createListeningSession: () => url('/listening-tests/sessions'),
+    getListeningSession: (sessionId) => url('/listening-tests/sessions/' + sessionId),
+    createListeningRating: (sessionId, trialId) => (
+      url('/listening-tests/sessions/' + sessionId
+        + '/trials/' + encodeURIComponent(trialId) + '/ratings')
+    ),
     benchmarkHistory: () => benchmarkUrl('/history?limit=200'),
     benchmarkRun: (runId) => benchmarkUrl('/runs/' + runId),
     benchmarkRunResults: (runId) => benchmarkUrl('/runs/' + runId + '/results'),

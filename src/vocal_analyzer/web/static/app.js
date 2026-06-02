@@ -797,22 +797,29 @@
     return m.toString().padStart(2, '0') + ':' + sec.toString().padStart(2, '0');
   }
 
-  // ── Top-level tab switching (Analyzer ↔ Benchmarks) ─
+  // ── Top-level tab switching ─────────────────────────
 
   const TAB_STORAGE_KEY = 'vocal-analyzer.active-tab';
   const analyzerView = document.getElementById('analyzer-view');
+  const listeningView = document.getElementById('listening-view');
   const benchmarkView = document.getElementById('benchmark-view');
   const headerTabs = document.querySelectorAll('.header-tab');
 
   function switchTab(tabName) {
-    const isAnalyzer = tabName !== 'benchmarks';
+    const isListening = tabName === 'listening';
+    const isBenchmarks = tabName === 'benchmarks';
+    const isAnalyzer = !isListening && !isBenchmarks;
     if (analyzerView) analyzerView.classList.toggle('hidden', !isAnalyzer);
-    if (benchmarkView) benchmarkView.classList.toggle('hidden', isAnalyzer);
+    if (listeningView) listeningView.classList.toggle('hidden', !isListening);
+    if (benchmarkView) benchmarkView.classList.toggle('hidden', !isBenchmarks);
     headerTabs.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
     safeStorageSet(TAB_STORAGE_KEY, tabName);
-    if (!isAnalyzer && typeof BenchmarkDashboard !== 'undefined') {
+    if (isListening && window.ListeningTest) {
+      window.ListeningTest.activate();
+    }
+    if (isBenchmarks && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
     }
   }
@@ -822,8 +829,8 @@
   });
 
   const storedTab = safeStorageGet(TAB_STORAGE_KEY);
-  if (storedTab === 'benchmarks') {
-    switchTab('benchmarks');
+  if (storedTab === 'benchmarks' || storedTab === 'listening') {
+    switchTab(storedTab);
   }
 
   window.VocalAnalyzerApp = {

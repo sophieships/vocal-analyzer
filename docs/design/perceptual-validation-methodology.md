@@ -71,6 +71,10 @@ held-out uncertainty recorded. The product must not surface a perceived-gender
 score, percent feminine/masculine, or equivalent listener verdict without that
 blessed model and uncertainty.
 
+The local blind listening-test platform follows the study, consent, and data
+governance boundary in
+[`docs/design/perceived-gender-study-protocol.md`](perceived-gender-study-protocol.md).
+
 ## Rater Groups
 
 Rater identity can change the perceptual answer. Gender-perception studies
