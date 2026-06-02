@@ -294,6 +294,9 @@
           if (state !== 'running') return;
           if (!socket || socket.readyState !== WebSocket.OPEN) return;
           if (!event.data || event.data.type !== 'pcm') return;
+          // Guard against ever passing a non-ArrayBuffer to socket.send(), which
+          // would be coerced to a text frame the server rejects as a protocol error.
+          if (!(event.data.buffer instanceof ArrayBuffer)) return;
           if (!sendPacket(event.data.buffer)) {
             cleanup();
             emit('onError', 'Realtime connection was lost while streaming audio.');

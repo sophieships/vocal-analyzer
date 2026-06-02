@@ -388,3 +388,64 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
         "hintEmitted": True,
         "controlTimerScheduled": True,
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_mic_capture_worklet_posts_pcm_buffer_in_message_data() -> None:
+    """The worklet must put the PCM ArrayBuffer in the message data, not only the
+    transfer list, or the client reads ``event.data.buffer`` as undefined and
+    sends an invalid (text) frame the server rejects with a protocol error.
+    """
+    source = (STATIC_DIR / "mic-capture-worklet.js").read_text()
+    script = textwrap.dedent(
+        f"""
+        globalThis.sampleRate = 48000;
+        let registered = null;
+        globalThis.registerProcessor = (_name, cls) => {{ registered = cls; }};
+        const posted = [];
+        globalThis.AudioWorkletProcessor = class {{
+          constructor() {{
+            this.port = {{
+              postMessage: (data, transfer) => posted.push({{ data, transfer }}),
+            }};
+          }}
+        }};
+
+        {source}
+
+        const processor = new registered({{ processorOptions: {{ packetDurationMs: 20 }} }});
+        const packetFrames = Math.round(48000 * 20 / 1000);
+        const quantum = 128;
+        const block = new Float32Array(quantum).fill(0.5);
+        for (let i = 0; i < Math.ceil(packetFrames / quantum) + 1; i += 1) {{
+          processor.process([[block]]);
+        }}
+
+        const message = posted.find((entry) => entry.data && entry.data.type === 'pcm');
+        console.log(JSON.stringify({{
+          posted: posted.length > 0,
+          frameCount: message ? message.data.frameCount : null,
+          bufferInData: Boolean(message) && message.data.buffer instanceof ArrayBuffer,
+          bufferTransferred:
+            Boolean(message)
+            && Array.isArray(message.transfer)
+            && message.transfer.includes(message.data.buffer),
+        }}));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {
+        "posted": True,
+        "frameCount": 960,
+        "bufferInData": True,
+        "bufferTransferred": True,
+    }
