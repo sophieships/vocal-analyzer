@@ -207,3 +207,32 @@ def test_community_session_is_rate_limited_and_records_collection_mode(
             collection_mode="community_validation",
             max_sessions_per_day=1,
         )
+
+
+def test_rate_limit_scan_skips_future_session_schema(tmp_path: Path) -> None:
+    _write_manifest(tmp_path)
+    store = ListeningTestStore(tmp_path)
+    future_session_path = store.sessions_dir / "future.json"
+    future_session_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "2",
+                "id": "future",
+                "participant_hash": "hash",
+                "consent_version": DEFAULT_CONSENT_VERSION,
+                "rater_group": None,
+                "created_at": "2026-06-02T00:00:00+00:00",
+                "randomization_seed": "seed",
+                "trials": [],
+            }
+        )
+    )
+
+    session = store.create_session(
+        consent_version=DEFAULT_CONSENT_VERSION,
+        participant_token="participant-token",
+        collection_mode="community_validation",
+        max_sessions_per_day=1,
+    )
+
+    assert session.collection_mode == "community_validation"

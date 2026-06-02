@@ -29,7 +29,7 @@ GENDER_PERCEPTION_VALIDATION_BOUNDARY: Final[str] = (
 GENDER_PERCEPTION_NOT_BLESSED_REASON: Final[str] = (
     "gender_perception_model_not_blessed"
 )
-GenderPerceptionEvidenceStatus = Literal["experimental", "externally_validated"]
+GenderPerceptionEvidenceStatus = Literal["externally_validated"]
 
 
 @dataclass(frozen=True)

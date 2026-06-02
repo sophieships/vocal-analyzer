@@ -29,6 +29,19 @@ class GenderPerceptionBlessingGate:
     minimum_krippendorff_alpha: float = 0.67
     maximum_macro_mae: float = 15.0
 
+    def __post_init__(self) -> None:
+        for field_name, value in {
+            "minimum_ratings": self.minimum_ratings,
+            "minimum_speakers": self.minimum_speakers,
+            "minimum_raters": self.minimum_raters,
+        }.items():
+            if value < 1:
+                raise ValueError(f"{field_name} must be positive")
+        if not 0.0 <= self.minimum_krippendorff_alpha <= 1.0:
+            raise ValueError("minimum_krippendorff_alpha must be between 0 and 1")
+        if self.maximum_macro_mae < 0.0:
+            raise ValueError("maximum_macro_mae must be non-negative")
+
 
 @dataclass(frozen=True)
 class GenderPerceptionBlessingDecision:

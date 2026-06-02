@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from benchmarks.perception.gender_perception_gate import (
     GenderPerceptionBlessingGate,
     evaluate_gender_perception_blessing,
@@ -62,3 +64,22 @@ def test_gender_perception_blessing_gate_allows_real_report_past_floors() -> Non
     assert decision.blessed is True
     assert decision.blocked_reasons == ()
     assert decision.to_dict()["model_version"] == "gender-perception-v1"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"minimum_ratings": 0}, "positive"),
+        ({"minimum_speakers": 0}, "positive"),
+        ({"minimum_raters": 0}, "positive"),
+        ({"minimum_krippendorff_alpha": -0.1}, "between 0 and 1"),
+        ({"minimum_krippendorff_alpha": 1.1}, "between 0 and 1"),
+        ({"maximum_macro_mae": -0.1}, "non-negative"),
+    ],
+)
+def test_gender_perception_blessing_gate_rejects_invalid_thresholds(
+    kwargs: dict[str, float | int],
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        GenderPerceptionBlessingGate(**kwargs)

@@ -603,7 +603,12 @@ class ListeningTestStore:
             try:
                 session = ListeningSession.from_dict(json.loads(path.read_text()))
                 created_at = datetime.fromisoformat(session.created_at)
-            except (OSError, json.JSONDecodeError, ValueError):
+            except (
+                OSError,
+                json.JSONDecodeError,
+                UnsupportedSchemaVersionError,
+                ValueError,
+            ):
                 continue
             if (
                 session.participant_hash == participant_hash
