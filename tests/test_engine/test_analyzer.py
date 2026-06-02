@@ -120,6 +120,26 @@ def test_analyze_workspace_skips_voice_quality_perception_when_disabled(
     assert result.voice_quality_perception is None
 
 
+def test_analyze_workspace_isolates_voice_quality_perception_failure(
+    sine_200hz: parselmouth.Sound,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+
+    def fail_predict(_result):
+        raise ValueError("schema mismatch")
+
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fail_predict)
+
+    with caplog.at_level("ERROR"):
+        result = analyze_workspace(workspace, config=config)
+
+    assert result.voice_quality_perception is None
+    assert "PVQD voice-quality perception failed" in caplog.text
+
+
 @pytest.mark.parametrize("method", ["energy", "off", "word_gated"])
 def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
     assert AnalysisConfig(sibilant_method=method).sibilant_method == method

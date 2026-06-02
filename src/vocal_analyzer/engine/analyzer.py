@@ -894,7 +894,12 @@ def analyze_workspace(
         voiced_times=voiced_info.voiced_times,
     )
     if config.enable_voice_quality_perception:
-        result.voice_quality_perception = predict_pvqd_voice_quality(result)
+        try:
+            result.voice_quality_perception = predict_pvqd_voice_quality(result)
+        except Exception:
+            logger.exception(
+                "PVQD voice-quality perception failed; continuing without it."
+            )
     return result
 
 
