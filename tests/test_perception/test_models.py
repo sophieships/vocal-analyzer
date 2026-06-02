@@ -1,0 +1,101 @@
+"""Tests for dependency-light perceptual models."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from vocal_analyzer.perception.models import PerceptualModel, RidgeModel
+
+FEATURE_NAMES = ("x0", "x1")
+TARGET_NAMES = ("severity",)
+
+
+def test_ridge_model_recovers_known_synthetic_regression() -> None:
+    features = np.asarray([
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 2.0],
+        [2.0, 1.0],
+        [3.0, 4.0],
+    ])
+    targets = 1.0 + 2.0 * features[:, 0] - 0.5 * features[:, 1]
+
+    model = RidgeModel.train(
+        features,
+        targets,
+        feature_names=FEATURE_NAMES,
+        target_names=TARGET_NAMES,
+        alpha=0.0,
+    )
+
+    assert isinstance(model, PerceptualModel)
+    np.testing.assert_allclose(model.intercepts, [1.0], atol=1e-10)
+    np.testing.assert_allclose(model.coefficients, [[2.0, -0.5]], atol=1e-10)
+    np.testing.assert_allclose(
+        model.predict(np.asarray([4.0, 6.0])),
+        [[6.0]],
+        atol=1e-10,
+    )
+
+
+def test_ridge_model_imputes_missing_features_from_training_means() -> None:
+    features = np.asarray([
+        [0.0, 1.0],
+        [2.0, np.nan],
+        [4.0, 5.0],
+        [6.0, 7.0],
+    ])
+    targets = np.asarray([1.0, 2.0, 3.0, 4.0])
+
+    model = RidgeModel.train(
+        features,
+        targets,
+        feature_names=FEATURE_NAMES,
+        target_names=TARGET_NAMES,
+        alpha=0.1,
+    )
+
+    np.testing.assert_allclose(model.imputation_values, [3.0, 13.0 / 3.0])
+    prediction = model.predict(np.asarray([np.nan, 3.0]))
+    assert prediction.shape == (1, 1)
+    assert np.isfinite(prediction).all()
+
+
+def test_ridge_model_round_trip_preserves_predictions() -> None:
+    features = np.asarray([
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.0, 1.0],
+        [1.0, 1.0],
+    ])
+    targets = np.column_stack([
+        1.0 + features[:, 0],
+        -2.0 + features[:, 1],
+    ])
+    model = RidgeModel.train(
+        features,
+        targets,
+        feature_names=FEATURE_NAMES,
+        target_names=("roughness", "breathiness"),
+        alpha=0.2,
+    )
+
+    restored = RidgeModel.from_dict(model.to_dict())
+
+    assert restored.feature_names == model.feature_names
+    assert restored.target_names == model.target_names
+    np.testing.assert_allclose(
+        restored.predict(features),
+        model.predict(features),
+    )
+
+
+def test_ridge_model_rejects_nonfinite_targets() -> None:
+    with pytest.raises(ValueError, match="targets must be finite"):
+        RidgeModel.train(
+            [[1.0, 2.0]],
+            [np.nan],
+            feature_names=FEATURE_NAMES,
+            target_names=TARGET_NAMES,
+        )
