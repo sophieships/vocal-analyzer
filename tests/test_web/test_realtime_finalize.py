@@ -448,3 +448,43 @@ def test_send_error_and_close_swallows_close_after_peer_disconnect() -> None:
     )
 
     assert websocket.sent[0]["type"] == "error"
+
+
+def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
+    monkeypatch,
+) -> None:
+    """If the socket closed during the drain, submit the job but send no frame."""
+    monkeypatch.setattr(realtime_api, "_finalize_and_submit", lambda *_a, **_k: "job123")
+
+    sends: list[object] = []
+
+    class AlreadyClosedWebSocket:
+        application_state = WebSocketState.DISCONNECTED
+
+        async def send_json(self, payload: dict) -> None:
+            sends.append(payload)
+
+        async def close(self, *, code: int) -> None:
+            sends.append(("close", code))
+
+    class _FakeSession:
+        def close(self, *, discard: bool) -> None:
+            del discard
+
+    connection = realtime_api._RealtimeConnection(
+        session=_FakeSession(),  # type: ignore[arg-type]
+        recorder=SimpleNamespace(),  # type: ignore[arg-type]
+        settings=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+
+    asyncio.run(
+        realtime_api._finalize_and_send_stop(
+            AlreadyClosedWebSocket(),  # type: ignore[arg-type]
+            connection,
+            None,
+            asyncio.Event(),
+        )
+    )
+
+    assert connection.final_audio_submitted is True
+    assert sends == []
