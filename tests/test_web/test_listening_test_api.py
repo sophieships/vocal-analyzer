@@ -78,18 +78,17 @@ def test_listening_session_randomizes_trials_and_keeps_payload_blind(
     assert payload["schema_version"] == "1"
     assert payload["trial_count"] == 5
     assert payload["calibration_count"] == 1
-    assert payload["attention_check_count"] == 1
     assert payload["trials"][0]["kind"] == "calibration"
+    assert {trial["kind"] for trial in payload["trials"]} == {"calibration", "trial"}
     assert "stimulus_id" not in payload["trials"][0]
     assert "audio_path" not in payload["trials"][0]
     assert "expected_response" not in json.dumps(payload)
+    assert "attention_check" not in json.dumps(payload)
+    assert "attention_check_count" not in payload
 
-    rating_audio_order = [
-        client.get(trial["audio_url"]).content
-        for trial in payload["trials"]
-        if trial["kind"] == "rating"
-    ]
-    assert rating_audio_order != [b"A", b"B", b"C"]
+    audio_order = [client.get(trial["audio_url"]).content for trial in payload["trials"]]
+    assert audio_order[0] == b"CAL"
+    assert audio_order[1:] != [b"A", b"B", b"C", b"CHECK"]
 
 
 def test_listening_api_rejects_missing_consent(client: TestClient) -> None:
@@ -106,13 +105,16 @@ def test_listening_attention_check_failure_excludes_session(
     client: TestClient,
 ) -> None:
     payload = _start_session(client)
-    attention_trial = next(
-        trial for trial in payload["trials"] if trial["kind"] == "attention_check"
+    stored_session = listening_test_api._get_listening_store().get_session(
+        payload["session_id"]
+    )
+    attention_trial_id = next(
+        trial.id for trial in stored_session.trials if trial.kind == "attention_check"
     )
 
     response = client.post(
         "/api/v1/listening-tests/sessions/"
-        f"{payload['session_id']}/trials/{attention_trial['trial_id']}/ratings",
+        f"{payload['session_id']}/trials/{attention_trial_id}/ratings",
         json={"perceived_gender": "feminine", "confidence": 3},
     )
 
@@ -127,7 +129,15 @@ def test_listening_attention_check_failure_excludes_session(
 
 def test_listening_rating_writes_schema_versioned_record(client: TestClient) -> None:
     payload = _start_session(client)
-    rating_trial = next(trial for trial in payload["trials"] if trial["kind"] == "rating")
+    stored_session = listening_test_api._get_listening_store().get_session(
+        payload["session_id"]
+    )
+    rating_trial_id = next(
+        trial.id for trial in stored_session.trials if trial.kind == "rating"
+    )
+    rating_trial = next(
+        trial for trial in payload["trials"] if trial["trial_id"] == rating_trial_id
+    )
 
     response = client.post(
         "/api/v1/listening-tests/sessions/"
@@ -145,4 +155,5 @@ def test_listening_rating_writes_schema_versioned_record(client: TestClient) -> 
     assert stored[0].schema_version == "1"
     assert stored[0].trial_id == rating_trial["trial_id"]
     assert stored[0].perceived_gender == "androgynous"
+    assert response.json()["trial_kind"] == "trial"
     assert response.json()["session"]["rated_count"] == 1

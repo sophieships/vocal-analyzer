@@ -96,7 +96,6 @@ def _get_listening_store() -> ListeningTestStore:
 
 def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
     rated = set(session.rated_trial_ids)
-    attention_check_count = sum(1 for trial in session.trials if trial.kind == "attention_check")
     calibration_count = sum(1 for trial in session.trials if trial.kind == "calibration")
     return {
         "schema_version": SCHEMA_VERSION,
@@ -105,7 +104,6 @@ def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
         "rater_group": session.rater_group,
         "trial_count": len(session.trials),
         "rated_count": len(rated),
-        "attention_check_count": attention_check_count,
         "calibration_count": calibration_count,
         "attention_failed": bool(session.attention_failures),
         "completed_at": session.completed_at,
@@ -113,7 +111,7 @@ def _blind_session_payload(session: ListeningSession) -> dict[str, Any]:
             {
                 "trial_id": trial.id,
                 "position": trial.position,
-                "kind": trial.kind,
+                "kind": "calibration" if trial.kind == "calibration" else "trial",
                 "rated": trial.id in rated,
                 "audio_url": (
                     f"/api/v1/listening-tests/sessions/{session.id}"
@@ -173,7 +171,9 @@ async def get_listening_test_stimulus_summary() -> JSONResponse:
         {
             "schema_version": SCHEMA_VERSION,
             "consent_version": CONSENT_VERSION,
-            **summary,
+            "stimulus_count": summary["stimulus_count"],
+            "rating_count": summary["rating_count"] + summary["attention_check_count"],
+            "calibration_count": summary["calibration_count"],
         }
     )
 
@@ -336,7 +336,7 @@ async def create_listening_test_rating(
             "schema_version": SCHEMA_VERSION,
             "rating_id": record.id,
             "trial_id": record.trial_id,
-            "trial_kind": record.trial_kind,
+            "trial_kind": "calibration" if record.trial_kind == "calibration" else "trial",
             "accepted": True,
             "session": _blind_session_payload(session),
         },

@@ -33,6 +33,9 @@ def test_listening_test_static_assets_are_wired_to_api_client() -> None:
     assert "window.apiClient.createListeningSession()" in listening_js
     assert "window.apiClient.createListeningRating" in listening_js
     assert "reaction_time_ms" in listening_js
+    assert "listening_attention_check_failed" in listening_js
+    assert "includes('attention check')" not in listening_js
+    assert "attention_check_count" not in listening_js
 
 
 def test_listening_test_css_defines_stable_choice_controls() -> None:

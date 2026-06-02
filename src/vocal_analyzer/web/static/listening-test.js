@@ -57,11 +57,9 @@
         throw new Error(readApiError(payload, 'Listening-test stimuli unavailable.'));
       }
       const total = payload.stimulus_count || 0;
-      const checks = payload.attention_check_count || 0;
       const calibration = payload.calibration_count || 0;
       summaryEl.textContent = (
-        total + ' local stimuli · ' + calibration + ' calibration · '
-        + checks + ' attention checks'
+        total + ' local stimuli · ' + calibration + ' calibration'
       );
       if (startBtn) startBtn.disabled = total === 0;
       setStatus(total ? 'Ready' : 'No stimuli configured.', total === 0);
@@ -105,9 +103,7 @@
     showPanel('trial');
     resetRatingForm();
     if (trialKind) {
-      trialKind.textContent = trial.kind === 'calibration'
-        ? 'Calibration'
-        : (trial.kind === 'attention_check' ? 'Check' : 'Trial');
+      trialKind.textContent = trial.kind === 'calibration' ? 'Calibration' : 'Trial';
     }
     if (progressEl && state.session) {
       progressEl.textContent = trial.position + ' / ' + state.session.trial_count;
@@ -199,13 +195,15 @@
       );
       const payload = await readJsonResponse(resp);
       if (!resp.ok) {
-        throw new Error(readApiError(payload, 'Failed to save rating.'));
+        const error = new Error(readApiError(payload, 'Failed to save rating.'));
+        error.code = payload && payload.code;
+        throw error;
       }
       state.session = payload.session;
       state.currentIndex = firstUnratedIndex(state.session);
       renderTrial();
     } catch (err) {
-      if (String(err.message).toLowerCase().includes('attention check')) {
+      if (err.code === 'listening_attention_check_failed') {
         showPanel('complete');
       }
       setStatus(err.message, true);
