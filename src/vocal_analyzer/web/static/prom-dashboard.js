@@ -223,8 +223,10 @@
   }
 
   function activate() {
-    state.activated = true;
-    refreshAll();
+    if (!state.activated) {
+      state.activated = true;
+      refreshAll();
+    }
   }
 
   if (form) {
