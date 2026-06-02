@@ -71,6 +71,9 @@
       elements.startBtn.disabled = running;
       elements.stopBtn.disabled = !running;
       elements.discardBtn.disabled = !running;
+      if (elements.exerciseSelect) {
+        elements.exerciseSelect.disabled = running;
+      }
     }
 
     function setStatus(message, isError, options) {

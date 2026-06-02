@@ -262,6 +262,123 @@ def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
+    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    script = textwrap.dedent(
+        f"""
+        const elements = new Map();
+        function makeElement(id) {{
+          const classes = new Set();
+          return {{
+            id,
+            disabled: false,
+            value: '',
+            textContent: '',
+            title: '',
+            style: {{}},
+            classList: {{
+              toggle(name, enabled) {{
+                if (enabled) classes.add(name);
+                else classes.delete(name);
+              }},
+              remove(name) {{
+                classes.delete(name);
+              }},
+            }},
+            addEventListener() {{}},
+          }};
+        }}
+
+        [
+          'realtime-panel',
+          'live-mode-btn',
+          'realtime-start-btn',
+          'realtime-stop-btn',
+          'realtime-discard-btn',
+          'realtime-status',
+          'realtime-level-fill',
+          'realtime-level-value',
+          'realtime-pitch-value',
+          'realtime-voicing-value',
+          'realtime-rolling-value',
+          'realtime-rolling-detail',
+          'realtime-backpressure-value',
+          'realtime-clipping-value',
+          'realtime-resonance-panel',
+          'realtime-f1-value',
+          'realtime-f2-value',
+          'realtime-dispersion-value',
+          'realtime-exercise-select',
+          'realtime-exercise-score',
+          'realtime-exercise-detail',
+        ].forEach((id) => elements.set(id, makeElement(id)));
+
+        globalThis.window = globalThis;
+        globalThis.document = {{
+          getElementById(id) {{
+            return elements.get(id) || null;
+          }},
+        }};
+        globalThis.requestAnimationFrame = (callback) => callback();
+        globalThis.VocalAnalyzerApp = {{
+          beginRealtimePreview() {{}},
+          getRealtimeConfig() {{
+            return {{}};
+          }},
+          setStatus() {{}},
+        }};
+
+        let discardCalls = 0;
+        globalThis.RealtimeClient = {{
+          isSupported() {{
+            return {{ ok: true }};
+          }},
+          create() {{
+            return {{
+              start: async () => {{}},
+              discard() {{
+                discardCalls += 1;
+              }},
+            }};
+          }},
+        }};
+
+        {source}
+
+        const dashboard = window.RealtimeDashboard.init();
+        (async () => {{
+          await dashboard.start();
+          const disabledWhileRunning = elements.get('realtime-exercise-select').disabled;
+          dashboard.discard();
+          console.log(JSON.stringify({{
+            disabledWhileRunning,
+            disabledAfterDiscard: elements.get('realtime-exercise-select').disabled,
+            discardCalls,
+          }}));
+        }})().catch((error) => {{
+          console.error(error);
+          process.exit(1);
+        }});
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {
+        "disabledWhileRunning": True,
+        "disabledAfterDiscard": False,
+        "discardCalls": 1,
+    }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
 def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> None:
     source = (STATIC_DIR / "realtime-dashboard.js").read_text()
     script = textwrap.dedent(
