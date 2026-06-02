@@ -1,8 +1,32 @@
 {
+  "schema_version": "pvqd-rated-natural-speech-manifest-v1",
   "dataset": "PVQD",
   "dataset_doi": "10.17632/9dz247gnyb.4",
-  "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
   "dataset_version": 4,
+  "dataset_url": "https://data.mendeley.com/datasets/9dz247gnyb/4",
+  "rating_schema_version": "pvqd-human-ratings-v1",
+  "rated_file_count": 296,
+  "provenance": {
+    "schema_version": 1,
+    "generated_at": "2026-06-02T08:31:00Z",
+    "generator_commit": "9dd1dca0a95e2b5a8593004a91510b0dce9ee8d0",
+    "license": "CC-BY-4.0",
+    "file_count": 296,
+    "selection": "All PVQD v4 natural-speech ENSS WAV files with complete CAPE-V severity, roughness, breathiness, and strain targets.",
+    "rater_aggregation": "Mean of all published CAPE-V ratings across raters and time points from Ratings_both_scales.xlsx.",
+    "ratings_workbook": {
+      "filename": "Ratings_both_scales.xlsx",
+      "file_id": "c3aa3086-097c-4354-a88c-310158712b7a",
+      "sha256": "74d42027200f2d383d497e7e44639b3059ec97fd67f8f03f1be4eee0d68aa596",
+      "size_bytes": 211886
+    },
+    "demographics_workbook": {
+      "filename": "Demographics.xlsx",
+      "file_id": "81b8f741-c300-4be4-98d6-7f023690b5eb",
+      "sha256": "881b2ad4f25ffdcf47766e54881de87ebb7a75b2c454c31fa4f14238b6df4a6c",
+      "size_bytes": 28668
+    }
+  },
   "entries": [
     {
       "entry_id": "pvqd-bl01-enss",
@@ -3852,8 +3876,5 @@
         "cape_v_sentence_set"
       ]
     }
-  ],
-  "rated_file_count": 296,
-  "rating_schema_version": "pvqd-human-ratings-v1",
-  "schema_version": "pvqd-rated-natural-speech-manifest-v1"
+  ]
 }

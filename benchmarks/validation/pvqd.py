@@ -395,6 +395,15 @@ def load_rated_natural_speech_anchors(
         raise ValueError("PVQD rated manifest rating schema drifted")
     if payload.get("rated_file_count") != PVQD_RATED_FILE_COUNT:
         raise ValueError("PVQD rated manifest file count drifted")
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict):
+        raise ValueError("PVQD rated manifest requires a provenance object")
+    if provenance.get("file_count") != PVQD_RATED_FILE_COUNT:
+        raise ValueError("PVQD rated manifest provenance file count drifted")
+    if provenance.get("license") != PVQD_LICENSE:
+        raise ValueError("PVQD rated manifest provenance license drifted")
+    if not isinstance(provenance.get("rater_aggregation"), str):
+        raise ValueError("PVQD rated manifest provenance requires rater aggregation")
     entries = payload.get("entries")
     if not isinstance(entries, list):
         raise ValueError("PVQD rated manifest entries must be a list")

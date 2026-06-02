@@ -4,6 +4,16 @@
 - Entries only in `pvqd-pilot-v0.1`: 0
 - Entries only in `pvqd-rated-v0.1`: 293
 
+## Transition note
+
+This bless promotes PVQD from the original 3-file pilot to the full 296-file
+human-rated connected-speech cohort. The metric-shift table below is a
+regression comparison for the 3 overlapping pilot rows only; the remaining
+293 rows are net-new baseline coverage and therefore have no prior PVQD
+baseline row to compare against. Their role in this PR is clean-provenance
+cohort expansion plus the separately gated `pvqd-perception-v1` held-out model
+validation report.
+
 ## Metric shifts
 
 | Metric | Count | Mean Δ | Median Δ | Max \|Δ\| |

@@ -9,6 +9,9 @@
 - Machine: <machine>
 - Python: 3.14.2
 - Parselmouth: 0.4.7
+- Sanitized baseline fields: `<artifact-dir>` and `<machine>` are intentional
+  redistribution placeholders. `metadata.json` records the clean run commit
+  plus SHA256 hashes for the PVQD runtime model artifact and rated manifest.
 
 ## Counts
 
