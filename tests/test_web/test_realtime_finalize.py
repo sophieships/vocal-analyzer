@@ -296,6 +296,46 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
     assert Path(job.audio_path).exists()
 
 
+def test_realtime_wall_timeout_finalizes_when_enough_audio(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """The absolute (wall) cap finalizes a long-enough recording via the receive loop."""
+    store = JobStore(tmp_path / "jobs")
+    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(
+        api._executor,
+        "submit",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
+    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.2)
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": RealtimeConfig(
+                    sample_rate_hz=16_000,
+                    enabled_metrics=("levels",),
+                ).to_dict(),
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        stopped = _receive_until(websocket, "stopped")
+
+    assert stopped["reason"] == "duration_cap"
+    job = store.get(stopped["job_id"])
+    assert job is not None
+    assert job.audio_path is not None
+    assert Path(job.audio_path).exists()
+
+
 def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+import wave
+from pathlib import Path
 from threading import Event, Thread
 
 import numpy as np
@@ -11,6 +13,7 @@ import pytest
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
@@ -217,11 +220,38 @@ def test_decode_pcm_frame_returns_interleaved_and_mono() -> None:
     interleaved_mono, mono_only = decode_pcm_frame(flat.tobytes(), channel_count=1)
     assert interleaved_mono.tolist() == pytest.approx([0.1, -0.2, 0.3])
     assert mono_only.tolist() == pytest.approx([0.1, -0.2, 0.3])
+    # The mono downmix for single-channel input is a zero-copy read-only view of
+    # the source frame; the recorder and analyzer must tolerate that read-only
+    # array since they share it on the WebSocket hot path.
+    assert not mono_only.flags.writeable
 
     with pytest.raises(ValueError, match="finite"):
         decode_pcm_frame(np.array([np.nan], dtype="<f4").tobytes(), channel_count=1)
     with pytest.raises(ValueError, match="align to channel_count"):
         decode_pcm_frame(np.array([1.0, 2.0, 3.0], dtype="<f4").tobytes(), channel_count=2)
+
+
+def test_decode_pcm_frame_interleaved_feeds_stereo_recorder(tmp_path: Path) -> None:
+    stereo = np.zeros(1600 * 2, dtype="<f4")
+    stereo[0::2] = 0.5  # left channel
+    stereo[1::2] = -0.5  # right channel
+    interleaved, _mono = decode_pcm_frame(stereo.tobytes(), channel_count=2)
+
+    recorder = PcmRecorder(
+        sample_rate_hz=16_000,
+        channel_count=2,
+        temp_dir=tmp_path,
+        min_duration_s=0.05,
+    )
+    recorder.append_samples(interleaved)
+    wav_path = recorder.finalize_wav(tmp_path / "stereo.wav")
+
+    with wave.open(str(wav_path)) as wav:
+        assert wav.getnchannels() == 2
+        assert wav.getnframes() == 1600
+        first_frame = np.frombuffer(wav.readframes(1), dtype="<i2")
+    assert first_frame[0] > 16_000  # left ~ +0.5
+    assert first_frame[1] < -16_000  # right ~ -0.5
 
 
 def test_enqueue_samples_enforces_mono_and_duration_cap() -> None:
@@ -230,7 +260,11 @@ def test_enqueue_samples_enforces_mono_and_duration_cap() -> None:
         max_duration_s=0.05,
     )
     try:
-        stats = session.enqueue_samples(np.zeros(400, dtype=np.float32))
+        # enqueue_samples must accept a read-only frombuffer view (the decoded
+        # hot-path input), not just writable arrays.
+        read_only = np.frombuffer(np.zeros(400, dtype=np.float32).tobytes(), dtype="<f4")
+        assert not read_only.flags.writeable
+        stats = session.enqueue_samples(read_only)
         assert stats.received_samples == 400
         with pytest.raises(ValueError, match="mono 1-D"):
             session.enqueue_samples(np.zeros((10, 2), dtype=np.float32))
