@@ -17,6 +17,7 @@ from vocal_analyzer.prom.tvq_mtf import (
     tvq_mtf_instrument_metadata,
 )
 from vocal_analyzer.storage.prom import (
+    PromStorageError,
     PromStore,
     UnsupportedPromSchemaVersionError,
 )
@@ -111,6 +112,26 @@ def test_prom_store_rejects_unsupported_schema(tmp_path) -> None:
         store.list_tvq_mtf_responses()
 
 
+def test_prom_store_wraps_malformed_json_rows(tmp_path) -> None:
+    store = PromStore(tmp_path)
+    store.tvq_mtf_path.write_text("{not-json}\n")
+
+    with pytest.raises(PromStorageError, match="Malformed PROM row"):
+        store.list_tvq_mtf_responses()
+
+
+def test_prom_store_wraps_append_oserror(tmp_path, monkeypatch) -> None:
+    store = PromStore(tmp_path)
+
+    def fail_open(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(type(store.tvq_mtf_path), "open", fail_open)
+
+    with pytest.raises(PromStorageError, match="append"):
+        store.create_tvq_mtf_response(responses=_responses(1))
+
+
 def test_prom_trend_report_correlates_scores_with_analysis_metrics() -> None:
     responses = [
         TVQMtfResponse(
@@ -152,6 +173,47 @@ def test_prom_trend_report_correlates_scores_with_analysis_metrics() -> None:
             "boundary": "descriptive_correlation_only_not_causal_or_diagnostic",
         }
     ]
+
+
+def test_prom_trend_pairing_uses_timezone_normalized_nearest_timestamps() -> None:
+    responses = [
+        TVQMtfResponse(
+            id="invalid-time",
+            created_at="not-a-time",
+            responses=_responses(4),
+        ),
+        TVQMtfResponse(
+            id="row-1",
+            created_at="2026-06-01T12:00:00",
+            responses=_responses(3),
+        ),
+        TVQMtfResponse(
+            id="row-2",
+            created_at="2026-06-02T12:00:00+00:00",
+            responses=_responses(2),
+        ),
+    ]
+    analysis_points = [
+        AnalysisMetricPoint(
+            job_id="job-2",
+            created_at="2026-06-02T12:01:00Z",
+            metrics={"pitch_median_hz": 200.0},
+        ),
+        AnalysisMetricPoint(
+            job_id="job-1",
+            created_at="2026-06-01T12:01:00+00:00",
+            metrics={"pitch_median_hz": 150.0},
+        ),
+    ]
+
+    report = build_prom_trend_report(
+        responses=responses,
+        analysis_points=analysis_points,
+    )
+
+    assert report["paired_count"] == 2
+    by_metric = {row["metric"]: row for row in report["correlations"]}
+    assert by_metric["pitch_median_hz"]["pearson_r"] == -1.0
 
 
 def test_analysis_point_from_result_extracts_acoustic_and_perception_metrics() -> None:

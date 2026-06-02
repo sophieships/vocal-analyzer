@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from math import isfinite, sqrt
 from typing import Final
 
@@ -116,23 +116,24 @@ def _pair_nearest_by_timestamp(
     analysis_points: list[AnalysisMetricPoint],
 ) -> list[tuple[TVQMtfResponse, AnalysisMetricPoint]]:
     """Pair each PROM row with the nearest unused analysis timestamp."""
-    remaining = list(analysis_points)
+    remaining = [
+        (point, parsed)
+        for point in analysis_points
+        if (parsed := _parse_iso_datetime_or_none(point.created_at)) is not None
+    ]
     pairs: list[tuple[TVQMtfResponse, AnalysisMetricPoint]] = []
     for response in responses:
         if not remaining:
             break
-        try:
-            response_time = parse_iso_datetime(response.created_at)
-            best = min(
-                remaining,
-                key=lambda point: abs(
-                    (parse_iso_datetime(point.created_at) - response_time).total_seconds()
-                ),
-            )
-        except ValueError:
-            best = remaining[0]
+        response_time = _parse_iso_datetime_or_none(response.created_at)
+        if response_time is None:
+            continue
+        best = min(
+            remaining,
+            key=lambda point: abs((point[1] - response_time).total_seconds()),
+        )
         remaining.remove(best)
-        pairs.append((response, best))
+        pairs.append((response, best[0]))
     pairs.sort(key=lambda pair: pair[0].created_at)
     return pairs
 
@@ -173,4 +174,14 @@ def _pearson(xs: list[float], ys: list[float]) -> float | None:
 
 def parse_iso_datetime(value: str) -> datetime:
     """Parse persisted ISO timestamps for tests and future windowed pairing."""
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _parse_iso_datetime_or_none(value: str) -> datetime | None:
+    try:
+        return parse_iso_datetime(value)
+    except ValueError:
+        return None

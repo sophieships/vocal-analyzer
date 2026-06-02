@@ -19,6 +19,9 @@ from vocal_analyzer.prom.tvq_mtf import (
     TVQMtfResponse,
     tvq_mtf_instrument_metadata,
 )
+from vocal_analyzer.storage.jobs import (
+    UnsupportedSchemaVersionError as JobSchemaVersionError,
+)
 from vocal_analyzer.storage.prom import (
     PromStorageError,
     PromStore,
@@ -154,7 +157,30 @@ async def get_tvq_mtf_trends(
         return _unsupported_schema_response(exc)
     except PromStorageError as exc:
         return _storage_error_response(exc)
-    analysis_points = _recent_analysis_points(limit=limit)
+    try:
+        analysis_points = _recent_analysis_points(limit=limit)
+    except JobSchemaVersionError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message=(
+                    "Analysis history uses an unsupported schema version "
+                    f"{exc.found!r}; expected {exc.expected!r}."
+                ),
+                status=500,
+                details={"found": exc.found, "expected": exc.expected},
+            )
+        )
+    except OSError as exc:
+        logger.exception("Failed to read analysis history for PROM trends.")
+        return api_error_response(
+            ApiError(
+                code=CODE_PROM_STORAGE_FAILED,
+                message="Failed to read analysis history for PROM trends.",
+                status=500,
+                details={"reason": str(exc)},
+            )
+        )
     return JSONResponse(
         build_prom_trend_report(
             responses=responses,
@@ -174,14 +200,18 @@ def _recent_analysis_points(*, limit: int) -> list[AnalysisMetricPoint]:
             continue
         try:
             result = AnalysisResult.from_dict(analysis_payload)
-            points.append(
-                analysis_point_from_result(
-                    job_id=job.id,
-                    created_at=job.created_at,
-                    result=result,
-                )
-            )
         except (KeyError, TypeError, ValueError):
-            logger.info("Skipping malformed analysis %s for PROM trends.", job.id)
+            logger.warning(
+                "Skipping malformed analysis %s for PROM trends.",
+                job.id,
+                exc_info=True,
+            )
             continue
+        points.append(
+            analysis_point_from_result(
+                job_id=job.id,
+                created_at=job.created_at,
+                result=result,
+            )
+        )
     return points

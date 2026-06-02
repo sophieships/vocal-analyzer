@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime
+from json import JSONDecodeError
 from pathlib import Path
 from typing import Final
 
@@ -69,28 +70,34 @@ class PromStore:
         return rows[:limit]
 
     def _append(self, row: TVQMtfResponse) -> None:
-        self.root.mkdir(parents=True, exist_ok=True)
-        with self.tvq_mtf_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row.to_dict(), sort_keys=True))
-            handle.write("\n")
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            with self.tvq_mtf_path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row.to_dict(), sort_keys=True))
+                handle.write("\n")
+        except OSError as exc:
+            raise PromStorageError("Failed to append PROM response row.") from exc
 
     def _read_all(self) -> list[TVQMtfResponse]:
         if not self.tvq_mtf_path.exists():
             return []
         rows: list[TVQMtfResponse] = []
-        for line_number, line in enumerate(
-            self.tvq_mtf_path.read_text(encoding="utf-8").splitlines(),
-            start=1,
-        ):
+        try:
+            lines = self.tvq_mtf_path.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            raise PromStorageError("Failed to read PROM response rows.") from exc
+        for line_number, line in enumerate(lines, start=1):
             if not line.strip():
                 continue
-            data = json.loads(line)
-            found = str(data.get("schema_version"))
-            if found != TVQ_MTF_SCHEMA_VERSION:
-                raise UnsupportedPromSchemaVersionError(found=found)
             try:
+                data = json.loads(line)
+                found = str(data.get("schema_version"))
+                if found != TVQ_MTF_SCHEMA_VERSION:
+                    raise UnsupportedPromSchemaVersionError(found=found)
                 rows.append(TVQMtfResponse.from_dict(data))
-            except (KeyError, TypeError, ValueError) as exc:
+            except UnsupportedPromSchemaVersionError:
+                raise
+            except (JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                 raise PromStorageError(
                     f"Malformed PROM row {line_number} in {self.tvq_mtf_path}"
                 ) from exc
