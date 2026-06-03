@@ -802,18 +802,15 @@
   const TAB_STORAGE_KEY = 'vocal-analyzer.active-tab';
   const analyzerView = document.getElementById('analyzer-view');
   const listeningView = document.getElementById('listening-view');
-  const promView = document.getElementById('prom-view');
   const benchmarkView = document.getElementById('benchmark-view');
   const headerTabs = document.querySelectorAll('.header-tab');
 
   function switchTab(tabName) {
     const isListening = tabName === 'listening';
-    const isProm = tabName === 'prom';
     const isBenchmarks = tabName === 'benchmarks';
-    const isAnalyzer = !isListening && !isProm && !isBenchmarks;
+    const isAnalyzer = !isListening && !isBenchmarks;
     if (analyzerView) analyzerView.classList.toggle('hidden', !isAnalyzer);
     if (listeningView) listeningView.classList.toggle('hidden', !isListening);
-    if (promView) promView.classList.toggle('hidden', !isProm);
     if (benchmarkView) benchmarkView.classList.toggle('hidden', !isBenchmarks);
     headerTabs.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -821,9 +818,6 @@
     safeStorageSet(TAB_STORAGE_KEY, tabName);
     if (isListening && window.ListeningTest) {
       window.ListeningTest.activate();
-    }
-    if (isProm && window.PromDashboard) {
-      window.PromDashboard.activate();
     }
     if (isBenchmarks && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
@@ -835,7 +829,7 @@
   });
 
   const storedTab = safeStorageGet(TAB_STORAGE_KEY);
-  if (storedTab === 'benchmarks' || storedTab === 'listening' || storedTab === 'prom') {
+  if (storedTab === 'benchmarks' || storedTab === 'listening') {
     switchTab(storedTab);
   }
 
