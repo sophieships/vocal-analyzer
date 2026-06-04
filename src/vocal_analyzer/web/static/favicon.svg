@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Vocal Analyzer icon">
+  <rect width="256" height="256" rx="48" fill="#0F1117"/>
+  <rect x="12" y="12" width="232" height="232" rx="40" fill="none" stroke="#2A2E3D" stroke-width="8"/>
+  <path d="M75 71 L184 96 L124 188 Z" fill="none" stroke="#2A2E3D" stroke-width="12" stroke-linejoin="round"/>
+  <circle cx="75" cy="71" r="15" fill="#4A90D9"/>
+  <circle cx="184" cy="96" r="15" fill="#D94A8C"/>
+  <circle cx="124" cy="188" r="15" fill="#E6C04A"/>
+  <path
+    d="M36 132 C48 132 51 96 63 96 C79 96 74 166 91 166 C108 166 105 112 121 112 C137 112 135 150 151 150 C166 150 165 123 180 123 C195 123 199 132 220 132"
+    fill="none"
+    stroke="#E6C04A"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+  <path
+    d="M36 132 C48 132 51 96 63 96 C79 96 74 166 91 166 C108 166 105 112 121 112 C137 112 135 150 151 150 C166 150 165 123 180 123 C195 123 199 132 220 132"
+    fill="none"
+    stroke="#0F1117"
+    stroke-width="5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.55"/>
+</svg>
