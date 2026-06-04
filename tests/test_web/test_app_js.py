@@ -71,7 +71,7 @@ def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
 
 
 def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
-    """The dashboard ships a model dropdown seeded from /api/v1/config."""
+    """The dashboard ships Whisper dropdowns seeded from /api/v1/config."""
     index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
     app_js = APP_JS_PATH.read_text()
     api_client_js = API_CLIENT_JS_PATH.read_text()
@@ -80,6 +80,8 @@ def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
     # appendSettingsToFormData helper threads it into the upload payload.
     assert 'id="settings-whisper-model"' in index_html
     assert 'name="model"' in index_html
+    assert 'id="settings-whisper-backend"' in index_html
+    assert 'name="backend"' in index_html
 
     # The init helper must fetch /api/v1/config and populate options.
     assert "initWhisperModelOptions" in app_js
@@ -87,6 +89,8 @@ def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
     assert "getConfig: () => url('/config')" in api_client_js
     assert "settings-save-defaults" in index_html
     assert "supported_models" in app_js
+    assert "supported_backends" in app_js
+    assert "whisper_backend" in app_js
 
 
 def test_reference_management_panel_is_wired_to_api_client() -> None:

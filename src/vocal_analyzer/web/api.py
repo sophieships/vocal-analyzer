@@ -52,7 +52,7 @@ from vocal_analyzer.engine.audio import (
 from vocal_analyzer.engine.timeline import (
     extract_timeline_from_workspace as _extract_timeline_from_workspace,
 )
-from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import (
     build_exercise_library,
 )
@@ -188,6 +188,8 @@ _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
     {
         "faster_whisper",
         "ctranslate2",
+        "mlx",
+        "mlx_whisper",
         "onnxruntime",
     }
 )
@@ -229,6 +231,7 @@ def _settings_from_form(
     adaptive_pitch: str | None,
     optimize_formant_ceiling: str | None,
     model: str | None,
+    backend: str | None,
     goal_profile: str | None,
     sibilant_method: str | None,
     alignment_backend: str | None,
@@ -250,6 +253,7 @@ def _settings_from_form(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
             model=model,
+            backend=backend,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             alignment_backend=alignment_backend,
@@ -633,6 +637,9 @@ def submit_analysis_job_from_audio(
     whisper_model = settings.resolved_whisper_model(
         default=user_config.whisper_model,
     )
+    whisper_backend = settings.resolved_whisper_backend(
+        default=user_config.whisper_backend,
+    )
 
     job_id = str(uuid.uuid4())[:8]
     safe_filename = Path(filename).name or "realtime-session.wav"
@@ -663,6 +670,7 @@ def submit_analysis_job_from_audio(
         durable_audio,
         config,
         whisper_model,
+        whisper_backend,
         settings.resolved_alignment_backend(),
         settings.resolved_alignment_language(),
     )
@@ -677,6 +685,7 @@ def _run_analysis(
     audio_path: Path,
     config: AnalysisConfig | None = None,
     whisper_model: str | None = None,
+    whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> None:
@@ -715,8 +724,20 @@ def _run_analysis(
                 transcribe_audio,
             )
 
-            effective_model = whisper_model or load_config().whisper_model
-            transcript = transcribe_audio(audio_path, model_name=effective_model)
+            user_config = load_config()
+            effective_model = whisper_model or user_config.whisper_model
+            effective_backend = whisper_backend or user_config.whisper_backend
+            transcript = transcribe_audio(
+                audio_path,
+                model_name=effective_model,
+                backend=effective_backend,
+            )
+            transcript_status = {
+                "state": "available",
+                "model": effective_model,
+                "requested_backend": effective_backend,
+                "backend": getattr(transcript, "backend_name", None) or effective_backend,
+            }
         except WhisperNotAvailableError:
             logger.info("Skipping transcription because Whisper is unavailable.")
             if config.sibilant_method == "word_gated":
@@ -976,6 +997,7 @@ async def upload_audio(
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
+    backend: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
     alignment_backend: str | None = Form(default=None),
@@ -1007,6 +1029,7 @@ async def upload_audio(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
             model=model,
+            backend=backend,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             alignment_backend=alignment_backend,
@@ -1020,6 +1043,9 @@ async def upload_audio(
         )
         whisper_model = settings.resolved_whisper_model(
             default=user_config.whisper_model,
+        )
+        whisper_backend = settings.resolved_whisper_backend(
+            default=user_config.whisper_backend,
         )
     except ValueError as exc:
         return api_error_response(
@@ -1076,6 +1102,7 @@ async def upload_audio(
         audio_path,
         config,
         whisper_model,
+        whisper_backend,
         settings.resolved_alignment_backend(),
         settings.resolved_alignment_language(),
     )
@@ -1094,7 +1121,9 @@ async def get_config() -> JSONResponse:
     config = load_config()
     view = AppConfigView(
         whisper_model=config.whisper_model,
+        whisper_backend=config.whisper_backend,
         supported_models=tuple(SUPPORTED_MODELS),
+        supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
     )
     return JSONResponse(view.model_dump(mode="json"))
@@ -1106,6 +1135,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
     try:
         config = persist_config_update(
             whisper_model=update.whisper_model,
+            whisper_backend=update.whisper_backend,
             goal_profile=update.goal_profile,
         )
     except ValueError as exc:
@@ -1118,7 +1148,9 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
         )
     view = AppConfigView(
         whisper_model=config.whisper_model,
+        whisper_backend=config.whisper_backend,
         supported_models=tuple(SUPPORTED_MODELS),
+        supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
     )
     return JSONResponse(view.model_dump(mode="json"))
@@ -1625,6 +1657,7 @@ async def rerun_session(
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
     model: str | None = Form(default=None),
+    backend: str | None = Form(default=None),
     goal_profile: str | None = Form(default=None),
     sibilant_method: str | None = Form(default=None),
     alignment_backend: str | None = Form(default=None),
@@ -1641,6 +1674,7 @@ async def rerun_session(
             adaptive_pitch=adaptive_pitch,
             optimize_formant_ceiling=optimize_formant_ceiling,
             model=model,
+            backend=backend,
             goal_profile=goal_profile,
             sibilant_method=sibilant_method,
             alignment_backend=alignment_backend,
@@ -1654,6 +1688,9 @@ async def rerun_session(
         )
         whisper_model = settings.resolved_whisper_model(
             default=user_config.whisper_model,
+        )
+        whisper_backend = settings.resolved_whisper_backend(
+            default=user_config.whisper_backend,
         )
     except ValueError as exc:
         return api_error_response(
@@ -1747,6 +1784,7 @@ async def rerun_session(
         rerun_audio,
         config,
         whisper_model,
+        whisper_backend,
         settings.resolved_alignment_backend(),
         settings.resolved_alignment_language(),
     )

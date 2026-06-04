@@ -494,6 +494,11 @@ def _parse_args() -> argparse.Namespace:
         default="tiny",
         help="Whisper model to use for transcription benchmarks (default: tiny).",
     )
+    parser.add_argument(
+        "--whisper-backend",
+        default="auto",
+        help="Whisper backend to use for transcription benchmarks (default: auto).",
+    )
     return parser.parse_args()
 
 
@@ -580,6 +585,7 @@ def main() -> None:
     include_cli = bool(getattr(args, "include_cli", False))
     include_transcription = bool(getattr(args, "include_transcription", False))
     whisper_model = str(getattr(args, "whisper_model", "tiny"))
+    whisper_backend = str(getattr(args, "whisper_backend", "auto"))
 
     web_pipeline = None
     if include_web:
@@ -592,6 +598,7 @@ def main() -> None:
                     runs=args.runs,
                     include_transcription=include_transcription,
                     whisper_model=whisper_model,
+                    whisper_backend=whisper_backend,
                 ),
             )
         except ValueError as exc:
@@ -608,6 +615,7 @@ def main() -> None:
                     runs=args.runs,
                     include_transcription=include_transcription,
                     whisper_model=whisper_model,
+                    whisper_backend=whisper_backend,
                 ),
             )
         except ValueError as exc:

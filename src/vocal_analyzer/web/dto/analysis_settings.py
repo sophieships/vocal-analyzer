@@ -22,7 +22,7 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
 )
-from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
 from vocal_analyzer.storage.enrollments import sanitize_name
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -98,6 +98,7 @@ class AnalysisSettings(BaseDTO):
     speaker_similarity_method: str | None = None
     speaker_reference: str | None = None
     whisper_model: str | None = Field(default=None, validation_alias="model")
+    whisper_backend: str | None = Field(default=None, validation_alias="backend")
 
     @field_validator(
         "adaptive_pitch", "optimize_formant_ceiling", mode="before",
@@ -115,6 +116,7 @@ class AnalysisSettings(BaseDTO):
         "speaker_similarity_method",
         "speaker_reference",
         "whisper_model",
+        "whisper_backend",
         mode="before",
     )
     @classmethod
@@ -184,6 +186,18 @@ class AnalysisSettings(BaseDTO):
             )
         return value
 
+    @field_validator("whisper_backend")
+    @classmethod
+    def _validate_whisper_backend(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value not in SUPPORTED_BACKENDS:
+            raise ValueError(
+                f"Unsupported whisper backend {value!r}. "
+                f"Choose from: {', '.join(SUPPORTED_BACKENDS)}",
+            )
+        return value
+
     @model_validator(mode="after")
     def _check_pitch_window(self) -> AnalysisSettings:
         if (
@@ -245,6 +259,10 @@ class AnalysisSettings(BaseDTO):
     def resolved_whisper_model(self, *, default: str) -> str:
         """Return the explicitly-requested model or the persisted default."""
         return self.whisper_model or default
+
+    def resolved_whisper_backend(self, *, default: str) -> str:
+        """Return the explicitly-requested backend or the persisted default."""
+        return self.whisper_backend or default
 
     def resolved_alignment_backend(self) -> str:
         """Return the requested alignment backend or the word-timestamp fallback."""

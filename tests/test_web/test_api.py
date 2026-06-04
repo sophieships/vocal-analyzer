@@ -301,6 +301,7 @@ def _upload(
     sibilant_method: str | None = None,
     alignment_backend: str | None = None,
     alignment_language: str | None = None,
+    backend: str | None = None,
 ):
     data: dict[str, str] = {}
     if sibilant_method is not None:
@@ -309,6 +310,8 @@ def _upload(
         data["alignment_backend"] = alignment_backend
     if alignment_language is not None:
         data["alignment_language"] = alignment_language
+    if backend is not None:
+        data["backend"] = backend
     return client.post(
         "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
@@ -328,6 +331,7 @@ def _analysis_patches(
             SimpleNamespace(text="world", start=0.6, end=1.0),
         ],
         model_name="base",
+        backend_name="faster-whisper",
         vowel_formants=[],
         to_dict=lambda: {
             "full_text": "hello world",
@@ -336,6 +340,7 @@ def _analysis_patches(
                 {"text": "world", "start": 0.6, "end": 1.0},
             ],
             "model_name": "base",
+            "backend_name": "faster-whisper",
             "vowel_formants": [],
         },
     )
@@ -517,17 +522,20 @@ def test_upload_forwards_explicit_model_to_transcription(client):
         full_text="hello",
         segments=[SimpleNamespace(text="hello", start=0.0, end=0.5)],
         model_name="tiny",
+        backend_name="faster-whisper",
         vowel_formants=[],
         to_dict=lambda: {
             "full_text": "hello",
             "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
             "model_name": "tiny",
+            "backend_name": "faster-whisper",
             "vowel_formants": [],
         },
     )
 
-    def fake_transcribe_audio(path, model_name="base"):
+    def fake_transcribe_audio(path, model_name="base", backend="auto"):
         captured["model_name"] = model_name
+        captured["backend"] = backend
         return transcript
 
     with ExitStack() as stack:
@@ -566,6 +574,7 @@ def test_upload_forwards_explicit_model_to_transcription(client):
 
     assert resp.status_code == 200
     assert captured["model_name"] == "tiny"
+    assert captured["backend"] == "auto"
 
 
 def test_upload_uses_configured_default_when_model_omitted(client):
@@ -576,17 +585,20 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         full_text="hi",
         segments=[SimpleNamespace(text="hi", start=0.0, end=0.2)],
         model_name="small",
+        backend_name="mlx",
         vowel_formants=[],
         to_dict=lambda: {
             "full_text": "hi",
             "segments": [{"text": "hi", "start": 0.0, "end": 0.2}],
             "model_name": "small",
+            "backend_name": "mlx",
             "vowel_formants": [],
         },
     )
 
-    def fake_transcribe_audio(path, model_name="base"):
+    def fake_transcribe_audio(path, model_name="base", backend="auto"):
         captured["model_name"] = model_name
+        captured["backend"] = backend
         return transcript
 
     from vocal_analyzer.cli.config import UserConfig
@@ -595,7 +607,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         stack.enter_context(
             patch(
                 "vocal_analyzer.web.api.load_config",
-                return_value=UserConfig(whisper_model="small"),
+                return_value=UserConfig(whisper_model="small", whisper_backend="mlx"),
             )
         )
         stack.enter_context(
@@ -632,6 +644,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
 
     assert resp.status_code == 200
     assert captured["model_name"] == "small"
+    assert captured["backend"] == "mlx"
 
 
 def test_upload_rejects_unsupported_model(client):
@@ -643,6 +656,16 @@ def test_upload_rejects_unsupported_model(client):
     )
     assert resp.status_code == 422
     assert "huge" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
+
+
+def test_upload_rejects_unsupported_backend(client):
+    resp = client.post(
+        "/api/v1/jobs",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"backend": "banana"},
+    )
+    assert resp.status_code == 422
+    assert "banana" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
 
 
 def test_health_endpoint_returns_ok(client):
@@ -738,15 +761,18 @@ def test_config_endpoint_returns_user_preferences(client):
 
     with patch(
         "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(whisper_model="small"),
+        return_value=UserConfig(whisper_model="small", whisper_backend="mlx"),
     ):
         resp = client.get("/api/v1/config")
 
     assert resp.status_code == 200
     payload = resp.json()
     assert payload["whisper_model"] == "small"
+    assert payload["whisper_backend"] == "mlx"
     assert "supported_models" in payload
     assert "small" in payload["supported_models"]
+    assert "supported_backends" in payload
+    assert "auto" in payload["supported_backends"]
 
 
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
@@ -773,6 +799,19 @@ def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
     )
 
     resp = client.put("/api/v1/config", json={"whisper_model": "huge"})
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "config_validation"
+
+
+def test_update_config_rejects_invalid_backend(client, tmp_path, monkeypatch):
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"whisper_backend": "banana"})
 
     assert resp.status_code == 422
     assert resp.json()["code"] == "config_validation"
@@ -1491,7 +1530,13 @@ def test_upload_happy_path_returns_completed_result(client):
     assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
     assert payload["summary"] == "Looks good."
     assert payload["transcript"]["full_text"] == "hello world"
-    assert payload["transcript_status"] is None
+    assert payload["transcript"]["backend_name"] == "faster-whisper"
+    assert payload["transcript_status"] == {
+        "state": "available",
+        "model": "small",
+        "requested_backend": "auto",
+        "backend": "faster-whisper",
+    }
     assert payload["timeline"]["word_segments"] == [
         {"text": "hello", "start": 0.0, "end": 0.5},
         {"text": "world", "start": 0.6, "end": 1.0},
@@ -2944,21 +2989,28 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         audio_path,
         config,
         whisper_model,
+        whisper_backend,
         alignment_backend,
         alignment_language,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
+        captured["whisper_backend"] = whisper_backend
         captured["alignment_backend"] = alignment_backend
         captured["alignment_language"] = alignment_language
 
     with patch("vocal_analyzer.web.api._run_analysis", side_effect=fake_run_analysis):
         resp = client.post(
             f"/api/v1/sessions/{session_id}/jobs",
-            data={"alignment_backend": "mfa", "alignment_language": "fr"},
+            data={
+                "backend": "faster-whisper",
+                "alignment_backend": "mfa",
+                "alignment_language": "fr",
+            },
         )
 
     assert resp.status_code == 200
+    assert captured["whisper_backend"] == "faster-whisper"
     assert captured["alignment_backend"] == "mfa"
     assert captured["alignment_language"] == "fr"
 

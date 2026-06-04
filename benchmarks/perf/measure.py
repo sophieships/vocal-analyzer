@@ -40,6 +40,8 @@ _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
     {
         "faster_whisper",
         "ctranslate2",
+        "mlx",
+        "mlx_whisper",
         "onnxruntime",
     }
 )
@@ -158,6 +160,7 @@ def measure_web_pipeline(
     *,
     include_transcription: bool = False,
     whisper_model: str = "tiny",
+    whisper_backend: str = "auto",
 ) -> dict[str, object]:
     """Time a local web-equivalent pipeline by phase.
 
@@ -203,10 +206,25 @@ def measure_web_pipeline(
                 )
 
                 transcript, elapsed = _timed_call(
-                    lambda: transcribe_audio(fixture_path, model_name=whisper_model)
+                    lambda: transcribe_audio(
+                        fixture_path,
+                        model_name=whisper_model,
+                        backend=whisper_backend,
+                    )
                 )
                 phase_elapsed["transcription"] = elapsed
-                transcription_status = {"status": "ok", "model": whisper_model}
+                duration_seconds = sound.get_total_duration()
+                transcription_status = {
+                    "status": "ok",
+                    "model": whisper_model,
+                    "requested_backend": whisper_backend,
+                    "backend": transcript.backend_name or whisper_backend,
+                    "duration_seconds": round(duration_seconds, 1),
+                    "elapsed_ms": round(elapsed, 1),
+                    "rtf": round((elapsed / 1000) / duration_seconds, 4),
+                    "word_count": len(transcript.segments),
+                    "text_prefix": transcript.full_text[:80],
+                }
             except WhisperNotAvailableError as exc:
                 transcription_status = _skipped(str(exc))
             except ImportError as exc:
@@ -358,6 +376,7 @@ def measure_cli_subprocesses(
     *,
     include_transcription: bool = False,
     whisper_model: str = "tiny",
+    whisper_backend: str = "auto",
 ) -> dict[str, object]:
     """Time CLI subprocesses using the same commands a local user runs."""
     if runs < 1:
@@ -379,7 +398,7 @@ def measure_cli_subprocesses(
     }
 
     if include_transcription:
-        if _transcription_deps_available():
+        if _transcription_deps_available(whisper_backend):
             transcribe_cmd = [
                 "uv",
                 "run",
@@ -390,20 +409,39 @@ def measure_cli_subprocesses(
                 "json",
                 "--model",
                 whisper_model,
+                "--backend",
+                whisper_backend,
             ]
             results["transcribe"] = _measure_subprocess_command(
                 transcribe_cmd,
                 runs=runs,
             )
         else:
-            results["transcribe"] = _skipped("faster-whisper is not installed")
+            results["transcribe"] = _skipped(
+                f"transcription backend {whisper_backend!r} is not installed"
+            )
     else:
         results["transcribe"] = _skipped("disabled")
 
     return results
 
 
-def _transcription_deps_available() -> bool:
+def _transcription_deps_available(backend: str) -> bool:
+    if backend == "mlx":
+        try:
+            import mlx_whisper  # type: ignore[import-untyped]
+        except ImportError:
+            return False
+        return True
+
+    if backend == "auto":
+        try:
+            import mlx_whisper  # noqa: F401  # type: ignore[import-untyped]
+        except ImportError:
+            pass
+        else:
+            return True
+
     try:
         import faster_whisper  # noqa: F401  # type: ignore[import-untyped]
     except ImportError as exc:
