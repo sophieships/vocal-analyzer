@@ -13,9 +13,12 @@ Outputs (all written into ``src/vocal_analyzer/web/static``):
 
 Requires the ``rsvg-convert`` binary (``brew install librsvg``). The
 generated assets are committed, so this script is only needed when the
-design changes; it is not part of CI.
+design changes; it is not part of CI. The script's logic is deterministic
+(no timestamps in the ICO), but the PNG bytes come from ``rsvg-convert`` /
+libpng — regenerating with a different librsvg version may legitimately
+change the committed binaries.
 
-Run with ``uv run python -m scripts.build_favicon``.
+Run via ``make favicon`` (which invokes ``uv run python scripts/build_favicon.py``).
 """
 
 from __future__ import annotations
@@ -28,7 +31,8 @@ from pathlib import Path
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "src" / "vocal_analyzer" / "web" / "static"
 
-# Palette mirrors app.css design tokens (--bg, --masc, --andro, --fem).
+# Palette mirrors app.css :root tokens (--bg, --masc, --andro, --fem); keep
+# in sync by hand — nothing enforces it automatically.
 BACKGROUND = "#0F1117"
 SPECTRUM = (("0", "#4A90D9"), ("0.5", "#E6C04A"), ("1", "#D94A8C"))
 
