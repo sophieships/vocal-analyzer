@@ -54,10 +54,36 @@ def test_favicon_contains_common_browser_sizes() -> None:
     assert sizes == [16, 32, 48, 64, 128, 256]
 
 
-def test_static_index_references_favicon() -> None:
+def test_favicon_svg_is_served_as_static_asset() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/favicon.svg")
+
+    assert response.status_code == 200
+    assert "<svg" in response.text
+    assert "linearGradient" in response.text
+
+
+def test_apple_touch_icon_is_served_as_static_asset() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/apple-touch-icon.png")
+
+    assert response.status_code == 200
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_static_index_references_icon_family() -> None:
     source = (STATIC_DIR / "index.html").read_text()
 
-    assert '<link rel="icon" href="favicon.ico" type="image/x-icon">' in source
+    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in source
+    assert '<link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">' in source
+    assert '<link rel="apple-touch-icon" href="apple-touch-icon.png">' in source
+    assert '<meta name="theme-color" content="#0F1117">' in source
+
+
+def test_static_index_shows_header_logo() -> None:
+    source = (STATIC_DIR / "index.html").read_text()
+
+    assert '<img class="header-logo" src="favicon.svg"' in source
 
 
 def test_mic_capture_worklet_stays_self_contained() -> None:
