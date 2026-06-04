@@ -28,10 +28,6 @@
     getDocsLinks: () => url('/docs-links'),
     getEvidenceStatus: () => url('/evidence-status'),
     listExercises: () => url('/exercises'),
-    getPromInstrument: () => url('/prom/tvq-mtf'),
-    listPromResponses: () => url('/prom/tvq-mtf/responses'),
-    createPromResponse: () => url('/prom/tvq-mtf/responses'),
-    getPromTrends: () => url('/prom/tvq-mtf/trends'),
     getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),
@@ -40,15 +36,6 @@
     getSessionAudio: (sessionId) => url('/sessions/' + sessionId + '/audio'),
     rerunSession: (sessionId) => url('/sessions/' + sessionId + '/jobs'),
     deleteSession: (sessionId) => url('/sessions/' + sessionId),
-    listeningStimuli: () => url('/listening-tests/stimuli'),
-    createListeningSession: () => url('/listening-tests/sessions'),
-    getListeningSession: (sessionId) => url('/listening-tests/sessions/' + sessionId),
-    communityListeningStatus: () => url('/listening-tests/community/status'),
-    createCommunityListeningSession: () => url('/listening-tests/community/sessions'),
-    createListeningRating: (sessionId, trialId) => (
-      url('/listening-tests/sessions/' + sessionId
-        + '/trials/' + encodeURIComponent(trialId) + '/ratings')
-    ),
     benchmarkHistory: () => benchmarkUrl('/history?limit=200'),
     benchmarkRun: (runId) => benchmarkUrl('/runs/' + runId),
     benchmarkRunResults: (runId) => benchmarkUrl('/runs/' + runId + '/results'),

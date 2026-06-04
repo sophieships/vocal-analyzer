@@ -100,29 +100,12 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   acoustic cues, not validated gender-perception predictors.
 - CPPS, alpha ratio, Hammarberg index, and spectral slope are descriptive
   timbre cues unless a future comparator lane explicitly anchors them.
-- TVQ-MtF / Trans Woman Voice Questionnaire PROM tracking is validated
-  self-report scoring, not an acoustic or listener-perception model. The app
-  stores numbered 30-item responses on the published 1-4 scale and reports the
-  30-120 total locally. Longitudinal correlations between those totals and
-  acoustic/PVQD-perception metrics are descriptive within-user trend cues only:
-  they are not causal, diagnostic, clinical, treatment-outcome, or
-  perceived-gender validation.
-
 ### Experimental
 
 - Speaker similarity is a user-enrolled tracking cue, not speaker verification.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
   lanes that anchor pitch and formants.
-- Rater-aware perceived-gender modeling infrastructure has a synthetic dry-run
-  (`benchmarks.perception.simulated_gender_ratings`) with cohort validation and
-  reliability checks. It is labeled synthetic-only and does not raise any
-  evidence tier.
-- Opt-in perceived-gender validation tasks can collect local, consented,
-  anonymized ratings in `community_validation` mode. These rows are research
-  inputs only; the runtime perceived-gender payload remains unavailable until
-  `benchmarks.perception.gender_perception_gate` blesses a real non-synthetic
-  report and a matching model artifact is installed.
 
 ## Runtime evidence status
 
@@ -134,10 +117,6 @@ benchmark or documentation support the metric has. All tiers remain
 acoustic-only except the explicit `externally validated perception` PVQD
 voice-quality tier. No tier claims perceived-gender, listener-outcome,
 speaker-identity, diagnostic, clinical, or treatment-outcome validation.
-Completed web-analysis payloads include a `perceived_gender` availability
-object; without a blessed `gender-perception-v1` artifact it contains only an
-experimental unavailable reason and no score, label, probability, or listener
-classification.
 
 ## Tolerance policy
 
