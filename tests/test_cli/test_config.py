@@ -13,9 +13,10 @@ from vocal_analyzer.cli.config import (
     load_config,
     save_config,
     update_goal_profile,
+    update_whisper_backend,
     update_whisper_model,
 )
-from vocal_analyzer.engine.transcription import DEFAULT_MODEL
+from vocal_analyzer.engine.transcription import DEFAULT_BACKEND, DEFAULT_MODEL
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY
 
 
@@ -27,6 +28,7 @@ def test_load_config_missing_returns_default(tmp_path: Path) -> None:
 
     assert result == UserConfig()
     assert result.whisper_model == DEFAULT_MODEL
+    assert result.whisper_backend == DEFAULT_BACKEND
 
 
 def test_save_and_load_roundtrip(tmp_path: Path) -> None:
@@ -37,6 +39,7 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
 
     assert config_path.exists()
     assert load_config(config_path).whisper_model == "small"
+    assert load_config(config_path).whisper_backend == DEFAULT_BACKEND
 
 
 def test_load_config_malformed_file_falls_back(
@@ -69,12 +72,36 @@ def test_load_config_unknown_model_falls_back(
     assert any("Ignoring invalid whisper_model" in rec.message for rec in caplog.records)
 
 
+def test_load_config_unknown_backend_falls_back(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unrecognized backend in the file should warn and fall back to default."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('whisper_backend = "gpu-but-spicy"\n', encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+        result = load_config(config_path)
+
+    assert result.whisper_backend == DEFAULT_BACKEND
+    assert any("Ignoring invalid whisper_backend" in rec.message for rec in caplog.records)
+
+
 def test_save_config_rejects_unsupported_model(tmp_path: Path) -> None:
     """save_config should refuse to write a value outside SUPPORTED_MODELS."""
     config_path = tmp_path / "config.toml"
 
     with pytest.raises(ValueError, match="Unsupported whisper_model"):
         save_config(UserConfig(whisper_model="huge"), config_path)
+
+    assert not config_path.exists()
+
+
+def test_save_config_rejects_unsupported_backend(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+
+    with pytest.raises(ValueError, match="Unsupported whisper_backend"):
+        save_config(UserConfig(whisper_backend="gpu-but-spicy"), config_path)
 
     assert not config_path.exists()
 
@@ -88,6 +115,19 @@ def test_update_whisper_model_preserves_file(tmp_path: Path) -> None:
 
     assert updated.whisper_model == "small"
     assert load_config(config_path).whisper_model == "small"
+
+
+def test_update_whisper_backend_preserves_file(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(whisper_model="tiny"), config_path)
+
+    updated = update_whisper_backend("mlx", config_path)
+
+    assert updated.whisper_model == "tiny"
+    assert updated.whisper_backend == "mlx"
+    reloaded = load_config(config_path)
+    assert reloaded.whisper_model == "tiny"
+    assert reloaded.whisper_backend == "mlx"
 
 
 def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,6 +153,7 @@ def test_save_and_load_roundtrip_includes_goal_profile(tmp_path: Path) -> None:
     )
     loaded = load_config(config_path)
     assert loaded.whisper_model == "small"
+    assert loaded.whisper_backend == DEFAULT_BACKEND
     assert loaded.goal_profile == "masculine_reference"
 
 
@@ -122,6 +163,7 @@ def test_load_config_legacy_file_without_goal_profile_uses_default(tmp_path: Pat
     config_path.write_text('whisper_model = "tiny"\n', encoding="utf-8")
     loaded = load_config(config_path)
     assert loaded.whisper_model == "tiny"
+    assert loaded.whisper_backend == DEFAULT_BACKEND
     assert loaded.goal_profile == DEFAULT_PROFILE_KEY
 
 

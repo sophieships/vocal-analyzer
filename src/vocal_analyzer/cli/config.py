@@ -24,8 +24,11 @@ from threading import Lock
 from platformdirs import user_config_dir
 
 from vocal_analyzer.engine.transcription import (
+    DEFAULT_BACKEND,
     DEFAULT_MODEL,
+    SUPPORTED_BACKENDS,
     SUPPORTED_MODELS,
+    WhisperBackendName,
     WhisperModelName,
 )
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
@@ -50,6 +53,7 @@ class UserConfig:
     """
 
     whisper_model: WhisperModelName = DEFAULT_MODEL
+    whisper_backend: WhisperBackendName = DEFAULT_BACKEND
     goal_profile: str = DEFAULT_PROFILE_KEY
 
     def __post_init__(self) -> None:
@@ -57,6 +61,11 @@ class UserConfig:
             raise ValueError(
                 f"Unsupported whisper_model {self.whisper_model!r}. "
                 f"Choose from: {', '.join(SUPPORTED_MODELS)}"
+            )
+        if self.whisper_backend not in SUPPORTED_BACKENDS:
+            raise ValueError(
+                f"Unsupported whisper_backend {self.whisper_backend!r}. "
+                f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
             )
         validate_profile_key(self.goal_profile)
 
@@ -84,6 +93,7 @@ def load_config(path: Path | None = None) -> UserConfig:
         return UserConfig()
 
     raw_model = data.get("whisper_model", DEFAULT_MODEL)
+    raw_backend = data.get("whisper_backend", DEFAULT_BACKEND)
     raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
     # Construction raises ValueError via __post_init__ on an invalid value.
     # Catch per-field so a hand-edited config file can't brick the CLI —
@@ -101,6 +111,17 @@ def load_config(path: Path | None = None) -> UserConfig:
             DEFAULT_MODEL,
         )
         safe_model = DEFAULT_MODEL
+    safe_backend = raw_backend
+    try:
+        UserConfig(whisper_backend=raw_backend)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid whisper_backend %r in %s; falling back to %r.",
+            raw_backend,
+            config_path,
+            DEFAULT_BACKEND,
+        )
+        safe_backend = DEFAULT_BACKEND
     safe_profile = raw_profile
     try:
         UserConfig(goal_profile=raw_profile)
@@ -112,7 +133,11 @@ def load_config(path: Path | None = None) -> UserConfig:
             DEFAULT_PROFILE_KEY,
         )
         safe_profile = DEFAULT_PROFILE_KEY
-    return UserConfig(whisper_model=safe_model, goal_profile=safe_profile)
+    return UserConfig(
+        whisper_model=safe_model,
+        whisper_backend=safe_backend,
+        goal_profile=safe_profile,
+    )
 
 
 def save_config(config: UserConfig, path: Path | None = None) -> Path:
@@ -132,6 +157,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     # switch to tomli_w instead of expanding the hand-written escaping.
     body = (
         f'whisper_model = "{config.whisper_model}"\n'
+        f'whisper_backend = "{config.whisper_backend}"\n'
         f'goal_profile = "{config.goal_profile}"\n'
     )
     config_path.write_text(body, encoding="utf-8")
@@ -160,6 +186,7 @@ def _locked_config_file(config_path: Path) -> Iterator[None]:
 def persist_config_update(
     *,
     whisper_model: str | None = None,
+    whisper_backend: str | None = None,
     goal_profile: str | None = None,
     path: Path | None = None,
 ) -> UserConfig:
@@ -173,6 +200,7 @@ def persist_config_update(
                 key: value
                 for key, value in {
                     "whisper_model": whisper_model,
+                    "whisper_backend": whisper_backend,
                     "goal_profile": goal_profile,
                 }.items()
                 if value is not None
@@ -190,6 +218,11 @@ def update_whisper_model(model: str, path: Path | None = None) -> UserConfig:
     surface a clear error rather than writing an invalid file.
     """
     return persist_config_update(whisper_model=model, path=path)
+
+
+def update_whisper_backend(backend: str, path: Path | None = None) -> UserConfig:
+    """Update just the whisper backend field and persist the result."""
+    return persist_config_update(whisper_backend=backend, path=path)
 
 
 def update_goal_profile(profile: str, path: Path | None = None) -> UserConfig:

@@ -6,6 +6,7 @@ from typer.testing import CliRunner
 
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
+from vocal_analyzer.cli.config import UserConfig
 from vocal_analyzer.engine.audio import UnusableAudioError
 
 runner = CliRunner()
@@ -81,8 +82,10 @@ def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> N
         segments=[SimpleNamespace(text="sass", start=0.0, end=0.3)],
     )
 
-    def fake_transcribe(path, model_name="small"):
+    def fake_transcribe(path, model_name="small", backend="auto"):
         captured["transcribe_called"] = True
+        captured["model_name"] = model_name
+        captured["backend"] = backend
         return transcript
 
     def fake_load_audio(_path):
@@ -95,12 +98,19 @@ def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> N
         raise UnusableAudioError("stop early")
 
     monkeypatch.setattr(transcription_module, "transcribe_audio", fake_transcribe)
+    monkeypatch.setattr(
+        analyze_cmd,
+        "load_config",
+        lambda: UserConfig(whisper_model="base", whisper_backend="faster-whisper"),
+    )
     monkeypatch.setattr(analyze_cmd, "load_audio", fake_load_audio)
     monkeypatch.setattr(analyze_cmd, "analyze_sound", fake_analyze_sound)
 
     runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "word_gated"])
 
     assert captured["transcribe_called"] is True
+    assert captured["model_name"] == "base"
+    assert captured["backend"] == "faster-whisper"
     assert captured["load_audio_called"] is True
     assert captured["sibilant_method"] == "word_gated"
     assert captured["segments_text"] == ["sass"]
@@ -112,7 +122,7 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     from vocal_analyzer.engine import transcription as transcription_module
     from vocal_analyzer.engine.transcription import WhisperNotAvailableError
 
-    def raise_missing(path, model_name="small"):
+    def raise_missing(path, model_name="small", backend="auto"):
         raise WhisperNotAvailableError("not installed")
 
     monkeypatch.setattr(transcription_module, "transcribe_audio", raise_missing)

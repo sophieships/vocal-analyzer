@@ -145,7 +145,8 @@ def analyze(
         console.print("[red]Error:[/red] --output is only supported with --format md or html")
         raise typer.Exit(1)
 
-    resolved_profile = goal_profile if goal_profile is not None else load_config().goal_profile
+    user_config = load_config()
+    resolved_profile = goal_profile if goal_profile is not None else user_config.goal_profile
     try:
         validate_profile_key(resolved_profile)
     except ValueError as exc:
@@ -189,7 +190,11 @@ def analyze(
                 )
                 raise typer.Exit(1) from exc
             try:
-                transcript = transcribe_audio(audio_file)
+                transcript = transcribe_audio(
+                    audio_file,
+                    model_name=user_config.whisper_model,
+                    backend=user_config.whisper_backend,
+                )
             except WhisperNotAvailableError as exc:
                 console.print(
                     "[red]Error:[/red] --sibilant-method word_gated requires "

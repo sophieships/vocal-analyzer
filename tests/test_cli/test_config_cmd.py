@@ -34,6 +34,7 @@ def test_config_show_reads_persisted_value(
 
     assert result.exit_code == 0, result.output
     assert "whisper_model" in result.output
+    assert "whisper_backend" in result.output
     assert "small" in result.output
 
 
@@ -90,6 +91,31 @@ def test_config_set_overwrites_existing_value(
     assert first.exit_code == 0, first.output
     assert second.exit_code == 0, second.output
     assert load_config(config_path).whisper_model == "base"
+
+
+def test_config_set_persists_valid_backend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "whisper-backend", "mlx"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).whisper_backend == "mlx"
+
+
+def test_config_set_rejects_unsupported_backend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "whisper-backend", "banana"])
+
+    assert result.exit_code != 0
+    assert "banana" in result.output or "Unsupported" in result.output
+    assert not config_path.exists()
 
 
 def test_config_show_includes_goal_profile(

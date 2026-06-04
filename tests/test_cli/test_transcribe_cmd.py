@@ -161,7 +161,10 @@ def test_transcribe_uses_configured_default_model(tmp_path):
     with (
         patch(
             "vocal_analyzer.cli.transcribe_cmd.load_config",
-            return_value=UserConfig(whisper_model="small"),
+            return_value=UserConfig(
+                whisper_model="small",
+                whisper_backend="faster-whisper",
+            ),
         ),
         patch(
             "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -184,6 +187,7 @@ def test_transcribe_uses_configured_default_model(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert transcribe_mock.call_args.kwargs["model_name"] == "small"
+    assert transcribe_mock.call_args.kwargs["backend"] == "faster-whisper"
 
 
 def test_transcribe_flag_overrides_configured_model(tmp_path):
@@ -228,6 +232,60 @@ def test_transcribe_flag_overrides_configured_model(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert transcribe_mock.call_args.kwargs["model_name"] == "tiny"
+
+
+def test_transcribe_backend_flag_overrides_configured_backend(tmp_path):
+    audio = tmp_path / "test.wav"
+    audio.touch()
+
+    mock_transcript = TranscriptResult(
+        full_text="hi",
+        segments=[TranscriptSegment(text="hi", start=0.0, end=0.2)],
+        model_name="small",
+        vowel_formants=[],
+        backend_name="mlx",
+    )
+    pitch_result, voiced_info = _stub_pitch_extraction()
+
+    with (
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.load_config",
+            return_value=UserConfig(
+                whisper_model="small",
+                whisper_backend="faster-whisper",
+            ),
+        ),
+        patch(
+            "vocal_analyzer.engine.transcription.transcribe_audio",
+            return_value=mock_transcript,
+        ) as transcribe_mock,
+        patch(
+            "vocal_analyzer.engine.audio.load_audio",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            return_value=(pitch_result, voiced_info),
+        ),
+        patch(
+            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+            return_value=[],
+        ),
+    ):
+        result = runner.invoke(
+            app,
+            [
+                "transcribe",
+                str(audio),
+                "--backend",
+                "mlx",
+                "--format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert transcribe_mock.call_args.kwargs["backend"] == "mlx"
 
 
 def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
