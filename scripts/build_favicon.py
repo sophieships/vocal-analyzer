@@ -1,0 +1,111 @@
+"""Generate the app icon family from a single source design.
+
+One mark, rendered everywhere: a dark rounded tile with a bold waveform
+stroked in the masc->andro->fem gradient (``--masc`` blue, ``--andro``
+yellow, ``--fem`` pink) — the same gender-spectrum axis the analyzer
+measures, drawn as a continuous spectrum rather than discrete points.
+
+Outputs (all written into ``src/vocal_analyzer/web/static``):
+
+* ``favicon.svg`` — scalable primary icon (browser tabs prefer this).
+* ``favicon.ico`` — multi-size PNG-compressed bundle (16/32/48/64/128/256).
+* ``apple-touch-icon.png`` — 180px full-bleed square (iOS applies its own mask).
+
+Requires the ``rsvg-convert`` binary (``brew install librsvg``). The
+generated assets are committed, so this script is only needed when the
+design changes; it is not part of CI.
+
+Run with ``uv run python -m scripts.build_favicon``.
+"""
+
+from __future__ import annotations
+
+import struct
+import subprocess
+from pathlib import Path
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "src" / "vocal_analyzer" / "web" / "static"
+
+# Palette mirrors app.css design tokens (--bg, --masc, --andro, --fem).
+BACKGROUND = "#0F1117"
+SPECTRUM = (("0", "#4A90D9"), ("0.5", "#E6C04A"), ("1", "#D94A8C"))
+
+# Single waveform stroke: rise to one peak, fall through to one trough, level
+# off. Bold and distinct so it survives a 16px browser tab.
+WAVE_PATH = "M38 128 C64 128 72 78 104 78 C136 78 120 178 152 178 C184 178 192 128 218 128"
+STROKE_WIDTH = 30
+
+ICO_SIZES = (16, 32, 48, 64, 128, 256)
+APPLE_TOUCH_SIZE = 180
+
+
+def _svg_markup(corner_radius: int) -> str:
+    """Return the icon as SVG markup with the given tile corner radius."""
+    stops = "".join(
+        f'<stop offset="{offset}" stop-color="{color}"/>' for offset, color in SPECTRUM
+    )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" '
+        'role="img" aria-label="Vocal Analyzer">\n'
+        "  <defs>\n"
+        '    <linearGradient id="spectrum" x1="38" y1="0" x2="218" y2="0" '
+        f'gradientUnits="userSpaceOnUse">{stops}</linearGradient>\n'
+        "  </defs>\n"
+        f'  <rect width="256" height="256" rx="{corner_radius}" fill="{BACKGROUND}"/>\n'
+        f'  <path d="{WAVE_PATH}" fill="none" stroke="url(#spectrum)" '
+        f'stroke-width="{STROKE_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>\n'
+        "</svg>\n"
+    )
+
+
+def _render_png(svg: str, size: int) -> bytes:
+    """Rasterize SVG markup to a square PNG of the given pixel size."""
+    result = subprocess.run(
+        ["rsvg-convert", "-w", str(size), "-h", str(size)],
+        input=svg.encode(),
+        capture_output=True,
+        check=True,
+    )
+    return result.stdout
+
+
+def _pack_ico(frames: list[tuple[int, bytes]]) -> bytes:
+    """Pack ``(size, png_bytes)`` frames into a PNG-compressed ICO container."""
+    header = struct.pack("<HHH", 0, 1, len(frames))
+    directory = bytearray()
+    payload = bytearray()
+    offset = len(header) + 16 * len(frames)
+    for size, png in frames:
+        directory += struct.pack(
+            "<BBBBHHII",
+            size % 256,  # 0 encodes a 256px dimension
+            size % 256,
+            0,  # palette colour count (0 for non-paletted)
+            0,  # reserved
+            1,  # colour planes
+            32,  # bits per pixel
+            len(png),
+            offset,
+        )
+        payload += png
+        offset += len(png)
+    return bytes(header) + bytes(directory) + bytes(payload)
+
+
+def main() -> None:
+    svg = _svg_markup(corner_radius=56)
+    (STATIC_DIR / "favicon.svg").write_text(svg)
+
+    frames = [(size, _render_png(svg, size)) for size in ICO_SIZES]
+    (STATIC_DIR / "favicon.ico").write_bytes(_pack_ico(frames))
+
+    # Full-bleed square: iOS rounds the corners itself, so transparent rounded
+    # corners would let the wallpaper bleed through.
+    apple = _render_png(_svg_markup(corner_radius=0), APPLE_TOUCH_SIZE)
+    (STATIC_DIR / "apple-touch-icon.png").write_bytes(apple)
+
+    print(f"Wrote favicon.svg, favicon.ico ({len(frames)} sizes), apple-touch-icon.png")
+
+
+if __name__ == "__main__":
+    main()
