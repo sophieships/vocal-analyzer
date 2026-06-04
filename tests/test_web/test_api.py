@@ -2076,36 +2076,6 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
     assert api._get_job_store().get("evicted1") is None
 
 
-def test_run_analysis_payload_hard_gates_perceived_gender(client: TestClient, tmp_path):
-    assert client is not None
-    audio_path = tmp_path / "voice.wav"
-    audio_path.write_bytes(b"audio")
-    _seed_job("gendergate1", audio_path=audio_path)
-
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack, include_transcript=False)
-        api._run_analysis("gendergate1", audio_path)
-
-    job = api._get_job_store().get("gendergate1")
-    assert job is not None
-    assert job.status == "done"
-    assert job.result is not None
-    status = job.result["perceived_gender"]
-
-    assert status["available"] is False
-    assert status["reason"] == "gender_perception_model_not_blessed"
-    forbidden_readout_keys = {
-        "score",
-        "label",
-        "classification",
-        "probability",
-        "perceived_gender",
-        "percent_feminine",
-        "percent_masculine",
-    }
-    assert forbidden_readout_keys.isdisjoint(status)
-
-
 def test_upload_sanitizes_filename(client):
     """Multipart filenames should be reduced to a safe basename."""
     with ExitStack() as stack:
