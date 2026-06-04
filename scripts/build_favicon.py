@@ -20,8 +20,10 @@ Run with ``uv run python -m scripts.build_favicon``.
 
 from __future__ import annotations
 
+import shutil
 import struct
 import subprocess
+import sys
 from pathlib import Path
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "src" / "vocal_analyzer" / "web" / "static"
@@ -37,6 +39,7 @@ STROKE_WIDTH = 30
 
 ICO_SIZES = (16, 32, 48, 64, 128, 256)
 APPLE_TOUCH_SIZE = 180
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 def _svg_markup(corner_radius: int) -> str:
@@ -60,12 +63,20 @@ def _svg_markup(corner_radius: int) -> str:
 
 def _render_png(svg: str, size: int) -> bytes:
     """Rasterize SVG markup to a square PNG of the given pixel size."""
-    result = subprocess.run(
-        ["rsvg-convert", "-w", str(size), "-h", str(size)],
-        input=svg.encode(),
-        capture_output=True,
-        check=True,
-    )
+    try:
+        result = subprocess.run(
+            ["rsvg-convert", "-w", str(size), "-h", str(size)],
+            input=svg.encode(),
+            capture_output=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr.decode(errors="replace").strip()
+        raise SystemExit(f"rsvg-convert failed to render {size}px: {detail}") from exc
+    # check=True only guards the exit code; a zero-exit-but-empty render would
+    # otherwise be written out as a corrupt but "successful" committed asset.
+    if not result.stdout.startswith(PNG_MAGIC):
+        raise SystemExit(f"rsvg-convert produced no PNG data at {size}px.")
     return result.stdout
 
 
@@ -93,8 +104,15 @@ def _pack_ico(frames: list[tuple[int, bytes]]) -> bytes:
 
 
 def main() -> None:
+    if shutil.which("rsvg-convert") is None:
+        sys.stderr.write(
+            "rsvg-convert is required to build the favicon. Install librsvg:\n"
+            "    brew install librsvg\n"
+        )
+        raise SystemExit(1)
+
     svg = _svg_markup(corner_radius=56)
-    (STATIC_DIR / "favicon.svg").write_text(svg)
+    (STATIC_DIR / "favicon.svg").write_text(svg, encoding="utf-8")
 
     frames = [(size, _render_png(svg, size)) for size in ICO_SIZES]
     (STATIC_DIR / "favicon.ico").write_bytes(_pack_ico(frames))
