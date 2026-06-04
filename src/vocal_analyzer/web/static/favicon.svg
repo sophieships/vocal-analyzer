@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Vocal Analyzer">
+  <defs>
+    <linearGradient id="spectrum" x1="38" y1="0" x2="218" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4A90D9"/><stop offset="0.5" stop-color="#E6C04A"/><stop offset="1" stop-color="#D94A8C"/></linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="#0F1117"/>
+  <path d="M38 128 C64 128 72 78 104 78 C136 78 120 178 152 178 C184 178 192 128 218 128" fill="none" stroke="url(#spectrum)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
