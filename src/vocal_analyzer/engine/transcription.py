@@ -7,10 +7,13 @@ Install with::
 
 from __future__ import annotations
 
+import importlib.util
+import platform
 from pathlib import Path
 from typing import Final, Literal, get_args
 
 from vocal_analyzer.engine._whisper_faster import transcribe_faster_whisper
+from vocal_analyzer.engine._whisper_mlx import transcribe_mlx_whisper
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -18,11 +21,15 @@ from vocal_analyzer.engine.transcription_errors import (
 from vocal_analyzer.models.transcription import TranscriptResult
 
 __all__ = [
+    "DEFAULT_BACKEND",
     "DEFAULT_MODEL",
+    "SUPPORTED_BACKENDS",
     "SUPPORTED_MODELS",
     "TranscriptionPayloadError",
+    "WhisperBackendName",
     "WhisperModelName",
     "WhisperNotAvailableError",
+    "resolve_whisper_backend",
     "transcribe_audio",
 ]
 
@@ -39,10 +46,58 @@ WhisperModelName = Literal["tiny", "base", "small", "medium"]
 SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelName)
 DEFAULT_MODEL: Final[WhisperModelName] = "small"
 
+WhisperBackendName = Literal["auto", "faster-whisper", "mlx"]
+ResolvedWhisperBackendName = Literal["faster-whisper", "mlx"]
+SUPPORTED_BACKENDS: Final[tuple[WhisperBackendName, ...]] = get_args(WhisperBackendName)
+DEFAULT_BACKEND: Final[WhisperBackendName] = "auto"
+
+
+def _is_macos_arm64() -> bool:
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
+
+
+def _is_mlx_whisper_installed() -> bool:
+    return importlib.util.find_spec("mlx_whisper") is not None
+
+
+def resolve_whisper_backend(
+    backend: str = DEFAULT_BACKEND,
+) -> ResolvedWhisperBackendName:
+    """Resolve an operator-facing backend name into a concrete implementation.
+
+    ``auto`` prefers MLX only when this is an Apple Silicon host and the
+    optional package is importable. Otherwise it falls back to the existing
+    faster-whisper CPU backend.
+    """
+    if backend not in SUPPORTED_BACKENDS:
+        raise ValueError(
+            f"Unsupported Whisper backend '{backend}'. "
+            f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
+        )
+
+    if backend == "auto":
+        return "mlx" if _is_macos_arm64() and _is_mlx_whisper_installed() else "faster-whisper"
+
+    if backend == "mlx":
+        if not _is_macos_arm64():
+            raise WhisperNotAvailableError(
+                "mlx-whisper is only supported on macOS arm64 Apple Silicon hosts."
+            )
+        if not _is_mlx_whisper_installed():
+            raise WhisperNotAvailableError(
+                "mlx-whisper is not installed. On Apple Silicon, install it with:\n"
+                "  uv sync --extra transcribe"
+            )
+        return "mlx"
+
+    return "faster-whisper"
+
 
 def transcribe_audio(
     audio_path: Path,
     model_name: str = DEFAULT_MODEL,
+    *,
+    backend: str = DEFAULT_BACKEND,
 ) -> TranscriptResult:
     """Transcribe an audio file and return word-level segments.
 
@@ -58,4 +113,7 @@ def transcribe_audio(
             f"Unsupported model '{model_name}'. Choose from: {', '.join(SUPPORTED_MODELS)}"
         )
 
+    resolved_backend = resolve_whisper_backend(backend)
+    if resolved_backend == "mlx":
+        return transcribe_mlx_whisper(audio_path, model_name)
     return transcribe_faster_whisper(audio_path, model_name)
