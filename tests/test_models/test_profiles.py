@@ -262,3 +262,25 @@ def test_resolve_returns_constructable_profile_with_empty_classify() -> None:
     )
     assert isinstance(resolved, VoiceGoalProfile)
     assert resolved.classify_metrics == frozenset()
+
+
+def test_resolve_high_only_override_keeps_base_low_edge() -> None:
+    """The high-only branch must move high and keep the base low (mirror of low-only)."""
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {RESONANCE_METRIC: BandOverride(high=1400.0)}
+    )
+    band = resolved.metric_targets[RESONANCE_METRIC].feminine
+    assert band.high == 1400.0
+    assert band.low == FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low
+
+
+def test_resolve_override_on_untargeted_profile_is_noop() -> None:
+    """custom_tracking_only names no target band, so an override is a no-op
+    (it must not silently reshape an arbitrary band)."""
+    resolved = resolve_effective_profile(
+        CUSTOM_TRACKING_ONLY, {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)}
+    )
+    assert (
+        resolved.metric_targets[RESONANCE_METRIC]
+        is CUSTOM_TRACKING_ONLY.metric_targets[RESONANCE_METRIC]
+    )

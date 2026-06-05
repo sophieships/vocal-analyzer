@@ -195,6 +195,11 @@ def get_profile(key: str) -> VoiceGoalProfile:
 
 # --- Effective-profile resolution (the editability keystone) -----------------
 
+# The MetricRanges fields that name an overridable reference band. A profile's
+# target_labels value is always one of these by construction; the set lets
+# resolution guard its reflective getattr/replace and stay total.
+_BAND_FIELDS: frozenset[str] = frozenset({"masculine", "androgynous", "feminine"})
+
 
 @dataclass(frozen=True)
 class BandOverride:
@@ -242,14 +247,23 @@ def resolve_effective_profile(
             continue  # unknown metric — ignore
         if override.low is None and override.high is None:
             continue  # nothing to reshape
-        band_name = base.target_labels.get(metric_key, "feminine")
+        # Only reshape the band the base profile actually targets. A profile
+        # that names no target band for this metric (e.g. CUSTOM_TRACKING_ONLY)
+        # has nothing to reshape, so the override is a no-op rather than us
+        # silently editing an arbitrary band. _BAND_FIELDS guards the reflective
+        # getattr/replace so a stray label can never crash this total function.
+        band_name = base.target_labels.get(metric_key)
+        if band_name not in _BAND_FIELDS:
+            continue
         existing: Range = getattr(base_ranges, band_name)
         new_low = override.low if override.low is not None else existing.low
         new_high = override.high if override.high is not None else existing.high
         if not new_low < new_high:
             continue  # degenerate band — keep the base, let Settings validate
         reshaped = replace(existing, low=new_low, high=new_high)
-        new_targets[metric_key] = replace(base_ranges, **{band_name: reshaped})
+        new_targets[metric_key] = replace(
+            base_ranges, **{band_name: reshaped}  # type: ignore[arg-type]
+        )
 
     classify = base.classify_metrics if show_classification else frozenset()
     return VoiceGoalProfile(
