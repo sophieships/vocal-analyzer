@@ -1,0 +1,95 @@
+# Web design system
+
+The redesigned web UI (Home / Analyze / Practice / Settings) is **buildless
+vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
+bundle** plus a small layer of design tokens and component classes. This doc
+covers the tokens, theming, components, fonts, and the build. The behavioural
+contracts (preferences, the UI catalog, the canonical-default-metric rule) are
+summarised in `CLAUDE.md` and specced in `prototypes/INTEGRATION-PLAN.md`.
+
+## Surfaces & rendering
+
+- Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus a
+  dev-only `#benchmarks`) — toggled by `app.js` (`ROUTES`). Each surface's
+  module self-activates on its route (`home.js`, `studio.js`, `practice.js`,
+  `settings.js`).
+- **Home** is descriptor-driven: blocks are registered render fns
+  (`descriptors.js registerBlock`) and the surface renders an ordered layout
+  (`DEFAULT_HOME_LAYOUT`, or the saved `preferences.layout.home`). The Customize
+  edit mode is built from the pure reducers in `descriptors.js`.
+- The **Analyze** dashboard *shell* (sidebar settings form, history list,
+  player bar, benchmark view) is still the legacy markup styled by the
+  unmigrated `app.css`; its content (verdict / spectrum / timeline) was
+  restyled in the redesign. Removing `app.css` waits on that shell migrating.
+- DOM is built with `createElement` / `textContent` / `setAttribute` — never
+  raw-HTML setters (a PreToolUse security hook enforces this).
+
+## Design tokens
+
+`src/vocal_analyzer/web/static/tokens.css` defines CSS custom properties on
+`:root` (dark, the default) and `[data-theme="light"]`. Tokens are plain CSS
+(not Tailwind `@theme`) so they are never tree-shaken. Groups:
+
+- **Surfaces / lines:** `--ink` (page), `--raise` (raised), `--line` /
+  `--line-2` (hairlines).
+- **Text:** `--chalk` (primary), `--fog` (secondary), `--fog-2` (dim labels).
+- **Signal:** `--amber-fill` / `--amber-ink` / `--amber-deep` (primary action),
+  `--mint*` (on-target), `--rust` (off / error), `--azure`.
+- **Formant tracks:** `--f1` / `--f2` / `--f3` (timeline + vowel space).
+- **Atmosphere:** `--glow`, `--grain`, `--vignette`.
+
+Use tokens via `var(--…)` (or the Tailwind utilities that map to them); don't
+hardcode hex values in JS or component CSS.
+
+## Theming
+
+- `theme.js` runs **synchronously in `<head>`** to set `data-theme` from
+  `localStorage` (or the OS `prefers-color-scheme`) **before first paint**, so
+  there's no flash. `window.vaTheme.toggle()` flips it; the header toggle wires
+  to it.
+- The legacy `#analyzer-view` / `#benchmark-view` are pinned dark via scoped
+  token re-declarations (they predate full theming).
+
+## Component classes
+
+Component classes live in `web/ui-src/input.css` under `@layer components`
+(explicit rules, so never tree-shaken) and compile into the bundle:
+
+- **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
+- **Buttons:** `.btn-amber` (primary, incl. a `:disabled` state), `.btn-ghost`,
+  `.icon-btn`, `.mini-toggle`.
+- **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
+- **Settings controls:** `.set-row`, `.set-label`, `.set-help`, `.num`, `.to`,
+  `.switch` (toggle), `.seg` (segmented control), `.sel` (select),
+  `.reset-link`.
+- **Customize (edit mode):** `body.editing` gates `.blk-tools` (`.th` drag
+  handle, `.hx` hide), `.swapper`, and `.add-block`.
+
+Everything else is Tailwind utilities (incl. arbitrary values like
+`text-[2.4rem]`), which the compiler tree-shakes by scanning the static
+sources.
+
+## Fonts (self-hosted)
+
+`--font-display` is **Archivo**, `--font-mono` is **Martian Mono** (used via
+`.mono`). They are declared in `@theme` (the only thing kept in `@theme`) and
+`@font-face`'d from `static/fonts/*.woff2`, which are **copied from
+`node_modules`** by `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make
+fonts`) and committed. `url()`s resolve relative to the served bundle at
+`/dist/app.css`, hence `../fonts/`.
+
+## Build
+
+The bundle `src/vocal_analyzer/web/static/dist/app.css` is **committed**; it is
+compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
+
+- `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
+  `input.css` or `tokens.css` and commit the rebuilt bundle.**
+- `make css-watch` — rebuild on change (dev loop).
+- `make css-auto` — rebuild only if the toolchain is installed (used by `make
+  up`); otherwise the committed bundle is served as-is.
+- `make web-install` — install the Tailwind CLI + fonts; `make fonts` — re-copy
+  the woff2 files.
+
+CI does not yet fail on a stale bundle (tracked in issue #306), so rebuilding
+and committing `dist/app.css` is a manual discipline for now.
