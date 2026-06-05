@@ -9,12 +9,15 @@
 
   var NEAR_MARGIN = 12; // Hz below the band that still counts as "near"
 
-  // Feedback state for a pitch vs the [low, high] target band.
+  // Feedback state for a pitch vs the [low, high] target band. The margin is
+  // intentionally asymmetric: any overshoot above `high` is "near" (raising
+  // pitch is the goal, so don't punish going past it), but below the band only
+  // the NEAR_MARGIN window counts as "near" before it reads as "out".
   function pitchState(pitch, low, high) {
     if (pitch == null || isNaN(pitch)) return "out";
     if (pitch >= low && pitch <= high) return "in";
-    if (pitch > high) return "near"; // above the band — overshoot, close
-    if (pitch >= low - NEAR_MARGIN) return "near"; // just below
+    if (pitch > high) return "near"; // above the band — overshoot, no upper margin
+    if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
     return "out";
   }
 

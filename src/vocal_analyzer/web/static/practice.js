@@ -18,8 +18,10 @@
   var view = document.getElementById("practice-view");
   if (!L || !api || !view) return;
 
-  // Ring geometry: a 270° arc; pitch [PITCH_MIN, PITCH_MAX] maps along it.
+  // Ring geometry: a 270° arc (A0→A1, i.e. 135°→405°); pitch maps linearly along it.
   var CX = 150, CY = 150, R = 120, A0 = 135, A1 = 405;
+  // Fixed display range for the ring + trace axis — covers typical speaking f0
+  // (low-male through high-female fundamental); independent of the target band.
   var PITCH_MIN = 80, PITCH_MAX = 280;
   var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
@@ -139,7 +141,7 @@
 
   function buildSummary() {
     ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
-    ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-3 gap-6 mt-6 text-center" });
+    ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-4 gap-6 mt-6 text-center" });
     return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
       el("p", { class: "kicker mb-3", text: "Session summary" }),
       ui.summaryHeadline,
@@ -246,9 +248,12 @@
     var frame = (packet && packet.frame) || {};
     onPitch(frame.f0_hz, !!frame.voiced);
     var resonance = (packet && packet.resonance) || null;
-    if (resonance && resonance.dispersion_hz != null) {
-      state.dispersionSamples.push(resonance.dispersion_hz);
-      ui.dispText.textContent = resonance.dispersion_hz.toFixed(0) + " Hz";
+    // The realtime resonance estimate serializes as `formant_dispersion_hz`
+    // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
+    var disp = resonance ? resonance.formant_dispersion_hz : null;
+    if (disp != null) {
+      state.dispersionSamples.push(disp);
+      ui.dispText.textContent = disp.toFixed(0) + " Hz";
     }
   }
 
@@ -264,7 +269,7 @@
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
-    [["median pitch", medP], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced frames", String(summary.sampleCount)]]
+    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced frames", String(summary.sampleCount)]]
       .forEach(function (pair) {
         ui.summaryStats.appendChild(el("div", { children: [
           el("div", { class: "mono text-2xl font-600", text: pair[1] }),
@@ -272,7 +277,6 @@
         ] }));
       });
     ui.summary.style.display = "";
-    if (!medD) { /* noop, keep medD referenced */ }
   }
 
   function discardSummary() { ui.summary.style.display = "none"; state.lastSummary = null; }
