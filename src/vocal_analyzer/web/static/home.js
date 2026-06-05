@@ -594,7 +594,7 @@
   function ensureToolbar() {
     var bar = view.querySelector("#home-toolbar");
     if (!bar) {
-      bar = el("div", { class: "va-home max-w-[1180px] mx-auto px-6 flex items-center justify-end gap-2 pt-4", attrs: { id: "home-toolbar" } });
+      bar = el("div", { class: "hidden", attrs: { id: "home-toolbar" } });
       view.insertBefore(bar, getMain());
     }
     return bar;
@@ -628,6 +628,7 @@
 
   function renderToolbar(bar) {
     while (bar.firstChild) bar.removeChild(bar.firstChild);
+    syncHeaderCustomize();
     if (!state.editing) {
       bar.appendChild(el("button", { class: "mini-toggle", text: "Customize",
         attrs: { type: "button", title: "Rearrange, hide, add or swap panels" }, on: { click: enterEdit } }));
@@ -643,6 +644,16 @@
     var done = el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } });
     done.disabled = empty; // an empty save would silently restore defaults (reconcile fallback)
     bar.appendChild(done);
+  }
+
+  function syncHeaderCustomize() {
+    var btn = document.getElementById("header-customize-btn");
+    var label = document.getElementById("header-customize-label");
+    if (!btn || !label) return;
+    if (!isHomeActive()) return;
+    label.textContent = state.editing ? "Done" : "Customize";
+    btn.classList.toggle("btn-amber", state.editing);
+    btn.classList.toggle("btn-ghost", !state.editing);
   }
 
   function ensureCatalog() {
@@ -673,6 +684,15 @@
     state.draftLayout = null;
     if (typeof document !== "undefined") document.body.classList.remove("editing");
     render();
+  }
+
+  var headerCustomize = document.getElementById("header-customize-btn");
+  if (headerCustomize) {
+    headerCustomize.addEventListener("click", function () {
+      if (!isHomeActive()) return;
+      if (state.editing) saveLayout();
+      else enterEdit();
+    });
   }
 
   function resetDraft() {

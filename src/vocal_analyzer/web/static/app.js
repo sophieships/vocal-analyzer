@@ -872,6 +872,7 @@
   const DEFAULT_ROUTE = 'home';
   const analyzerView = document.getElementById('analyzer-view');
   const routeLinks = document.querySelectorAll('[data-route]');
+  const headerCustomizeBtn = document.getElementById('header-customize-btn');
 
   function currentRoute() {
     const hash = (window.location.hash || '').replace(/^#/, '');
@@ -889,6 +890,9 @@
     routeLinks.forEach((link) => {
       link.classList.toggle('active', link.dataset.route === route);
     });
+    if (headerCustomizeBtn) {
+      headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
+    }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
     }
