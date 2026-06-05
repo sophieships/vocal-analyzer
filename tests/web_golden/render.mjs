@@ -86,6 +86,7 @@ function makeFetchStub() {
       },
     ],
     [/\/api\/v1\/references/, { references: [] }],
+    [/\/api\/v1\/practice-records/, { items: [] }],
     // Boot-time preferences load (prefs.js) — minimal valid prefs document so
     // the warm-cache boot resolves without a console.warn (which fails the test).
     [
