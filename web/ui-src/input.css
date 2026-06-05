@@ -8,8 +8,11 @@
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
  * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
  * references, which would silently drop colors used only via `var()`. Only the
- * font families live in `@theme` here, because they back the `font-display` /
- * `font-mono` utilities the markup uses.
+ * font families live in `@theme`: that exposes them as the `--font-display` /
+ * `--font-mono` custom properties (and a `font-display` utility) for the base
+ * `body` rule, the `.mono` component class, and the surfaces' markup, all of
+ * which consume them via `var()`. (Tailwind emits no `font-mono` utility here
+ * because nothing references one — `.mono` uses `var(--font-mono)` directly.)
  */
 @import "tailwindcss";
 
@@ -94,7 +97,8 @@
 
 /* ===================================================================
  * Base layer — page surface, atmosphere, typographic helpers.
- * Tokens come from static/tokens.css (loaded alongside this bundle).
+ * Tokens come from static/tokens.css, served alongside this bundle; the app
+ * shell links both stylesheets in a later PR (this foundation isn't wired yet).
  * =================================================================== */
 @layer base {
   html {
@@ -874,6 +878,9 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
     .reveal {
       opacity: 1;
       transform: none;

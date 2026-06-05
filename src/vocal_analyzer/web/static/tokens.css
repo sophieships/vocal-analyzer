@@ -6,7 +6,8 @@
  * utility class references, which would silently drop colors used only via
  * `var()` in component CSS or inline styles. Plain custom properties always
  * resolve. The dark palette is the default ("console"); `[data-theme="light"]`
- * is the warm "schematic" inversion. theme.js sets data-theme before paint.
+ * is the warm "schematic" inversion. theme.js, loaded synchronously in <head>,
+ * sets data-theme before paint (wired into the shell in a later PR).
  */
 :root,
 [data-theme="dark"] {
