@@ -1529,6 +1529,14 @@ async def get_profiles() -> JSONResponse:
             "description": profile.description,
             "target_labels": dict(profile.target_labels),
             "classify_metrics": sorted(profile.classify_metrics),
+            # The {low, high} band this profile targets per metric, so the
+            # Settings editor can prefill rows and "reset to profile default"
+            # without hardcoding the reference ranges. Empty for a
+            # tracking-only profile (it targets nothing).
+            "target_bands": {
+                metric: _target_band(profile, metric)
+                for metric in profile.target_labels
+            },
         }
         for profile in BUILTIN_PROFILES.values()
     ]
