@@ -1443,6 +1443,56 @@ def test_sessions_endpoint_extracts_headline_metrics(client):
     assert item["duration_seconds"] == 329.0
 
 
+def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
+    """The no-target profile must emit null bands, not a guessed feminine band."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    monkeypatch.setattr(
+        api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only")
+    )
+    payload = client.get("/api/v1/sessions").json()
+    assert payload["targets"] == {"pitch": None, "resonance": None}
+
+
+def test_sessions_targets_reflect_saved_override(client, monkeypatch):
+    """A saved target override is layered into the bands the strip/chart shade."""
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import PITCH_METRIC
+    from vocal_analyzer.web.preferences import Preferences, TargetOverride
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig())  # feminine_reference
+    monkeypatch.setattr(
+        api,
+        "load_preferences",
+        lambda: Preferences(
+            target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}
+        ),
+    )
+    payload = client.get("/api/v1/sessions").json()
+    assert payload["targets"]["pitch"] == {"low": 150.0, "high": 190.0}
+    # Resonance has no override → the profile's default feminine band.
+    assert payload["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
+
+
+@pytest.mark.parametrize(
+    "blob",
+    [
+        None,
+        {},
+        {"metrics": 5},  # non-list (corrupt) — must not raise / 500
+        {"metrics": "nope"},
+        {"metrics": [None, "x", {"key": "f0"}]},  # f0 present but value missing
+        {"metrics": [{"key": "f0", "value": None}]},
+    ],
+)
+def test_session_headlines_tolerates_malformed_blob(blob):
+    from vocal_analyzer.web.api import _session_headlines
+
+    headlines, duration = _session_headlines(blob)
+    assert headlines == {}
+    assert duration is None
+
+
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):
     """Only completed saved jobs appear in the session view."""
     _seed_job("saved", status="done", filename="saved.wav", result={"ok": True})

@@ -118,6 +118,7 @@ def test_shell_assets_exist_on_disk() -> None:
         "dist/app.css",
         "prefs.js",
         "descriptors.js",
+        "home-math.js",
         "home.js",
     ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
