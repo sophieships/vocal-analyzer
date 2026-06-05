@@ -154,24 +154,39 @@ class TimelineRenderer {
     this._drawCursor(ctx);
   }
 
+  // First index i with series[i][0] >= t (series is time-sorted).
+  _lowerBound(series, t) {
+    var lo = 0, hi = series.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (series[mid][0] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
   // Bucket in-view points into ~one per 2px; median per bucket; null = gap.
+  // Binary-searches the visible window so a long recording only visits the
+  // points on screen each frame (Phrase mode re-renders on every cursor tick).
   _downsample(series, buckets) {
     var t0 = this.viewStart, t1 = this.viewEnd, span = t1 - t0;
-    var lists = [];
-    for (var b = 0; b < buckets; b++) lists.push(null);
-    for (var i = 0; i < series.length; i++) {
-      var t = series[i][0], v = series[i][1];
-      if (v == null || t < t0 || t > t1) continue;
+    var out = new Array(buckets).fill(null);
+    if (span <= 0 || !series.length) return out;
+    var lists = new Array(buckets).fill(null);
+    for (var i = this._lowerBound(series, t0); i < series.length; i++) {
+      var t = series[i][0];
+      if (t > t1) break;
+      var v = series[i][1];
+      if (v == null) continue;
       var idx = Math.min(buckets - 1, Math.max(0, Math.floor(((t - t0) / span) * buckets)));
       if (lists[idx] === null) lists[idx] = [];
       lists[idx].push(v);
     }
-    var out = [];
     for (var k = 0; k < buckets; k++) {
       var vals = lists[k];
-      if (!vals) { out.push(null); continue; }
+      if (!vals) continue;
       vals.sort(function (a, b) { return a - b; });
-      out.push({ t: t0 + ((k + 0.5) / buckets) * span, v: vals[Math.floor(vals.length / 2)] });
+      out[k] = { t: t0 + ((k + 0.5) / buckets) * span, v: vals[Math.floor(vals.length / 2)] };
     }
     return out;
   }
@@ -181,7 +196,8 @@ class TimelineRenderer {
     var vMin = range.masculine.low, vMax = range.feminine.high;
     var pad = (vMax - vMin) * 0.08;
     var lo = vMin - pad, hi = vMax + pad;
-    var scaleY = function (v) { return lane.y + lane.h - ((v - lo) / (hi - lo)) * lane.h; };
+    var hspan = hi - lo || 1; // guard a degenerate (collapsed) range
+    var scaleY = function (v) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
     // Feminine target band + onset edge.
     var yTop = scaleY(range.feminine.high), yBot = scaleY(range.feminine.low);

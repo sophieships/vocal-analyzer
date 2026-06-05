@@ -57,6 +57,12 @@ assert.strictEqual(out[1], null, 'empty bucket -> null');
 assert.strictEqual(out[2], null, 'empty bucket -> null');
 assert.strictEqual(out[3].v, 100, 'bucket 3 median');
 
+// _downsample with a zero-width view must not throw (all-null buckets).
+tr.viewStart = 2;
+tr.viewEnd = 2;
+const zero = tr._downsample([[2, 5]], 3);
+assert.deepStrictEqual(zero, [null, null, null], 'zero-width span -> all null');
+
 // _updateView: Phrase follows the playhead; Full spans the whole recording.
 tr.duration = 120;
 tr.cursorTime = 60;
@@ -64,6 +70,16 @@ tr.zoomMode = 'phrase';
 tr._updateView();
 assert.strictEqual(tr.viewEnd - tr.viewStart, tr.PHRASE_SECONDS, 'phrase window width');
 assert.ok(tr.viewStart < 60 && tr.viewEnd > 60, 'phrase window contains the cursor');
+// Phrase window clamps at the start and end of the recording (runs every
+// frame during playback, so the clamp is load-bearing).
+tr.cursorTime = 0;
+tr._updateView();
+assert.strictEqual(tr.viewStart, 0, 'clamp at start: no negative viewStart');
+assert.strictEqual(tr.viewEnd, tr.PHRASE_SECONDS, 'clamp at start: full window');
+tr.cursorTime = 120;
+tr._updateView();
+assert.strictEqual(tr.viewEnd, 120, 'clamp at end: no overscroll past duration');
+assert.strictEqual(tr.viewStart, 120 - tr.PHRASE_SECONDS, 'clamp at end: full window');
 tr.zoomMode = 'full';
 tr._updateView();
 assert.strictEqual(tr.viewStart, 0);
