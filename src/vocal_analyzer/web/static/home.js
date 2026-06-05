@@ -610,16 +610,16 @@
 
   function editBlock(block) {
     var renderFn = D.getRenderer(block.type);
-    var inner = renderFn ? renderFn(block, ctx()) : null;
+    var content = (renderFn ? renderFn(block, ctx()) : null) || emptyPlaceholder(block);
     // The block content is a live preview while editing — make it inert so a
     // mis-click (e.g. "Open in Studio") can't navigate away and silently drop
     // the unsaved draft. Only the edit tools (handle / hide / field) stay live.
-    if (inner) inner.style.pointerEvents = "none";
+    content.style.pointerEvents = "none";
     var handle = el("span", { class: "th", text: "⠿", attrs: { title: "Drag to reorder", draggable: "true", "aria-label": "Reorder " + blockLabel(block.type) },
       on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
     var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
       on: { click: function () { hideBlock(block.id); } } });
-    var children = [el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), inner || emptyPlaceholder(block)];
+    var children = [el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
     return el("div", {
       class: "edit-block relative", attrs: { "data-block-id": block.id },
       on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
