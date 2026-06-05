@@ -88,7 +88,9 @@
   // Resolve the layout a surface should render: prefer a saved layout (from the
   // prefs store), keeping only blocks with a registered renderer and unique ids
   // (a stale type or a dup can't brick the surface); fall back to `fallback`
-  // when there is no usable saved layout. Pure — depends only on the registry.
+  // when there is no usable saved layout. No DOM/argument side effects, but reads
+  // the module-level registry (so register renderers before calling). Dropped
+  // blocks are logged, mirroring renderLayout's unknown-type warning.
   function reconcile(saved, fallback) {
     const fallbackBlocks = (fallback || []).map(cloneBlock);
     if (!Array.isArray(saved) || saved.length === 0) return fallbackBlocks;
@@ -96,13 +98,40 @@
     const kept = [];
     for (let i = 0; i < saved.length; i++) {
       const block = saved[i];
-      if (!block || typeof block.id !== "string" || typeof block.type !== "string") continue;
-      if (seen[block.id]) continue;
-      if (typeof registry[block.type] !== "function") continue;
+      let reason = null;
+      if (!block || typeof block.id !== "string" || typeof block.type !== "string") reason = "malformed";
+      else if (seen[block.id]) reason = "duplicate id";
+      else if (typeof registry[block.type] !== "function") reason = "no renderer";
+      if (reason) {
+        if (typeof console !== "undefined") {
+          console.warn("vaDescriptors.reconcile: dropping block", block && block.id, "(" + reason + ")");
+        }
+        continue;
+      }
       seen[block.id] = true;
       kept.push(cloneBlock(block));
     }
     return kept.length ? kept : fallbackBlocks;
+  }
+
+  // The lowest "<prefix>-N" id not already used in `blocks`. Stateless, so it
+  // never collides with ids carried over from a saved layout.
+  function nextUniqueId(blocks, prefix) {
+    let n = 0;
+    let id;
+    do { n += 1; id = prefix + "-" + n; } while (indexOfId(blocks, id) !== -1);
+    return id;
+  }
+
+  // The blocks a surface may add right now, given the current layout and a cap.
+  // `offerable` is the caller's catalog of {type, repeatable, ...}: a repeatable
+  // block (e.g. metric_channel) is always offered; a non-repeatable one only if
+  // it isn't already present (so it reads as "re-show"). Empty once at the cap.
+  function addableBlocks(blocks, offerable, cap) {
+    if (cap != null && blocks.length >= cap) return [];
+    const present = Object.create(null);
+    blocks.forEach((b) => { present[b.type] = true; });
+    return (offerable || []).filter((o) => o.repeatable || !present[o.type]);
   }
 
   function getRenderer(type) {
@@ -138,6 +167,8 @@
     swapField: swapField,
     indexOfId: indexOfId,
     reconcile: reconcile,
+    nextUniqueId: nextUniqueId,
+    addableBlocks: addableBlocks,
     registerBlock: registerBlock,
     getRenderer: getRenderer,
     renderLayout: renderLayout,

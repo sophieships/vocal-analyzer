@@ -64,12 +64,20 @@ const sf = D.setFields(base, 'b', ['formant_dispersion', 'vtl_cm']);
 assert.deepStrictEqual(sf[1].fields, ['formant_dispersion', 'vtl_cm'], 'setFields replaces');
 assert.deepStrictEqual(base[1].fields, ['f0'], 'setFields does not mutate input');
 
+// setFields on an unknown id is a no-op copy (stale id during a drag/re-render)
+const sfMiss = D.setFields(base, 'zz', ['x']);
+assert.deepStrictEqual(ids(sfMiss), ['a', 'b', 'c'], 'setFields unknown id copies');
+assert.deepStrictEqual(sfMiss[1].fields, ['f0'], 'setFields unknown id unchanged');
+
 // swapField: replace one field in place, preserving position
 const swap = D.swapField([{ id: 'x', type: 't', fields: ['a', 'b', 'c'] }], 'x', 'b', 'z');
 assert.deepStrictEqual(swap[0].fields, ['a', 'z', 'c'], 'swapField in place');
 // swapping a field that isn't present is a no-op (still a fresh copy)
 const noSwap = D.swapField([{ id: 'x', type: 't', fields: ['a'] }], 'x', 'b', 'z');
 assert.deepStrictEqual(noSwap[0].fields, ['a'], 'swap of absent field is a no-op');
+// swapField on an unknown id is a no-op copy
+const swMiss = D.swapField(base, 'zz', 'f0', 'x');
+assert.deepStrictEqual(ids(swMiss), ['a', 'b', 'c'], 'swap unknown id copies');
 
 // Immutability: no reducer mutates its input array or block objects.
 const snapshot = JSON.stringify(base);
@@ -99,6 +107,31 @@ assert.deepStrictEqual(
 const cloned = D.reconcile(null, fallback);
 cloned[0].id = 'MUT';
 assert.strictEqual(fallback[0].id, 'h', 'reconcile clones the fallback');
+// reconcile clones the SAVED path too (mutating the result can't alias input)
+const savedInput = [{ id: 's', type: 'strip', fields: ['a'] }];
+const reSaved = D.reconcile(savedInput, fallback);
+reSaved[0].fields.push('b');
+assert.deepStrictEqual(savedInput[0].fields, ['a'], 'reconcile clones kept blocks');
+// reconcile drops a malformed entry (missing id / not an object) -> fallback
+const malformed = D.reconcile([{ type: 'strip' }, null], fallback);
+assert.deepStrictEqual(ids(malformed), ['h', 's'], 'malformed -> fallback');
+
+// nextUniqueId: lowest free "<prefix>-N" not present in the layout
+assert.strictEqual(D.nextUniqueId([], 'mc'), 'mc-1', 'first id');
+assert.strictEqual(D.nextUniqueId([{ id: 'mc-1', type: 't' }], 'mc'), 'mc-2', 'skips existing');
+const twoMc = [{ id: 'mc-2', type: 't' }, { id: 'mc-1', type: 't' }];
+assert.strictEqual(D.nextUniqueId(twoMc, 'mc'), 'mc-3', 'skips from the bottom');
+
+// addableBlocks: repeatable always offered; non-repeatable only when absent; [] at cap
+const offerable = [
+  { type: 'metric_channel', repeatable: true },
+  { type: 'hero', repeatable: false },
+  { type: 'strip', repeatable: false },
+];
+const present = [{ id: 'h', type: 'hero' }];
+const offered = D.addableBlocks(present, offerable, 10).map(function (o) { return o.type; });
+assert.deepStrictEqual(offered, ['metric_channel', 'strip'], 'offers repeatable + absent');
+assert.deepStrictEqual(D.addableBlocks([{ id: 'a', type: 't' }], offerable, 1), [], 'empty at cap');
 
 console.log('OK');
 """

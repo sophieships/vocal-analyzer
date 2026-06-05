@@ -504,6 +504,8 @@
   }
 
   // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
+  // Fallback mirrors ui_catalog.py's home max_blocks (keep in sync) for when the
+  // catalog hasn't loaded; the server stays the validation authority on save.
   function homeCap() { return (state.catalog && state.catalog.max_blocks) || 10; }
 
   function blockLabel(type) {
@@ -630,8 +632,9 @@
       children: [el("p", { class: "set-help", text: blockLabel(block.type) + " — appears here once it has data." })] });
   }
 
-  // Single-field blocks get a field selector (decision #6: swap which field sits
-  // in a slot). The multi-field standing strip keeps its default channels.
+  // The two single-field blocks (progress_chart, metric_channel) get a field
+  // selector — decision #6's "swap which field sits in a slot". The multi-field
+  // standing strip keeps its default channels; the rest have no swappable field.
   function fieldSwapper(block) {
     if (block.type !== "progress_chart" && block.type !== "metric_channel") return null;
     var current = (block.fields && block.fields[0]) || "f0";
@@ -642,28 +645,25 @@
     return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: "Field" }), sel] });
   }
 
+  // metric_channel is the only block addable more than once; every default block
+  // is offered once (re-show) when it isn't currently present. The set logic +
+  // cap live in the tested descriptors.addableBlocks; here we only attach labels.
   function addOptions() {
-    var present = {};
-    state.draftLayout.forEach(function (b) { present[b.type] = true; });
-    var opts = [{ type: "metric_channel", label: "metric channel", fields: ["f0"] }];
+    var offerable = [{ type: "metric_channel", repeatable: true, fields: ["f0"], label: "metric channel" }];
     DEFAULT_HOME_LAYOUT.forEach(function (b) {
-      if (b.type !== "metric_channel" && !present[b.type]) {
-        opts.push({ type: b.type, label: blockLabel(b.type), fields: b.fields ? b.fields.slice() : [] });
+      if (b.type !== "metric_channel") {
+        offerable.push({ type: b.type, repeatable: false, fields: b.fields ? b.fields.slice() : [], label: blockLabel(b.type) });
       }
     });
-    return state.draftLayout.length >= homeCap() ? [] : opts;
-  }
-
-  var metricIdCounter = 0;
-  function uniqueMetricId() {
-    do { metricIdCounter += 1; } while (D.indexOfId(state.draftLayout, "mc-" + metricIdCounter) !== -1);
-    return "mc-" + metricIdCounter;
+    return D.addableBlocks(state.draftLayout, offerable, homeCap());
   }
 
   function addBlockOption(opt) {
+    // metric_channel repeats, so it needs a generated id ('mc-1', 'mc-2', …);
+    // every other block reuses its fixed default id (it can only appear once).
     var id;
     if (opt.type === "metric_channel") {
-      id = uniqueMetricId();
+      id = D.nextUniqueId(state.draftLayout, "mc");
     } else {
       var def = DEFAULT_HOME_LAYOUT.filter(function (b) { return b.type === opt.type; })[0];
       id = def ? def.id : opt.type;
