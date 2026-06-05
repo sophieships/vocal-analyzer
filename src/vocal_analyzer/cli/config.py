@@ -55,6 +55,12 @@ class UserConfig:
     whisper_model: WhisperModelName = DEFAULT_MODEL
     whisper_backend: WhisperBackendName = DEFAULT_BACKEND
     goal_profile: str = DEFAULT_PROFILE_KEY
+    # Whether reference-band classification (the "gender coding" overlay) is
+    # shown. On by default, opt-out — turning it off is exactly the existing
+    # CUSTOM_TRACKING_ONLY behavior (empty classify_metrics), formalized as a
+    # switch the redesign's Settings surface flips. Shared scalar, so it lives
+    # in config.toml alongside goal_profile rather than in preferences.json.
+    show_classification: bool = True
 
     def __post_init__(self) -> None:
         if self.whisper_model not in SUPPORTED_MODELS:
@@ -68,6 +74,11 @@ class UserConfig:
                 f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
             )
         validate_profile_key(self.goal_profile)
+        if not isinstance(self.show_classification, bool):
+            raise ValueError(
+                f"show_classification must be a boolean, got "
+                f"{type(self.show_classification).__name__}."
+            )
 
 
 def get_config_path() -> Path:
@@ -95,6 +106,7 @@ def load_config(path: Path | None = None) -> UserConfig:
     raw_model = data.get("whisper_model", DEFAULT_MODEL)
     raw_backend = data.get("whisper_backend", DEFAULT_BACKEND)
     raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
+    raw_show_classification = data.get("show_classification", True)
     # Construction raises ValueError via __post_init__ on an invalid value.
     # Catch per-field so a hand-edited config file can't brick the CLI —
     # log the bad value(s) and fall back to defaults for any field that
@@ -133,10 +145,21 @@ def load_config(path: Path | None = None) -> UserConfig:
             DEFAULT_PROFILE_KEY,
         )
         safe_profile = DEFAULT_PROFILE_KEY
+    safe_show_classification = raw_show_classification
+    try:
+        UserConfig(show_classification=raw_show_classification)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid show_classification %r in %s; falling back to True.",
+            raw_show_classification,
+            config_path,
+        )
+        safe_show_classification = True
     return UserConfig(
         whisper_model=safe_model,
         whisper_backend=safe_backend,
         goal_profile=safe_profile,
+        show_classification=safe_show_classification,
     )
 
 
@@ -159,6 +182,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
         f'whisper_model = "{config.whisper_model}"\n'
         f'whisper_backend = "{config.whisper_backend}"\n'
         f'goal_profile = "{config.goal_profile}"\n'
+        f"show_classification = {str(config.show_classification).lower()}\n"
     )
     config_path.write_text(body, encoding="utf-8")
     return config_path
@@ -188,6 +212,7 @@ def persist_config_update(
     whisper_model: str | None = None,
     whisper_backend: str | None = None,
     goal_profile: str | None = None,
+    show_classification: bool | None = None,
     path: Path | None = None,
 ) -> UserConfig:
     """Persist a partial config update through the shared validation path."""
@@ -202,6 +227,7 @@ def persist_config_update(
                     "whisper_model": whisper_model,
                     "whisper_backend": whisper_backend,
                     "goal_profile": goal_profile,
+                    "show_classification": show_classification,
                 }.items()
                 if value is not None
             },

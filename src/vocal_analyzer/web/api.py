@@ -1125,6 +1125,7 @@ async def get_config() -> JSONResponse:
         supported_models=tuple(SUPPORTED_MODELS),
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
+        show_classification=config.show_classification,
     )
     return JSONResponse(view.model_dump(mode="json"))
 
@@ -1137,6 +1138,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
             whisper_model=update.whisper_model,
             whisper_backend=update.whisper_backend,
             goal_profile=update.goal_profile,
+            show_classification=update.show_classification,
         )
     except ValueError as exc:
         return api_error_response(
@@ -1152,6 +1154,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
         supported_models=tuple(SUPPORTED_MODELS),
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
+        show_classification=config.show_classification,
     )
     return JSONResponse(view.model_dump(mode="json"))
 

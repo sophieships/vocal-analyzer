@@ -340,6 +340,17 @@
             ],
             "title": "Goal Profile"
           },
+          "show_classification": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Classification"
+          },
           "whisper_backend": {
             "anyOf": [
               {

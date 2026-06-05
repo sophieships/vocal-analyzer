@@ -791,6 +791,36 @@ def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     assert load_config(config_path).goal_profile == "masculine_reference"
 
 
+def test_config_endpoint_exposes_show_classification(client):
+    """`GET /api/v1/config` surfaces the gender-coding toggle state."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(show_classification=False),
+    ):
+        resp = client.get("/api/v1/config")
+
+    assert resp.status_code == 200
+    assert resp.json()["show_classification"] is False
+
+
+def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
+    from vocal_analyzer.cli.config import load_config
+
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"show_classification": False})
+
+    assert resp.status_code == 200
+    assert resp.json()["show_classification"] is False
+    assert load_config(config_path).show_classification is False
+
+
 def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
