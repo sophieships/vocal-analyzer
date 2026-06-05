@@ -254,6 +254,11 @@
   .btn-amber:hover {
     filter: brightness(1.06);
   }
+  .btn-amber:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    filter: none;
+  }
   .btn-ghost {
     border: 1px solid var(--line-2);
     color: var(--chalk);
