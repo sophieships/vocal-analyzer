@@ -64,6 +64,46 @@
     return m + ":" + String(s % 60).padStart(2, "0");
   }
 
+  function todayLabel() {
+    try {
+      return new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    } catch (_err) {
+      return "Today";
+    }
+  }
+
+  function firstFinite(values) {
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] != null && !isNaN(values[i])) return Number(values[i]);
+    }
+    return null;
+  }
+
+  function deltaFor(field, sessions) {
+    var latest = sessions[0] && sessions[0].headlines ? sessions[0].headlines[field] : null;
+    var prior = firstFinite(sessions.slice(1).map(function (s) { return s.headlines && s.headlines[field]; }));
+    if (latest == null || prior == null || isNaN(latest) || isNaN(prior)) return null;
+    return Number(latest) - prior;
+  }
+
+  function deltaBadge(delta, unit, digits) {
+    if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) {
+      return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
+    }
+    var up = delta > 0;
+    return el("span", {
+      class: "text-xs font-700 " + (up ? "delta-up" : "text-fog2"),
+      text: (up ? "▲ " : "▼ ") + fmt(Math.abs(delta), digits) + " " + unit,
+    });
+  }
+
+  function targetDistance(value, band, unit, digits) {
+    if (value == null || !band) return "Target " + fmt(band && band[0], digits) + "–" + fmt(band && band[1], digits) + " " + unit;
+    if (value < band[0]) return fmt(band[0] - value, digits) + " below";
+    if (value > band[1]) return fmt(value - band[1], digits) + " above";
+    return "in target";
+  }
+
   // ── segmented LED meter (value within a target band) ──────────────────────
   function ledMeter(min, max, value, bandLo, bandHi, segs) {
     segs = segs || 24;
@@ -124,8 +164,15 @@
     var latest = ctx.state.sessions[0];
     var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
     var band = channelBand(channel, ctx.state.targets);
+    var dist = targetDistance(value, band, channel.unit, channel.digits);
     var children = [
-      el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
+      el("div", {
+        class: "flex items-center justify-between",
+        children: [
+          el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: channel.label }),
+          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits),
+        ],
+      }),
       el("div", {
         class: "mt-2 flex items-baseline gap-2",
         children: [
@@ -139,7 +186,12 @@
       children.push(
         el("p", {
           class: "mt-2.5 text-xs text-fog2",
-          text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
+          children: [
+            document.createTextNode("Target "),
+            el("span", { class: "mono text-fog", text: fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit }),
+            document.createTextNode(" · "),
+            el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }),
+          ],
         })
       );
     }
@@ -150,25 +202,37 @@
 
   function renderHero(block, ctx) {
     var latest = ctx.state.sessions[0];
-    var sub;
+    var focus = "Upload a recording or start practice to begin tracking your voice.";
     if (latest && latest.headlines && latest.headlines.f0 != null) {
-      sub = el("p", {
-        class: "mt-2 text-fog",
-        text: "Latest take: median pitch " + fmt(latest.headlines.f0, 0) + " Hz.",
-      });
-    } else {
-      sub = el("p", {
-        class: "mt-2 text-fog",
-        text: "Upload a recording or start practice to begin tracking your voice.",
-      });
+      var band = channelBand(CHANNELS[0], ctx.state.targets);
+      var dist = band ? targetDistance(latest.headlines.f0, band, "Hz", 0) : null;
+      focus = "Your pitch is trending with the latest take at " + fmt(latest.headlines.f0, 0)
+        + " Hz" + (dist ? " — " + dist + "." : ".");
     }
+    var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+    picker.addEventListener("change", function () {
+      if (picker.files && picker.files.length) ctx.upload(picker.files);
+      picker.value = "";
+    });
     return el("section", {
-      class: "reveal pt-10 pb-8",
+      class: "reveal flex flex-col md:flex-row md:items-end md:justify-between gap-6 pt-10 pb-9",
       attrs: { "data-block": "hero" },
       children: [
-        el("p", { class: "kicker mb-3", text: "Home" }),
-        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
-        sub,
+        el("div", { children: [
+          el("p", { class: "kicker mb-3", text: todayLabel() }),
+          el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back, Sophie." }),
+          el("p", { class: "mt-2 text-[1.02rem] text-fog", text: focus }),
+        ] }),
+        el("div", { class: "flex items-center gap-3", children: [
+          el("label", {
+            class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer",
+            children: [
+              el("span", { text: "Upload recordings" }),
+              picker,
+            ],
+          }),
+          el("a", { class: "btn-amber rounded-xl px-5 h-11 flex items-center gap-2 text-sm", text: "Start practice", attrs: { href: "#practice" } }),
+        ] }),
       ],
     });
   }
@@ -182,7 +246,7 @@
       class: "reveal rule pt-7 pb-8",
       attrs: { "data-block": "standing_strip" },
       children: [
-        el("p", { class: "kicker mb-6", text: "Standing · latest take" }),
+        el("p", { class: "kicker mb-6", text: "Standing · last 30 days" }),
         el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-8", children: cells }),
       ],
     });
@@ -225,11 +289,20 @@
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "progress_chart" },
       children: [
-        el("p", { class: "kicker mb-1", text: channel.label + " over time" }),
-        el("p", {
-          class: "text-xs mb-5 text-fog2",
-          text: "Across your last " + points.length + " analyzed recordings · shaded band = your target",
-        }),
+        el("div", { class: "flex items-center justify-between mb-5 flex-wrap gap-3", children: [
+          el("div", { children: [
+            el("p", { class: "kicker", text: channel.label + " over time" }),
+            el("p", {
+              class: "text-xs mt-2 text-fog2",
+              text: "Across your last " + points.length + " analyzed recordings · shaded band = your target",
+            }),
+          ] }),
+          el("div", { class: "flex items-center gap-1 text-xs", children: [
+            el("button", { class: "px-3 py-1.5 rounded-lg font-600", text: "Pitch", attrs: { type: "button" }, style: "border:1px solid var(--line); color:var(--chalk)" }),
+            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "Resonance", attrs: { type: "button" } }),
+            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "30d", attrs: { type: "button" } }),
+          ] }),
+        ] }),
         body,
       ],
     });
@@ -294,6 +367,7 @@
         },
       },
     });
+    var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -305,6 +379,9 @@
             el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
           ],
         }),
+        pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
+          el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
+        ] }),
         el("div", { class: "shrink-0", children: [open] }),
       ],
     });
@@ -348,10 +425,47 @@
     } else {
       body = el("div", { children: rows });
     }
+    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+    input.addEventListener("change", function () {
+      if (input.files && input.files.length) ctx.upload(input.files);
+      input.value = "";
+    });
+    var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [
+      el("label", {
+        class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
+        children: [
+          el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
+          el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
+          input,
+        ],
+      }),
+      el("div", { class: "rule mt-7 pt-6", children: [
+        el("p", { class: "kicker mb-3", text: "Practice loop" }),
+        el("p", { class: "text-sm text-fog", text: "Practice uses your current target band, then Home tracks saved practice alongside recordings." }),
+        el("a", { class: "btn-amber rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Open practice", attrs: { href: "#practice" } }),
+      ] }),
+    ] });
     return el("section", {
-      class: "reveal rule pt-7 pb-4",
+      class: "reveal rule pt-7 pb-16",
       attrs: { "data-block": "recordings" },
-      children: [el("p", { class: "kicker mb-2", text: "Recordings" }), body],
+      children: [
+        el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_320px]", children: [
+          el("div", { class: "lg:pr-9", children: [
+            el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
+              el("p", { class: "kicker", text: "Recordings" }),
+              el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
+                el("span", { text: ctx.state.inflight.size + " analyzing" }),
+                el("a", { class: "mini-toggle", attrs: { href: "#settings", title: "Gender coding — change it in Settings" }, children: [
+                  el("span", { class: "dotx" }),
+                  document.createTextNode("Gender coding"),
+                ] }),
+              ] }),
+            ] }),
+            body,
+          ] }),
+          side,
+        ] }),
+      ],
     });
   }
 
@@ -441,8 +555,6 @@
     { id: "progress", type: "progress_chart", fields: ["f0"] },
     { id: "recordings", type: "recordings" },
     { id: "practice", type: "recent_practice" },
-    { id: "upload", type: "upload" },
-    { id: "suggested", type: "suggested_focus" },
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────

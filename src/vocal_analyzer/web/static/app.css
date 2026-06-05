@@ -1728,6 +1728,24 @@ footer {
   background: color-mix(in srgb, var(--amber-fill) 5%, var(--raise));
 }
 
+.pos {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  opacity: 0.6;
+  background: linear-gradient(90deg, var(--azure) 0%, var(--azure) 34%, var(--amber-fill) 50%, var(--rust) 66%, var(--rust) 100%);
+}
+.pos > b {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--chalk);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 8px rgba(0, 0, 0, 0.5);
+}
+
 .row-rec {
   border-bottom: 1px solid var(--line);
   transition: background 0.18s;
