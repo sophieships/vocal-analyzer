@@ -132,6 +132,7 @@ from vocal_analyzer.web.preferences import (
     load_preferences,
     persist_preferences_patch,
 )
+from vocal_analyzer.web.ui_catalog import build_ui_catalog, validate_layout
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -1236,6 +1237,20 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 )
                 for surface, blocks in patch.layout.items()
             }
+            # Catalog-legality gate: unknown/duplicate/over-cap/illegal placement.
+            layout_errors = [
+                error
+                for surface, blocks in layout.items()
+                for error in validate_layout(surface, blocks)
+            ]
+            if layout_errors:
+                return api_error_response(
+                    ApiError(
+                        code=CODE_PREFERENCES_VALIDATION,
+                        message="; ".join(layout_errors),
+                        status=422,
+                    ),
+                )
 
         display = (
             None
@@ -1260,6 +1275,16 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             ),
         )
     return JSONResponse(updated.to_dict())
+
+
+@router.get("/ui/catalog")
+async def get_ui_catalog() -> JSONResponse:
+    """Enumerate surfaces → legal block types / fields / caps for layout editing.
+
+    The frontend reads this to drive the "Customize" mode (add/swap/reorder) and
+    never invents ids; every layout PATCH is validated against the same catalog.
+    """
+    return JSONResponse(build_ui_catalog())
 
 
 @router.get("/speaker-references")

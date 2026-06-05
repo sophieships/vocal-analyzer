@@ -135,6 +135,28 @@ def is_family_default(metric_key: str) -> bool:
     return _FAMILY_DEFAULT_KEYS.get(metric_family(metric_key)) == metric_key
 
 
+def known_metric_keys() -> tuple[str, ...]:
+    """All registry keys tagged with a family — the legal field ids the UI
+    catalog offers for field-bearing layout blocks (swap-field / add-block)."""
+    return tuple(_METRIC_FAMILIES)
+
+
+def catalog_metric_fields() -> list[dict[str, object]]:
+    """Family-tagged field descriptors for the UI catalog (add/swap menus).
+
+    Labels come from the per-result metric payloads the frontend already has;
+    this exposes only the stable identity + family + canonical-default flag.
+    """
+    return [
+        {
+            "key": key,
+            "family": family.value,
+            "is_family_default": _FAMILY_DEFAULT_KEYS.get(family) == key,
+        }
+        for key, family in _METRIC_FAMILIES.items()
+    ]
+
+
 @dataclass(frozen=True)
 class MetricDisplay:
     """A labeled, formatted metric ready to render in any output format.

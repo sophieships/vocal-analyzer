@@ -3616,3 +3616,44 @@ def test_patch_preferences_rejects_unknown_display_value(client, tmp_path, monke
     # Literal rejection happens at the Pydantic boundary (validation_failed).
     assert resp.status_code == 422
     assert resp.json()["code"] == "validation_failed"
+
+
+def test_ui_catalog_endpoint_lists_surfaces(client):
+    resp = client.get("/api/v1/ui/catalog")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert {s["surface"] for s in body["surfaces"]} == {"home", "studio", "practice"}
+    assert any(f["key"] == "formant_dispersion" for f in body["fields"])
+
+
+def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={
+            "layout": {
+                "studio": [
+                    {"id": "verdict", "type": "verdict"},
+                    {"id": "bay", "type": "patch_bay", "fields": ["formant_dispersion"]},
+                ]
+            }
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["layout"]["studio"][1]["type"] == "patch_bay"
+
+
+def test_patch_preferences_rejects_illegal_layout(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"layout": {"studio": [{"id": "x", "type": "not_a_real_block"}]}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
