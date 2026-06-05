@@ -125,3 +125,13 @@ def test_default_home_layout_blocks_are_in_catalog() -> None:
     assert "recent_practice" in types  # the block this surface added
     missing = types - _catalog_block_types("home")
     assert not missing, f"home layout blocks missing from catalog: {sorted(missing)}"
+
+
+def test_every_home_catalog_block_has_a_renderer() -> None:
+    """Every home catalog block type must have a registered renderer in home.js,
+    so the catalog can't offer (or reconcile can't keep) an unrenderable block."""
+    home_js = (STATIC_DIR / "home.js").read_text()
+    registered = set(re.findall(r'registerBlock\("(\w+)"', home_js))
+    assert registered, "expected home.js to register block renderers"
+    orphans = _catalog_block_types("home") - registered
+    assert not orphans, f"home catalog blocks with no renderer: {sorted(orphans)}"

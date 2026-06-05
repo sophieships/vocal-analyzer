@@ -70,7 +70,6 @@ _HOME_BLOCKS = (
     BlockType("recent_practice", "Recent practice"),
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
-    BlockType("this_month", "This month"),
     BlockType(
         "metric_channel",
         "Extra metric channel",
