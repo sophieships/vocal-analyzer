@@ -75,7 +75,8 @@ function makeFetchStub() {
     [/\/api\/v1\/docs-links/, {}],
     [/\/api\/v1\/sessions/, []],
     [/\/api\/v1\/references/, { references: [] }],
-    // Boot-time preferences load (prefs.js) — benign empty document.
+    // Boot-time preferences load (prefs.js) — minimal valid prefs document so
+    // the warm-cache boot resolves without a console.warn (which fails the test).
     [
       /\/api\/v1\/preferences/,
       {

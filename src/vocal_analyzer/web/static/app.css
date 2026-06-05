@@ -9,7 +9,8 @@
 
 /* The legacy Analyze + Benchmark dashboards are not theme-migrated yet; pin
    them to the dark palette so the global light theme (the new shell) does not
-   half-apply and leave dark panels on a light page. Removed in PR 5/10. */
+   half-apply and leave dark panels on a light page. Remove once those surfaces
+   adopt the design-system tokens. */
 #analyzer-view,
 #benchmark-view {
   background: var(--bg);
@@ -41,7 +42,8 @@ body {
   font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
   /* Theme-aware via the design-system tokens so the new shell (rail, Home,
      Practice) follows the light/dark toggle. The not-yet-migrated Analyze and
-     Benchmark surfaces are pinned to the dark palette below until PR 5. */
+     Benchmark surfaces are pinned to the dark palette above until they adopt
+     the design-system tokens. */
   background: var(--ink);
   color: var(--chalk);
   line-height: 1.6;
