@@ -357,6 +357,19 @@
   const audio = new AudioController();
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
   const transcript = new SyncTranscript(document.getElementById('transcript-card'));
+
+  // Timeline zoom toggle (Phrase default / Full).
+  const timelineZoom = document.getElementById('timeline-zoom');
+  if (timelineZoom) {
+    timelineZoom.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-zoom]');
+      if (!btn) return;
+      const mode = timeline.setZoomMode(btn.dataset.zoom);
+      timelineZoom.querySelectorAll('button[data-zoom]').forEach((b) => {
+        b.classList.toggle('on', b.dataset.zoom === mode);
+      });
+    });
+  }
   let currentJobId = null;
   let currentSessionId = null;
   let eventGeneration = 0;
