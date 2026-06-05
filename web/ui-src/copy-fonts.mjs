@@ -22,7 +22,19 @@ for (const [pkg, slug, weights] of fonts) {
   for (const weight of weights) {
     const file = `${slug}-latin-${weight}-normal.woff2`;
     const src = join(root, "node_modules", pkg, "files", file);
-    copyFileSync(src, join(dest, file));
+    try {
+      copyFileSync(src, join(dest, file));
+    } catch (err) {
+      // Re-throw with actionable context so the build still fails loudly
+      // (non-zero exit, never a silently-partial font set) but the reason is
+      // obvious: missing install vs. a weight @fontsource doesn't publish.
+      throw new Error(
+        `Failed to copy font ${file} from ${pkg}: ${err.message}. ` +
+          "Run `make web-install` first, and confirm the weight list here " +
+          "matches what the package ships.",
+        { cause: err },
+      );
+    }
     copied += 1;
   }
 }
