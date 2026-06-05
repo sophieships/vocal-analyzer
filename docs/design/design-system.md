@@ -10,11 +10,14 @@ summarised in `CLAUDE.md` and specced in `prototypes/INTEGRATION-PLAN.md`.
 ## Surfaces & rendering
 
 - Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus a
-  dev-only `#benchmarks`) — toggled by `app.js` (`ROUTES`). Each surface's
-  module self-activates on its route (`home.js`, `studio.js`, `practice.js`,
-  `settings.js`).
-- **Home** is descriptor-driven: blocks are registered render fns
-  (`descriptors.js registerBlock`) and the surface renders an ordered layout
+  dev-only `#benchmarks`) — toggled by `app.js` (`ROUTES`). `home.js`,
+  `practice.js`, and `settings.js` self-activate on their route via a
+  `hashchange` listener; the Analyze view's content is rendered by `studio.js`
+  (`window.VocalAnalyzerStudio.render`), driven imperatively from `app.js` when
+  a result loads.
+- **Home** is descriptor-driven: blocks are registered render fns (via
+  `descriptors.js`'s `registerBlock`, called from `home.js`) and the surface
+  renders an ordered layout
   (`DEFAULT_HOME_LAYOUT`, or the saved `preferences.layout.home`). The Customize
   edit mode is built from the pure reducers in `descriptors.js`.
 - The **Analyze** dashboard *shell* (sidebar settings form, history list,
