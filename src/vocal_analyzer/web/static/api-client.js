@@ -28,6 +28,7 @@
     getDocsLinks: () => url('/docs-links'),
     getEvidenceStatus: () => url('/evidence-status'),
     listExercises: () => url('/exercises'),
+    practiceRecords: () => url('/practice-records'),
     getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),

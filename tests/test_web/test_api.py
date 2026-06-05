@@ -3796,3 +3796,41 @@ def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
     base = get_profile("feminine_reference")
     assert profile.classify_metrics == base.classify_metrics
     assert dict(profile.metric_targets) == dict(base.metric_targets)
+
+
+def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 134.0,
+            "percent_in_target": 68.0,
+            "exercise": "pitch-slides",
+            "median_pitch_hz": 158.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["percent_in_target"] == 68.0
+    assert "timestamp" in body and "id" in body
+
+    listing = client.get("/api/v1/practice-records").json()
+    assert len(listing["items"]) == 1
+    assert listing["items"][0]["exercise"] == "pitch-slides"
+
+
+def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": -1, "percent_in_target": 150},
+    )
+    assert resp.status_code == 422
