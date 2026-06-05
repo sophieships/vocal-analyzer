@@ -519,11 +519,16 @@
         attrs: { type: "button", title: "Rearrange, hide, add or swap panels" }, on: { click: enterEdit } }));
       return;
     }
+    var empty = state.draftLayout.length === 0;
     bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto", attrs: { id: "editHint" },
-      text: state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
+      text: empty
+        ? "Home needs at least one panel — add one or Reset for the defaults."
+        : state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
     bar.appendChild(el("button", { class: "mini-toggle", text: "Reset", attrs: { type: "button" }, on: { click: resetDraft } }));
     bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
-    bar.appendChild(el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } }));
+    var done = el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } });
+    done.disabled = empty; // an empty save would silently restore defaults (reconcile fallback)
+    bar.appendChild(done);
   }
 
   function ensureCatalog() {
@@ -539,7 +544,9 @@
   }
 
   function enterEdit() {
+    if (state.editing) return; // re-entrancy guard (the catalog fetch is async)
     ensureCatalog().then(function () {
+      if (!isHomeActive() || state.editing) return; // navigated away while loading
       state.editing = true;
       state.draftLayout = currentLayout(); // reconcile already returns clones
       if (typeof document !== "undefined") document.body.classList.add("editing");
@@ -562,6 +569,10 @@
   function saveLayout() {
     var P = window.vaPrefs;
     if (!P || !P.patch) { cancelEdit(); return; }
+    // An empty layout would be a legal PATCH but reconcile() treats "no saved
+    // blocks" as "use the default", so saving nothing silently restores the
+    // defaults. Refuse it (Done is also disabled in this state).
+    if (!state.draftLayout.length) return;
     var layout = state.draftLayout.map(function (b) {
       var out = { id: b.id, type: b.type };
       if (b.fields && b.fields.length) out.fields = b.fields.slice();
@@ -598,6 +609,10 @@
   function editBlock(block) {
     var renderFn = D.getRenderer(block.type);
     var inner = renderFn ? renderFn(block, ctx()) : null;
+    // The block content is a live preview while editing — make it inert so a
+    // mis-click (e.g. "Open in Studio") can't navigate away and silently drop
+    // the unsaved draft. Only the edit tools (handle / hide / field) stay live.
+    if (inner) inner.style.pointerEvents = "none";
     var handle = el("span", { class: "th", text: "⠿", attrs: { title: "Drag to reorder", draggable: "true", "aria-label": "Reorder " + blockLabel(block.type) },
       on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
     var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
