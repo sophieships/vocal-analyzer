@@ -14,8 +14,9 @@
 
   var D = window.vaDescriptors;
   var api = window.apiClient;
+  var M = window.vaHomeMath;
   var view = document.getElementById("home-view");
-  if (!D || !api || !view) return;
+  if (!D || !api || !M || !view) return;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
   function el(tag, opts) {
@@ -67,8 +68,7 @@
   function ledMeter(min, max, value, bandLo, bandHi, segs) {
     segs = segs || 24;
     var meter = el("div", { class: "led mt-3" });
-    var frac = value == null ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
-    var filled = Math.round(frac * segs);
+    var filled = Math.round(M.ledFraction(value, min, max) * segs);
     for (var i = 0; i < segs; i++) {
       var segVal = min + ((i + 0.5) / segs) * (max - min);
       var inBand = bandLo != null && bandHi != null && segVal >= bandLo && segVal <= bandHi;
@@ -212,15 +212,8 @@
   function buildTrendChart(points, band, channel) {
     var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
     var values = points.map(function (p) { return p.v; });
-    var lo = Math.min.apply(null, values);
-    var hi = Math.max.apply(null, values);
-    if (band) {
-      lo = Math.min(lo, band[0]);
-      hi = Math.max(hi, band[1]);
-    }
-    var pad = (hi - lo) * 0.15 || 10;
-    lo -= pad;
-    hi += pad;
+    var domain = M.trendDomain(values, band);
+    var lo = domain.lo, hi = domain.hi;
     function x(i) { return padL + (i / (points.length - 1)) * (W - padL - padR); }
     function y(v) { return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); }
 
@@ -363,18 +356,8 @@
 
   function renderSuggested(block, ctx) {
     var latest = ctx.state.sessions[0];
-    var msg = "Upload a recording to get a focus suggestion.";
-    var targets = ctx.state.targets || {};
-    if (latest && latest.headlines && latest.headlines.f0 != null && targets.pitch) {
-      var f0 = latest.headlines.f0;
-      if (f0 < targets.pitch.low) {
-        msg = "Your pitch sits " + fmt(targets.pitch.low - f0, 0) + " Hz below target. Practice gentle pitch slides into the band with live feedback.";
-      } else if (f0 > targets.pitch.high) {
-        msg = "Your pitch sits " + fmt(f0 - targets.pitch.high, 0) + " Hz above target.";
-      } else {
-        msg = "Your pitch is in target. Try holding it steady across a longer reading.";
-      }
-    }
+    var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
+    var msg = M.suggestedFocus(f0, ctx.state.targets || {}).message;
     return el("section", {
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "suggested_focus" },
@@ -473,6 +456,7 @@
 
   function subscribeJob(jobId, filename) {
     var source = new EventSource(api.getJobEvents(jobId));
+    var reconnects = 0;
     function onProgress(event) {
       var entry = state.inflight.get(jobId);
       if (!entry) return;
@@ -495,7 +479,22 @@
       loadSessions();
     });
     source.addEventListener("error", function (event) {
-      if (!event.data) return; // transient reconnect
+      if (!event.data) {
+        // Native transient reconnect (no payload). Let the browser retry, but
+        // cap it so a permanently-dead server doesn't leave a zombie connection
+        // and a row stuck on "Analyzing" forever with no signal.
+        reconnects += 1;
+        if (reconnects > 10) {
+          source.close();
+          var stuck = state.inflight.get(jobId) || { filename: filename };
+          stuck.status = "error";
+          stuck.message = "Lost connection to the analyzer — reload to retry.";
+          state.inflight.set(jobId, stuck);
+          render();
+        }
+        return;
+      }
+      reconnects = 0;
       source.close();
       var entry = state.inflight.get(jobId) || { filename: filename };
       entry.status = "error";

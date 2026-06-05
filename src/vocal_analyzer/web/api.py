@@ -247,10 +247,11 @@ def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
 def _current_effective_profile() -> VoiceGoalProfile:
     """Resolve the effective profile for surfaces with no single result in hand
     (Home trend / standing strip): base = the user's selected goal profile."""
+    config = load_config()
     return resolve_effective_profile(
-        get_profile(load_config().goal_profile),
+        get_profile(config.goal_profile),
         _preference_overrides(),
-        show_classification=load_config().show_classification,
+        show_classification=config.show_classification,
     )
 
 
@@ -268,7 +269,8 @@ def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float]
 
 def _session_headlines(result_blob: dict[str, Any] | None) -> tuple[dict[str, float], float | None]:
     """Extract the headline metric values + duration from a stored result blob."""
-    metrics = (result_blob or {}).get("metrics") or []
+    raw_metrics = (result_blob or {}).get("metrics")
+    metrics = raw_metrics if isinstance(raw_metrics, list) else []
     by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
     headlines = {
         key: by_key[key]["value"]
