@@ -1360,6 +1360,13 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             target_high=record.target_high,
             timestamp=datetime.now(UTC).isoformat(),
         )
+    except ValueError as exc:
+        # Defense in depth: the DTO validates the band before we reach here, but
+        # PracticeRecord.__post_init__ enforces the same invariant — keep the two
+        # validators from silently diverging into an opaque, miscoded 500.
+        return api_error_response(
+            ApiError(code=CODE_VALIDATION_FAILED, message=str(exc), status=422),
+        )
     except OSError as exc:
         logger.error("Failed to persist practice record: %s", exc)
         return api_error_response(
