@@ -446,7 +446,19 @@
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
-  var state = { loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [] };
+  var state = {
+    loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Customize edit mode (PR 9)
+    editing: false, draftLayout: null, catalog: null,
+  };
+
+  function cloneLayout(blocks) {
+    return (blocks || []).map(function (b) {
+      return { id: b.id, type: b.type, fields: Array.isArray(b.fields) ? b.fields.slice() : [] };
+    });
+  }
+
+  function ctx() { return { state: state, upload: uploadFiles, editing: state.editing }; }
 
   function loadPractice() {
     return fetch(api.practiceRecords())
@@ -465,6 +477,17 @@
     return main;
   }
 
+  // A toolbar (sibling of <main>, so renderLayout's clear doesn't wipe it) that
+  // hosts the Customize affordance.
+  function ensureToolbar() {
+    var bar = view.querySelector("#home-toolbar");
+    if (!bar) {
+      bar = el("div", { class: "va-home max-w-[1180px] mx-auto px-6 flex items-center justify-end gap-2 pt-4", attrs: { id: "home-toolbar" } });
+      view.insertBefore(bar, getMain());
+    }
+    return bar;
+  }
+
   // The layout to render: the saved Home layout (preferences.layout.home),
   // reconciled against the registry (stale/dup blocks dropped), or the default.
   function currentLayout() {
@@ -474,7 +497,184 @@
   }
 
   function render() {
-    D.renderLayout(getMain(), currentLayout(), { state: state, upload: uploadFiles });
+    var main = getMain();
+    renderToolbar(ensureToolbar());
+    if (state.editing) renderEditing(main);
+    else D.renderLayout(main, currentLayout(), ctx());
+  }
+
+  // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
+  function homeCap() { return (state.catalog && state.catalog.max_blocks) || 10; }
+
+  function blockLabel(type) {
+    var types = (state.catalog && state.catalog.block_types) || [];
+    var bt = types.filter(function (t) { return t.type === type; })[0];
+    return (bt && bt.label) || type.replace(/_/g, " ");
+  }
+
+  function renderToolbar(bar) {
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    if (!state.editing) {
+      bar.appendChild(el("button", { class: "mini-toggle", text: "Customize",
+        attrs: { type: "button", title: "Rearrange, hide, add or swap panels" }, on: { click: enterEdit } }));
+      return;
+    }
+    bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto", attrs: { id: "editHint" },
+      text: state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
+    bar.appendChild(el("button", { class: "mini-toggle", text: "Reset", attrs: { type: "button" }, on: { click: resetDraft } }));
+    bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
+    bar.appendChild(el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } }));
+  }
+
+  function ensureCatalog() {
+    if (state.catalog) return Promise.resolve(state.catalog);
+    return fetch(api.uiCatalog())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var surfaces = (data && data.surfaces) || [];
+        state.catalog = surfaces.filter(function (s) { return s.surface === "home"; })[0] || null;
+        return state.catalog;
+      })
+      .catch(function (err) { console.warn("Customize: catalog load failed", err); return null; });
+  }
+
+  function enterEdit() {
+    ensureCatalog().then(function () {
+      state.editing = true;
+      state.draftLayout = currentLayout(); // reconcile already returns clones
+      if (typeof document !== "undefined") document.body.classList.add("editing");
+      render();
+    });
+  }
+
+  function cancelEdit() {
+    state.editing = false;
+    state.draftLayout = null;
+    if (typeof document !== "undefined") document.body.classList.remove("editing");
+    render();
+  }
+
+  function resetDraft() {
+    state.draftLayout = cloneLayout(DEFAULT_HOME_LAYOUT);
+    render();
+  }
+
+  function saveLayout() {
+    var P = window.vaPrefs;
+    if (!P || !P.patch) { cancelEdit(); return; }
+    var layout = state.draftLayout.map(function (b) {
+      var out = { id: b.id, type: b.type };
+      if (b.fields && b.fields.length) out.fields = b.fields.slice();
+      return out;
+    });
+    P.patch({ layout: { home: layout } }).then(function () {
+      state.editing = false;
+      state.draftLayout = null;
+      if (typeof document !== "undefined") document.body.classList.remove("editing");
+      render();
+    }).catch(function (err) {
+      console.warn("Customize: layout save failed", err);
+      var hint = view.querySelector("#editHint");
+      if (hint) {
+        hint.textContent = "Couldn't save layout — "
+          + ((err && err.body && (err.body.message || err.body.error)) || "try again") + ".";
+      }
+    });
+  }
+
+  // ── edit render: one draggable wrapper per draft block + an add menu ────────
+  function renderEditing(main) {
+    while (main.firstChild) main.removeChild(main.firstChild);
+    state.draftLayout.forEach(function (block) { main.appendChild(editBlock(block)); });
+    addOptions().forEach(function (opt) {
+      main.appendChild(el("button", { class: "add-block", text: "+ Add " + opt.label, attrs: { type: "button" },
+        on: { click: function () { addBlockOption(opt); } } }));
+    });
+    if (state.draftLayout.length >= homeCap()) {
+      main.appendChild(el("p", { class: "text-xs text-fog2 text-center py-2", text: "Block limit reached (" + homeCap() + ")." }));
+    }
+  }
+
+  function editBlock(block) {
+    var renderFn = D.getRenderer(block.type);
+    var inner = renderFn ? renderFn(block, ctx()) : null;
+    var handle = el("span", { class: "th", text: "⠿", attrs: { title: "Drag to reorder", draggable: "true", "aria-label": "Reorder " + blockLabel(block.type) },
+      on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
+    var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
+      on: { click: function () { hideBlock(block.id); } } });
+    var children = [el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), inner || emptyPlaceholder(block)];
+    return el("div", {
+      class: "edit-block relative", attrs: { "data-block-id": block.id },
+      on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
+      children: children,
+    });
+  }
+
+  function emptyPlaceholder(block) {
+    return el("section", { class: "reveal rule pt-7 pb-7", attrs: { "data-block": block.type },
+      children: [el("p", { class: "set-help", text: blockLabel(block.type) + " — appears here once it has data." })] });
+  }
+
+  // Single-field blocks get a field selector (decision #6: swap which field sits
+  // in a slot). The multi-field standing strip keeps its default channels.
+  function fieldSwapper(block) {
+    if (block.type !== "progress_chart" && block.type !== "metric_channel") return null;
+    var current = (block.fields && block.fields[0]) || "f0";
+    var sel = el("select", { class: "sel text-xs", attrs: { "aria-label": "Field for " + blockLabel(block.type) },
+      on: { change: function (e) { setBlockField(block.id, e.target.value); } },
+      children: CHANNELS.map(function (c) { return el("option", { text: c.label, attrs: { value: c.key } }); }) });
+    sel.value = current;
+    return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: "Field" }), sel] });
+  }
+
+  function addOptions() {
+    var present = {};
+    state.draftLayout.forEach(function (b) { present[b.type] = true; });
+    var opts = [{ type: "metric_channel", label: "metric channel", fields: ["f0"] }];
+    DEFAULT_HOME_LAYOUT.forEach(function (b) {
+      if (b.type !== "metric_channel" && !present[b.type]) {
+        opts.push({ type: b.type, label: blockLabel(b.type), fields: b.fields ? b.fields.slice() : [] });
+      }
+    });
+    return state.draftLayout.length >= homeCap() ? [] : opts;
+  }
+
+  var metricIdCounter = 0;
+  function uniqueMetricId() {
+    do { metricIdCounter += 1; } while (D.indexOfId(state.draftLayout, "mc-" + metricIdCounter) !== -1);
+    return "mc-" + metricIdCounter;
+  }
+
+  function addBlockOption(opt) {
+    var id;
+    if (opt.type === "metric_channel") {
+      id = uniqueMetricId();
+    } else {
+      var def = DEFAULT_HOME_LAYOUT.filter(function (b) { return b.type === opt.type; })[0];
+      id = def ? def.id : opt.type;
+    }
+    state.draftLayout = D.addBlock(state.draftLayout, { id: id, type: opt.type, fields: opt.fields });
+    render();
+  }
+
+  function hideBlock(id) { state.draftLayout = D.hide(state.draftLayout, id); render(); }
+  function setBlockField(id, field) { state.draftLayout = D.setFields(state.draftLayout, id, [field]); render(); }
+
+  var dragId = null;
+  function onDragStart(e, id) {
+    dragId = id;
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); }
+  }
+  function onDragEnd() { dragId = null; }
+  function onDrop(e, targetId) {
+    e.preventDefault();
+    var sourceId = dragId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+    if (!sourceId || sourceId === targetId) return;
+    var toIndex = D.indexOfId(state.draftLayout, targetId);
+    if (toIndex === -1) return;
+    state.draftLayout = D.move(state.draftLayout, sourceId, toIndex);
+    dragId = null;
+    render();
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
@@ -598,6 +798,7 @@
 
   window.addEventListener("hashchange", function () {
     if (isHomeActive()) activate();
+    else if (state.editing) cancelEdit(); // leaving Home exits Customize cleanly
   });
   if (isHomeActive()) activate();
 
