@@ -844,6 +844,7 @@
     home: 'home-view',
     analyze: 'analyzer-view',
     practice: 'practice-view',
+    settings: 'settings-view',
     benchmarks: 'benchmark-view',
   };
   const DEFAULT_ROUTE = 'home';

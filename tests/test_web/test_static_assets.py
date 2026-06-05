@@ -98,6 +98,15 @@ def test_static_index_has_primary_nav() -> None:
     assert 'href="#benchmarks"' in source
 
 
+def test_static_index_has_settings_affordance() -> None:
+    """The top rail exposes a Settings gear routing to the #settings surface."""
+    source = (STATIC_DIR / "index.html").read_text()
+
+    assert 'data-route="settings"' in source
+    assert 'href="#settings"' in source
+    assert '<div id="settings-view" class="hidden"></div>' in source
+
+
 def test_static_index_loads_design_system_and_stores() -> None:
     """The shell wires the foundation: pre-paint theme, tokens, bundle, prefs."""
     source = (STATIC_DIR / "index.html").read_text()
@@ -124,6 +133,8 @@ def test_shell_assets_exist_on_disk() -> None:
         "studio.js",
         "practice-logic.js",
         "practice.js",
+        "settings-logic.js",
+        "settings.js",
     ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
     assert '<script src="home.js"></script>' in (STATIC_DIR / "index.html").read_text()
