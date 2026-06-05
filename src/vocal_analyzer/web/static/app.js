@@ -590,6 +590,9 @@
       return;
     }
 
+    // Results render on the Analyze surface; route there before processing.
+    navigate('analyze');
+
     setStatus('Uploading...');
     showLoading(true);
     hideResults();
@@ -816,34 +819,77 @@
     return m.toString().padStart(2, '0') + ':' + sec.toString().padStart(2, '0');
   }
 
-  // ── Top-level tab switching ─────────────────────────
+  // ── Surface routing (Home · Analyze · Practice; Benchmarks is dev-only) ──
+  //
+  // Hash-based SPA routing replaces the old two-tab toggle. Each route maps to
+  // one view container; Benchmarks is kept out of the primary nav and reached
+  // only via #benchmarks (the footer dev link). Unknown hashes fall back to the
+  // default route.
 
-  const TAB_STORAGE_KEY = 'vocal-analyzer.active-tab';
+  const ROUTES = {
+    home: 'home-view',
+    analyze: 'analyzer-view',
+    practice: 'practice-view',
+    benchmarks: 'benchmark-view',
+  };
+  const DEFAULT_ROUTE = 'home';
   const analyzerView = document.getElementById('analyzer-view');
-  const benchmarkView = document.getElementById('benchmark-view');
-  const headerTabs = document.querySelectorAll('.header-tab');
+  const routeLinks = document.querySelectorAll('[data-route]');
 
-  function switchTab(tabName) {
-    const isBenchmarks = tabName === 'benchmarks';
-    const isAnalyzer = !isBenchmarks;
-    if (analyzerView) analyzerView.classList.toggle('hidden', !isAnalyzer);
-    if (benchmarkView) benchmarkView.classList.toggle('hidden', !isBenchmarks);
-    headerTabs.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
+  function currentRoute() {
+    const hash = (window.location.hash || '').replace(/^#/, '');
+    return ROUTES[hash] ? hash : DEFAULT_ROUTE;
+  }
+
+  function applyRoute(route) {
+    Object.keys(ROUTES).forEach((name) => {
+      const view = document.getElementById(ROUTES[name]);
+      if (view) view.classList.toggle('hidden', name !== route);
     });
-    safeStorageSet(TAB_STORAGE_KEY, tabName);
-    if (isBenchmarks && typeof BenchmarkDashboard !== 'undefined') {
+    routeLinks.forEach((link) => {
+      link.classList.toggle('active', link.dataset.route === route);
+    });
+    if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
     }
   }
 
-  headerTabs.forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-  });
+  function navigate(route) {
+    if (window.location.hash.replace(/^#/, '') === route) {
+      applyRoute(route); // hash unchanged — no hashchange will fire
+    } else {
+      window.location.hash = route; // triggers hashchange -> applyRoute
+    }
+  }
 
-  const storedTab = safeStorageGet(TAB_STORAGE_KEY);
-  if (storedTab === 'benchmarks') {
-    switchTab(storedTab);
+  window.addEventListener('hashchange', () => applyRoute(currentRoute()));
+  applyRoute(currentRoute());
+
+  // Theme toggle (initial theme already set pre-paint by theme.js).
+  const themeToggleBtn = document.getElementById('theme-toggle');
+  if (themeToggleBtn && window.vaTheme) {
+    themeToggleBtn.addEventListener('click', () => window.vaTheme.toggle());
+  }
+
+  // Upload + live mic operate on the Analyze surface — route there first.
+  const liveModeBtn = document.getElementById('live-mode-btn');
+  if (liveModeBtn) liveModeBtn.addEventListener('click', () => navigate('analyze'));
+  const homeUploadBtn = document.getElementById('home-upload-btn');
+  if (homeUploadBtn) homeUploadBtn.addEventListener('click', triggerUpload);
+  const practiceLiveBtn = document.getElementById('practice-live-btn');
+  if (practiceLiveBtn) {
+    practiceLiveBtn.addEventListener('click', () => {
+      navigate('analyze');
+      if (liveModeBtn) liveModeBtn.click();
+    });
+  }
+
+  // Load the shared preferences store once at boot so later surfaces and the
+  // Settings page read from a warm cache. Failure is non-fatal here.
+  if (window.vaPrefs && typeof window.vaPrefs.load === 'function') {
+    window.vaPrefs.load().catch((err) => {
+      console.warn('Failed to load preferences at boot', err);
+    });
   }
 
   window.VocalAnalyzerApp = {

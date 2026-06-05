@@ -83,7 +83,30 @@ def test_static_index_references_icon_family() -> None:
 def test_static_index_shows_header_logo() -> None:
     source = (STATIC_DIR / "index.html").read_text()
 
-    assert '<img class="header-logo" src="favicon.svg"' in source
+    # The redesigned top rail brand shows the app logo and name.
+    assert '<img src="favicon.svg" alt="" width="24" height="24">' in source
+    assert "Vocal&nbsp;Analyzer" in source
+
+
+def test_static_index_has_primary_nav() -> None:
+    """The shell exposes the Home / Analyze / Practice surfaces as nav routes."""
+    source = (STATIC_DIR / "index.html").read_text()
+
+    for route in ("home", "analyze", "practice"):
+        assert f'data-route="{route}"' in source
+    # Benchmarks is demoted out of the primary nav to a dev-only footer link.
+    assert 'href="#benchmarks"' in source
+
+
+def test_static_index_loads_design_system_and_stores() -> None:
+    """The shell wires the foundation: pre-paint theme, tokens, bundle, prefs."""
+    source = (STATIC_DIR / "index.html").read_text()
+
+    assert '<script src="theme.js"></script>' in source
+    assert '<link rel="stylesheet" href="tokens.css">' in source
+    assert '<link rel="stylesheet" href="dist/app.css">' in source
+    assert '<script src="prefs.js"></script>' in source
+    assert '<script src="descriptors.js"></script>' in source
 
 
 def test_mic_capture_worklet_stays_self_contained() -> None:

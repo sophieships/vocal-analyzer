@@ -8,24 +8,58 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <!-- Redesign foundation: theme.js runs synchronously to set data-theme
+       before first paint (no flash); tokens.css + the compiled Tailwind
+       bundle carry the design system. app.css remains for the not-yet-migrated
+       Analyze dashboard and is loaded last so it wins on the legacy view. -->
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="dist/app.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <!-- Header -->
-  <div class="header">
-    <img class="header-logo" src="favicon.svg" alt="" width="28" height="28">
-    <h1>Vocal Analyzer</h1>
-    <div class="header-tabs">
-      <button class="header-tab active" data-tab="analyzer" id="tab-analyzer">Analyzer</button>
-      <button class="header-tab" data-tab="benchmarks" id="tab-benchmarks">Benchmarks</button>
+  <!-- ░░ Top rail — new IA: Home · Analyze · Practice (separated by a hairline) ░░ -->
+  <header class="va-rail sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
+    <div class="max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-6">
+      <a class="flex items-center gap-2.5 shrink-0" href="#home" aria-label="Vocal Analyzer — Home">
+        <img src="favicon.svg" alt="" width="24" height="24">
+        <span class="font-display font-700 tracking-wide text-amber">Vocal&nbsp;Analyzer</span>
+      </a>
+      <nav class="flex items-center gap-7" aria-label="Primary">
+        <a class="nav-link" data-route="home" href="#home">Home</a>
+        <a class="nav-link" data-route="analyze" href="#analyze">Analyze</a>
+        <a class="nav-link" data-route="practice" href="#practice">Practice</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-3">
+        <span class="status-text text-xs text-fog2" id="status-text"></span>
+        <a class="nav-link text-sm hidden sm:inline" id="header-docs-link" href="/docs/">Docs</a>
+        <button class="btn-ghost rounded-lg px-3 h-9 text-sm" id="live-mode-btn" type="button">Live&nbsp;Mic</button>
+        <button class="btn-amber rounded-lg px-4 h-9 text-sm" id="upload-btn" type="button">Upload</button>
+        <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
+        <button id="theme-toggle" class="icon-btn rounded-lg w-9 h-9 grid place-items-center" type="button" title="Toggle theme" aria-label="Toggle light or dark theme">
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
     </div>
-    <div class="upload-area">
-      <span class="status-text" id="status-text"></span>
-      <a class="header-docs-link" id="header-docs-link" href="/docs/">Docs</a>
-      <button class="upload-btn live-mode-btn" id="live-mode-btn">Live Mic</button>
-      <button class="upload-btn" id="upload-btn">Upload Audio</button>
-      <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
-    </div>
+  </header>
+
+  <!-- ░░ Home / Progress (placeholder shell — real library + progress land in PR 4) ░░ -->
+  <div id="home-view" class="hidden">
+    <main class="max-w-[1180px] mx-auto px-6">
+      <section class="reveal pt-12 pb-9">
+        <p class="kicker mb-3">Home</p>
+        <h1 class="text-[2rem] leading-tight font-700 tracking-tight">Welcome back.</h1>
+        <p class="mt-3 text-fog max-w-[42rem]">
+          Your recording library and progress-over-time will live here. For now,
+          jump straight in:
+        </p>
+        <div class="flex flex-wrap items-center gap-3 mt-6">
+          <button class="btn-amber rounded-xl px-5 h-11 text-sm" id="home-upload-btn" type="button">Upload a recording</button>
+          <a class="btn-ghost rounded-xl px-5 h-11 text-sm flex items-center" href="#practice">Start practice</a>
+        </div>
+      </section>
+    </main>
   </div>
 
   <!-- Loading bar -->
@@ -36,8 +70,8 @@
     Drop audio file here
   </div>
 
-  <!-- ═══ Analyzer view (existing) ═══ -->
-  <div id="analyzer-view">
+  <!-- ═══ Analyze view (existing Studio dashboard; restyled in a later PR) ═══ -->
+  <div id="analyzer-view" class="hidden">
 
   <!-- Dashboard: collapsible sidebar + main content column -->
   <div class="dashboard" id="dashboard">
@@ -295,7 +329,23 @@
 
   </div><!-- /analyzer-view -->
 
-  <!-- ═══ Benchmark dashboard view ═══ -->
+  <!-- ═══ Practice view (placeholder shell — live feedback ring lands in PR 7) ═══ -->
+  <div id="practice-view" class="hidden">
+    <main class="max-w-[1180px] mx-auto px-6">
+      <section class="reveal pt-12 pb-9">
+        <p class="kicker mb-3">Practice</p>
+        <h1 class="text-[2rem] leading-tight font-700 tracking-tight">Live practice</h1>
+        <p class="mt-3 text-fog max-w-[42rem]">
+          A dominant feedback ring with a live pitch trace and your target band
+          is coming to this surface. For now, the live microphone preview lives
+          on the Analyze view.
+        </p>
+        <button class="btn-amber rounded-xl px-5 h-11 text-sm mt-6" id="practice-live-btn" type="button">Open live microphone</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- ═══ Benchmark dashboard view (dev-only — reachable via #benchmarks) ═══ -->
   <div id="benchmark-view" class="hidden">
     <div class="bench-dashboard">
       <div class="bench-header">
@@ -420,8 +470,16 @@
     </div>
   </div>
 
+  <!-- Dev-only entry point for the benchmark dashboard (out of primary nav). -->
+  <footer class="max-w-[1180px] mx-auto px-6 py-8 rule text-xs text-fog2 flex items-center justify-between">
+    <span>Vocal Analyzer</span>
+    <a class="nav-link" data-route="benchmarks" href="#benchmarks">Benchmarks (dev)</a>
+  </footer>
+
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="api-client.js"></script>
+  <script src="prefs.js"></script>
+  <script src="descriptors.js"></script>
   <script src="bench-charts.js"></script>
   <script src="benchmarks.js"></script>
   <script src="audio.js"></script>
