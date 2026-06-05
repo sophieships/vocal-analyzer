@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from vocal_analyzer.web.practice_records import (
     MAX_RECORDS,
     PracticeRecord,
@@ -35,6 +37,10 @@ def test_append_and_load_roundtrip(tmp_path: Path) -> None:
     assert loaded[0].id == rec.id
     assert loaded[0].percent_in_target == 68.0
     assert loaded[0].exercise == "pitch-slides"
+    # Every optional float survives the write -> _coerce/_opt_float read cycle.
+    assert loaded[0].median_pitch_hz == 158.0
+    assert loaded[0].median_dispersion_hz == 1200.0
+    assert loaded[0].target_low == 145.0
     assert loaded[0].target_high == 175.0
 
 
@@ -74,17 +80,71 @@ def test_malformed_file_returns_empty(tmp_path: Path) -> None:
     assert load_practice_records(path) == []
 
 
+def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
+    # A record with valid required fields but a garbage optional value is kept,
+    # with the bad field coerced to None (the _opt_float recovery path) — not
+    # dropped wholesale.
+    path = tmp_path / "practice.json"
+    path.write_text(
+        json.dumps([
+            {"id": "ok", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5,
+             "percent_in_target": 40, "median_pitch_hz": "oops"},
+        ]),
+        encoding="utf-8",
+    )
+    loaded = load_practice_records(path)
+    assert [r.id for r in loaded] == ["ok"]
+    assert loaded[0].median_pitch_hz is None
+
+
 def test_records_capped_at_max(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
+    # Strictly increasing, non-wrapping timestamps so eviction order is exact:
+    # i -> 00:MM:SS is unique and monotonic for i < 3600.
     for i in range(MAX_RECORDS + 5):
         append_practice_record(
             duration_seconds=1,
             percent_in_target=1,
-            timestamp=f"2026-06-04T00:00:{i % 60:02d}+00:00",
+            timestamp=f"2026-06-04T00:{i // 60:02d}:{i % 60:02d}+00:00",
             record_id=f"r{i}",
             path=path,
         )
-    assert len(load_practice_records(path)) == MAX_RECORDS
+    ids = [r.id for r in load_practice_records(path)]
+    assert len(ids) == MAX_RECORDS
+    # The cap drops the OLDEST (lowest timestamp), keeping the newest 500.
+    assert ids[0] == f"r{MAX_RECORDS + 4}"  # newest survivor, listed first
+    assert ids[-1] == "r5"  # first survivor after the 5 oldest are evicted
+    assert "r0" not in ids and "r4" not in ids  # the 5 oldest are gone
+
+
+def test_record_rejects_unpaired_target_band() -> None:
+    with pytest.raises(ValueError, match="together"):
+        PracticeRecord(
+            id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0, target_low=145.0
+        )
+
+
+def test_record_rejects_inverted_target_band() -> None:
+    with pytest.raises(ValueError, match="greater"):
+        PracticeRecord(
+            id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0,
+            target_low=200.0, target_high=150.0,
+        )
+
+
+def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
+    # An inverted band is corrupt; load drops it (via _coerce) but keeps the rest.
+    path = tmp_path / "practice.json"
+    path.write_text(
+        json.dumps([
+            {"id": "good", "timestamp": "2026-06-02T00:00:00+00:00", "duration_seconds": 5,
+             "percent_in_target": 40, "target_low": 145, "target_high": 175},
+            {"id": "inverted", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5,
+             "percent_in_target": 40, "target_low": 200, "target_high": 150},
+        ]),
+        encoding="utf-8",
+    )
+    assert [r.id for r in load_practice_records(path)] == ["good"]
 
 
 def test_practice_record_to_dict_shape() -> None:

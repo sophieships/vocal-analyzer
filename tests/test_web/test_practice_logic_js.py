@@ -30,6 +30,8 @@ assert.strictEqual(L.pitchState(145, 145, 175), 'in', 'low edge inclusive');
 assert.strictEqual(L.pitchState(175, 145, 175), 'in', 'high edge inclusive');
 assert.strictEqual(L.pitchState(185, 145, 175), 'near', 'above band is near');
 assert.strictEqual(L.pitchState(140, 145, 175), 'near', 'just below (within margin)');
+assert.strictEqual(L.pitchState(133, 145, 175), 'near', 'exactly NEAR_MARGIN below is near');
+assert.strictEqual(L.pitchState(132, 145, 175), 'out', 'one past NEAR_MARGIN below is out');
 assert.strictEqual(L.pitchState(120, 145, 175), 'out', 'far below is out');
 assert.strictEqual(L.pitchState(null, 145, 175), 'out', 'null is out');
 
