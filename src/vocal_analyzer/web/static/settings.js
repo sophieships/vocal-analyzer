@@ -11,7 +11,8 @@
  * goal_profile + show_classification live in config.toml (PUT /config); the
  * target_overrides + display prefs live in preferences.json (PATCH /preferences
  * via the prefs store). The branchy math (validation, clamp, diff) lives in
- * settings-logic.js. DOM is built with createElement/textContent (security hook).
+ * settings-logic.js. DOM is built with createElement/textContent (never
+ * innerHTML) to avoid XSS from profile/preference strings (security hook).
  */
 (function () {
   "use strict";
@@ -20,7 +21,14 @@
   var api = window.apiClient;
   var prefs = window.vaPrefs;
   var view = document.getElementById("settings-view");
-  if (!L || !api || !prefs || !view) return;
+  if (!L || !api || !prefs || !view) {
+    // A wiring regression (script order / failed earlier load) would otherwise
+    // leave #settings a silent blank view — leave a breadcrumb instead.
+    if (typeof console !== "undefined") {
+      console.warn("Settings disabled: missing vaSettingsLogic / apiClient / vaPrefs / #settings-view.");
+    }
+    return;
+  }
 
   var PROFILE_FALLBACK = "feminine_reference";
 
@@ -61,6 +69,11 @@
     defaultProfile: PROFILE_FALLBACK,
     profileKey: PROFILE_FALLBACK,
     showClassification: true,
+    // What /config last reported — the config-write baseline, so save() only
+    // PUTs /config when the profile or gender toggle actually changed.
+    loadedProfileKey: PROFILE_FALLBACK,
+    loadedShowClassification: true,
+    configLoadFailed: false,
     overrides: {},         // {metric: {low, high}} from preferences
     display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
     bands: {},             // {metric: {low, high}} the edited values
@@ -131,7 +144,7 @@
     ui.unitSeg = buildSeg([
       { value: "dispersion_hz", label: "Formant dispersion (Hz)" },
       { value: "vtl_cm", label: "Vocal tract length (cm)" },
-    ], function (v) { state.display.resonance_unit = v; renderBands(); syncControls(); });
+    ], function (v) { state.display.resonance_unit = v; syncControls(); });
     ui.zoomSeg = buildSeg([
       { value: "phrase", label: "Phrase" },
       { value: "full", label: "Full recording" },
@@ -288,7 +301,14 @@
     var clamped = L.clampBand(metricKey, next.low, next.high);
     state.bands[metricKey] = clamped;
     renderBands();
-    syncControls();
+    // A finite entry outside the sanity domain is silently rewritten by the
+    // clamp — tell the user instead of letting their value change unexplained.
+    if (Number.isFinite(num) && clamped[edge] !== num) {
+      setStatus("Outside the supported range — capped to " + fmt(clamped[edge]) + " Hz.");
+      syncSaveButton();
+    } else {
+      syncControls();
+    }
   }
 
   function resetRow(metricKey) {
@@ -314,6 +334,13 @@
   }
 
   // ── sync controls + save affordance to state ────────────────────────────────
+  // Disable Save while saving, when the saved profile failed to load (so a
+  // fallback can't overwrite it), or when the form is unchanged/invalid.
+  function syncSaveButton() {
+    ui.saveBtn.disabled =
+      state.saving || state.configLoadFailed || !isDirty() || !bandsValid();
+  }
+
   function syncControls() {
     // profile select
     if (ui.profileSelect.value !== state.profileKey) ui.profileSelect.value = state.profileKey;
@@ -323,15 +350,13 @@
     // segmented controls
     syncSeg(ui.unitSeg, state.display.resonance_unit);
     syncSeg(ui.zoomSeg, state.display.default_timeline_zoom);
-    // save affordance
-    var dirty = isDirty();
-    var valid = bandsValid();
-    ui.saveBtn.disabled = state.saving || !dirty || !valid;
-    if (!state.saving) {
-      if (!valid) setStatus("Fix the highlighted band to save.");
-      else if (dirty) setStatus("Unsaved changes.");
-      else setStatus("All changes saved.");
-    }
+    syncSaveButton();
+    // status — skipped while a save is mid-flight or a save() set its own message.
+    if (state.saving) return;
+    if (state.configLoadFailed) setStatus("Couldn't load your saved profile — reload to edit.");
+    else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
+    else if (isDirty()) setStatus("Unsaved changes.");
+    else setStatus("All changes saved.");
   }
 
   function syncSeg(seg, value) {
@@ -344,30 +369,43 @@
 
   // ── persist ─────────────────────────────────────────────────────────────────
   function save() {
-    if (state.saving || !isDirty() || !bandsValid()) return;
+    if (state.saving || state.configLoadFailed || !isDirty() || !bandsValid()) return;
     state.saving = true;
     setStatus("Saving…");
     ui.saveBtn.disabled = true;
     var overridesPatch = L.diffOverrides(profileDefaults(state.profileKey), state.bands);
-    var configBody = { goal_profile: state.profileKey, show_classification: state.showClassification };
-    fetch(api.getConfig(), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(configBody),
-    }).then(function (r) {
-      if (!r.ok) throw new Error("config save failed");
-      return prefs.patch({ target_overrides: overridesPatch, display: state.display });
-    }).then(function (server) {
+    var configChanged = state.profileKey !== state.loadedProfileKey
+      || state.showClassification !== state.loadedShowClassification;
+    // Persist the validation-prone preferences first (target_overrides can 422),
+    // then PUT /config only when the profile or gender toggle actually changed —
+    // a display-only edit never rewrites config, and the only possible partial
+    // state is "targets saved, profile/gender didn't", which the catch reports
+    // honestly rather than claiming nothing saved.
+    var prefsSaved = false;
+    prefs.patch({ target_overrides: overridesPatch, display: state.display }).then(function (server) {
+      prefsSaved = true;
       state.overrides = (server && server.target_overrides) || {};
+      if (!configChanged) return null;
+      return fetch(api.getConfig(), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ goal_profile: state.profileKey, show_classification: state.showClassification }),
+      }).then(function (r) { if (!r.ok) throw new Error("config save failed"); return r.json(); });
+    }).then(function () {
+      state.loadedProfileKey = state.profileKey;
+      state.loadedShowClassification = state.showClassification;
       state.saving = false;
       state.baseline = snapshot();
-      setStatus("Saved.");
-      syncControls();
+      syncControls(); // not dirty now → "All changes saved."
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      setStatus("Couldn't save — try again.");
-      syncControls();
+      // prefs.patch reverts its own optimistic update on failure; config is only
+      // written after prefs resolves, so report which half (if any) landed.
+      setStatus(prefsSaved
+        ? "Saved your targets, but the profile/gender didn't — try Save again."
+        : "Couldn't save — try again.");
+      syncSaveButton();
     });
   }
 
@@ -391,6 +429,13 @@
       if (cfg) {
         state.profileKey = cfg.goal_profile || PROFILE_FALLBACK;
         state.showClassification = cfg.show_classification !== false;
+        state.configLoadFailed = false;
+      } else {
+        // Don't render the fallback profile as if it were saved — that would let
+        // a Save overwrite real config with defaults. Flag it; syncControls gates
+        // Save off and shows a reload prompt.
+        state.configLoadFailed = true;
+        console.warn("Settings: /config did not load; showing fallback, not your saved profile.");
       }
       if (prof) {
         state.profiles = prof.profiles || [];
@@ -405,6 +450,8 @@
           };
         }
       }
+      state.loadedProfileKey = state.profileKey;
+      state.loadedShowClassification = state.showClassification;
       populateProfileOptions();
       initBands();
       state.baseline = snapshot();
