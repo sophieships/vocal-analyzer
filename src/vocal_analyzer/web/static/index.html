@@ -18,9 +18,9 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <!-- ░░ Top rail — new IA: Home · Analyze · Practice (separated by a hairline) ░░ -->
+  <!-- ░░ Top rail — prototype IA: Home · Analyze · Practice ░░ -->
   <header class="va-rail sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
-    <div class="max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-6">
+    <div class="va-rail-inner max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-8">
       <a class="flex items-center gap-2.5 shrink-0" href="#home" aria-label="Vocal Analyzer — Home">
         <img src="favicon.svg" alt="" width="24" height="24">
         <span class="font-display font-700 tracking-wide text-amber">Vocal&nbsp;Analyzer</span>
@@ -32,10 +32,6 @@
       </nav>
       <div class="ml-auto flex items-center gap-3">
         <span class="status-text text-xs text-fog2" id="status-text"></span>
-        <a class="nav-link text-sm hidden sm:inline" id="header-docs-link" href="/docs/">Docs</a>
-        <button class="btn-ghost rounded-lg px-3 h-9 text-sm" id="live-mode-btn" type="button">Live&nbsp;Mic</button>
-        <button class="btn-amber rounded-lg px-4 h-9 text-sm" id="upload-btn" type="button">Upload</button>
-        <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
         <a class="icon-btn rounded-lg w-9 h-9 grid place-items-center" data-route="settings" href="#settings" title="Settings" aria-label="Settings">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13a7.9 7.9 0 000-2l2-1.5-2-3.4-2.3 1a8 8 0 00-1.7-1l-.3-2.5h-4l-.3 2.5a8 8 0 00-1.7 1l-2.3-1-2 3.4L4.6 11a7.9 7.9 0 000 2l-2 1.5 2 3.4 2.3-1a8 8 0 001.7 1l.3 2.5h4l.3-2.5a8 8 0 001.7-1l2.3 1 2-3.4-2-1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
         </a>
@@ -43,9 +39,13 @@
           <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         </button>
+        <span class="user-chip grid place-items-center" aria-hidden="true">S</span>
       </div>
     </div>
   </header>
+  <button class="hidden" id="live-mode-btn" type="button">Live Mic</button>
+  <button class="hidden" id="upload-btn" type="button">Upload</button>
+  <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
 
   <!-- ░░ Home / Progress — rendered by home.js from the block registry ░░ -->
   <div id="home-view" class="hidden"></div>
