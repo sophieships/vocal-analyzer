@@ -44,23 +44,8 @@
     </div>
   </header>
 
-  <!-- ░░ Home / Progress (placeholder shell — the real library + progress surface replaces this) ░░ -->
-  <div id="home-view" class="hidden">
-    <main class="max-w-[1180px] mx-auto px-6">
-      <section class="reveal pt-12 pb-9">
-        <p class="kicker mb-3">Home</p>
-        <h1 class="text-[2rem] leading-tight font-700 tracking-tight">Welcome back.</h1>
-        <p class="mt-3 text-fog max-w-[42rem]">
-          Your recording library and progress-over-time will live here. For now,
-          jump straight in:
-        </p>
-        <div class="flex flex-wrap items-center gap-3 mt-6">
-          <button class="btn-amber rounded-xl px-5 h-11 text-sm" id="home-upload-btn" type="button">Upload a recording</button>
-          <a class="btn-ghost rounded-xl px-5 h-11 text-sm flex items-center" href="#practice">Start practice</a>
-        </div>
-      </section>
-    </main>
-  </div>
+  <!-- ░░ Home / Progress — rendered by home.js from the block registry ░░ -->
+  <div id="home-view" class="hidden"></div>
 
   <!-- Loading bar -->
   <div class="loading-bar hidden" id="loading-bar"></div>
@@ -480,6 +465,8 @@
   <script src="api-client.js"></script>
   <script src="prefs.js"></script>
   <script src="descriptors.js"></script>
+  <script src="home-math.js"></script>
+  <script src="home.js"></script>
   <script src="bench-charts.js"></script>
   <script src="benchmarks.js"></script>
   <script src="audio.js"></script>

@@ -73,7 +73,18 @@ function makeFetchStub() {
   const routes = [
     [/\/api\/v1\/config/, { models: [], default_model: "" }],
     [/\/api\/v1\/docs-links/, {}],
-    [/\/api\/v1\/sessions/, []],
+    // Real /sessions shape (enriched): items + target bands for Home.
+    [
+      /\/api\/v1\/sessions/,
+      {
+        items: [],
+        next_cursor: null,
+        targets: {
+          pitch: { low: 165, high: 255 },
+          resonance: { low: 1175, high: 1300 },
+        },
+      },
+    ],
     [/\/api\/v1\/references/, { references: [] }],
     // Boot-time preferences load (prefs.js) — minimal valid prefs document so
     // the warm-cache boot resolves without a console.warn (which fails the test).

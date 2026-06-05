@@ -1,0 +1,62 @@
+/*
+ * Pure math for the Home surface — extracted from home.js so the edge cases
+ * (out-of-band meter clamping, the all-equal-values trend y-scale guard, the
+ * suggested-focus thresholds) are unit-testable without a DOM. Attaches to
+ * window in the browser and globalThis under Node (like descriptors.js).
+ */
+(function (root) {
+  "use strict";
+
+  // Fraction [0,1] of a value within [min,max]; 0 for missing/NaN/empty range.
+  function ledFraction(value, min, max) {
+    if (value == null || isNaN(value) || max === min) return 0;
+    return Math.max(0, Math.min(1, (value - min) / (max - min)));
+  }
+
+  // Padded {lo, hi} domain for the trend chart. Expands to include the target
+  // band, and guards the all-equal-values case (where hi-lo === 0) so the
+  // y-scale never divides by zero and emits NaN/Infinity coordinates.
+  function trendDomain(values, band) {
+    var lo = Math.min.apply(null, values);
+    var hi = Math.max.apply(null, values);
+    if (band) {
+      lo = Math.min(lo, band[0]);
+      hi = Math.max(hi, band[1]);
+    }
+    var pad = (hi - lo) * 0.15 || 10;
+    return { lo: lo - pad, hi: hi + pad };
+  }
+
+  // Suggested-focus state + message from the latest pitch vs the target band.
+  function suggestedFocus(f0, targets) {
+    if (f0 == null || isNaN(f0) || !targets || !targets.pitch) {
+      return { state: "none", delta: 0, message: "Upload a recording to get a focus suggestion." };
+    }
+    var p = targets.pitch;
+    if (f0 < p.low) {
+      var below = Math.round(p.low - f0);
+      return {
+        state: "below",
+        delta: below,
+        message:
+          "Your pitch sits " + below +
+          " Hz below target. Practice gentle pitch slides into the band with live feedback.",
+      };
+    }
+    if (f0 > p.high) {
+      var above = Math.round(f0 - p.high);
+      return { state: "above", delta: above, message: "Your pitch sits " + above + " Hz above target." };
+    }
+    return {
+      state: "in",
+      delta: 0,
+      message: "Your pitch is in target. Try holding it steady across a longer reading.",
+    };
+  }
+
+  root.vaHomeMath = {
+    ledFraction: ledFraction,
+    trendDomain: trendDomain,
+    suggestedFocus: suggestedFocus,
+  };
+})(typeof window !== "undefined" ? window : globalThis);

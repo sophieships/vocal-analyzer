@@ -1404,14 +1404,93 @@ def test_sessions_endpoint(client):
     resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
-    assert resp.json()["items"] == [
+    payload = resp.json()
+    assert payload["items"] == [
         {
             "id": "session-1",
             "label": "voice.wav",
             "timestamp": "2026-04-02T10:00:00+00:00",
             "filename": "voice.wav",
+            "duration_seconds": None,
+            "headlines": {},
         }
     ]
+    # The current target bands accompany the list for Home's strip/chart.
+    assert set(payload["targets"]) == {"pitch", "resonance"}
+
+
+def test_sessions_endpoint_extracts_headline_metrics(client):
+    """Per-session headline values come from the stored metric payloads."""
+    result = {
+        "metrics": [
+            {"key": "f0", "value": 138.0},
+            {"key": "formant_dispersion", "value": 1142.0},
+            {"key": "pitch_expressiveness", "value": 3.1},
+            {"key": "duration_seconds", "value": 329.0},
+            {"key": "hnr_db", "value": 20.0},  # not a headline metric
+        ]
+    }
+    _seed_job("s-head", status="done", filename="h.wav", result=result)
+
+    item = next(
+        i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "s-head"
+    )
+    assert item["headlines"] == {
+        "f0": 138.0,
+        "formant_dispersion": 1142.0,
+        "pitch_expressiveness": 3.1,
+    }
+    assert item["duration_seconds"] == 329.0
+
+
+def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
+    """The no-target profile must emit null bands, not a guessed feminine band."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    monkeypatch.setattr(
+        api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only")
+    )
+    payload = client.get("/api/v1/sessions").json()
+    assert payload["targets"] == {"pitch": None, "resonance": None}
+
+
+def test_sessions_targets_reflect_saved_override(client, monkeypatch):
+    """A saved target override is layered into the bands the strip/chart shade."""
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import PITCH_METRIC
+    from vocal_analyzer.web.preferences import Preferences, TargetOverride
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig())  # feminine_reference
+    monkeypatch.setattr(
+        api,
+        "load_preferences",
+        lambda: Preferences(
+            target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}
+        ),
+    )
+    payload = client.get("/api/v1/sessions").json()
+    assert payload["targets"]["pitch"] == {"low": 150.0, "high": 190.0}
+    # Resonance has no override → the profile's default feminine band.
+    assert payload["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
+
+
+@pytest.mark.parametrize(
+    "blob",
+    [
+        None,
+        {},
+        {"metrics": 5},  # non-list (corrupt) — must not raise / 500
+        {"metrics": "nope"},
+        {"metrics": [None, "x", {"key": "f0"}]},  # f0 present but value missing
+        {"metrics": [{"key": "f0", "value": None}]},
+    ],
+)
+def test_session_headlines_tolerates_malformed_blob(blob):
+    from vocal_analyzer.web.api import _session_headlines
+
+    headlines, duration = _session_headlines(blob)
+    assert headlines == {}
+    assert duration is None
 
 
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):

@@ -112,8 +112,17 @@ def test_static_index_loads_design_system_and_stores() -> None:
 def test_shell_assets_exist_on_disk() -> None:
     """Every stylesheet/script the shell references must actually be served, so
     a rename can't ship a 404 the index-string assertions wouldn't catch."""
-    for asset in ("theme.js", "tokens.css", "dist/app.css", "prefs.js", "descriptors.js"):
+    for asset in (
+        "theme.js",
+        "tokens.css",
+        "dist/app.css",
+        "prefs.js",
+        "descriptors.js",
+        "home-math.js",
+        "home.js",
+    ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
+    assert '<script src="home.js"></script>' in (STATIC_DIR / "index.html").read_text()
 
 
 def test_mic_capture_worklet_stays_self_contained() -> None:
