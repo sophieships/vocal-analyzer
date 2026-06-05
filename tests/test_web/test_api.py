@@ -3544,3 +3544,75 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         "ltas_unavailable"
         in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
     )
+
+
+def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.get("/api/v1/preferences")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["schema_version"] == 1
+    assert body["target_overrides"] == {}
+    # Decision #11: Phrase is the default timeline zoom.
+    assert body["display"]["default_timeline_zoom"] == "phrase"
+
+
+def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175, "anchor": 160}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["target_overrides"]["pitch"]["high"] == 175.0
+    assert load_preferences(path).target_overrides["pitch"].low == 145.0
+
+
+def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+    )
+    resp = client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": None}}
+    )
+    assert resp.status_code == 200
+    assert "pitch" not in resp.json()["target_overrides"]
+
+
+def test_patch_preferences_rejects_inverted_band(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 200, "high": 100}}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_rejects_unknown_display_value(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences", json={"display": {"resonance_unit": "furlongs"}}
+    )
+    # Literal rejection happens at the Pydantic boundary (validation_failed).
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_failed"

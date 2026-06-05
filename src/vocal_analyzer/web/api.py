@@ -96,6 +96,7 @@ from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
+from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
@@ -107,6 +108,7 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_PREFERENCES_VALIDATION,
     CODE_REFERENCE_EXISTS,
     CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
@@ -120,6 +122,13 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
+from vocal_analyzer.web.preferences import (
+    DisplayPrefs,
+    LayoutBlock,
+    TargetOverride,
+    load_preferences,
+    persist_preferences_patch,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -1157,6 +1166,72 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
         show_classification=config.show_classification,
     )
     return JSONResponse(view.model_dump(mode="json"))
+
+
+@router.get("/preferences")
+async def get_preferences() -> JSONResponse:
+    """Return the user's structured web preferences (the redesign's store).
+
+    Target-band overrides, per-surface layout descriptors, and display prefs.
+    The frontend prefs.js store fetches this once on boot and caches it.
+    """
+    return JSONResponse(load_preferences().to_dict())
+
+
+@router.patch("/preferences")
+async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
+    """Apply a partial update to the preferences document.
+
+    Omitted sections are left untouched; a ``target_overrides`` metric mapped
+    to ``null`` clears that override. Domain validation (low < high, known
+    display vocab) raises 422; layout catalog-legality is validated separately
+    (added with the UI catalog).
+    """
+    try:
+        target_overrides: dict[str, TargetOverride | None] | None = None
+        if patch.target_overrides is not None:
+            target_overrides = {
+                metric: (
+                    None
+                    if dto is None
+                    else TargetOverride(low=dto.low, high=dto.high, anchor=dto.anchor)
+                )
+                for metric, dto in patch.target_overrides.items()
+            }
+
+        layout: dict[str, tuple[LayoutBlock, ...]] | None = None
+        if patch.layout is not None:
+            layout = {
+                surface: tuple(
+                    LayoutBlock(id=block.id, type=block.type, fields=tuple(block.fields))
+                    for block in blocks
+                )
+                for surface, blocks in patch.layout.items()
+            }
+
+        display = (
+            None
+            if patch.display is None
+            else DisplayPrefs(
+                resonance_unit=patch.display.resonance_unit,
+                default_timeline_zoom=patch.display.default_timeline_zoom,
+            )
+        )
+
+        updated = persist_preferences_patch(
+            target_overrides=target_overrides,
+            layout=layout,
+            display=display,
+        )
+    except ValueError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_PREFERENCES_VALIDATION,
+                message=str(exc),
+                status=422,
+            ),
+        )
+    return JSONResponse(updated.to_dict())
 
 
 @router.get("/speaker-references")

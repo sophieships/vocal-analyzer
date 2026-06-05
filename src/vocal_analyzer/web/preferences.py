@@ -1,0 +1,397 @@
+"""Web-only structured user preferences (`preferences.json`).
+
+A companion to ``cli/config.py``. Where ``config.toml`` holds engine/CLI-shared
+*scalars* (whisper model, goal profile, the gender-coding toggle), this file
+holds the redesign's *structured* presentation prefs: editable target-band
+overrides, per-surface layout descriptors, and display preferences (resonance
+unit, default timeline zoom). TOML is poor at the arrays-of-objects that layout
+descriptors are, so this gets its own JSON document with a ``schema_version``
+and migrate-on-load.
+
+It follows the same tolerant **load → merge → save** shape as ``cli/config.py``,
+lock-guarded for read-modify-write, and lives beside ``config.toml`` in the
+platform config dir. A missing or malformed file yields defaults (logged), so a
+hand-edit can never brick the web UI.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Lock
+from types import MappingProxyType
+
+from platformdirs import user_config_dir
+
+logger = logging.getLogger(__name__)
+
+CONFIG_APP_NAME = "vocal-analyzer"
+PREFERENCES_FILENAME = "preferences.json"
+SCHEMA_VERSION = 1
+_PREFERENCES_WRITE_LOCK = Lock()
+
+# Display-preference vocabularies. Kept here (not in the DTO) so the store is
+# self-validating regardless of which entry point writes it.
+RESONANCE_UNITS = ("dispersion_hz", "vtl_cm")
+TIMELINE_ZOOMS = ("phrase", "full")
+DEFAULT_RESONANCE_UNIT = "dispersion_hz"
+DEFAULT_TIMELINE_ZOOM = "phrase"  # decision #11: Phrase is the default; Full is a toggle
+
+# Surfaces that may carry a saved layout. The catalog (ui_catalog.py) is the
+# authority on legal block ids per surface; this is only the set of valid keys.
+LAYOUT_SURFACES = ("home", "studio", "practice")
+
+
+@dataclass(frozen=True)
+class TargetOverride:
+    """A user override of a metric's target band (and optional exercise anchor).
+
+    All fields optional so a partial edit is expressible. ``low``/``high``
+    reshape the band the active profile targets; ``anchor`` feeds the exercise
+    target derivation. Domain validation (low < high, clamp to the metric
+    domain) lives at the Settings write path (PR 8); the store only enforces
+    types and the low < high ordering when both are present.
+    """
+
+    low: float | None = None
+    high: float | None = None
+    anchor: float | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("low", "high", "anchor"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, int | float):
+                raise ValueError(f"TargetOverride.{name} must be a number, got {value!r}.")
+            if isinstance(value, bool):  # bool is an int subclass; reject explicitly
+                raise ValueError(f"TargetOverride.{name} must be a number, not a bool.")
+        if (
+            self.low is not None
+            and self.high is not None
+            and not self.low < self.high
+        ):
+            raise ValueError(
+                f"TargetOverride requires low < high, got low={self.low}, high={self.high}."
+            )
+
+    def to_dict(self) -> dict[str, float]:
+        return {
+            name: float(value)
+            for name in ("low", "high", "anchor")
+            if (value := getattr(self, name)) is not None
+        }
+
+
+@dataclass(frozen=True)
+class LayoutBlock:
+    """One ordered block on a surface: ``{id, type, fields?}``.
+
+    ``id`` is the unique slot identity, ``type`` selects the block registry
+    render fn, and ``fields`` (optional) holds the metric/field ids shown in the
+    block. Catalog-legality is enforced separately (ui_catalog.validate_layout).
+    """
+
+    id: str
+    type: str
+    fields: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id:
+            raise ValueError("LayoutBlock.id must be a non-empty string.")
+        if not isinstance(self.type, str) or not self.type:
+            raise ValueError("LayoutBlock.type must be a non-empty string.")
+        if not all(isinstance(f, str) and f for f in self.fields):
+            raise ValueError("LayoutBlock.fields must be non-empty strings.")
+
+    def to_dict(self) -> dict[str, object]:
+        out: dict[str, object] = {"id": self.id, "type": self.type}
+        if self.fields:
+            out["fields"] = list(self.fields)
+        return out
+
+
+@dataclass(frozen=True)
+class DisplayPrefs:
+    """Display-only preferences (resonance unit + default timeline zoom)."""
+
+    resonance_unit: str = DEFAULT_RESONANCE_UNIT
+    default_timeline_zoom: str = DEFAULT_TIMELINE_ZOOM
+
+    def __post_init__(self) -> None:
+        if self.resonance_unit not in RESONANCE_UNITS:
+            raise ValueError(
+                f"resonance_unit must be one of {RESONANCE_UNITS}, "
+                f"got {self.resonance_unit!r}."
+            )
+        if self.default_timeline_zoom not in TIMELINE_ZOOMS:
+            raise ValueError(
+                f"default_timeline_zoom must be one of {TIMELINE_ZOOMS}, "
+                f"got {self.default_timeline_zoom!r}."
+            )
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "resonance_unit": self.resonance_unit,
+            "default_timeline_zoom": self.default_timeline_zoom,
+        }
+
+
+@dataclass(frozen=True)
+class Preferences:
+    """The full preferences document."""
+
+    schema_version: int = SCHEMA_VERSION
+    target_overrides: Mapping[str, TargetOverride] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    layout: Mapping[str, tuple[LayoutBlock, ...]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+    display: DisplayPrefs = field(default_factory=DisplayPrefs)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.target_overrides, MappingProxyType):
+            object.__setattr__(
+                self, "target_overrides", MappingProxyType(dict(self.target_overrides))
+            )
+        if not isinstance(self.layout, MappingProxyType):
+            object.__setattr__(
+                self,
+                "layout",
+                MappingProxyType(
+                    {surface: tuple(blocks) for surface, blocks in self.layout.items()}
+                ),
+            )
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "schema_version": self.schema_version,
+            "target_overrides": {
+                metric: override.to_dict()
+                for metric, override in self.target_overrides.items()
+            },
+            "layout": {
+                surface: [block.to_dict() for block in blocks]
+                for surface, blocks in self.layout.items()
+            },
+            "display": self.display.to_dict(),
+        }
+
+
+def get_preferences_path() -> Path:
+    """Return the absolute path to the preferences JSON file."""
+    return Path(user_config_dir(CONFIG_APP_NAME)) / PREFERENCES_FILENAME
+
+
+# --- parsing (tolerant) ------------------------------------------------------
+
+
+def _parse_target_overrides(raw: object) -> dict[str, TargetOverride]:
+    if not isinstance(raw, dict):
+        return {}
+    overrides: dict[str, TargetOverride] = {}
+    for metric, payload in raw.items():
+        if not isinstance(metric, str) or not isinstance(payload, dict):
+            logger.warning("Ignoring malformed target override for %r.", metric)
+            continue
+        try:
+            overrides[metric] = TargetOverride(
+                low=payload.get("low"),
+                high=payload.get("high"),
+                anchor=payload.get("anchor"),
+            )
+        except (ValueError, TypeError) as exc:
+            logger.warning("Ignoring invalid target override for %r (%s).", metric, exc)
+    return overrides
+
+
+def _parse_layout(raw: object) -> dict[str, tuple[LayoutBlock, ...]]:
+    if not isinstance(raw, dict):
+        return {}
+    layout: dict[str, tuple[LayoutBlock, ...]] = {}
+    for surface, blocks in raw.items():
+        if surface not in LAYOUT_SURFACES or not isinstance(blocks, list):
+            logger.warning("Ignoring layout for unknown/malformed surface %r.", surface)
+            continue
+        parsed: list[LayoutBlock] = []
+        for entry in blocks:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                fields = entry.get("fields", [])
+                parsed.append(
+                    LayoutBlock(
+                        id=entry.get("id", ""),
+                        type=entry.get("type", ""),
+                        fields=tuple(fields) if isinstance(fields, list) else (),
+                    )
+                )
+            except (ValueError, TypeError) as exc:
+                logger.warning("Ignoring invalid layout block on %r (%s).", surface, exc)
+        if parsed:
+            layout[surface] = tuple(parsed)
+    return layout
+
+
+def _parse_display(raw: object) -> DisplayPrefs:
+    if not isinstance(raw, dict):
+        return DisplayPrefs()
+    try:
+        return DisplayPrefs(
+            resonance_unit=raw.get("resonance_unit", DEFAULT_RESONANCE_UNIT),
+            default_timeline_zoom=raw.get(
+                "default_timeline_zoom", DEFAULT_TIMELINE_ZOOM
+            ),
+        )
+    except (ValueError, TypeError) as exc:
+        logger.warning("Ignoring invalid display prefs (%s); using defaults.", exc)
+        return DisplayPrefs()
+
+
+def _migrate(data: dict[str, object]) -> dict[str, object]:
+    """Bring an on-disk document up to the current schema version.
+
+    Only version 1 exists today, so this is a near-passthrough — but the seam
+    is here so a future bump has one obvious place to add a migration step.
+    """
+    version = data.get("schema_version")
+    if not isinstance(version, int) or version < 1:
+        data["schema_version"] = SCHEMA_VERSION
+    # Future: `if data["schema_version"] == 1: ...migrate to 2...`
+    return data
+
+
+def preferences_from_dict(data: dict[str, object]) -> Preferences:
+    """Build a Preferences from a raw (already JSON-parsed) document."""
+    migrated = _migrate(dict(data))
+    return Preferences(
+        schema_version=SCHEMA_VERSION,
+        target_overrides=_parse_target_overrides(migrated.get("target_overrides")),
+        layout=_parse_layout(migrated.get("layout")),
+        display=_parse_display(migrated.get("display")),
+    )
+
+
+def load_preferences(path: Path | None = None) -> Preferences:
+    """Load preferences, returning defaults on a missing or malformed file."""
+    prefs_path = path or get_preferences_path()
+    if not prefs_path.exists():
+        return Preferences()
+    try:
+        with prefs_path.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning(
+            "Failed to read preferences file %s (%s); using defaults.", prefs_path, exc
+        )
+        return Preferences()
+    if not isinstance(data, dict):
+        logger.warning("Preferences file %s is not an object; using defaults.", prefs_path)
+        return Preferences()
+    return preferences_from_dict(data)
+
+
+def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
+    """Persist preferences as pretty JSON, creating parent dirs as needed."""
+    prefs_path = path or get_preferences_path()
+    prefs_path.parent.mkdir(parents=True, exist_ok=True)
+    prefs_path.write_text(
+        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return prefs_path
+
+
+def apply_patch(
+    current: Preferences,
+    *,
+    target_overrides: Mapping[str, TargetOverride | None] | None = None,
+    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
+    display: DisplayPrefs | None = None,
+) -> Preferences:
+    """Return ``current`` with the provided fields merged in (pure function).
+
+    - ``target_overrides``: per-metric merge — a metric mapped to ``None``
+      clears that override; any other value sets/replaces it.
+    - ``layout``: per-surface replace — a provided surface replaces its blocks.
+    - ``display``: replaces the display prefs wholesale.
+
+    Omitted arguments leave that section untouched, so a PATCH only needs to
+    send what changed.
+    """
+    new_overrides = dict(current.target_overrides)
+    if target_overrides is not None:
+        for metric, override in target_overrides.items():
+            if override is None:
+                new_overrides.pop(metric, None)
+            else:
+                new_overrides[metric] = override
+
+    new_layout = dict(current.layout)
+    if layout is not None:
+        for surface, blocks in layout.items():
+            new_layout[surface] = tuple(blocks)
+
+    return Preferences(
+        schema_version=SCHEMA_VERSION,
+        target_overrides=new_overrides,
+        layout=new_layout,
+        display=display if display is not None else current.display,
+    )
+
+
+@contextmanager
+def _locked_preferences_file(prefs_path: Path) -> Iterator[None]:
+    """Process-local and OS-level lock for preferences read-modify-write."""
+    lock_path = prefs_path.with_suffix(prefs_path.suffix + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with _PREFERENCES_WRITE_LOCK, lock_path.open("w") as lock_file:
+        if os.name == "posix":
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "posix":
+                import fcntl
+
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def persist_preferences_patch(
+    *,
+    target_overrides: Mapping[str, TargetOverride | None] | None = None,
+    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
+    display: DisplayPrefs | None = None,
+    path: Path | None = None,
+) -> Preferences:
+    """Lock-guarded read → merge → save of a partial preferences update."""
+    prefs_path = path or get_preferences_path()
+    with _locked_preferences_file(prefs_path):
+        current = load_preferences(prefs_path)
+        updated = apply_patch(
+            current,
+            target_overrides=target_overrides,
+            layout=layout,
+            display=display,
+        )
+        save_preferences(updated, prefs_path)
+        return updated
+
+
+__all__ = [
+    "DisplayPrefs",
+    "LayoutBlock",
+    "Preferences",
+    "TargetOverride",
+    "apply_patch",
+    "get_preferences_path",
+    "load_preferences",
+    "persist_preferences_patch",
+    "preferences_from_dict",
+    "save_preferences",
+]
