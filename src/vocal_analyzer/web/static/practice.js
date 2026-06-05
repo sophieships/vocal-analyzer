@@ -50,6 +50,7 @@
   // ── state ──────────────────────────────────────────────────────────────────
   var state = {
     running: false,
+    finishing: false,
     client: null,
     target: { low: 145, high: 175 },
     exercise: "",
@@ -144,7 +145,7 @@
       ui.summaryHeadline,
       el("div", { class: "flex items-center gap-3 mt-5", children: [
         el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } }),
-        el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to timeline", attrs: { type: "button" }, on: { click: saveSummary } }),
+        el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } }),
       ] }),
       ui.summaryStats,
     ] });
@@ -203,11 +204,15 @@
     ui.summary.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; setStatus("Listening…"); },
+      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; setStatus("Listening…"); },
+      // Practice finishes via `discard` (see stop()), so the terminal event is
+      // `discarded`; summarize on either terminal so the recap always appears.
       onStopped: function () { finishSession(); },
-      onDiscarded: function () { resetTransport("Discarded."); },
+      onDiscarded: function () { finishSession(); },
       onError: function (msg) { resetTransport(msg || "Microphone error."); },
-      onStatus: function (msg) { setStatus(msg); },
+      // Suppress the client's "Discarding live preview…" hint while finishing —
+      // the user is ending a real session, not throwing one away.
+      onStatus: function (msg) { if (!state.finishing) setStatus(msg); },
     });
     var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
       ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
@@ -220,12 +225,17 @@
 
   function stop() {
     if (!state.running || !state.client) return;
+    // Finish with `discard`, not `stop`: practice never persists a full
+    // analysis session (decision #10). The summary is computed client-side from
+    // the streamed packets, so the server's finalized job/WAV is not needed.
+    state.finishing = true;
     setStatus("Finishing…");
-    state.client.stop();
+    state.client.discard();
   }
 
   function resetTransport(msg) {
     state.running = false;
+    state.finishing = false;
     state.client = null;
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
@@ -284,7 +294,7 @@
       }),
     }).then(function (r) {
       if (!r.ok) throw new Error("save failed");
-      setStatus("Saved to your timeline.");
+      setStatus("Saved to your practice log.");
       ui.summary.style.display = "none";
     }).catch(function (err) {
       console.warn("Practice save failed", err);
