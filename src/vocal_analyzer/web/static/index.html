@@ -250,11 +250,22 @@
         </details>
       </section>
 
-      <!-- Player bar (transport) -->
+      <!-- Player bar (prototype Studio transport) -->
       <div class="player-bar hidden" id="player-bar">
+        <a href="#home" class="icon-btn rounded-lg w-8 h-8 grid place-items-center shrink-0" title="Back to Home" aria-label="Back to Home">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
         <button class="play-btn" id="play-btn" title="Play/Pause">&#9654;</button>
-        <span class="time-display" id="time-display">00:00 / 00:00</span>
+        <div class="min-w-0 studio-transport-title">
+          <div class="font-600 truncate leading-tight">Current recording</div>
+          <div class="text-xs text-fog2 mono">analyzed locally</div>
+        </div>
+        <div class="studio-scrub flex-1 flex items-center gap-3 min-w-0">
+          <span class="time-display mono text-xs text-fog2" id="time-display">00:00 / 00:00</span>
+          <div class="scrub flex-1" aria-hidden="true"><i></i><b></b></div>
+        </div>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
+        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" type="button">Re-analyze</button>
       </div>
 
       <!-- Studio: verdict + key numbers + anchored perception spectrum (studio.js) -->
