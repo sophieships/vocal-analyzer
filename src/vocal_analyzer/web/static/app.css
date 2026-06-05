@@ -2103,3 +2103,96 @@ footer {
     display: none;
   }
 }
+
+/* ── Practice Companion prototype port ──────────────────────────────────── */
+
+.practice-bar {
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
+.dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mint);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent);
+  animation: ping 1.6s ease-out infinite;
+}
+
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent); }
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.practice-hero {
+  min-height: 510px;
+}
+
+.practice-ring {
+  width: 360px;
+  max-width: min(100%, 360px);
+}
+
+.practice-ring svg {
+  max-width: 360px !important;
+}
+
+.ring-track {
+  stroke: var(--line);
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.ring-band {
+  stroke: color-mix(in srgb, var(--mint) 40%, transparent);
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.ring-prog {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  transition: stroke 0.25s;
+}
+.ind { transition: fill 0.25s; }
+.state-in { color: var(--mint-ink); }
+.state-near { color: var(--amber-ink); }
+.state-out { color: var(--azure); }
+
+.practice-aside {
+  align-self: center;
+}
+
+.practice-score {
+  border-top: 1px solid var(--line);
+}
+
+.score-cell {
+  min-width: 0;
+}
+.score-cell + .score-cell {
+  border-left: 1px solid var(--line);
+}
+
+.practice-trace {
+  min-height: 160px;
+}
+
+.va-practice [data-block="summary"] {
+  padding-bottom: 4rem;
+}
+
+@media (max-width: 900px) {
+  .practice-bar > div {
+    gap: 0.75rem;
+    overflow-x: auto;
+  }
+  .practice-hero {
+    min-height: auto;
+  }
+  .score-cell + .score-cell {
+    border-left: 0;
+  }
+}
