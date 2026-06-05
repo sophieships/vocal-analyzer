@@ -360,15 +360,25 @@
 
   // Timeline zoom toggle (Phrase default / Full).
   const timelineZoom = document.getElementById('timeline-zoom');
+  function syncZoomButtons(mode) {
+    if (!timelineZoom) return;
+    timelineZoom.querySelectorAll('button[data-zoom]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.zoom === mode);
+    });
+  }
   if (timelineZoom) {
     timelineZoom.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-zoom]');
       if (!btn) return;
-      const mode = timeline.setZoomMode(btn.dataset.zoom);
-      timelineZoom.querySelectorAll('button[data-zoom]').forEach((b) => {
-        b.classList.toggle('on', b.dataset.zoom === mode);
-      });
+      syncZoomButtons(timeline.setZoomMode(btn.dataset.zoom));
     });
+  }
+  // Open each rendered timeline at the user's preferred default zoom (decision
+  // #11: Phrase unless overridden in Settings → display.default_timeline_zoom).
+  function applyPreferredZoom() {
+    const prefs = window.vaPrefs && window.vaPrefs.get();
+    const zoom = (prefs && prefs.display && prefs.display.default_timeline_zoom) || 'phrase';
+    syncZoomButtons(timeline.setZoomMode(zoom));
   }
   let currentJobId = null;
   let currentSessionId = null;
@@ -718,12 +728,17 @@
 
     const renderWarnings = [];
 
+    let timelineRendered = false;
     try {
       timeline.setData(result.timeline, result.ranges);
+      timelineRendered = true;
     } catch (err) {
       timelineContainer.classList.add('hidden');
       renderWarnings.push('Timeline unavailable: ' + err.message);
     }
+    // Open at the preferred zoom only after a successful render, and outside the
+    // try so a zoom hiccup is never misreported as the timeline being unavailable.
+    if (timelineRendered) applyPreferredZoom();
 
     try {
       window.VocalAnalyzerStudio.render(result);

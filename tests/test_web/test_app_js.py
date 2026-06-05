@@ -440,6 +440,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         function updateTimeDisplay() {{}}
+        function applyPreferredZoom() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
         }}
