@@ -47,7 +47,13 @@
       "formatted_value": "182.4 Hz",
       "classification": "feminine",
       "tooltip": "Median pitch over voiced frames.",
-      "extras": {},
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
       "family": "Pitch",
       "is_family_default": true
     },
@@ -60,7 +66,13 @@
       "formatted_value": "1078.0 Hz",
       "classification": "feminine",
       "tooltip": "Average spacing between F1, F2, and F3.",
-      "extras": {},
+      "extras": {
+        "evidence_status": {
+          "tier": "continuity-tested",
+          "label": "Continuity-tested",
+          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+        }
+      },
       "family": "Resonance",
       "is_family_default": true
     },
@@ -90,12 +102,7 @@
       "classification": null,
       "tooltip": "Periodicity / clarity cue from the cepstrum.",
       "extras": {
-        "confidence": "medium",
-        "evidence_status": {
-          "tier": "acoustic-anchor",
-          "label": "Acoustic anchor",
-          "description": "Cross-checked against published acoustic references."
-        }
+        "confidence": "medium"
       },
       "family": "Other",
       "is_family_default": false
@@ -111,7 +118,12 @@
       "tooltip": "Spectral centroid over detected sibilant frames.",
       "extras": {
         "confidence": "medium",
-        "method": "energy_heuristic"
+        "method": "energy_heuristic",
+        "evidence_status": {
+          "tier": "continuity-tested",
+          "label": "Continuity-tested",
+          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+        }
       },
       "family": "Spectral & sibilants",
       "is_family_default": false
@@ -125,7 +137,13 @@
       "formatted_value": "612.0 Hz",
       "classification": null,
       "tooltip": "Median first formant across voiced frames.",
-      "extras": {},
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
       "family": "Resonance",
       "is_family_default": false
     },
@@ -138,7 +156,13 @@
       "formatted_value": "1748.0 Hz",
       "classification": null,
       "tooltip": "Median second formant across voiced frames.",
-      "extras": {},
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
       "family": "Resonance",
       "is_family_default": false
     },

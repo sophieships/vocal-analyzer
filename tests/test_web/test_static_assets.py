@@ -120,6 +120,8 @@ def test_shell_assets_exist_on_disk() -> None:
         "descriptors.js",
         "home-math.js",
         "home.js",
+        "studio-logic.js",
+        "studio.js",
     ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
     assert '<script src="home.js"></script>' in (STATIC_DIR / "index.html").read_text()
