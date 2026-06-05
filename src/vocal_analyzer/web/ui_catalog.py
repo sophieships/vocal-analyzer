@@ -67,6 +67,7 @@ _HOME_BLOCKS = (
     BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
     BlockType("progress_chart", "Progress over time", accepts_fields=True),
     BlockType("recordings", "Recordings library"),
+    BlockType("recent_practice", "Recent practice"),
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
     BlockType("this_month", "This month"),
@@ -96,12 +97,13 @@ _STUDIO_BLOCKS = (
     BlockType("evidence_legend", "Evidence legend"),
 )
 
+# Listed in render order; these mirror the data-block sections practice.js emits.
 _PRACTICE_BLOCKS = (
-    BlockType("ring", "Feedback ring"),
-    BlockType("trace", "Live trace"),
-    BlockType("target_band", "Target band"),
-    BlockType("secondary_stats", "Secondary stats", accepts_fields=True),
     BlockType("exercise_select", "Exercise selector"),
+    BlockType("ring", "Feedback ring"),
+    BlockType("target_band", "Target band"),
+    BlockType("trace", "Live trace"),
+    BlockType("summary", "Session summary"),
 )
 
 _SURFACES: dict[str, SurfaceCatalog] = {

@@ -580,6 +580,84 @@
         "title": "LayoutBlockDTO",
         "type": "object"
       },
+      "PracticeRecordCreate": {
+        "additionalProperties": false,
+        "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
+        "properties": {
+          "duration_seconds": {
+            "minimum": 0.0,
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise"
+          },
+          "median_dispersion_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Dispersion Hz"
+          },
+          "median_pitch_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Pitch Hz"
+          },
+          "percent_in_target": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent In Target",
+            "type": "number"
+          },
+          "target_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target High"
+          },
+          "target_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Low"
+          }
+        },
+        "required": [
+          "duration_seconds",
+          "percent_in_target"
+        ],
+        "title": "PracticeRecordCreate",
+        "type": "object"
+      },
       "PreferencesPatch": {
         "additionalProperties": false,
         "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric mapped to ``null`` clears that override.",
@@ -1308,6 +1386,58 @@
           }
         },
         "summary": "Job Events"
+      }
+    },
+    "/api/v1/practice-records": {
+      "get": {
+        "description": "List lightweight practice records (newest first) for Home's progress.",
+        "operationId": "list_practice_records_api_v1_practice_records_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Practice Records"
+      },
+      "post": {
+        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10).",
+        "operationId": "create_practice_record_api_v1_practice_records_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeRecordCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Practice Record"
       }
     },
     "/api/v1/preferences": {

@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from vocal_analyzer.web.preferences import LayoutBlock
 from vocal_analyzer.web.ui_catalog import (
     build_ui_catalog,
     get_surface_catalog,
     validate_layout,
 )
+
+STATIC_DIR = Path("src/vocal_analyzer/web/static")
+
+
+def _catalog_block_types(surface: str) -> set[str]:
+    catalog = get_surface_catalog(surface)
+    assert catalog is not None, f"unknown surface {surface!r}"
+    return {bt.type for bt in catalog.block_types}
 
 
 def test_catalog_enumerates_all_surfaces() -> None:
@@ -93,3 +104,24 @@ def test_fields_on_non_field_block_are_rejected() -> None:
     blocks = [LayoutBlock(id="t", type="transport", fields=("f0",))]
     errors = validate_layout("studio", blocks)
     assert any("does not accept fields" in e for e in errors)
+
+
+def test_practice_render_blocks_are_in_catalog() -> None:
+    """Every data-block practice.js renders must be a catalog-known block, so the
+    Customize affordance (PR 9) can never reference a block the catalog lacks."""
+    rendered = set(re.findall(r'"data-block":\s*"(\w+)"', (STATIC_DIR / "practice.js").read_text()))
+    assert rendered, "expected practice.js to tag its sections with data-block"
+    missing = rendered - _catalog_block_types("practice")
+    assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"
+
+
+def test_default_home_layout_blocks_are_in_catalog() -> None:
+    """Every block type in home.js's DEFAULT_HOME_LAYOUT must be catalog-known,
+    so the default layout always validates against the catalog contract."""
+    home_js = (STATIC_DIR / "home.js").read_text()
+    layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
+    assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
+    types = set(re.findall(r'type:\s*"(\w+)"', layout.group(1)))
+    assert "recent_practice" in types  # the block this surface added
+    missing = types - _catalog_block_types("home")
+    assert not missing, f"home layout blocks missing from catalog: {sorted(missing)}"

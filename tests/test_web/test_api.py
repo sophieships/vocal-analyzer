@@ -3796,3 +3796,79 @@ def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
     base = get_profile("feminine_reference")
     assert profile.classify_metrics == base.classify_metrics
     assert dict(profile.metric_targets) == dict(base.metric_targets)
+
+
+def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 134.0,
+            "percent_in_target": 68.0,
+            "exercise": "pitch-slides",
+            "median_pitch_hz": 158.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["percent_in_target"] == 68.0
+    assert "id" in body
+    # The server stamps a valid ISO-8601 timestamp (load-bearing: records sort
+    # lexicographically by it).
+    datetime.fromisoformat(body["timestamp"])
+    # Supplied optionals round-trip; an omitted optional comes back as null.
+    assert body["median_pitch_hz"] == 158.0
+    assert body["median_dispersion_hz"] is None
+
+    listing = client.get("/api/v1/practice-records").json()
+    assert len(listing["items"]) == 1
+    item = listing["items"][0]
+    assert item["exercise"] == "pitch-slides"
+    assert item["target_low"] == 145.0 and item["target_high"] == 175.0
+    assert item["median_dispersion_hz"] is None
+
+
+def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": -1, "percent_in_target": 150},
+    )
+    assert resp.status_code == 422
+
+
+def test_practice_record_rejects_unpaired_band(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 10, "percent_in_target": 50, "target_low": 145},
+    )
+    assert resp.status_code == 422
+
+
+def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 10,
+            "percent_in_target": 50,
+            "target_low": 200,
+            "target_high": 150,
+        },
+    )
+    assert resp.status_code == 422

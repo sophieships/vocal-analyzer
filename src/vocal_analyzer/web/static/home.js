@@ -369,10 +369,42 @@
     });
   }
 
+  // Practice records are a distinct type from analysis recordings (decision #10).
+  function renderPractice(block, ctx) {
+    var records = ctx.state.practiceRecords || [];
+    if (!records.length) return null; // only show once the user has practiced
+    var rows = records.slice(0, 5).map(function (rec) {
+      var meta = [el("span", { class: "mono", text: clock(rec.duration_seconds) })];
+      if (rec.percent_in_target != null) {
+        meta.push(el("span", { text: "·" }));
+        meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
+      }
+      return el("div", {
+        class: "row-rec flex items-center gap-4 py-3",
+        children: [
+          el("span", { class: "tick", style: "background:var(--azure)" }),
+          el("div", { class: "min-w-0 flex-1", children: [
+            el("div", { class: "flex items-center gap-2.5", children: [
+              el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
+              el("span", { class: "pill pill-queued", text: "Practice" }),
+            ] }),
+            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+          ] }),
+        ],
+      });
+    });
+    return el("section", {
+      class: "reveal rule pt-7 pb-6",
+      attrs: { "data-block": "recent_practice" },
+      children: [el("p", { class: "kicker mb-2", text: "Recent practice" }), el("div", { children: rows })],
+    });
+  }
+
   D.registerBlock("hero", renderHero);
   D.registerBlock("standing_strip", renderStrip);
   D.registerBlock("progress_chart", renderProgress);
   D.registerBlock("recordings", renderRecordings);
+  D.registerBlock("recent_practice", renderPractice);
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
 
@@ -381,12 +413,20 @@
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
     { id: "progress", type: "progress_chart", fields: ["f0"] },
     { id: "recordings", type: "recordings" },
+    { id: "practice", type: "recent_practice" },
     { id: "upload", type: "upload" },
     { id: "suggested", type: "suggested_focus" },
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
-  var state = { loaded: false, sessions: [], targets: {}, inflight: new Map() };
+  var state = { loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [] };
+
+  function loadPractice() {
+    return fetch(api.practiceRecords())
+      .then(function (resp) { return resp.ok ? resp.json() : { items: [] }; })
+      .then(function (data) { state.practiceRecords = data.items || []; render(); })
+      .catch(function (err) { console.warn("Recent-practice load failed; omitting the block.", err); });
+  }
 
   function getMain() {
     var main = view.querySelector("main.va-home");
@@ -513,6 +553,7 @@
   function activate() {
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
+    loadPractice();
   }
 
   function isHomeActive() {

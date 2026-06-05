@@ -1,0 +1,171 @@
+"""Lightweight practice records (decision #10).
+
+A practice session is NOT a full analysis session: it captures only a tiny
+summary — timestamp, exercise, duration, % of time in the target band, median
+pitch + dispersion, and the target band used — so it can surface on Home as its
+own type without entering the analysis-session continuity baseline / benchmarks.
+
+Stored as a JSON list in the platform *data* dir (alongside the job store, not
+the config), tolerant-load + lock-guarded append, mirroring cli/config.py.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from threading import Lock
+
+from platformdirs import user_data_dir
+
+logger = logging.getLogger(__name__)
+
+DATA_APP_NAME = "vocal-analyzer"
+PRACTICE_FILENAME = "practice_records.json"
+MAX_RECORDS = 500  # cap so the file can't grow unbounded
+_WRITE_LOCK = Lock()
+
+
+@dataclass(frozen=True)
+class PracticeRecord:
+    """One lightweight practice-session summary."""
+
+    id: str
+    timestamp: str
+    duration_seconds: float
+    percent_in_target: float
+    exercise: str | None = None
+    median_pitch_hz: float | None = None
+    median_dispersion_hz: float | None = None
+    target_low: float | None = None
+    target_high: float | None = None
+
+    def __post_init__(self) -> None:
+        # The target band is an ordered, all-or-nothing pair — practice-logic.js
+        # assumes low <= high. A persisted record that violates this is corrupt;
+        # _coerce catches the ValueError and drops it on load.
+        low, high = self.target_low, self.target_high
+        if (low is None) != (high is None):
+            raise ValueError("target_low and target_high must be set together")
+        if low is not None and high is not None and high <= low:
+            raise ValueError("target_high must be greater than target_low")
+
+    def to_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+def get_practice_path() -> Path:
+    return Path(user_data_dir(DATA_APP_NAME)) / PRACTICE_FILENAME
+
+
+def _coerce(record: dict[str, object]) -> PracticeRecord | None:
+    """Build a record from a raw dict, logging and dropping anything malformed."""
+    try:
+        return PracticeRecord(
+            id=str(record["id"]),
+            timestamp=str(record["timestamp"]),
+            duration_seconds=float(record["duration_seconds"]),
+            percent_in_target=float(record["percent_in_target"]),
+            exercise=(None if record.get("exercise") is None else str(record["exercise"])),
+            median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
+            median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
+            target_low=_opt_float(record.get("target_low")),
+            target_high=_opt_float(record.get("target_high")),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
+        return None
+
+
+def _opt_float(value: object) -> float | None:
+    if value is None:
+        return None
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
+    """Load all records (newest first), tolerating a missing/malformed file."""
+    records_path = path or get_practice_path()
+    if not records_path.exists():
+        return []
+    try:
+        data = json.loads(records_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Failed to read %s (%s); ignoring.", records_path, exc)
+        return []
+    if not isinstance(data, list):
+        logger.warning("Practice records file %s is not a list; ignoring.", records_path)
+        return []
+    records: list[PracticeRecord] = []
+    for raw in data:
+        if not isinstance(raw, dict):
+            logger.warning("Ignoring non-object practice entry in %s.", records_path)
+            continue
+        coerced = _coerce(raw)
+        if coerced is not None:
+            records.append(coerced)
+    records.sort(key=lambda r: r.timestamp, reverse=True)
+    return records
+
+
+@contextmanager
+def _locked(records_path: Path) -> Iterator[None]:
+    lock_path = records_path.with_suffix(records_path.suffix + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with _WRITE_LOCK, lock_path.open("w") as lock_file:
+        if os.name == "posix":
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "posix":
+                import fcntl
+
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def append_practice_record(
+    *,
+    duration_seconds: float,
+    percent_in_target: float,
+    exercise: str | None = None,
+    median_pitch_hz: float | None = None,
+    median_dispersion_hz: float | None = None,
+    target_low: float | None = None,
+    target_high: float | None = None,
+    timestamp: str,
+    path: Path | None = None,
+    record_id: str | None = None,
+) -> PracticeRecord:
+    """Append a practice record under a lock, capping the file at MAX_RECORDS."""
+    records_path = path or get_practice_path()
+    record = PracticeRecord(
+        id=record_id or uuid.uuid4().hex[:12],
+        timestamp=timestamp,
+        duration_seconds=float(duration_seconds),
+        percent_in_target=float(percent_in_target),
+        exercise=exercise,
+        median_pitch_hz=median_pitch_hz,
+        median_dispersion_hz=median_dispersion_hz,
+        target_low=target_low,
+        target_high=target_high,
+    )
+    with _locked(records_path):
+        existing = load_practice_records(records_path)
+        existing.insert(0, record)
+        trimmed = existing[:MAX_RECORDS]
+        records_path.parent.mkdir(parents=True, exist_ok=True)
+        records_path.write_text(
+            json.dumps([r.to_dict() for r in trimmed], indent=2) + "\n", encoding="utf-8"
+        )
+    return record

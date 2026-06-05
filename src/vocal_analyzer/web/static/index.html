@@ -306,21 +306,8 @@
 
   </div><!-- /analyzer-view -->
 
-  <!-- ═══ Practice view (placeholder shell — the live feedback-ring surface replaces this) ═══ -->
-  <div id="practice-view" class="hidden">
-    <main class="max-w-[1180px] mx-auto px-6">
-      <section class="reveal pt-12 pb-9">
-        <p class="kicker mb-3">Practice</p>
-        <h1 class="text-[2rem] leading-tight font-700 tracking-tight">Live practice</h1>
-        <p class="mt-3 text-fog max-w-[42rem]">
-          A dominant feedback ring with a live pitch trace and your target band
-          is coming to this surface. For now, the live microphone preview lives
-          on the Analyze view.
-        </p>
-        <button class="btn-amber rounded-xl px-5 h-11 text-sm mt-6" id="practice-live-btn" type="button">Open live microphone</button>
-      </section>
-    </main>
-  </div>
+  <!-- ═══ Practice view — rendered by practice.js (feedback ring + live trace) ═══ -->
+  <div id="practice-view" class="hidden"></div>
 
   <!-- ═══ Benchmark dashboard view (dev-only — reachable via #benchmarks) ═══ -->
   <div id="benchmark-view" class="hidden">
@@ -470,6 +457,8 @@
   <script src="history.js"></script>
   <script src="realtime-client.js"></script>
   <script src="realtime-dashboard.js"></script>
+  <script src="practice-logic.js"></script>
+  <script src="practice.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
