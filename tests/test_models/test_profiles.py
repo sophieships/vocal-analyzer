@@ -14,8 +14,10 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
     SPECTRAL_TILT_METRIC,
+    BandOverride,
     VoiceGoalProfile,
     get_profile,
+    resolve_effective_profile,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -165,3 +167,120 @@ def test_target_labels_must_be_subset_of_metric_targets() -> None:
             target_labels={PITCH_METRIC: "feminine", "spectral_tilt": "feminine"},
             classify_metrics={PITCH_METRIC},
         )
+
+
+# --- resolve_effective_profile ----------------------------------------------
+
+
+def test_resolve_no_overrides_is_behavior_preserving() -> None:
+    """No overrides + classification on returns an equivalent profile."""
+    resolved = resolve_effective_profile(FEMININE_REFERENCE, {}, show_classification=True)
+    assert resolved.classify_metrics == FEMININE_REFERENCE.classify_metrics
+    assert dict(resolved.metric_targets) == dict(FEMININE_REFERENCE.metric_targets)
+    assert dict(resolved.target_labels) == dict(FEMININE_REFERENCE.target_labels)
+    # Same classification behavior on a sample value.
+    assert resolved.metric_targets[PITCH_METRIC].classify(126.0) == "masculine"
+
+
+def test_resolve_none_overrides_argument_is_accepted() -> None:
+    resolved = resolve_effective_profile(FEMININE_REFERENCE)
+    assert dict(resolved.metric_targets) == dict(FEMININE_REFERENCE.metric_targets)
+
+
+def test_resolve_show_classification_off_empties_classify_metrics() -> None:
+    """Gender coding off mirrors CUSTOM_TRACKING_ONLY, but keeps target bands."""
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {}, show_classification=False
+    )
+    assert resolved.classify_metrics == frozenset()
+    # Target labels + bands are retained so meters/timeline still know the band.
+    assert dict(resolved.target_labels) == dict(FEMININE_REFERENCE.target_labels)
+    assert resolved.metric_targets[PITCH_METRIC] is FEMININE_REFERENCE.metric_targets[
+        PITCH_METRIC
+    ]
+
+
+def test_resolve_override_reshapes_target_band() -> None:
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE,
+        {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)},
+    )
+    feminine_band = resolved.metric_targets[RESONANCE_METRIC].feminine
+    assert feminine_band.low == 1200.0
+    assert feminine_band.high == 1400.0
+    # The base profile is untouched (pure function).
+    assert FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low == 1175
+
+
+def test_resolve_partial_override_keeps_base_edge() -> None:
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=150.0)}
+    )
+    band = resolved.metric_targets[PITCH_METRIC].feminine
+    assert band.low == 150.0
+    assert band.high == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine.high
+
+
+def test_resolve_targets_the_profiles_named_band() -> None:
+    """For masculine_reference the target band is masculine, not feminine."""
+    resolved = resolve_effective_profile(
+        MASCULINE_REFERENCE, {PITCH_METRIC: BandOverride(low=80.0, high=140.0)}
+    )
+    assert resolved.metric_targets[PITCH_METRIC].masculine.low == 80.0
+    assert resolved.metric_targets[PITCH_METRIC].masculine.high == 140.0
+    # Feminine band untouched.
+    assert (
+        resolved.metric_targets[PITCH_METRIC].feminine
+        == MASCULINE_REFERENCE.metric_targets[PITCH_METRIC].feminine
+    )
+
+
+def test_resolve_ignores_inverted_override() -> None:
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=300.0, high=100.0)}
+    )
+    # Degenerate band is ignored — base band preserved.
+    assert (
+        resolved.metric_targets[PITCH_METRIC].feminine
+        == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine
+    )
+
+
+def test_resolve_ignores_unknown_metric_override() -> None:
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {"not_a_metric": BandOverride(low=1.0, high=2.0)}
+    )
+    assert dict(resolved.metric_targets) == dict(FEMININE_REFERENCE.metric_targets)
+
+
+def test_resolve_returns_constructable_profile_with_empty_classify() -> None:
+    """The resolved profile still satisfies VoiceGoalProfile invariants."""
+    resolved = resolve_effective_profile(
+        ANDROGYNOUS_REFERENCE,
+        {RESONANCE_METRIC: BandOverride(low=1100.0, high=1200.0)},
+        show_classification=False,
+    )
+    assert isinstance(resolved, VoiceGoalProfile)
+    assert resolved.classify_metrics == frozenset()
+
+
+def test_resolve_high_only_override_keeps_base_low_edge() -> None:
+    """The high-only branch must move high and keep the base low (mirror of low-only)."""
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE, {RESONANCE_METRIC: BandOverride(high=1400.0)}
+    )
+    band = resolved.metric_targets[RESONANCE_METRIC].feminine
+    assert band.high == 1400.0
+    assert band.low == FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low
+
+
+def test_resolve_override_on_untargeted_profile_is_noop() -> None:
+    """custom_tracking_only names no target band, so an override is a no-op
+    (it must not silently reshape an arbitrary band)."""
+    resolved = resolve_effective_profile(
+        CUSTOM_TRACKING_ONLY, {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)}
+    )
+    assert (
+        resolved.metric_targets[RESONANCE_METRIC]
+        is CUSTOM_TRACKING_ONLY.metric_targets[RESONANCE_METRIC]
+    )

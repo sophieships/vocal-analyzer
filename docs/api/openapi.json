@@ -340,6 +340,17 @@
             ],
             "title": "Goal Profile"
           },
+          "show_classification": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Classification"
+          },
           "whisper_backend": {
             "anyOf": [
               {
@@ -364,6 +375,31 @@
           }
         },
         "title": "ConfigUpdate",
+        "type": "object"
+      },
+      "DisplayPrefsDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "default_timeline_zoom": {
+            "default": "phrase",
+            "enum": [
+              "phrase",
+              "full"
+            ],
+            "title": "Default Timeline Zoom",
+            "type": "string"
+          },
+          "resonance_unit": {
+            "default": "dispersion_hz",
+            "enum": [
+              "dispersion_hz",
+              "vtl_cm"
+            ],
+            "title": "Resonance Unit",
+            "type": "string"
+          }
+        },
+        "title": "DisplayPrefsDTO",
         "type": "object"
       },
       "ExerciseDefinitionView": {
@@ -513,6 +549,131 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LayoutBlockDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "LayoutBlockDTO",
+        "type": "object"
+      },
+      "PreferencesPatch": {
+        "additionalProperties": false,
+        "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric mapped to ``null`` clears that override.",
+        "properties": {
+          "display": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisplayPrefsDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "$ref": "#/components/schemas/LayoutBlockDTO"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
+          "target_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TargetOverrideDTO"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Overrides"
+          }
+        },
+        "title": "PreferencesPatch",
+        "type": "object"
+      },
+      "TargetOverrideDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          }
+        },
+        "title": "TargetOverrideDTO",
         "type": "object"
       },
       "ValidationError": {
@@ -1149,6 +1310,58 @@
         "summary": "Job Events"
       }
     },
+    "/api/v1/preferences": {
+      "get": {
+        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.js store fetches this once on boot and caches it.",
+        "operationId": "get_preferences_api_v1_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Preferences"
+      },
+      "patch": {
+        "description": "Apply a partial update to the preferences document.\n\nOmitted sections are left untouched; a ``target_overrides`` metric mapped\nto ``null`` clears that override. Domain validation (low < high, known\ndisplay vocab) raises 422; layout catalog-legality is validated separately\n(added with the UI catalog).",
+        "operationId": "update_preferences_api_v1_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Preferences"
+      }
+    },
     "/api/v1/profiles": {
       "get": {
         "description": "Return metadata for the four built-in voice goal profiles.\n\nThe dashboard uses this to populate a profile selector and to render\ntarget-band highlighting per profile. Reference profiles share the\nunderlying band data (already exposed via the per-result ``ranges``\npayload) \u2014 what differs is which band each profile targets.",
@@ -1521,6 +1734,23 @@
           }
         },
         "summary": "Get Speaker References"
+      }
+    },
+    "/api/v1/ui/catalog": {
+      "get": {
+        "description": "Enumerate surfaces \u2192 legal block types / fields / caps for layout editing.\n\nThe frontend reads this to drive the \"Customize\" mode (add/swap/reorder) and\nnever invents ids; every layout PATCH is validated against the same catalog.",
+        "operationId": "get_ui_catalog_api_v1_ui_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ui Catalog"
       }
     }
   }

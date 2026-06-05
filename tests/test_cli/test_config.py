@@ -11,6 +11,7 @@ from vocal_analyzer.cli.config import (
     UserConfig,
     get_config_path,
     load_config,
+    persist_config_update,
     save_config,
     update_goal_profile,
     update_whisper_backend,
@@ -204,3 +205,60 @@ def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
     reloaded = load_config(config_path)
     assert reloaded.goal_profile == "androgynous_reference"
     assert reloaded.whisper_model == "tiny"
+
+
+def test_default_user_config_shows_classification() -> None:
+    """Gender coding is on by default (opt-out)."""
+    assert UserConfig().show_classification is True
+
+
+def test_save_and_load_roundtrip_includes_show_classification(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(show_classification=False), config_path)
+
+    assert load_config(config_path).show_classification is False
+    # Persisted as a lowercase TOML boolean so tomllib reads it back as bool.
+    assert "show_classification = false" in config_path.read_text()
+
+
+def test_load_config_legacy_file_without_show_classification_defaults_true(
+    tmp_path: Path,
+) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('whisper_model = "small"\n')
+
+    assert load_config(config_path).show_classification is True
+
+
+def test_load_config_invalid_show_classification_falls_back(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config_path = tmp_path / "config.toml"
+    # A hand-edited non-boolean value must not brick the config.
+    config_path.write_text('show_classification = "yes"\n')
+
+    with caplog.at_level(logging.WARNING):
+        loaded = load_config(config_path)
+
+    assert loaded.show_classification is True
+    assert "show_classification" in caplog.text
+
+
+def test_save_config_rejects_non_boolean_show_classification(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    with pytest.raises(ValueError, match="show_classification must be a boolean"):
+        save_config(UserConfig(show_classification="yes"), config_path)  # type: ignore[arg-type]
+
+
+def test_persist_config_update_toggles_show_classification(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+
+    updated = persist_config_update(show_classification=False, path=config_path)
+
+    # The toggle changes, the unrelated field is preserved.
+    assert updated.show_classification is False
+    reloaded = load_config(config_path)
+    assert reloaded.show_classification is False
+    assert reloaded.goal_profile == "masculine_reference"

@@ -1,0 +1,124 @@
+/*
+ * Descriptor-driven layout primitives for the redesign.
+ *
+ * A surface renders from a `layout` descriptor — an ordered list of blocks
+ * `{ id, type, fields? }` — through a block registry (type -> render fn). The
+ * editability operations (PR 9) are then pure array transforms over that list:
+ * reorder / move / hide / add / swap-field. Keeping them pure makes them
+ * testable without the DOM and keeps "Customize" mode additive rather than a
+ * per-surface rewrite.
+ *
+ * Buildless vanilla JS: attaches window.vaDescriptors in the browser and the
+ * same object on globalThis under Node (so the pure reducers are unit-testable).
+ */
+(function (root) {
+  "use strict";
+
+  // ---- pure descriptor reducers (return NEW arrays; never mutate input) ----
+
+  function cloneBlock(block) {
+    return {
+      id: block.id,
+      type: block.type,
+      fields: Array.isArray(block.fields) ? block.fields.slice() : [],
+    };
+  }
+
+  function indexOfId(blocks, id) {
+    for (let i = 0; i < blocks.length; i++) {
+      if (blocks[i].id === id) return i;
+    }
+    return -1;
+  }
+
+  // Move the block at `fromIndex` so it sits at `toIndex` (clamped).
+  function reorder(blocks, fromIndex, toIndex) {
+    const next = blocks.map(cloneBlock);
+    if (fromIndex < 0 || fromIndex >= next.length) return next;
+    const clampedTo = Math.max(0, Math.min(next.length - 1, toIndex));
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(clampedTo, 0, moved);
+    return next;
+  }
+
+  // Move the block with id `id` to `toIndex`.
+  function move(blocks, id, toIndex) {
+    const from = indexOfId(blocks, id);
+    if (from === -1) return blocks.map(cloneBlock);
+    return reorder(blocks, from, toIndex);
+  }
+
+  // Remove (hide) the block with id `id`.
+  function hide(blocks, id) {
+    return blocks.filter((b) => b.id !== id).map(cloneBlock);
+  }
+
+  // Append a block. No-op if a block with the same id already exists.
+  function addBlock(blocks, block) {
+    if (indexOfId(blocks, block.id) !== -1) return blocks.map(cloneBlock);
+    return blocks.map(cloneBlock).concat([cloneBlock(block)]);
+  }
+
+  // Replace the field list of the block with id `id`.
+  function setFields(blocks, id, fields) {
+    return blocks.map((b) =>
+      b.id === id ? { id: b.id, type: b.type, fields: fields.slice() } : cloneBlock(b),
+    );
+  }
+
+  // Swap one field id for another within a block, preserving position.
+  function swapField(blocks, id, oldField, newField) {
+    return blocks.map((b) => {
+      if (b.id !== id) return cloneBlock(b);
+      const fields = Array.isArray(b.fields) ? b.fields.slice() : [];
+      const at = fields.indexOf(oldField);
+      if (at !== -1) fields[at] = newField;
+      return { id: b.id, type: b.type, fields: fields };
+    });
+  }
+
+  // ---- block registry (type -> render fn) ----
+
+  const registry = Object.create(null);
+
+  function registerBlock(type, renderFn) {
+    registry[type] = renderFn;
+  }
+
+  function getRenderer(type) {
+    return registry[type] || null;
+  }
+
+  // Render a layout into a container element. Each block's render fn receives
+  // (block, ctx) and returns a DOM node (or null to skip). Unknown types are
+  // skipped (logged) rather than throwing, so a stale saved layout degrades
+  // gracefully. DOM-dependent; the pure reducers above carry the tested logic.
+  function renderLayout(container, blocks, ctx) {
+    if (!container) return;
+    while (container.firstChild) container.removeChild(container.firstChild);
+    (blocks || []).forEach((block) => {
+      const renderFn = registry[block.type];
+      if (typeof renderFn !== "function") {
+        if (typeof console !== "undefined") {
+          console.warn("vaDescriptors: no renderer for block type", block.type);
+        }
+        return;
+      }
+      const node = renderFn(block, ctx || {});
+      if (node) container.appendChild(node);
+    });
+  }
+
+  root.vaDescriptors = {
+    reorder: reorder,
+    move: move,
+    hide: hide,
+    addBlock: addBlock,
+    setFields: setFields,
+    swapField: swapField,
+    indexOfId: indexOfId,
+    registerBlock: registerBlock,
+    getRenderer: getRenderer,
+    renderLayout: renderLayout,
+  };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -791,6 +791,36 @@ def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     assert load_config(config_path).goal_profile == "masculine_reference"
 
 
+def test_config_endpoint_exposes_show_classification(client):
+    """`GET /api/v1/config` surfaces the gender-coding toggle state."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    with patch(
+        "vocal_analyzer.web.api.load_config",
+        return_value=UserConfig(show_classification=False),
+    ):
+        resp = client.get("/api/v1/config")
+
+    assert resp.status_code == 200
+    assert resp.json()["show_classification"] is False
+
+
+def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
+    from vocal_analyzer.cli.config import load_config
+
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"show_classification": False})
+
+    assert resp.status_code == 200
+    assert resp.json()["show_classification"] is False
+    assert load_config(config_path).show_classification is False
+
+
 def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
@@ -3514,3 +3544,176 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         "ltas_unavailable"
         in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
     )
+
+
+def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.get("/api/v1/preferences")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["schema_version"] == 1
+    assert body["target_overrides"] == {}
+    # Decision #11: Phrase is the default timeline zoom.
+    assert body["display"]["default_timeline_zoom"] == "phrase"
+
+
+def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175, "anchor": 160}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["target_overrides"]["pitch"]["high"] == 175.0
+    assert load_preferences(path).target_overrides["pitch"].low == 145.0
+
+
+def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+    )
+    resp = client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": None}}
+    )
+    assert resp.status_code == 200
+    assert "pitch" not in resp.json()["target_overrides"]
+
+
+def test_patch_preferences_rejects_inverted_band(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 200, "high": 100}}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_rejects_unknown_display_value(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences", json={"display": {"resonance_unit": "furlongs"}}
+    )
+    # Literal rejection happens at the Pydantic boundary (validation_failed).
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_failed"
+
+
+def test_ui_catalog_endpoint_lists_surfaces(client):
+    resp = client.get("/api/v1/ui/catalog")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert {s["surface"] for s in body["surfaces"]} == {"home", "studio", "practice"}
+    assert any(f["key"] == "formant_dispersion" for f in body["fields"])
+
+
+def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={
+            "layout": {
+                "studio": [
+                    {"id": "verdict", "type": "verdict"},
+                    {"id": "bay", "type": "patch_bay", "fields": ["formant_dispersion"]},
+                ]
+            }
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["layout"]["studio"][1]["type"] == "patch_bay"
+
+
+def test_patch_preferences_rejects_illegal_layout(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"layout": {"studio": [{"id": "x", "type": "not_a_real_block"}]}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["display"]["resonance_unit"] == "vtl_cm"
+    assert load_preferences(path).display.default_timeline_zoom == "full"
+
+
+def test_effective_profile_applies_overrides_and_gender_toggle(monkeypatch):
+    """The display keystone: saved overrides + the gender-coding toggle reach
+    the resolved profile build_metric_displays renders from."""
+    from types import SimpleNamespace
+
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import RESONANCE_METRIC
+    from vocal_analyzer.web.preferences import Preferences, TargetOverride
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(
+        api,
+        "load_preferences",
+        lambda: Preferences(
+            target_overrides={RESONANCE_METRIC: TargetOverride(low=1200.0, high=1400.0)}
+        ),
+    )
+    result = SimpleNamespace(goal_profile="feminine_reference")
+    profile = api._effective_profile_for_result(result)
+
+    # The override reshaped the resonance target band...
+    assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
+    assert profile.metric_targets[RESONANCE_METRIC].feminine.high == 1400.0
+    # ...and gender coding is off (empty classify set).
+    assert profile.classify_metrics == frozenset()
+
+
+def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
+    from types import SimpleNamespace
+
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.web.preferences import Preferences
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(api, "load_preferences", Preferences)
+    result = SimpleNamespace(goal_profile="feminine_reference")
+    profile = api._effective_profile_for_result(result)
+
+    base = get_profile("feminine_reference")
+    assert profile.classify_metrics == base.classify_metrics
+    assert dict(profile.metric_targets) == dict(base.metric_targets)

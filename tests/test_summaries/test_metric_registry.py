@@ -23,11 +23,15 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.summaries.metric_registry import (
     MetricCategory,
     MetricDisplay,
+    MetricFamily,
     build_evidence_status,
     build_evidence_status_catalog,
     build_metric_displays,
     evidence_status_for_metric,
+    family_default_key,
+    is_family_default,
     metric_display_to_dict,
+    metric_family,
     metrics_by_category,
 )
 
@@ -699,6 +703,8 @@ def test_metric_display_to_dict_round_trip_keys():
         "key",
         "label",
         "category",
+        "family",
+        "is_family_default",
         "value",
         "unit",
         "formatted_value",
@@ -706,8 +712,10 @@ def test_metric_display_to_dict_round_trip_keys():
         "tooltip",
         "extras",
     } for d in serialized)
-    # Category serialized as string for JSON transport
+    # Category and family serialized as strings for JSON transport
     assert all(isinstance(d["category"], str) for d in serialized)
+    assert all(isinstance(d["family"], str) for d in serialized)
+    assert all(isinstance(d["is_family_default"], bool) for d in serialized)
 
 
 def test_formatted_values_match_legacy_precision():
@@ -998,3 +1006,62 @@ def test_speaker_similarity_tile_round_trips_through_dict() -> None:
     assert data["key"] == "speaker_similarity"
     assert data["category"] == "secondary"
     assert data["extras"]["reference_name"] == "my_target"
+
+
+def test_resonance_family_default_is_formant_dispersion():
+    """LOCKED policy (§4): formant dispersion is resonance's canonical default."""
+    assert family_default_key(MetricFamily.RESONANCE) == "formant_dispersion"
+    assert is_family_default("formant_dispersion") is True
+    assert metric_family("formant_dispersion") is MetricFamily.RESONANCE
+
+
+def test_vtl_and_formant_medians_are_resonance_but_not_default():
+    """VTL (cm) and F1/F2/F3 share the resonance family but never lead it."""
+    for key in ("vtl_cm", "f1_median", "f2_median", "f3_median"):
+        assert metric_family(key) is MetricFamily.RESONANCE
+        assert is_family_default(key) is False
+
+
+def test_each_family_has_exactly_one_default_metric():
+    """Every non-OTHER family declares exactly one canonical default."""
+    for family in (
+        MetricFamily.PITCH,
+        MetricFamily.RESONANCE,
+        MetricFamily.WEIGHT_QUALITY,
+        MetricFamily.SPECTRAL,
+    ):
+        default = family_default_key(family)
+        assert default is not None
+        assert metric_family(default) is family
+        assert is_family_default(default) is True
+
+
+def test_untagged_keys_resolve_to_other_family():
+    assert metric_family("duration_seconds") is MetricFamily.OTHER
+    assert metric_family("warning_0") is MetricFamily.OTHER
+    assert is_family_default("duration_seconds") is False
+
+
+def test_metric_display_derives_family_from_key():
+    """family / is_family_default are derived, not caller-supplied."""
+    display = MetricDisplay(
+        key="formant_dispersion",
+        label="Resonance",
+        category=MetricCategory.PRIMARY,
+    )
+    assert display.family is MetricFamily.RESONANCE
+    assert display.is_family_default is True
+
+    other = MetricDisplay(key="vtl_cm", label="VTL", category=MetricCategory.SECONDARY)
+    assert other.family is MetricFamily.RESONANCE
+    assert other.is_family_default is False
+
+
+def test_metric_display_to_dict_carries_family_fields():
+    result = _make_result()
+    dispersion = next(
+        m for m in build_metric_displays(result) if m.key == "formant_dispersion"
+    )
+    payload = metric_display_to_dict(dispersion)
+    assert payload["family"] == "Resonance"
+    assert payload["is_family_default"] is True
