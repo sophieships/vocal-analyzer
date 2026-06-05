@@ -36,6 +36,9 @@
         <button class="btn-ghost rounded-lg px-3 h-9 text-sm" id="live-mode-btn" type="button">Live&nbsp;Mic</button>
         <button class="btn-amber rounded-lg px-4 h-9 text-sm" id="upload-btn" type="button">Upload</button>
         <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
+        <a class="icon-btn rounded-lg w-9 h-9 grid place-items-center" data-route="settings" href="#settings" title="Settings" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13a7.9 7.9 0 000-2l2-1.5-2-3.4-2.3 1a8 8 0 00-1.7-1l-.3-2.5h-4l-.3 2.5a8 8 0 00-1.7 1l-2.3-1-2 3.4L4.6 11a7.9 7.9 0 000 2l-2 1.5 2 3.4 2.3-1a8 8 0 001.7 1l.3 2.5h4l.3-2.5a8 8 0 001.7-1l2.3 1 2-3.4-2-1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </a>
         <button id="theme-toggle" class="icon-btn rounded-lg w-9 h-9 grid place-items-center" type="button" title="Toggle theme" aria-label="Toggle light or dark theme">
           <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
           <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -309,6 +312,9 @@
   <!-- ═══ Practice view — rendered by practice.js (feedback ring + live trace) ═══ -->
   <div id="practice-view" class="hidden"></div>
 
+  <!-- ═══ Settings view — rendered by settings.js (targets, gender coding, display prefs) ═══ -->
+  <div id="settings-view" class="hidden"></div>
+
   <!-- ═══ Benchmark dashboard view (dev-only — reachable via #benchmarks) ═══ -->
   <div id="benchmark-view" class="hidden">
     <div class="bench-dashboard">
@@ -459,6 +465,8 @@
   <script src="realtime-dashboard.js"></script>
   <script src="practice-logic.js"></script>
   <script src="practice.js"></script>
+  <script src="settings-logic.js"></script>
+  <script src="settings.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
