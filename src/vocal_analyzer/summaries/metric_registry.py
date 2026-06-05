@@ -51,6 +51,90 @@ class MetricCategory(StrEnum):
     WARNING = "warning"
 
 
+class MetricFamily(StrEnum):
+    """The vocal dimension a metric belongs to.
+
+    Families group the flat metric list into the patch-bays the redesigned
+    surfaces render (see the prototypes). Each family declares a single
+    *canonical default field* (``_FAMILY_DEFAULT_KEYS``); every surface shows
+    that field by default, so cross-surface consistency is enforced here in the
+    registry rather than by matching three frontend files. Users can customize
+    away from the default per-surface, but the default is uniform.
+
+    The values are the human labels the patch-bays use.
+    """
+
+    PITCH = "Pitch"
+    RESONANCE = "Resonance"
+    WEIGHT_QUALITY = "Weight & quality"
+    SPECTRAL = "Spectral & sibilants"
+    OTHER = "Other"
+
+
+# Which family each registry key belongs to. Keys absent here resolve to
+# ``MetricFamily.OTHER`` (duration, sample rate, frame counts, warnings).
+_METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
+    # Pitch
+    "f0": MetricFamily.PITCH,
+    "f0_tilt_coherence": MetricFamily.PITCH,
+    "pitch_expressiveness": MetricFamily.PITCH,
+    "f0_distribution": MetricFamily.PITCH,
+    "pitch_range": MetricFamily.PITCH,
+    "pitch_dynamism_quotient": MetricFamily.PITCH,
+    "percentage_voiced": MetricFamily.PITCH,
+    # Resonance (formant_dispersion is the canonical default — see §4 of the
+    # integration plan; VTL is the same information in cm; F1-F4 are inputs).
+    "formant_dispersion": MetricFamily.RESONANCE,
+    "vtl_cm": MetricFamily.RESONANCE,
+    "f1_median": MetricFamily.RESONANCE,
+    "f2_median": MetricFamily.RESONANCE,
+    "f3_median": MetricFamily.RESONANCE,
+    "f4_median": MetricFamily.RESONANCE,
+    "formant_ceiling_hz": MetricFamily.RESONANCE,
+    "per_vowel_coverage": MetricFamily.RESONANCE,
+    # Weight & quality
+    "hnr_db": MetricFamily.WEIGHT_QUALITY,
+    "cpps_db": MetricFamily.WEIGHT_QUALITY,
+    "voice_quality": MetricFamily.WEIGHT_QUALITY,
+    "voice_quality_perception": MetricFamily.WEIGHT_QUALITY,
+    "jitter_local": MetricFamily.WEIGHT_QUALITY,
+    "shimmer_local": MetricFamily.WEIGHT_QUALITY,
+    # Spectral & sibilants
+    "alpha_ratio": MetricFamily.SPECTRAL,
+    "hammarberg_index": MetricFamily.SPECTRAL,
+    "spectral_slope": MetricFamily.SPECTRAL,
+    "sibilant_cog": MetricFamily.SPECTRAL,
+    "sibilant_spread": MetricFamily.SPECTRAL,
+    "sibilant_skewness": MetricFamily.SPECTRAL,
+    "sibilant_kurtosis": MetricFamily.SPECTRAL,
+}
+
+# The one canonical default field per family. Resonance = formant_dispersion is
+# LOCKED (integration plan §4); the others are the lead readout for each
+# patch-bay and are reversible if a surface needs a different default.
+_FAMILY_DEFAULT_KEYS: Final[dict[MetricFamily, str]] = {
+    MetricFamily.PITCH: "f0",
+    MetricFamily.RESONANCE: "formant_dispersion",
+    MetricFamily.WEIGHT_QUALITY: "hnr_db",
+    MetricFamily.SPECTRAL: "alpha_ratio",
+}
+
+
+def metric_family(metric_key: str) -> MetricFamily:
+    """Return the family for a registry key (``OTHER`` if untagged)."""
+    return _METRIC_FAMILIES.get(metric_key, MetricFamily.OTHER)
+
+
+def family_default_key(family: MetricFamily) -> str | None:
+    """Return the canonical default field key for a family, if any."""
+    return _FAMILY_DEFAULT_KEYS.get(family)
+
+
+def is_family_default(metric_key: str) -> bool:
+    """Whether ``metric_key`` is the canonical default for its own family."""
+    return _FAMILY_DEFAULT_KEYS.get(metric_family(metric_key)) == metric_key
+
+
 @dataclass(frozen=True)
 class MetricDisplay:
     """A labeled, formatted metric ready to render in any output format.
@@ -77,6 +161,16 @@ class MetricDisplay:
     # that reads these keys is responsible for handling the value type
     # it expects.
     extras: dict[str, object] = field(default_factory=dict)
+    # ``family`` and ``is_family_default`` are derived from ``key`` in
+    # ``__post_init__`` (init=False), so they can never drift from the
+    # registry taxonomy — a renderer grouping by family always agrees with
+    # the canonical-default policy without callers having to set anything.
+    family: MetricFamily = field(init=False, default=MetricFamily.OTHER)
+    is_family_default: bool = field(init=False, default=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "family", metric_family(self.key))
+        object.__setattr__(self, "is_family_default", is_family_default(self.key))
 
 
 EVIDENCE_STATUS_SCHEMA_VERSION: Final = "metric-evidence-status-v1"
@@ -1019,6 +1113,8 @@ def metric_display_to_dict(display: MetricDisplay) -> dict:
         "key": display.key,
         "label": display.label,
         "category": display.category.value,
+        "family": display.family.value,
+        "is_family_default": display.is_family_default,
         "value": display.value,
         "unit": display.unit,
         "formatted_value": display.formatted_value,
