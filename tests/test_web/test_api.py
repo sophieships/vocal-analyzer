@@ -1404,14 +1404,43 @@ def test_sessions_endpoint(client):
     resp = client.get("/api/v1/sessions")
 
     assert resp.status_code == 200
-    assert resp.json()["items"] == [
+    payload = resp.json()
+    assert payload["items"] == [
         {
             "id": "session-1",
             "label": "voice.wav",
             "timestamp": "2026-04-02T10:00:00+00:00",
             "filename": "voice.wav",
+            "duration_seconds": None,
+            "headlines": {},
         }
     ]
+    # The current target bands accompany the list for Home's strip/chart.
+    assert set(payload["targets"]) == {"pitch", "resonance"}
+
+
+def test_sessions_endpoint_extracts_headline_metrics(client):
+    """Per-session headline values come from the stored metric payloads."""
+    result = {
+        "metrics": [
+            {"key": "f0", "value": 138.0},
+            {"key": "formant_dispersion", "value": 1142.0},
+            {"key": "pitch_expressiveness", "value": 3.1},
+            {"key": "duration_seconds", "value": 329.0},
+            {"key": "hnr_db", "value": 20.0},  # not a headline metric
+        ]
+    }
+    _seed_job("s-head", status="done", filename="h.wav", result=result)
+
+    item = next(
+        i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "s-head"
+    )
+    assert item["headlines"] == {
+        "f0": 138.0,
+        "formant_dispersion": 1142.0,
+        "pitch_expressiveness": 3.1,
+    }
+    assert item["duration_seconds"] == 329.0
 
 
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):

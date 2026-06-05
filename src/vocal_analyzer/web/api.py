@@ -60,7 +60,10 @@ from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
+    PITCH_METRIC,
+    RESONANCE_METRIC,
     BandOverride,
+    VoiceGoalProfile,
     get_profile,
     resolve_effective_profile,
 )
@@ -212,7 +215,21 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
 }
 
 
-def _effective_profile_for_result(result: AnalysisResult):
+# Headline metrics surfaced per session (Home library + standing strip + trend).
+# One canonical default field per family, matching the registry policy so Home
+# and Studio agree (resonance = formant dispersion).
+_HEADLINE_METRIC_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
+
+
+def _preference_overrides() -> dict[str, BandOverride]:
+    """Build the resolution-layer overrides from the saved web preferences."""
+    return {
+        metric: BandOverride(low=override.low, high=override.high)
+        for metric, override in load_preferences().target_overrides.items()
+    }
+
+
+def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
     """Resolve the effective goal profile used to render a result.
 
     Layers the user's saved target-band overrides and the gender-coding toggle
@@ -220,17 +237,51 @@ def _effective_profile_for_result(result: AnalysisResult):
     (the editability keystone). With no overrides and classification on this is
     behavior-preserving — identical to ``get_profile(result.goal_profile)``.
     """
-    config = load_config()
-    prefs = load_preferences()
-    overrides = {
-        metric: BandOverride(low=override.low, high=override.high)
-        for metric, override in prefs.target_overrides.items()
-    }
     return resolve_effective_profile(
         get_profile(result.goal_profile),
-        overrides,
-        show_classification=config.show_classification,
+        _preference_overrides(),
+        show_classification=load_config().show_classification,
     )
+
+
+def _current_effective_profile() -> VoiceGoalProfile:
+    """Resolve the effective profile for surfaces with no single result in hand
+    (Home trend / standing strip): base = the user's selected goal profile."""
+    return resolve_effective_profile(
+        get_profile(load_config().goal_profile),
+        _preference_overrides(),
+        show_classification=load_config().show_classification,
+    )
+
+
+def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float] | None:
+    """Return the {low, high} of the band the profile targets for a metric."""
+    ranges = profile.metric_targets.get(metric_key)
+    label = profile.target_labels.get(metric_key)
+    if ranges is None or label is None:
+        return None
+    band = getattr(ranges, label, None)
+    if band is None:
+        return None
+    return {"low": band.low, "high": band.high}
+
+
+def _session_headlines(result_blob: dict[str, Any] | None) -> tuple[dict[str, float], float | None]:
+    """Extract the headline metric values + duration from a stored result blob."""
+    metrics = (result_blob or {}).get("metrics") or []
+    by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
+    headlines = {
+        key: by_key[key]["value"]
+        for key in _HEADLINE_METRIC_KEYS
+        if isinstance(by_key.get(key), dict) and by_key[key].get("value") is not None
+    }
+    duration_entry = by_key.get("duration_seconds")
+    duration = (
+        duration_entry["value"]
+        if isinstance(duration_entry, dict) and duration_entry.get("value") is not None
+        else None
+    )
+    return headlines, duration
 
 
 def run_workspace_analysis(
@@ -1658,17 +1709,27 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
                 status=500,
             ),
         )
+    items = []
+    for job in jobs:
+        headlines, duration = _session_headlines(job.result)
+        items.append({
+            "id": job.id,
+            "label": job.label,
+            "timestamp": job.created_at,
+            "filename": job.filename,
+            "duration_seconds": duration,
+            "headlines": headlines,
+        })
+    # Current target bands (resolved profile) so Home's standing strip + trend
+    # chart can shade the band without a second round trip. Cheap to compute.
+    profile = _current_effective_profile()
     return JSONResponse({
-        "items": [
-            {
-                "id": job.id,
-                "label": job.label,
-                "timestamp": job.created_at,
-                "filename": job.filename,
-            }
-            for job in jobs
-        ],
+        "items": items,
         "next_cursor": next_cursor,
+        "targets": {
+            "pitch": _target_band(profile, PITCH_METRIC),
+            "resonance": _target_band(profile, RESONANCE_METRIC),
+        },
     })
 
 
