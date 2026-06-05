@@ -119,6 +119,15 @@ _FAMILY_DEFAULT_KEYS: Final[dict[MetricFamily, str]] = {
     MetricFamily.SPECTRAL: "alpha_ratio",
 }
 
+# Import-time guards: a default must be a real tagged key in its own family,
+# and OTHER never declares a default. Catches a taxonomy typo at startup rather
+# than silently making is_family_default always False for a family.
+assert all(key in _METRIC_FAMILIES for key in _FAMILY_DEFAULT_KEYS.values())
+assert all(
+    _METRIC_FAMILIES[key] is family for family, key in _FAMILY_DEFAULT_KEYS.items()
+)
+assert MetricFamily.OTHER not in _FAMILY_DEFAULT_KEYS
+
 
 def metric_family(metric_key: str) -> MetricFamily:
     """Return the family for a registry key (``OTHER`` if untagged)."""

@@ -110,8 +110,16 @@ _SURFACES: dict[str, SurfaceCatalog] = {
     "practice": SurfaceCatalog("practice", max_blocks=8, block_types=_PRACTICE_BLOCKS),
 }
 
-# Guard: every catalog surface is a known preferences layout surface.
+# Guards: every catalog surface is a known preferences layout surface, and any
+# explicit allowed_fields restriction names only real registry keys (so a typo
+# can't silently make a field un-addable). Caught at import, like the rest.
 assert set(_SURFACES) == set(LAYOUT_SURFACES)
+_KNOWN_FIELD_KEYS = frozenset(known_metric_keys())
+for _surface in _SURFACES.values():
+    for _block in _surface.block_types:
+        assert set(_block.allowed_fields) <= _KNOWN_FIELD_KEYS, (
+            f"{_block.type} declares unknown allowed_fields"
+        )
 
 
 def get_surface_catalog(surface: str) -> SurfaceCatalog | None:
