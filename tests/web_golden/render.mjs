@@ -50,6 +50,13 @@ class HarnessResourceLoader extends ResourceLoader {
       // in beforeParse, so an empty script body is fine.
       return Promise.resolve(Buffer.from(""));
     }
+    // Stylesheets don't affect the DOM-structure golden, and the production
+    // Tailwind bundle uses modern CSS (@layer / color-mix / @property) that
+    // jsdom's CSS parser rejects with "Could not parse CSS stylesheet". Return
+    // an empty body so no stylesheet is parsed.
+    if (url.endsWith(".css")) {
+      return Promise.resolve(Buffer.from(""));
+    }
     return super.fetch(url, options);
   }
 }
@@ -68,6 +75,17 @@ function makeFetchStub() {
     [/\/api\/v1\/docs-links/, {}],
     [/\/api\/v1\/sessions/, []],
     [/\/api\/v1\/references/, { references: [] }],
+    // Boot-time preferences load (prefs.js) — minimal valid prefs document so
+    // the warm-cache boot resolves without a console.warn (which fails the test).
+    [
+      /\/api\/v1\/preferences/,
+      {
+        schema_version: 1,
+        target_overrides: {},
+        layout: {},
+        display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+      },
+    ],
   ];
 
   return async (input) => {
