@@ -159,6 +159,7 @@
     var main = el("main", { class: "va-settings max-w-[1040px] mx-auto px-6" });
 
     main.appendChild(el("section", { class: "reveal pt-9 pb-2", children: [
+      el("a", { class: "text-xs nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
       el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
       el("p", { class: "text-fog mt-1.5", text:
         "Saved to your config and preferences — they drive every surface: Analyze, Practice, and Home stay in sync." }),
@@ -189,6 +190,14 @@
         + "default, centimetres when that's more intuitive.", ui.unitSeg),
       settingRow("Default timeline zoom",
         "Where the Analyze timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
+    ] }));
+
+    // Layout
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+      el("p", { class: "kicker mb-2", text: "Layout" }),
+      settingRow("Per-surface panel layout",
+        "Home, Analyze, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
+        el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
     ] }));
 
     // Save bar
@@ -331,6 +340,15 @@
     initBands();
     renderBands();
     syncControls();
+  }
+
+  function resetLayouts() {
+    prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
+      setStatus("Layouts reset.");
+    }).catch(function (err) {
+      console.warn("Layout reset failed", err);
+      setStatus("Couldn't reset layouts — try again.");
+    });
   }
 
   // ── sync controls + save affordance to state ────────────────────────────────
