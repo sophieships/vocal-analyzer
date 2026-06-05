@@ -65,6 +65,15 @@ assert.deepStrictEqual(swapped.find((b) => b.id === 'a').fields, ['vtl_cm'], 'sw
 assert.deepStrictEqual(swapped.find((b) => b.id === 'b').fields, [], 'swapField leaves others');
 assert.strictEqual(JSON.stringify(base), snapshot, 'swapField is pure');
 
+// reorder clamps an out-of-range target index; move with an unknown id is a no-op clone
+assert.deepStrictEqual(
+  D.reorder(base, 0, 99).map((b) => b.id), ['b', 'c', 'a'], 'reorder clamps toIndex',
+);
+assert.deepStrictEqual(
+  D.move(base, 'nope', 0).map((b) => b.id), ['a', 'b', 'c'], 'move unknown id is no-op',
+);
+assert.strictEqual(JSON.stringify(base), snapshot, 'reorder/move stay pure');
+
 loadGlobal(prefsPath);
 const makeStore = globalThis.vaCreatePrefsStore;
 
@@ -152,6 +161,28 @@ function resp(ok, payload, status) {
   assert.ok(threw, 'failed patch rejects');
   assert.deepStrictEqual(store3.get(), prior, 'failed patch reverts to prior state');
   assert.strictEqual(errs.length, 1, 'onError called once on failure');
+
+  // load() rejects on a non-ok response (no silent default)
+  const store4 = makeStore({ fetch: () => resp(false, {}, 500), url: (p) => p });
+  let loadThrew = false;
+  try {
+    await store4.load();
+  } catch (e) {
+    loadThrew = true;
+  }
+  assert.ok(loadThrew, 'load rejects on non-ok response');
+  assert.strictEqual(store4.get(), null, 'failed load leaves state unset');
+
+  // patch with no optimistic value: no pre-notify, cache jumps straight to server
+  const serverOnly = {
+    schema_version: 1, target_overrides: {}, layout: {}, display: loaded.display,
+  };
+  const store5notes = [];
+  const store5 = makeStore({ fetch: () => resp(true, serverOnly), url: (p) => p });
+  store5.subscribe((s) => store5notes.push(s));
+  await store5.patch({ display: serverOnly.display });
+  assert.strictEqual(store5notes.length, 1, 'no-optimistic patch notifies once (server only)');
+  assert.deepStrictEqual(store5.get(), serverOnly, 'no-optimistic patch reconciles');
 
   console.log('OK');
 })().catch((e) => {

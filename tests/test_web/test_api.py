@@ -3657,3 +3657,63 @@ def test_patch_preferences_rejects_illegal_layout(client, tmp_path, monkeypatch)
     )
     assert resp.status_code == 422
     assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["display"]["resonance_unit"] == "vtl_cm"
+    assert load_preferences(path).display.default_timeline_zoom == "full"
+
+
+def test_effective_profile_applies_overrides_and_gender_toggle(monkeypatch):
+    """The display keystone: saved overrides + the gender-coding toggle reach
+    the resolved profile build_metric_displays renders from."""
+    from types import SimpleNamespace
+
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import RESONANCE_METRIC
+    from vocal_analyzer.web.preferences import Preferences, TargetOverride
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(
+        api,
+        "load_preferences",
+        lambda: Preferences(
+            target_overrides={RESONANCE_METRIC: TargetOverride(low=1200.0, high=1400.0)}
+        ),
+    )
+    result = SimpleNamespace(goal_profile="feminine_reference")
+    profile = api._effective_profile_for_result(result)
+
+    # The override reshaped the resonance target band...
+    assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
+    assert profile.metric_targets[RESONANCE_METRIC].feminine.high == 1400.0
+    # ...and gender coding is off (empty classify set).
+    assert profile.classify_metrics == frozenset()
+
+
+def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
+    from types import SimpleNamespace
+
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.web.preferences import Preferences
+
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(api, "load_preferences", Preferences)
+    result = SimpleNamespace(goal_profile="feminine_reference")
+    profile = api._effective_profile_for_result(result)
+
+    base = get_profile("feminine_reference")
+    assert profile.classify_metrics == base.classify_metrics
+    assert dict(profile.metric_targets) == dict(base.metric_targets)
