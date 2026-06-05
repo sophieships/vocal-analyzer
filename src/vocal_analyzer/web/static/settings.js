@@ -400,8 +400,9 @@
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      // prefs.patch reverts its own optimistic update on failure; config is only
-      // written after prefs resolves, so report which half (if any) landed.
+      // prefs.patch here is pessimistic (no optimisticNext), so a rejected PATCH
+      // leaves the cache untouched; config is only written after prefs resolves,
+      // so prefsSaved tells us which half (if any) actually landed.
       setStatus(prefsSaved
         ? "Saved your targets, but the profile/gender didn't — try Save again."
         : "Couldn't save — try again.");
