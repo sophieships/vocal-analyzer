@@ -109,6 +109,13 @@ def test_static_index_loads_design_system_and_stores() -> None:
     assert '<script src="descriptors.js"></script>' in source
 
 
+def test_shell_assets_exist_on_disk() -> None:
+    """Every stylesheet/script the shell references must actually be served, so
+    a rename can't ship a 404 the index-string assertions wouldn't catch."""
+    for asset in ("theme.js", "tokens.css", "dist/app.css", "prefs.js", "descriptors.js"):
+        assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
+
+
 def test_mic_capture_worklet_stays_self_contained() -> None:
     source = (STATIC_DIR / "mic-capture-worklet.js").read_text()
 
