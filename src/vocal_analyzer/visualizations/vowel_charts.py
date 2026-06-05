@@ -105,8 +105,11 @@ def render_vowel_space_svg(
         f"F1 (Hz) \u2191 close \u2003 open \u2193</text>"
     )
 
-    # Reference centers
+    # Reference centers. Cluster circles render behind the data; the class
+    # labels render on TOP of the dots (after them) with a dark halo so they
+    # stay legible where vowel clusters overlap the scatter (issue #304).
     ref_marks: list[str] = []
+    ref_labels: list[str] = []
     for vc_name, vc_data in VOWEL_CLASSES.items():
         f1c = float(vc_data["f1_center"])
         f2c = float(vc_data["f2_center"])
@@ -118,10 +121,11 @@ def render_vowel_space_svg(
             f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="12" '
             f'fill="{color}" opacity="0.12"/>'
         )
-        ref_marks.append(
+        ref_labels.append(
             f'<text x="{rx:.1f}" y="{ry - 14:.1f}" '
             f'text-anchor="middle" font-size="8" '
-            f'fill="{color}" opacity="0.6" '
+            f'fill="{color}" paint-order="stroke" '
+            f'stroke="#0E1014" stroke-width="2.5" stroke-linejoin="round" '
             f'font-family="Menlo,Consolas,monospace">'
             f"{_esc(short_label)}</text>"
         )
@@ -147,7 +151,8 @@ def render_vowel_space_svg(
         f'aria-label="Vowel space scatter chart">\n'
         + "\n".join(grid) + "\n"
         + "\n".join(ref_marks) + "\n"
-        + "\n".join(dots) + "\n</svg>"
+        + "\n".join(dots) + "\n"
+        + "\n".join(ref_labels) + "\n</svg>"
     )
 
 

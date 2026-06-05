@@ -9,14 +9,32 @@
   },
   "ranges": {
     "pitch": {
-      "masculine": {"low": 90, "high": 155},
-      "androgynous": {"low": 155, "high": 165},
-      "feminine": {"low": 165, "high": 255}
+      "masculine": {
+        "low": 90,
+        "high": 155
+      },
+      "androgynous": {
+        "low": 155,
+        "high": 165
+      },
+      "feminine": {
+        "low": 165,
+        "high": 255
+      }
     },
     "formant_dispersion": {
-      "masculine": {"low": 800, "high": 1000},
-      "androgynous": {"low": 1000, "high": 1050},
-      "feminine": {"low": 1050, "high": 1300}
+      "masculine": {
+        "low": 800,
+        "high": 1000
+      },
+      "androgynous": {
+        "low": 1000,
+        "high": 1050
+      },
+      "feminine": {
+        "low": 1050,
+        "high": 1300
+      }
     }
   },
   "metrics": [
@@ -29,7 +47,15 @@
       "formatted_value": "182.4 Hz",
       "classification": "feminine",
       "tooltip": "Median pitch over voiced frames.",
-      "extras": {}
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
+      "family": "Pitch",
+      "is_family_default": true
     },
     {
       "key": "formant_dispersion",
@@ -40,7 +66,15 @@
       "formatted_value": "1078.0 Hz",
       "classification": "feminine",
       "tooltip": "Average spacing between F1, F2, and F3.",
-      "extras": {}
+      "extras": {
+        "evidence_status": {
+          "tier": "continuity-tested",
+          "label": "Continuity-tested",
+          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+        }
+      },
+      "family": "Resonance",
+      "is_family_default": true
     },
     {
       "key": "hnr",
@@ -54,7 +88,9 @@
       "extras": {
         "confidence": "high"
       },
-      "docsUrl": "/docs/reference/voice-quality.html#hnr"
+      "docsUrl": "/docs/reference/voice-quality.html#hnr",
+      "family": "Other",
+      "is_family_default": false
     },
     {
       "key": "cpps",
@@ -66,13 +102,10 @@
       "classification": null,
       "tooltip": "Periodicity / clarity cue from the cepstrum.",
       "extras": {
-        "confidence": "medium",
-        "evidence_status": {
-          "tier": "acoustic-anchor",
-          "label": "Acoustic anchor",
-          "description": "Cross-checked against published acoustic references."
-        }
-      }
+        "confidence": "medium"
+      },
+      "family": "Other",
+      "is_family_default": false
     },
     {
       "key": "sibilant_cog",
@@ -85,8 +118,15 @@
       "tooltip": "Spectral centroid over detected sibilant frames.",
       "extras": {
         "confidence": "medium",
-        "method": "energy_heuristic"
-      }
+        "method": "energy_heuristic",
+        "evidence_status": {
+          "tier": "continuity-tested",
+          "label": "Continuity-tested",
+          "description": "Tracked against blessed benchmark baselines to catch regression drift over time."
+        }
+      },
+      "family": "Spectral & sibilants",
+      "is_family_default": false
     },
     {
       "key": "f1_median",
@@ -97,7 +137,15 @@
       "formatted_value": "612.0 Hz",
       "classification": null,
       "tooltip": "Median first formant across voiced frames.",
-      "extras": {}
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
+      "family": "Resonance",
+      "is_family_default": false
     },
     {
       "key": "f2_median",
@@ -108,7 +156,15 @@
       "formatted_value": "1748.0 Hz",
       "classification": null,
       "tooltip": "Median second formant across voiced frames.",
-      "extras": {}
+      "extras": {
+        "evidence_status": {
+          "tier": "externally anchored",
+          "label": "Externally anchored",
+          "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane."
+        }
+      },
+      "family": "Resonance",
+      "is_family_default": false
     },
     {
       "key": "duration",
@@ -119,7 +175,9 @@
       "formatted_value": "12.3 s",
       "classification": null,
       "tooltip": "",
-      "extras": {}
+      "extras": {},
+      "family": "Other",
+      "is_family_default": false
     }
   ],
   "evidence_status": {
@@ -140,9 +198,21 @@
       "descriptive": 2
     },
     "metrics": [
-      {"key": "cpps", "label": "Cepstral Peak Prominence (Smoothed)", "tier": "acoustic-anchor"},
-      {"key": "hnr", "label": "Harmonics-to-Noise Ratio", "tier": "descriptive"},
-      {"key": "sibilant_cog", "label": "Sibilant /s/ Center of Gravity", "tier": "descriptive"}
+      {
+        "key": "cpps",
+        "label": "Cepstral Peak Prominence (Smoothed)",
+        "tier": "acoustic-anchor"
+      },
+      {
+        "key": "hnr",
+        "label": "Harmonics-to-Noise Ratio",
+        "tier": "descriptive"
+      },
+      {
+        "key": "sibilant_cog",
+        "label": "Sibilant /s/ Center of Gravity",
+        "tier": "descriptive"
+      }
     ]
   },
   "vowel_space_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\" width=\"100%\"><rect x=\"0\" y=\"0\" width=\"200\" height=\"120\" fill=\"#0F1117\"/><circle cx=\"60\" cy=\"40\" r=\"4\" fill=\"#E6C04A\"/><circle cx=\"140\" cy=\"80\" r=\"4\" fill=\"#D94A8C\"/><text x=\"60\" y=\"32\" fill=\"#E8E9ED\" font-size=\"8\">i</text><text x=\"140\" y=\"96\" fill=\"#E8E9ED\" font-size=\"8\">a</text></svg>",

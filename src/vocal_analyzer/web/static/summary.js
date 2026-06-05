@@ -506,5 +506,8 @@ function applyDocsLinks(metrics, docsLinks) {
 
 window.buildSummary = buildSummary;
 window.renderEvidenceStatus = renderEvidenceStatus;
+// Exposed so the redesigned Studio (studio.js) can reuse the security-safe
+// server-SVG vowel-chart injection without re-running the legacy buildSummary.
+window.renderVowelCharts = renderVowelCharts;
 window._fetchDocsLinks = _fetchDocsLinks;
 window._applyDocsLinks = applyDocsLinks;
