@@ -228,10 +228,11 @@ def resolve_effective_profile(
     editable targets and the gender-coding toggle need no per-consumer rewrite:
 
     - Each ``overrides`` entry reshapes the band the base profile *targets* for
-      that metric (named by ``base.target_labels``, defaulting to ``feminine``
-      when the base names none). An override with an inverted or degenerate band
-      is ignored rather than raising — the Settings write path validates edits;
-      resolution stays total.
+      that metric (named by ``base.target_labels``). A profile that names no
+      target band for the metric (e.g. ``CUSTOM_TRACKING_ONLY``) has nothing to
+      reshape, so the override is a no-op. An override with an inverted or
+      degenerate band is likewise ignored rather than raising — the Settings
+      write path validates edits; resolution stays total.
     - ``show_classification=False`` empties ``classify_metrics`` (gender coding
       off) while keeping the target bands intact — the same mechanism as the
       built-in ``CUSTOM_TRACKING_ONLY`` profile, but with the target band still
