@@ -17,7 +17,7 @@ Issue #100. Architecture sketch in `docs/design/metric-model-v3.md`.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
@@ -25,6 +25,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
     MetricRanges,
+    Range,
 )
 
 # Canonical metric keys used by profiles. Matches the keys that
@@ -190,3 +191,72 @@ def validate_profile_key(key: str) -> str:
 def get_profile(key: str) -> VoiceGoalProfile:
     """Look up a built-in profile by key. Raises on unknown."""
     return BUILTIN_PROFILES[validate_profile_key(key)]
+
+
+# --- Effective-profile resolution (the editability keystone) -----------------
+
+
+@dataclass(frozen=True)
+class BandOverride:
+    """A user override of a metric's target band (low/high only).
+
+    Kept in ``models`` (not the web layer's richer ``TargetOverride``, which
+    also carries an exercise ``anchor``) so ``resolve_effective_profile`` stays
+    a pure model operation with no web dependency. Either bound may be ``None``
+    to leave that edge at the base profile's value.
+    """
+
+    low: float | None = None
+    high: float | None = None
+
+
+def resolve_effective_profile(
+    base: VoiceGoalProfile,
+    overrides: Mapping[str, BandOverride] | None = None,
+    *,
+    show_classification: bool = True,
+) -> VoiceGoalProfile:
+    """Compose a base profile with user overrides into the effective profile.
+
+    This is the single funnel every downstream consumer reads (classification,
+    the spectrum bands, the timeline zones, realtime scoring, exercises), so
+    editable targets and the gender-coding toggle need no per-consumer rewrite:
+
+    - Each ``overrides`` entry reshapes the band the base profile *targets* for
+      that metric (named by ``base.target_labels``, defaulting to ``feminine``
+      when the base names none). An override with an inverted or degenerate band
+      is ignored rather than raising — the Settings write path validates edits;
+      resolution stays total.
+    - ``show_classification=False`` empties ``classify_metrics`` (gender coding
+      off) while keeping the target bands intact — the same mechanism as the
+      built-in ``CUSTOM_TRACKING_ONLY`` profile, but with the target band still
+      available for the meters/timeline.
+
+    With no overrides and ``show_classification=True`` this is **behavior-
+    preserving**: it returns a profile equivalent to ``base``.
+    """
+    new_targets = dict(base.metric_targets)
+    for metric_key, override in (overrides or {}).items():
+        base_ranges = new_targets.get(metric_key)
+        if base_ranges is None:
+            continue  # unknown metric — ignore
+        if override.low is None and override.high is None:
+            continue  # nothing to reshape
+        band_name = base.target_labels.get(metric_key, "feminine")
+        existing: Range = getattr(base_ranges, band_name)
+        new_low = override.low if override.low is not None else existing.low
+        new_high = override.high if override.high is not None else existing.high
+        if not new_low < new_high:
+            continue  # degenerate band — keep the base, let Settings validate
+        reshaped = replace(existing, low=new_low, high=new_high)
+        new_targets[metric_key] = replace(base_ranges, **{band_name: reshaped})
+
+    classify = base.classify_metrics if show_classification else frozenset()
+    return VoiceGoalProfile(
+        key=base.key,
+        display_name=base.display_name,
+        description=base.description,
+        metric_targets=new_targets,
+        target_labels=base.target_labels,
+        classify_metrics=classify,
+    )

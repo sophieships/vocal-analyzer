@@ -60,6 +60,9 @@ from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
+    BandOverride,
+    get_profile,
+    resolve_effective_profile,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -206,6 +209,27 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
+
+
+def _effective_profile_for_result(result: AnalysisResult):
+    """Resolve the effective goal profile used to render a result.
+
+    Layers the user's saved target-band overrides and the gender-coding toggle
+    over the result's base profile, so the whole app reads one resolved profile
+    (the editability keystone). With no overrides and classification on this is
+    behavior-preserving — identical to ``get_profile(result.goal_profile)``.
+    """
+    config = load_config()
+    prefs = load_preferences()
+    overrides = {
+        metric: BandOverride(low=override.low, high=override.high)
+        for metric, override in prefs.target_overrides.items()
+    }
+    return resolve_effective_profile(
+        get_profile(result.goal_profile),
+        overrides,
+        show_classification=config.show_classification,
+    )
 
 
 def run_workspace_analysis(
@@ -898,7 +922,11 @@ def _run_analysis(
                     }
 
         # Build the canonical metric displays + a data-only summary paragraph.
-        metric_displays = build_metric_displays(result)
+        # Route through the resolved profile so saved target-band overrides and
+        # the gender-coding toggle take effect (behavior-preserving by default).
+        metric_displays = build_metric_displays(
+            result, goal_profile=_effective_profile_for_result(result)
+        )
         metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
         summary = generate_summary(result)
 
