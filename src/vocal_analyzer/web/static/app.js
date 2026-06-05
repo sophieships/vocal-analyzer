@@ -88,9 +88,21 @@
   // saved default from /api/v1/config.
 
   const modelSelect = document.getElementById('settings-whisper-model');
+  const backendSelect = document.getElementById('settings-whisper-backend');
+
+  function populateSelect(select, values) {
+    if (!select) return;
+    select.replaceChildren();
+    for (const name of values) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
+    }
+  }
 
   async function initWhisperModelOptions() {
-    if (!modelSelect) return;
+    if (!modelSelect && !backendSelect) return;
     let payload;
     try {
       const resp = await fetch(window.apiClient.getConfig());
@@ -107,26 +119,30 @@
     const models = Array.isArray(payload.supported_models)
       ? payload.supported_models
       : [];
+    const backends = Array.isArray(payload.supported_backends)
+      ? payload.supported_backends
+      : [];
     const defaultModel = payload.whisper_model || models[0] || '';
+    const defaultBackend = payload.whisper_backend || backends[0] || '';
     persistedConfig = payload;
 
-    modelSelect.replaceChildren();
-    for (const name of models) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      modelSelect.appendChild(option);
-    }
+    populateSelect(modelSelect, models);
+    populateSelect(backendSelect, backends);
 
-    if (defaultModel) modelSelect.value = defaultModel;
+    if (modelSelect && defaultModel) modelSelect.value = defaultModel;
+    if (backendSelect && defaultBackend) backendSelect.value = defaultBackend;
     updateSaveDefaultsState();
   }
 
   initWhisperModelOptions();
 
   function updateSaveDefaultsState() {
-    if (!saveDefaultsBtn || !modelSelect || !persistedConfig) return;
-    saveDefaultsBtn.disabled = modelSelect.value === persistedConfig.whisper_model;
+    if (!saveDefaultsBtn || !persistedConfig) return;
+    const modelUnchanged = !modelSelect
+      || modelSelect.value === persistedConfig.whisper_model;
+    const backendUnchanged = !backendSelect
+      || backendSelect.value === persistedConfig.whisper_backend;
+    saveDefaultsBtn.disabled = modelUnchanged && backendUnchanged;
   }
 
   if (settingsForm) {
@@ -135,13 +151,16 @@
 
   if (saveDefaultsBtn) {
     saveDefaultsBtn.addEventListener('click', async () => {
-      if (!modelSelect) return;
+      if (!modelSelect && !backendSelect) return;
       saveDefaultsBtn.disabled = true;
+      const body = {};
+      if (modelSelect) body.whisper_model = modelSelect.value;
+      if (backendSelect) body.whisper_backend = backendSelect.value;
       try {
         const resp = await fetch(window.apiClient.getConfig(), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ whisper_model: modelSelect.value }),
+          body: JSON.stringify(body),
         });
         const payload = await resp.json();
         if (!resp.ok) throw new Error(readApiError(payload, 'Failed to save defaults.'));

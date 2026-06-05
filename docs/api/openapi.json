@@ -55,6 +55,17 @@
             ],
             "title": "Alignment Language"
           },
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
           "formant_mode": {
             "anyOf": [
               {
@@ -193,6 +204,17 @@
             ],
             "title": "Alignment Language"
           },
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",
@@ -317,6 +339,17 @@
               }
             ],
             "title": "Goal Profile"
+          },
+          "whisper_backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whisper Backend"
           },
           "whisper_model": {
             "anyOf": [

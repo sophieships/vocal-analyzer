@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vocal Analyzer — Home</title>
+
+<!-- set theme before paint (no flash) -->
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem('va-theme');
+      var t = s || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+
+<!-- Distinctive type: Archivo (technical grotesque) + Martian Mono (instrument readout) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono:    "Martian Mono", ui-monospace, "SF Mono", monospace;
+  }
+</style>
+
+<style>
+  /* ── Design tokens (plain CSS so var() resolves regardless of Tailwind tree-shaking) ── */
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --ink:        #0E1014;   /* page surface */
+    --raise:      #15181F;   /* faint raised (dropzone interior, hover) */
+    --line:       #262C38;   /* engraved hairline */
+    --line-2:     #333B49;
+    --chalk:      #ECEDF1;   /* primary text */
+    --fog:        #9AA1B1;   /* secondary */
+    --fog-2:      #6B7383;   /* dim labels */
+    --amber-fill: #F2B33D;   /* signal — used as fills/meters */
+    --amber-ink:  #F2B33D;   /* signal — used as text/links (contrast-safe per theme) */
+    --amber-deep: #B97F1C;
+    --mint:       #3FD8A4;   /* on-target — fills/bands */
+    --mint-ink:   #4FE0AE;   /* on-target — text */
+    --mint-deep:  #1C8B66;
+    --rust:       #E8675F;
+    --azure:      #5AA0E6;
+    --glow:       rgba(242,179,61,0.10);
+    --grain:      0.045;
+    --vignette:   rgba(0,0,0,0.35);
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --ink:        #F4F1EA;   /* warm drafting paper */
+    --raise:      #FBF9F3;
+    --line:       #DED8CB;   /* warm hairline */
+    --line-2:     #CAC3B2;
+    --chalk:      #23262C;   /* ink */
+    --fog:        #585B60;
+    --fog-2:      #8C887E;
+    --amber-fill: #E0A52E;
+    --amber-ink:  #976310;   /* deep ocher — readable on paper */
+    --amber-deep: #B07614;
+    --mint:       #2BB082;
+    --mint-ink:   #156F52;
+    --mint-deep:  #15795A;
+    --rust:       #C5524A;
+    --azure:      #3C73BD;
+    --glow:       rgba(224,165,46,0.12);
+    --grain:      0.05;
+    --vignette:   rgba(120,110,90,0.05);
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-display);
+    background: var(--ink);
+    color: var(--chalk);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: 0.005em;
+    transition: background .35s ease, color .35s ease;
+  }
+  /* atmosphere: console glow + film grain + soft vignette (no cards needed) */
+  body::before {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(1100px 520px at 8% -8%, var(--glow), transparent 58%),
+      radial-gradient(120% 80% at 50% 120%, var(--vignette), transparent 60%);
+  }
+  body::after {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:var(--grain); mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .font-600 { font-weight: 600; } .font-700 { font-weight: 700; } .font-800 { font-weight: 800; }
+  .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+
+  /* ── Separation language: engraved rules + margin labels + scorelines (NOT cards) ── */
+  .rule { border-top: 1px solid var(--line); }
+  .kicker {
+    display:flex; align-items:center; gap:.55rem;
+    font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; color:var(--fog-2);
+  }
+  .kicker::before { content:""; width:6px; height:6px; border-radius:1.5px; background:var(--amber-fill); box-shadow:0 0 7px var(--glow); }
+  /* vertical scorelines between channel cells */
+  .score { display:grid; }
+  .score > div { padding: 0 1.6rem; }
+  .score > div:first-child { padding-left: 0; }
+  .score > div + div { border-left: 1px solid var(--line); }
+
+  /* segmented LED meter (built by JS) */
+  .led { display:flex; gap:2px; height:30px; align-items:flex-end; }
+  .led .seg {
+    flex:1; border-radius:1.5px; background: var(--line);
+    height: 38%; transform-origin:bottom; transform: scaleY(.35); opacity:.6;
+    transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .5s, background .5s;
+  }
+  .led .seg.band { height: 100%; background: color-mix(in srgb, var(--mint) 20%, var(--line)); }
+  .led.go .seg.on { opacity:1; transform: scaleY(1); background: linear-gradient(to top, var(--amber-deep), var(--amber-fill)); }
+  .led.go .seg.on.band { background: linear-gradient(to top, var(--mint-deep), var(--mint)); box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent); }
+
+  /* status pills */
+  .pill { font-size:.62rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:.18rem .5rem; border-radius:999px; }
+  .pill-ready { color: var(--mint-ink); background: color-mix(in srgb, var(--mint) 12%, transparent); border:1px solid color-mix(in srgb, var(--mint) 30%, transparent); }
+  .pill-analyzing { color: var(--amber-ink); background: color-mix(in srgb, var(--amber-fill) 13%, transparent); border:1px solid color-mix(in srgb, var(--amber-fill) 30%, transparent); }
+  .pill-queued { color: var(--fog); background: color-mix(in srgb, var(--fog) 9%, transparent); border:1px solid var(--line-2); }
+
+  .bar { height:5px; border-radius:999px; background: var(--line); overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:999px; background: linear-gradient(90deg, var(--amber-deep), var(--amber-fill)); box-shadow:0 0 8px var(--glow); animation: breathe 2.2s ease-in-out infinite; }
+  @keyframes breathe { 0%,100%{ filter:brightness(.85) } 50%{ filter:brightness(1.15) } }
+
+  /* gender-position micro-indicator (kept for "where this take sits") */
+  .pos { position:relative; height:6px; border-radius:999px;
+    background: linear-gradient(90deg, var(--azure) 0%, var(--azure) 34%, var(--amber-fill) 50%, var(--rust) 66%, var(--rust) 100%);
+    opacity:.6; }
+  .pos > b { position:absolute; top:50%; width:10px; height:10px; border-radius:999px; background:var(--chalk); transform:translate(-50%,-50%); box-shadow:0 0 0 2px var(--ink), 0 0 8px rgba(0,0,0,.5); }
+
+  .drop { border:1.5px dashed var(--line-2); background:var(--raise); transition: border-color .25s, background .25s; }
+  .drop:hover { border-color: var(--amber-fill); background: color-mix(in srgb, var(--amber-fill) 5%, var(--raise)); }
+
+  .nav-link { color: var(--fog); font-weight:600; font-size:.9rem; position:relative; transition:color .2s; }
+  .nav-link:hover { color: var(--chalk); }
+  .nav-link.active { color: var(--chalk); }
+  .nav-link.active::after { content:""; position:absolute; left:0; right:0; bottom:-21px; height:2px; background:var(--amber-ink); box-shadow:0 0 8px var(--glow); }
+
+  .btn-amber { background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep)); color:#1a1205; font-weight:700; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 6px 16px -8px var(--glow); transition:filter .2s; }
+  .btn-amber:hover { filter:brightness(1.06); }
+  .btn-ghost { border:1px solid var(--line-2); color:var(--chalk); font-weight:600; transition:border-color .2s, background .2s; }
+  .btn-ghost:hover { border-color: var(--fog-2); background: color-mix(in srgb, var(--chalk) 4%, transparent); }
+  .icon-btn { border:1px solid var(--line-2); color:var(--fog); transition:color .2s, border-color .2s; }
+  .icon-btn:hover { color:var(--chalk); border-color:var(--fog-2); }
+
+  .row-rec { transition: background .18s; border-bottom:1px solid var(--line); }
+  .row-rec:last-child { border-bottom:0; }
+  .row-rec:hover { background: color-mix(in srgb, var(--chalk) 3%, transparent); }
+  /* left channel tick instead of a card border */
+  .tick { width:3px; align-self:stretch; border-radius:2px; }
+
+  .delta-up { color: var(--mint-ink); }
+  .text-amber { color: var(--amber-ink); }
+  .text-fog { color: var(--fog); }
+  .text-fog2 { color: var(--fog-2); }
+
+  /* theme toggle icon swap */
+  [data-theme="dark"] .i-sun { display:none; }
+  [data-theme="light"] .i-moon { display:none; }
+
+  .reveal { opacity:0; transform: translateY(10px); animation: reveal .6s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes reveal { to { opacity:1; transform:none; } }
+
+  /* ── editability affordances (signal what the real app wires up) ── */
+  .mini-toggle{display:inline-flex; align-items:center; gap:.4rem; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:700; color:var(--fog-2); border:1px solid var(--line-2); border-radius:999px; padding:.2rem .55rem; cursor:pointer; transition:color .2s, border-color .2s; text-decoration:none}
+  .mini-toggle:hover{color:var(--chalk); border-color:var(--fog-2)}
+  .mini-toggle .dotx{width:7px; height:7px; border-radius:999px; background:var(--mint); box-shadow:0 0 6px color-mix(in srgb,var(--mint) 55%,transparent)}
+  .edit-pencil{color:var(--fog-2); cursor:pointer; transition:color .2s; text-decoration:none}
+  .edit-pencil:hover{color:var(--amber-ink)}
+  .blk-tools{position:absolute; top:.45rem; right:0; display:none; align-items:center; gap:.35rem; z-index:6}
+  .blk-tools .th{cursor:grab; color:var(--fog-2); border:1px solid var(--line-2); border-radius:.4rem; padding:.02rem .32rem; font-size:.85rem; line-height:1.2; background:var(--raise)}
+  .blk-tools .hx{cursor:pointer; color:var(--fog-2); border:1px solid var(--line-2); border-radius:.4rem; width:1.45rem; height:1.45rem; display:grid; place-items:center; font-size:.9rem; background:var(--raise)}
+  .blk-tools .hx:hover{color:var(--rust); border-color:var(--rust)}
+  body.editing [data-block]{outline:1px dashed var(--line-2); outline-offset:8px; border-radius:3px}
+  body.editing .blk-tools{display:flex}
+  body.editing .score > div{position:relative}
+  .swapper{display:none; position:absolute; top:0; right:.4rem; color:var(--fog-2); cursor:pointer; font-size:.85rem}
+  .swapper:hover{color:var(--amber-ink)}
+  body.editing .swapper{display:block}
+  .add-block{display:none; margin:.6rem 0 1.4rem; width:100%; border:1.5px dashed var(--line-2); border-radius:.75rem; padding:.75rem; color:var(--fog-2); font-weight:700; font-size:.78rem; letter-spacing:.04em; text-transform:uppercase; background:var(--raise); transition:border-color .2s,color .2s}
+  .add-block:hover{border-color:var(--amber-fill); color:var(--amber-ink)}
+  body.editing .add-block{display:block}
+  #editHint{display:none}
+  body.editing #editHint{display:flex}
+</style>
+</head>
+
+<body class="min-h-screen relative">
+<div class="relative z-10">
+
+  <!-- ░░ Top rail (new IA: Home · Analyze · Practice) — separated by a hairline, no box ░░ -->
+  <header class="sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 78%, transparent); border-top:0">
+    <div class="max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-8">
+      <a class="flex items-center gap-2.5 shrink-0" href="#">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22" stroke="var(--amber-ink)" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span class="font-display font-700 tracking-wide text-amber">Vocal&nbsp;Analyzer</span>
+      </a>
+      <nav class="flex items-center gap-7">
+        <a class="nav-link active" href="#">Home</a>
+        <a class="nav-link" href="studio-console.html">Analyze</a>
+        <a class="nav-link" href="practice.html">Practice</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-3">
+        <button id="btnCustomize" class="btn-ghost rounded-lg px-3 h-9 text-xs flex items-center gap-1.5" title="Rearrange / hide / add / swap panels">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="custLabel">Customize</span>
+        </button>
+        <a class="icon-btn rounded-lg w-9 h-9 grid place-items-center" href="settings.html" title="Settings — targets, gender coding, units">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13a7.9 7.9 0 000-2l2-1.5-2-3.4-2.3 1a8 8 0 00-1.7-1l-.3-2.5h-4l-.3 2.5a8 8 0 00-1.7 1l-2.3-1-2 3.4L4.6 11a7.9 7.9 0 000 2l-2 1.5 2 3.4 2.3-1a8 8 0 001.7 1l.3 2.5h4l.3-2.5a8 8 0 001.7-1l2.3 1 2-3.4-2-1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </a>
+        <button id="themeToggle" class="icon-btn rounded-lg w-9 h-9 grid place-items-center" title="Toggle theme" aria-label="Toggle light / dark">
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <div class="w-9 h-9 rounded-lg grid place-items-center font-700" style="border:1px solid var(--line); color:var(--amber-ink)">S</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1180px] mx-auto px-6">
+
+    <!-- ░░ Hero ░░ -->
+    <section class="reveal flex flex-col md:flex-row md:items-end md:justify-between gap-6 pt-10 pb-9" style="animation-delay:.02s">
+      <div>
+        <p class="kicker mb-3">Tuesday · June 3</p>
+        <h1 class="text-[2rem] leading-tight font-700 tracking-tight">Welcome back.</h1>
+        <p class="mt-2 text-[1.02rem] text-fog">
+          Your pitch is trending into the <span class="text-amber font-600">androgynous range</span> —
+          <span class="mono" style="color:var(--chalk)">18&nbsp;Hz</span> from your target band.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="#upload" class="btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5l5 5M5 20h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Upload recordings
+        </a>
+        <a href="practice.html" class="btn-amber rounded-xl px-5 h-11 flex items-center gap-2 text-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z" stroke="#1a1205" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Start practice
+        </a>
+      </div>
+    </section>
+
+    <!-- ░░ Standing: one instrument strip, three channels split by scorelines ░░ -->
+    <section class="reveal rule pt-7 pb-8" style="animation-delay:.08s">
+      <p class="kicker mb-6">Standing · last 30 days</p>
+      <div class="score grid-cols-1 sm:grid-cols-3 gap-y-8">
+        <!-- Pitch -->
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-fog2 text-xs font-600 tracking-wide">MEDIAN PITCH</span>
+            <span class="text-xs font-700 delta-up">▲ 14 Hz</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span class="mono text-[1.9rem] font-600">147</span><span class="text-sm text-fog2">Hz</span>
+          </div>
+          <div class="led mt-3" data-meter data-min="100" data-max="280" data-value="147" data-band-lo="165" data-band-hi="255" data-segs="24"></div>
+          <p class="mt-2.5 text-xs text-fog2">Target <span class="mono text-fog">165–255 Hz</span> · <span class="text-amber">18 below</span></p>
+        </div>
+        <!-- Resonance · formant dispersion (the canonical resonance metric, consistent with Analyze) -->
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-fog2 text-xs font-600 tracking-wide">RESONANCE · FORMANT DISP.</span>
+            <span class="text-xs font-700 delta-up">▲ 31 Hz</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span class="mono text-[1.9rem] font-600">1128</span><span class="text-sm text-fog2">Hz</span>
+          </div>
+          <div class="led mt-3" data-meter data-min="950" data-max="1350" data-value="1128" data-band-lo="1175" data-band-hi="1300" data-segs="24"></div>
+          <p class="mt-2.5 text-xs text-fog2">Target <span class="mono text-fog">1175–1300 Hz</span> · <span class="text-amber">47 below</span></p>
+        </div>
+        <!-- Expressiveness -->
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-fog2 text-xs font-600 tracking-wide">EXPRESSIVENESS</span>
+            <span class="text-xs font-700 delta-up">▲ 0.4 ST</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span class="mono text-[1.9rem] font-600">3.8</span><span class="text-sm text-fog2">ST</span>
+          </div>
+          <div class="led mt-3" data-meter data-min="0" data-max="8" data-value="3.8" data-band-lo="3" data-band-hi="6" data-segs="24"></div>
+          <p class="mt-2.5 text-xs text-fog2">Target <span class="mono text-fog">3–6 ST</span> · <span style="color:var(--mint-ink)">in target</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░░ Progress: chart sits directly on the surface, framed by rules ░░ -->
+    <section class="reveal rule pt-7 pb-9" style="animation-delay:.14s">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <p class="kicker">Pitch over time</p>
+          <p class="text-xs mt-2 text-fog2">Median voiced F0 across your last 8 sessions · shaded band = your target</p>
+        </div>
+        <div class="flex items-center gap-1 text-xs">
+          <button class="px-3 py-1.5 rounded-lg font-600" style="border:1px solid var(--line); color:var(--chalk)">Pitch</button>
+          <button class="px-3 py-1.5 rounded-lg font-600 text-fog2">Resonance</button>
+          <button class="px-3 py-1.5 rounded-lg font-600 text-fog2">30d</button>
+        </div>
+      </div>
+      <svg viewBox="0 0 760 250" class="w-full" style="height:auto" aria-label="Pitch trend chart">
+        <defs>
+          <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--amber-fill)" stop-opacity="0.20"/>
+            <stop offset="100%" stop-color="var(--amber-fill)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <rect x="56" y="26" width="652" height="101" fill="var(--mint)" opacity="0.09"/>
+        <line x1="56" y1="26" x2="708" y2="26" stroke="var(--mint)" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3 4"/>
+        <line x1="56" y1="127" x2="708" y2="127" stroke="var(--mint)" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3 4"/>
+        <text x="712" y="30" font-size="10" fill="var(--mint-ink)" font-family="var(--font-mono)">255</text>
+        <text x="712" y="131" font-size="10" fill="var(--mint-ink)" font-family="var(--font-mono)">165</text>
+        <g font-size="10" fill="var(--fog-2)" font-family="var(--font-mono)">
+          <text x="20" y="204">100</text><text x="20" y="114">180</text><text x="24" y="24">260</text>
+        </g>
+        <line x1="56" y1="200" x2="708" y2="200" stroke="var(--line)" stroke-width="1"/>
+        <path d="M60,178 L151.4,173 L242.9,176 L334.3,167 L425.7,163 L517.1,158 L608.6,154 L700,147 L700,200 L60,200 Z" fill="url(#fill)"/>
+        <path d="M60,178 L151.4,173 L242.9,176 L334.3,167 L425.7,163 L517.1,158 L608.6,154 L700,147"
+              fill="none" stroke="var(--amber-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g fill="var(--ink)" stroke="var(--amber-ink)" stroke-width="2">
+          <circle cx="60" cy="178" r="3.2"/><circle cx="151.4" cy="173" r="3.2"/><circle cx="242.9" cy="176" r="3.2"/>
+          <circle cx="334.3" cy="167" r="3.2"/><circle cx="425.7" cy="163" r="3.2"/><circle cx="517.1" cy="158" r="3.2"/>
+          <circle cx="608.6" cy="154" r="3.2"/>
+        </g>
+        <circle cx="700" cy="147" r="5" fill="var(--amber-ink)"/>
+        <circle cx="700" cy="147" r="9" fill="none" stroke="var(--amber-ink)" stroke-opacity="0.4">
+          <animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite"/>
+          <animate attributeName="stroke-opacity" values="0.5;0;0.5" dur="2.4s" repeatCount="indefinite"/>
+        </circle>
+        <g font-size="10" fill="var(--fog-2)" font-family="var(--font-mono)" text-anchor="middle">
+          <text x="60" y="222">May 6</text><text x="334" y="222">May 20</text><text x="608" y="222">Jun 1</text>
+          <text x="700" y="222" fill="var(--amber-ink)">now</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- ░░ Recordings (left) + info column (right), split by a vertical scoreline ░░ -->
+    <section class="reveal rule pt-7 pb-16" style="animation-delay:.2s">
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_320px]">
+
+        <!-- Recording library / inbox -->
+        <div class="lg:pr-9">
+          <div class="flex items-center justify-between mb-4">
+            <p class="kicker">Recordings</p>
+            <div class="flex items-center gap-3 text-xs text-fog2">
+              <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--amber-fill)"></span> 1 analyzing</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--fog-2)"></span> 1 queued</span>
+              <a href="settings.html" class="mini-toggle" title="Gender coding is ON — turn it off in Settings"><span class="dotx"></span>Gender&nbsp;coding</a>
+            </div>
+          </div>
+
+          <!-- READY -->
+          <div class="row-rec flex items-center gap-4 py-4">
+            <span class="tick" style="background:var(--mint)"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2.5"><span class="font-600 truncate">2026.05.28 · read-aloud</span><span class="pill pill-ready">Ready</span></div>
+              <div class="mt-1 flex items-center gap-3 text-xs text-fog2"><span class="mono">3:48</span><span>·</span><span class="mono text-fog">median 138 Hz</span></div>
+            </div>
+            <div class="hidden sm:block w-28"><div class="pos"><b style="left:52%"></b></div></div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button class="icon-btn rounded-lg w-8 h-8 grid place-items-center" title="Play"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+              <a href="studio-console.html" class="btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700">Open in Studio</a>
+            </div>
+          </div>
+
+          <!-- ANALYZING -->
+          <div class="row-rec flex items-center gap-4 py-4">
+            <span class="tick" style="background:var(--amber-fill)"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2.5"><span class="font-600 truncate">2026.06.02 · chat</span><span class="pill pill-analyzing">Analyzing</span></div>
+              <div class="mt-2 flex items-center gap-3">
+                <div class="bar flex-1 max-w-[260px]"><i style="width:64%"></i></div>
+                <span class="mono text-xs text-amber">64%</span><span class="text-xs text-fog2">extracting formants</span>
+              </div>
+            </div>
+            <button class="btn-ghost rounded-lg px-3 h-8 grid place-items-center text-xs shrink-0">Cancel</button>
+          </div>
+
+          <!-- QUEUED -->
+          <div class="row-rec flex items-center gap-4 py-4">
+            <span class="tick" style="background:var(--line-2)"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2.5"><span class="font-600 truncate text-fog">2026.06.02 · warmup</span><span class="pill pill-queued">Queued</span></div>
+              <div class="mt-1 flex items-center gap-3 text-xs text-fog2"><span class="mono">2:15</span><span>·</span><span>#1 in line — starts when chat finishes</span></div>
+            </div>
+            <button class="icon-btn rounded-lg w-8 h-8 grid place-items-center shrink-0" title="Remove"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          </div>
+
+          <!-- READY -->
+          <div class="row-rec flex items-center gap-4 py-4">
+            <span class="tick" style="background:var(--mint)"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2.5"><span class="font-600 truncate">2026.05.21 · presentation</span><span class="pill pill-ready">Ready</span></div>
+              <div class="mt-1 flex items-center gap-3 text-xs text-fog2"><span class="mono">4:36</span><span>·</span><span class="mono text-fog">median 151 Hz</span></div>
+            </div>
+            <div class="hidden sm:block w-28"><div class="pos"><b style="left:62%"></b></div></div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button class="icon-btn rounded-lg w-8 h-8 grid place-items-center" title="Play"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+              <a href="studio-console.html" class="btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700">Open in Studio</a>
+            </div>
+          </div>
+
+          <!-- READY -->
+          <div class="row-rec flex items-center gap-4 py-4">
+            <span class="tick" style="background:var(--mint)"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2.5"><span class="font-600 truncate">2026.05.14 · read-aloud</span><span class="pill pill-ready">Ready</span></div>
+              <div class="mt-1 flex items-center gap-3 text-xs text-fog2"><span class="mono">3:52</span><span>·</span><span class="mono text-fog">median 133 Hz</span></div>
+            </div>
+            <div class="hidden sm:block w-28"><div class="pos"><b style="left:48%"></b></div></div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button class="icon-btn rounded-lg w-8 h-8 grid place-items-center" title="Play"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+              <a href="studio-console.html" class="btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700">Open in Studio</a>
+            </div>
+          </div>
+
+          <button class="mt-5 text-xs nav-link">Show all 12 recordings →</button>
+        </div>
+
+        <!-- Right info column — rule-separated blocks, no boxes -->
+        <aside class="mt-10 lg:mt-0 lg:pl-9 lg:border-l flex flex-col" style="border-color:var(--line)">
+          <!-- Upload: the dashed zone is a functional drop target, not a card -->
+          <div id="upload">
+            <p class="kicker mb-4">Add recordings</p>
+            <label class="drop rounded-xl px-5 py-7 text-center cursor-pointer block">
+              <span class="w-11 h-11 mx-auto mb-3 grid place-items-center rounded-full" style="background:color-mix(in srgb, var(--amber-fill) 12%, transparent); border:1px solid color-mix(in srgb, var(--amber-fill) 32%, transparent)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5l5 5M5 20h14" stroke="var(--amber-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span class="block font-600">Drop recordings to analyze</span>
+              <span class="block text-xs mt-1 text-fog2">or <span class="text-amber">browse files</span> · multiple OK</span>
+            </label>
+            <p class="text-xs mt-3 leading-relaxed text-fog2">WAV · MP3 · AIFF. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.</p>
+          </div>
+
+          <!-- Suggested focus -->
+          <div class="rule mt-7 pt-7">
+            <p class="kicker mb-3">Suggested focus</p>
+            <p class="font-600 leading-snug">Your pitch sits <span class="text-amber">18&nbsp;Hz</span> below target.</p>
+            <p class="text-xs mt-1 text-fog2">Practice gentle pitch slides into the 165–255 Hz band with live feedback.</p>
+            <a href="practice.html" class="btn-amber rounded-xl mt-4 h-10 flex items-center justify-center gap-2 text-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z" stroke="#1a1205" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Practice this
+            </a>
+          </div>
+
+          <!-- This month -->
+          <div class="rule mt-7 pt-7">
+            <p class="kicker mb-4">This month</p>
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div><div class="mono text-xl font-600">12</div><div class="text-[.6rem] kicker justify-center mt-1.5">sessions</div></div>
+              <div><div class="mono text-xl font-600 text-amber">6</div><div class="text-[.6rem] kicker justify-center mt-1.5">streak</div></div>
+              <div><div class="mono text-xl font-600">3:15</div><div class="text-[.6rem] kicker justify-center mt-1.5">practiced</div></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <p class="rule py-8 text-center text-xs text-fog2">Prototype · “Home / Progress” surface · placeholder data</p>
+  </main>
+</div>
+
+<script>
+  // Segmented LED meters
+  document.querySelectorAll('[data-meter]').forEach((el) => {
+    const min = +el.dataset.min, max = +el.dataset.max, val = +el.dataset.value;
+    const blo = +el.dataset.bandLo, bhi = +el.dataset.bandHi, segs = +el.dataset.segs || 24;
+    const frac = Math.max(0, Math.min(1, (val - min) / (max - min)));
+    const filled = Math.round(frac * segs);
+    for (let i = 0; i < segs; i++) {
+      const segVal = min + ((i + 0.5) / segs) * (max - min);
+      const inBand = segVal >= blo && segVal <= bhi;
+      const seg = document.createElement('span');
+      seg.className = 'seg' + (inBand ? ' band' : '') + (i < filled ? ' on' : '');
+      seg.style.transitionDelay = (i * 18) + 'ms';
+      el.appendChild(seg);
+    }
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() =>
+    document.querySelectorAll('.led').forEach((m) => m.classList.add('go'))));
+
+  // Theme toggle (persisted; initial theme already set in <head>)
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const root = document.documentElement;
+    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('va-theme', next); } catch (e) {}
+  });
+
+  // ── Customize (layout edit mode): demonstrates reorder / hide / add / swap-field (PR 9) ──
+  (function(){
+    const main=document.querySelector('main');
+    const el=(tag,cls,txt)=>{const n=document.createElement(tag); if(cls)n.className=cls; if(txt!=null)n.textContent=txt; return n;};
+    const hint=el('div','edit-banner'); hint.id='editHint';
+    hint.style.cssText='margin:1.1rem 0 -.5rem; gap:.6rem; align-items:center; font-size:.72rem; color:var(--fog)';
+    const hk=el('span','kicker','Customizing'); hk.style.color='var(--amber-ink)'; hint.appendChild(hk);
+    hint.appendChild(el('span',null,'Drag ⠿ to reorder · × to hide · ⇄ on a channel to swap its metric · “+ Add block” below — saved per surface to your preferences.'));
+    main.prepend(hint);
+    document.querySelectorAll('main > section').forEach(sec=>{
+      sec.setAttribute('data-block',''); sec.style.position='relative';
+      const t=el('div','blk-tools');
+      const h=el('span','th','⠿'); h.title='Drag to reorder';
+      const x=el('button','hx','×'); x.title='Hide this panel';
+      x.addEventListener('click',()=>{ sec.style.opacity = sec.style.opacity==='0.3'?'':'0.3'; });
+      t.appendChild(h); t.appendChild(x); sec.appendChild(t);
+    });
+    document.querySelectorAll('.score > div').forEach(c=>{ const s=el('span','swapper','⇄'); s.title='Swap which metric shows here'; c.appendChild(s); });
+    const add=el('button','add-block','+ Add block'); main.insertBefore(add, main.lastElementChild);
+    const btn=document.getElementById('btnCustomize'), lbl=document.getElementById('custLabel');
+    if(btn) btn.addEventListener('click',()=>{ const on=document.body.classList.toggle('editing'); if(lbl) lbl.textContent=on?'Done':'Customize'; });
+  })();
+</script>
+</body>
+</html>

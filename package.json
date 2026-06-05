@@ -1,0 +1,16 @@
+{
+  "name": "vocal-analyzer-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Front-end build pipeline for the vocal-analyzer web UI. Produces the committed CSS bundle served by FastAPI; the app itself stays buildless at runtime.",
+  "scripts": {
+    "css": "tailwindcss -i web/ui-src/input.css -o src/vocal_analyzer/web/static/dist/app.css --minify",
+    "css:watch": "tailwindcss -i web/ui-src/input.css -o src/vocal_analyzer/web/static/dist/app.css --watch",
+    "fonts": "node web/ui-src/copy-fonts.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/archivo": "^5.2.5",
+    "@fontsource/martian-mono": "^5.2.5",
+    "@tailwindcss/cli": "^4.1.0"
+  }
+}

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vocal Analyzer — Settings</title>
+
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem('va-theme');
+      var t = s || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono:    "Martian Mono", ui-monospace, "SF Mono", monospace;
+  }
+</style>
+
+<style>
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --ink:#0E1014; --raise:#15181F; --line:#262C38; --line-2:#333B49;
+    --chalk:#ECEDF1; --fog:#9AA1B1; --fog-2:#6B7383;
+    --amber-fill:#F2B33D; --amber-ink:#F2B33D; --amber-deep:#B97F1C;
+    --mint:#3FD8A4; --mint-ink:#4FE0AE; --mint-deep:#1C8B66;
+    --rust:#E8675F; --azure:#5AA0E6;
+    --glow:rgba(242,179,61,0.10); --grain:0.045; --vignette:rgba(0,0,0,0.35);
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --ink:#F4F1EA; --raise:#FBF9F3; --line:#DED8CB; --line-2:#CAC3B2;
+    --chalk:#23262C; --fog:#585B60; --fog-2:#8C887E;
+    --amber-fill:#E0A52E; --amber-ink:#976310; --amber-deep:#B07614;
+    --mint:#2BB082; --mint-ink:#156F52; --mint-deep:#15795A;
+    --rust:#C5524A; --azure:#3C73BD;
+    --glow:rgba(224,165,46,0.12); --grain:0.05; --vignette:rgba(120,110,90,0.05);
+  }
+  html{scroll-behavior:smooth}
+  body{font-family:var(--font-display); background:var(--ink); color:var(--chalk); -webkit-font-smoothing:antialiased; letter-spacing:.005em; transition:background .35s ease, color .35s ease}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(1100px 520px at 8% -8%, var(--glow), transparent 58%), radial-gradient(120% 80% at 50% 120%, var(--vignette), transparent 60%)}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:var(--grain); mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .font-600{font-weight:600}.font-700{font-weight:700}.font-800{font-weight:800}
+  .mono{font-family:var(--font-mono); font-feature-settings:"tnum" 1}
+  .text-amber{color:var(--amber-ink)}.text-fog{color:var(--fog)}.text-fog2{color:var(--fog-2)}
+  .rule{border-top:1px solid var(--line)}
+  .kicker{display:flex; align-items:center; gap:.55rem; font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; color:var(--fog-2)}
+  .kicker::before{content:""; width:6px; height:6px; border-radius:1.5px; background:var(--amber-fill); box-shadow:0 0 7px var(--glow)}
+  .nav-link{color:var(--fog); font-weight:600; font-size:.9rem; position:relative; transition:color .2s}
+  .nav-link:hover{color:var(--chalk)} .nav-link.active{color:var(--chalk)}
+  .nav-link.active::after{content:""; position:absolute; left:0; right:0; bottom:-21px; height:2px; background:var(--amber-ink); box-shadow:0 0 8px var(--glow)}
+  .btn-amber{background:linear-gradient(180deg, var(--amber-fill), var(--amber-deep)); color:#1a1205; font-weight:700; box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 6px 16px -8px var(--glow); transition:filter .2s}
+  .btn-amber:hover{filter:brightness(1.06)}
+  .btn-ghost{border:1px solid var(--line-2); color:var(--chalk); font-weight:600; transition:border-color .2s, background .2s}
+  .btn-ghost:hover{border-color:var(--fog-2); background:color-mix(in srgb, var(--chalk) 4%, transparent)}
+  .icon-btn{border:1px solid var(--line-2); color:var(--fog); transition:color .2s, border-color .2s}
+  .icon-btn:hover{color:var(--chalk); border-color:var(--fog-2)}
+  .icon-btn.active{color:var(--amber-ink); border-color:color-mix(in srgb,var(--amber-fill) 45%,transparent)}
+  [data-theme="dark"] .i-sun{display:none}[data-theme="light"] .i-moon{display:none}
+
+  /* settings controls */
+  .set-row{display:flex; align-items:flex-start; justify-content:space-between; gap:1.5rem; padding:1.2rem 0; border-top:1px solid var(--line)}
+  .set-label{font-weight:600}
+  .set-help{font-size:.78rem; color:var(--fog-2); margin-top:.2rem; max-width:34rem; line-height:1.45}
+  .num{appearance:none; width:5.4rem; background:var(--raise); border:1px solid var(--line-2); color:var(--chalk); font-family:var(--font-mono); font-weight:600; font-size:.95rem; border-radius:.5rem; padding:.42rem .6rem; text-align:right}
+  .num:focus{outline:none; border-color:var(--amber-fill)}
+  .to{color:var(--fog-2); font-family:var(--font-mono); font-size:.85rem}
+  .switch{position:relative; width:46px; height:25px; border-radius:999px; background:var(--line-2); cursor:pointer; transition:background .2s; flex:0 0 auto}
+  .switch::after{content:""; position:absolute; top:3px; left:3px; width:19px; height:19px; border-radius:999px; background:var(--chalk); transition:transform .2s}
+  .switch.on{background:linear-gradient(180deg,var(--mint),var(--mint-deep))}
+  .switch.on::after{transform:translateX(21px); background:#0c1410}
+  .seg{display:inline-flex; border:1px solid var(--line-2); border-radius:.6rem; overflow:hidden; flex:0 0 auto}
+  .seg button{padding:.45rem .9rem; font-size:.82rem; font-weight:600; color:var(--fog); background:transparent; cursor:pointer; border:0}
+  .seg button + button{border-left:1px solid var(--line-2)}
+  .seg button.on{background:color-mix(in srgb,var(--amber-fill) 16%,transparent); color:var(--amber-ink)}
+  .sel{appearance:none; background:var(--raise); border:1px solid var(--line-2); color:var(--chalk); font-weight:600; font-size:.9rem;
+    border-radius:.6rem; padding:.5rem 2.2rem .5rem .8rem; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239AA1B1' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right .7rem center}
+  .reset-link{font-size:.72rem; color:var(--fog-2); cursor:pointer; text-decoration:none}
+  .reset-link:hover{color:var(--amber-ink)}
+  .reveal{opacity:0; transform:translateY(10px); animation:reveal .6s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes reveal{to{opacity:1; transform:none}}
+</style>
+</head>
+
+<body class="min-h-screen relative">
+<div class="relative z-10">
+
+  <!-- top rail -->
+  <header class="sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
+    <div class="max-w-[1040px] mx-auto px-6 h-16 flex items-center gap-8">
+      <a class="flex items-center gap-2.5 shrink-0" href="home-progress.html">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22" stroke="var(--amber-ink)" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="font-display font-700 tracking-wide text-amber">Vocal&nbsp;Analyzer</span>
+      </a>
+      <nav class="flex items-center gap-7">
+        <a class="nav-link" href="home-progress.html">Home</a>
+        <a class="nav-link" href="studio-console.html">Analyze</a>
+        <a class="nav-link" href="practice.html">Practice</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-3">
+        <a class="nav-link text-sm" href="#">Docs</a>
+        <a class="icon-btn active rounded-lg w-9 h-9 grid place-items-center" href="settings.html" title="Settings" aria-current="page">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13a7.9 7.9 0 000-2l2-1.5-2-3.4-2.3 1a8 8 0 00-1.7-1l-.3-2.5h-4l-.3 2.5a8 8 0 00-1.7 1l-2.3-1-2 3.4L4.6 11a7.9 7.9 0 000 2l-2 1.5 2 3.4 2.3-1a8 8 0 001.7 1l.3 2.5h4l.3-2.5a8 8 0 001.7-1l2.3 1 2-3.4-2-1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </a>
+        <button id="themeToggle" class="icon-btn rounded-lg w-9 h-9 grid place-items-center" title="Toggle theme" aria-label="Toggle light / dark">
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1040px] mx-auto px-6">
+
+    <!-- title -->
+    <section class="reveal pt-9 pb-2">
+      <a href="home-progress.html" class="text-xs nav-link inline-flex items-center gap-1.5 mb-4"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Back</a>
+      <h1 class="text-[1.7rem] font-700 tracking-tight">Settings</h1>
+      <p class="text-fog mt-1.5">Everything here is saved to <span class="mono text-fog2">~/.config/vocal-analyzer</span> and drives every surface — Analyze, Practice, and Progress stay in sync.</p>
+    </section>
+
+    <!-- ░ Targets ░ -->
+    <section class="reveal rule pt-7 pb-8" style="animation-delay:.04s">
+      <div class="flex items-center justify-between flex-wrap gap-3 mb-2">
+        <p class="kicker">Targets · your goal bands</p>
+        <label class="flex items-center gap-2.5 text-sm">
+          <span class="text-fog2">Base profile</span>
+          <select class="sel" aria-label="Goal profile">
+            <option>Feminine reference</option>
+            <option>Androgynous reference</option>
+            <option>Masculine reference</option>
+            <option>Custom — tracking only</option>
+          </select>
+        </label>
+      </div>
+      <p class="set-help mb-2">Your edits below are saved as <span class="mono">target_overrides</span> layered on the selected profile. They set the shaded bands on Analyze, the ring on Practice, and the target line on Progress.</p>
+
+      <!-- Pitch -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Speaking pitch (median F0)</div>
+          <div class="set-help">Externally anchored to speaking-F0 perception research. The most validated lever.</div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <input class="num" value="165" inputmode="numeric" aria-label="Pitch low"/>
+          <span class="to">–</span>
+          <input class="num" value="255" inputmode="numeric" aria-label="Pitch high"/>
+          <span class="to">Hz</span>
+          <a class="reset-link ml-1" href="#" title="Reset to profile default">reset</a>
+        </div>
+      </div>
+
+      <!-- Formant dispersion -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Resonance — formant dispersion</div>
+          <div class="set-help">The canonical, vowel-independent resonance metric (Reby&nbsp;&amp;&nbsp;McComb&nbsp;2003). Feminine onset ≈ 1175 Hz. Vocal-tract-length (cm) is the same measurement; pick the unit under Display.</div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <input class="num" value="1175" inputmode="numeric" aria-label="Dispersion low"/>
+          <span class="to">–</span>
+          <input class="num" value="1300" inputmode="numeric" aria-label="Dispersion high"/>
+          <span class="to">Hz</span>
+          <a class="reset-link ml-1" href="#" title="Reset to profile default">reset</a>
+        </div>
+      </div>
+
+      <!-- Expressiveness -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Expressiveness (pitch variation)</div>
+          <div class="set-help">Semitone spread of your speaking melody. Continuity-tested.</div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <input class="num" value="3" inputmode="numeric" aria-label="Expressiveness low"/>
+          <span class="to">–</span>
+          <input class="num" value="6" inputmode="numeric" aria-label="Expressiveness high"/>
+          <span class="to">ST</span>
+          <a class="reset-link ml-1" href="#" title="Reset to profile default">reset</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░ Display ░ -->
+    <section class="reveal rule pt-7 pb-8" style="animation-delay:.08s">
+      <p class="kicker mb-2">Display</p>
+
+      <!-- Gender coding -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Gender coding</div>
+          <div class="set-help">Show the masculine / androgynous / feminine reference bands and position coloring. Turn off to see raw values and <em>your own</em> target band only — the rest of the app keeps working. On by default.</div>
+        </div>
+        <div id="swGender" class="switch on" role="switch" aria-checked="true" tabindex="0"></div>
+      </div>
+
+      <!-- Resonance unit -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Resonance unit</div>
+          <div class="set-help">How resonance reads across the app. Both are the same measurement; dispersion in hertz is the default, centimeters when that's more intuitive.</div>
+        </div>
+        <div class="seg" data-seg>
+          <button class="on" data-seg-opt>Formant dispersion (Hz)</button>
+          <button data-seg-opt>Vocal tract length (cm)</button>
+        </div>
+      </div>
+
+      <!-- Default zoom -->
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Default timeline zoom</div>
+          <div class="set-help">Where the Analyze timeline opens. Phrase keeps contours legible on long recordings.</div>
+        </div>
+        <div class="seg" data-seg>
+          <button class="on" data-seg-opt>Phrase</button>
+          <button data-seg-opt>Full recording</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ░ Layout ░ -->
+    <section class="reveal rule pt-7 pb-8" style="animation-delay:.12s">
+      <p class="kicker mb-2">Layout</p>
+      <div class="set-row">
+        <div class="min-w-0">
+          <div class="set-label">Per-surface panel layout</div>
+          <div class="set-help">Home, Analyze, and Practice each remember their own panel order, hidden panels, and added blocks. Hit <span style="color:var(--chalk)">Customize</span> on any surface to rearrange — it saves back here automatically.</div>
+        </div>
+        <button class="btn-ghost rounded-lg px-4 h-9 text-sm shrink-0">Reset all layouts</button>
+      </div>
+    </section>
+
+    <!-- ░ Save bar ░ -->
+    <section class="reveal rule pt-6 pb-16" style="animation-delay:.16s">
+      <div class="flex items-center justify-between flex-wrap gap-4">
+        <p class="text-xs text-fog2">Changes apply across the app on save. <span class="mono">preferences.json</span> · schema v1.</p>
+        <div class="flex items-center gap-3">
+          <button class="btn-ghost rounded-xl px-4 h-10 text-sm">Reset to defaults</button>
+          <button class="btn-amber rounded-xl px-5 h-10 text-sm">Save changes</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="rule py-8 text-center text-xs text-fog2">Prototype · Settings surface · maps to GET/PATCH /api/v1/preferences</p>
+  </main>
+</div>
+
+<script>
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const r=document.documentElement, n=r.getAttribute('data-theme')==='dark'?'light':'dark';
+    r.setAttribute('data-theme', n); try{localStorage.setItem('va-theme', n);}catch(e){}
+  });
+
+  // gender-coding switch (cosmetic)
+  const sw=document.getElementById('swGender');
+  function toggleSwitch(){ const on=sw.classList.toggle('on'); sw.setAttribute('aria-checked', on?'true':'false'); }
+  sw.addEventListener('click', toggleSwitch);
+  sw.addEventListener('keydown', (e)=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); toggleSwitch(); } });
+
+  // segmented controls (cosmetic)
+  document.querySelectorAll('[data-seg]').forEach(seg=>{
+    seg.querySelectorAll('[data-seg-opt]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        seg.querySelectorAll('[data-seg-opt]').forEach(b=>b.classList.remove('on'));
+        btn.classList.add('on');
+      });
+    });
+  });
+</script>
+</body>
+</html>

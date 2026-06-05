@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vocal Analyzer — Practice</title>
+
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem('va-theme');
+      var t = s || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono:    "Martian Mono", ui-monospace, "SF Mono", monospace;
+  }
+</style>
+
+<style>
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --ink:#0E1014; --raise:#15181F; --line:#262C38; --line-2:#333B49;
+    --chalk:#ECEDF1; --fog:#9AA1B1; --fog-2:#6B7383;
+    --amber-fill:#F2B33D; --amber-ink:#F2B33D; --amber-deep:#B97F1C;
+    --mint:#3FD8A4; --mint-ink:#4FE0AE; --mint-deep:#1C8B66;
+    --rust:#E8675F; --azure:#5AA0E6;
+    --glow:rgba(242,179,61,0.10); --grain:0.045; --vignette:rgba(0,0,0,0.35);
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --ink:#F4F1EA; --raise:#FBF9F3; --line:#DED8CB; --line-2:#CAC3B2;
+    --chalk:#23262C; --fog:#585B60; --fog-2:#8C887E;
+    --amber-fill:#E0A52E; --amber-ink:#976310; --amber-deep:#B07614;
+    --mint:#2BB082; --mint-ink:#156F52; --mint-deep:#15795A;
+    --rust:#C5524A; --azure:#3C73BD;
+    --glow:rgba(224,165,46,0.12); --grain:0.05; --vignette:rgba(120,110,90,0.05);
+  }
+  html{scroll-behavior:smooth}
+  body{font-family:var(--font-display); background:var(--ink); color:var(--chalk); -webkit-font-smoothing:antialiased; letter-spacing:.005em; transition:background .35s ease, color .35s ease}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(1100px 520px at 8% -8%, var(--glow), transparent 58%), radial-gradient(120% 80% at 50% 120%, var(--vignette), transparent 60%)}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:var(--grain); mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .font-600{font-weight:600}.font-700{font-weight:700}.font-800{font-weight:800}
+  .mono{font-family:var(--font-mono); font-feature-settings:"tnum" 1}
+  .text-amber{color:var(--amber-ink)}.text-fog{color:var(--fog)}.text-fog2{color:var(--fog-2)}
+  .rule{border-top:1px solid var(--line)}
+  .kicker{display:flex; align-items:center; gap:.55rem; font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; color:var(--fog-2)}
+  .kicker::before{content:""; width:6px; height:6px; border-radius:1.5px; background:var(--amber-fill); box-shadow:0 0 7px var(--glow)}
+  .nav-link{color:var(--fog); font-weight:600; font-size:.9rem; position:relative; transition:color .2s}
+  .nav-link:hover{color:var(--chalk)} .nav-link.active{color:var(--chalk)}
+  .nav-link.active::after{content:""; position:absolute; left:0; right:0; bottom:-21px; height:2px; background:var(--amber-ink); box-shadow:0 0 8px var(--glow)}
+  .btn-amber{background:linear-gradient(180deg, var(--amber-fill), var(--amber-deep)); color:#1a1205; font-weight:700; box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 6px 16px -8px var(--glow); transition:filter .2s}
+  .btn-amber:hover{filter:brightness(1.06)}
+  .btn-ghost{border:1px solid var(--line-2); color:var(--chalk); font-weight:600; transition:border-color .2s, background .2s}
+  .btn-ghost:hover{border-color:var(--fog-2); background:color-mix(in srgb, var(--chalk) 4%, transparent)}
+  .icon-btn{border:1px solid var(--line-2); color:var(--fog); transition:color .2s, border-color .2s}
+  .icon-btn:hover{color:var(--chalk); border-color:var(--fog-2)}
+  [data-theme="dark"] .i-sun{display:none}[data-theme="light"] .i-moon{display:none}
+
+  .sel{appearance:none; background:var(--raise); border:1px solid var(--line-2); color:var(--chalk); font-weight:600; font-size:.9rem;
+    border-radius:.6rem; padding:.5rem 2.2rem .5rem .8rem; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239AA1B1' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right .7rem center}
+
+  .ring-track{stroke:var(--line); fill:none; stroke-width:12; stroke-linecap:round}
+  .ring-band{stroke:color-mix(in srgb, var(--mint) 40%, transparent); fill:none; stroke-width:12; stroke-linecap:round}
+  .ring-prog{fill:none; stroke-width:12; stroke-linecap:round; transition:stroke .25s}
+  .ind{transition:fill .25s}
+  .state-in{color:var(--mint-ink)} .state-near{color:var(--amber-ink)} .state-out{color:var(--azure)}
+
+  .bar{height:5px; border-radius:999px; background:var(--line); overflow:hidden}
+  .bar > i{display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, var(--mint-deep), var(--mint)); transition:width .12s linear}
+
+  .dot-live{width:8px; height:8px; border-radius:999px; background:var(--mint); box-shadow:0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent); animation:ping 1.6s ease-out infinite}
+  @keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+  .score-cell + .score-cell{border-left:1px solid var(--line)}
+  .reveal{opacity:0; transform:translateY(10px); animation:reveal .6s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes reveal{to{opacity:1; transform:none}}
+
+  /* ── editability affordances (signal what the real app wires up) ── */
+  .mini-toggle{display:inline-flex; align-items:center; gap:.4rem; font-size:.6rem; letter-spacing:.08em; text-transform:uppercase; font-weight:700; color:var(--fog-2); border:1px solid var(--line-2); border-radius:999px; padding:.2rem .55rem; cursor:pointer; transition:color .2s, border-color .2s}
+  .mini-toggle:hover{color:var(--chalk); border-color:var(--fog-2)}
+  .mini-toggle .dotx{width:7px; height:7px; border-radius:999px; background:var(--mint); box-shadow:0 0 6px color-mix(in srgb,var(--mint) 55%,transparent)}
+  .edit-pencil{color:var(--fog-2); cursor:pointer; transition:color .2s; text-decoration:none}
+  .edit-pencil:hover{color:var(--amber-ink)}
+  .blk-tools{position:absolute; top:.45rem; right:0; display:none; align-items:center; gap:.35rem; z-index:6}
+  .blk-tools .th{cursor:grab; color:var(--fog-2); border:1px solid var(--line-2); border-radius:.4rem; padding:.02rem .32rem; font-size:.85rem; line-height:1.2; background:var(--raise)}
+  .blk-tools .hx{cursor:pointer; color:var(--fog-2); border:1px solid var(--line-2); border-radius:.4rem; width:1.45rem; height:1.45rem; display:grid; place-items:center; font-size:.9rem; background:var(--raise)}
+  .blk-tools .hx:hover{color:var(--rust); border-color:var(--rust)}
+  body.editing [data-block]{outline:1px dashed var(--line-2); outline-offset:8px; border-radius:3px}
+  body.editing .blk-tools{display:flex}
+  body.editing .score-cell{position:relative}
+  .swapper{display:none; position:absolute; top:.3rem; right:.4rem; color:var(--fog-2); cursor:pointer; font-size:.85rem}
+  .swapper:hover{color:var(--amber-ink)}
+  body.editing .swapper{display:block}
+  #editHint{display:none}
+  body.editing #editHint{display:flex}
+</style>
+</head>
+
+<body class="min-h-screen relative">
+<div class="relative z-10">
+
+  <!-- top rail -->
+  <header class="sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
+    <div class="max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-8">
+      <a class="flex items-center gap-2.5 shrink-0" href="home-progress.html">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22" stroke="var(--amber-ink)" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="font-display font-700 tracking-wide text-amber">Vocal&nbsp;Analyzer</span>
+      </a>
+      <nav class="flex items-center gap-7">
+        <a class="nav-link" href="home-progress.html">Home</a>
+        <a class="nav-link" href="studio-console.html">Analyze</a>
+        <a class="nav-link active" href="#">Practice</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-3">
+        <button id="btnCustomize" class="btn-ghost rounded-lg px-3 h-9 text-xs flex items-center gap-1.5" title="Rearrange / hide / swap panels">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="custLabel">Customize</span>
+        </button>
+        <a class="icon-btn rounded-lg w-9 h-9 grid place-items-center" href="settings.html" title="Settings — targets, gender coding, units">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13a7.9 7.9 0 000-2l2-1.5-2-3.4-2.3 1a8 8 0 00-1.7-1l-.3-2.5h-4l-.3 2.5a8 8 0 00-1.7 1l-2.3-1-2 3.4L4.6 11a7.9 7.9 0 000 2l-2 1.5 2 3.4 2.3-1a8 8 0 001.7 1l.3 2.5h4l.3-2.5a8 8 0 001.7-1l2.3 1 2-3.4-2-1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </a>
+        <button id="themeToggle" class="icon-btn rounded-lg w-9 h-9 grid place-items-center" title="Toggle theme" aria-label="Toggle light / dark">
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="i-sun" width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <div class="w-9 h-9 rounded-lg grid place-items-center font-700" style="border:1px solid var(--line); color:var(--amber-ink)">S</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- practice bar -->
+  <div class="sticky top-16 z-30 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent)">
+    <div class="max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap">
+      <span class="kicker shrink-0">Live practice</span>
+      <select class="sel" aria-label="Exercise">
+        <option>Pitch slides</option>
+        <option>Sustained vowel</option>
+        <option>Reading passage</option>
+        <option>Free practice</option>
+        <option>Live preview</option>
+      </select>
+      <div class="ml-auto flex items-center gap-3">
+        <span class="flex items-center gap-2 text-xs text-fog2">
+          <span id="liveDot" class="dot-live"></span>
+          <span id="micLabel">Listening</span>
+          <span id="micSep" class="text-fog2">·</span>
+          <span id="dbfs" class="mono">−14.0 dBFS</span>
+        </span>
+        <button id="btnStop" class="btn-ghost rounded-lg px-4 h-9 text-sm">Stop</button>
+        <button id="btnStart" class="btn-amber rounded-lg px-4 h-9 text-sm flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z" stroke="#1a1205" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Start
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-[1180px] mx-auto px-6">
+
+    <!-- ░ Hero: ONE dominant signal — the feedback ring ░ -->
+    <section class="reveal pt-8 pb-9">
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_330px] gap-y-10 lg:gap-x-12 items-center">
+
+        <div>
+          <div class="relative mx-auto" style="max-width:360px">
+            <svg viewBox="0 0 300 300" class="w-full" style="height:auto">
+              <path id="track" class="ring-track"></path>
+              <path id="band" class="ring-band"></path>
+              <path id="prog" class="ring-prog"></path>
+              <circle id="ind" class="ind" r="9" fill="var(--amber-fill)" stroke="var(--ink)" stroke-width="3"></circle>
+              <text id="loLbl" class="mono" font-size="10" fill="var(--mint-ink)" text-anchor="middle">165</text>
+              <text id="hiLbl" class="mono" font-size="10" fill="var(--mint-ink)" text-anchor="middle">255</text>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+              <div class="text-[.6rem] kicker justify-center mb-1">current pitch</div>
+              <div class="flex items-baseline gap-1"><span id="hz" class="mono text-[3.1rem] leading-none font-600">156</span><span class="text-base text-fog2">Hz</span></div>
+              <div id="statePill" class="state-near mt-2 text-sm font-700 tracking-wide uppercase">Below band</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 mt-8 max-w-xl mx-auto">
+            <div class="score-cell px-4">
+              <div class="text-[.6rem] kicker">input</div>
+              <div class="bar mt-2"><i id="inBar" style="width:60%"></i></div>
+              <div class="text-xs text-fog2 mt-1.5">no clipping</div>
+            </div>
+            <div class="score-cell px-4">
+              <div class="text-[.6rem] kicker">voiced</div>
+              <div class="mt-1.5"><span id="voiced" class="mono text-lg font-600">88</span><span class="text-xs text-fog2 ml-1">%</span></div>
+            </div>
+            <div class="score-cell px-4">
+              <div class="text-[.6rem] kicker">formant disp.</div>
+              <div class="mt-1.5"><span id="reson" class="mono text-lg font-600">1186</span><span class="text-xs text-fog2 ml-1">Hz</span></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="lg:pl-12 lg:border-l flex flex-col" style="border-color:var(--line)">
+          <p class="kicker mb-3">Exercise</p>
+          <h2 class="text-xl font-700 leading-snug">Gentle pitch slides</h2>
+          <p class="text-sm text-fog mt-2 leading-relaxed">Slide smoothly up into the band and hold for two beats, then release. Keep it relaxed — no pushing.</p>
+
+          <div class="rule mt-6 pt-6">
+            <p class="kicker mb-2">Target band</p>
+            <div class="flex items-baseline gap-2"><span class="mono text-2xl font-600">165–255</span><span class="text-sm text-fog2">Hz</span></div>
+            <p class="text-xs text-fog2 mt-2">from your <a href="studio-console.html" class="text-amber underline decoration-dotted underline-offset-2">2026.05.28 reading</a> · <a href="settings.html" class="text-amber">edit target</a></p>
+          </div>
+
+          <div class="rule mt-6 pt-6">
+            <p class="kicker mb-4">This session</p>
+            <div class="grid grid-cols-2">
+              <div class="score-cell pr-4"><div class="mono text-2xl font-600" id="tit">0:42</div><div class="text-[.6rem] kicker mt-1.5">time in target</div></div>
+              <div class="score-cell pl-4"><div class="mono text-2xl font-600" id="reps">8</div><div class="text-[.6rem] kicker mt-1.5">clean slides</div></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ░ Live pitch trace ░ -->
+    <section class="reveal rule pt-7 pb-9" style="animation-delay:.06s">
+      <div class="flex items-center justify-between mb-3">
+        <p class="kicker">Live pitch · last 8s</p>
+        <span class="text-xs text-fog2">hold the line in the <span style="color:var(--mint-ink)">green</span></span>
+      </div>
+      <svg viewBox="0 0 600 140" class="w-full" style="height:auto" preserveAspectRatio="none">
+        <rect x="0" y="13" width="600" height="53" fill="var(--mint)" opacity="0.10"/>
+        <line x1="0" y1="13" x2="600" y2="13" stroke="var(--mint)" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3 4"/>
+        <line x1="0" y1="66" x2="600" y2="66" stroke="var(--mint)" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="3 4"/>
+        <polyline id="trace" fill="none" stroke="var(--amber-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+      </svg>
+      <div class="flex justify-between text-[.6rem] kicker mt-1"><span>−8s</span><span>now</span></div>
+    </section>
+
+    <!-- ░ Post-Stop summary — fans out ONLY when you press Stop; the loop closes here ░ -->
+    <section id="summary" class="reveal rule pt-8 pb-16" style="display:none">
+      <div class="flex items-start justify-between mb-7 flex-wrap gap-4">
+        <div>
+          <p class="kicker mb-2">Session complete</p>
+          <p class="text-xl font-700 leading-snug">2 min 14 s practiced · <span class="text-amber">68% in target</span></p>
+          <p class="text-sm text-fog mt-1.5 max-w-xl">Save it to your <a href="home-progress.html" class="text-amber">timeline</a> to re-measure progress, or open it in <a href="studio-console.html" class="text-amber">Studio</a> for the full breakdown.</p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <button id="btnDiscard" class="btn-ghost rounded-xl px-4 h-10 text-sm">Discard</button>
+          <button class="btn-amber rounded-xl px-5 h-10 text-sm">Save to timeline</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-y-7 border-t pt-7" style="border-color:var(--line)">
+        <div><div class="mono text-2xl font-600">1:31</div><div class="text-[.6rem] kicker mt-1.5">time in target</div></div>
+        <div><div class="mono text-2xl font-600">12</div><div class="text-[.6rem] kicker mt-1.5">clean slides</div></div>
+        <div><div class="mono text-2xl font-600">196<span class="text-sm text-fog2 ml-1">Hz</span></div><div class="text-[.6rem] kicker mt-1.5">median pitch</div></div>
+        <div><div class="mono text-2xl font-600">1191<span class="text-sm text-fog2 ml-1">Hz</span></div><div class="text-[.6rem] kicker mt-1.5">formant disp.</div></div>
+      </div>
+      <p class="text-xs text-fog2 mt-7">Press <span style="color:var(--chalk)">Start</span> to run another set · practice → measure → practice.</p>
+    </section>
+
+    <p class="rule py-8 text-center text-xs text-fog2">Prototype · “Practice Companion” surface · simulated live signal</p>
+  </main>
+</div>
+
+<script>
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const r=document.documentElement, n=r.getAttribute('data-theme')==='dark'?'light':'dark';
+    r.setAttribute('data-theme', n); try{localStorage.setItem('va-theme', n);}catch(e){}
+  });
+
+  // ── ring geometry ──
+  const CX=150, CY=150, R=120, PMIN=90, PMAX=260, A0=135, SWEEP=270, BAND_LO=165, BAND_HI=255;
+  const polar=(r,deg)=>{const a=deg*Math.PI/180; return [CX+r*Math.cos(a), CY+r*Math.sin(a)];};
+  const ANG=p=>A0+((p-PMIN)/(PMAX-PMIN))*SWEEP;
+  function arc(r,a0,a1){const [x0,y0]=polar(r,a0),[x1,y1]=polar(r,a1);const large=(((a1-a0)%360)+360)%360>180?1:0;
+    return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 ${large} 1 ${x1.toFixed(1)},${y1.toFixed(1)}`;}
+  document.getElementById('track').setAttribute('d', arc(R, A0, A0+SWEEP));
+  document.getElementById('band').setAttribute('d', arc(R, ANG(BAND_LO), ANG(BAND_HI)));
+  const [lx,ly]=polar(R+22, ANG(BAND_LO)); const [hx,hy]=polar(R+22, ANG(BAND_HI));
+  const loL=document.getElementById('loLbl'), hiL=document.getElementById('hiLbl');
+  loL.setAttribute('x',lx.toFixed(1)); loL.setAttribute('y',(ly+3).toFixed(1));
+  hiL.setAttribute('x',hx.toFixed(1)); hiL.setAttribute('y',(hy+3).toFixed(1));
+
+  const prog=document.getElementById('prog'), ind=document.getElementById('ind');
+  const hzEl=document.getElementById('hz'), pill=document.getElementById('statePill'), traceEl=document.getElementById('trace');
+  const inBar=document.getElementById('inBar'), voicedEl=document.getElementById('voiced'),
+        resonEl=document.getElementById('reson'), dbfsEl=document.getElementById('dbfs'), titEl=document.getElementById('tit');
+  const liveDot=document.getElementById('liveDot'), micLabel=document.getElementById('micLabel'), micSep=document.getElementById('micSep');
+
+  let running=true, t=0, pitch=156, setpoint=190, titSec=42;
+  const M=90, vals=Array.from({length:M},()=>190);
+  const yT=hz=>110-((hz-PMIN)/(PMAX-PMIN))*100;
+  const COL={in:'var(--mint)', near:'var(--amber-fill)', out:'var(--azure)'};
+  const COLink={in:'var(--mint-ink)', near:'var(--amber-ink)', out:'var(--azure)'};
+
+  function render(){
+    const a=ANG(pitch);
+    prog.setAttribute('d', arc(R, A0, a));
+    const [ix,iy]=polar(R, a); ind.setAttribute('cx',ix.toFixed(1)); ind.setAttribute('cy',iy.toFixed(1));
+    const st = (pitch>=BAND_LO&&pitch<=BAND_HI)?'in':(pitch>BAND_HI?'near':(pitch>=BAND_LO-12?'near':'out'));
+    prog.setAttribute('stroke', COL[st]); ind.setAttribute('fill', COL[st]);
+    pill.className = (st==='in'?'state-in':st==='near'?'state-near':'state-out')+' mt-2 text-sm font-700 tracking-wide uppercase';
+    pill.textContent = st==='in'?'In target':(pitch>BAND_HI?'Above band':'Below band');
+    hzEl.textContent = Math.round(pitch);
+    let pts=''; for(let i=0;i<M;i++){ pts+=(i/(M-1)*600).toFixed(1)+','+yT(vals[i]).toFixed(1)+' '; }
+    traceEl.setAttribute('points', pts.trim());
+    traceEl.setAttribute('stroke', COLink[st]);
+  }
+  function tick(){
+    if(!running) return;
+    t+=0.13;
+    setpoint = 190 + 40*Math.sin(t*0.55) + 6*Math.sin(t*1.7);
+    pitch += (setpoint - pitch)*0.25 + (Math.random()-0.5)*6;
+    pitch = Math.max(96, Math.min(258, pitch));
+    vals.push(pitch); vals.shift();
+    if(pitch>=BAND_LO&&pitch<=BAND_HI){ titSec+=0.13; titEl.textContent = Math.floor(titSec/60)+':'+String(Math.floor(titSec%60)).padStart(2,'0'); }
+    const db=-14+(Math.random()-0.5)*5; dbfsEl.textContent=db.toFixed(1)+' dBFS';
+    inBar.style.width = Math.max(8, Math.min(96, (db+40)/40*100)).toFixed(0)+'%';
+    voicedEl.textContent = Math.round(86+Math.random()*8);
+    resonEl.textContent = Math.round(1180+Math.sin(t*0.4)*22+Math.random()*8);
+    render();
+  }
+  render();
+  setInterval(tick, 130);
+
+  const summary=document.getElementById('summary');
+  document.getElementById('btnStop').addEventListener('click', ()=>{
+    running=false; liveDot.style.display='none'; micLabel.textContent='Stopped';
+    micSep.style.display='none'; dbfsEl.style.display='none';
+    summary.style.display=''; summary.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+  document.getElementById('btnStart').addEventListener('click', ()=>{
+    summary.style.display='none';
+    if(!running){ running=true; liveDot.style.display=''; micLabel.textContent='Listening';
+      micSep.style.display=''; dbfsEl.style.display=''; }
+  });
+  const btnDiscard=document.getElementById('btnDiscard');
+  if(btnDiscard) btnDiscard.addEventListener('click', ()=>{ summary.style.display='none'; });
+
+  // ── Customize (layout edit mode): demonstrates reorder / hide / swap-field (PR 9) ──
+  (function(){
+    const main=document.querySelector('main');
+    const el=(tag,cls,txt)=>{const n=document.createElement(tag); if(cls)n.className=cls; if(txt!=null)n.textContent=txt; return n;};
+    const hint=el('div','edit-banner'); hint.id='editHint';
+    hint.style.cssText='margin:1.1rem 0 -.75rem; gap:.6rem; align-items:center; font-size:.72rem; color:var(--fog)';
+    const hk=el('span','kicker','Customizing'); hk.style.color='var(--amber-ink)'; hint.appendChild(hk);
+    hint.appendChild(el('span',null,'Drag ⠿ to reorder · × to hide · ⇄ on a readout to swap its field — saved per surface to your preferences.'));
+    main.prepend(hint);
+    document.querySelectorAll('main > section').forEach(sec=>{
+      sec.setAttribute('data-block',''); sec.style.position='relative';
+      const t=el('div','blk-tools');
+      const h=el('span','th','⠿'); h.title='Drag to reorder';
+      const x=el('button','hx','×'); x.title='Hide this panel';
+      x.addEventListener('click',()=>{ sec.style.opacity = sec.style.opacity==='0.3'?'':'0.3'; });
+      t.appendChild(h); t.appendChild(x); sec.appendChild(t);
+    });
+    document.querySelectorAll('.score-cell').forEach(c=>{ const s=el('span','swapper','⇄'); s.title='Swap which field shows here'; c.appendChild(s); });
+    const btn=document.getElementById('btnCustomize'), lbl=document.getElementById('custLabel');
+    if(btn) btn.addEventListener('click',()=>{ const on=document.body.classList.toggle('editing'); if(lbl) lbl.textContent=on?'Done':'Customize'; });
+  })();
+</script>
+</body>
+</html>

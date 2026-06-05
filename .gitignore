@@ -83,3 +83,12 @@ benchmarks/perf/fixtures/*.aiff
 
 # Mismatch artifact written by the DOM golden harness on failure
 tests/fixtures/web/*_actual.html
+
+# Front-end build (Tailwind CSS pipeline). The compiled bundle is committed so
+# the running app stays buildless; only node_modules is ignored. These rules
+# override the broad `dist/` and `*.json` ignores above.
+node_modules/
+!package.json
+!package-lock.json
+!src/vocal_analyzer/web/static/dist/
+!src/vocal_analyzer/web/static/dist/*.css

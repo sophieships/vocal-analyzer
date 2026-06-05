@@ -213,7 +213,11 @@ def test_transcribe_audio_forwards_to_faster_whisper():
         "vocal_analyzer.engine.transcription.transcribe_faster_whisper",
         return_value=fake_result,
     ) as forwarded:
-        result = transcribe_audio(Path("clip.wav"), model_name="tiny")
+        result = transcribe_audio(
+            Path("clip.wav"),
+            model_name="tiny",
+            backend="faster-whisper",
+        )
 
     assert result is fake_result
     forwarded.assert_called_once_with(Path("clip.wav"), "tiny")

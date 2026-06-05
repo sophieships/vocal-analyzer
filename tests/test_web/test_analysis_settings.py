@@ -88,6 +88,11 @@ def test_unknown_whisper_model_rejected():
         AnalysisSettings(whisper_model="xx-large")
 
 
+def test_unknown_whisper_backend_rejected():
+    with pytest.raises(ValidationError):
+        AnalysisSettings(whisper_backend="banana")
+
+
 def test_unknown_goal_profile_rejected():
     with pytest.raises(ValidationError):
         AnalysisSettings(goal_profile="not-a-profile")
@@ -119,11 +124,13 @@ def test_empty_string_treated_as_none():
         formant_mode="",
         speaker_reference="",
         whisper_model="",
+        whisper_backend="",
         goal_profile="",
     )
     assert settings.formant_mode is None
     assert settings.speaker_reference is None
     assert settings.whisper_model is None
+    assert settings.whisper_backend is None
     assert settings.goal_profile is None
 
 
@@ -163,6 +170,16 @@ def test_resolved_whisper_model_uses_explicit_value():
     assert settings.resolved_whisper_model(default="base") == "small"
 
 
+def test_resolved_whisper_backend_falls_back_to_default():
+    settings = AnalysisSettings()
+    assert settings.resolved_whisper_backend(default="auto") == "auto"
+
+
+def test_resolved_whisper_backend_uses_explicit_value():
+    settings = AnalysisSettings(whisper_backend="mlx")
+    assert settings.resolved_whisper_backend(default="auto") == "mlx"
+
+
 def test_extra_fields_rejected():
     with pytest.raises(ValidationError):
         AnalysisSettings(unknown_field="x")
@@ -187,6 +204,7 @@ def test_full_round_trip_through_to_analysis_config():
         speaker_reference="baseline",
         speaker_similarity_method="cosine",
         whisper_model="small",
+        whisper_backend="faster-whisper",
     )
     config = settings.to_analysis_config(default_goal_profile=DEFAULT_PROFILE)
     assert config.pitch_floor == 80

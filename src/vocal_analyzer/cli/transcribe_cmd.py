@@ -13,6 +13,7 @@ from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
 from vocal_analyzer.engine.pitch import extract_pitch
 from vocal_analyzer.engine.transcription import (
+    SUPPORTED_BACKENDS,
     SUPPORTED_MODELS,
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -38,6 +39,16 @@ def transcribe(
             ),
         ),
     ] = None,
+    backend: Annotated[
+        str | None,
+        typer.Option(
+            "--backend",
+            help=(
+                f"Whisper backend ({', '.join(SUPPORTED_BACKENDS)}). "
+                "Defaults to the persisted user config."
+            ),
+        ),
+    ] = None,
     max_formant: Annotated[
         float | None,
         typer.Option(
@@ -60,12 +71,15 @@ def transcribe(
     from vocal_analyzer.engine.transcription import transcribe_audio
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
+    user_config = load_config()
     if model is None:
-        model = load_config().whisper_model
+        model = user_config.whisper_model
+    if backend is None:
+        backend = user_config.whisper_backend
 
     try:
         try:
-            transcript = transcribe_audio(audio_file, model_name=model)
+            transcript = transcribe_audio(audio_file, model_name=model, backend=backend)
         except WhisperNotAvailableError as e:
             console.print(f"[red]Error:[/red] {e}")
             raise typer.Exit(1) from None

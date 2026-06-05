@@ -1,0 +1,894 @@
+/*
+ * Tailwind entry for the vocal-analyzer web UI.
+ *
+ * Built with the Tailwind v4 CLI (`make css`) into the committed bundle
+ * src/vocal_analyzer/web/static/dist/app.css, which FastAPI serves directly —
+ * so the running app stays buildless (see CLAUDE.md / the redesign plan).
+ *
+ * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
+ * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
+ * references, which would silently drop colors used only via `var()`. Only the
+ * font families live in `@theme`: that exposes them as the `--font-display` /
+ * `--font-mono` custom properties (and a `font-display` utility) for the base
+ * `body` rule, the `.mono` component class, and the surfaces' markup, all of
+ * which consume them via `var()`. (Tailwind emits no `font-mono` utility here
+ * because nothing references one — `.mono` uses `var(--font-mono)` directly.)
+ */
+@import "tailwindcss";
+
+/* Scan the served HTML/JS for the utility classes actually used. */
+@source "../../src/vocal_analyzer/web/static/**/*.html";
+@source "../../src/vocal_analyzer/web/static/**/*.js";
+
+@theme {
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, "SF Mono", monospace;
+}
+
+/*
+ * Self-hosted fonts. Files are copied out of @fontsource by `make fonts`
+ * (web/ui-src/copy-fonts.mjs) into static/fonts/ and committed. url() is
+ * resolved relative to the served bundle at /dist/app.css, hence ../fonts/.
+ * Keep this weight list in sync with copy-fonts.mjs.
+ */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/archivo-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/archivo-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/archivo-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/archivo-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../fonts/archivo-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/martian-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/martian-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/martian-mono-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/martian-mono-latin-700-normal.woff2") format("woff2");
+}
+
+/* ===================================================================
+ * Base layer — page surface, atmosphere, typographic helpers.
+ * Tokens come from static/tokens.css, served alongside this bundle; the app
+ * shell links both stylesheets in a later PR (this foundation isn't wired yet).
+ * =================================================================== */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-display);
+    background: var(--ink);
+    color: var(--chalk);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: 0.005em;
+    transition:
+      background 0.35s ease,
+      color 0.35s ease;
+  }
+
+  /* Console glow + soft vignette + film grain — atmosphere instead of cards. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(1100px 520px at 8% -8%, var(--glow), transparent 58%),
+      radial-gradient(120% 80% at 50% 120%, var(--vignette), transparent 60%);
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+    opacity: var(--grain);
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* ===================================================================
+ * Component layer — the redesign's design system, productionized from
+ * the prototypes in prototypes/. Tokens resolve from static/tokens.css.
+ * =================================================================== */
+@layer components {
+  /* — typographic + colour helpers (not real Tailwind utilities) — */
+  .font-600 {
+    font-weight: 600;
+  }
+  .font-700 {
+    font-weight: 700;
+  }
+  .font-800 {
+    font-weight: 800;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-feature-settings: "tnum" 1;
+  }
+  .text-amber {
+    color: var(--amber-ink);
+  }
+  .text-fog {
+    color: var(--fog);
+  }
+  .text-fog2 {
+    color: var(--fog-2);
+  }
+  .delta-up {
+    color: var(--mint-ink);
+  }
+
+  /* — separation language: engraved rules, margin labels, scorelines — */
+  .rule {
+    border-top: 1px solid var(--line);
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--fog-2);
+  }
+  .kicker::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 1.5px;
+    background: var(--amber-fill);
+    box-shadow: 0 0 7px var(--glow);
+  }
+  /* vertical scorelines between channel cells (grid form, used on Home) */
+  .score {
+    display: grid;
+  }
+  .score > div {
+    padding: 0 1.6rem;
+  }
+  .score > div:first-child {
+    padding-left: 0;
+  }
+  .score > div + div {
+    border-left: 1px solid var(--line);
+  }
+  /* scoreline between flex/grid siblings (used on Studio / Practice) */
+  .score-cell + .score-cell {
+    border-left: 1px solid var(--line);
+  }
+
+  /* — navigation — */
+  .nav-link {
+    color: var(--fog);
+    font-weight: 600;
+    font-size: 0.9rem;
+    position: relative;
+    transition: color 0.2s;
+  }
+  .nav-link:hover,
+  .nav-link.active {
+    color: var(--chalk);
+  }
+  .nav-link.active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -21px;
+    height: 2px;
+    background: var(--amber-ink);
+    box-shadow: 0 0 8px var(--glow);
+  }
+  /* theme-toggle icon swap */
+  [data-theme="dark"] .i-sun {
+    display: none;
+  }
+  [data-theme="light"] .i-moon {
+    display: none;
+  }
+
+  /* — buttons — */
+  .btn-amber {
+    background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
+    color: #1a1205;
+    font-weight: 700;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 6px 16px -8px var(--glow);
+    transition: filter 0.2s;
+  }
+  .btn-amber:hover {
+    filter: brightness(1.06);
+  }
+  .btn-ghost {
+    border: 1px solid var(--line-2);
+    color: var(--chalk);
+    font-weight: 600;
+    transition:
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .btn-ghost:hover {
+    border-color: var(--fog-2);
+    background: color-mix(in srgb, var(--chalk) 4%, transparent);
+  }
+  .icon-btn {
+    border: 1px solid var(--line-2);
+    color: var(--fog);
+    transition:
+      color 0.2s,
+      border-color 0.2s;
+  }
+  .icon-btn:hover {
+    color: var(--chalk);
+    border-color: var(--fog-2);
+  }
+  .icon-btn.active {
+    color: var(--amber-ink);
+    border-color: color-mix(in srgb, var(--amber-fill) 45%, transparent);
+  }
+
+  /* — status pills — */
+  .pill {
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+  }
+  .pill-ready {
+    color: var(--mint-ink);
+    background: color-mix(in srgb, var(--mint) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mint) 30%, transparent);
+  }
+  .pill-analyzing {
+    color: var(--amber-ink);
+    background: color-mix(in srgb, var(--amber-fill) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--amber-fill) 30%, transparent);
+  }
+  .pill-queued {
+    color: var(--fog);
+    background: color-mix(in srgb, var(--fog) 9%, transparent);
+    border: 1px solid var(--line-2);
+  }
+
+  /* — segmented LED meter (built by JS from data-* attributes) — */
+  .led {
+    display: flex;
+    gap: 2px;
+    height: 26px;
+    align-items: flex-end;
+  }
+  .led .seg {
+    flex: 1;
+    border-radius: 1.5px;
+    background: var(--line);
+    height: 38%;
+    transform-origin: bottom;
+    transform: scaleY(0.35);
+    opacity: 0.6;
+    transition:
+      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.5s,
+      background 0.5s;
+  }
+  .led .seg.band {
+    height: 100%;
+    background: color-mix(in srgb, var(--mint) 20%, var(--line));
+  }
+  .led.go .seg.on {
+    opacity: 1;
+    transform: scaleY(1);
+    background: linear-gradient(to top, var(--amber-deep), var(--amber-fill));
+  }
+  .led.go .seg.on.band {
+    background: linear-gradient(to top, var(--mint-deep), var(--mint));
+    box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent);
+  }
+
+  /* — mini target meter for metric cells — */
+  .mm {
+    position: relative;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .mm .band {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mint) 24%, transparent);
+  }
+  .mm .val {
+    position: absolute;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--amber-fill);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+
+  /* — progress / level bars. Default: amber, breathing (background work).
+       `.bar.live > i`: mint, smooth width transition (live readouts). — */
+  .bar {
+    height: 5px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .bar > i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--amber-deep), var(--amber-fill));
+    box-shadow: 0 0 8px var(--glow);
+    animation: breathe 2.2s ease-in-out infinite;
+  }
+  .bar.live > i {
+    background: linear-gradient(90deg, var(--mint-deep), var(--mint));
+    box-shadow: none;
+    animation: none;
+    transition: width 0.12s linear;
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      filter: brightness(0.85);
+    }
+    50% {
+      filter: brightness(1.15);
+    }
+  }
+
+  /* — gender-position micro-indicator ("where this take sits") — */
+  .pos {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    opacity: 0.6;
+    background: linear-gradient(
+      90deg,
+      var(--azure) 0%,
+      var(--azure) 34%,
+      var(--amber-fill) 50%,
+      var(--rust) 66%,
+      var(--rust) 100%
+    );
+  }
+  .pos > b {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--chalk);
+    transform: translate(-50%, -50%);
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 0 8px rgba(0, 0, 0, 0.5);
+  }
+
+  /* — transport scrubber (Studio) — */
+  .scrub {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+  .scrub > i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--amber-fill);
+  }
+  .scrub > b {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--amber-fill);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px var(--ink);
+  }
+
+  /* — anchored perception spectrum (Studio) — */
+  .spec {
+    height: 9px;
+    border-radius: 999px;
+    opacity: 0.72;
+    background: linear-gradient(
+      90deg,
+      var(--azure) 0%,
+      var(--azure) 26%,
+      var(--amber-fill) 42%,
+      var(--amber-fill) 58%,
+      var(--rust) 74%,
+      var(--rust) 100%
+    );
+  }
+  .spec-mark {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 15px;
+    border-radius: 2px;
+    background: var(--chalk);
+    transform: translateX(-50%);
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 0 8px rgba(0, 0, 0, 0.45);
+  }
+  .spec-cap {
+    position: absolute;
+    top: -25px;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--chalk);
+    white-space: nowrap;
+  }
+
+  /* — metric "patch bay": bordered grid of readouts (scorelines, not cards) — */
+  .bay-wrap {
+    overflow: hidden;
+  }
+  .bay {
+    display: grid;
+    margin: -1px 0 0 -1px;
+  }
+  .bay .cell {
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+    padding: 0.95rem 1.15rem;
+  }
+
+  /* — evidence dots (quiet markers; one legend explains them) — */
+  .ev {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .ev-anchored {
+    background: var(--mint);
+  }
+  .ev-continuity {
+    background: var(--amber-fill);
+  }
+  .ev-descriptive {
+    background: var(--fog-2);
+  }
+  .ev-perception {
+    background: var(--azure);
+  }
+  .lane-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    fill: var(--fog-2);
+  }
+
+  /* — recording rows (Home library) — */
+  .row-rec {
+    transition: background 0.18s;
+    border-bottom: 1px solid var(--line);
+  }
+  .row-rec:last-child {
+    border-bottom: 0;
+  }
+  .row-rec:hover {
+    background: color-mix(in srgb, var(--chalk) 3%, transparent);
+  }
+  .tick {
+    width: 3px;
+    align-self: stretch;
+    border-radius: 2px;
+  }
+  .drop {
+    border: 1.5px dashed var(--line-2);
+    background: var(--raise);
+    transition:
+      border-color 0.25s,
+      background 0.25s;
+  }
+  .drop:hover {
+    border-color: var(--amber-fill);
+    background: color-mix(in srgb, var(--amber-fill) 5%, var(--raise));
+  }
+
+  /* — feedback ring + live trace (Practice) — */
+  .ring-track {
+    stroke: var(--line);
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .ring-band {
+    stroke: color-mix(in srgb, var(--mint) 40%, transparent);
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .ring-prog {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke 0.25s;
+  }
+  .ind {
+    transition: fill 0.25s;
+  }
+  .state-in {
+    color: var(--mint-ink);
+  }
+  .state-near {
+    color: var(--amber-ink);
+  }
+  .state-out {
+    color: var(--azure);
+  }
+  .dot-live {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--mint);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent);
+    animation: ping 1.6s ease-out infinite;
+  }
+  @keyframes ping {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent);
+    }
+    70% {
+      box-shadow: 0 0 0 7px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  /* — form controls (Settings + selects) — */
+  .sel {
+    appearance: none;
+    background: var(--raise);
+    border: 1px solid var(--line-2);
+    color: var(--chalk);
+    font-weight: 600;
+    font-size: 0.9rem;
+    border-radius: 0.6rem;
+    padding: 0.5rem 2.2rem 0.5rem 0.8rem;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239AA1B1' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+  }
+  .set-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.2rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .set-label {
+    font-weight: 600;
+  }
+  .set-help {
+    font-size: 0.78rem;
+    color: var(--fog-2);
+    margin-top: 0.2rem;
+    max-width: 34rem;
+    line-height: 1.45;
+  }
+  .num {
+    appearance: none;
+    width: 5.4rem;
+    background: var(--raise);
+    border: 1px solid var(--line-2);
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-radius: 0.5rem;
+    padding: 0.42rem 0.6rem;
+    text-align: right;
+  }
+  .num:focus {
+    outline: none;
+    border-color: var(--amber-fill);
+  }
+  .to {
+    color: var(--fog-2);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
+  .switch {
+    position: relative;
+    width: 46px;
+    height: 25px;
+    border-radius: 999px;
+    background: var(--line-2);
+    cursor: pointer;
+    transition: background 0.2s;
+    flex: 0 0 auto;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    background: var(--chalk);
+    transition: transform 0.2s;
+  }
+  .switch.on {
+    background: linear-gradient(180deg, var(--mint), var(--mint-deep));
+  }
+  .switch.on::after {
+    transform: translateX(21px);
+    background: #0c1410;
+  }
+  /* segmented toggle (display prefs). `.led .seg` above is a different,
+     scoped element — these bare `.seg` rules style the control container. */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+    border-radius: 0.6rem;
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+  .seg button {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--fog);
+    background: transparent;
+    cursor: pointer;
+    border: 0;
+  }
+  .seg button + button {
+    border-left: 1px solid var(--line-2);
+  }
+  .seg button.on {
+    background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
+    color: var(--amber-ink);
+  }
+  .reset-link {
+    font-size: 0.72rem;
+    color: var(--fog-2);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .reset-link:hover {
+    color: var(--amber-ink);
+  }
+
+  /* — editability affordances (gender pill, edit pencil, customize mode) — */
+  .mini-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--fog-2);
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    padding: 0.2rem 0.55rem;
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s;
+    text-decoration: none;
+  }
+  .mini-toggle:hover {
+    color: var(--chalk);
+    border-color: var(--fog-2);
+  }
+  .mini-toggle .dotx {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--mint);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent);
+  }
+  .mini-toggle.off .dotx {
+    background: var(--fog-2);
+    box-shadow: none;
+  }
+  .edit-pencil {
+    color: var(--fog-2);
+    cursor: pointer;
+    transition: color 0.2s;
+    text-decoration: none;
+  }
+  .edit-pencil:hover {
+    color: var(--amber-ink);
+  }
+  .blk-tools {
+    position: absolute;
+    top: 0.45rem;
+    right: 0;
+    display: none;
+    align-items: center;
+    gap: 0.35rem;
+    z-index: 6;
+  }
+  .blk-tools .th {
+    cursor: grab;
+    color: var(--fog-2);
+    border: 1px solid var(--line-2);
+    border-radius: 0.4rem;
+    padding: 0.02rem 0.32rem;
+    font-size: 0.85rem;
+    line-height: 1.2;
+    background: var(--raise);
+  }
+  .blk-tools .hx {
+    cursor: pointer;
+    color: var(--fog-2);
+    border: 1px solid var(--line-2);
+    border-radius: 0.4rem;
+    width: 1.45rem;
+    height: 1.45rem;
+    display: grid;
+    place-items: center;
+    font-size: 0.9rem;
+    background: var(--raise);
+  }
+  .blk-tools .hx:hover {
+    color: var(--rust);
+    border-color: var(--rust);
+  }
+  body.editing [data-block] {
+    outline: 1px dashed var(--line-2);
+    outline-offset: 8px;
+    border-radius: 3px;
+  }
+  body.editing .blk-tools {
+    display: flex;
+  }
+  body.editing .cell,
+  body.editing .score > div,
+  body.editing .score-cell {
+    position: relative;
+  }
+  .swapper {
+    display: none;
+    position: absolute;
+    top: 0.4rem;
+    right: 0.5rem;
+    color: var(--fog-2);
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .swapper:hover {
+    color: var(--amber-ink);
+  }
+  body.editing .swapper {
+    display: block;
+  }
+  .add-block {
+    display: none;
+    margin: 0.6rem 0 1.4rem;
+    width: 100%;
+    border: 1.5px dashed var(--line-2);
+    border-radius: 0.75rem;
+    padding: 0.75rem;
+    color: var(--fog-2);
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--raise);
+    transition:
+      border-color 0.2s,
+      color 0.2s;
+  }
+  .add-block:hover {
+    border-color: var(--amber-fill);
+    color: var(--amber-ink);
+  }
+  body.editing .add-block {
+    display: block;
+  }
+  #editHint {
+    display: none;
+  }
+  body.editing #editHint {
+    display: flex;
+  }
+
+  /* — entrance animation (disabled under reduced-motion for a11y) — */
+  .reveal {
+    opacity: 0;
+    transform: translateY(10px);
+    animation: reveal 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  }
+  @keyframes reveal {
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    .reveal {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+    .bar > i,
+    .dot-live {
+      animation: none;
+    }
+  }
+}

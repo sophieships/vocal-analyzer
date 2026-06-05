@@ -194,4 +194,5 @@ def transcribe_faster_whisper(
         segments=segments,
         model_name=model_name,
         vowel_formants=[],
+        backend_name="faster-whisper",
     )

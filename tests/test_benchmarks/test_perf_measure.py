@@ -3,6 +3,7 @@
 import importlib
 import sys
 import tracemalloc
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -13,10 +14,12 @@ import benchmarks.perf.measure as perf_measure
 from benchmarks.perf.measure import (
     check_scaling_linearity,
     measure_analysis,
+    measure_cli_subprocesses,
     measure_file_info,
     measure_imports,
     measure_memory,
     measure_scaling,
+    measure_web_pipeline,
 )
 
 
@@ -234,3 +237,83 @@ class TestMeasureFileInfo:
         assert info["channels"] == 1
         assert info["samples"] > 0
         assert info["array_mb"] > 0
+
+
+class TestTranscriptionPerfPlumbing:
+    def test_web_pipeline_threads_backend_and_reports_transcription_status(
+        self,
+        monkeypatch,
+    ):
+        captured: dict[str, object] = {}
+
+        sound = SimpleNamespace(get_total_duration=lambda: 10.0)
+        transcript = SimpleNamespace(
+            full_text="hello world",
+            segments=[SimpleNamespace(text="hello", start=0.0, end=0.5)],
+            backend_name="mlx",
+        )
+        result = SimpleNamespace(
+            formants=SimpleNamespace(formant_ceiling_hz=5500.0),
+            pitch=SimpleNamespace(median=180.0),
+            voiced_times=np.array([0.1, 0.2]),
+        )
+        workspace = SimpleNamespace(sound=sound, formant_analysis=None)
+
+        def fake_transcribe(path, *, model_name, backend):
+            captured["model_name"] = model_name
+            captured["backend"] = backend
+            return transcript
+
+        monkeypatch.setattr(perf_measure, "load_audio", lambda _path: sound)
+        monkeypatch.setattr(
+            "vocal_analyzer.engine.transcription.transcribe_audio",
+            fake_transcribe,
+        )
+        monkeypatch.setattr(
+            perf_measure,
+            "_analyze_via_workspace",
+            lambda *_args, **_kwargs: (workspace, result),
+        )
+        monkeypatch.setattr(
+            perf_measure,
+            "extract_timeline_from_workspace",
+            lambda _workspace: SimpleNamespace(),
+        )
+        monkeypatch.setattr(perf_measure, "extract_segment_formants", lambda *a, **k: [])
+        monkeypatch.setattr(perf_measure, "_prepare_web_display_payload", lambda *a: {})
+
+        measured = measure_web_pipeline(
+            Path("voice.wav"),
+            runs=1,
+            include_transcription=True,
+            whisper_model="small",
+            whisper_backend="mlx",
+        )
+
+        assert captured == {"model_name": "small", "backend": "mlx"}
+        assert measured["transcription"]["requested_backend"] == "mlx"
+        assert measured["transcription"]["backend"] == "mlx"
+        assert measured["transcription"]["word_count"] == 1
+        assert measured["transcription"]["rtf"] >= 0
+
+    def test_cli_subprocesses_pass_backend_flag(self, monkeypatch):
+        commands: list[list[str]] = []
+
+        def fake_measure(command, *, runs):
+            commands.append(command)
+            return {"status": "ok", "runs": runs, "command": command}
+
+        monkeypatch.setattr(perf_measure, "_transcription_deps_available", lambda _b: True)
+        monkeypatch.setattr(perf_measure, "_measure_subprocess_command", fake_measure)
+
+        measure_cli_subprocesses(
+            Path("voice.wav"),
+            runs=1,
+            include_transcription=True,
+            whisper_model="small",
+            whisper_backend="mlx",
+        )
+
+        transcribe_command = commands[1]
+        assert "--backend" in transcribe_command
+        assert transcribe_command[transcribe_command.index("--backend") + 1] == "mlx"

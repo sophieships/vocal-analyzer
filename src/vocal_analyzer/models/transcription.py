@@ -75,12 +75,14 @@ class TranscriptResult:
     segments: list[TranscriptSegment]
     model_name: str
     vowel_formants: list[VowelFormant]
+    backend_name: str | None = None
 
     def to_dict(self) -> dict:
         return {
             "full_text": self.full_text,
             "segments": [s.to_dict() for s in self.segments],
             "model_name": self.model_name,
+            "backend_name": self.backend_name,
             "vowel_formants": [v.to_dict() for v in self.vowel_formants],
         }
 
@@ -91,4 +93,5 @@ class TranscriptResult:
             segments=[TranscriptSegment.from_dict(s) for s in data["segments"]],
             model_name=data["model_name"],
             vowel_formants=[VowelFormant.from_dict(v) for v in data["vowel_formants"]],
+            backend_name=data.get("backend_name"),
         )

@@ -8,10 +8,11 @@ from vocal_analyzer.cli.config import (
     get_config_path,
     load_config,
     update_goal_profile,
+    update_whisper_backend,
     update_whisper_model,
 )
 from vocal_analyzer.cli.display import console
-from vocal_analyzer.engine.transcription import SUPPORTED_MODELS
+from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 
 config_app = typer.Typer(
@@ -38,6 +39,7 @@ def show() -> None:
     if not config_path.exists():
         console.print("[dim](file does not exist yet — showing built-in defaults)[/dim]")
     console.print(f"whisper_model = [bold]{config.whisper_model}[/bold]")
+    console.print(f"whisper_backend = [bold]{config.whisper_backend}[/bold]")
     console.print(f"goal_profile  = [bold]{config.goal_profile}[/bold]")
 
 
@@ -60,6 +62,28 @@ def set_whisper_model(
     update_whisper_model(value, config_path)
     console.print(
         f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}"
+    )
+
+
+@set_app.command("whisper-backend")
+def set_whisper_backend(
+    value: str = typer.Argument(
+        ...,
+        help=f"Whisper backend. One of: {', '.join(SUPPORTED_BACKENDS)}.",
+    ),
+) -> None:
+    """Persist a new default Whisper backend to the user config file."""
+    if value not in SUPPORTED_BACKENDS:
+        console.print(
+            f"[red]Error:[/red] Unsupported backend {value!r}. "
+            f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
+        )
+        raise typer.Exit(1)
+
+    config_path = get_config_path()
+    update_whisper_backend(value, config_path)
+    console.print(
+        f"[green]Saved[/green] whisper_backend = [bold]{value}[/bold] to {config_path}"
     )
 
 
