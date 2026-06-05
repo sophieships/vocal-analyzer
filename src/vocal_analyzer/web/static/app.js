@@ -599,7 +599,9 @@
     } catch (_err) {
       return;
     }
-    const sessions = Array.isArray(data && data.sessions) ? data.sessions : [];
+    const sessions = Array.isArray(data && data.items)
+      ? data.items
+      : (Array.isArray(data && data.sessions) ? data.sessions : []);
     if (!sessions.length || !sessions[0].id) return;
     await loadSession(sessions[0].id);
   }
