@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import Field
+
 from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.preferences import (
+    DEFAULT_RESONANCE_UNIT,
+    DEFAULT_TIMELINE_ZOOM,
     RESONANCE_UNITS,
     TIMELINE_ZOOMS,
 )
@@ -13,9 +17,12 @@ from vocal_analyzer.web.preferences import (
 ResonanceUnit = Literal["dispersion_hz", "vtl_cm"]
 TimelineZoom = Literal["phrase", "full"]
 
-# Keep the DTO Literals and the store's tuples from silently drifting apart.
+# Keep the DTO Literals and the store's tuples from silently drifting apart —
+# both membership and the chosen defaults.
 assert set(RESONANCE_UNITS) == set(ResonanceUnit.__args__)  # type: ignore[attr-defined]
 assert set(TIMELINE_ZOOMS) == set(TimelineZoom.__args__)  # type: ignore[attr-defined]
+assert DEFAULT_RESONANCE_UNIT in ResonanceUnit.__args__  # type: ignore[attr-defined]
+assert DEFAULT_TIMELINE_ZOOM in TimelineZoom.__args__  # type: ignore[attr-defined]
 
 
 class TargetOverrideDTO(BaseDTO):
@@ -25,14 +32,16 @@ class TargetOverrideDTO(BaseDTO):
 
 
 class LayoutBlockDTO(BaseDTO):
-    id: str
-    type: str
+    # min_length mirrors the domain LayoutBlock invariant so the strict API
+    # boundary rejects empty ids/types itself, not via a downstream ValueError.
+    id: str = Field(min_length=1)
+    type: str = Field(min_length=1)
     fields: tuple[str, ...] = ()
 
 
 class DisplayPrefsDTO(BaseDTO):
-    resonance_unit: ResonanceUnit = "dispersion_hz"
-    default_timeline_zoom: TimelineZoom = "phrase"
+    resonance_unit: ResonanceUnit = DEFAULT_RESONANCE_UNIT  # type: ignore[assignment]
+    default_timeline_zoom: TimelineZoom = DEFAULT_TIMELINE_ZOOM  # type: ignore[assignment]
 
 
 class PreferencesPatch(BaseDTO):

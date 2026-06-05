@@ -563,10 +563,12 @@
             "type": "array"
           },
           "id": {
+            "minLength": 1,
             "title": "Id",
             "type": "string"
           },
           "type": {
+            "minLength": 1,
             "title": "Type",
             "type": "string"
           }

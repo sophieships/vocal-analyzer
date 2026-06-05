@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -65,10 +66,16 @@ class TargetOverride:
     def __post_init__(self) -> None:
         for name in ("low", "high", "anchor"):
             value = getattr(self, name)
-            if value is not None and not isinstance(value, int | float):
-                raise ValueError(f"TargetOverride.{name} must be a number, got {value!r}.")
+            if value is None:
+                continue
             if isinstance(value, bool):  # bool is an int subclass; reject explicitly
                 raise ValueError(f"TargetOverride.{name} must be a number, not a bool.")
+            if not isinstance(value, int | float):
+                raise ValueError(f"TargetOverride.{name} must be a number, got {value!r}.")
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"TargetOverride.{name} must be a finite number, got {value!r}."
+                )
         if (
             self.low is not None
             and self.high is not None
@@ -220,6 +227,7 @@ def _parse_layout(raw: object) -> dict[str, tuple[LayoutBlock, ...]]:
         parsed: list[LayoutBlock] = []
         for entry in blocks:
             if not isinstance(entry, dict):
+                logger.warning("Ignoring malformed layout block on %r (not an object).", surface)
                 continue
             try:
                 fields = entry.get("fields", [])

@@ -179,3 +179,43 @@ def test_target_override_rejects_bool() -> None:
 def test_target_override_anchor_only_is_allowed() -> None:
     override = TargetOverride(anchor=160.0)
     assert override.to_dict() == {"anchor": 160.0}
+
+
+def test_apply_patch_preserves_overrides_absent_from_patch() -> None:
+    """A metric present in current but not in the patch must survive the merge."""
+    base = Preferences(
+        target_overrides={
+            "pitch": TargetOverride(low=145.0, high=175.0),
+            "resonance": TargetOverride(low=1175.0, high=1300.0),
+        }
+    )
+    merged = apply_patch(
+        base, target_overrides={"spectral_tilt": TargetOverride(low=1.0, high=4.0)}
+    )
+    assert set(merged.target_overrides) == {"pitch", "resonance", "spectral_tilt"}
+    assert merged.target_overrides["pitch"].low == 145.0
+
+
+def test_target_override_rejects_non_finite() -> None:
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            TargetOverride(low=bad)
+
+
+def test_parse_drops_non_object_layout_block_with_log(caplog) -> None:
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        prefs = preferences_from_dict(
+            {"layout": {"home": [{"id": "ok", "type": "hero"}, "not-an-object", None]}}
+        )
+    # The valid block survives; the malformed entries are dropped and logged.
+    assert [b.id for b in prefs.layout["home"]] == ["ok"]
+    assert "malformed layout block" in caplog.text.lower()
+
+
+def test_parse_drops_block_with_empty_id_in_valid_surface() -> None:
+    prefs = preferences_from_dict(
+        {"layout": {"home": [{"id": "", "type": "hero"}, {"id": "ok", "type": "upload"}]}}
+    )
+    assert [b.id for b in prefs.layout["home"]] == ["ok"]
