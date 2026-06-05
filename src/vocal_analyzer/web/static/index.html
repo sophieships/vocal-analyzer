@@ -259,7 +259,17 @@
 
       <!-- Timeline (contour rewrite lands in a later PR) -->
       <div class="timeline-container hidden" id="timeline-container">
-        <canvas id="timeline-canvas" height="340"></canvas>
+        <div class="flex items-center justify-between mb-3 flex-wrap gap-3">
+          <div class="flex items-center gap-4 text-xs text-fog2">
+            <span class="inline-flex items-center gap-1.5"><span style="width:14px;height:2px;border-radius:2px;background:var(--amber-ink);display:inline-block"></span>Pitch</span>
+            <span class="inline-flex items-center gap-1.5"><span style="width:14px;height:2px;border-radius:2px;background:var(--f1);display:inline-block"></span>Resonance · dispersion</span>
+          </div>
+          <div class="seg" id="timeline-zoom" role="group" aria-label="Timeline zoom">
+            <button type="button" data-zoom="phrase" class="on">Phrase</button>
+            <button type="button" data-zoom="full">Full</button>
+          </div>
+        </div>
+        <canvas id="timeline-canvas"></canvas>
       </div>
 
       <!-- Synced transcript — full-width below the timeline -->

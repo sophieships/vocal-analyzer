@@ -1,0 +1,92 @@
+"""Node-driven unit tests for the timeline's pure logic.
+
+Covers the load-bearing new pieces the DOM golden boots but doesn't assert: the
+per-frame formant-dispersion derivation and the downsample-to-buckets used to
+keep long recordings cheap. Instantiates TimelineRenderer with canvas/window
+stubs (no jsdom). Skips without node.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+TIMELINE_JS = Path("src/vocal_analyzer/web/static/timeline.js")
+
+HARNESS = r"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const [p] = process.argv.slice(2);
+
+global.window = { devicePixelRatio: 1, addEventListener: function () {} };
+vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
+const TimelineRenderer = global.window.TimelineRenderer;
+
+function noop() {}
+const ctxStub = new Proxy({}, { get: () => noop });
+const canvas = {
+  getContext: () => ctxStub,
+  getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+};
+const tr = new TimelineRenderer(canvas);
+
+// _computeDispersion: (F3-F1)/2 when F3 present, else (F2-F1), else null.
+const disp = tr._computeDispersion([
+  [0.0, 400, 1500, 2400], // (2400-400)/2 = 1000
+  [0.1, 400, 1500, null], // 1500-400 = 1100
+  [0.2, null, 1500, 2400], // f1 missing -> null
+  [0.3, null, null, null], // null
+]);
+assert.deepStrictEqual(disp, [[0.0, 1000], [0.1, 1100], [0.2, null], [0.3, null]]);
+
+// _downsample: median per bucket within [viewStart, viewEnd]; empty -> null.
+tr.viewStart = 0;
+tr.viewEnd = 4;
+// bucket 0: median(10,20,30)=20; bucket 3: 100
+const series = [[0.5, 10], [0.6, 30], [0.7, 20], [3.5, 100]];
+const out = tr._downsample(series, 4);
+assert.strictEqual(out.length, 4, 'one entry per bucket');
+assert.strictEqual(out[0].v, 20, 'bucket 0 median');
+assert.strictEqual(out[1], null, 'empty bucket -> null');
+assert.strictEqual(out[2], null, 'empty bucket -> null');
+assert.strictEqual(out[3].v, 100, 'bucket 3 median');
+
+// _updateView: Phrase follows the playhead; Full spans the whole recording.
+tr.duration = 120;
+tr.cursorTime = 60;
+tr.zoomMode = 'phrase';
+tr._updateView();
+assert.strictEqual(tr.viewEnd - tr.viewStart, tr.PHRASE_SECONDS, 'phrase window width');
+assert.ok(tr.viewStart < 60 && tr.viewEnd > 60, 'phrase window contains the cursor');
+tr.zoomMode = 'full';
+tr._updateView();
+assert.strictEqual(tr.viewStart, 0);
+assert.strictEqual(tr.viewEnd, 120, 'full spans the recording');
+// Short recordings ignore phrase windowing.
+tr.duration = 5;
+tr.zoomMode = 'phrase';
+tr._updateView();
+assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even in phrase mode');
+
+console.log('OK');
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_timeline_logic(tmp_path: Path) -> None:
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(harness), str(TIMELINE_JS)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout

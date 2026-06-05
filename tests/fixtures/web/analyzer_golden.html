@@ -225,7 +225,23 @@
         </section>
       </div>
       <div class="timeline-container" id="timeline-container">
-        <canvas height="272" id="timeline-canvas" style="height: 272px;" width="0"></canvas>
+        <div class="flex items-center justify-between mb-3 flex-wrap gap-3">
+          <div class="flex items-center gap-4 text-xs text-fog2">
+            <span class="inline-flex items-center gap-1.5">
+              <span style="width:14px;height:2px;border-radius:2px;background:var(--amber-ink);display:inline-block"></span>
+              Pitch
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span style="width:14px;height:2px;border-radius:2px;background:var(--f1);display:inline-block"></span>
+              Resonance · dispersion
+            </span>
+          </div>
+          <div aria-label="Timeline zoom" class="seg" id="timeline-zoom" role="group">
+            <button class="on" data-zoom="phrase" type="button">Phrase</button>
+            <button data-zoom="full" type="button">Full</button>
+          </div>
+        </div>
+        <canvas height="304" id="timeline-canvas" style="height: 304px;" width="0"></canvas>
       </div>
       <div id="transcript-card" style="display:none"></div>
       <div class="main-content" id="main-content">
