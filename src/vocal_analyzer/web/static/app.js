@@ -893,13 +893,6 @@
   // (so cancelling the picker doesn't navigate away).
   const liveModeBtn = document.getElementById('live-mode-btn');
   if (liveModeBtn) liveModeBtn.addEventListener('click', () => navigate('analyze'));
-  const practiceLiveBtn = document.getElementById('practice-live-btn');
-  if (practiceLiveBtn) {
-    practiceLiveBtn.addEventListener('click', () => {
-      navigate('analyze');
-      if (liveModeBtn) liveModeBtn.click();
-    });
-  }
 
   // Load the shared preferences store once at boot so later surfaces and the
   // Settings page read from a warm cache. Failure is non-fatal here.

@@ -1,0 +1,328 @@
+/*
+ * Practice surface — live mic with one dominant feedback ring.
+ *
+ * Renders into #practice-view: a transport (exercise + Start/Stop), the
+ * feedback ring (pitch vs the target band, in/near/out colour states), a live
+ * pitch trace, the target band (from the effective profile, the "loop"), and a
+ * post-Stop session summary that fans out only on Stop with Save / Discard.
+ *
+ * Drives the existing realtime WebSocket (RealtimeClient); the branchy logic
+ * (state thresholds, summary, ring geometry) lives in practice-logic.js. DOM is
+ * built with createElement/textContent (security hook).
+ */
+(function () {
+  "use strict";
+
+  var L = window.vaPracticeLogic;
+  var api = window.apiClient;
+  var view = document.getElementById("practice-view");
+  if (!L || !api || !view) return;
+
+  // Ring geometry: a 270° arc; pitch [PITCH_MIN, PITCH_MAX] maps along it.
+  var CX = 150, CY = 150, R = 120, A0 = 135, A1 = 405;
+  var PITCH_MIN = 80, PITCH_MAX = 280;
+  var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
+  var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
+  var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
+
+  function el(tag, opts) {
+    var n = document.createElement(tag);
+    opts = opts || {};
+    if (opts.class) n.className = opts.class;
+    if (opts.text != null) n.textContent = String(opts.text);
+    if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { n.setAttribute(k, opts.attrs[k]); });
+    if (opts.style) n.setAttribute("style", opts.style);
+    if (opts.on) Object.keys(opts.on).forEach(function (e) { n.addEventListener(e, opts.on[e]); });
+    (opts.children || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function svgEl(tag, attrs) {
+    var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    return n;
+  }
+  function angleFor(pitch) { return A0 + L.pitchFraction(pitch, PITCH_MIN, PITCH_MAX) * (A1 - A0); }
+  function clock(seconds) {
+    var s = Math.max(0, Math.round(seconds));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  // ── state ──────────────────────────────────────────────────────────────────
+  var state = {
+    running: false,
+    client: null,
+    target: { low: 145, high: 175 },
+    exercise: "",
+    pitchSamples: [],
+    dispersionSamples: [],
+    trace: [],
+    startMs: 0,
+  };
+  // DOM handles created in build()
+  var ui = {};
+
+  function buildRing() {
+    var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto;max-width:300px" });
+    svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
+    ui.band = svgEl("path", { class: "ring-band", d: "" });
+    ui.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
+    ui.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0" });
+    svg.appendChild(ui.band);
+    svg.appendChild(ui.prog);
+    svg.appendChild(ui.ind);
+    return svg;
+  }
+
+  function build() {
+    while (view.firstChild) view.removeChild(view.firstChild);
+    ui.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
+    ui.unit = el("span", { class: "text-fog2 text-sm", text: "Hz" });
+    ui.pill = el("div", { class: "state-out mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
+    ui.startBtn = el("button", { class: "btn-amber rounded-lg px-5 h-10 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
+    ui.stopBtn = el("button", { class: "btn-ghost rounded-lg px-5 h-10 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
+    ui.stopBtn.disabled = true;
+    ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
+    ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
+      children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
+    ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
+    ui.dispText = el("span", { class: "mono", text: "— Hz" });
+    ui.trace = svgEl("polyline", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", points: "" });
+    ui.summary = buildSummary();
+
+    var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
+    // transport
+    main.appendChild(el("section", { class: "reveal pt-8 pb-6", attrs: { "data-block": "exercise_select" }, children: [
+      el("div", { class: "flex items-center justify-between flex-wrap gap-3", children: [
+        el("div", { children: [el("p", { class: "kicker mb-2", text: "Practice" }), ui.exerciseSelect] }),
+        el("div", { class: "flex items-center gap-3", children: [ui.status, ui.stopBtn, ui.startBtn] }),
+      ] }),
+    ] }));
+    // ring hero
+    main.appendChild(el("section", { class: "reveal rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
+      el("div", { class: "flex flex-col items-center", children: [
+        el("div", { class: "relative", style: "width:300px;max-width:100%", children: [
+          buildRing(),
+          el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
+            el("div", { class: "flex items-baseline gap-1", children: [ui.hz, ui.unit] }),
+            ui.pill,
+          ] }),
+        ] }),
+      ] }),
+    ] }));
+    // target band + secondary
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "target_band" }, children: [
+      el("div", { class: "score grid grid-cols-1 sm:grid-cols-2 gap-y-6", children: [
+        el("div", { children: [
+          el("p", { class: "kicker mb-2", text: "Target band · pitch" }),
+          el("p", { class: "font-600", children: [ui.targetText] }),
+          el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
+        ] }),
+        el("div", { children: [
+          el("p", { class: "kicker mb-2", text: "Resonance · formant disp." }),
+          el("p", { class: "font-600", children: [ui.dispText] }),
+        ] }),
+      ] }),
+    ] }));
+    // live trace
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "trace" }, children: [
+      el("p", { class: "kicker mb-3", text: "Live pitch trace" }),
+      (function () {
+        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full", style: "height:auto", preserveAspectRatio: "none" });
+        s.appendChild(ui.trace);
+        return s;
+      })(),
+    ] }));
+    main.appendChild(ui.summary);
+    view.appendChild(main);
+  }
+
+  function buildSummary() {
+    ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
+    ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-3 gap-6 mt-6 text-center" });
+    return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
+      el("p", { class: "kicker mb-3", text: "Session summary" }),
+      ui.summaryHeadline,
+      el("div", { class: "flex items-center gap-3 mt-5", children: [
+        el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } }),
+        el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to timeline", attrs: { type: "button" }, on: { click: saveSummary } }),
+      ] }),
+      ui.summaryStats,
+    ] });
+  }
+
+  // ── ring + readout updates ───────────────────────────────────────────────
+  function updateBand() {
+    var a = angleFor, lo = state.target.low, hi = state.target.high;
+    ui.band.setAttribute("d", L.describeArc(CX, CY, R, a(lo), a(hi)));
+  }
+
+  function onPitch(pitch, voiced) {
+    if (!voiced || pitch == null) {
+      ui.hz.textContent = "—";
+      return;
+    }
+    var st = L.pitchState(pitch, state.target.low, state.target.high);
+    var ang = angleFor(pitch);
+    ui.hz.textContent = pitch.toFixed(0);
+    ui.pill.className = "state-" + st + " mt-2 text-sm font-700 tracking-wide uppercase";
+    ui.pill.textContent = STATE_LABEL[st];
+    ui.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang));
+    ui.prog.setAttribute("stroke", STATE_FILL[st]);
+    var pt = L.polar(CX, CY, R, ang);
+    ui.ind.setAttribute("cx", pt.x.toFixed(1));
+    ui.ind.setAttribute("cy", pt.y.toFixed(1));
+    ui.ind.setAttribute("fill", STATE_FILL[st]);
+
+    state.pitchSamples.push(pitch);
+    state.trace.push(pitch);
+    if (state.trace.length > 120) state.trace.shift();
+    renderTrace(STATE_INK[st]);
+  }
+
+  function renderTrace(color) {
+    var n = state.trace.length;
+    if (!n) { ui.trace.setAttribute("points", ""); return; }
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var x = (i / Math.max(1, n - 1)) * 600;
+      var y = 140 - L.pitchFraction(state.trace[i], PITCH_MIN, PITCH_MAX) * 140;
+      pts.push(x.toFixed(1) + "," + y.toFixed(1));
+    }
+    ui.trace.setAttribute("points", pts.join(" "));
+    ui.trace.setAttribute("stroke", color);
+  }
+
+  // ── transport ──────────────────────────────────────────────────────────────
+  function setStatus(msg) { ui.status.textContent = msg; }
+
+  function start() {
+    if (state.running || !window.RealtimeClient) return;
+    state.pitchSamples = [];
+    state.dispersionSamples = [];
+    state.trace = [];
+    ui.summary.style.display = "none";
+    state.client = window.RealtimeClient.create({
+      onPacket: handlePacket,
+      onStarted: function () { state.running = true; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; setStatus("Listening…"); },
+      onStopped: function () { finishSession(); },
+      onDiscarded: function () { resetTransport("Discarded."); },
+      onError: function (msg) { resetTransport(msg || "Microphone error."); },
+      onStatus: function (msg) { setStatus(msg); },
+    });
+    var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
+      ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
+    if (state.exercise) config.exercise = state.exercise;
+    setStatus("Requesting microphone…");
+    Promise.resolve(state.client.start({ config })).catch(function (err) {
+      resetTransport((err && err.message) || "Could not start the microphone.");
+    });
+  }
+
+  function stop() {
+    if (!state.running || !state.client) return;
+    setStatus("Finishing…");
+    state.client.stop();
+  }
+
+  function resetTransport(msg) {
+    state.running = false;
+    state.client = null;
+    ui.startBtn.disabled = false;
+    ui.stopBtn.disabled = true;
+    setStatus(msg || "Ready");
+  }
+
+  function handlePacket(packet) {
+    var frame = (packet && packet.frame) || {};
+    onPitch(frame.f0_hz, !!frame.voiced);
+    var resonance = (packet && packet.resonance) || null;
+    if (resonance && resonance.dispersion_hz != null) {
+      state.dispersionSamples.push(resonance.dispersion_hz);
+      ui.dispText.textContent = resonance.dispersion_hz.toFixed(0) + " Hz";
+    }
+  }
+
+  // ── post-Stop summary ────────────────────────────────────────────────────
+  function finishSession() {
+    var durationS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
+    var summary = L.summarize(state.pitchSamples, state.dispersionSamples, state.target.low, state.target.high);
+    state.lastSummary = { duration: durationS, summary: summary };
+    resetTransport("Stopped.");
+
+    ui.summaryHeadline.textContent =
+      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% in target";
+    while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
+    var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
+    var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
+    [["median pitch", medP], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced frames", String(summary.sampleCount)]]
+      .forEach(function (pair) {
+        ui.summaryStats.appendChild(el("div", { children: [
+          el("div", { class: "mono text-2xl font-600", text: pair[1] }),
+          el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
+        ] }));
+      });
+    ui.summary.style.display = "";
+    if (!medD) { /* noop, keep medD referenced */ }
+  }
+
+  function discardSummary() { ui.summary.style.display = "none"; state.lastSummary = null; }
+
+  function saveSummary() {
+    if (!state.lastSummary) return;
+    var s = state.lastSummary;
+    fetch(api.practiceRecords(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        duration_seconds: s.duration,
+        percent_in_target: s.summary.percentInTarget,
+        exercise: state.exercise || null,
+        median_pitch_hz: s.summary.medianPitch,
+        median_dispersion_hz: s.summary.medianDispersion,
+        target_low: state.target.low,
+        target_high: state.target.high,
+      }),
+    }).then(function (r) {
+      if (!r.ok) throw new Error("save failed");
+      setStatus("Saved to your timeline.");
+      ui.summary.style.display = "none";
+    }).catch(function (err) {
+      console.warn("Practice save failed", err);
+      setStatus("Couldn't save — try again.");
+    });
+  }
+
+  // ── target band from the effective profile (the loop) ──────────────────────
+  function loadTarget() {
+    fetch(api.listSessions()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      var t = data && data.targets && data.targets.pitch;
+      if (t && t.low != null && t.high != null) {
+        state.target = { low: t.low, high: t.high };
+        ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
+        updateBand();
+      }
+    }).catch(function () { /* keep the default band */ });
+  }
+
+  function loadExercises() {
+    if (!api.listExercises) return;
+    fetch(api.listExercises()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      (data && data.items ? data.items : []).forEach(function (ex) {
+        ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
+      });
+    }).catch(function () { /* free practice only */ });
+  }
+
+  // ── activation ─────────────────────────────────────────────────────────────
+  var booted = false;
+  function activate() {
+    if (!ui.hz) build();
+    updateBand();
+    if (!booted) { booted = true; loadTarget(); loadExercises(); }
+  }
+  function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
+  window.addEventListener("hashchange", function () { if (isActive()) activate(); });
+  if (isActive()) activate();
+
+  window.VocalAnalyzerPractice = { activate: activate };
+})();
