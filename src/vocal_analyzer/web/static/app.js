@@ -648,6 +648,14 @@
     source.addEventListener('progress', onProgress);
     source.addEventListener('done', async () => {
       source.close();
+      // Live-refresh the library on ANY job completion — including background
+      // jobs the user isn't currently viewing — before the foreground gate
+      // below. Fixes the "no sessions until reload" bug (the gate used to skip
+      // the refresh for non-current jobs).
+      history.refresh();
+      if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
+        window.VocalAnalyzerHome.reload();
+      }
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents('Analysis done', false);
       const loaded = await loadResults(jobId);
@@ -879,8 +887,6 @@
   // (so cancelling the picker doesn't navigate away).
   const liveModeBtn = document.getElementById('live-mode-btn');
   if (liveModeBtn) liveModeBtn.addEventListener('click', () => navigate('analyze'));
-  const homeUploadBtn = document.getElementById('home-upload-btn');
-  if (homeUploadBtn) homeUploadBtn.addEventListener('click', triggerUpload);
   const practiceLiveBtn = document.getElementById('practice-live-btn');
   if (practiceLiveBtn) {
     practiceLiveBtn.addEventListener('click', () => {
@@ -897,10 +903,18 @@
     });
   }
 
+  // Open a saved session on the Analyze surface (used by the Home library's
+  // "Open in Studio" rows).
+  function openSession(sessionId) {
+    navigate('analyze');
+    loadSession(sessionId);
+  }
+
   window.VocalAnalyzerApp = {
     beginRealtimePreview,
     getRealtimeConfig,
     handleRealtimeFinalJob,
+    openSession,
     readApiError,
     setStatus,
   };

@@ -1,0 +1,530 @@
+/*
+ * Home / Progress surface.
+ *
+ * Renders the recordings library, a progress-over-time chart, a standing strip
+ * of channel meters, multi-file upload + background queue, and suggested focus.
+ * Driven by the descriptor/block registry (descriptors.js) so layout editing
+ * (Customize mode) is additive later: each block is a registered render fn and
+ * the surface renders an ordered DEFAULT layout. Data comes from the enriched
+ * GET /sessions (headline metrics + target bands). DOM is built with
+ * createElement/textContent (no raw-HTML setters — per the security hook).
+ */
+(function () {
+  "use strict";
+
+  var D = window.vaDescriptors;
+  var api = window.apiClient;
+  var view = document.getElementById("home-view");
+  if (!D || !api || !view) return;
+
+  // ── DOM helpers ───────────────────────────────────────────────────────────
+  function el(tag, opts) {
+    var node = document.createElement(tag);
+    opts = opts || {};
+    if (opts.class) node.className = opts.class;
+    if (opts.text != null) node.textContent = String(opts.text);
+    if (opts.html === true) {
+      /* intentionally unused; we never assign innerHTML */
+    }
+    if (opts.attrs) {
+      Object.keys(opts.attrs).forEach(function (k) {
+        node.setAttribute(k, opts.attrs[k]);
+      });
+    }
+    if (opts.style) node.setAttribute("style", opts.style);
+    if (opts.on) {
+      Object.keys(opts.on).forEach(function (evt) {
+        node.addEventListener(evt, opts.on[evt]);
+      });
+    }
+    (opts.children || []).forEach(function (child) {
+      if (child) node.appendChild(child);
+    });
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      node.setAttribute(k, attrs[k]);
+    });
+    return node;
+  }
+
+  function fmt(value, digits) {
+    if (value == null || isNaN(value)) return "—";
+    return Number(value).toFixed(digits == null ? 0 : digits);
+  }
+
+  function clock(seconds) {
+    if (seconds == null || isNaN(seconds)) return "—";
+    var s = Math.round(seconds);
+    var m = Math.floor(s / 60);
+    return m + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  // ── segmented LED meter (value within a target band) ──────────────────────
+  function ledMeter(min, max, value, bandLo, bandHi, segs) {
+    segs = segs || 24;
+    var meter = el("div", { class: "led mt-3" });
+    var frac = value == null ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
+    var filled = Math.round(frac * segs);
+    for (var i = 0; i < segs; i++) {
+      var segVal = min + ((i + 0.5) / segs) * (max - min);
+      var inBand = bandLo != null && bandHi != null && segVal >= bandLo && segVal <= bandHi;
+      var seg = el("span", { class: "seg" + (inBand ? " band" : "") + (i < filled ? " on" : "") });
+      seg.style.transitionDelay = i * 16 + "ms";
+      meter.appendChild(seg);
+    }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        meter.classList.add("go");
+      });
+    });
+    return meter;
+  }
+
+  // ── the standing-strip / progress channels (canonical default per family) ──
+  var CHANNELS = [
+    { key: "f0", label: "Median pitch", unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
+    {
+      key: "formant_dispersion",
+      label: "Resonance · formant disp.",
+      unit: "Hz",
+      target: "resonance",
+      min: 950,
+      max: 1350,
+      digits: 0,
+    },
+    {
+      key: "pitch_expressiveness",
+      label: "Expressiveness",
+      unit: "ST",
+      target: null,
+      band: [3, 6],
+      min: 0,
+      max: 8,
+      digits: 1,
+    },
+  ];
+
+  function channelBand(channel, targets) {
+    if (channel.band) return channel.band;
+    var t = targets && targets[channel.target];
+    return t ? [t.low, t.high] : null;
+  }
+
+  // ── block render functions ────────────────────────────────────────────────
+
+  function renderHero(block, ctx) {
+    var latest = ctx.state.sessions[0];
+    var sub;
+    if (latest && latest.headlines && latest.headlines.f0 != null) {
+      sub = el("p", {
+        class: "mt-2 text-fog",
+        text: "Latest take: median pitch " + fmt(latest.headlines.f0, 0) + " Hz.",
+      });
+    } else {
+      sub = el("p", {
+        class: "mt-2 text-fog",
+        text: "Upload a recording or start practice to begin tracking your voice.",
+      });
+    }
+    return el("section", {
+      class: "reveal pt-10 pb-8",
+      attrs: { "data-block": "hero" },
+      children: [
+        el("p", { class: "kicker mb-3", text: "Home" }),
+        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
+        sub,
+      ],
+    });
+  }
+
+  function renderStrip(block, ctx) {
+    var latest = ctx.state.sessions[0];
+    var cells = CHANNELS.map(function (channel) {
+      var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
+      var band = channelBand(channel, ctx.state.targets);
+      var children = [
+        el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
+        el("div", {
+          class: "mt-2 flex items-baseline gap-2",
+          children: [
+            el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
+            el("span", { class: "text-sm text-fog2", text: channel.unit }),
+          ],
+        }),
+        ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
+      ];
+      if (band) {
+        children.push(
+          el("p", {
+            class: "mt-2.5 text-xs text-fog2",
+            text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
+          })
+        );
+      }
+      return el("div", { children: children });
+    });
+    return el("section", {
+      class: "reveal rule pt-7 pb-8",
+      attrs: { "data-block": "standing_strip" },
+      children: [
+        el("p", { class: "kicker mb-6", text: "Standing · latest take" }),
+        el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-8", children: cells }),
+      ],
+    });
+  }
+
+  function renderProgress(block, ctx) {
+    var field = (block.fields && block.fields[0]) || "f0";
+    var channel = CHANNELS.filter(function (c) { return c.key === field; })[0] || CHANNELS[0];
+    // Oldest -> newest, only sessions that carry this headline.
+    var points = ctx.state.sessions
+      .filter(function (s) { return s.headlines && s.headlines[field] != null; })
+      .map(function (s) { return { t: s.timestamp, v: s.headlines[field] }; })
+      .reverse();
+
+    var body;
+    if (points.length < 2) {
+      body = el("p", {
+        class: "text-fog2 text-sm py-8",
+        text: "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
+      });
+    } else {
+      body = buildTrendChart(points, channelBand(channel, ctx.state.targets), channel);
+    }
+    return el("section", {
+      class: "reveal rule pt-7 pb-9",
+      attrs: { "data-block": "progress_chart" },
+      children: [
+        el("p", { class: "kicker mb-1", text: channel.label + " over time" }),
+        el("p", {
+          class: "text-xs mb-5 text-fog2",
+          text: "Across your last " + points.length + " analyzed recordings · shaded band = your target",
+        }),
+        body,
+      ],
+    });
+  }
+
+  function buildTrendChart(points, band, channel) {
+    var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
+    var values = points.map(function (p) { return p.v; });
+    var lo = Math.min.apply(null, values);
+    var hi = Math.max.apply(null, values);
+    if (band) {
+      lo = Math.min(lo, band[0]);
+      hi = Math.max(hi, band[1]);
+    }
+    var pad = (hi - lo) * 0.15 || 10;
+    lo -= pad;
+    hi += pad;
+    function x(i) { return padL + (i / (points.length - 1)) * (W - padL - padR); }
+    function y(v) { return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); }
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "w-full", style: "height:auto", "aria-label": channel.label + " trend" });
+
+    if (band) {
+      var yTop = y(band[1]), yBot = y(band[0]);
+      svg.appendChild(svgEl("rect", { x: padL, y: yTop, width: W - padL - padR, height: Math.max(0, yBot - yTop), fill: "var(--mint)", opacity: "0.1" }));
+      [band[1], band[0]].forEach(function (b) {
+        svg.appendChild(svgEl("line", { x1: padL, y1: y(b), x2: W - padR, y2: y(b), stroke: "var(--mint)", "stroke-opacity": "0.4", "stroke-width": "1", "stroke-dasharray": "3 4" }));
+        var lbl = svgEl("text", { x: W - padR + 4, y: y(b) + 3, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
+        lbl.textContent = fmt(b, channel.digits);
+        svg.appendChild(lbl);
+      });
+    }
+    // baseline axis
+    svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--line)", "stroke-width": "1" }));
+
+    var d = points.map(function (p, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
+    svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    points.forEach(function (p, i) {
+      var last = i === points.length - 1;
+      svg.appendChild(svgEl("circle", { cx: x(i), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
+    });
+    return svg;
+  }
+
+  function statusPill(status) {
+    var map = { ready: "pill-ready", analyzing: "pill-analyzing", queued: "pill-queued", error: "pill-queued" };
+    var label = { ready: "Ready", analyzing: "Analyzing", queued: "Queued", error: "Failed" };
+    return el("span", { class: "pill " + (map[status] || "pill-queued"), text: label[status] || status });
+  }
+
+  function recordingRow(session) {
+    var hl = session.headlines || {};
+    var meta = [el("span", { class: "mono", text: clock(session.duration_seconds) })];
+    if (hl.f0 != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(hl.f0, 0) + " Hz" }));
+    }
+    var open = el("button", {
+      class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
+      text: "Open in Studio",
+      attrs: { type: "button" },
+      on: {
+        click: function () {
+          if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.openSession) {
+            window.VocalAnalyzerApp.openSession(session.id);
+          } else {
+            window.location.hash = "analyze";
+          }
+        },
+      },
+    });
+    return el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--mint)" }),
+        el("div", {
+          class: "min-w-0 flex-1",
+          children: [
+            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: session.label || session.filename || session.id }), statusPill("ready")] }),
+            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+          ],
+        }),
+        el("div", { class: "shrink-0", children: [open] }),
+      ],
+    });
+  }
+
+  function inflightRow(job) {
+    var detail;
+    if (job.status === "error") {
+      detail = el("span", { class: "text-xs", style: "color:var(--rust)", text: job.message || "Analysis failed" });
+    } else {
+      detail = el("div", {
+        class: "mt-2 flex items-center gap-3",
+        children: [
+          el("div", { class: "bar flex-1 max-w-[260px]", children: [el("i", { style: "width:" + (job.percent || 8) + "%" })] }),
+          el("span", { class: "text-xs text-fog2", text: job.progress || "queued" }),
+        ],
+      });
+    }
+    return el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--" + (job.status === "error" ? "rust" : "amber-fill") + ")" }),
+        el("div", {
+          class: "min-w-0 flex-1",
+          children: [
+            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: job.filename }), statusPill(job.status === "error" ? "error" : "analyzing")] }),
+            detail,
+          ],
+        }),
+      ],
+    });
+  }
+
+  function renderRecordings(block, ctx) {
+    var rows = [];
+    ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
+    ctx.state.sessions.forEach(function (s) { rows.push(recordingRow(s)); });
+    var body;
+    if (!rows.length) {
+      body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below." : "Loading…" });
+    } else {
+      body = el("div", { children: rows });
+    }
+    return el("section", {
+      class: "reveal rule pt-7 pb-4",
+      attrs: { "data-block": "recordings" },
+      children: [el("p", { class: "kicker mb-2", text: "Recordings" }), body],
+    });
+  }
+
+  function renderUpload(block, ctx) {
+    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+    input.addEventListener("change", function () {
+      if (input.files && input.files.length) ctx.upload(input.files);
+      input.value = "";
+    });
+    var label = el("label", {
+      class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
+      children: [
+        el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
+        el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
+        input,
+      ],
+    });
+    return el("section", {
+      class: "reveal rule pt-7 pb-9",
+      attrs: { "data-block": "upload" },
+      children: [
+        el("p", { class: "kicker mb-4", text: "Add recordings" }),
+        label,
+        el("p", { class: "text-xs mt-3 text-fog2", text: "Analyzed in the background with your saved defaults — they appear above as they finish." }),
+      ],
+    });
+  }
+
+  function renderSuggested(block, ctx) {
+    var latest = ctx.state.sessions[0];
+    var msg = "Upload a recording to get a focus suggestion.";
+    var targets = ctx.state.targets || {};
+    if (latest && latest.headlines && latest.headlines.f0 != null && targets.pitch) {
+      var f0 = latest.headlines.f0;
+      if (f0 < targets.pitch.low) {
+        msg = "Your pitch sits " + fmt(targets.pitch.low - f0, 0) + " Hz below target. Practice gentle pitch slides into the band with live feedback.";
+      } else if (f0 > targets.pitch.high) {
+        msg = "Your pitch sits " + fmt(f0 - targets.pitch.high, 0) + " Hz above target.";
+      } else {
+        msg = "Your pitch is in target. Try holding it steady across a longer reading.";
+      }
+    }
+    return el("section", {
+      class: "reveal rule pt-7 pb-9",
+      attrs: { "data-block": "suggested_focus" },
+      children: [
+        el("p", { class: "kicker mb-3", text: "Suggested focus" }),
+        el("p", { class: "font-600 leading-snug max-w-[44rem]", text: msg }),
+        el("a", { class: "btn-amber rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Practice this", attrs: { href: "#practice" } }),
+      ],
+    });
+  }
+
+  D.registerBlock("hero", renderHero);
+  D.registerBlock("standing_strip", renderStrip);
+  D.registerBlock("progress_chart", renderProgress);
+  D.registerBlock("recordings", renderRecordings);
+  D.registerBlock("upload", renderUpload);
+  D.registerBlock("suggested_focus", renderSuggested);
+
+  var DEFAULT_HOME_LAYOUT = [
+    { id: "hero", type: "hero" },
+    { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
+    { id: "progress", type: "progress_chart", fields: ["f0"] },
+    { id: "recordings", type: "recordings" },
+    { id: "upload", type: "upload" },
+    { id: "suggested", type: "suggested_focus" },
+  ];
+
+  // ── state + rendering ─────────────────────────────────────────────────────
+  var state = { loaded: false, sessions: [], targets: {}, inflight: new Map() };
+
+  function getMain() {
+    var main = view.querySelector("main.va-home");
+    if (!main) {
+      while (view.firstChild) view.removeChild(view.firstChild);
+      main = el("main", { class: "va-home max-w-[1180px] mx-auto px-6" });
+      view.appendChild(main);
+    }
+    return main;
+  }
+
+  function render() {
+    D.renderLayout(getMain(), DEFAULT_HOME_LAYOUT, { state: state, upload: uploadFiles });
+  }
+
+  // ── data ──────────────────────────────────────────────────────────────────
+  function loadSessions() {
+    return fetch(api.listSessions())
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("sessions " + resp.status);
+        return resp.json();
+      })
+      .then(function (data) {
+        state.sessions = data.items || [];
+        state.targets = data.targets || {};
+        state.loaded = true;
+        render();
+      })
+      .catch(function (err) {
+        state.loaded = true;
+        console.warn("Home: failed to load sessions", err);
+        render();
+      });
+  }
+
+  // ── multi-file upload + background queue + live refresh ────────────────────
+  function uploadFiles(files) {
+    var list = Array.prototype.slice.call(files);
+    list.forEach(function (file) {
+      var ext = (file.name.split(".").pop() || "").toLowerCase();
+      if (["wav", "mp3", "aiff", "aif"].indexOf(ext) === -1) return;
+      var tempId = "pending-" + file.name + "-" + file.size;
+      state.inflight.set(tempId, { filename: file.name, status: "queued", progress: "uploading", percent: 4 });
+      render();
+
+      var form = new FormData();
+      form.append("file", file);
+      fetch(api.uploadAnalysis(), { method: "POST", body: form })
+        .then(function (resp) {
+          return resp.json().then(function (data) {
+            if (!resp.ok || !data.job_id) throw new Error((data && (data.message || data.error)) || "upload failed");
+            state.inflight.delete(tempId);
+            state.inflight.set(data.job_id, { filename: file.name, status: "analyzing", progress: "analyzing", percent: 10 });
+            render();
+            subscribeJob(data.job_id, file.name);
+          });
+        })
+        .catch(function (err) {
+          var entry = state.inflight.get(tempId) || { filename: file.name };
+          entry.status = "error";
+          entry.message = err.message;
+          state.inflight.set(tempId, entry);
+          render();
+        });
+    });
+  }
+
+  function subscribeJob(jobId, filename) {
+    var source = new EventSource(api.getJobEvents(jobId));
+    function onProgress(event) {
+      var entry = state.inflight.get(jobId);
+      if (!entry) return;
+      try {
+        var data = JSON.parse(event.data);
+        if (data && data.progress) entry.progress = data.progress;
+        entry.percent = Math.min(95, (entry.percent || 10) + 12);
+        state.inflight.set(jobId, entry);
+        render();
+      } catch (e) {
+        /* keepalive / non-JSON frame — ignore */
+      }
+    }
+    source.addEventListener("snapshot", onProgress);
+    source.addEventListener("progress", onProgress);
+    source.addEventListener("done", function () {
+      source.close();
+      state.inflight.delete(jobId);
+      // Live-refresh: the finished job now appears as a Ready recording.
+      loadSessions();
+    });
+    source.addEventListener("error", function (event) {
+      if (!event.data) return; // transient reconnect
+      source.close();
+      var entry = state.inflight.get(jobId) || { filename: filename };
+      entry.status = "error";
+      try {
+        var data = JSON.parse(event.data);
+        entry.message = (data && (data.message || data.error)) || "Analysis failed";
+      } catch (e) {
+        entry.message = "Analysis failed";
+      }
+      state.inflight.set(jobId, entry);
+      render();
+    });
+  }
+
+  // ── activation ─────────────────────────────────────────────────────────────
+  function activate() {
+    render(); // paint immediately from cache…
+    loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
+  }
+
+  function isHomeActive() {
+    var hash = (window.location.hash || "").replace(/^#/, "");
+    return hash === "" || hash === "home";
+  }
+
+  window.addEventListener("hashchange", function () {
+    if (isHomeActive()) activate();
+  });
+  if (isHomeActive()) activate();
+
+  window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
+})();
