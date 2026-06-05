@@ -7,6 +7,16 @@
  * report" updates.
  */
 
+/* The legacy Analyze + Benchmark dashboards are not theme-migrated yet; pin
+   them to the dark palette so the global light theme (the new shell) does not
+   half-apply and leave dark panels on a light page. Removed in PR 5/10. */
+#analyzer-view,
+#benchmark-view {
+  background: var(--bg);
+  color: var(--text);
+  min-height: calc(100vh - 4rem);
+}
+
 :root {
   --bg: #0F1117;
   --card: #181B25;
@@ -28,9 +38,12 @@
 html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
-  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
-  background: var(--bg);
-  color: var(--text);
+  font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
+  /* Theme-aware via the design-system tokens so the new shell (rail, Home,
+     Practice) follows the light/dark toggle. The not-yet-migrated Analyze and
+     Benchmark surfaces are pinned to the dark palette below until PR 5. */
+  background: var(--ink);
+  color: var(--chalk);
   line-height: 1.6;
   min-height: 100vh;
 }
@@ -838,7 +851,7 @@ body {
   transform: translateY(4px);
   transition: opacity 150ms ease, transform 150ms ease;
   z-index: 5;
-  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+  font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
 }
 
 .metric-tile-info:hover + .metric-tile-tooltip,
@@ -874,7 +887,7 @@ body {
   border-radius: 999px;
   border: 1px solid var(--border);
   color: var(--text-dim);
-  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+  font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
 }
 
 .metric-tile-confidence-high {
@@ -900,7 +913,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text-2);
   background: rgba(255, 255, 255, 0.03);
-  font-family: 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+  font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
 }
 
 .metric-tile-evidence-externally-anchored {
