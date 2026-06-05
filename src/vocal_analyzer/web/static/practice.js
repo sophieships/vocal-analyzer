@@ -142,12 +142,13 @@
   function buildSummary() {
     ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
     ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-4 gap-6 mt-6 text-center" });
+    ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
     return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
       el("p", { class: "kicker mb-3", text: "Session summary" }),
       ui.summaryHeadline,
       el("div", { class: "flex items-center gap-3 mt-5", children: [
         el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } }),
-        el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } }),
+        ui.saveBtn,
       ] }),
       ui.summaryStats,
     ] });
@@ -276,6 +277,9 @@
           el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
         ] }));
       });
+    // A session with no voiced audio is nothing worth logging — show the recap
+    // but hide Save so an empty/aborted take can't enter the practice log.
+    ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.summary.style.display = "";
   }
 
@@ -315,7 +319,7 @@
         ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
         updateBand();
       }
-    }).catch(function () { /* keep the default band */ });
+    }).catch(function (err) { console.warn("Practice target load failed; using default band.", err); });
   }
 
   function loadExercises() {
@@ -324,7 +328,7 @@
       (data && data.items ? data.items : []).forEach(function (ex) {
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
-    }).catch(function () { /* free practice only */ });
+    }).catch(function (err) { console.warn("Practice exercise list failed; free practice only.", err); });
   }
 
   // ── activation ─────────────────────────────────────────────────────────────
@@ -332,7 +336,8 @@
   function activate() {
     if (!ui.hz) build();
     updateBand();
-    if (!booted) { booted = true; loadTarget(); loadExercises(); }
+    loadTarget(); // refresh each visit in case the band was edited in Settings
+    if (!booted) { booted = true; loadExercises(); }
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });

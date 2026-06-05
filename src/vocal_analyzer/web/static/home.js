@@ -425,7 +425,7 @@
     return fetch(api.practiceRecords())
       .then(function (resp) { return resp.ok ? resp.json() : { items: [] }; })
       .then(function (data) { state.practiceRecords = data.items || []; render(); })
-      .catch(function () { /* practice records are optional on Home */ });
+      .catch(function (err) { console.warn("Recent-practice load failed; omitting the block.", err); });
   }
 
   function getMain() {
