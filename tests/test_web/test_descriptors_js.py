@@ -80,6 +80,26 @@ D.addBlock(base, { id: 'd', type: 'metric_channel' });
 D.setFields(base, 'b', ['x']);
 assert.strictEqual(JSON.stringify(base), snapshot, 'input is never mutated');
 
+// reconcile: saved layout (registry-filtered, deduped) or fallback
+D.registerBlock('hero', function () {});
+D.registerBlock('strip', function () {});
+const fallback = [{ id: 'h', type: 'hero' }, { id: 's', type: 'strip' }];
+assert.deepStrictEqual(ids(D.reconcile(null, fallback)), ['h', 's'], 'null saved -> fallback');
+assert.deepStrictEqual(ids(D.reconcile([], fallback)), ['h', 's'], 'empty saved -> fallback');
+const savedLayout = [
+  { id: 's', type: 'strip' },
+  { id: 'x', type: 'unregistered' }, // dropped (no renderer)
+  { id: 's', type: 'hero' },         // dropped (dup id)
+  { id: 'h', type: 'hero' },
+];
+assert.deepStrictEqual(ids(D.reconcile(savedLayout, fallback)), ['s', 'h'], 'keeps known + unique');
+assert.deepStrictEqual(
+  ids(D.reconcile([{ id: 'z', type: 'nope' }], fallback)), ['h', 's'], 'all stale -> fallback'
+);
+const cloned = D.reconcile(null, fallback);
+cloned[0].id = 'MUT';
+assert.strictEqual(fallback[0].id, 'h', 'reconcile clones the fallback');
+
 console.log('OK');
 """
 

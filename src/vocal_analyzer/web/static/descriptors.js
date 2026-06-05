@@ -85,6 +85,26 @@
     registry[type] = renderFn;
   }
 
+  // Resolve the layout a surface should render: prefer a saved layout (from the
+  // prefs store), keeping only blocks with a registered renderer and unique ids
+  // (a stale type or a dup can't brick the surface); fall back to `fallback`
+  // when there is no usable saved layout. Pure — depends only on the registry.
+  function reconcile(saved, fallback) {
+    const fallbackBlocks = (fallback || []).map(cloneBlock);
+    if (!Array.isArray(saved) || saved.length === 0) return fallbackBlocks;
+    const seen = Object.create(null);
+    const kept = [];
+    for (let i = 0; i < saved.length; i++) {
+      const block = saved[i];
+      if (!block || typeof block.id !== "string" || typeof block.type !== "string") continue;
+      if (seen[block.id]) continue;
+      if (typeof registry[block.type] !== "function") continue;
+      seen[block.id] = true;
+      kept.push(cloneBlock(block));
+    }
+    return kept.length ? kept : fallbackBlocks;
+  }
+
   function getRenderer(type) {
     return registry[type] || null;
   }
@@ -117,6 +137,7 @@
     setFields: setFields,
     swapField: swapField,
     indexOfId: indexOfId,
+    reconcile: reconcile,
     registerBlock: registerBlock,
     getRenderer: getRenderer,
     renderLayout: renderLayout,

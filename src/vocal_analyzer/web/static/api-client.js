@@ -21,6 +21,8 @@
     uploadAnalysis: () => url('/jobs'),
     realtimeWebSocket: () => websocketUrl('/realtime/ws'),
     getConfig: () => url('/config'),
+    preferences: () => url('/preferences'),
+    uiCatalog: () => url('/ui/catalog'),
     listProfiles: () => url('/profiles'),
     listReferences: () => url('/references'),
     createReference: () => url('/references'),

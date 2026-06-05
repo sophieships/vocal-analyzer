@@ -114,6 +114,38 @@
     return t ? [t.low, t.high] : null;
   }
 
+  function channelByKey(key) {
+    return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
+  }
+
+  // One value tile: label, big number + unit, the LED band meter, and the target.
+  // Shared by the standing strip (3 cells) and a standalone metric_channel block.
+  function channelCell(channel, ctx) {
+    var latest = ctx.state.sessions[0];
+    var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
+    var band = channelBand(channel, ctx.state.targets);
+    var children = [
+      el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
+      el("div", {
+        class: "mt-2 flex items-baseline gap-2",
+        children: [
+          el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
+          el("span", { class: "text-sm text-fog2", text: channel.unit }),
+        ],
+      }),
+      ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
+    ];
+    if (band) {
+      children.push(
+        el("p", {
+          class: "mt-2.5 text-xs text-fog2",
+          text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
+        })
+      );
+    }
+    return el("div", { children: children });
+  }
+
   // ── block render functions ────────────────────────────────────────────────
 
   function renderHero(block, ctx) {
@@ -142,37 +174,31 @@
   }
 
   function renderStrip(block, ctx) {
-    var latest = ctx.state.sessions[0];
-    var cells = CHANNELS.map(function (channel) {
-      var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
-      var band = channelBand(channel, ctx.state.targets);
-      var children = [
-        el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
-        el("div", {
-          class: "mt-2 flex items-baseline gap-2",
-          children: [
-            el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
-            el("span", { class: "text-sm text-fog2", text: channel.unit }),
-          ],
-        }),
-        ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
-      ];
-      if (band) {
-        children.push(
-          el("p", {
-            class: "mt-2.5 text-xs text-fog2",
-            text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
-          })
-        );
-      }
-      return el("div", { children: children });
-    });
+    var keys = block.fields && block.fields.length ? block.fields : CHANNELS.map(function (c) { return c.key; });
+    var cells = keys
+      .map(function (key) { var ch = channelByKey(key); return ch ? channelCell(ch, ctx) : null; })
+      .filter(Boolean);
     return el("section", {
       class: "reveal rule pt-7 pb-8",
       attrs: { "data-block": "standing_strip" },
       children: [
         el("p", { class: "kicker mb-6", text: "Standing · latest take" }),
         el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-8", children: cells }),
+      ],
+    });
+  }
+
+  // A single addable metric channel (Customize "+ Add block"). Renders one cell
+  // for its chosen field, reusing the channel metadata; falls back to median
+  // pitch if the field isn't a known home channel.
+  function renderMetricChannel(block, ctx) {
+    var channel = channelByKey((block.fields && block.fields[0]) || "f0") || CHANNELS[0];
+    return el("section", {
+      class: "reveal rule pt-7 pb-8",
+      attrs: { "data-block": "metric_channel" },
+      children: [
+        el("p", { class: "kicker mb-6", text: channel.label }),
+        el("div", { class: "score max-w-[20rem]", children: [channelCell(channel, ctx)] }),
       ],
     });
   }
@@ -407,6 +433,7 @@
   D.registerBlock("recent_practice", renderPractice);
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
+  D.registerBlock("metric_channel", renderMetricChannel);
 
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
@@ -438,8 +465,16 @@
     return main;
   }
 
+  // The layout to render: the saved Home layout (preferences.layout.home),
+  // reconciled against the registry (stale/dup blocks dropped), or the default.
+  function currentLayout() {
+    var prefs = window.vaPrefs && window.vaPrefs.get();
+    var saved = prefs && prefs.layout ? prefs.layout.home : null;
+    return D.reconcile(saved, DEFAULT_HOME_LAYOUT);
+  }
+
   function render() {
-    D.renderLayout(getMain(), DEFAULT_HOME_LAYOUT, { state: state, upload: uploadFiles });
+    D.renderLayout(getMain(), currentLayout(), { state: state, upload: uploadFiles });
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
@@ -565,6 +600,12 @@
     if (isHomeActive()) activate();
   });
   if (isHomeActive()) activate();
+
+  // Re-render when the saved layout (or other prefs) change — e.g. after the
+  // user saves a Customize edit, or Settings updates targets.
+  if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(function () { if (isHomeActive()) render(); });
+  }
 
   window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
 })();
