@@ -838,7 +838,10 @@
 
   function currentRoute() {
     const hash = (window.location.hash || '').replace(/^#/, '');
-    return ROUTES[hash] ? hash : DEFAULT_ROUTE;
+    // Own-property check, not ROUTES[hash]: a bare object literal would treat
+    // inherited keys (#toString, #constructor, ...) as valid routes and blank
+    // every view. Unknown hashes fall back to the default route.
+    return Object.prototype.hasOwnProperty.call(ROUTES, hash) ? hash : DEFAULT_ROUTE;
   }
 
   function applyRoute(route) {
@@ -871,7 +874,9 @@
     themeToggleBtn.addEventListener('click', () => window.vaTheme.toggle());
   }
 
-  // Upload + live mic operate on the Analyze surface — route there first.
+  // Live mic renders on the Analyze surface, so route there first. Upload just
+  // opens the file picker; routing happens in handleFile once a file is chosen
+  // (so cancelling the picker doesn't navigate away).
   const liveModeBtn = document.getElementById('live-mode-btn');
   if (liveModeBtn) liveModeBtn.addEventListener('click', () => navigate('analyze'));
   const homeUploadBtn = document.getElementById('home-upload-btn');
