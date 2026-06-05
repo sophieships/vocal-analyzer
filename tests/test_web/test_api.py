@@ -2891,6 +2891,12 @@ def test_profiles_endpoint_surfaces_target_bands(client):
     # Masculine targets the masculine band of the same metrics.
     masculine = by_key["masculine_reference"]["target_bands"]
     assert masculine["pitch"] == {"low": 90.0, "high": 155.0}
+    assert masculine["resonance"] == {"low": 990.0, "high": 1100.0}
+
+    # Androgynous targets the (narrow) androgynous band — its own label lookup.
+    androgynous = by_key["androgynous_reference"]["target_bands"]
+    assert androgynous["pitch"] == {"low": 155.0, "high": 165.0}
+    assert androgynous["resonance"] == {"low": 1100.0, "high": 1175.0}
 
     # A tracking-only profile targets nothing → no editable bands.
     assert by_key["custom_tracking_only"]["target_bands"] == {}

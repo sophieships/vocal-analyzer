@@ -57,6 +57,17 @@ assert.deepStrictEqual(patch.pitch, { low: 170, high: 260 }, 'edited pitch is se
 assert.strictEqual(patch.resonance, null, 'unchanged resonance clears its override');
 assert.ok(!('spectral_tilt' in patch), 'untargeted metric not present');
 
+// diffOverrides edge cases: empty edited, incomplete band, no profile default
+assert.deepStrictEqual(L.diffOverrides(defaults, {}), {}, 'empty edited -> empty patch');
+assert.deepStrictEqual(
+  L.diffOverrides(defaults, { pitch: { low: 170 } }), {}, 'incomplete band is skipped'
+);
+assert.deepStrictEqual(
+  L.diffOverrides({}, { pitch: { low: 170, high: 260 } }),
+  { pitch: { low: 170, high: 260 } },
+  'no profile default -> set (not cleared)'
+);
+
 // effectiveBand: override wins when complete, else the default
 assert.deepStrictEqual(
   L.effectiveBand({ low: 165, high: 255 }, { low: 170, high: 260 }),

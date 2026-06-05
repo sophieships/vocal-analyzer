@@ -498,6 +498,45 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     return json.loads(completed.stdout.strip())
 
 
+def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
+    """Run the real applyPreferredZoom with a spy timeline and a fake prefs store.
+
+    `prefs_payload` is the JS expression `window.vaPrefs.get()` returns.
+    Returns the modes passed to timeline.setZoomMode.
+    """
+    fn = _extract_function_source(APP_JS_PATH.read_text(), "function applyPreferredZoom()")
+    script = textwrap.dedent(
+        f"""
+        const calls = [];
+        const timeline = {{ setZoomMode(mode) {{ calls.push(mode); return mode; }} }};
+        function syncZoomButtons() {{}}
+        const window = {{ vaPrefs: {{ get() {{ return {prefs_payload}; }} }} }};
+        {fn}
+        applyPreferredZoom();
+        console.log(JSON.stringify(calls));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+    )
+    return json.loads(completed.stdout.strip())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_apply_preferred_zoom_honors_full_preference() -> None:
+    # The whole point of the wiring (decision #11): a saved 'full' default opens
+    # the timeline at full, not phrase.
+    assert _run_apply_preferred_zoom('{"display": {"default_timeline_zoom": "full"}}') == ["full"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_apply_preferred_zoom_defaults_to_phrase() -> None:
+    # No prefs loaded, and prefs present but missing the display field, both fall
+    # back to phrase rather than passing undefined to setZoomMode.
+    assert _run_apply_preferred_zoom("null") == ["phrase"]
+    assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
+
+
 def _run_download_helper_scenario(
     action: str,
     response_config: dict[str, object],
