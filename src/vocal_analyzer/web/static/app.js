@@ -450,7 +450,14 @@
     await renderResultPayload(result);
 
     try {
-      await audio.load(window.apiClient.getJobAudio(jobId));
+      // A session is persisted, but its originating job expires — so load a
+      // session's audio from the session endpoint (symmetric with getSession
+      // above). The job endpoint 404s once the job has expired, which left the
+      // player stuck at "00:00 / 00:00" on history load.
+      const audioUrl = options && options.session
+        ? window.apiClient.getSessionAudio(jobId)
+        : window.apiClient.getJobAudio(jobId);
+      await audio.load(audioUrl);
       updateTimeDisplay();
     } catch (err) {
       playBtn.innerHTML = '&#9654;';

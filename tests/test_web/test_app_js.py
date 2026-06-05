@@ -537,6 +537,58 @@ def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
 
 
+def _run_load_audio_scenario(session: bool) -> str:
+    """Run the real loadJob/loadSession with a spy audio loader and return the
+    URL it loads. Guards the history-load '00:00 / 00:00' bug: a session must
+    load audio from the session endpoint, not the (expired) job endpoint.
+    """
+    source = APP_JS_PATH.read_text()
+    load_job = _extract_function_source(source, "async function loadJob(jobId, options)")
+    load_session = _extract_function_source(source, "async function loadSession(sessionId)")
+    call = "await loadSession('sess-1');" if session else "await loadJob('job-1', {});"
+    script = textwrap.dedent(
+        f"""
+        let audioUrl = null;
+        const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
+        const playBtn = {{}};
+        let currentJobId = null, currentSessionId = null, eventGeneration = 0;
+        function setStatus() {{}}
+        function updateTimeDisplay() {{}}
+        function readApiError(_d, f) {{ return f; }}
+        async function renderResultPayload() {{}}
+        async function fetch() {{
+          return {{ ok: true, async json() {{ return {{ result: {{}}, filename: 'x' }}; }} }};
+        }}
+        const window = {{ apiClient: {{
+          getJob: (id) => '/api/v1/jobs/' + id,
+          getSession: (id) => '/api/v1/sessions/' + id,
+          getJobAudio: (id) => '/api/v1/jobs/' + id + '/audio',
+          getSessionAudio: (id) => '/api/v1/sessions/' + id + '/audio',
+        }} }};
+        {load_job}
+        {load_session}
+        (async () => {{ {call} console.log(audioUrl); }})()
+          .catch((e) => {{ console.error(e); process.exit(1); }});
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+    )
+    return completed.stdout.strip()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_session_audio_loads_from_session_endpoint() -> None:
+    # A persisted session's job has expired, so its audio must come from the
+    # session endpoint — else the player stays at "00:00 / 00:00" (the bug).
+    assert _run_load_audio_scenario(session=True) == "/api/v1/sessions/sess-1/audio"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_job_audio_loads_from_job_endpoint() -> None:
+    assert _run_load_audio_scenario(session=False) == "/api/v1/jobs/job-1/audio"
+
+
 def _run_download_helper_scenario(
     action: str,
     response_config: dict[str, object],
