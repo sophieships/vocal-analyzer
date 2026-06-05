@@ -1,0 +1,98 @@
+"""Node-driven unit tests for the descriptor layout reducers (descriptors.js).
+
+The Customize edit mode (PR 9) is built from these pure array transforms, so
+they are tested in isolation without a DOM: reorder / move / hide / addBlock /
+setFields / swapField, plus immutability (every reducer returns a new array and
+never mutates its input). Skips without node.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+DESCRIPTORS_JS = Path("src/vocal_analyzer/web/static/descriptors.js")
+
+HARNESS = r"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const [p] = process.argv.slice(2);
+global.window = undefined;
+vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
+const D = globalThis.vaDescriptors;
+
+function ids(blocks) { return blocks.map(function (b) { return b.id; }); }
+const base = [
+  { id: 'a', type: 'hero' },
+  { id: 'b', type: 'standing_strip', fields: ['f0'] },
+  { id: 'c', type: 'recordings' },
+];
+
+// indexOfId
+assert.strictEqual(D.indexOfId(base, 'b'), 1);
+assert.strictEqual(D.indexOfId(base, 'zz'), -1);
+
+// reorder: move index 0 -> 2; out-of-range from is a no-op copy; to clamps
+assert.deepStrictEqual(ids(D.reorder(base, 0, 2)), ['b', 'c', 'a'], 'reorder 0->2');
+assert.deepStrictEqual(ids(D.reorder(base, 2, 0)), ['c', 'a', 'b'], 'reorder 2->0');
+assert.deepStrictEqual(ids(D.reorder(base, 5, 0)), ['a', 'b', 'c'], 'out-of-range from copies');
+assert.deepStrictEqual(ids(D.reorder(base, 0, 99)), ['b', 'c', 'a'], 'to clamps to end');
+
+// move by id
+assert.deepStrictEqual(ids(D.move(base, 'a', 2)), ['b', 'c', 'a'], 'move a to end');
+assert.deepStrictEqual(ids(D.move(base, 'nope', 0)), ['a', 'b', 'c'], 'unknown id copies');
+
+// hide
+assert.deepStrictEqual(ids(D.hide(base, 'b')), ['a', 'c'], 'hide b');
+assert.deepStrictEqual(ids(D.hide(base, 'zz')), ['a', 'b', 'c'], 'hide unknown is a copy');
+
+// addBlock: append; dedupe on id
+assert.deepStrictEqual(
+  ids(D.addBlock(base, { id: 'd', type: 'metric_channel', fields: ['vtl_cm'] })),
+  ['a', 'b', 'c', 'd'],
+  'addBlock appends'
+);
+const dup = D.addBlock(base, { id: 'a', type: 'hero' });
+assert.deepStrictEqual(ids(dup), ['a', 'b', 'c'], 'duplicate id is a no-op');
+
+// setFields: replace the field list of one block
+const sf = D.setFields(base, 'b', ['formant_dispersion', 'vtl_cm']);
+assert.deepStrictEqual(sf[1].fields, ['formant_dispersion', 'vtl_cm'], 'setFields replaces');
+assert.deepStrictEqual(base[1].fields, ['f0'], 'setFields does not mutate input');
+
+// swapField: replace one field in place, preserving position
+const swap = D.swapField([{ id: 'x', type: 't', fields: ['a', 'b', 'c'] }], 'x', 'b', 'z');
+assert.deepStrictEqual(swap[0].fields, ['a', 'z', 'c'], 'swapField in place');
+// swapping a field that isn't present is a no-op (still a fresh copy)
+const noSwap = D.swapField([{ id: 'x', type: 't', fields: ['a'] }], 'x', 'b', 'z');
+assert.deepStrictEqual(noSwap[0].fields, ['a'], 'swap of absent field is a no-op');
+
+// Immutability: no reducer mutates its input array or block objects.
+const snapshot = JSON.stringify(base);
+D.reorder(base, 0, 2);
+D.move(base, 'a', 2);
+D.hide(base, 'b');
+D.addBlock(base, { id: 'd', type: 'metric_channel' });
+D.setFields(base, 'b', ['x']);
+assert.strictEqual(JSON.stringify(base), snapshot, 'input is never mutated');
+
+console.log('OK');
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_descriptor_reducers(tmp_path: Path) -> None:
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(harness), str(DESCRIPTORS_JS)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout
