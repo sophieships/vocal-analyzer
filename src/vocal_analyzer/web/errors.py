@@ -124,6 +124,7 @@ CODE_PREFERENCES_VALIDATION = "preferences_validation"
 
 # 5xx
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
+CODE_PRACTICE_SAVE_FAILED = "practice_save_failed"
 CODE_JOB_READ_FAILED = "job_read_failed"
 CODE_SESSION_READ_FAILED = "session_read_failed"
 CODE_SESSION_DELETE_FAILED = "session_delete_failed"

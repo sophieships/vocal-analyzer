@@ -45,6 +45,16 @@ class PracticeRecord:
     target_low: float | None = None
     target_high: float | None = None
 
+    def __post_init__(self) -> None:
+        # The target band is an ordered, all-or-nothing pair — practice-logic.js
+        # assumes low <= high. A persisted record that violates this is corrupt;
+        # _coerce catches the ValueError and drops it on load.
+        low, high = self.target_low, self.target_high
+        if (low is None) != (high is None):
+            raise ValueError("target_low and target_high must be set together")
+        if low is not None and high is not None and high <= low:
+            raise ValueError("target_high must be greater than target_low")
+
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
 
@@ -54,7 +64,7 @@ def get_practice_path() -> Path:
 
 
 def _coerce(record: dict[str, object]) -> PracticeRecord | None:
-    """Build a record from a raw dict, dropping anything malformed."""
+    """Build a record from a raw dict, logging and dropping anything malformed."""
     try:
         return PracticeRecord(
             id=str(record["id"]),
@@ -67,7 +77,8 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             target_low=_opt_float(record.get("target_low")),
             target_high=_opt_float(record.get("target_high")),
         )
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
         return None
 
 
@@ -93,7 +104,14 @@ def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
     if not isinstance(data, list):
         logger.warning("Practice records file %s is not a list; ignoring.", records_path)
         return []
-    records = [r for raw in data if isinstance(raw, dict) and (r := _coerce(raw)) is not None]
+    records: list[PracticeRecord] = []
+    for raw in data:
+        if not isinstance(raw, dict):
+            logger.warning("Ignoring non-object practice entry in %s.", records_path)
+            continue
+        coerced = _coerce(raw)
+        if coerced is not None:
+            records.append(coerced)
     records.sort(key=lambda r: r.timestamp, reverse=True)
     return records
 

@@ -115,6 +115,7 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
     CODE_REFERENCE_EXISTS,
     CODE_REFERENCE_NOT_FOUND,
@@ -1348,16 +1349,26 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
     Kept separate from analysis sessions so it stays out of the continuity
     baseline / benchmarks (decision #10).
     """
-    saved = append_practice_record(
-        duration_seconds=record.duration_seconds,
-        percent_in_target=record.percent_in_target,
-        exercise=record.exercise,
-        median_pitch_hz=record.median_pitch_hz,
-        median_dispersion_hz=record.median_dispersion_hz,
-        target_low=record.target_low,
-        target_high=record.target_high,
-        timestamp=datetime.now(UTC).isoformat(),
-    )
+    try:
+        saved = append_practice_record(
+            duration_seconds=record.duration_seconds,
+            percent_in_target=record.percent_in_target,
+            exercise=record.exercise,
+            median_pitch_hz=record.median_pitch_hz,
+            median_dispersion_hz=record.median_dispersion_hz,
+            target_low=record.target_low,
+            target_high=record.target_high,
+            timestamp=datetime.now(UTC).isoformat(),
+        )
+    except OSError as exc:
+        logger.error("Failed to persist practice record: %s", exc)
+        return api_error_response(
+            ApiError(
+                code=CODE_PRACTICE_SAVE_FAILED,
+                message="Could not save the practice record.",
+                status=500,
+            ),
+        )
     return JSONResponse(saved.to_dict(), status_code=201)
 
 
