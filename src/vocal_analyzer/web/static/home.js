@@ -114,6 +114,38 @@
     return t ? [t.low, t.high] : null;
   }
 
+  function channelByKey(key) {
+    return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
+  }
+
+  // One value tile: label, big number + unit, the LED band meter, and the target.
+  // Shared by the standing strip (3 cells) and a standalone metric_channel block.
+  function channelCell(channel, ctx) {
+    var latest = ctx.state.sessions[0];
+    var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
+    var band = channelBand(channel, ctx.state.targets);
+    var children = [
+      el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
+      el("div", {
+        class: "mt-2 flex items-baseline gap-2",
+        children: [
+          el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
+          el("span", { class: "text-sm text-fog2", text: channel.unit }),
+        ],
+      }),
+      ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
+    ];
+    if (band) {
+      children.push(
+        el("p", {
+          class: "mt-2.5 text-xs text-fog2",
+          text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
+        })
+      );
+    }
+    return el("div", { children: children });
+  }
+
   // ── block render functions ────────────────────────────────────────────────
 
   function renderHero(block, ctx) {
@@ -142,37 +174,31 @@
   }
 
   function renderStrip(block, ctx) {
-    var latest = ctx.state.sessions[0];
-    var cells = CHANNELS.map(function (channel) {
-      var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
-      var band = channelBand(channel, ctx.state.targets);
-      var children = [
-        el("span", { class: "text-fog2 text-xs font-600 tracking-wide", text: channel.label }),
-        el("div", {
-          class: "mt-2 flex items-baseline gap-2",
-          children: [
-            el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
-            el("span", { class: "text-sm text-fog2", text: channel.unit }),
-          ],
-        }),
-        ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
-      ];
-      if (band) {
-        children.push(
-          el("p", {
-            class: "mt-2.5 text-xs text-fog2",
-            text: "Target " + fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit,
-          })
-        );
-      }
-      return el("div", { children: children });
-    });
+    var keys = block.fields && block.fields.length ? block.fields : CHANNELS.map(function (c) { return c.key; });
+    var cells = keys
+      .map(function (key) { var ch = channelByKey(key); return ch ? channelCell(ch, ctx) : null; })
+      .filter(Boolean);
     return el("section", {
       class: "reveal rule pt-7 pb-8",
       attrs: { "data-block": "standing_strip" },
       children: [
         el("p", { class: "kicker mb-6", text: "Standing · latest take" }),
         el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-8", children: cells }),
+      ],
+    });
+  }
+
+  // A single addable metric channel (Customize "+ Add block"). Renders one cell
+  // for its chosen field, reusing the channel metadata; falls back to median
+  // pitch if the field isn't a known home channel.
+  function renderMetricChannel(block, ctx) {
+    var channel = channelByKey((block.fields && block.fields[0]) || "f0") || CHANNELS[0];
+    return el("section", {
+      class: "reveal rule pt-7 pb-8",
+      attrs: { "data-block": "metric_channel" },
+      children: [
+        el("p", { class: "kicker mb-6", text: channel.label }),
+        el("div", { class: "score max-w-[20rem]", children: [channelCell(channel, ctx)] }),
       ],
     });
   }
@@ -407,6 +433,7 @@
   D.registerBlock("recent_practice", renderPractice);
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
+  D.registerBlock("metric_channel", renderMetricChannel);
 
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
@@ -419,7 +446,19 @@
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
-  var state = { loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [] };
+  var state = {
+    loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Customize edit mode (PR 9)
+    editing: false, draftLayout: null, catalog: null,
+  };
+
+  function cloneLayout(blocks) {
+    return (blocks || []).map(function (b) {
+      return { id: b.id, type: b.type, fields: Array.isArray(b.fields) ? b.fields.slice() : [] };
+    });
+  }
+
+  function ctx() { return { state: state, upload: uploadFiles, editing: state.editing }; }
 
   function loadPractice() {
     return fetch(api.practiceRecords())
@@ -438,8 +477,219 @@
     return main;
   }
 
+  // A toolbar (sibling of <main>, so renderLayout's clear doesn't wipe it) that
+  // hosts the Customize affordance.
+  function ensureToolbar() {
+    var bar = view.querySelector("#home-toolbar");
+    if (!bar) {
+      bar = el("div", { class: "va-home max-w-[1180px] mx-auto px-6 flex items-center justify-end gap-2 pt-4", attrs: { id: "home-toolbar" } });
+      view.insertBefore(bar, getMain());
+    }
+    return bar;
+  }
+
+  // The layout to render: the saved Home layout (preferences.layout.home),
+  // reconciled against the registry (stale/dup blocks dropped), or the default.
+  function currentLayout() {
+    var prefs = window.vaPrefs && window.vaPrefs.get();
+    var saved = prefs && prefs.layout ? prefs.layout.home : null;
+    return D.reconcile(saved, DEFAULT_HOME_LAYOUT);
+  }
+
   function render() {
-    D.renderLayout(getMain(), DEFAULT_HOME_LAYOUT, { state: state, upload: uploadFiles });
+    var main = getMain();
+    renderToolbar(ensureToolbar());
+    if (state.editing) renderEditing(main);
+    else D.renderLayout(main, currentLayout(), ctx());
+  }
+
+  // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
+  // Fallback mirrors ui_catalog.py's home max_blocks (keep in sync) for when the
+  // catalog hasn't loaded; the server stays the validation authority on save.
+  function homeCap() { return (state.catalog && state.catalog.max_blocks) || 10; }
+
+  function blockLabel(type) {
+    var types = (state.catalog && state.catalog.block_types) || [];
+    var bt = types.filter(function (t) { return t.type === type; })[0];
+    return (bt && bt.label) || type.replace(/_/g, " ");
+  }
+
+  function renderToolbar(bar) {
+    while (bar.firstChild) bar.removeChild(bar.firstChild);
+    if (!state.editing) {
+      bar.appendChild(el("button", { class: "mini-toggle", text: "Customize",
+        attrs: { type: "button", title: "Rearrange, hide, add or swap panels" }, on: { click: enterEdit } }));
+      return;
+    }
+    var empty = state.draftLayout.length === 0;
+    bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto", attrs: { id: "editHint" },
+      text: empty
+        ? "Home needs at least one panel — add one or Reset for the defaults."
+        : state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
+    bar.appendChild(el("button", { class: "mini-toggle", text: "Reset", attrs: { type: "button" }, on: { click: resetDraft } }));
+    bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
+    var done = el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } });
+    done.disabled = empty; // an empty save would silently restore defaults (reconcile fallback)
+    bar.appendChild(done);
+  }
+
+  function ensureCatalog() {
+    if (state.catalog) return Promise.resolve(state.catalog);
+    return fetch(api.uiCatalog())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        var surfaces = (data && data.surfaces) || [];
+        state.catalog = surfaces.filter(function (s) { return s.surface === "home"; })[0] || null;
+        return state.catalog;
+      })
+      .catch(function (err) { console.warn("Customize: catalog load failed", err); return null; });
+  }
+
+  function enterEdit() {
+    if (state.editing) return; // re-entrancy guard (the catalog fetch is async)
+    ensureCatalog().then(function () {
+      if (!isHomeActive() || state.editing) return; // navigated away while loading
+      state.editing = true;
+      state.draftLayout = currentLayout(); // reconcile already returns clones
+      if (typeof document !== "undefined") document.body.classList.add("editing");
+      render();
+    });
+  }
+
+  function cancelEdit() {
+    state.editing = false;
+    state.draftLayout = null;
+    if (typeof document !== "undefined") document.body.classList.remove("editing");
+    render();
+  }
+
+  function resetDraft() {
+    state.draftLayout = cloneLayout(DEFAULT_HOME_LAYOUT);
+    render();
+  }
+
+  function saveLayout() {
+    var P = window.vaPrefs;
+    if (!P || !P.patch) { cancelEdit(); return; }
+    // An empty layout would be a legal PATCH but reconcile() treats "no saved
+    // blocks" as "use the default", so saving nothing silently restores the
+    // defaults. Refuse it (Done is also disabled in this state).
+    if (!state.draftLayout.length) return;
+    var layout = state.draftLayout.map(function (b) {
+      var out = { id: b.id, type: b.type };
+      if (b.fields && b.fields.length) out.fields = b.fields.slice();
+      return out;
+    });
+    P.patch({ layout: { home: layout } }).then(function () {
+      state.editing = false;
+      state.draftLayout = null;
+      if (typeof document !== "undefined") document.body.classList.remove("editing");
+      render();
+    }).catch(function (err) {
+      console.warn("Customize: layout save failed", err);
+      var hint = view.querySelector("#editHint");
+      if (hint) {
+        hint.textContent = "Couldn't save layout — "
+          + ((err && err.body && (err.body.message || err.body.error)) || "try again") + ".";
+      }
+    });
+  }
+
+  // ── edit render: one draggable wrapper per draft block + an add menu ────────
+  function renderEditing(main) {
+    while (main.firstChild) main.removeChild(main.firstChild);
+    state.draftLayout.forEach(function (block) { main.appendChild(editBlock(block)); });
+    addOptions().forEach(function (opt) {
+      main.appendChild(el("button", { class: "add-block", text: "+ Add " + opt.label, attrs: { type: "button" },
+        on: { click: function () { addBlockOption(opt); } } }));
+    });
+    if (state.draftLayout.length >= homeCap()) {
+      main.appendChild(el("p", { class: "text-xs text-fog2 text-center py-2", text: "Block limit reached (" + homeCap() + ")." }));
+    }
+  }
+
+  function editBlock(block) {
+    var renderFn = D.getRenderer(block.type);
+    var content = (renderFn ? renderFn(block, ctx()) : null) || emptyPlaceholder(block);
+    // The block content is a live preview while editing — make it inert so a
+    // mis-click (e.g. "Open in Studio") can't navigate away and silently drop
+    // the unsaved draft. Only the edit tools (handle / hide / field) stay live.
+    content.style.pointerEvents = "none";
+    var handle = el("span", { class: "th", text: "⠿", attrs: { title: "Drag to reorder", draggable: "true", "aria-label": "Reorder " + blockLabel(block.type) },
+      on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
+    var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
+      on: { click: function () { hideBlock(block.id); } } });
+    var children = [el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
+    return el("div", {
+      class: "edit-block relative", attrs: { "data-block-id": block.id },
+      on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
+      children: children,
+    });
+  }
+
+  function emptyPlaceholder(block) {
+    return el("section", { class: "reveal rule pt-7 pb-7", attrs: { "data-block": block.type },
+      children: [el("p", { class: "set-help", text: blockLabel(block.type) + " — appears here once it has data." })] });
+  }
+
+  // The two single-field blocks (progress_chart, metric_channel) get a field
+  // selector — decision #6's "swap which field sits in a slot". The multi-field
+  // standing strip keeps its default channels; the rest have no swappable field.
+  function fieldSwapper(block) {
+    if (block.type !== "progress_chart" && block.type !== "metric_channel") return null;
+    var current = (block.fields && block.fields[0]) || "f0";
+    var sel = el("select", { class: "sel text-xs", attrs: { "aria-label": "Field for " + blockLabel(block.type) },
+      on: { change: function (e) { setBlockField(block.id, e.target.value); } },
+      children: CHANNELS.map(function (c) { return el("option", { text: c.label, attrs: { value: c.key } }); }) });
+    sel.value = current;
+    return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: "Field" }), sel] });
+  }
+
+  // metric_channel is the only block addable more than once; every default block
+  // is offered once (re-show) when it isn't currently present. The set logic +
+  // cap live in the tested descriptors.addableBlocks; here we only attach labels.
+  function addOptions() {
+    var offerable = [{ type: "metric_channel", repeatable: true, fields: ["f0"], label: "metric channel" }];
+    DEFAULT_HOME_LAYOUT.forEach(function (b) {
+      if (b.type !== "metric_channel") {
+        offerable.push({ type: b.type, repeatable: false, fields: b.fields ? b.fields.slice() : [], label: blockLabel(b.type) });
+      }
+    });
+    return D.addableBlocks(state.draftLayout, offerable, homeCap());
+  }
+
+  function addBlockOption(opt) {
+    // metric_channel repeats, so it needs a generated id ('mc-1', 'mc-2', …);
+    // every other block reuses its fixed default id (it can only appear once).
+    var id;
+    if (opt.type === "metric_channel") {
+      id = D.nextUniqueId(state.draftLayout, "mc");
+    } else {
+      var def = DEFAULT_HOME_LAYOUT.filter(function (b) { return b.type === opt.type; })[0];
+      id = def ? def.id : opt.type;
+    }
+    state.draftLayout = D.addBlock(state.draftLayout, { id: id, type: opt.type, fields: opt.fields });
+    render();
+  }
+
+  function hideBlock(id) { state.draftLayout = D.hide(state.draftLayout, id); render(); }
+  function setBlockField(id, field) { state.draftLayout = D.setFields(state.draftLayout, id, [field]); render(); }
+
+  var dragId = null;
+  function onDragStart(e, id) {
+    dragId = id;
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); }
+  }
+  function onDragEnd() { dragId = null; }
+  function onDrop(e, targetId) {
+    e.preventDefault();
+    var sourceId = dragId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+    if (!sourceId || sourceId === targetId) return;
+    var toIndex = D.indexOfId(state.draftLayout, targetId);
+    if (toIndex === -1) return;
+    state.draftLayout = D.move(state.draftLayout, sourceId, toIndex);
+    dragId = null;
+    render();
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
@@ -563,8 +813,15 @@
 
   window.addEventListener("hashchange", function () {
     if (isHomeActive()) activate();
+    else if (state.editing) cancelEdit(); // leaving Home exits Customize cleanly
   });
   if (isHomeActive()) activate();
+
+  // Re-render when the saved layout (or other prefs) change — e.g. after the
+  // user saves a Customize edit, or Settings updates targets.
+  if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(function () { if (isHomeActive()) render(); });
+  }
 
   window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
 })();
