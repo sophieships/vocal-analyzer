@@ -16,7 +16,7 @@ BENCH_SUBSET ?= all
 ## Docker — recommended path
 
 .PHONY: up
-up: ## Build and start the web UI (detached) at http://localhost:8642
+up: css-auto ## Build and start the web UI (detached) at http://localhost:8642
 	VOCAL_EXTRAS=$(EXTRAS) docker compose up -d --build
 
 .PHONY: down
@@ -57,6 +57,33 @@ sync: ## Install all extras (web, transcribe, neural)
 .PHONY: dev-serve
 dev-serve: ## Run the web UI locally (needs `make sync` first)
 	uv run vocal-analyzer serve
+
+## Front-end assets (Tailwind CSS bundle — committed; runtime stays buildless)
+
+.PHONY: web-install
+web-install: ## Install front-end build deps (Tailwind CLI + self-hosted fonts)
+	npm install
+
+.PHONY: css
+css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
+	npm run css
+
+.PHONY: css-watch
+css-watch: ## Rebuild the CSS bundle on every change (dev loop)
+	npm run css:watch
+
+.PHONY: fonts
+fonts: ## Re-copy self-hosted fonts from node_modules into static/fonts
+	npm run fonts
+
+.PHONY: css-auto
+css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use committed bundle)
+	@if [ -x node_modules/.bin/tailwindcss ]; then \
+		echo "Rebuilding CSS bundle (make css)…"; npm run css; \
+	else \
+		echo "Skipping CSS rebuild: node_modules absent — using the committed bundle."; \
+		echo "Run 'make web-install' first if you intend to change the UI."; \
+	fi
 
 .PHONY: test
 test: ## Run the test suite

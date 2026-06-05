@@ -1,0 +1,23 @@
+/*
+ * Tailwind entry for the vocal-analyzer web UI.
+ *
+ * Built with the Tailwind v4 CLI (`make css`) into the committed bundle
+ * src/vocal_analyzer/web/static/dist/app.css, which FastAPI serves directly —
+ * so the running app stays buildless (see CLAUDE.md / the redesign plan).
+ *
+ * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
+ * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
+ * references, which would silently drop colors used only via `var()`. Only the
+ * font families live in `@theme` here, because they back the `font-display` /
+ * `font-mono` utilities the markup uses.
+ */
+@import "tailwindcss";
+
+/* Scan the served HTML/JS for the utility classes actually used. */
+@source "../../src/vocal_analyzer/web/static/**/*.html";
+@source "../../src/vocal_analyzer/web/static/**/*.js";
+
+@theme {
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, "SF Mono", monospace;
+}
