@@ -21,8 +21,9 @@ summarised in `CLAUDE.md` and specced in `prototypes/INTEGRATION-PLAN.md`.
   player bar, benchmark view) is still the legacy markup styled by the
   unmigrated `app.css`; its content (verdict / spectrum / timeline) was
   restyled in the redesign. Removing `app.css` waits on that shell migrating.
-- DOM is built with `createElement` / `textContent` / `setAttribute` — never
-  raw-HTML setters (a PreToolUse security hook enforces this).
+- DOM is built with `createElement` / `textContent` / `setAttribute` rather than
+  raw-HTML setters; the `injectSvg` helper is unit-tested to use `DOMParser`
+  instead of `innerHTML` (`test_summary_js.py`).
 
 ## Design tokens
 
