@@ -53,9 +53,7 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["statusMessages"] == [
         "Results loaded with warnings. Summary unavailable: summary boom"
     ]
-    assert result["spectrumBarsText"] == "Summary unavailable: summary boom"
-    assert result["secondaryMetricsText"] == "Summary unavailable: summary boom"
-    assert result["detailMeasurementsText"] == "Summary unavailable: summary boom"
+    assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
 def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
@@ -381,9 +379,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
           'empty-state': createElement('empty-state'),
-          'spectrum-bars': createElement('spectrum-bars'),
-          'secondary-metrics': createElement('secondary-metrics'),
-          'detail-measurements': createElement('detail-measurements'),
+          'studio-bays': createElement('studio-bays'),
         }};
         elements['player-bar'].classList.add('hidden');
         elements['timeline-container'].classList.add('hidden');
@@ -413,6 +409,10 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             getJobAudio(jobId) {{ return '/api/v1/jobs/' + jobId + '/audio'; }},
             getJobEvents(jobId) {{ return '/api/v1/jobs/' + jobId + '/events'; }},
           }},
+          VocalAnalyzerStudio: {{
+            render() {{ if (config.buildSummaryThrows) throw new Error('summary boom'); }},
+            clear() {{}},
+          }},
         }};
         const playerBar = elements['player-bar'];
         const timelineContainer = elements['timeline-container'];
@@ -437,12 +437,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             return Promise.resolve();
           }},
         }};
-
-        function buildSummary() {{
-          if (config.buildSummaryThrows) {{
-            throw new Error('summary boom');
-          }}
-        }}
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         function updateTimeDisplay() {{}}
@@ -484,9 +478,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
             historyRefreshCalls: history.refreshCalls,
-            spectrumBarsText: elements['spectrum-bars'].textContent,
-            secondaryMetricsText: elements['secondary-metrics'].textContent,
-            detailMeasurementsText: elements['detail-measurements'].textContent,
+            studioBaysText: elements['studio-bays'].textContent,
           }}));
         }})().catch((error) => {{
           console.error(error);

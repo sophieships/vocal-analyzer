@@ -7,15 +7,41 @@
  * report" updates.
  */
 
-/* The legacy Analyze + Benchmark dashboards are not theme-migrated yet; pin
-   them to the dark palette so the global light theme (the new shell) does not
-   half-apply and leave dark panels on a light page. Remove once those surfaces
-   adopt the design-system tokens. */
+/* The legacy Analyze + Benchmark dashboards are not fully theme-migrated yet;
+   pin them to the dark palette so the global light theme (the new shell) does
+   not half-apply and leave dark panels on a light page. Remove once those
+   surfaces adopt the design-system tokens. */
 #analyzer-view,
 #benchmark-view {
   background: var(--bg);
   color: var(--text);
   min-height: calc(100vh - 4rem);
+}
+/* #analyzer-view now also hosts the redesigned (design-system) Studio results.
+   Re-declare the dark design tokens locally so those new components render dark
+   regardless of the global light/dark toggle, until the Analyze sidebar
+   migrates too (the rest of the view is still the legacy dark dashboard). */
+#analyzer-view {
+  color-scheme: dark;
+  --ink: #0e1014;
+  --raise: #15181f;
+  --line: #262c38;
+  --line-2: #333b49;
+  --chalk: #ecedf1;
+  --fog: #9aa1b1;
+  --fog-2: #6b7383;
+  --amber-fill: #f2b33d;
+  --amber-ink: #f2b33d;
+  --amber-deep: #b97f1c;
+  --mint: #3fd8a4;
+  --mint-ink: #4fe0ae;
+  --mint-deep: #1c8b66;
+  --rust: #e8675f;
+  --azure: #5aa0e6;
+  --f1: #5aa0e6;
+  --f2: #f2b33d;
+  --f3: #e8675f;
+  --glow: rgba(242, 179, 61, 0.1);
 }
 
 :root {

@@ -154,114 +154,178 @@
         <span class="time-display" id="time-display">00:00 / 00:00</span>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
       </div>
-      <div id="transcript-card" style="display:none"></div>
+      <div class="" id="studio-top">
+        <section class="reveal pt-8 pb-7" data-block="verdict">
+          <p class="kicker mb-3">Reading · this take</p>
+          <h2 class="text-[1.6rem] leading-tight font-700 tracking-tight">Feminine-leaning pitch, feminine-leaning resonance.</h2>
+          <div class="score grid grid-cols-1 sm:grid-cols-3 gap-y-6 mt-6">
+            <div>
+              <div class="text-fog2 text-xs font-600 tracking-wide">Median pitch</div>
+              <div class="mono text-[1.8rem] font-600 mt-1">182.4 Hz</div>
+              <div class="text-xs mt-1 text-fog2">feminine</div>
+            </div>
+            <div>
+              <div class="text-fog2 text-xs font-600 tracking-wide">Resonance · formant disp.</div>
+              <div class="mono text-[1.8rem] font-600 mt-1">1078.0 Hz</div>
+              <div class="text-xs mt-1 text-fog2">feminine</div>
+            </div>
+            <div>
+              <div class="text-fog2 text-xs font-600 tracking-wide">Expressiveness</div>
+              <div class="mono text-[1.8rem] font-600 mt-1">—</div>
+            </div>
+          </div>
+        </section>
+        <section class="reveal rule pt-7 pb-8" data-block="spectrum">
+          <div class="flex items-center justify-between mb-8">
+            <p class="kicker">Perception spectrum</p>
+            <span class="mini-toggle" title="Gender coding — change it in Settings">
+              <span class="dotx"></span>
+              Gender coding
+            </span>
+          </div>
+          <div>
+            <div class="mb-7">
+              <div class="flex justify-between text-xs text-fog2 mb-7">
+                <span>Pitch (F0)</span>
+                <span class="mono">182.4 Hz</span>
+              </div>
+              <div class="relative" style="position:relative; height:9px">
+                <div class="spec" style="position:relative"></div>
+                <div style="position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--line-2); left:39.39393939393939%"></div>
+                <div style="position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--line-2); left:45.45454545454545%"></div>
+                <div class="spec-mark" style="left:56.00000000000001%"></div>
+                <div class="spec-cap" style="left:56.00000000000001%">182.4 Hz</div>
+              </div>
+              <div class="flex justify-between text-[.6rem] text-fog2 mt-2">
+                <span>masculine</span>
+                <span>androgynous</span>
+                <span>feminine</span>
+              </div>
+            </div>
+            <div class="mb-7">
+              <div class="flex justify-between text-xs text-fog2 mb-7">
+                <span>Resonance · formant dispersion</span>
+                <span class="mono">1078.0 Hz</span>
+              </div>
+              <div class="relative" style="position:relative; height:9px">
+                <div class="spec" style="position:relative"></div>
+                <div style="position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--line-2); left:40%"></div>
+                <div style="position:absolute; top:-2px; bottom:-2px; width:1px; background:var(--line-2); left:50%"></div>
+                <div class="spec-mark" style="left:55.60000000000001%"></div>
+                <div class="spec-cap" style="left:55.60000000000001%">1078.0 Hz</div>
+              </div>
+              <div class="flex justify-between text-[.6rem] text-fog2 mt-2">
+                <span>masculine</span>
+                <span>androgynous</span>
+                <span>feminine</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-[.62rem] text-fog2 mt-2">Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender.</p>
+        </section>
+      </div>
       <div class="timeline-container" id="timeline-container">
         <canvas height="272" id="timeline-canvas" style="height: 272px;" width="0"></canvas>
       </div>
+      <div id="transcript-card" style="display:none"></div>
       <div class="main-content" id="main-content">
-        <div class="summary-panel" id="summary-panel">
-          <div class="card" id="spectrum-card">
-            <h2>Gender Perception Spectrum</h2>
-            <div id="spectrum-bars">
-              <div class="spectrum-row">
-                <span class="spectrum-label">Pitch (F0)</span>
-                <div class="spectrum-bar-wrap">
-                  <svg preserveAspectRatio="xMidYMid meet" style="max-width: 320px;" viewBox="0 0 320 24" width="100%">
-                    <rect fill="#4A90D9" height="8" opacity="0.7" rx="4" width="126.06060606060606" x="0" y="8"></rect>
-                    <rect fill="#E6C04A" height="8" opacity="0.7" rx="4" width="19.393939393939377" x="126.06060606060606" y="8"></rect>
-                    <rect fill="#D94A8C" height="8" opacity="0.7" rx="4" width="174.54545454545456" x="145.45454545454544" y="8"></rect>
-                    <polygon fill="white" points="179.20000000000002,6 185.20000000000002,12 179.20000000000002,18 173.20000000000002,12" stroke="#0F1117" stroke-width="1"></polygon>
-                  </svg>
-                </div>
-              </div>
-              <div class="spectrum-row">
-                <span class="spectrum-label">Formant Dispersion</span>
-                <div class="spectrum-bar-wrap">
-                  <svg preserveAspectRatio="xMidYMid meet" style="max-width: 320px;" viewBox="0 0 320 24" width="100%">
-                    <rect fill="#4A90D9" height="8" opacity="0.7" rx="4" width="128" x="0" y="8"></rect>
-                    <rect fill="#E6C04A" height="8" opacity="0.7" rx="4" width="32" x="128" y="8"></rect>
-                    <rect fill="#D94A8C" height="8" opacity="0.7" rx="4" width="160" x="160" y="8"></rect>
-                    <polygon fill="white" points="177.92000000000002,6 183.92000000000002,12 177.92000000000002,18 171.92000000000002,12" stroke="#0F1117" stroke-width="1"></polygon>
-                  </svg>
+        <div id="studio-bays">
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Pitch</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median pitch over voiced frames.">Fundamental Frequency (F0)</span>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">182.4 Hz</div>
                 </div>
               </div>
             </div>
-          </div>
-          <div class="card" id="secondary-metrics-card">
-            <h2>Voice Detail</h2>
-            <div class="tile-grid" id="secondary-metrics">
-              <div class="metric-tile">
-                <div class="metric-tile-label">Harmonics-to-Noise Ratio</div>
-                <div class="metric-tile-value">18.7 dB</div>
-                <span aria-label="Confidence: high" class="metric-tile-confidence metric-tile-confidence-high">high</span>
-                <button aria-describedby="tile-tip-4" aria-label="Harmonics-to-Noise Ratio info" class="metric-tile-info" type="button">ⓘ</button>
-                <span class="metric-tile-tooltip" id="tile-tip-4" role="tooltip">Higher values indicate a clearer, less breathy voice.</span>
-                <a aria-label="Learn more about Harmonics-to-Noise Ratio" class="metric-tile-docs-link" href="/docs/reference/voice-quality.html#hnr">Learn more →</a>
-              </div>
-              <div class="metric-tile">
-                <div class="metric-tile-label">Cepstral Peak Prominence (Smoothed)</div>
-                <div class="metric-tile-value">14.1 dB</div>
-                <span aria-label="Confidence: medium" class="metric-tile-confidence metric-tile-confidence-medium">medium</span>
-                <span aria-label="Evidence status: Acoustic anchor" class="metric-tile-evidence metric-tile-evidence-acoustic-anchor" title="Cross-checked against published acoustic references.">Acoustic anchor</span>
-                <button aria-describedby="tile-tip-5" aria-label="Cepstral Peak Prominence (Smoothed) info" class="metric-tile-info" type="button">ⓘ</button>
-                <span class="metric-tile-tooltip" id="tile-tip-5" role="tooltip">Periodicity / clarity cue from the cepstrum.</span>
-              </div>
-              <div class="metric-tile">
-                <div class="metric-tile-label">Sibilant /s/ Center of Gravity</div>
-                <div class="metric-tile-value">6420 Hz</div>
-                <span aria-label="Confidence: medium" class="metric-tile-confidence metric-tile-confidence-medium">medium</span>
-                <button aria-describedby="tile-tip-6" aria-label="Sibilant /s/ Center of Gravity info" class="metric-tile-info" type="button">ⓘ</button>
-                <span class="metric-tile-tooltip" id="tile-tip-6" role="tooltip">Spectral centroid over detected sibilant frames.</span>
-                <div class="metric-tile-method">Method: energy-heuristic</div>
+          </section>
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Resonance</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Average spacing between F1, F2, and F3.">Formant Dispersion</span>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">1078.0 Hz</div>
+                  <div class="text-[.55rem] text-fog2 mt-1">primary resonance metric</div>
+                </div>
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median first formant across voiced frames.">F1 median</span>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">612.0 Hz</div>
+                </div>
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median second formant across voiced frames.">F2 median</span>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">1748.0 Hz</div>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="card" id="evidence-status-card">
-            <h2>Evidence Status</h2>
-            <div class="evidence-status" id="evidence-status">
-              <p class="evidence-boundary">Within-user tracking only. Not perceptual, clinical, or speaker-identity validation.</p>
-              <dl class="evidence-tier-list">
-                <dt>Acoustic anchor</dt>
-                <dd>1 metric - Cross-checked against published acoustic references.</dd>
-                <dt>Descriptive cue</dt>
-                <dd>2 metrics - Tracked over time; not externally validated.</dd>
-              </dl>
-            </div>
-          </div>
-          <div class="vowel-charts-grid" id="vowel-charts-grid">
-            <div class="card vowel-chart-card" id="vowel-space-card">
-              <h2>Vowel Space (F1 × F2)</h2>
-              <div class="vowel-chart-host" id="vowel-space-host">
-                <svg viewBox="0 0 200 120" width="100%" xmlns="http://www.w3.org/2000/svg">
-                  <rect fill="#0F1117" height="120" width="200" x="0" y="0"></rect>
-                  <circle cx="60" cy="40" fill="#E6C04A" r="4"></circle>
-                  <circle cx="140" cy="80" fill="#D94A8C" r="4"></circle>
-                  <text fill="#E8E9ED" font-size="8" x="60" y="32">i</text>
-                  <text fill="#E8E9ED" font-size="8" x="140" y="96">a</text>
-                </svg>
+          </section>
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Spectral &amp; sibilants</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Spectral centroid over detected sibilant frames.">Sibilant /s/ Center of Gravity</span>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">6420 Hz</div>
+                </div>
               </div>
             </div>
-            <div class="card vowel-chart-card" id="vowel-bars-card">
-              <h2>Per-Vowel Resonance</h2>
-              <div class="vowel-chart-host" id="vowel-bars-host">
-                <svg viewBox="0 0 200 80" width="100%" xmlns="http://www.w3.org/2000/svg">
-                  <rect fill="#4A90D9" height="50" width="40" x="10" y="20"></rect>
-                  <rect fill="#E6C04A" height="40" width="40" x="60" y="30"></rect>
-                  <rect fill="#D94A8C" height="55" width="40" x="110" y="15"></rect>
-                </svg>
-              </div>
+          </section>
+          <section class="reveal rule pt-6 pb-8" data-block="evidence_legend">
+            <p class="kicker mb-3">How to read the evidence dots</p>
+            <div class="flex flex-wrap gap-x-6 gap-y-2">
+              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                <span class="ev ev-anchored"></span>
+                Externally anchored
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                <span class="ev ev-continuity"></span>
+                Continuity-tested
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                <span class="ev ev-descriptive"></span>
+                Descriptive
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                <span class="ev ev-perception"></span>
+                Validated / experimental
+              </span>
+            </div>
+          </section>
+        </div>
+        <div class="vowel-charts-grid" id="vowel-charts-grid">
+          <div class="card vowel-chart-card" id="vowel-space-card">
+            <h2>Vowel Space (F1 × F2)</h2>
+            <div class="vowel-chart-host" id="vowel-space-host">
+              <svg viewBox="0 0 200 120" width="100%" xmlns="http://www.w3.org/2000/svg">
+                <rect fill="#0F1117" height="120" width="200" x="0" y="0"></rect>
+                <circle cx="60" cy="40" fill="#E6C04A" r="4"></circle>
+                <circle cx="140" cy="80" fill="#D94A8C" r="4"></circle>
+                <text fill="#E8E9ED" font-size="8" x="60" y="32">i</text>
+                <text fill="#E8E9ED" font-size="8" x="140" y="96">a</text>
+              </svg>
             </div>
           </div>
-          <div class="card" id="detail-measurements-card">
-            <h2>Detailed Measurements</h2>
-            <dl class="detail-list" id="detail-measurements">
-              <dt title="Median first formant across voiced frames.">F1 median</dt>
-              <dd>612.0 Hz</dd>
-              <dt title="Median second formant across voiced frames.">F2 median</dt>
-              <dd>1748.0 Hz</dd>
-              <dt>Recording duration</dt>
-              <dd>12.3 s</dd>
-            </dl>
+          <div class="card vowel-chart-card" id="vowel-bars-card">
+            <h2>Per-Vowel Resonance</h2>
+            <div class="vowel-chart-host" id="vowel-bars-host">
+              <svg viewBox="0 0 200 80" width="100%" xmlns="http://www.w3.org/2000/svg">
+                <rect fill="#4A90D9" height="50" width="40" x="10" y="20"></rect>
+                <rect fill="#E6C04A" height="40" width="40" x="60" y="30"></rect>
+                <rect fill="#D94A8C" height="55" width="40" x="110" y="15"></rect>
+              </svg>
+            </div>
           </div>
         </div>
       </div>

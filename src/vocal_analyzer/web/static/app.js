@@ -686,21 +686,14 @@
   // ── Results loading ─────────────────────────────────
 
   function setSummaryFallbackState(message) {
-    const targets = [
-      document.getElementById('spectrum-bars'),
-      document.getElementById('secondary-metrics'),
-      document.getElementById('detail-measurements'),
-    ];
-
-    for (const container of targets) {
-      if (!container) continue;
-      container.replaceChildren();
-
-      const placeholder = document.createElement('p');
-      placeholder.textContent = message;
-      placeholder.style.color = 'var(--text-dim)';
-      container.appendChild(placeholder);
-    }
+    const bays = document.getElementById('studio-bays');
+    if (!bays) return;
+    bays.replaceChildren();
+    const placeholder = document.createElement('p');
+    placeholder.textContent = message;
+    placeholder.className = 'text-fog2';
+    placeholder.style.padding = '1.5rem 0';
+    bays.appendChild(placeholder);
   }
 
   async function renderResultPayload(result) {
@@ -720,7 +713,7 @@
     }
 
     try {
-      buildSummary(result);
+      window.VocalAnalyzerStudio.render(result);
     } catch (err) {
       setSummaryFallbackState('Summary unavailable: ' + err.message);
       renderWarnings.push('Summary unavailable: ' + err.message);
@@ -960,6 +953,7 @@
     playerBar.classList.add('hidden');
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
+    if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
     transcript.clear();
   }
 
