@@ -28,6 +28,8 @@
   const playBtn = document.getElementById('play-btn');
   const timeDisplay = document.getElementById('time-display');
   const speedBtn = document.getElementById('speed-btn');
+  const transportTitle = document.getElementById('transport-title');
+  const transportMeta = document.getElementById('transport-meta');
   const timelineContainer = document.getElementById('timeline-container');
   const mainContent = document.getElementById('main-content');
   const emptyState = document.getElementById('empty-state');
@@ -448,6 +450,12 @@
     currentSessionId = options && options.session ? jobId : null;
     eventGeneration += 1;
     setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    if (typeof transportTitle !== 'undefined' && transportTitle) {
+      transportTitle.textContent = data.filename || data.label || 'Current recording';
+    }
+    if (typeof transportMeta !== 'undefined' && transportMeta) {
+      transportMeta.textContent = (data.duration_seconds ? formatTime(data.duration_seconds) + ' · ' : '') + (options && options.session ? 'loaded from history' : 'analyzed locally');
+    }
     await renderResultPayload(result);
 
     try {
