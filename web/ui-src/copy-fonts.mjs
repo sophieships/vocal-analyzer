@@ -4,8 +4,8 @@
 // the font set changes. Keep the weight list in sync with the @font-face
 // rules in web/ui-src/input.css.
 import { copyFileSync, mkdirSync } from "node:fs";
-import { dirname, fileURLToPath } from "node:path";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
