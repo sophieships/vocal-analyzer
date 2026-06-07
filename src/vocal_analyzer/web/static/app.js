@@ -330,6 +330,21 @@
     return settings;
   }
 
+  function formatTranscriptionMeta(result) {
+    const status = result && result.transcript_status;
+    if (!status || status.state !== 'available') return '';
+    const requested = status.requested_backend || '';
+    const resolved = status.backend || '';
+    const model = status.model || (result.transcript && result.transcript.model_name) || '';
+    const backend = requested && resolved && requested !== resolved
+      ? requested + ' -> ' + resolved
+      : (resolved || requested);
+    const parts = [];
+    if (model) parts.push(model);
+    if (backend) parts.push(backend);
+    return parts.length ? 'Whisper ' + parts.join(' · ') : '';
+  }
+
   function getRealtimeConfig() {
     const settings = collectSettingsObject();
     const pitchFloor = Number(settings.pitch_floor || 75);
@@ -796,6 +811,14 @@
 
     if (result.transcript_status && result.transcript_status.message) {
       renderWarnings.push(result.transcript_status.message);
+    }
+    if (typeof transportMeta !== 'undefined' && transportMeta) {
+      const transcriptionMeta = formatTranscriptionMeta(result);
+      if (transcriptionMeta && !transportMeta.textContent.includes(transcriptionMeta)) {
+        transportMeta.textContent = transportMeta.textContent
+          ? transportMeta.textContent + ' · ' + transcriptionMeta
+          : transcriptionMeta;
+      }
     }
 
     if (renderWarnings.length) {
