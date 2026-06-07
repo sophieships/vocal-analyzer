@@ -7,12 +7,15 @@
  *     metrics the effective profile actually composes are editable (pitch +
  *     formant dispersion); a tracking-only profile targets nothing.
  *   - Display: gender coding (show_classification), resonance unit, default zoom.
+ *   - Transcription: persisted Whisper model/backend defaults. "Auto" resolves
+ *     server-side to the fastest available backend for the current platform.
  *
- * goal_profile + show_classification live in config.toml (PUT /config); the
- * target_overrides + display prefs live in preferences.json (PATCH /preferences
- * via the prefs store). The branchy math (validation, clamp, diff) lives in
- * settings-logic.js. DOM is built with createElement/textContent (never
- * innerHTML) to avoid XSS from profile/preference strings (security hook).
+ * goal_profile + show_classification + whisper defaults live in config.toml
+ * (PUT /config); the target_overrides + display prefs live in preferences.json
+ * (PATCH /preferences via the prefs store). The branchy math (validation,
+ * clamp, diff) lives in settings-logic.js. DOM is built with
+ * createElement/textContent (never innerHTML) to avoid XSS from
+ * profile/preference strings (security hook).
  */
 (function () {
   "use strict";
@@ -31,6 +34,8 @@
   }
 
   var PROFILE_FALLBACK = "feminine_reference";
+  var WHISPER_MODEL_FALLBACK = "small";
+  var WHISPER_BACKEND_FALLBACK = "auto";
 
   // Presentation copy for the two editable, composable target metrics. The keys
   // match the effective-profile / target_overrides keys ("pitch", "resonance").
@@ -69,10 +74,16 @@
     defaultProfile: PROFILE_FALLBACK,
     profileKey: PROFILE_FALLBACK,
     showClassification: true,
+    whisperModel: WHISPER_MODEL_FALLBACK,
+    whisperBackend: WHISPER_BACKEND_FALLBACK,
+    supportedWhisperModels: [WHISPER_MODEL_FALLBACK],
+    supportedWhisperBackends: [WHISPER_BACKEND_FALLBACK],
     // What /config last reported — the config-write baseline, so save() only
-    // PUTs /config when the profile or gender toggle actually changed.
+    // PUTs /config when one of these scalar config values actually changed.
     loadedProfileKey: PROFILE_FALLBACK,
     loadedShowClassification: true,
+    loadedWhisperModel: WHISPER_MODEL_FALLBACK,
+    loadedWhisperBackend: WHISPER_BACKEND_FALLBACK,
     configLoadFailed: false,
     overrides: {},         // {metric: {low, high}} from preferences
     display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
@@ -117,6 +128,8 @@
     return JSON.stringify({
       profile: state.profileKey,
       gender: state.showClassification,
+      whisper_model: state.whisperModel,
+      whisper_backend: state.whisperBackend,
       display: state.display,
       overrides: L.diffOverrides(profileDefaults(state.profileKey), state.bands),
     });
@@ -149,6 +162,10 @@
       { value: "phrase", label: "Phrase" },
       { value: "full", label: "Full recording" },
     ], function (v) { state.display.default_timeline_zoom = v; syncControls(); });
+    ui.whisperModelSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper model" },
+      on: { change: function (e) { state.whisperModel = e.target.value; syncControls(); } } });
+    ui.whisperBackendSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper backend" },
+      on: { change: function (e) { state.whisperBackend = e.target.value; syncControls(); } } });
 
     ui.status = el("p", { class: "text-xs text-fog2", text: "" });
     ui.resetBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Reset to defaults",
@@ -192,6 +209,17 @@
         "Where the Analyze timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
     ] }));
 
+    // Transcription
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+      el("p", { class: "kicker mb-2", text: "Transcription" }),
+      settingRow("Whisper backend",
+        "Auto chooses the fastest available backend on this machine: MLX on native Apple Silicon when installed, faster-whisper elsewhere.",
+        ui.whisperBackendSelect),
+      settingRow("Whisper model",
+        "Small is the default quality/speed balance for word timestamps. Smaller models are faster; larger models are heavier.",
+        ui.whisperModelSelect),
+    ] }));
+
     // Layout
     main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
       el("p", { class: "kicker mb-2", text: "Layout" }),
@@ -231,6 +259,21 @@
       return btn;
     });
     return seg;
+  }
+
+  function whisperOptionLabel(value) {
+    if (value === "auto") return "Auto (fastest available)";
+    if (value === "mlx") return "MLX (Apple Silicon)";
+    if (value === "faster-whisper") return "faster-whisper";
+    return value;
+  }
+
+  function populateOptions(select, values, labeler) {
+    if (!select) return;
+    while (select.firstChild) select.removeChild(select.firstChild);
+    values.forEach(function (value) {
+      select.appendChild(el("option", { text: labeler ? labeler(value) : value, attrs: { value: value } }));
+    });
   }
 
   // ── render the editable band rows for the current profile ───────────────────
@@ -335,6 +378,8 @@
   function resetDefaults() {
     state.profileKey = state.defaultProfile;
     state.showClassification = true;
+    state.whisperModel = WHISPER_MODEL_FALLBACK;
+    state.whisperBackend = WHISPER_BACKEND_FALLBACK;
     state.display = { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" };
     state.overrides = {};
     initBands();
@@ -368,6 +413,8 @@
     // segmented controls
     syncSeg(ui.unitSeg, state.display.resonance_unit);
     syncSeg(ui.zoomSeg, state.display.default_timeline_zoom);
+    if (ui.whisperModelSelect.value !== state.whisperModel) ui.whisperModelSelect.value = state.whisperModel;
+    if (ui.whisperBackendSelect.value !== state.whisperBackend) ui.whisperBackendSelect.value = state.whisperBackend;
     syncSaveButton();
     // status — skipped while a save is mid-flight or a save() set its own message.
     if (state.saving) return;
@@ -393,7 +440,9 @@
     ui.saveBtn.disabled = true;
     var overridesPatch = L.diffOverrides(profileDefaults(state.profileKey), state.bands);
     var configChanged = state.profileKey !== state.loadedProfileKey
-      || state.showClassification !== state.loadedShowClassification;
+      || state.showClassification !== state.loadedShowClassification
+      || state.whisperModel !== state.loadedWhisperModel
+      || state.whisperBackend !== state.loadedWhisperBackend;
     // Persist the validation-prone preferences first (target_overrides can 422),
     // then PUT /config only when the profile or gender toggle actually changed —
     // a display-only edit never rewrites config, and the only possible partial
@@ -407,11 +456,22 @@
       return fetch(api.getConfig(), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal_profile: state.profileKey, show_classification: state.showClassification }),
+        body: JSON.stringify({
+          goal_profile: state.profileKey,
+          show_classification: state.showClassification,
+          whisper_model: state.whisperModel,
+          whisper_backend: state.whisperBackend,
+        }),
       }).then(function (r) { if (!r.ok) throw new Error("config save failed"); return r.json(); });
-    }).then(function () {
+    }).then(function (cfg) {
+      if (cfg) {
+        state.whisperModel = cfg.whisper_model || state.whisperModel;
+        state.whisperBackend = cfg.whisper_backend || state.whisperBackend;
+      }
       state.loadedProfileKey = state.profileKey;
       state.loadedShowClassification = state.showClassification;
+      state.loadedWhisperModel = state.whisperModel;
+      state.loadedWhisperBackend = state.whisperBackend;
       state.saving = false;
       state.baseline = snapshot();
       syncControls(); // not dirty now → "All changes saved."
@@ -448,6 +508,14 @@
       if (cfg) {
         state.profileKey = cfg.goal_profile || PROFILE_FALLBACK;
         state.showClassification = cfg.show_classification !== false;
+        state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
+          ? cfg.supported_models
+          : [WHISPER_MODEL_FALLBACK];
+        state.supportedWhisperBackends = Array.isArray(cfg.supported_backends) && cfg.supported_backends.length
+          ? cfg.supported_backends
+          : [WHISPER_BACKEND_FALLBACK];
+        state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
+        state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
         state.configLoadFailed = false;
       } else {
         // Don't render the fallback profile as if it were saved — that would let
@@ -456,6 +524,8 @@
         state.configLoadFailed = true;
         console.warn("Settings: /config did not load; showing fallback, not your saved profile.");
       }
+      populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
+      populateOptions(ui.whisperBackendSelect, state.supportedWhisperBackends, whisperOptionLabel);
       if (prof) {
         state.profiles = prof.profiles || [];
         state.defaultProfile = prof.default_profile || PROFILE_FALLBACK;
@@ -471,6 +541,8 @@
       }
       state.loadedProfileKey = state.profileKey;
       state.loadedShowClassification = state.showClassification;
+      state.loadedWhisperModel = state.whisperModel;
+      state.loadedWhisperBackend = state.whisperBackend;
       populateProfileOptions();
       initBands();
       state.baseline = snapshot();
