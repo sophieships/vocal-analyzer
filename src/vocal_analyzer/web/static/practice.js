@@ -89,54 +89,85 @@
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.dispText = el("span", { class: "mono", text: "— Hz" });
+    ui.voicedText = el("span", { class: "mono", text: "0" });
+    ui.durationText = el("span", { class: "mono", text: "0:00" });
+    ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
+    ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.trace = svgEl("polyline", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", points: "" });
     ui.summary = buildSummary();
 
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
-    // transport
-    main.appendChild(el("section", { class: "reveal pt-8 pb-6", attrs: { "data-block": "exercise_select" }, children: [
-      el("div", { class: "flex items-center justify-between flex-wrap gap-3", children: [
-        el("div", { children: [el("p", { class: "kicker mb-2", text: "Practice" }), ui.exerciseSelect] }),
-        el("div", { class: "flex items-center gap-3", children: [ui.status, ui.stopBtn, ui.startBtn] }),
+
+    view.appendChild(el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
+      el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-5", children: [
+        el("div", { class: "min-w-0", children: [
+          el("div", { class: "text-xs text-fog2 mb-1", text: "Exercise" }),
+          ui.exerciseSelect,
+        ] }),
+        el("div", { class: "ml-auto flex items-center gap-3", children: [
+          el("span", { class: "dot-live", attrs: { "aria-hidden": "true" } }),
+          ui.status,
+          el("span", { class: "text-xs text-fog2 hidden sm:inline", children: [ui.levelBarText] }),
+          ui.stopBtn,
+          ui.startBtn,
+        ] }),
       ] }),
     ] }));
-    // ring hero
-    main.appendChild(el("section", { class: "reveal rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
-      el("div", { class: "flex flex-col items-center", children: [
-        el("div", { class: "relative", style: "width:300px;max-width:100%", children: [
-          buildRing(),
-          el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
-            el("div", { class: "flex items-baseline gap-1", children: [ui.hz, ui.unit] }),
-            ui.pill,
+
+    main.appendChild(el("section", { class: "reveal practice-hero rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
+      el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
+        el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
+          el("p", { class: "kicker mb-6 self-start", text: "Live pitch" }),
+          el("div", { class: "relative practice-ring", children: [
+            buildRing(),
+            el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
+              el("div", { class: "flex items-baseline gap-1", children: [ui.hz, ui.unit] }),
+              ui.pill,
+            ] }),
+          ] }),
+        ] }),
+        el("aside", { class: "practice-aside", children: [
+          el("p", { class: "kicker mb-4", text: "Target band" }),
+          el("p", { class: "text-[1.15rem] leading-snug font-600", text: "Hold comfortable speech inside your current pitch band." }),
+          el("div", { class: "rule mt-5 pt-5", children: [
+            el("div", { class: "set-label", text: "Pitch target" }),
+            el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
+            el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
+          ] }),
+          el("div", { class: "rule mt-5 pt-5", children: [
+            el("div", { class: "set-label", text: "Resonance · formant dispersion" }),
+            el("p", { class: "font-600 mt-1", children: [ui.dispText] }),
+          ] }),
+          el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
+            scoreCell("duration", ui.durationText),
+            scoreCell("voiced", ui.voicedText),
+            scoreCell("input", ui.levelText),
           ] }),
         ] }),
       ] }),
     ] }));
-    // target band + secondary
-    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "target_band" }, children: [
-      el("div", { class: "score grid grid-cols-1 sm:grid-cols-2 gap-y-6", children: [
-        el("div", { children: [
-          el("p", { class: "kicker mb-2", text: "Target band · pitch" }),
-          el("p", { class: "font-600", children: [ui.targetText] }),
-          el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
-        ] }),
-        el("div", { children: [
-          el("p", { class: "kicker mb-2", text: "Resonance · formant disp." }),
-          el("p", { class: "font-600", children: [ui.dispText] }),
-        ] }),
-      ] }),
-    ] }));
-    // live trace
+
     main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "trace" }, children: [
-      el("p", { class: "kicker mb-3", text: "Live pitch trace" }),
+      el("div", { class: "flex items-center justify-between mb-3", children: [
+        el("p", { class: "kicker", text: "Live pitch trace" }),
+        el("span", { class: "text-[.62rem] text-fog2", text: "last 8 seconds" }),
+      ] }),
       (function () {
-        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full", style: "height:auto", preserveAspectRatio: "none" });
+        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", style: "height:auto", preserveAspectRatio: "none" });
+        s.appendChild(svgEl("line", { x1: "0", y1: "70", x2: "600", y2: "70", stroke: "var(--line)", "stroke-width": "1" }));
         s.appendChild(ui.trace);
         return s;
       })(),
     ] }));
     main.appendChild(ui.summary);
     view.appendChild(main);
+  }
+
+  function scoreCell(label, valueNode) {
+    return el("div", { class: "score-cell px-4", children: [
+      el("div", { class: "text-[.6rem] kicker", text: label }),
+      el("div", { class: "mt-1.5 text-sm font-600", children: [valueNode] }),
+    ] });
   }
 
   function buildSummary() {
@@ -178,6 +209,8 @@
     ui.ind.setAttribute("fill", STATE_FILL[st]);
 
     state.pitchSamples.push(pitch);
+    ui.voicedText.textContent = String(state.pitchSamples.length);
+    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
     state.trace.push(pitch);
     if (state.trace.length > 120) state.trace.shift();
     renderTrace(STATE_INK[st]);
@@ -249,6 +282,11 @@
     var frame = (packet && packet.frame) || {};
     onPitch(frame.f0_hz, !!frame.voiced);
     var resonance = (packet && packet.resonance) || null;
+    if (frame.level_dbfs != null || frame.rms_dbfs != null) {
+      var level = Number(frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs).toFixed(0) + " dBFS";
+      ui.levelText.textContent = level;
+      ui.levelBarText.textContent = level;
+    }
     // The realtime resonance estimate serializes as `formant_dispersion_hz`
     // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
     var disp = resonance ? resonance.formant_dispersion_hz : null;

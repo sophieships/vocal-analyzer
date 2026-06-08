@@ -28,6 +28,8 @@
   const playBtn = document.getElementById('play-btn');
   const timeDisplay = document.getElementById('time-display');
   const speedBtn = document.getElementById('speed-btn');
+  const transportTitle = document.getElementById('transport-title');
+  const transportMeta = document.getElementById('transport-meta');
   const timelineContainer = document.getElementById('timeline-container');
   const mainContent = document.getElementById('main-content');
   const emptyState = document.getElementById('empty-state');
@@ -328,6 +330,21 @@
     return settings;
   }
 
+  function formatTranscriptionMeta(result) {
+    const status = result && result.transcript_status;
+    if (!status || status.state !== 'available') return '';
+    const requested = status.requested_backend || '';
+    const resolved = status.backend || '';
+    const model = status.model || (result.transcript && result.transcript.model_name) || '';
+    const backend = requested && resolved && requested !== resolved
+      ? requested + ' -> ' + resolved
+      : (resolved || requested);
+    const parts = [];
+    if (model) parts.push(model);
+    if (backend) parts.push(backend);
+    return parts.length ? 'Whisper ' + parts.join(' · ') : '';
+  }
+
   function getRealtimeConfig() {
     const settings = collectSettingsObject();
     const pitchFloor = Number(settings.pitch_floor || 75);
@@ -384,6 +401,7 @@
   let currentSessionId = null;
   let eventGeneration = 0;
   let realtimeDashboard = null;
+  let latestSessionAutoloaded = false;
 
   function beginRealtimePreview() {
     eventGeneration += 1;
@@ -447,6 +465,12 @@
     currentSessionId = options && options.session ? jobId : null;
     eventGeneration += 1;
     setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    if (typeof transportTitle !== 'undefined' && transportTitle) {
+      transportTitle.textContent = data.filename || data.label || 'Current recording';
+    }
+    if (typeof transportMeta !== 'undefined' && transportMeta) {
+      transportMeta.textContent = (data.duration_seconds ? formatTime(data.duration_seconds) + ' · ' : '') + (options && options.session ? 'loaded from history' : 'analyzed locally');
+    }
     await renderResultPayload(result);
 
     try {
@@ -586,6 +610,24 @@
   }
 
   history.refresh();
+
+  async function maybeLoadLatestSession() {
+    if (latestSessionAutoloaded || currentJobId || currentSessionId) return;
+    latestSessionAutoloaded = true;
+    let data;
+    try {
+      const resp = await fetch(window.apiClient.listSessions());
+      if (!resp.ok) return;
+      data = await resp.json();
+    } catch (_err) {
+      return;
+    }
+    const sessions = Array.isArray(data && data.items)
+      ? data.items
+      : (Array.isArray(data && data.sessions) ? data.sessions : []);
+    if (!sessions.length || !sessions[0].id) return;
+    await loadSession(sessions[0].id);
+  }
 
   // ── Upload ──────────────────────────────────────────
 
@@ -770,6 +812,14 @@
     if (result.transcript_status && result.transcript_status.message) {
       renderWarnings.push(result.transcript_status.message);
     }
+    if (typeof transportMeta !== 'undefined' && transportMeta) {
+      const transcriptionMeta = formatTranscriptionMeta(result);
+      if (transcriptionMeta && !transportMeta.textContent.includes(transcriptionMeta)) {
+        transportMeta.textContent = transportMeta.textContent
+          ? transportMeta.textContent + ' · ' + transcriptionMeta
+          : transcriptionMeta;
+      }
+    }
 
     if (renderWarnings.length) {
       setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
@@ -872,6 +922,7 @@
   const DEFAULT_ROUTE = 'home';
   const analyzerView = document.getElementById('analyzer-view');
   const routeLinks = document.querySelectorAll('[data-route]');
+  const headerCustomizeBtn = document.getElementById('header-customize-btn');
 
   function currentRoute() {
     const hash = (window.location.hash || '').replace(/^#/, '');
@@ -889,6 +940,12 @@
     routeLinks.forEach((link) => {
       link.classList.toggle('active', link.dataset.route === route);
     });
+    if (headerCustomizeBtn) {
+      headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
+    }
+    if (route === 'analyze') {
+      maybeLoadLatestSession();
+    }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
     }

@@ -47,8 +47,8 @@
   function keyNumber(metric, label) {
     var value = metric ? metric.formatted_value : "—";
     var children = [
-      el("div", { class: "text-fog2 text-xs font-600 tracking-wide", text: label }),
-      el("div", { class: "mono text-[1.8rem] font-600 mt-1", text: value }),
+      el("div", { class: "text-[.6rem] kicker", text: label }),
+      el("div", { class: "mt-1.5 mono text-xl font-600", text: value }),
     ];
     if (metric && metric.classification) {
       children.push(el("div", { class: "text-xs mt-1 text-fog2", text: metric.classification }));
@@ -79,7 +79,7 @@
     return el("div", {
       class: "mb-7",
       children: [
-        el("div", { class: "flex justify-between text-xs text-fog2 mb-7", children: [
+        el("div", { class: "flex justify-between text-[.62rem] text-fog2 mb-7", children: [
           el("span", { text: label }),
           el("span", { class: "mono", text: metric ? metric.formatted_value : "—" }),
         ] }),
@@ -120,24 +120,25 @@
 
     top.classList.remove("hidden");
     top.appendChild(el("section", {
-      class: "reveal pt-8 pb-7",
+      class: "reveal pt-9 pb-9",
       attrs: { "data-block": "verdict" },
       children: [
-        el("p", { class: "kicker mb-3", text: "Reading · this take" }),
-        el("h2", { class: "text-[1.6rem] leading-tight font-700 tracking-tight", text: L.verdictText(metrics) }),
-        el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-6 mt-6", children: keyCells }),
-      ],
-    }));
-    top.appendChild(el("section", {
-      class: "reveal rule pt-7 pb-8",
-      attrs: { "data-block": "spectrum" },
-      children: [
-        el("div", { class: "flex items-center justify-between mb-8", children: [
-          el("p", { class: "kicker", text: "Perception spectrum" }),
-          pill,
+        el("p", { class: "kicker mb-5", text: "Reading · this take" }),
+        el("div", { class: "studio-verdict", children: [
+          el("div", { class: "studio-verdict-copy", children: [
+            el("p", { class: "text-[1.32rem] leading-snug font-600", text: L.verdictText(metrics) }),
+            el("p", { class: "mt-3 text-fog leading-relaxed", text: "Use the target bands as a practice loop, not a judgement. Pitch, resonance, and quality are separated so the next lever is visible at a glance." }),
+            el("div", { class: "grid grid-cols-3 gap-x-4 mt-6 max-w-md", children: keyCells }),
+          ] }),
+          el("div", { children: [
+            el("div", { class: "flex items-center justify-between mb-7 gap-3", children: [
+              el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: "Perception spectrum" }),
+              pill,
+            ] }),
+            el("div", { children: spectrumRows }),
+            el("p", { class: "text-[.62rem] text-fog2 mt-2", text: "Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender." }),
+          ] }),
         ] }),
-        el("div", { children: spectrumRows }),
-        el("p", { class: "text-[.62rem] text-fog2 mt-2", text: "Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender." }),
       ],
     }));
   }

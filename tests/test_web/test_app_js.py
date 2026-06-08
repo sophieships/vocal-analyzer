@@ -13,6 +13,7 @@ import pytest
 
 APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
 API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
+SETTINGS_JS_PATH = Path("src/vocal_analyzer/web/static/settings.js")
 REALTIME_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-client.js")
 REALTIME_DASHBOARD_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-dashboard.js")
 
@@ -89,6 +90,23 @@ def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
     assert "supported_models" in app_js
     assert "supported_backends" in app_js
     assert "whisper_backend" in app_js
+
+
+def test_settings_surface_persists_whisper_defaults() -> None:
+    """The redesigned Settings surface owns persistent Whisper defaults."""
+    settings_js = SETTINGS_JS_PATH.read_text()
+
+    assert 'text: "Transcription"' in settings_js
+    assert '"Whisper backend"' in settings_js
+    assert '"Whisper model"' in settings_js
+    assert 'var WHISPER_BACKEND_FALLBACK = "auto"' in settings_js
+    assert "Auto (fastest available)" in settings_js
+    assert "cfg.supported_models" in settings_js
+    assert "cfg.supported_backends" in settings_js
+    assert "state.whisperModel" in settings_js
+    assert "state.whisperBackend" in settings_js
+    assert "whisper_model: state.whisperModel" in settings_js
+    assert "whisper_backend: state.whisperBackend" in settings_js
 
 
 def test_reference_management_panel_is_wired_to_api_client() -> None:
@@ -313,6 +331,28 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_load_results_adds_resolved_whisper_backend_to_transport_meta() -> None:
+    result = _run_load_results_scenario(
+        {
+            "buildSummaryThrows": False,
+            "transcriptStatus": {
+                "state": "available",
+                "model": "small",
+                "requested_backend": "auto",
+                "backend": "mlx",
+            },
+            "transcript": {
+                "model_name": "small",
+                "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
+                "vowel_formants": [],
+            },
+        }
+    )
+
+    assert result["transportMetaText"] == "Whisper small · auto -> mlx"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     result = _run_load_results_scenario(
         {
@@ -335,6 +375,10 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = APP_JS_PATH.read_text()
     helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
+    transcription_meta_source = _extract_function_source(
+        source,
+        "function formatTranscriptionMeta(result)",
+    )
     render_source = _extract_function_source(source, "async function renderResultPayload(result)")
     load_results_source = _extract_function_source(source, "async function loadResults(jobId)")
     config_json = json.dumps(config)
@@ -343,6 +387,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         f"""
         const config = {config_json};
         {helper_source}
+        {transcription_meta_source}
         {render_source}
         {load_results_source}
 
@@ -418,6 +463,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
         const emptyState = elements['empty-state'];
+        const transportMeta = createElement('transport-meta');
         const playBtn = {{ innerHTML: '' }};
         const statusMessages = [];
         const timeline = {{
@@ -457,7 +503,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
                 timeline: {{}},
                 ranges: {{}},
                 transcript: config.transcript,
-                transcript_status: config.transcriptStatusMessage
+                transcript_status: config.transcriptStatus
+                  ? config.transcriptStatus
+                  : config.transcriptStatusMessage
                   ? {{ message: config.transcriptStatusMessage }}
                   : null,
               }},
@@ -480,6 +528,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             statusMessages,
             historyRefreshCalls: history.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
+            transportMetaText: transportMeta.textContent,
           }}));
         }})().catch((error) => {{
           console.error(error);
