@@ -1413,10 +1413,33 @@ def test_sessions_endpoint(client):
             "filename": "voice.wav",
             "duration_seconds": None,
             "headlines": {},
+            "has_audio": True,
         }
     ]
     # The current target bands accompany the list for Home's strip/chart.
     assert set(payload["targets"]) == {"pitch", "resonance"}
+
+
+def test_sessions_report_missing_audio_sidecar(client):
+    """has_audio flips off when the persisted audio file is gone.
+
+    Sessions saved before audio persistence (or whose sidecar was pruned)
+    must say so up front, so the client can disable the transport instead
+    of rendering a dead-looking player (UX review F2/N4).
+    """
+    _seed_job("session-noaudio", status="done", filename="old.wav", result={})
+    job = api._get_job_store().get("session-noaudio")
+    Path(job.audio_path).unlink()
+
+    item = next(
+        i
+        for i in client.get("/api/v1/sessions").json()["items"]
+        if i["id"] == "session-noaudio"
+    )
+    assert item["has_audio"] is False
+
+    detail = client.get("/api/v1/sessions/session-noaudio").json()
+    assert detail["has_audio"] is False
 
 
 def test_sessions_endpoint_extracts_headline_metrics(client):
@@ -2597,6 +2620,7 @@ def test_get_session_returns_full_blob(client):
     data = resp.json()
     assert data["id"] == session_id
     assert data["filename"] == "voice.wav"
+    assert data["has_audio"] is True
     result = data["result"]
     assert "analysis" in result
     assert "timeline" in result
