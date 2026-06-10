@@ -161,6 +161,36 @@ def test_load_strip_leaves_other_surfaces_and_blocks_alone() -> None:
     assert [block.type for block in prefs.layout["practice"]] == ["ring"]
 
 
+def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
+    """A document written by a future build gets parsed with this build's
+    logic and re-saved truncated — that must at least be diagnosable."""
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        prefs = preferences_from_dict({"schema_version": SCHEMA_VERSION + 1})
+
+    assert prefs.schema_version == SCHEMA_VERSION
+    assert "unknown settings may be dropped" in caplog.text
+
+
+def test_strip_does_not_mutate_the_callers_document() -> None:
+    """preferences_from_dict takes a shallow copy, so the retired-block strip
+    must replace the nested layout dict, not write into the caller's."""
+    document = {
+        "layout": {
+            "home": [
+                {"id": "hero", "type": "hero"},
+                {"id": "practice", "type": "recent_practice"},
+            ]
+        }
+    }
+
+    preferences_from_dict(document)
+
+    assert [b["type"] for b in document["layout"]["home"]] == ["hero", "recent_practice"]
+    assert "schema_version" not in document
+
+
 def test_apply_patch_merges_overrides_per_metric() -> None:
     base = Preferences(
         target_overrides={
