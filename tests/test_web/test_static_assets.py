@@ -94,8 +94,9 @@ def test_static_index_has_primary_nav() -> None:
 
     for route in ("home", "analyze", "practice"):
         assert f'data-route="{route}"' in source
-    # Benchmarks is demoted out of the primary nav to a dev-only footer link.
-    assert 'href="#benchmarks"' in source
+    # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
+    # linked from the user-facing shell (UX review U7).
+    assert 'href="#benchmarks"' not in source
 
 
 def test_static_index_has_settings_affordance() -> None:

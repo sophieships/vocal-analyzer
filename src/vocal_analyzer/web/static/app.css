@@ -1552,17 +1552,6 @@ footer {
   display: none;
 }
 
-.user-chip {
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  color: var(--amber-ink);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
 .font-600 { font-weight: 600; }
 .font-700 { font-weight: 700; }
 .font-800 { font-weight: 800; }
@@ -1827,7 +1816,6 @@ footer {
   .va-rail nav {
     gap: 1rem;
   }
-  .user-chip,
   .status-text {
     display: none;
   }
