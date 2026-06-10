@@ -58,6 +58,51 @@ assert.strictEqual(L.pitchFraction(300, 100, 200), 1, 'above clamps');
 assert.strictEqual(L.pitchFraction(150, 100, 100), 0, 'empty range -> 0');
 assert.strictEqual(L.pitchFraction(null, 100, 200), 0, 'null -> 0');
 
+// createFeedbackDisplay: hold across short unvoiced gaps, paced numeral
+const fb = L.createFeedbackDisplay({
+  holdMs: 600,
+  refreshMs: 150,
+  stateFor: (v) => L.pitchState(v, 145, 175),
+});
+let v = fb.update(0, 160);
+assert.strictEqual(v.phase, 'live', 'first voiced frame is live');
+assert.strictEqual(v.value, 160, 'first voiced frame shows immediately');
+assert.strictEqual(v.state, 'in');
+assert.strictEqual(v.raw, 160, 'raw echoes the per-frame value');
+v = fb.update(20, 200);
+assert.strictEqual(v.value, 160, 'numeral does not chase every frame');
+assert.strictEqual(v.raw, 200, 'raw still moves per frame');
+v = fb.update(40, 210);
+assert.strictEqual(v.value, 160, 'still inside the refresh window');
+v = fb.update(160, 220);
+assert.strictEqual(v.value, 210, 'refresh shows the median of pending frames');
+assert.strictEqual(v.state, 'near', 'state follows the smoothed value');
+// short unvoiced gap -> hold the last reading
+v = fb.update(300, null);
+assert.strictEqual(v.phase, 'hold', 'short gap holds');
+assert.strictEqual(v.value, 210, 'held value is the last shown one');
+assert.strictEqual(v.state, 'near', 'held state frozen');
+assert.strictEqual(v.raw, null);
+v = fb.update(700, null);
+assert.strictEqual(v.phase, 'hold', 'still inside holdMs of last voiced');
+// gap longer than holdMs -> idle
+v = fb.update(761, null);
+assert.strictEqual(v.phase, 'idle', 'long gap goes idle');
+assert.strictEqual(v.value, null);
+assert.strictEqual(v.state, null);
+// voice returns after idle -> immediate live display again
+v = fb.update(800, 150);
+assert.strictEqual(v.phase, 'live');
+assert.strictEqual(v.value, 150, 'fresh voicing shows immediately after idle');
+// reset clears the held value
+fb.update(900, 160);
+fb.reset();
+v = fb.update(910, null);
+assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
+// defaults exist and NaN reads as unvoiced
+const fbDefaults = L.createFeedbackDisplay({});
+assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
+
 // describeArc / polar are well-formed
 const d = L.describeArc(150, 150, 120, 135, 405);
 assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc path shape: ' + d);

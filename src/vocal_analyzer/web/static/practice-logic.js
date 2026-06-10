@@ -42,6 +42,65 @@
     };
   }
 
+  /*
+   * Display reducer for a live gauge: hold across short unvoiced gaps and
+   * pace the numeral so it stays readable.
+   *
+   * Raw packets arrive every ~20 ms, and normal speech is full of unvoiced
+   * stretches (stops, fricatives, word gaps) of ~30-250 ms — rendering each
+   * packet directly makes the readout strobe between a number and "—" at up
+   * to 50 Hz. Perceptual choices, injected by the caller:
+   *
+   * - holdMs: keep the last reading through unvoiced gaps shorter than this.
+   *   ~600 ms bridges intra-phrase gaps but releases on a real pause.
+   * - refreshMs: the numeral/state update period. ~150 ms (≈7 Hz) is fast
+   *   enough to feel live but slow enough to read.
+   *
+   * The *position* feedback (ring indicator) should stay per-frame — fast
+   * response is what makes scales feel good — so `raw` echoes the input.
+   * Pure and time-injected: update(nowMs, value) -> view, no Date.now().
+   */
+  function createFeedbackDisplay(opts) {
+    opts = opts || {};
+    var holdMs = opts.holdMs != null ? opts.holdMs : 600;
+    var refreshMs = opts.refreshMs != null ? opts.refreshMs : 150;
+    var stateFor = opts.stateFor || function () { return null; };
+    var lastVoicedMs = null;
+    var lastRefreshMs = null;
+    var shown = null;
+    var shownState = null;
+    var pending = [];
+
+    function update(nowMs, value) {
+      if (value != null && !isNaN(value)) {
+        lastVoicedMs = nowMs;
+        pending.push(value);
+        if (shown == null || nowMs - lastRefreshMs >= refreshMs) {
+          shown = median(pending);
+          shownState = stateFor(shown);
+          pending = [];
+          lastRefreshMs = nowMs;
+        }
+        return { phase: "live", value: shown, state: shownState, raw: value };
+      }
+      if (shown != null && lastVoicedMs != null && nowMs - lastVoicedMs <= holdMs) {
+        return { phase: "hold", value: shown, state: shownState, raw: null };
+      }
+      reset();
+      return { phase: "idle", value: null, state: null, raw: null };
+    }
+
+    function reset() {
+      lastVoicedMs = null;
+      lastRefreshMs = null;
+      shown = null;
+      shownState = null;
+      pending = [];
+    }
+
+    return { update: update, reset: reset };
+  }
+
   // Fraction [0,1] of a pitch within [min,max] (clamped).
   function pitchFraction(pitch, min, max) {
     if (pitch == null || isNaN(pitch) || max === min) return 0;
@@ -69,6 +128,7 @@
     pitchState: pitchState,
     median: median,
     summarize: summarize,
+    createFeedbackDisplay: createFeedbackDisplay,
     pitchFraction: pitchFraction,
     polar: polar,
     describeArc: describeArc,
