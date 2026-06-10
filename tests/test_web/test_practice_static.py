@@ -82,6 +82,22 @@ def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
     assert 'setStatus("Couldn\'t load your target band — feedback may use defaults.")' in source
 
 
+def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
+    """The exercise list used to load once behind a boot flag with HTTP errors
+    swallowed — one bad response silently locked the surface into free
+    practice for the page's whole life. Failures must log and clear the
+    in-flight guard so the next activation retries."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'throw new Error("exercise list fetch failed (" + r.status + ")")' in source
+    assert "state.exercisesLoaded || state.exercisesLoading" in source
+    assert "state.exercisesLoading = false" in source
+    assert "free practice only until it loads" in source
+    # Neither the one-shot boot guard nor the swallow idiom may come back.
+    assert "booted" not in source
+    assert "r.ok ? r.json() : null" not in source
+
+
 def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     """The hero's left bay is a two-state machine: gauges while idle/running,
     the recap once a take ends. The recap borrows the gauges' prime space (no

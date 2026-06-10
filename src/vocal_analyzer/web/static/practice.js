@@ -67,6 +67,8 @@
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
     exercise: "",
     exercisesById: {},
+    exercisesLoaded: false,
+    exercisesLoading: false,
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
@@ -677,22 +679,32 @@
   }
 
   function loadExercises() {
-    if (!api.listExercises) return;
-    fetch(api.listExercises()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    // One success fills the select for good; a failure clears the in-flight
+    // guard so the next visit retries — a single bad response must not lock
+    // the surface into free-practice-only for the rest of the page's life.
+    if (!api.listExercises || state.exercisesLoaded || state.exercisesLoading) return;
+    state.exercisesLoading = true;
+    fetch(api.listExercises()).then(function (r) {
+      if (!r.ok) throw new Error("exercise list fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
+      state.exercisesLoaded = true;
       (data && data.items ? data.items : []).forEach(function (ex) {
         state.exercisesById[ex.id] = ex;
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
-    }).catch(function (err) { console.warn("Practice exercise list failed; free practice only.", err); });
+    }).catch(function (err) {
+      state.exercisesLoading = false;
+      console.warn("Practice exercise list failed; free practice only until it loads.", err);
+    });
   }
 
   // ── activation ─────────────────────────────────────────────────────────────
-  var booted = false;
   function activate() {
     if (!ui.gaugesRow) build();
     updateBands();
     loadTarget(); // refresh each visit in case the band was edited in Settings
-    if (!booted) { booted = true; loadExercises(); }
+    loadExercises(); // no-op once loaded; retries an earlier failure
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });
