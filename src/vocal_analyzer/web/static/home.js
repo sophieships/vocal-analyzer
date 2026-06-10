@@ -474,6 +474,48 @@
     });
   }
 
+  // A saved practice session, presented inside the same Recordings list as
+  // analysis takes (one stream of activity, not two lists). It keeps its
+  // practice metadata — exercise label, % in target — and the same pitch
+  // position strip, but no Open action: practice records are lightweight
+  // summaries (decision #10), there is no session to open.
+  function practiceRow(rec) {
+    var meta = [];
+    var when = dateLabel(rec.timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: clock(rec.duration_seconds) }));
+    if (rec.percent_in_target != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
+    }
+    if (rec.median_pitch_hz != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(rec.median_pitch_hz, 0) + " Hz" }));
+    }
+    var pos = rec.median_pitch_hz == null
+      ? null
+      : Math.max(4, Math.min(96, ((rec.median_pitch_hz - 90) / 170) * 100));
+    return el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--azure)" }),
+        el("div", { class: "min-w-0 flex-1", children: [
+          el("div", { class: "flex items-center gap-2.5", children: [
+            el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
+            el("span", { class: "pill pill-queued", text: "Practice" }),
+          ] }),
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+        ] }),
+        pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
+          el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
+        ] }),
+      ],
+    });
+  }
+
   function inflightRow(job) {
     var detail;
     if (job.status === "error") {
@@ -505,10 +547,20 @@
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
-    ctx.state.sessions.forEach(function (s) { rows.push(recordingRow(s)); });
+    // One time-ordered stream: analysis takes and saved practice interleave
+    // by when they happened, distinguished by the row's pill, not by list.
+    var entries = [];
+    ctx.state.sessions.forEach(function (s) {
+      entries.push({ at: Date.parse(s.timestamp) || 0, node: recordingRow(s) });
+    });
+    (ctx.state.practiceRecords || []).forEach(function (rec) {
+      entries.push({ at: Date.parse(rec.timestamp) || 0, node: practiceRow(rec) });
+    });
+    entries.sort(function (a, b) { return b.at - a.at; });
+    entries.forEach(function (entry) { rows.push(entry.node); });
     var body;
     if (!rows.length) {
-      body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below." : "Loading…" });
+      body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below, or save a practice session." : "Loading…" });
     } else {
       body = el("div", { children: rows });
     }
