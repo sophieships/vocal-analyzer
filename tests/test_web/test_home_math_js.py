@@ -50,6 +50,30 @@ assert.strictEqual(M.suggestedFocus(165, targets).state, 'in', 'low edge is in b
 assert.strictEqual(M.suggestedFocus(null, targets).state, 'none', 'no pitch -> none');
 assert.strictEqual(M.suggestedFocus(200, {}).state, 'none', 'no targets -> none');
 
+// deltaDirection: goal-direction semantics, not arrow shape (review U1)
+var band = [165, 255];
+assert.strictEqual(M.deltaDirection(10, 150, band), 'good', 'rising toward band from below');
+assert.strictEqual(M.deltaDirection(-17, 126, band), 'bad', 'falling away below band');
+assert.strictEqual(M.deltaDirection(5, 250, band), 'neutral', 'moving within the band');
+assert.strictEqual(M.deltaDirection(-10, 260, band), 'good', 'falling toward band from above');
+assert.strictEqual(M.deltaDirection(10, 270, band), 'bad', 'rising away above band');
+assert.strictEqual(M.deltaDirection(-20, 250, band), 'good', 'entering the band from above');
+assert.strictEqual(M.deltaDirection(0.01, 150, band), 'neutral', 'sub-threshold change is steady');
+assert.strictEqual(M.deltaDirection(10, 150, null), 'neutral', 'no band -> neutral');
+assert.strictEqual(M.deltaDirection(null, 150, band), 'neutral', 'no delta -> neutral');
+
+// filterRecentPoints: keeps recent ISO timestamps, drops old + unparseable
+var now = Date.parse('2026-06-09T00:00:00Z');
+var pts = [
+  { t: '2026-06-01T10:00:00Z', v: 1 },
+  { t: '2026-04-01T10:00:00Z', v: 2 },
+  { t: 'not-a-date', v: 3 },
+];
+var recent = M.filterRecentPoints(pts, 30, now);
+assert.strictEqual(recent.length, 1, 'only the in-window point survives');
+assert.strictEqual(recent[0].v, 1, 'kept the recent point');
+assert.deepStrictEqual(M.filterRecentPoints(null, 30, now), [], 'null points -> []');
+
 console.log('OK');
 """
 

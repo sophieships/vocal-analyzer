@@ -54,9 +54,44 @@
     };
   }
 
+  // Distance from a value to a [low, high] band (0 inside the band).
+  function bandDistance(value, band) {
+    if (value < band[0]) return band[0] - value;
+    if (value > band[1]) return value - band[1];
+    return 0;
+  }
+
+  // Goal-direction semantics for a headline delta: "good" when the latest
+  // take moved toward (or into) the target band, "bad" when it moved away,
+  // "neutral" when there's no band, no meaningful change, or movement within
+  // the band. Arrow shape alone can't say this — for a feminization user a
+  // pitch *drop* below the band is a regression even though ▼ looks calm.
+  function deltaDirection(delta, latest, band) {
+    if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) return "neutral";
+    if (!band || latest == null || isNaN(latest)) return "neutral";
+    var prior = latest - delta;
+    var now = bandDistance(latest, band);
+    var before = bandDistance(prior, band);
+    if (now < before) return "good";
+    if (now > before) return "bad";
+    return "neutral";
+  }
+
+  // Trend points ({t: ISO timestamp, v}) from the last `days` days. Points
+  // with unparseable timestamps are dropped rather than guessed at.
+  function filterRecentPoints(points, days, nowMs) {
+    var cutoff = nowMs - days * 86400000;
+    return (points || []).filter(function (p) {
+      var t = Date.parse(p.t);
+      return !isNaN(t) && t >= cutoff;
+    });
+  }
+
   root.vaHomeMath = {
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,
+    deltaDirection: deltaDirection,
+    filterRecentPoints: filterRecentPoints,
   };
 })(typeof window !== "undefined" ? window : globalThis);

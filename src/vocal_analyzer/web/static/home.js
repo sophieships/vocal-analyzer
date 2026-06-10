@@ -86,13 +86,23 @@
     return Number(latest) - prior;
   }
 
-  function deltaBadge(delta, unit, digits) {
+  // Colour by goal direction, not arrow shape: toward the target band = mint,
+  // away from it = rust, no band / no real change = neutral (UX review U1).
+  function deltaBadge(delta, unit, digits, latest, band) {
     if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) {
       return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
     }
+    var dir = M.deltaDirection(delta, latest, band);
+    var cls = dir === "good" ? "delta-up" : dir === "bad" ? "delta-down" : "text-fog2";
+    var title = dir === "good"
+      ? "Moving toward your target band since the previous take"
+      : dir === "bad"
+        ? "Moving away from your target band since the previous take"
+        : "Change since the previous take";
     var up = delta > 0;
     return el("span", {
-      class: "text-xs font-700 " + (up ? "delta-up" : "text-fog2"),
+      class: "text-xs font-700 " + cls,
+      attrs: { title: title },
       text: (up ? "▲ " : "▼ ") + fmt(Math.abs(delta), digits) + " " + unit,
     });
   }
@@ -170,7 +180,7 @@
         class: "flex items-center justify-between",
         children: [
           el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: channel.label }),
-          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits),
+          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits, value, band),
         ],
       }),
       el("div", {
@@ -267,24 +277,63 @@
     });
   }
 
+  // The chart's segmented control is live (UX review F1): Pitch/Resonance
+  // switch the plotted metric for this visit, 30d narrows the range. The
+  // Customize "Field" dropdown still sets the *saved* default; the toggles
+  // are a transient view on top of it (cleared when a new default is saved).
+  function progressToggle(label, active, title, onClick) {
+    return el("button", {
+      class: "px-3 py-1.5 rounded-lg font-600" + (active ? "" : " text-fog2"),
+      text: label,
+      attrs: { type: "button", "aria-pressed": active ? "true" : "false", title: title },
+      style: active
+        ? "border:1px solid var(--line); color:var(--chalk)"
+        : "border:1px solid transparent",
+      on: { click: onClick },
+    });
+  }
+
   function renderProgress(block, ctx) {
-    var field = (block.fields && block.fields[0]) || "f0";
-    var channel = CHANNELS.filter(function (c) { return c.key === field; })[0] || CHANNELS[0];
+    var savedField = (block.fields && block.fields[0]) || "f0";
+    var field = state.progressView.field || savedField;
+    var channel = channelByKey(field) || CHANNELS[0];
+    var range30d = state.progressView.range30d;
     // Oldest -> newest, only sessions that carry this headline.
     var points = ctx.state.sessions
-      .filter(function (s) { return s.headlines && s.headlines[field] != null; })
-      .map(function (s) { return { t: s.timestamp, v: s.headlines[field] }; })
+      .filter(function (s) { return s.headlines && s.headlines[channel.key] != null; })
+      .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
       .reverse();
+    if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
 
     var body;
     if (points.length < 2) {
       body = el("p", {
         class: "text-fog2 text-sm py-8",
-        text: "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
+        text: range30d
+          ? "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
+          : "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
       });
     } else {
       body = buildTrendChart(points, channelBand(channel, ctx.state.targets), channel);
     }
+    var toggles = el("div", {
+      class: "flex items-center gap-1 text-xs",
+      attrs: { role: "group", "aria-label": "Trend chart metric and range" },
+      children: [
+        progressToggle("Pitch", channel.key === "f0", "Plot median pitch", function () {
+          state.progressView.field = "f0";
+          render();
+        }),
+        progressToggle("Resonance", channel.key === "formant_dispersion", "Plot resonance (formant dispersion)", function () {
+          state.progressView.field = "formant_dispersion";
+          render();
+        }),
+        progressToggle("30d", range30d, "Only the last 30 days", function () {
+          state.progressView.range30d = !range30d;
+          render();
+        }),
+      ],
+    });
     return el("section", {
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "progress_chart" },
@@ -294,14 +343,13 @@
             el("p", { class: "kicker", text: channel.label + " over time" }),
             el("p", {
               class: "text-xs mt-2 text-fog2",
-              text: "Across your last " + points.length + " analyzed recordings · shaded band = your target",
+              text: (range30d
+                ? "Last 30 days · " + points.length + " analyzed recordings"
+                : "Across your last " + points.length + " analyzed recordings")
+                + " · shaded band = your target",
             }),
           ] }),
-          el("div", { class: "flex items-center gap-1 text-xs", children: [
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600", text: "Pitch", attrs: { type: "button" }, style: "border:1px solid var(--line); color:var(--chalk)" }),
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "Resonance", attrs: { type: "button" } }),
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "30d", attrs: { type: "button" } }),
-          ] }),
+          toggles,
         ] }),
         body,
       ],
@@ -560,6 +608,9 @@
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
+    // field:null means "use the block's saved field".
+    progressView: { field: null, range30d: false },
     // Customize edit mode (PR 9)
     editing: false, draftLayout: null, catalog: null,
   };
@@ -715,6 +766,8 @@
     P.patch({ layout: { home: layout } }).then(function () {
       state.editing = false;
       state.draftLayout = null;
+      // A freshly saved chart field should win over the transient toggle view.
+      state.progressView.field = null;
       if (typeof document !== "undefined") document.body.classList.remove("editing");
       render();
     }).catch(function (err) {

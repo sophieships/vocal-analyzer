@@ -170,6 +170,10 @@
   .delta-up {
     color: var(--mint-ink);
   }
+  /* regression colour for goal-direction-aware trend deltas (review U1) */
+  .delta-down {
+    color: var(--rust);
+  }
 
   /* — separation language: engraved rules, margin labels, scorelines — */
   .rule {
