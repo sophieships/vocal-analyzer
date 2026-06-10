@@ -17,8 +17,10 @@ REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
 # filters, HVAC) at a typical desk mic lands around -65..-55 dBFS yet is
 # periodic enough to pass an autocorrelation confidence gate, while
 # conversational speech RMS sits near -30..-15 dBFS. -50 keeps ~10 dB of
-# margin over that noise and ~20 dB under quiet speech. The floor of the legal
-# range (-120) effectively disables the gate for unusual setups.
+# margin over that noise and ~20 dB under quiet speech. Lower values loosen
+# the gate for unusual setups, but the estimators clamp their own floor at
+# -80 dBFS (1e-4 linear RMS), so settings below -80 are equivalent to -80 —
+# the gate can be loosened, never fully disabled.
 DEFAULT_MIN_LEVEL_DBFS: Final[float] = -50.0
 
 RealtimeConfidenceLabel: TypeAlias = Literal[

@@ -160,6 +160,8 @@ class StreamingAnalyzer:
         margin = 10.0 ** (NOISE_FLOOR_MARGIN_DB / 20.0)
         ceiling = 10.0 ** (ADAPTIVE_GATE_CEILING_DBFS / 20.0)
         adaptive = min(min(self._noise_rms) * margin, ceiling)
+        # The ceiling bounds only the adaptive term: a configured absolute
+        # floor above -30 dBFS still wins, by explicit user choice.
         return max(self._min_voiced_rms, adaptive)
 
     def _estimate_pitch_if_enabled(self, end_sample: int) -> PitchEstimate | None:
