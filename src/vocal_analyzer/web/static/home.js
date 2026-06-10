@@ -352,7 +352,7 @@
             el("p", {
               class: "text-xs mt-2 text-fog2",
               text: (range30d
-                ? "Last 30 days · " + points.length + " analyzed recordings"
+                ? "Last 30 days · " + points.length + " analyzed recording" + (points.length === 1 ? "" : "s")
                 : "Across your last " + points.length + " analyzed recordings")
                 + " · shaded band = your target",
             }),
