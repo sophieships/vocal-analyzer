@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -150,3 +151,22 @@ def test_mic_capture_worklet_stays_self_contained() -> None:
     assert "WebSocket" not in source
     assert "postMessage(" in source
     assert "[packet.buffer]" in source
+
+
+def test_top_rail_sticks_despite_unlayered_legacy_css() -> None:
+    """The rail's `sticky top-0 z-40` utilities live in `@layer utilities`
+    (dist/app.css), and the legacy app.css is unlayered and loads last — so any
+    `position` it gives `.va-rail` wins regardless of order or specificity. It
+    once said `relative`, which un-stuck the header on every surface and left
+    Practice's `top-16` bar docking below a strip of raw content. The unlayered
+    sheet must therefore say `sticky` itself."""
+    source = (STATIC_DIR / "app.css").read_text()
+
+    rail_rules = re.findall(r"^\.va-rail\s*\{([^}]*)\}", source, flags=re.MULTILINE)
+    assert rail_rules, "expected a dedicated .va-rail rule in app.css"
+    assert any("position: sticky" in body for body in rail_rules)
+    # No other unlayered selector group may re-position the rail.
+    for body_match in re.finditer(r"([^{}]+)\{([^}]*)\}", source):
+        selectors, body = body_match.group(1), body_match.group(2)
+        if ".va-rail" in selectors and "position" in body:
+            assert "position: sticky" in body

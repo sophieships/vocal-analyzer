@@ -1529,7 +1529,6 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.va-rail,
 #home-view,
 #analyzer-view,
 #practice-view,
@@ -1540,7 +1539,15 @@ footer {
   z-index: 10;
 }
 
+/* The rail must pin to the viewport so the per-surface bars (e.g. Practice's
+   `sticky top-16` transport strip) can dock beneath it. Declared here, not
+   only as Tailwind utilities on the element: this stylesheet is unlayered and
+   loads last, so any `position` it set (it used to say `relative`) silently
+   beats the `@layer utilities` `sticky top-0 z-40` classes. */
 .va-rail {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
