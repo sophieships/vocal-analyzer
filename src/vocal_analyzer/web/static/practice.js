@@ -613,7 +613,10 @@
 
   // ── target bands from the effective profile (the loop) ─────────────────────
   function loadTarget() {
-    fetch(api.listSessions()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    fetch(api.listSessions()).then(function (r) {
+      if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
       var t = data && data.targets && data.targets.pitch;
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
@@ -627,7 +630,14 @@
         ? Math.round(state.resonanceTarget.low) + "–" + Math.round(state.resonanceTarget.high) + " Hz"
         : "Not targeted";
       updateBands();
-    }).catch(function (err) { console.warn("Practice target load failed; using default band.", err); });
+    }).catch(function (err) {
+      // Every verdict on this surface — gauge pills, trace colour, the saved
+      // record's % in target — is computed against these bands, so a failed
+      // refresh must keep the last good bands (not silently null resonance)
+      // and say so where the user can see it.
+      console.warn("Practice target load failed; keeping the current band.", err);
+      setStatus("Couldn't load your target band — feedback may use defaults.");
+    });
   }
 
   function loadExercises() {

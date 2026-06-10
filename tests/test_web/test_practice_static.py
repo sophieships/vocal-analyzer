@@ -70,6 +70,18 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "ui.dispText" not in source
 
 
+def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
+    """A 5xx from the targets fetch must hit the catch (not flow through as
+    null data, which used to silently null a previously loaded resonance
+    target mid-use) and must surface in the status line — the bands drive
+    every verdict this surface renders and saves."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'throw new Error("targets fetch failed (" + r.status + ")")' in source
+    assert "keeping the current band" in source
+    assert 'setStatus("Couldn\'t load your target band — feedback may use defaults.")' in source
+
+
 def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     """The hero's left bay is a two-state machine: gauges while idle/running,
     the recap once a take ends. The recap borrows the gauges' prime space (no
