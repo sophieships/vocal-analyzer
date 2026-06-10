@@ -87,11 +87,28 @@
     });
   }
 
+  // Analysis sessions and saved practice records merged into one
+  // newest-first activity stream ({kind: "session"|"practice", at, item}).
+  // Rows whose timestamp won't parse sort as epoch — they sink to the bottom
+  // rather than crash the list or float above real activity.
+  function mergedActivity(sessions, practiceRecords) {
+    var entries = [];
+    (sessions || []).forEach(function (s) {
+      entries.push({ kind: "session", at: Date.parse(s.timestamp) || 0, item: s });
+    });
+    (practiceRecords || []).forEach(function (rec) {
+      entries.push({ kind: "practice", at: Date.parse(rec.timestamp) || 0, item: rec });
+    });
+    entries.sort(function (a, b) { return b.at - a.at; });
+    return entries;
+  }
+
   root.vaHomeMath = {
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,
     deltaDirection: deltaDirection,
     filterRecentPoints: filterRecentPoints,
+    mergedActivity: mergedActivity,
   };
 })(typeof window !== "undefined" ? window : globalThis);

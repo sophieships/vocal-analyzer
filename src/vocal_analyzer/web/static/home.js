@@ -549,15 +549,9 @@
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
-    var entries = [];
-    ctx.state.sessions.forEach(function (s) {
-      entries.push({ at: Date.parse(s.timestamp) || 0, node: recordingRow(s) });
+    M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords).forEach(function (entry) {
+      rows.push(entry.kind === "practice" ? practiceRow(entry.item) : recordingRow(entry.item));
     });
-    (ctx.state.practiceRecords || []).forEach(function (rec) {
-      entries.push({ at: Date.parse(rec.timestamp) || 0, node: practiceRow(rec) });
-    });
-    entries.sort(function (a, b) { return b.at - a.at; });
-    entries.forEach(function (entry) { rows.push(entry.node); });
     var body;
     if (!rows.length) {
       body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below, or save a practice session." : "Loading…" });

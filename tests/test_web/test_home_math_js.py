@@ -74,6 +74,32 @@ assert.strictEqual(recent.length, 1, 'only the in-window point survives');
 assert.strictEqual(recent[0].v, 1, 'kept the recent point');
 assert.deepStrictEqual(M.filterRecentPoints(null, 30, now), [], 'null points -> []');
 
+// mergedActivity: sessions + practice records interleave newest-first; this
+// list is the only surface saved practice appears on (recent_practice block
+// retired), so the merge ordering is contract, not cosmetics.
+var sessions = [
+  { id: 's-old', timestamp: '2026-06-01T10:00:00Z' },
+  { id: 's-new', timestamp: '2026-06-09T10:00:00Z' },
+];
+var practice = [
+  { id: 'p-mid', timestamp: '2026-06-05T10:00:00Z' },
+  { id: 'p-bad', timestamp: 'not-a-date' },
+];
+var merged = M.mergedActivity(sessions, practice);
+assert.deepStrictEqual(
+  merged.map(function (e) { return e.item.id; }),
+  ['s-new', 'p-mid', 's-old', 'p-bad'],
+  'newest first, practice interleaved, unparseable timestamps sink'
+);
+assert.deepStrictEqual(
+  merged.map(function (e) { return e.kind; }),
+  ['session', 'practice', 'session', 'practice'],
+  'each entry says which renderer it needs'
+);
+assert.strictEqual(M.mergedActivity(sessions, null).length, 2, 'no practice -> sessions only');
+assert.strictEqual(M.mergedActivity(null, practice).length, 2, 'no sessions -> practice only');
+assert.deepStrictEqual(M.mergedActivity(null, null), [], 'nothing -> empty');
+
 console.log('OK');
 """
 
