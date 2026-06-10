@@ -610,6 +610,13 @@
         meta.push(el("span", { text: "·" }));
         meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
       }
+      // Same day stamp as recording rows (U9): five "Free practice" rows are
+      // indistinguishable without it.
+      var when = dateLabel(rec.timestamp);
+      if (when) {
+        meta.push(el("span", { text: "·" }));
+        meta.push(el("span", { text: when }));
+      }
       return el("div", {
         class: "row-rec flex items-center gap-4 py-3",
         children: [
