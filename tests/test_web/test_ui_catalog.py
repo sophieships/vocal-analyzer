@@ -94,6 +94,20 @@ def test_over_cap_is_rejected() -> None:
     assert any("at most" in e and "blocks" in e for e in errors)
 
 
+def test_practice_ring_accepts_only_realtime_gauge_fields() -> None:
+    """The ring is the practice gauge bay: pitch and resonance-as-dispersion
+    are the only metric families with a realtime stream behind a gauge."""
+    both = [LayoutBlock(id="ring", type="ring", fields=("f0", "formant_dispersion"))]
+    assert validate_layout("practice", both) == []
+
+    resonance_only = [LayoutBlock(id="ring", type="ring", fields=("formant_dispersion",))]
+    assert validate_layout("practice", resonance_only) == []
+
+    illegal = [LayoutBlock(id="ring", type="ring", fields=("hnr_db",))]
+    errors = validate_layout("practice", illegal)
+    assert any("is not legal in 'ring'" in e for e in errors)
+
+
 def test_illegal_field_is_rejected() -> None:
     blocks = [LayoutBlock(id="bay", type="patch_bay", fields=("not_a_metric",))]
     errors = validate_layout("studio", blocks)

@@ -97,9 +97,17 @@ _STUDIO_BLOCKS = (
 )
 
 # Listed in render order; these mirror the data-block sections practice.js emits.
+# The ring is the surface's gauge bay: its fields choose which live gauges
+# render (pitch, resonance-as-dispersion, or both), restricted to the metric
+# families with a realtime stream. Default (no saved layout) is pitch only.
 _PRACTICE_BLOCKS = (
     BlockType("exercise_select", "Exercise selector"),
-    BlockType("ring", "Feedback ring"),
+    BlockType(
+        "ring",
+        "Feedback ring",
+        accepts_fields=True,
+        allowed_fields=("f0", "formant_dispersion"),
+    ),
     BlockType("target_band", "Target band"),
     BlockType("trace", "Live trace"),
     BlockType("summary", "Session summary"),
