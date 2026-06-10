@@ -485,6 +485,11 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
+        let loadedResultId = null;
+        const reanalyzeBtn = {{ disabled: true }};
+        const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
+        function setTransportAudio() {{}}
+        function setPlayIcon() {{}}
         function updateTimeDisplay() {{}}
         function applyPreferredZoom() {{}}
         function setStatus(message) {{
@@ -586,27 +591,43 @@ def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
 
 
-def _run_load_audio_scenario(session: bool) -> str:
-    """Run the real loadJob/loadSession with a spy audio loader and return the
-    URL it loads. Guards the history-load '00:00 / 00:00' bug: a session must
-    load audio from the session endpoint, not the (expired) job endpoint.
+def _run_load_audio_scenario(
+    session: bool, has_audio: bool | None = None
+) -> dict[str, object]:
+    """Run the real loadJob/loadSession with a spy audio loader.
+
+    Returns the URL it loads plus the setTransportAudio calls. Guards the
+    history-load '00:00 / 00:00' bug (a session must load audio from the
+    session endpoint, not the expired job endpoint) and the F2 fix (a
+    has_audio:false payload skips the request and disables the transport).
     """
     source = APP_JS_PATH.read_text()
     load_job = _extract_function_source(source, "async function loadJob(jobId, options)")
     load_session = _extract_function_source(source, "async function loadSession(sessionId)")
     call = "await loadSession('sess-1');" if session else "await loadJob('job-1', {});"
+    has_audio_js = json.dumps(has_audio)
     script = textwrap.dedent(
         f"""
         let audioUrl = null;
         const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         const playBtn = {{}};
+        const reanalyzeBtn = {{ disabled: true }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
+        let loadedResultId = null;
+        const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
+        const transportCalls = [];
+        function setTransportAudio(available, note) {{
+          transportCalls.push({{ available, note: note || null }});
+        }}
+        function setPlayIcon() {{}}
         function setStatus() {{}}
         function updateTimeDisplay() {{}}
         function readApiError(_d, f) {{ return f; }}
         async function renderResultPayload() {{}}
         async function fetch() {{
-          return {{ ok: true, async json() {{ return {{ result: {{}}, filename: 'x' }}; }} }};
+          const payload = {{ result: {{}}, filename: 'x' }};
+          if ({has_audio_js} !== null) payload.has_audio = {has_audio_js};
+          return {{ ok: true, async json() {{ return payload; }} }};
         }}
         const window = {{ apiClient: {{
           getJob: (id) => '/api/v1/jobs/' + id,
@@ -616,26 +637,48 @@ def _run_load_audio_scenario(session: bool) -> str:
         }} }};
         {load_job}
         {load_session}
-        (async () => {{ {call} console.log(audioUrl); }})()
+        (async () => {{
+          {call}
+          console.log(JSON.stringify({{
+            audioUrl,
+            transportCalls,
+            reanalyzeDisabled: reanalyzeBtn.disabled,
+          }}));
+        }})()
           .catch((e) => {{ console.error(e); process.exit(1); }});
         """
     )
     completed = subprocess.run(
         ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
     )
-    return completed.stdout.strip()
+    return json.loads(completed.stdout.strip())
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_session_audio_loads_from_session_endpoint() -> None:
     # A persisted session's job has expired, so its audio must come from the
     # session endpoint — else the player stays at "00:00 / 00:00" (the bug).
-    assert _run_load_audio_scenario(session=True) == "/api/v1/sessions/sess-1/audio"
+    result = _run_load_audio_scenario(session=True)
+    assert result["audioUrl"] == "/api/v1/sessions/sess-1/audio"
+    assert result["transportCalls"] == [{"available": True, "note": None}]
+    assert result["reanalyzeDisabled"] is False
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
 def test_job_audio_loads_from_job_endpoint() -> None:
-    assert _run_load_audio_scenario(session=False) == "/api/v1/jobs/job-1/audio"
+    result = _run_load_audio_scenario(session=False)
+    assert result["audioUrl"] == "/api/v1/jobs/job-1/audio"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_session_without_audio_skips_request_and_disables_transport() -> None:
+    # has_audio:false means playback is impossible — the client must not fire
+    # a doomed audio request, and the transport must disable with the note.
+    result = _run_load_audio_scenario(session=True, has_audio=False)
+    assert result["audioUrl"] is None
+    assert result["transportCalls"] == [
+        {"available": False, "note": "playback unavailable for this recording"}
+    ]
 
 
 def _run_download_helper_scenario(
@@ -765,3 +808,113 @@ def _run_download_helper_scenario(
         cwd=Path.cwd(),
     )
     return json.loads(completed.stdout.strip())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
+    """setTransportAudio must disable play/speed/scrub and label the bar.
+
+    Guards the F2/N4 review fix: a recording without playable audio renders
+    a visibly disabled transport with a "playback unavailable" note rather
+    than a full-featured player that silently does nothing.
+    """
+    source = APP_JS_PATH.read_text()
+    set_play_icon = _extract_function_source(source, "function setPlayIcon(playing)")
+    set_transport = _extract_function_source(
+        source, "function setTransportAudio(available, note)"
+    )
+    update_scrub = _extract_function_source(source, "function updateScrub()")
+    update_time = _extract_function_source(source, "function updateTimeDisplay()")
+    format_time = _extract_function_source(source, "function formatTime(s)")
+
+    script = textwrap.dedent(
+        f"""
+        function stubEl() {{
+          return {{
+            disabled: false,
+            textContent: '',
+            attrs: {{}},
+            classes: new Set(),
+            classList: {{
+              toggle(name, force) {{
+                if (force) this._owner.classes.add(name);
+                else this._owner.classes.delete(name);
+              }},
+            }},
+            setAttribute(k, v) {{ this.attrs[k] = v; }},
+            style: {{}},
+          }};
+        }}
+        const playBtn = stubEl(); playBtn.classList._owner = playBtn;
+        const speedBtn = stubEl(); speedBtn.classList._owner = speedBtn;
+        const scrubEl = stubEl(); scrubEl.classList._owner = scrubEl;
+        const scrubFill = stubEl();
+        const scrubHead = stubEl();
+        const timeDisplay = stubEl();
+        const transportMeta = stubEl();
+        transportMeta.textContent = '5:12 · loaded from history';
+        const audio = {{ currentTime: 0, duration: 329 }};
+        let transportAudioAvailable = true;
+
+        {format_time}
+        {set_play_icon}
+        {update_scrub}
+        {update_time}
+        {set_transport}
+
+        setTransportAudio(false, 'playback unavailable for this recording');
+        // Re-applying must not duplicate the note.
+        setTransportAudio(false, 'playback unavailable for this recording');
+        const disabledState = {{
+          playDisabled: playBtn.disabled,
+          speedDisabled: speedBtn.disabled,
+          scrubAriaDisabled: scrubEl.attrs['aria-disabled'],
+          scrubHasDisabledClass: scrubEl.classes.has('disabled'),
+          time: timeDisplay.textContent,
+          meta: transportMeta.textContent,
+          available: transportAudioAvailable,
+        }};
+
+        setTransportAudio(true);
+        const enabledState = {{
+          playDisabled: playBtn.disabled,
+          speedDisabled: speedBtn.disabled,
+          scrubAriaDisabled: scrubEl.attrs['aria-disabled'],
+          scrubHasDisabledClass: scrubEl.classes.has('disabled'),
+          time: timeDisplay.textContent,
+          ariaMax: scrubEl.attrs['aria-valuemax'],
+          available: transportAudioAvailable,
+        }};
+
+        console.log(JSON.stringify({{ disabledState, enabledState }}));
+        """
+    )
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout.strip())
+
+    disabled = result["disabledState"]
+    assert disabled["playDisabled"] is True
+    assert disabled["speedDisabled"] is True
+    assert disabled["scrubAriaDisabled"] == "true"
+    assert disabled["scrubHasDisabledClass"] is True
+    assert disabled["time"] == "--:-- / --:--"
+    assert disabled["available"] is False
+    assert disabled["meta"] == (
+        "5:12 · loaded from history · playback unavailable for this recording"
+    )
+
+    enabled = result["enabledState"]
+    assert enabled["playDisabled"] is False
+    assert enabled["speedDisabled"] is False
+    assert enabled["scrubAriaDisabled"] == "false"
+    assert enabled["scrubHasDisabledClass"] is False
+    assert enabled["time"] == "00:00 / 05:29"
+    assert enabled["ariaMax"] == "329"
+    assert enabled["available"] is True

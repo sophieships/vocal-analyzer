@@ -1877,7 +1877,10 @@ footer {
   margin: 0 -1.5rem;
   padding: 0.75rem 1.5rem;
   border-top: 1px solid var(--line);
-  border-bottom: 0;
+  /* A visible bottom edge + soft drop shadow so the sticky bar reads as a
+     deliberate dock while content scrolls beneath it (UX review V2). */
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.65);
   background: color-mix(in srgb, var(--ink) 80%, transparent);
   backdrop-filter: blur(12px);
 }
@@ -1912,11 +1915,33 @@ footer {
   cursor: pointer;
 }
 
+/* Honest no-audio state: the transport visibly disables instead of
+   presenting clickable-looking controls that do nothing. */
+#analyzer-view .play-btn:disabled,
+#analyzer-view .speed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .scrub {
   position: relative;
   height: 4px;
   border-radius: 999px;
   background: var(--line);
+  cursor: pointer;
+}
+
+/* Invisible overlay widening the click/drag hit area beyond the 4px track. */
+.scrub::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.scrub.disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
 }
 .scrub > i {
   position: absolute;

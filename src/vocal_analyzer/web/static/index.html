@@ -267,10 +267,10 @@
         </div>
         <div class="studio-scrub flex-1 flex items-center gap-3 min-w-0">
           <span class="time-display mono text-xs text-fog2" id="time-display">00:00 / 00:00</span>
-          <div class="scrub flex-1" aria-hidden="true"><i></i><b></b></div>
+          <div class="scrub flex-1" id="scrub" role="slider" tabindex="0" aria-label="Seek within recording" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><i></i><b></b></div>
         </div>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
-        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" type="button">Re-analyze</button>
+        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" type="button" id="reanalyze-btn" disabled>Re-analyze</button>
       </div>
 
       <!-- Studio: verdict + key numbers + anchored perception spectrum (studio.js) -->

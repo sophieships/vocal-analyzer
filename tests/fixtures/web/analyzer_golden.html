@@ -162,13 +162,13 @@
         </div>
         <div class="studio-scrub flex-1 flex items-center gap-3 min-w-0">
           <span class="time-display mono text-xs text-fog2" id="time-display">00:00 / 00:00</span>
-          <div aria-hidden="true" class="scrub flex-1">
-            <i></i>
-            <b></b>
+          <div aria-label="Seek within recording" aria-valuemax="0" aria-valuemin="0" aria-valuenow="0" aria-valuetext="00:00 of 00:00" class="scrub flex-1" id="scrub" role="slider" tabindex="0">
+            <i style="width: 0%;"></i>
+            <b style="left: 0%;"></b>
           </div>
         </div>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
-        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" type="button">Re-analyze</button>
+        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" disabled="" id="reanalyze-btn" type="button">Re-analyze</button>
       </div>
       <div class="" id="studio-top">
         <section class="reveal pt-9 pb-9" data-block="verdict">
