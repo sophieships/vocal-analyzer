@@ -30,3 +30,27 @@ def test_practice_locks_exercise_selector_while_running() -> None:
 
     assert "ui.exerciseSelect.disabled = true" in source
     assert "ui.exerciseSelect.disabled = false" in source
+
+
+def test_practice_gauge_choice_is_persisted_via_layout_preferences() -> None:
+    """The Pitch/Resonance/Both picker writes the ring block's fields through
+    the shared prefs store (catalog-validated server side) and re-renders from
+    the store's notifications — never from local state alone."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "P.patch({ layout: { practice: blocks } }, optimistic)" in source
+    assert "window.vaPrefs.subscribe" in source
+    assert "L.gaugeFields(" in source
+    # Both gauges are defined against their canonical registry field ids.
+    assert "f0:" in source
+    assert "formant_dispersion:" in source
+    # Resonance stays in the family's canonical default unit (dispersion Hz).
+    assert "RES_MIN = 400" in source and "RES_MAX = 1600" in source
+
+
+def test_practice_gauges_read_targets_for_both_metrics() -> None:
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "data.targets.pitch" in source
+    assert "data.targets.resonance" in source
+    assert "state.resonanceTarget" in source

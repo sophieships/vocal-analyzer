@@ -8,6 +8,14 @@
   "use strict";
 
   var NEAR_MARGIN = 12; // Hz below the band that still counts as "near"
+  // Dispersion "near" margin, symmetric: unlike pitch there is no
+  // overshoot-is-progress direction — over- and under-shooting dispersion both
+  // move the timbre away from target. ~60 Hz is ~5% of a typical adult
+  // dispersion, around where a timbre shift starts to be salient.
+  var DISPERSION_NEAR_MARGIN = 60;
+  // The two metric fields with a realtime stream behind a practice gauge
+  // (must match the catalog's ring allowed_fields).
+  var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
 
   // Feedback state for a pitch vs the [low, high] target band. The margin is
   // intentionally asymmetric: any overshoot above `high` is "near" (raising
@@ -19,6 +27,31 @@
     if (pitch > high) return "near"; // above the band — overshoot, no upper margin
     if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
     return "out";
+  }
+
+  // Feedback state for a formant-dispersion value vs its [low, high] target
+  // band — symmetric near margins (see DISPERSION_NEAR_MARGIN).
+  function dispersionState(value, low, high) {
+    if (value == null || isNaN(value)) return "out";
+    if (value >= low && value <= high) return "in";
+    if (value >= low - DISPERSION_NEAR_MARGIN && value <= high + DISPERSION_NEAR_MARGIN) {
+      return "near";
+    }
+    return "out";
+  }
+
+  // Which gauges the practice ring should render, from the surface's saved
+  // layout blocks (preferences.layout.practice). Unknown fields are dropped;
+  // no saved ring block (or no legal fields) falls back to pitch only.
+  function gaugeFields(blocks) {
+    var ring = null;
+    (blocks || []).forEach(function (b) {
+      if (!ring && b && b.type === "ring") ring = b;
+    });
+    var fields = ((ring && ring.fields) || []).filter(function (f) {
+      return GAUGE_FIELD_IDS.indexOf(f) !== -1;
+    });
+    return fields.length ? fields : ["f0"];
   }
 
   function median(values) {
@@ -162,6 +195,8 @@
 
   root.vaPracticeLogic = {
     pitchState: pitchState,
+    dispersionState: dispersionState,
+    gaugeFields: gaugeFields,
     median: median,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,

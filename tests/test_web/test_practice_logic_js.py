@@ -103,6 +103,41 @@ assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
 const fbDefaults = L.createFeedbackDisplay({});
 assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
 
+// dispersionState: symmetric near margins (no overshoot-is-progress direction)
+assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
+assert.strictEqual(L.dispersionState(1100, 1150, 1300), 'near', 'within margin below');
+assert.strictEqual(L.dispersionState(1350, 1150, 1300), 'near', 'within margin above (symmetric)');
+assert.strictEqual(L.dispersionState(1361, 1150, 1300), 'out', 'past margin above is out');
+assert.strictEqual(L.dispersionState(1080, 1150, 1300), 'out', 'past margin below is out');
+assert.strictEqual(L.dispersionState(null, 1150, 1300), 'out', 'null is out');
+
+// gaugeFields: ring block fields -> gauges, defaulting to pitch
+assert.deepStrictEqual(L.gaugeFields(null), ['f0'], 'no layout -> pitch');
+assert.deepStrictEqual(L.gaugeFields([]), ['f0'], 'empty layout -> pitch');
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }]),
+  ['formant_dispersion'],
+  'resonance only'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([
+    { id: 'x', type: 'trace' },
+    { id: 'ring', type: 'ring', fields: ['f0', 'formant_dispersion'] },
+  ]),
+  ['f0', 'formant_dispersion'],
+  'both, ring found among other blocks'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring', fields: ['hnr_db'] }]),
+  ['f0'],
+  'unknown fields dropped -> default'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring' }]),
+  ['f0'],
+  'ring with no fields -> default'
+);
+
 // tracePath: wall-time x axis, gaps at nulls, dots for lone samples
 assert.strictEqual(L.tracePath([], 100, 200, 600, 140), '', 'empty -> empty path');
 assert.strictEqual(
