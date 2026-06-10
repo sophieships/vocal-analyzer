@@ -22,8 +22,8 @@
 // can't read CSS custom properties.
 var TL = {
   bg: "#0E1014",
-  grid: "rgba(107,115,131,0.18)",
-  axisText: "#6B7383",
+  grid: "rgba(125,134,153,0.18)",
+  axisText: "#7D8699", // keep in sync with --fog-2 (dark) in tokens.css
   laneLabel: "#9AA1B1",
   cursor: "#E8675F",
   pitch: "#F2B33D",
