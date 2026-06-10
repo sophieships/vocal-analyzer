@@ -687,9 +687,15 @@
 
   function loadPractice() {
     return fetch(api.practiceRecords())
-      .then(function (resp) { return resp.ok ? resp.json() : { items: [] }; })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("practice records fetch failed (" + resp.status + ")");
+        return resp.json();
+      })
       .then(function (data) { state.practiceRecords = data.items || []; render(); })
-      .catch(function (err) { console.warn("Recent-practice load failed; omitting the block.", err); });
+      // Keep the cached rows on any failure — Practice promises "View it on
+      // Home", so a transient 5xx must not blank saved sessions out of the
+      // merged list (the old !ok branch replaced them with [] unlogged).
+      .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
   }
 
   function getMain() {
