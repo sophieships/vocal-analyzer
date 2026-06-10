@@ -628,6 +628,10 @@
   .state-out {
     color: var(--azure);
   }
+  /* Resting readout (no recent voicing) — calm, not an alarm state. */
+  .state-idle {
+    color: var(--fog-2);
+  }
   .dot-live {
     width: 8px;
     height: 8px;

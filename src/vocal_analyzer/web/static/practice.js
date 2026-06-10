@@ -70,12 +70,23 @@
   // DOM handles created in build()
   var ui = {};
 
+  // Steadied readout (practice-logic.js): hold ~600 ms across the unvoiced
+  // gaps inside normal speech, pace the numeral/state at ~7 Hz so it stays
+  // readable, but keep per-frame `raw` for the ring position so scales keep
+  // their instant feel. stateFor reads state.target at call time, so band
+  // edits apply without rebuilding the reducer.
+  var pitchDisplay = L.createFeedbackDisplay({
+    holdMs: 600,
+    refreshMs: 150,
+    stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
+  });
+
   function buildRing() {
     var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto;max-width:300px" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
     ui.band = svgEl("path", { class: "ring-band", d: "" });
     ui.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
-    ui.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0" });
+    ui.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
     svg.appendChild(ui.band);
     svg.appendChild(ui.prog);
     svg.appendChild(ui.ind);
@@ -86,7 +97,7 @@
     while (view.firstChild) view.removeChild(view.firstChild);
     ui.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
     ui.unit = el("span", { class: "text-fog2 text-sm", text: "Hz" });
-    ui.pill = el("div", { class: "state-out mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
+    ui.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
     ui.startBtn = el("button", { class: "btn-amber rounded-xl px-7 h-11 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
     ui.stopBtn = el("button", { class: "btn-ghost rounded-xl px-5 h-11 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
     ui.stopBtn.disabled = true;
@@ -199,25 +210,42 @@
     ui.band.setAttribute("d", L.describeArc(CX, CY, R, a(lo), a(hi)));
   }
 
+  function renderRingIdle(label) {
+    ui.hz.textContent = "—";
+    ui.pill.className = "state-idle mt-2 text-sm font-700 tracking-wide uppercase";
+    ui.pill.textContent = label;
+    ui.prog.setAttribute("d", "");
+    ui.ind.setAttribute("visibility", "hidden");
+  }
+
   function onPitch(pitch, voiced) {
-    if (!voiced || pitch == null) {
-      ui.hz.textContent = "—";
+    var view = pitchDisplay.update(Date.now(), voiced && pitch != null ? pitch : null);
+    if (view.phase === "idle") {
+      // A calm resting state after the hold window — not a 50 Hz flash to
+      // N/A on every unvoiced packet.
+      renderRingIdle(state.running ? "Listening" : "Ready");
       return;
     }
-    var st = L.pitchState(pitch, state.target.low, state.target.high);
-    var ang = angleFor(pitch);
-    ui.hz.textContent = pitch.toFixed(0);
+    var st = view.state;
+    ui.hz.textContent = view.value.toFixed(0);
     ui.pill.className = "state-" + st + " mt-2 text-sm font-700 tracking-wide uppercase";
     ui.pill.textContent = STATE_LABEL[st];
-    ui.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang));
     ui.prog.setAttribute("stroke", STATE_FILL[st]);
-    var pt = L.polar(CX, CY, R, ang);
-    ui.ind.setAttribute("cx", pt.x.toFixed(1));
-    ui.ind.setAttribute("cy", pt.y.toFixed(1));
     ui.ind.setAttribute("fill", STATE_FILL[st]);
+    ui.ind.setAttribute("visibility", "visible");
+    if (view.raw != null) {
+      // Position is per-frame while voiced; during hold it stays frozen.
+      var ang = angleFor(view.raw);
+      ui.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang));
+      var pt = L.polar(CX, CY, R, ang);
+      ui.ind.setAttribute("cx", pt.x.toFixed(1));
+      ui.ind.setAttribute("cy", pt.y.toFixed(1));
+    }
 
-    state.pitchSamples.push(pitch);
-    renderTrace(STATE_INK[st]);
+    if (voiced && pitch != null) {
+      state.pitchSamples.push(pitch);
+      renderTrace(STATE_INK[st]);
+    }
   }
 
   function renderTrace(color) {
@@ -236,6 +264,8 @@
     state.startMs = 0;
     state.stoppedAtMs = 0;
     state.voicedS = 0;
+    pitchDisplay.reset();
+    renderTrace(null);
     ui.voicedText.textContent = "0:00";
     ui.durationText.textContent = "0:00";
     ui.summary.style.display = "none";
@@ -284,6 +314,8 @@
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
+    pitchDisplay.reset();
+    renderRingIdle("Ready");
     setStatus(msg || "Ready");
   }
 
