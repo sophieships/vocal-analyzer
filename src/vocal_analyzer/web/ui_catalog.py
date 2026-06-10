@@ -67,7 +67,8 @@ _HOME_BLOCKS = (
     BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
     BlockType("progress_chart", "Progress over time", accepts_fields=True),
     BlockType("recordings", "Recordings library"),
-    BlockType("recent_practice", "Recent practice"),
+    # NOTE: "recent_practice" was retired — practice records render inside the
+    # recordings list now; preferences.py strips the block from saved layouts.
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
     BlockType(

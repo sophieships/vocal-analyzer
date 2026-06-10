@@ -112,71 +112,53 @@ def test_migrate_missing_version_stamps_current() -> None:
     assert prefs.schema_version == SCHEMA_VERSION
 
 
-def test_migrate_v1_home_layout_gains_recent_practice_block() -> None:
-    """Saved layouts are honored verbatim, so a Home customized before the
-    recent_practice block type existed could never show the practice log —
-    sessions saved from Practice looked like they vanished (v1 → v2)."""
+def test_load_strips_retired_recent_practice_block_any_version() -> None:
+    """The recent_practice block type briefly existed (a v2 build appended it
+    to saved Home layouts) before being retired — practice rows render inside
+    the recordings list now. Any document carrying it must shed it on load,
+    regardless of stamped version, or future layout saves would 422 against
+    the catalog."""
+    for version in (1, 2):
+        prefs = preferences_from_dict(
+            {
+                "schema_version": version,
+                "layout": {
+                    "home": [
+                        {"id": "hero", "type": "hero"},
+                        {"id": "practice", "type": "recent_practice"},
+                        {"id": "recordings", "type": "recordings"},
+                    ]
+                },
+            }
+        )
+
+        home_types = [block.type for block in prefs.layout["home"]]
+        assert home_types == ["hero", "recordings"], f"v{version}"
+        assert prefs.schema_version == SCHEMA_VERSION
+
+
+def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
+    """A saved Home holding only the retired block falls back to the default
+    layout (empty parsed layouts are dropped, and reconcile fills defaults)."""
     prefs = preferences_from_dict(
-        {
-            "schema_version": 1,
-            "layout": {
-                "home": [
-                    {"id": "hero", "type": "hero"},
-                    {"id": "recordings", "type": "recordings"},
-                ]
-            },
-        }
+        {"layout": {"home": [{"id": "p", "type": "recent_practice"}]}}
     )
-
-    home_types = [block.type for block in prefs.layout["home"]]
-    assert home_types == ["hero", "recordings", "recent_practice"]
-    assert prefs.schema_version == SCHEMA_VERSION
-
-
-def test_migrate_v1_home_practice_block_id_avoids_collisions() -> None:
-    prefs = preferences_from_dict(
-        {
-            "schema_version": 1,
-            "layout": {"home": [{"id": "practice", "type": "hero"}]},
-        }
-    )
-
-    blocks = prefs.layout["home"]
-    assert blocks[-1].type == "recent_practice"
-    assert blocks[-1].id == "practice-2"
-    assert len({block.id for block in blocks}) == len(blocks)
-
-
-def test_migrate_v2_home_layout_is_left_alone() -> None:
-    """A v2 layout without the block means the user removed it — the
-    migration must run exactly once at the version bump, not on every load."""
-    prefs = preferences_from_dict(
-        {
-            "schema_version": 2,
-            "layout": {"home": [{"id": "hero", "type": "hero"}]},
-        }
-    )
-
-    assert [block.type for block in prefs.layout["home"]] == ["hero"]
-
-
-def test_migrate_v1_without_saved_home_layout_adds_nothing() -> None:
-    """No saved Home layout means the default applies — and the default
-    already carries the block; inventing a one-block layout would be worse."""
-    prefs = preferences_from_dict({"schema_version": 1, "layout": {}})
 
     assert "home" not in prefs.layout
 
 
-def test_migrate_v1_home_with_existing_practice_block_is_unchanged() -> None:
+def test_load_strip_leaves_other_surfaces_and_blocks_alone() -> None:
     prefs = preferences_from_dict(
         {
-            "schema_version": 1,
-            "layout": {"home": [{"id": "p", "type": "recent_practice"}]},
+            "layout": {
+                "home": [{"id": "hero", "type": "hero"}],
+                "practice": [{"id": "ring", "type": "ring"}],
+            }
         }
     )
 
-    assert [block.type for block in prefs.layout["home"]] == ["recent_practice"]
+    assert [block.type for block in prefs.layout["home"]] == ["hero"]
+    assert [block.type for block in prefs.layout["practice"]] == ["ring"]
 
 
 def test_apply_patch_merges_overrides_per_metric() -> None:

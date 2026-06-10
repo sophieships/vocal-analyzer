@@ -260,43 +260,37 @@ def _parse_display(raw: object) -> DisplayPrefs:
         return DisplayPrefs()
 
 
+# Block types that once existed and were removed from the catalog. Stripped on
+# every load (not just at a version bump) so any document written while the
+# type briefly existed can't leave a dead block that 422s future layout saves.
+RETIRED_HOME_BLOCK_TYPES = ("recent_practice",)
+
+
 def _migrate(data: dict[str, object]) -> dict[str, object]:
-    """Bring an on-disk document up to the current schema version."""
-    version = data.get("schema_version")
-    if not isinstance(version, int) or version < 1:
-        version = 1
-    if version == 1:
-        _migrate_v1_home_gains_recent_practice(data)
-        version = 2
-    data["schema_version"] = version
+    """Bring an on-disk document up to the current schema version.
+
+    v2 briefly appended a ``recent_practice`` block to saved Home layouts;
+    the block type was retired (practice records render inside the
+    recordings list now), so v1 → v2 is a plain version stamp again and the
+    strip below cleans up any document the appending build wrote.
+    """
+    data["schema_version"] = SCHEMA_VERSION
+    _strip_retired_home_blocks(data)
     return data
 
 
-def _migrate_v1_home_gains_recent_practice(data: dict[str, object]) -> None:
-    """v1 → v2: append the ``recent_practice`` block to saved Home layouts.
-
-    Saved layouts are honored verbatim (a missing block means "hidden"), so a
-    layout customized before the block type existed could never show the
-    practice log — sessions saved from Practice looked like they vanished.
-    Appending exactly once at the version bump keeps a later deliberate
-    removal sticky.
-    """
+def _strip_retired_home_blocks(data: dict[str, object]) -> None:
     layout = data.get("layout")
     if not isinstance(layout, dict):
         return
     home = layout.get("home")
-    if not isinstance(home, list) or not home:
-        return  # no saved Home layout — the default (which has the block) applies
-    types = {entry.get("type") for entry in home if isinstance(entry, dict)}
-    if "recent_practice" in types:
+    if not isinstance(home, list):
         return
-    ids = {entry.get("id") for entry in home if isinstance(entry, dict)}
-    block_id = "practice"
-    suffix = 1
-    while block_id in ids:
-        suffix += 1
-        block_id = f"practice-{suffix}"
-    home.append({"id": block_id, "type": "recent_practice"})
+    layout["home"] = [
+        entry
+        for entry in home
+        if not (isinstance(entry, dict) and entry.get("type") in RETIRED_HOME_BLOCK_TYPES)
+    ]
 
 
 def preferences_from_dict(data: dict[str, object]) -> Preferences:

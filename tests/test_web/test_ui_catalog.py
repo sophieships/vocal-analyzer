@@ -136,7 +136,10 @@ def test_default_home_layout_blocks_are_in_catalog() -> None:
     layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
     assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
     types = set(re.findall(r'type:\s*"(\w+)"', layout.group(1)))
-    assert "recent_practice" in types  # the block this surface added
+    # recent_practice was retired: practice rows render inside the recordings
+    # list, so neither the default layout nor the catalog may offer it.
+    assert "recent_practice" not in types
+    assert "recent_practice" not in _catalog_block_types("home")
     missing = types - _catalog_block_types("home")
     assert not missing, f"home layout blocks missing from catalog: {sorted(missing)}"
 
