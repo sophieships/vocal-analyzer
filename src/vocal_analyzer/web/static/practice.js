@@ -64,6 +64,8 @@
     dispersionSamples: [],
     trace: [],
     startMs: 0,
+    stoppedAtMs: 0,
+    voicedS: 0,
   };
   // DOM handles created in build()
   var ui = {};
@@ -93,7 +95,7 @@
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.dispText = el("span", { class: "mono", text: "— Hz" });
-    ui.voicedText = el("span", { class: "mono", text: "0" });
+    ui.voicedText = el("span", { class: "mono", text: "0:00" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
@@ -215,8 +217,6 @@
     ui.ind.setAttribute("fill", STATE_FILL[st]);
 
     state.pitchSamples.push(pitch);
-    ui.voicedText.textContent = String(state.pitchSamples.length);
-    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
     renderTrace(STATE_INK[st]);
   }
 
@@ -233,6 +233,11 @@
     state.pitchSamples = [];
     state.dispersionSamples = [];
     state.trace = [];
+    state.startMs = 0;
+    state.stoppedAtMs = 0;
+    state.voicedS = 0;
+    ui.voicedText.textContent = "0:00";
+    ui.durationText.textContent = "0:00";
     ui.summary.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
@@ -265,6 +270,9 @@
     // analysis session (decision #10). The summary is computed client-side from
     // the streamed packets, so the server's finalized job/WAV is not needed.
     state.finishing = true;
+    // Freeze the session length at the click, not after the server round
+    // trip, so the recap doesn't inflate by the teardown latency.
+    state.stoppedAtMs = Date.now();
     setStatus("Finishing…");
     state.client.discard();
   }
@@ -285,6 +293,13 @@
     // and the "last 8 seconds" caption stays honest.
     state.trace.push(frame.voiced && frame.f0_hz != null ? frame.f0_hz : null);
     if (state.trace.length > TRACE_LEN) state.trace.shift();
+    // The clock and the voiced tally are session facts, not voicing facts —
+    // tick them on every packet so silence doesn't freeze the readout.
+    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+    if (frame.voiced) {
+      state.voicedS += frame.duration_s != null ? frame.duration_s : 0.02;
+      ui.voicedText.textContent = clock(state.voicedS);
+    }
     onPitch(frame.f0_hz, !!frame.voiced);
     if (!frame.voiced) renderTrace(null);
     var resonance = (packet && packet.resonance) || null;
@@ -304,7 +319,8 @@
 
   // ── post-Stop summary ────────────────────────────────────────────────────
   function finishSession() {
-    var durationS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
+    var endMs = state.stoppedAtMs || Date.now();
+    var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
     var summary = L.summarize(state.pitchSamples, state.dispersionSamples, state.target.low, state.target.high);
     state.lastSummary = { duration: durationS, summary: summary };
     resetTransport("Stopped.");
@@ -314,7 +330,7 @@
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
-    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced frames", String(summary.sampleCount)]]
+    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced time", clock(state.voicedS)]]
       .forEach(function (pair) {
         ui.summaryStats.appendChild(el("div", { children: [
           el("div", { class: "mono text-2xl font-600", text: pair[1] }),
