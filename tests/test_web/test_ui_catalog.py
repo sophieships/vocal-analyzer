@@ -129,6 +129,27 @@ def test_practice_render_blocks_are_in_catalog() -> None:
     assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"
 
 
+def test_default_practice_layout_validates_against_the_catalog() -> None:
+    """setGauges PATCHes DEFAULT_PRACTICE_LAYOUT verbatim for users with no
+    saved practice layout; if it drifts from the catalog (the failure class
+    recent_practice exemplified on Home), every gauge toggle 422s and the
+    choice silently never persists. Validate the literal as a whole layout,
+    fields included."""
+    practice_js = (STATIC_DIR / "practice.js").read_text()
+    layout = re.search(r"DEFAULT_PRACTICE_LAYOUT\s*=\s*\[(.*?)\];", practice_js, re.S)
+    assert layout is not None, "could not find DEFAULT_PRACTICE_LAYOUT in practice.js"
+    entries = re.findall(
+        r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
+        layout.group(1),
+    )
+    assert entries, "could not parse any DEFAULT_PRACTICE_LAYOUT entries"
+    blocks = [
+        LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
+        for bid, btype, fields in entries
+    ]
+    assert validate_layout("practice", blocks) == []
+
+
 def test_default_home_layout_blocks_are_in_catalog() -> None:
     """Every block type in home.js's DEFAULT_HOME_LAYOUT must be catalog-known,
     so the default layout always validates against the catalog contract."""
