@@ -132,6 +132,23 @@ def test_practice_status_dot_pulses_only_while_live() -> None:
     assert 'ui.liveDot.classList.add("idle")' in source
 
 
+def test_practice_save_failures_report_status_beside_the_button() -> None:
+    """A failed save must keep its diagnostics (status + response body, at
+    error severity) and report where the user is looking — under the Save
+    button, not only the far-away status line. 4xx is a refusal, not a
+    retryable hiccup, and the copy must not claim otherwise."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'new Error("save failed (" + r.status + "): " + body)' in source
+    assert 'console.error("Practice save failed", err)' in source
+    assert "err.status >= 400 && err.status < 500" in source
+    assert "ui.saveError.textContent" in source
+    # The recap clears the prior failure before the next attempt or take.
+    assert source.count('ui.saveError.style.display = "none"') >= 2
+    # The bare, diagnostics-free throw must not come back.
+    assert 'throw new Error("save failed")' not in source
+
+
 def test_practice_save_stores_the_exercise_title_not_its_id() -> None:
     """PracticeRecordCreate.exercise is a free-form display label — the log
     should read "Pitch glide", not an internal library id."""

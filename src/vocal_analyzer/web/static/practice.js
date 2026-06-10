@@ -408,11 +408,15 @@
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
     ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
     ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+    // Save failures report here, under the button the user just clicked —
+    // the top-bar status line is across the page and easy to miss.
+    ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)" });
     return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
       el("p", { class: "kicker justify-center mb-2", text: "Session summary" }),
       ui.summaryHeadline,
       ui.summaryStats,
       ui.summaryActions,
+      ui.saveError,
     ] });
   }
 
@@ -582,6 +586,7 @@
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.saveBtn.disabled = false;
+    ui.saveError.style.display = "none";
     showRecap();
   }
 
@@ -594,6 +599,7 @@
     // so store the human title, not the library id the select carries.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     ui.saveBtn.disabled = true; // one record per session — no double-submit
+    ui.saveError.style.display = "none";
     fetch(api.practiceRecords(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -607,7 +613,15 @@
         target_high: state.target.high,
       }),
     }).then(function (r) {
-      if (!r.ok) throw new Error("save failed");
+      if (!r.ok) {
+        // Read the body before throwing — FastAPI's 4xx bodies say exactly
+        // which field was rejected, and that context is gone otherwise.
+        return r.text().then(function (body) {
+          var e = new Error("save failed (" + r.status + "): " + body);
+          e.status = r.status;
+          throw e;
+        });
+      }
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take, with a
       // quiet confirmation under the transport that says where the save went.
@@ -615,9 +629,14 @@
       showGauges();
       ui.savedNote.style.display = "";
     }).catch(function (err) {
-      console.warn("Practice save failed", err);
+      console.error("Practice save failed", err);
       ui.saveBtn.disabled = false;
-      setStatus("Couldn't save — try again.");
+      // A rejected record (4xx) will fail identically forever — don't tell
+      // the user to retry a request the server has refused.
+      ui.saveError.textContent = err && err.status >= 400 && err.status < 500
+        ? "The server refused this session (HTTP " + err.status + ") — it can't be saved as-is."
+        : "Couldn't save — check the server and try again.";
+      ui.saveError.style.display = "";
     });
   }
 
