@@ -2005,7 +2005,12 @@ footer {
 
 #transcript-card {
   max-width: none;
-  max-height: 260px;
+  /* No inner scroll box: the fixed-height transcript was a wheel-scroll trap
+     (UX review U11) — the prototype renders it as an unbounded paragraph.
+     With no scrollable container, the karaoke highlight no longer auto-
+     scrolls either (its scroll guard compares against the container box). */
+  max-height: none;
+  overflow-y: visible;
   margin: 0;
   padding: 1.75rem 0 2rem;
   border-width: 1px 0 0;
