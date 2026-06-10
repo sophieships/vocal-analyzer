@@ -107,10 +107,12 @@
     });
   }
 
+  // Always name the reference: "39 below" left newcomers asking "below
+  // what?" — and reading it as a verdict rather than a distance (review U10).
   function targetDistance(value, band, unit, digits) {
     if (value == null || !band) return "Target " + fmt(band && band[0], digits) + "–" + fmt(band && band[1], digits) + " " + unit;
-    if (value < band[0]) return fmt(band[0] - value, digits) + " below";
-    if (value > band[1]) return fmt(value - band[1], digits) + " above";
+    if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
+    if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
     return "in target";
   }
 
@@ -214,10 +216,16 @@
     var latest = ctx.state.sessions[0];
     var focus = "Upload a recording or start practice to begin tracking your voice.";
     if (latest && latest.headlines && latest.headlines.f0 != null) {
+      var f0 = latest.headlines.f0;
       var band = channelBand(CHANNELS[0], ctx.state.targets);
-      var dist = band ? targetDistance(latest.headlines.f0, band, "Hz", 0) : null;
-      focus = "Your pitch is trending with the latest take at " + fmt(latest.headlines.f0, 0)
-        + " Hz" + (dist ? " — " + dist + "." : ".");
+      var rel = null;
+      if (band) {
+        if (f0 < band[0]) rel = fmt(band[0] - f0, 0) + " Hz below your target band";
+        else if (f0 > band[1]) rel = fmt(f0 - band[1], 0) + " Hz above your target band";
+        else rel = "inside your target band";
+      }
+      focus = "Your latest take came in at " + fmt(f0, 0) + " Hz"
+        + (rel ? " — " + rel + "." : ".");
     }
     var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     picker.addEventListener("change", function () {
@@ -230,7 +238,7 @@
       children: [
         el("div", { children: [
           el("p", { class: "kicker mb-3", text: todayLabel() }),
-          el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back, Sophie." }),
+          el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
           el("p", { class: "mt-2 text-[1.02rem] text-fog", text: focus }),
         ] }),
         el("div", { class: "flex items-center gap-3", children: [
@@ -399,9 +407,30 @@
     return el("span", { class: "pill " + (map[status] || "pill-queued"), text: label[status] || status });
   }
 
+  // "Jun 7" (with the year when it differs) — six identical
+  // realtime-session.wav rows were indistinguishable without it (review U9).
+  function dateLabel(timestamp) {
+    if (!timestamp) return null;
+    var d = new Date(timestamp);
+    if (isNaN(d.getTime())) return null;
+    var opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    try {
+      return d.toLocaleDateString(undefined, opts);
+    } catch (_err) {
+      return null;
+    }
+  }
+
   function recordingRow(session) {
     var hl = session.headlines || {};
-    var meta = [el("span", { class: "mono", text: clock(session.duration_seconds) })];
+    var meta = [];
+    var when = dateLabel(session.timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: clock(session.duration_seconds) }));
     if (hl.f0 != null) {
       meta.push(el("span", { text: "·" }));
       meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(hl.f0, 0) + " Hz" }));
@@ -421,6 +450,11 @@
       },
     });
     var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
+    // Saved live-mic takes all share the internal "realtime-session.wav"
+    // filename — show them as "Live session" (the date/median distinguish
+    // takes); the raw name stays in the hover title.
+    var rawName = session.label || session.filename || session.id;
+    var displayName = rawName === "realtime-session.wav" ? "Live session" : rawName;
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -428,7 +462,7 @@
         el("div", {
           class: "min-w-0 flex-1",
           children: [
-            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: session.label || session.filename || session.id }), statusPill("ready")] }),
+            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
             el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
           ],
         }),
