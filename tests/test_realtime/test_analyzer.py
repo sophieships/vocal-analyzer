@@ -176,6 +176,51 @@ def test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor() -> Non
     assert all(packet.frame.voiced for packet in speech_packets)
 
 
+def test_streaming_analyzer_warmup_silence_cannot_anchor_the_noise_floor() -> None:
+    """Digital silence before capture settles must not disable the gate.
+
+    WebAudio capture commonly opens with a burst of all-zero frames. If those
+    anchored the rolling floor, min(noise) * margin would be ~0, the adaptive
+    gate would collapse to the absolute floor for the whole window, and the
+    -46 dBFS filtered room would read as an ~88 Hz voice again — the exact
+    regression the gate exists to stop. NOISE_FLOOR_MIN_RMS keeps warm-up
+    zeros out of the floor history.
+    """
+    sample_rate_hz = 16_000
+    warmup = np.zeros(int(sample_rate_hz * 0.5), dtype=np.float32)
+    noise = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=1.0,
+        amplitude=0.0071,  # RMS ~= -46 dBFS: above the -50 absolute floor
+    )
+    speech = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=0.5,
+        amplitude=0.1,  # RMS ~= -23 dBFS
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "resonance"),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        np.concatenate([warmup, noise.samples, speech.samples]),
+        sample_rate_hz=sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    noise_packets = [p for p in packets if 0.5 <= p.timestamp_s < 1.5]
+    speech_packets = [p for p in packets if p.timestamp_s >= 1.6]
+    assert noise_packets and speech_packets
+    assert all(packet.frame.voiced is False for packet in noise_packets)
+    assert all(packet.frame.f0_hz is None for packet in noise_packets)
+    assert all(packet.frame.voiced for packet in speech_packets)
+
+
 def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
     """With no quiet frame in the window, the adaptive gate stays capped below
     speech level — sustained loud phonation must not read as its own room."""
