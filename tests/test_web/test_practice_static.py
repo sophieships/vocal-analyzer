@@ -140,6 +140,17 @@ def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
 
 
+def test_practice_recap_duration_freezes_at_the_stop_click() -> None:
+    """The session length is captured when Stop is clicked, not when the
+    server round-trip lands — otherwise the recap inflates by the teardown
+    latency."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    stop_fn = source[source.index("function stop()") : source.index("function resetTransport")]
+    assert "state.stoppedAtMs = Date.now();" in stop_fn
+    assert "var endMs = state.stoppedAtMs || Date.now();" in source
+
+
 def test_practice_connection_drop_keeps_the_take() -> None:
     """The recap is computed client-side from already-streamed packets, so a
     realtime error mid-take must finish into the recap (Save still offered),
