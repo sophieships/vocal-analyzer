@@ -2399,6 +2399,8 @@ def test_audio_endpoint_uses_guessed_mime_type(client):
 
     assert audio_resp.status_code == 200
     assert audio_resp.headers["content-type"].startswith("audio/mpeg")
+    # Inline disposition so media elements will play it (UX review F2).
+    assert audio_resp.headers["content-disposition"].startswith("inline")
 
 
 def test_expire_jobs_preserves_completed_durable_jobs(client):
@@ -2638,6 +2640,9 @@ def test_get_session_audio_returns_file(client, tmp_path):
     resp = client.get(f"/api/v1/sessions/{session_id}/audio")
     assert resp.status_code == 200
     assert len(resp.content) > 0
+    # Inline disposition: Chromium refuses to play media served as an
+    # attachment, which silently killed history playback (UX review F2).
+    assert resp.headers["content-disposition"].startswith("inline")
 
     head_resp = client.head(f"/api/v1/sessions/{session_id}/audio")
     assert head_resp.status_code == 200

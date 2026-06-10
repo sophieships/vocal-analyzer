@@ -1731,7 +1731,16 @@ async def get_audio(job_id: str):
 
     filename = job.filename or audio_path.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    return FileResponse(audio_path, media_type=media_type, filename=filename)
+    # Inline, not attachment: Chromium refuses to play <audio> sources served
+    # with `Content-Disposition: attachment` — the transport would look wired
+    # but never load a duration (UX review F2). Downloads still work via the
+    # anchor `download` attribute on same-origin URLs.
+    return FileResponse(
+        audio_path,
+        media_type=media_type,
+        filename=filename,
+        content_disposition_type="inline",
+    )
 
 
 @router.get("/sessions")
@@ -1901,7 +1910,13 @@ def _session_audio_response(session_id: str) -> Response:
 
     filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    return FileResponse(audio, media_type=media_type, filename=filename)
+    # Inline so browsers will actually play it (see get_audio above).
+    return FileResponse(
+        audio,
+        media_type=media_type,
+        filename=filename,
+        content_disposition_type="inline",
+    )
 
 
 @router.get("/sessions/{session_id}/audio")
