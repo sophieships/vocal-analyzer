@@ -23,6 +23,9 @@
   // Fixed display range for the ring + trace axis — covers typical speaking f0
   // (low-male through high-female fundamental); independent of the target band.
   var PITCH_MIN = 80, PITCH_MAX = 280;
+  // Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
+  // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
+  var TRACE_LEN = 400;
   var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
   var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
@@ -94,7 +97,7 @@
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
-    ui.trace = svgEl("polyline", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", points: "" });
+    ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
     ui.summary = buildSummary();
 
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
@@ -214,22 +217,12 @@
     state.pitchSamples.push(pitch);
     ui.voicedText.textContent = String(state.pitchSamples.length);
     ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
-    state.trace.push(pitch);
-    if (state.trace.length > 120) state.trace.shift();
     renderTrace(STATE_INK[st]);
   }
 
   function renderTrace(color) {
-    var n = state.trace.length;
-    if (!n) { ui.trace.setAttribute("points", ""); return; }
-    var pts = [];
-    for (var i = 0; i < n; i++) {
-      var x = (i / Math.max(1, n - 1)) * 600;
-      var y = 140 - L.pitchFraction(state.trace[i], PITCH_MIN, PITCH_MAX) * 140;
-      pts.push(x.toFixed(1) + "," + y.toFixed(1));
-    }
-    ui.trace.setAttribute("points", pts.join(" "));
-    ui.trace.setAttribute("stroke", color);
+    ui.trace.setAttribute("d", L.tracePath(state.trace, PITCH_MIN, PITCH_MAX, 600, 140));
+    if (color) ui.trace.setAttribute("stroke", color);
   }
 
   // ── transport ──────────────────────────────────────────────────────────────
@@ -288,7 +281,12 @@
 
   function handlePacket(packet) {
     var frame = (packet && packet.frame) || {};
+    // One trace slot per packet — voiced or not — so silence shows as a gap
+    // and the "last 8 seconds" caption stays honest.
+    state.trace.push(frame.voiced && frame.f0_hz != null ? frame.f0_hz : null);
+    if (state.trace.length > TRACE_LEN) state.trace.shift();
     onPitch(frame.f0_hz, !!frame.voiced);
+    if (!frame.voiced) renderTrace(null);
     var resonance = (packet && packet.resonance) || null;
     if (frame.level_dbfs != null || frame.rms_dbfs != null) {
       var level = Number(frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs).toFixed(0) + " dBFS";

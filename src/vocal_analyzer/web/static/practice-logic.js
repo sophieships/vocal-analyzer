@@ -107,6 +107,42 @@
     return Math.max(0, Math.min(1, (pitch - min) / (max - min)));
   }
 
+  /*
+   * SVG path for a fixed-cadence trace with gaps.
+   *
+   * `samples` holds one entry per packet (a number, or null for unvoiced),
+   * so x is wall time and silence stays visible as a gap instead of being
+   * collapsed — a voiced-only polyline stitched distant pitches together and
+   * made "last 8 seconds" a lie. Null runs break the path (M starts a new
+   * segment); single-sample segments still emit a zero-length L so a round
+   * line cap renders them as dots.
+   */
+  function tracePath(samples, min, max, width, height) {
+    var n = samples.length;
+    if (!n) return "";
+    var parts = [];
+    var open = false;
+    var run = 0;
+    for (var i = 0; i < n; i++) {
+      var v = samples[i];
+      if (v == null || isNaN(v)) { open = false; run = 0; continue; }
+      var x = ((n === 1 ? 0 : i / (n - 1)) * width).toFixed(1);
+      var y = (height - pitchFraction(v, min, max) * height).toFixed(1);
+      if (!open) {
+        parts.push("M " + x + " " + y);
+        open = true;
+        run = 1;
+      } else {
+        parts.push("L " + x + " " + y);
+        run += 1;
+      }
+      // Lone point: close it onto itself so it draws with round caps.
+      var next = i + 1 < n ? samples[i + 1] : null;
+      if (run === 1 && (next == null || isNaN(next))) parts.push("L " + x + " " + y);
+    }
+    return parts.join(" ");
+  }
+
   // Point on a circle at angleDeg (0 = top, clockwise).
   function polar(cx, cy, r, angleDeg) {
     var a = ((angleDeg - 90) * Math.PI) / 180;
@@ -129,6 +165,7 @@
     median: median,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
+    tracePath: tracePath,
     pitchFraction: pitchFraction,
     polar: polar,
     describeArc: describeArc,

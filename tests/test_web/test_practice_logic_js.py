@@ -103,6 +103,29 @@ assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
 const fbDefaults = L.createFeedbackDisplay({});
 assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
 
+// tracePath: wall-time x axis, gaps at nulls, dots for lone samples
+assert.strictEqual(L.tracePath([], 100, 200, 600, 140), '', 'empty -> empty path');
+assert.strictEqual(
+  L.tracePath([150], 100, 200, 600, 140),
+  'M 0.0 70.0 L 0.0 70.0',
+  'single sample renders as a dot at x=0'
+);
+assert.strictEqual(
+  L.tracePath([100, 150, 200], 100, 200, 600, 140),
+  'M 0.0 140.0 L 300.0 70.0 L 600.0 0.0',
+  'continuous run is one segment'
+);
+assert.strictEqual(
+  L.tracePath([150, null, 150], 100, 200, 600, 140),
+  'M 0.0 70.0 L 0.0 70.0 M 600.0 70.0 L 600.0 70.0',
+  'null breaks the path; x positions keep their packet slots'
+);
+assert.strictEqual(
+  L.tracePath([null, 100, 150, null, NaN], 100, 200, 600, 140),
+  'M 150.0 140.0 L 300.0 70.0',
+  'leading/trailing gaps consume x slots without drawing'
+);
+
 // describeArc / polar are well-formed
 const d = L.describeArc(150, 150, 120, 135, 405);
 assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc path shape: ' + d);
