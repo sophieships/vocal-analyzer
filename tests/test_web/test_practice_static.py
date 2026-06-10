@@ -68,3 +68,21 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "ui.resTargetText.textContent = state.resonanceTarget" in source
     # The old live-dispersion aside readout must not come back.
     assert "ui.dispText" not in source
+
+
+def test_practice_recap_surfaces_on_stop_and_confirms_saves() -> None:
+    """Stop must visibly produce the recap (scrolled into view, numbers before
+    actions), and Save must confirm in place with a pointer to Home — hiding
+    the panel on save made saved sessions look discarded."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'ui.summary.scrollIntoView({ behavior: "smooth", block: "start" })' in source
+    assert 'text: "View it on Home →", attrs: { href: "#home" }' in source
+    # Saving keeps the recap visible: actions swap for the confirmation note.
+    assert 'ui.summaryActions.style.display = "none"' in source
+    assert 'ui.savedNote.style.display = ""' in source
+    # No double-submit: the button disarms on click and re-arms on failure.
+    assert "ui.saveBtn.disabled = true" in source
+    assert "ui.saveBtn.disabled = false" in source
+    # Stats render before the actions row in the recap section.
+    assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")

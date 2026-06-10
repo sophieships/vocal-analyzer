@@ -387,14 +387,21 @@
     ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
     ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-4 gap-6 mt-6 text-center" });
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
+    ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
+    ui.summaryActions = el("div", { class: "flex items-center gap-3 mt-6", children: [ui.discardBtn, ui.saveBtn] });
+    // Post-save confirmation that says where the session went (it reads as
+    // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.savedNote = el("p", { class: "text-sm text-fog mt-6", style: "display:none", children: [
+      el("span", { text: "Saved to your practice log. " }),
+      el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
+    ] });
+    // Read order matches decision order: headline, the numbers, then act.
     return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
       el("p", { class: "kicker mb-3", text: "Session summary" }),
       ui.summaryHeadline,
-      el("div", { class: "flex items-center gap-3 mt-5", children: [
-        el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } }),
-        ui.saveBtn,
-      ] }),
       ui.summaryStats,
+      ui.summaryActions,
+      ui.savedNote,
     ] });
   }
 
@@ -538,7 +545,13 @@
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
+    ui.saveBtn.disabled = false;
+    ui.summaryActions.style.display = "";
+    ui.savedNote.style.display = "none";
     ui.summary.style.display = "";
+    // The recap lives below the trace; without this the Stop click appears to
+    // do nothing on a tall viewport and Save/Discard hide below the fold.
+    if (ui.summary.scrollIntoView) ui.summary.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function discardSummary() { ui.summary.style.display = "none"; state.lastSummary = null; }
@@ -546,6 +559,7 @@
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
+    ui.saveBtn.disabled = true; // one record per session — no double-submit
     fetch(api.practiceRecords(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -561,9 +575,14 @@
     }).then(function (r) {
       if (!r.ok) throw new Error("save failed");
       setStatus("Saved to your practice log.");
-      ui.summary.style.display = "none";
+      // Keep the recap on screen and confirm in place — hiding it on save
+      // made the session look discarded, with no pointer to where it went.
+      state.lastSummary = null;
+      ui.summaryActions.style.display = "none";
+      ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.warn("Practice save failed", err);
+      ui.saveBtn.disabled = false;
       setStatus("Couldn't save — try again.");
     });
   }
