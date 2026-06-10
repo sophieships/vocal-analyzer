@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_APP_NAME = "vocal-analyzer"
 PREFERENCES_FILENAME = "preferences.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _PREFERENCES_WRITE_LOCK = Lock()
 
 # Display-preference vocabularies. Kept here (not in the DTO) so the store is
@@ -261,16 +261,42 @@ def _parse_display(raw: object) -> DisplayPrefs:
 
 
 def _migrate(data: dict[str, object]) -> dict[str, object]:
-    """Bring an on-disk document up to the current schema version.
-
-    Only version 1 exists today, so this is a near-passthrough — but the seam
-    is here so a future bump has one obvious place to add a migration step.
-    """
+    """Bring an on-disk document up to the current schema version."""
     version = data.get("schema_version")
     if not isinstance(version, int) or version < 1:
-        data["schema_version"] = SCHEMA_VERSION
-    # Future: `if data["schema_version"] == 1: ...migrate to 2...`
+        version = 1
+    if version == 1:
+        _migrate_v1_home_gains_recent_practice(data)
+        version = 2
+    data["schema_version"] = version
     return data
+
+
+def _migrate_v1_home_gains_recent_practice(data: dict[str, object]) -> None:
+    """v1 → v2: append the ``recent_practice`` block to saved Home layouts.
+
+    Saved layouts are honored verbatim (a missing block means "hidden"), so a
+    layout customized before the block type existed could never show the
+    practice log — sessions saved from Practice looked like they vanished.
+    Appending exactly once at the version bump keeps a later deliberate
+    removal sticky.
+    """
+    layout = data.get("layout")
+    if not isinstance(layout, dict):
+        return
+    home = layout.get("home")
+    if not isinstance(home, list) or not home:
+        return  # no saved Home layout — the default (which has the block) applies
+    types = {entry.get("type") for entry in home if isinstance(entry, dict)}
+    if "recent_practice" in types:
+        return
+    ids = {entry.get("id") for entry in home if isinstance(entry, dict)}
+    block_id = "practice"
+    suffix = 1
+    while block_id in ids:
+        suffix += 1
+        block_id = f"practice-{suffix}"
+    home.append({"id": block_id, "type": "recent_practice"})
 
 
 def preferences_from_dict(data: dict[str, object]) -> Preferences:

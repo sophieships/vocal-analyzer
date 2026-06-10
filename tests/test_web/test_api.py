@@ -3679,6 +3679,8 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
 
 
 def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import SCHEMA_VERSION
+
     monkeypatch.setattr(
         "vocal_analyzer.web.preferences.get_preferences_path",
         lambda: tmp_path / "preferences.json",
@@ -3686,7 +3688,7 @@ def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
     resp = client.get("/api/v1/preferences")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["schema_version"] == 1
+    assert body["schema_version"] == SCHEMA_VERSION
     assert body["target_overrides"] == {}
     # Decision #11: Phrase is the default timeline zoom.
     assert body["display"]["default_timeline_zoom"] == "phrase"
