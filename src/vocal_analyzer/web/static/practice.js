@@ -81,8 +81,8 @@
     ui.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
     ui.unit = el("span", { class: "text-fog2 text-sm", text: "Hz" });
     ui.pill = el("div", { class: "state-out mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
-    ui.startBtn = el("button", { class: "btn-amber rounded-lg px-5 h-10 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
-    ui.stopBtn = el("button", { class: "btn-ghost rounded-lg px-5 h-10 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
+    ui.startBtn = el("button", { class: "btn-amber rounded-xl px-7 h-11 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
+    ui.stopBtn = el("button", { class: "btn-ghost rounded-xl px-5 h-11 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
     ui.stopBtn.disabled = true;
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
     ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
@@ -108,8 +108,6 @@
           el("span", { class: "dot-live", attrs: { "aria-hidden": "true" } }),
           ui.status,
           el("span", { class: "text-xs text-fog2 hidden sm:inline", children: [ui.levelBarText] }),
-          ui.stopBtn,
-          ui.startBtn,
         ] }),
       ] }),
     ] }));
@@ -125,6 +123,10 @@
               ui.pill,
             ] }),
           ] }),
+          // The primary action sits with the meter it drives — Start/Stop
+          // used to live in the far top-right bar, diagonally across the
+          // page from the ring (UX review U12). The bar keeps status only.
+          el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] }),
         ] }),
         el("aside", { class: "practice-aside", children: [
           el("p", { class: "kicker mb-4", text: "Target band" }),
