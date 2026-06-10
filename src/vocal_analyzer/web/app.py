@@ -24,6 +24,23 @@ from vocal_analyzer.web.realtime_api import realtime_router
 STATIC_DIR = Path(__file__).parent / "static"
 
 
+class RevalidatingStaticFiles(StaticFiles):
+    """StaticFiles that forbids heuristic freshness caching.
+
+    Without ``Cache-Control``, browsers apply heuristic freshness to the
+    shell's JS/CSS and keep serving stale bundles across plain reloads —
+    fixes looked unshipped until a manual hard refresh. ``no-cache`` forces
+    revalidation on every use; the ETag/Last-Modified pair StaticFiles
+    already sends turns those checks into cheap 304s, so a local-first app
+    pays nothing for always being current.
+    """
+
+    def file_response(self, *args: object, **kwargs: object) -> object:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 async def _validation_exception_handler(
     request: Request,
     exc: RequestValidationError,
@@ -71,5 +88,9 @@ def create_app() -> FastAPI:
     # otherwise swallow ``/docs`` requests and return a 404 from the
     # static filesystem instead of reaching the pre-rendered docs HTML.
     app.include_router(docs_router)
-    app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")
+    app.mount(
+        "/",
+        RevalidatingStaticFiles(directory=str(STATIC_DIR), html=True),
+        name="static",
+    )
     return app

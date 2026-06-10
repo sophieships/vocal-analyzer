@@ -170,3 +170,16 @@ def test_top_rail_sticks_despite_unlayered_legacy_css() -> None:
         selectors, body = body_match.group(1), body_match.group(2)
         if ".va-rail" in selectors and "position" in body:
             assert "position: sticky" in body
+
+
+def test_static_assets_demand_revalidation() -> None:
+    """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
+    apply heuristic freshness and keep serving stale bundles across plain
+    reloads — shipped fixes looked unshipped until a manual hard refresh.
+    ETag/Last-Modified make the forced revalidation a cheap 304."""
+    with TestClient(create_app()) as client:
+        for path in ("/", "/app.css", "/practice.js", "/dist/app.css"):
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers.get("cache-control") == "no-cache", path
+            assert "etag" in response.headers, path
