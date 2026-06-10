@@ -542,7 +542,11 @@
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
                 el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle", attrs: { href: "#settings", title: "Gender coding — change it in Settings" }, children: [
+                el("a", { class: "mini-toggle", attrs: {
+                  href: "#settings",
+                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
+                  "aria-label": "Gender coding — explained and changed in Settings",
+                }, children: [
                   el("span", { class: "dotx" }),
                   document.createTextNode("Gender coding"),
                 ] }),

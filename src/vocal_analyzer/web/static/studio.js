@@ -108,10 +108,18 @@
 
     var keyCells = KEY_NUMBERS.map(function (k) { return keyNumber(L.byKey(metrics, k.key), k.label); });
 
-    var pill = el("span", {
-      class: "mini-toggle" + (L.genderCodingOn(metrics) ? "" : " off"),
-      title: "Gender coding — change it in Settings",
-      children: [el("span", { class: "dotx" }), document.createTextNode("Gender coding")],
+    // The pill navigates to Settings (it is styled like a toggle but is a
+    // link); say what the jargon means right here instead of only in
+    // Settings (UX review U5), and show the on/off state in its text.
+    var codingOn = L.genderCodingOn(metrics);
+    var pill = el("a", {
+      class: "mini-toggle" + (codingOn ? "" : " off"),
+      title: "Gender coding overlays masculine / androgynous / feminine reference ranges. Open Settings to turn it " + (codingOn ? "off" : "on") + ".",
+      attrs: { href: "#settings", "aria-label": "Gender coding is " + (codingOn ? "on" : "off") + " — explained and changed in Settings" },
+      children: [
+        el("span", { class: "dotx" }),
+        document.createTextNode("Gender coding · " + (codingOn ? "on" : "off")),
+      ],
     });
 
     // Only emit a spectrum row when the range carries all three bands; a
