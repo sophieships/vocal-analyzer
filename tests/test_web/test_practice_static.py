@@ -70,21 +70,28 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "ui.dispText" not in source
 
 
-def test_practice_recap_surfaces_on_stop_and_confirms_saves() -> None:
-    """Stop must visibly produce the recap (scrolled into view, numbers before
-    actions), and Save must confirm in place with a pointer to Home — hiding
-    the panel on save made saved sessions look discarded."""
+def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
+    """The hero's left bay is a two-state machine: gauges while idle/running,
+    the recap once a take ends. The recap borrows the gauges' prime space (no
+    scrolling to a bottom section), holds exactly one decision (Save/Discard —
+    the transport hides with it), and saving hands the bay back with a
+    confirmation that says where the session went."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert 'ui.summary.scrollIntoView({ behavior: "smooth", block: "start" })' in source
+    # Stop → recap; start, Discard, and Save success → gauges.
+    assert "showRecap();" in source
+    assert source.count("showGauges();") >= 3
+    # The recap state hides the transport so Save stays the one primary action.
+    assert 'ui.transportRow.style.display = "none"' in source
+    assert 'ui.recapPanel.style.display = ""' in source
+    # Saving returns to the gauges with the where-it-went confirmation.
     assert 'text: "View it on Home →", attrs: { href: "#home" }' in source
-    # Saving keeps the recap visible: actions swap for the confirmation note.
-    assert 'ui.summaryActions.style.display = "none"' in source
     assert 'ui.savedNote.style.display = ""' in source
     # No double-submit: the button disarms on click and re-arms on failure.
     assert "ui.saveBtn.disabled = true" in source
     assert "ui.saveBtn.disabled = false" in source
-    # Stats render before the actions row in the recap section.
+    # Read order matches decision order: headline, the numbers, then act.
+    assert source.index("ui.summaryHeadline,") < source.index("ui.summaryStats,")
     assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
 
 

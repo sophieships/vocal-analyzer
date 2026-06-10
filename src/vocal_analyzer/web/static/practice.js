@@ -293,7 +293,6 @@
     ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
-    ui.summary = buildSummary();
     ui.gaugeButtons = {};
     ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
     GAUGE_CHOICES.forEach(function (choice) {
@@ -303,6 +302,31 @@
       ui.gaugePicker.appendChild(btn);
     });
     ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
+    // The hero's left bay is a two-state machine: live gauges while idle or
+    // running, the session recap once a take ends. The recap borrows the same
+    // prime space the gauges held, so the whole decision — headline, numbers,
+    // Save / Discard — reads in one viewport with nothing to scroll to.
+    ui.gaugePanel = el("div", { class: "w-full flex flex-col items-center", children: [
+      // Gauge choice is per-surface customization: persisted as the ring
+      // block's fields in preferences.layout.practice (additive, catalog-
+      // validated), so it survives reloads like any layout edit.
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-6", children: [
+        el("p", { class: "kicker", text: "Live gauges" }),
+        ui.gaugePicker,
+      ] }),
+      ui.gaugesRow,
+    ] });
+    ui.recapPanel = buildRecap();
+    // The primary action sits with the meter it drives — Start/Stop used to
+    // live in the far top-right bar, diagonally across the page from the ring
+    // (UX review U12). Hidden while the recap holds its single decision.
+    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] });
+    // Post-save confirmation that says where the session went (it reads as
+    // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
+      el("span", { text: "Saved to your practice log. " }),
+      el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
+    ] });
 
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
 
@@ -323,18 +347,10 @@
     main.appendChild(el("section", { class: "reveal practice-hero rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
         el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
-          // Gauge choice is per-surface customization: persisted as the ring
-          // block's fields in preferences.layout.practice (additive, catalog-
-          // validated), so it survives reloads like any layout edit.
-          el("div", { class: "w-full flex items-center justify-between gap-4 mb-6", children: [
-            el("p", { class: "kicker", text: "Live gauges" }),
-            ui.gaugePicker,
-          ] }),
-          ui.gaugesRow,
-          // The primary action sits with the meter it drives — Start/Stop
-          // used to live in the far top-right bar, diagonally across the
-          // page from the ring (UX review U12). The bar keeps status only.
-          el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] }),
+          ui.gaugePanel,
+          ui.recapPanel,
+          ui.transportRow,
+          ui.savedNote,
         ] }),
         el("aside", { class: "practice-aside", children: [
           el("p", { class: "kicker mb-4", text: "Target band" }),
@@ -372,7 +388,6 @@
         return s;
       })(),
     ] }));
-    main.appendChild(ui.summary);
     view.appendChild(main);
     rebuildGauges();
   }
@@ -384,26 +399,34 @@
     ] });
   }
 
-  function buildSummary() {
-    ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
-    ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-4 gap-6 mt-6 text-center" });
+  // The recap panel that replaces the gauges in the hero after Stop. Read
+  // order matches decision order: headline, the numbers, then the one
+  // decision this state holds — Save or Discard.
+  function buildRecap() {
+    ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
+    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-7 text-center" });
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
     ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
-    ui.summaryActions = el("div", { class: "flex items-center gap-3 mt-6", children: [ui.discardBtn, ui.saveBtn] });
-    // Post-save confirmation that says where the session went (it reads as
-    // lost otherwise — the practice log lives on Home, not on this surface).
-    ui.savedNote = el("p", { class: "text-sm text-fog mt-6", style: "display:none", children: [
-      el("span", { text: "Saved to your practice log. " }),
-      el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
-    ] });
-    // Read order matches decision order: headline, the numbers, then act.
-    return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
-      el("p", { class: "kicker mb-3", text: "Session summary" }),
+    ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+    return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
+      el("p", { class: "kicker justify-center mb-2", text: "Session summary" }),
       ui.summaryHeadline,
       ui.summaryStats,
       ui.summaryActions,
-      ui.savedNote,
     ] });
+  }
+
+  function showRecap() {
+    ui.gaugePanel.style.display = "none";
+    ui.transportRow.style.display = "none";
+    ui.savedNote.style.display = "none";
+    ui.recapPanel.style.display = "";
+  }
+
+  function showGauges() {
+    ui.recapPanel.style.display = "none";
+    ui.gaugePanel.style.display = "";
+    ui.transportRow.style.display = "";
   }
 
   // ── readout updates ────────────────────────────────────────────────────────
@@ -428,7 +451,8 @@
     renderTrace(null);
     ui.voicedText.textContent = "0:00";
     ui.durationText.textContent = "0:00";
-    ui.summary.style.display = "none";
+    showGauges();
+    ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
       onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
@@ -548,15 +572,10 @@
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.saveBtn.disabled = false;
-    ui.summaryActions.style.display = "";
-    ui.savedNote.style.display = "none";
-    ui.summary.style.display = "";
-    // The recap lives below the trace; without this the Stop click appears to
-    // do nothing on a tall viewport and Save/Discard hide below the fold.
-    if (ui.summary.scrollIntoView) ui.summary.scrollIntoView({ behavior: "smooth", block: "start" });
+    showRecap();
   }
 
-  function discardSummary() { ui.summary.style.display = "none"; state.lastSummary = null; }
+  function discardSummary() { state.lastSummary = null; showGauges(); }
 
   function saveSummary() {
     if (!state.lastSummary) return;
@@ -580,10 +599,10 @@
     }).then(function (r) {
       if (!r.ok) throw new Error("save failed");
       setStatus("Saved to your practice log.");
-      // Keep the recap on screen and confirm in place — hiding it on save
-      // made the session look discarded, with no pointer to where it went.
+      // Hand the bay back to the gauges, ready for the next take, with a
+      // quiet confirmation under the transport that says where the save went.
       state.lastSummary = null;
-      ui.summaryActions.style.display = "none";
+      showGauges();
       ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.warn("Practice save failed", err);

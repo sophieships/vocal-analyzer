@@ -2212,10 +2212,6 @@ footer {
   min-height: 160px;
 }
 
-.va-practice [data-block="summary"] {
-  padding-bottom: 4rem;
-}
-
 @media (max-width: 900px) {
   .practice-bar > div {
     gap: 0.75rem;
