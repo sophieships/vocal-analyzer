@@ -54,3 +54,17 @@ def test_practice_gauges_read_targets_for_both_metrics() -> None:
     assert "data.targets.pitch" in source
     assert "data.targets.resonance" in source
     assert "state.resonanceTarget" in source
+
+
+def test_practice_aside_offers_symmetric_target_editing() -> None:
+    """Both target rows in the aside read as bands with the same Settings
+    affordance — resonance is not a live readout there (the gauges carry live
+    values); it shows the targeted dispersion band or an honest 'Not targeted'."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert source.count('text: "Edit target →"') == 2
+    assert 'text: "Resonance target · formant dispersion"' in source
+    assert '"Not targeted"' in source
+    assert "ui.resTargetText.textContent = state.resonanceTarget" in source
+    # The old live-dispersion aside readout must not come back.
+    assert "ui.dispText" not in source

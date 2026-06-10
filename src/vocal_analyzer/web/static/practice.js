@@ -286,7 +286,7 @@
     ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
-    ui.dispText = el("span", { class: "mono", text: "— Hz" });
+    ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
     ui.voicedText = el("span", { class: "mono", text: "0:00" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
@@ -343,9 +343,12 @@
             el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
             el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
           ] }),
+          // Symmetrical with pitch: the target band (not a live readout — the
+          // gauges carry live values) plus the same Settings affordance.
           el("div", { class: "rule mt-5 pt-5", children: [
-            el("div", { class: "set-label", text: "Resonance · formant dispersion" }),
-            el("p", { class: "font-600 mt-1", children: [ui.dispText] }),
+            el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
+            el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
+            el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
           ] }),
           el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
             scoreCell("duration", ui.durationText),
@@ -494,10 +497,7 @@
       ui.levelText.textContent = level;
       ui.levelBarText.textContent = level;
     }
-    if (disp != null) {
-      state.dispersionSamples.push(disp);
-      ui.dispText.textContent = disp.toFixed(0) + " Hz";
-    }
+    if (disp != null) state.dispersionSamples.push(disp);
 
     // Both displays advance on every packet (trace colour + summary stay
     // correct even when a gauge is hidden); visible gauges render from them.
@@ -580,6 +580,9 @@
       state.resonanceTarget = rt && rt.low != null && rt.high != null
         ? { low: rt.low, high: rt.high }
         : null;
+      ui.resTargetText.textContent = state.resonanceTarget
+        ? Math.round(state.resonanceTarget.low) + "–" + Math.round(state.resonanceTarget.high) + " Hz"
+        : "Not targeted";
       updateBands();
     }).catch(function (err) { console.warn("Practice target load failed; using default band.", err); });
   }
