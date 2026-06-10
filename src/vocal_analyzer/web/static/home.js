@@ -369,9 +369,14 @@
     if (band) {
       var yTop = y(band[1]), yBot = y(band[0]);
       svg.appendChild(svgEl("rect", { x: padL, y: yTop, width: W - padL - padR, height: Math.max(0, yBot - yTop), fill: "var(--mint)", opacity: "0.1" }));
+      var bandLabelYs = []; // skip a band label that would overlap the other (V1)
       [band[1], band[0]].forEach(function (b) {
         svg.appendChild(svgEl("line", { x1: padL, y1: y(b), x2: W - padR, y2: y(b), stroke: "var(--mint)", "stroke-opacity": "0.4", "stroke-width": "1", "stroke-dasharray": "3 4" }));
-        var lbl = svgEl("text", { x: W - padR + 4, y: y(b) + 3, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
+        var ly = y(b) + 3;
+        var collides = bandLabelYs.some(function (py) { return Math.abs(py - ly) < 11; });
+        if (collides) return;
+        bandLabelYs.push(ly);
+        var lbl = svgEl("text", { x: W - padR + 4, y: ly, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
         lbl.textContent = fmt(b, channel.digits);
         svg.appendChild(lbl);
       });

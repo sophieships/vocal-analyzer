@@ -36,6 +36,20 @@ var TL = {
   wordText: "#9AA1B1",
 };
 
+// Pure axis-label layout: place tick labels in priority order (first wins),
+// hiding any later label whose y-position lands within `minGap` px of an
+// already-placed one. Stops the 9px Hz labels stacking on top of each other
+// when band boundaries sit close together (UX review V1).
+function layoutAxisLabels(values, scaleY, minGap) {
+  var placedYs = [];
+  return (values || []).map(function (v) {
+    var y = scaleY(v);
+    var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
+    if (!collides) placedYs.push(y);
+    return { value: v, y: y, show: !collides };
+  });
+}
+
 class TimelineRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -212,8 +226,15 @@ class TimelineRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Hz axis: ticks at the band boundaries.
+    // Hz axis: gridlines at every band boundary, labels only where they fit.
+    // Band edges are passed first so they win a collision (e.g. "165" beats
+    // the crowding "155" the UX review flagged — V1).
     var ticks = [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high];
+    var labels = layoutAxisLabels(
+      [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
+      scaleY,
+      11
+    );
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
@@ -226,7 +247,11 @@ class TimelineRenderer {
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
-      ctx.fillText(String(Math.round(ticks[i])), w - 4, y);
+    }
+    for (var li = 0; li < labels.length; li++) {
+      if (labels[li].show) {
+        ctx.fillText(String(Math.round(labels[li].value)), w - 4, labels[li].y);
+      }
     }
     ctx.textAlign = "left";
 
@@ -359,4 +384,5 @@ class TimelineRenderer {
   }
 }
 
+TimelineRenderer.layoutAxisLabels = layoutAxisLabels;
 window.TimelineRenderer = TimelineRenderer;
