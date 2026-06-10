@@ -283,6 +283,7 @@
     ui.stopBtn = el("button", { class: "btn-ghost rounded-xl px-5 h-11 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
     ui.stopBtn.disabled = true;
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
+    ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
     ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
@@ -312,7 +313,7 @@
           ui.exerciseSelect,
         ] }),
         el("div", { class: "ml-auto flex items-center gap-3", children: [
-          el("span", { class: "dot-live", attrs: { "aria-hidden": "true" } }),
+          ui.liveDot,
           ui.status,
           el("span", { class: "text-xs text-fog2 hidden sm:inline", children: [ui.levelBarText] }),
         ] }),
@@ -430,7 +431,7 @@
     ui.summary.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; setStatus("Listening…"); },
+      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
       // Practice finishes via `discard` (see stop()), so the terminal event is
       // `discarded`; summarize on either terminal so the recap always appears.
       onStopped: function () { finishSession(); },
@@ -470,6 +471,7 @@
     state.running = false;
     state.finishing = false;
     state.client = null;
+    ui.liveDot.classList.add("idle");
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;

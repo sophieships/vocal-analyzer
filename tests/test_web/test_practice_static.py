@@ -86,3 +86,13 @@ def test_practice_recap_surfaces_on_stop_and_confirms_saves() -> None:
     assert "ui.saveBtn.disabled = false" in source
     # Stats render before the actions row in the recap section.
     assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
+
+
+def test_practice_status_dot_pulses_only_while_live() -> None:
+    """The bar's green ping next to "Stopped." read as still recording — the
+    dot starts idle, arms on session start, and idles again on teardown."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'el("span", { class: "dot-live idle"' in source
+    assert 'ui.liveDot.classList.remove("idle")' in source
+    assert 'ui.liveDot.classList.add("idle")' in source

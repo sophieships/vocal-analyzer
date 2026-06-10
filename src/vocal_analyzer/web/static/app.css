@@ -2144,6 +2144,13 @@ footer {
   animation: ping 1.6s ease-out infinite;
 }
 
+/* A pulsing green dot next to "Stopped." reads as still recording. */
+.dot-live.idle {
+  background: var(--fog-2);
+  box-shadow: none;
+  animation: none;
+}
+
 @keyframes ping {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent); }
   70% { box-shadow: 0 0 0 7px transparent; }
