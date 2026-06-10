@@ -567,7 +567,17 @@
     var endMs = state.stoppedAtMs || Date.now();
     var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
     var summary = L.summarize(state.pitchSamples, state.dispersionSamples, state.target.low, state.target.high);
-    state.lastSummary = { duration: durationS, summary: summary };
+    // Snapshot the exercise label now — resetTransport re-enables the select
+    // while the recap is up, and a save must record what was practiced, not
+    // whatever the dropdown says by the time Save is clicked. The record's
+    // exercise field is a display label (PracticeRecordCreate), so store the
+    // human title, not the library id the select carries.
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    state.lastSummary = {
+      duration: durationS,
+      summary: summary,
+      exerciseTitle: exercise ? exercise.title : null,
+    };
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
@@ -595,9 +605,6 @@
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
-    // The record's exercise field is a display label (PracticeRecordCreate),
-    // so store the human title, not the library id the select carries.
-    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     ui.saveBtn.disabled = true; // one record per session — no double-submit
     ui.saveError.style.display = "none";
     fetch(api.practiceRecords(), {
@@ -606,7 +613,7 @@
       body: JSON.stringify({
         duration_seconds: s.duration,
         percent_in_target: s.summary.percentInTarget,
-        exercise: exercise ? exercise.title : null,
+        exercise: s.exerciseTitle,
         median_pitch_hz: s.summary.medianPitch,
         median_dispersion_hz: s.summary.medianDispersion,
         target_low: state.target.low,

@@ -149,10 +149,17 @@ def test_practice_save_failures_report_status_beside_the_button() -> None:
     assert 'throw new Error("save failed")' not in source
 
 
-def test_practice_save_stores_the_exercise_title_not_its_id() -> None:
+def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
     """PracticeRecordCreate.exercise is a free-form display label — the log
-    should read "Pitch glide", not an internal library id."""
+    should read "Pitch glide", not an internal library id. And it must be
+    captured when the take ends (into lastSummary), not read at save time:
+    the select re-enables while the recap is up, so changing it between Stop
+    and Save must not relabel the finished session."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "exercise: exercise ? exercise.title : null" in source
+    assert "exerciseTitle: exercise ? exercise.title : null" in source
+    assert "exercise: s.exerciseTitle" in source
     assert "exercise: state.exercise || null" not in source
+    # The snapshot happens in finishSession, before the select re-enables.
+    finish = source[source.index("function finishSession") :]
+    assert finish.index("exerciseTitle:") < finish.index('resetTransport("Stopped.")')
