@@ -897,3 +897,121 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
     result = json.loads(completed.stdout)
 
     assert result == {"resumeCalls": 1, "state": "running"}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_client_emits_on_started_when_server_confirms() -> None:
+    """The client must emit ``onStarted`` when the server's ``started`` frame lands.
+
+    Practice keys its whole transport off this callback (enable Stop, start the
+    session clock, block double-Start). Resolving the internal ``start()``
+    promise alone is invisible to callbacks-only consumers, which left the
+    surface permanently "not running".
+    """
+    source = (STATIC_DIR / "realtime-client.js").read_text()
+    harness = textwrap.dedent(
+        """
+        function FakeAudioContext() {
+          this.sampleRate = 48000;
+          this.state = 'running';
+          this.destination = {};
+          this.audioWorklet = { addModule: async () => {} };
+        }
+        FakeAudioContext.prototype.createMediaStreamSource = function () {
+          return { connect() { return this; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.createGain = function () {
+          return { gain: { value: 1 }, connect(target) { return target; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.close = function () { return Promise.resolve(); };
+
+        function FakeAudioWorkletNode() {
+          this.port = { onmessage: null, postMessage() {} };
+          this.connect = (target) => target;
+          this.disconnect = () => {};
+        }
+
+        function FakeWebSocket() {
+          this.readyState = 1;
+          this.binaryType = '';
+          this.onopen = null;
+          this.onerror = null;
+          this.onmessage = null;
+          this.onclose = null;
+          const socket = this;
+          Promise.resolve()
+            .then(() => { if (socket.onopen) socket.onopen(); })
+            .then(() => {
+              if (socket.onmessage) {
+                socket.onmessage({ data: JSON.stringify({
+                  type: 'started',
+                  config: { sample_rate_hz: 48000 },
+                }) });
+              }
+            });
+        }
+        FakeWebSocket.OPEN = 1;
+        FakeWebSocket.CONNECTING = 0;
+        FakeWebSocket.CLOSED = 3;
+        FakeWebSocket.prototype.send = function () {};
+        FakeWebSocket.prototype.close = function () {
+          this.readyState = 3;
+          if (this.onclose) this.onclose();
+        };
+
+        const fakeNavigator = {
+          mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+        };
+
+        (function (navigator, WebSocket, AudioWorkletNode) {
+          const window = {
+            isSecureContext: true,
+            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            AudioContext: FakeAudioContext,
+            AudioWorkletNode: AudioWorkletNode,
+            WebSocket: WebSocket,
+            apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
+            setTimeout: () => 0,
+            clearTimeout: () => {},
+          };
+          const startedPayloads = [];
+
+          __SOURCE__
+
+          (async () => {
+            const client = window.RealtimeClient.create({
+              onStatus: () => {},
+              onError: () => {},
+              onStarted: (config) => startedPayloads.push(config),
+            });
+            await client.start({ config: {} });
+            console.log(JSON.stringify({
+              startedCount: startedPayloads.length,
+              startedBeforeResolve: startedPayloads.length === 1,
+              configSampleRate: startedPayloads[0] && startedPayloads[0].sample_rate_hz,
+              state: client.getState(),
+            }));
+          })().catch((error) => {
+            console.error(error);
+            process.exit(1);
+          });
+        })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
+        """
+    )
+    script = harness.replace("__SOURCE__", source)
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {
+        "startedCount": 1,
+        "startedBeforeResolve": True,
+        "configSampleRate": 48000,
+        "state": "running",
+    }
