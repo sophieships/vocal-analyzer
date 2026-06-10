@@ -43,6 +43,11 @@ class StreamingAnalyzer:
 
     def __init__(self, config: RealtimeConfig | None = None) -> None:
         self.config = RealtimeConfig() if config is None else config
+        # Voicing level gate as linear RMS: steady room noise (fans, HVAC) is
+        # periodic enough to pass the autocorrelation confidence gate, so the
+        # pitch and resonance estimators also require at least this much
+        # signal before a frame may read as voiced.
+        self._min_voiced_rms = max(1e-4, 10.0 ** (self.config.min_level_dbfs / 20.0))
         self._buffer = MonoRingBuffer(
             sample_rate_hz=self.config.sample_rate_hz,
             max_duration_s=max(self.config.rolling_window_s, RESONANCE_WINDOW_S, 1.0),
@@ -129,6 +134,7 @@ class StreamingAnalyzer:
             sample_rate_hz=self.config.sample_rate_hz,
             pitch_floor_hz=self.config.pitch_floor_hz,
             pitch_ceiling_hz=self.config.pitch_ceiling_hz,
+            min_rms=self._min_voiced_rms,
         )
 
     def _frame_metrics(
@@ -209,6 +215,7 @@ class StreamingAnalyzer:
         return estimate_live_resonance(
             self._buffer.window_ending_at(end_sample, RESONANCE_WINDOW_S),
             sample_rate_hz=self.config.sample_rate_hz,
+            min_rms=self._min_voiced_rms,
         )
 
     def _exercise_score(

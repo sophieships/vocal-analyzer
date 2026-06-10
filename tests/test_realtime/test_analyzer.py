@@ -73,6 +73,48 @@ def test_streaming_analyzer_emits_deterministic_packets_for_input_stream() -> No
     assert first_packets[-1].rolling is not None
 
 
+def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
+    """A -59 dBFS hum (air filter / fan) must stay unvoiced by default.
+
+    The hum is periodic, so it sails through the autocorrelation confidence
+    gate — only the min_level_dbfs gate keeps the practice ring dark while the
+    room is "quiet". Lowering the gate (the escape hatch for unusual setups)
+    must bring the old behaviour back.
+    """
+    hum = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=16_000,
+        duration_s=0.200,
+        amplitude=0.0016,  # RMS ~= -59 dBFS
+    )
+
+    gated = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=hum.sample_rate_hz,
+            enabled_metrics=("levels", "pitch"),
+        )
+    )
+    permissive = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=hum.sample_rate_hz,
+            min_level_dbfs=-80.0,
+            enabled_metrics=("levels", "pitch"),
+        )
+    )
+
+    gated_packets = gated.accept_samples(
+        hum.samples, sample_rate_hz=hum.sample_rate_hz, timestamp_s=0.0
+    )
+    permissive_packets = permissive.accept_samples(
+        hum.samples, sample_rate_hz=hum.sample_rate_hz, timestamp_s=0.0
+    )
+
+    assert gated_packets and permissive_packets
+    assert all(packet.frame.voiced is False for packet in gated_packets)
+    assert all(packet.frame.f0_hz is None for packet in gated_packets)
+    assert any(packet.frame.voiced for packet in permissive_packets)
+
+
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
 def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.100)

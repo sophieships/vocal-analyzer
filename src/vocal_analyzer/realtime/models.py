@@ -12,6 +12,15 @@ from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameSco
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
 
+# Voicing level gate: frames whose pitch-window RMS sits below this never read
+# as voiced. -50 dBFS is chosen perceptually — steady room noise (fans, air
+# filters, HVAC) at a typical desk mic lands around -65..-55 dBFS yet is
+# periodic enough to pass an autocorrelation confidence gate, while
+# conversational speech RMS sits near -30..-15 dBFS. -50 keeps ~10 dB of
+# margin over that noise and ~20 dB under quiet speech. The floor of the legal
+# range (-120) effectively disables the gate for unusual setups.
+DEFAULT_MIN_LEVEL_DBFS: Final[float] = -50.0
+
 RealtimeConfidenceLabel: TypeAlias = Literal[
     "high",
     "moderate",
@@ -312,6 +321,7 @@ class RealtimeConfig:
     channel_count: int = 1
     pitch_floor_hz: float = 75.0
     pitch_ceiling_hz: float = 600.0
+    min_level_dbfs: float = DEFAULT_MIN_LEVEL_DBFS
     enabled_metrics: tuple[RealtimeMetricName, ...] = _DEFAULT_ENABLED_METRICS
     rolling_window_s: float = 2.0
     packet_duration_s: float = 0.020
@@ -331,6 +341,10 @@ class RealtimeConfig:
         ceiling = _validate_positive("pitch_ceiling_hz", self.pitch_ceiling_hz)
         if floor >= ceiling:
             raise ValueError("pitch_floor_hz must be lower than pitch_ceiling_hz")
+        min_level_dbfs = _validate_finite("min_level_dbfs", self.min_level_dbfs)
+        if not -120.0 <= min_level_dbfs <= 0.0:
+            raise ValueError("min_level_dbfs must be between -120 and 0 dBFS")
+        object.__setattr__(self, "min_level_dbfs", min_level_dbfs)
         enabled_metrics = _coerce_enabled_metrics(self.enabled_metrics)
         object.__setattr__(self, "sample_rate_hz", sample_rate_hz)
         object.__setattr__(self, "channel_count", channel_count)
@@ -367,6 +381,7 @@ class RealtimeConfig:
             "channel_count": self.channel_count,
             "pitch_floor_hz": self.pitch_floor_hz,
             "pitch_ceiling_hz": self.pitch_ceiling_hz,
+            "min_level_dbfs": self.min_level_dbfs,
             "enabled_metrics": list(self.enabled_metrics),
             "rolling_window_s": self.rolling_window_s,
             "packet_duration_s": self.packet_duration_s,
@@ -384,6 +399,7 @@ class RealtimeConfig:
                 "channel_count",
                 "pitch_floor_hz",
                 "pitch_ceiling_hz",
+                "min_level_dbfs",
                 "enabled_metrics",
                 "rolling_window_s",
                 "packet_duration_s",
@@ -406,6 +422,12 @@ class RealtimeConfig:
                 data,
                 "pitch_ceiling_hz",
                 600.0,
+            ),
+            min_level_dbfs=_optional_number(
+                "RealtimeConfig",
+                data,
+                "min_level_dbfs",
+                DEFAULT_MIN_LEVEL_DBFS,
             ),
             enabled_metrics=_coerce_enabled_metrics(
                 _optional_string_sequence(

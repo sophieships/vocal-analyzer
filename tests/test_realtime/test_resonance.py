@@ -49,6 +49,34 @@ def test_live_resonance_rejects_too_short_unvoiced_and_noisy_windows() -> None:
     ).reasons == ("insufficient_voiced_frames",)
 
 
+def test_live_resonance_honors_the_voicing_level_gate() -> None:
+    """A quiet but periodic window must not yield formant rows when the shared
+    voicing level gate (min_rms) says it is below speech level."""
+    quiet = vowel_like_harmonic(
+        f0_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=0.300,
+        formants_hz=(550.0, 1700.0, 2700.0),
+    )
+    quiet_samples = quiet.samples * 0.002  # scale well below the -50 dBFS gate
+
+    estimate = estimate_live_resonance(
+        quiet_samples,
+        sample_rate_hz=quiet.sample_rate_hz,
+        min_rms=10.0 ** (-50.0 / 20.0),
+    )
+
+    assert estimate.confidence == "unavailable"
+    assert estimate.formant_dispersion_hz is None
+
+    with pytest.raises(ValueError, match="min_rms"):
+        estimate_live_resonance(
+            quiet_samples,
+            sample_rate_hz=quiet.sample_rate_hz,
+            min_rms=-0.5,
+        )
+
+
 def test_live_resonance_is_hidden_by_experimental_reason_code() -> None:
     fixture = vowel_like_harmonic(
         f0_hz=180.0,

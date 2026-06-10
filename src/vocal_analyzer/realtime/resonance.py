@@ -21,14 +21,21 @@ def estimate_live_resonance(
     sample_rate_hz: int,
     formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
     min_voiced_frames: int = 3,
+    min_rms: float = 1e-4,
 ) -> RealtimeResonanceEstimate:
-    """Return experimental live resonance values from a trailing voiced window."""
+    """Return experimental live resonance values from a trailing voiced window.
+
+    ``min_rms`` is the voicing level gate (linear RMS) shared with the pitch
+    estimator, so low-level periodic room noise cannot produce formant rows.
+    """
     if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
         raise ValueError("sample_rate_hz must be an integer")
     if sample_rate_hz <= 0:
         raise ValueError("sample_rate_hz must be positive")
     if not isfinite(formant_ceiling_hz) or formant_ceiling_hz <= 0:
         raise ValueError("formant_ceiling_hz must be finite and positive")
+    if not isfinite(min_rms) or min_rms < 0:
+        raise ValueError("min_rms must be finite and non-negative")
     if (
         isinstance(min_voiced_frames, bool)
         or not isinstance(min_voiced_frames, int)
@@ -51,13 +58,14 @@ def estimate_live_resonance(
     formant_rows: list[tuple[float, float, float]] = []
     for start in range(0, len(mono) - frame_size + 1, hop_size):
         frame = mono[start:start + frame_size]
-        pitch = estimate_f0(frame, sample_rate_hz=sample_rate_hz)
+        pitch = estimate_f0(frame, sample_rate_hz=sample_rate_hz, min_rms=min_rms)
         if not pitch.voiced or pitch.confidence < 0.30:
             continue
         formants = _estimate_frame_formants(
             frame,
             sample_rate_hz=sample_rate_hz,
             formant_ceiling_hz=formant_ceiling_hz,
+            min_rms=min_rms,
         )
         if formants is not None:
             formant_rows.append(formants)
@@ -85,9 +93,10 @@ def _estimate_frame_formants(
     *,
     sample_rate_hz: int,
     formant_ceiling_hz: float,
+    min_rms: float = 1e-4,
 ) -> tuple[float, float, float] | None:
     centered = frame - float(np.mean(frame))
-    if float(np.sqrt(np.mean(np.square(centered)))) <= 1e-4:
+    if float(np.sqrt(np.mean(np.square(centered)))) <= max(min_rms, 1e-4):
         return None
     emphasized = np.append(centered[0], centered[1:] - (0.97 * centered[:-1]))
     windowed = emphasized * np.hamming(len(emphasized))
