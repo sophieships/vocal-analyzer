@@ -56,6 +56,7 @@
     client: null,
     target: { low: 145, high: 175 },
     exercise: "",
+    exercisesById: {},
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
@@ -242,7 +243,7 @@
     ui.summary.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; setStatus("Listening…"); },
+      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; setStatus("Listening…"); },
       // Practice finishes via `discard` (see stop()), so the terminal event is
       // `discarded`; summarize on either terminal so the recap always appears.
       onStopped: function () { finishSession(); },
@@ -254,7 +255,11 @@
     });
     var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
       ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
-    if (state.exercise) config.exercise = state.exercise;
+    // The server wants the full exercise definition object (RealtimeConfig
+    // rejects a bare id string), so resolve the selected id through the
+    // library map — same contract realtime-dashboard.js uses.
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    if (exercise) config.exercise = exercise;
     setStatus("Requesting microphone…");
     Promise.resolve(state.client.start({ config })).catch(function (err) {
       resetTransport((err && err.message) || "Could not start the microphone.");
@@ -277,6 +282,7 @@
     state.client = null;
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
+    ui.exerciseSelect.disabled = false;
     setStatus(msg || "Ready");
   }
 
@@ -366,6 +372,7 @@
     if (!api.listExercises) return;
     fetch(api.listExercises()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
       (data && data.items ? data.items : []).forEach(function (ex) {
+        state.exercisesById[ex.id] = ex;
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
     }).catch(function (err) { console.warn("Practice exercise list failed; free practice only.", err); });
