@@ -460,7 +460,17 @@
       // `discarded`; summarize on either terminal so the recap always appears.
       onStopped: function () { finishSession(); },
       onDiscarded: function () { finishSession(); },
-      onError: function (msg) { resetTransport(msg || "Microphone error."); },
+      // A drop mid-take must not cost the session: the recap is computed
+      // client-side from packets already streamed, so finish into the recap
+      // (Save still offered) instead of throwing the take away.
+      onError: function (msg) {
+        if (state.running && state.pitchSamples.length) {
+          finishSession();
+          setStatus((msg || "Connection lost.") + " The take was kept — save or discard it.");
+        } else {
+          resetTransport(msg || "Microphone error.");
+        }
+      },
       // Suppress the client's "Discarding live preview…" hint while finishing —
       // the user is ending a real session, not throwing one away.
       onStatus: function (msg) { if (!state.finishing) setStatus(msg); },

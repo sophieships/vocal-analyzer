@@ -107,6 +107,21 @@ def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
 
 
+def test_practice_connection_drop_keeps_the_take() -> None:
+    """The recap is computed client-side from already-streamed packets, so a
+    realtime error mid-take must finish into the recap (Save still offered),
+    not reset the transport and silently discard minutes of session data."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    on_error = source[source.index("onError:") :]
+    on_error = on_error[: on_error.index("onStatus:")]
+    assert "state.running && state.pitchSamples.length" in on_error
+    assert "finishSession();" in on_error
+    assert "The take was kept — save or discard it." in on_error
+    # Errors before any voiced audio still reset cleanly.
+    assert "resetTransport(msg" in on_error
+
+
 def test_practice_status_dot_pulses_only_while_live() -> None:
     """The bar's green ping next to "Stopped." read as still recording — the
     dot starts idle, arms on session start, and idles again on teardown."""
