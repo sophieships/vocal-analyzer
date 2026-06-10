@@ -34,7 +34,13 @@
   function evidenceDot(metric) {
     var info = L.evidenceInfo(metric);
     if (!info) return null;
-    return el("span", { class: "ev " + info.cls, attrs: { "aria-hidden": "true" }, title: info.label });
+    // role/aria-label + title: the tier is not conveyed by colour alone
+    // (WCAG 1.4.1 — UX review N3); the legend above the bays is the key.
+    return el("span", {
+      class: "ev " + info.cls,
+      attrs: { role: "img", "aria-label": "Evidence: " + info.label },
+      title: info.label,
+    });
   }
 
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
@@ -150,14 +156,50 @@
     var note = null;
     if (metric.key === "formant_dispersion") note = "primary resonance metric";
     else if (metric.key === "vtl_cm") note = "derived from dispersion";
+    else if (metric.key === "voice_quality_perception") {
+      // Defuse the bare severity number (UX review U3): polarity + boundary.
+      note = "predicted listener rating · 0 = typical — not a gender score";
+    }
+
+    // The plain-language explanation used to hide in a native title tooltip —
+    // undiscoverable and untouchable on mobile (UX review U2). A visible ⓘ
+    // toggles it inline; the hover title stays for mouse users.
+    var help = null;
+    var infoBtn = null;
+    if (metric.tooltip) {
+      help = el("div", {
+        class: "cell-help text-[.62rem] text-fog2 mt-1.5",
+        text: metric.tooltip,
+        attrs: { hidden: "" },
+      });
+      infoBtn = el("button", {
+        class: "info-btn",
+        text: "i",
+        attrs: {
+          type: "button",
+          "aria-expanded": "false",
+          "aria-label": "Explain " + metric.label,
+          title: "What is this?",
+        },
+      });
+      infoBtn.addEventListener("click", function () {
+        var opening = help.hasAttribute("hidden");
+        if (opening) help.removeAttribute("hidden");
+        else help.setAttribute("hidden", "");
+        infoBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+      });
+    }
+
     var children = [
       el("div", { class: "flex items-center gap-1.5", children: [
         el("span", { class: "text-[.6rem] text-fog2 tracking-wide truncate", text: metric.label, title: metric.tooltip || metric.label }),
         evidenceDot(metric),
+        infoBtn,
       ] }),
       el("div", { class: "mono text-[1.05rem] mt-1.5" + (lead ? " text-amber font-600" : ""), text: metric.formatted_value }),
     ];
     if (note) children.push(el("div", { class: "text-[.55rem] text-fog2 mt-1", text: note }));
+    if (help) children.push(help);
     return el("div", { class: "cell", children: children });
   }
 
@@ -198,6 +240,10 @@
     clear(host);
     var metrics = (result.metrics || []).filter(Boolean);
 
+    // Legend first: readers meet the dots ~30 times on the way down, so the
+    // key has to come before the bays, not after them (UX review U4).
+    host.appendChild(evidenceLegend());
+
     L.FAMILY_ORDER.forEach(function (family) {
       var fm = familyMetrics(metrics, family);
       if (!fm.length) return;
@@ -213,7 +259,6 @@
         ],
       }));
     });
-    host.appendChild(evidenceLegend());
   }
 
   // ── public entry point ─────────────────────────────────────────────────────
