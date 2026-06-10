@@ -255,10 +255,21 @@
     blocks = blocks.map(function (b) {
       return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
     });
-    if (P && P.patch && prefs) {
-      var optimistic = JSON.parse(JSON.stringify(prefs));
-      optimistic.layout = optimistic.layout || {};
-      optimistic.layout.practice = blocks;
+    if (P && P.patch) {
+      var optimistic = null;
+      if (prefs) {
+        optimistic = JSON.parse(JSON.stringify(prefs));
+        optimistic.layout = optimistic.layout || {};
+        optimistic.layout.practice = blocks;
+      } else {
+        // The prefs GET hasn't resolved yet, so there is nothing to clone for
+        // an optimistic store update — apply the click locally so it lands,
+        // and still PATCH so it persists (the server response reconciles the
+        // store; the old prefs-loaded-only branch silently dropped the click
+        // and the late GET stomped the gauges back).
+        state.gaugeFields = fields.slice();
+        rebuildGauges();
+      }
       P.patch({ layout: { practice: blocks } }, optimistic).catch(function (err) {
         console.warn("Practice gauge choice failed to save", err);
         setStatus("Couldn't save the gauge choice.");

@@ -48,6 +48,23 @@ def test_practice_gauge_choice_is_persisted_via_layout_preferences() -> None:
     assert "RES_MIN = 400" in source and "RES_MAX = 1600" in source
 
 
+def test_practice_gauge_click_before_prefs_load_still_persists() -> None:
+    """Clicking the picker before the prefs GET resolves used to fall into the
+    local-only branch: the choice was never PATCHed, and the late GET stomped
+    the gauges back with no explanation. With no prefs to clone, apply the
+    click locally and still PATCH (the server response reconciles the store)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start = source.index("function setGauges")
+    set_gauges = source[start : source.index("function practiceLayoutBlocks")]
+    assert "if (P && P.patch) {" in set_gauges
+    assert "var optimistic = null;" in set_gauges
+    # The local apply happens inside the no-prefs-yet branch, before the PATCH.
+    assert set_gauges.index("state.gaugeFields = fields.slice();") < set_gauges.index("P.patch(")
+    # The prefs-loaded-only gate must not come back.
+    assert "P.patch && prefs" not in set_gauges
+
+
 def test_practice_gauges_read_targets_for_both_metrics() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
