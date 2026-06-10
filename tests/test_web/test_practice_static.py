@@ -96,3 +96,12 @@ def test_practice_status_dot_pulses_only_while_live() -> None:
     assert 'el("span", { class: "dot-live idle"' in source
     assert 'ui.liveDot.classList.remove("idle")' in source
     assert 'ui.liveDot.classList.add("idle")' in source
+
+
+def test_practice_save_stores_the_exercise_title_not_its_id() -> None:
+    """PracticeRecordCreate.exercise is a free-form display label — the log
+    should read "Pitch glide", not an internal library id."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "exercise: exercise ? exercise.title : null" in source
+    assert "exercise: state.exercise || null" not in source

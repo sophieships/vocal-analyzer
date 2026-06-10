@@ -561,6 +561,9 @@
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
+    // The record's exercise field is a display label (PracticeRecordCreate),
+    // so store the human title, not the library id the select carries.
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     ui.saveBtn.disabled = true; // one record per session — no double-submit
     fetch(api.practiceRecords(), {
       method: "POST",
@@ -568,7 +571,7 @@
       body: JSON.stringify({
         duration_seconds: s.duration,
         percent_in_target: s.summary.percentInTarget,
-        exercise: state.exercise || null,
+        exercise: exercise ? exercise.title : null,
         median_pitch_hz: s.summary.medianPitch,
         median_dispersion_hz: s.summary.medianDispersion,
         target_low: state.target.low,
