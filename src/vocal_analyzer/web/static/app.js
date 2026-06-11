@@ -408,7 +408,6 @@
   let loadedResultId = null;
   let eventGeneration = 0;
   let realtimeDashboard = null;
-  let latestSessionAutoloaded = false;
 
   function beginRealtimePreview() {
     eventGeneration += 1;
@@ -625,24 +624,6 @@
   }
 
   history.refresh();
-
-  async function maybeLoadLatestSession() {
-    if (latestSessionAutoloaded || currentJobId || currentSessionId) return;
-    latestSessionAutoloaded = true;
-    let data;
-    try {
-      const resp = await fetch(window.apiClient.listSessions());
-      if (!resp.ok) return;
-      data = await resp.json();
-    } catch (_err) {
-      return;
-    }
-    const sessions = Array.isArray(data && data.items)
-      ? data.items
-      : (Array.isArray(data && data.sessions) ? data.sessions : []);
-    if (!sessions.length || !sessions[0].id) return;
-    await loadSession(sessions[0].id);
-  }
 
   // ── Upload ──────────────────────────────────────────
 
@@ -1051,9 +1032,6 @@
     });
     if (headerCustomizeBtn) {
       headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
-    }
-    if (route === 'analyze') {
-      maybeLoadLatestSession();
     }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();

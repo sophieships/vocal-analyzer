@@ -57,6 +57,16 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
+def test_studio_never_autoloads_a_session() -> None:
+    """Landing on #analyze must show the library default state, not silently
+    jump into whichever session happens to be newest — selection is always
+    explicit (a library click, an upload, or a deep link)."""
+    source = APP_JS_PATH.read_text()
+
+    assert "maybeLoadLatestSession" not in source
+    assert "latestSessionAutoloaded" not in source
+
+
 def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 
