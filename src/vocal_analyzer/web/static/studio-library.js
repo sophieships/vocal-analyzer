@@ -1,0 +1,136 @@
+/*
+ * Studio library rail — the scrollable session list beside the analysis pane.
+ *
+ * The Studio surface is a master–detail view: this module owns the master
+ * (one row per saved session: name, date, duration, median pitch, active
+ * highlight) and reports clicks to app.js, which owns the detail pane.
+ * DOM is built with createElement/textContent (security hook). app.js calls
+ * init() once at boot and refresh()/setActive() as sessions change.
+ */
+(function () {
+  "use strict";
+
+  var host = document.getElementById("studio-library");
+  if (!host) return;
+
+  var state = { sessions: [], activeId: null, onSelect: null, loaded: false };
+
+  function el(tag, opts) {
+    var n = document.createElement(tag);
+    opts = opts || {};
+    if (opts.class) n.className = opts.class;
+    if (opts.text != null) n.textContent = String(opts.text);
+    if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { n.setAttribute(k, opts.attrs[k]); });
+    if (opts.on) Object.keys(opts.on).forEach(function (e) { n.addEventListener(e, opts.on[e]); });
+    (opts.children || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+
+  function clock(seconds) {
+    if (seconds == null || isNaN(seconds)) return null;
+    var s = Math.max(0, Math.round(seconds));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  // "Jun 7" (with the year when it differs) — same date language as Home.
+  function dateLabel(timestamp) {
+    if (!timestamp) return null;
+    var d = new Date(timestamp);
+    if (isNaN(d.getTime())) return null;
+    var opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    try {
+      return d.toLocaleDateString(undefined, opts);
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function displayName(session) {
+    var raw = session.label || session.filename || session.id;
+    // Saved live-mic takes all share the internal "realtime-session.wav"
+    // filename — read as "Live session" (date/median distinguish takes).
+    return raw === "realtime-session.wav" ? "Live session" : raw;
+  }
+
+  function row(session) {
+    var meta = [];
+    var when = dateLabel(session.timestamp);
+    if (when) meta.push(when);
+    var dur = clock(session.duration_seconds);
+    if (dur) meta.push(dur);
+    var f0 = session.headlines && session.headlines.f0;
+    if (f0 != null) meta.push("median " + Math.round(f0) + " Hz");
+    var btn = el("button", {
+      class: "lib-row" + (session.id === state.activeId ? " on" : ""),
+      attrs: { type: "button", "data-session-id": session.id, "aria-pressed": session.id === state.activeId ? "true" : "false" },
+      on: { click: function () { if (state.onSelect) state.onSelect(session.id); } },
+      children: [
+        el("span", {
+          class: "font-600 truncate block",
+          text: displayName(session),
+          attrs: { title: session.filename || "" },
+        }),
+        el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: meta.join(" · ") }),
+      ],
+    });
+    return btn;
+  }
+
+  function render() {
+    while (host.firstChild) host.removeChild(host.firstChild);
+    host.appendChild(el("p", { class: "kicker mb-3", text: "Library" }));
+    if (!state.sessions.length) {
+      host.appendChild(el("p", {
+        class: "text-xs text-fog2",
+        text: state.loaded
+          ? "No recordings yet — drop an audio file to analyze one."
+          : "Loading…",
+      }));
+      return;
+    }
+    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+    state.sessions.forEach(function (s) { list.appendChild(row(s)); });
+    host.appendChild(list);
+  }
+
+  function refresh() {
+    return fetch(window.apiClient.listSessions())
+      .then(function (r) {
+        if (!r.ok) throw new Error("session list fetch failed (" + r.status + ")");
+        return r.json();
+      })
+      .then(function (data) {
+        state.sessions = (data && data.items) || [];
+        state.loaded = true;
+        render();
+      })
+      .catch(function (err) {
+        // Keep whatever the rail already shows — a transient failure must not
+        // blank the library out from under the user.
+        console.warn("Studio library refresh failed; keeping the current list.", err);
+        state.loaded = true;
+        render();
+      });
+  }
+
+  function setActive(sessionId) {
+    state.activeId = sessionId || null;
+    var rows = host.querySelectorAll(".lib-row");
+    for (var i = 0; i < rows.length; i++) {
+      var on = rows[i].getAttribute("data-session-id") === state.activeId;
+      rows[i].classList.toggle("on", on);
+      rows[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  window.VocalAnalyzerStudioLibrary = {
+    init: function (callbacks) {
+      state.onSelect = callbacks && callbacks.onSelect;
+      render();
+      refresh();
+    },
+    refresh: refresh,
+    setActive: setActive,
+  };
+})();

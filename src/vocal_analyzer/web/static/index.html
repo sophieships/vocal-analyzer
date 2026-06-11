@@ -195,6 +195,11 @@
       </div>
     </aside>
 
+    <!-- Studio library rail — the master list of saved sessions (rendered by
+         studio-library.js). The legacy sidebar above stays hidden on the
+         redesigned shell; this rail replaces its history panel. -->
+    <aside class="studio-library" id="studio-library" aria-label="Recording library"></aside>
+
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
 
@@ -313,12 +318,12 @@
         </div>
       </div>
 
-      <!-- Empty state -->
+      <!-- Default state: the detail pane before a session is picked -->
       <div class="empty-state" id="empty-state">
-        <h2>Voice Analysis Studio</h2>
-        <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline.</p>
-        <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>
-        <p style="font-size:0.75rem; color:var(--text-dim);">Supports WAV, MP3, AIFF</p>
+        <h2>Studio</h2>
+        <p>Pick a recording from the library to see its pitch, resonance, and quality mapped on an interactive timeline — or analyze a new one.</p>
+        <button class="upload-btn" id="empty-upload-btn">Upload audio file</button>
+        <p style="font-size:0.75rem; color:var(--text-dim);">or drop a file anywhere · WAV / MP3 / AIFF</p>
       </div>
 
     </main>
@@ -477,6 +482,7 @@
   <script src="studio-logic.js"></script>
   <script src="studio.js"></script>
   <script src="transcript.js"></script>
+  <script src="studio-library.js"></script>
   <script src="history.js"></script>
   <script src="realtime-client.js"></script>
   <script src="realtime-dashboard.js"></script>

@@ -427,7 +427,12 @@
     subscribeToJob(jobId, { generation: eventGeneration });
   }
 
-  // ── History sidebar ────────────────────────────────
+  // ── History sidebar + Studio library rail ─────────────────────────────
+  //
+  // The legacy sidebar (and its history list) is hidden on the redesigned
+  // shell; the library rail (window.VocalAnalyzerStudioLibrary) is the
+  // visible master list. Both refresh from the same events until the legacy
+  // shell is removed.
 
   const history = new HistorySidebar(
     document.getElementById('history-list'),
@@ -469,6 +474,7 @@
 
     currentJobId = jobId;
     currentSessionId = options && options.session ? jobId : null;
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(currentSessionId);
     eventGeneration += 1;
     setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
     if (typeof transportTitle !== 'undefined' && transportTitle) {
@@ -617,13 +623,18 @@
 
     if (currentSessionId === sessionId) {
       currentSessionId = null;
+      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
       hideResults();
       emptyState.style.display = '';
     }
     history.refresh();
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
   history.refresh();
+  if (window.VocalAnalyzerStudioLibrary) {
+    window.VocalAnalyzerStudioLibrary.init({ onSelect: (sessionId) => openSession(sessionId) });
+  }
 
   // ── Upload ──────────────────────────────────────────
 
@@ -721,6 +732,7 @@
       // below. Fixes the "no sessions until reload" bug (the gate used to skip
       // the refresh for non-current jobs).
       history.refresh();
+      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
       if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
         window.VocalAnalyzerHome.reload();
       }
@@ -839,6 +851,7 @@
     loadedResultId = jobId;
     if (reanalyzeBtn) reanalyzeBtn.disabled = false;
     history.refresh();
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
 
     try {
       await audio.load(window.apiClient.getJobAudio(jobId));
