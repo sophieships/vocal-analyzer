@@ -90,11 +90,16 @@ def test_static_index_shows_header_logo() -> None:
 
 
 def test_static_index_has_primary_nav() -> None:
-    """The shell exposes the Home / Analyze / Practice surfaces as nav routes."""
+    """The shell exposes the Home / Studio / Practice surfaces as nav routes.
+
+    The analysis tab is labeled for the place ("Open in Studio" rows land
+    there); the #analyze hash stays canonical so bookmarks survive."""
     source = (STATIC_DIR / "index.html").read_text()
 
     for route in ("home", "analyze", "practice"):
         assert f'data-route="{route}"' in source
+    assert 'href="#analyze">Studio</a>' in source
+    assert ">Analyze</a>" not in source
     # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
     # linked from the user-facing shell (UX review U7).
     assert 'href="#benchmarks"' not in source
