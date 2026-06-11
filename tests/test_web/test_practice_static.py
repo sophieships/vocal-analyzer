@@ -166,6 +166,73 @@ def test_practice_connection_drop_keeps_the_take() -> None:
     assert "resetTransport(msg" in on_error
 
 
+def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
+    """Stop finalizes the WAV into a held job (finalize: hold declared at
+    start, labeled after the exercise); analysis runs only on Save, and
+    nothing persists without one. The old discard-on-stop must not return."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'mode: "hold",' in source
+    assert '"Practice — " + exercise.title : "Practice — free practice"' in source
+    assert "state.client.stop();" in source
+    assert "state.client.discard();" not in source
+    on_stopped = "onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); }"
+    assert on_stopped in source
+    # The held job travels with its recap and clears for the next take.
+    assert "heldJobId: state.heldJobId," in source
+    assert "state.heldJobId = null;" in source
+
+
+def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
+    """Save = POST /jobs/{id}/analyze, then the practice record. The submit
+    has three honest outcomes: linked (202, or a retried Save's 409 whose
+    details.status says the job is already queued/analyzing/done), expired
+    (404, or a 409 on an errored job — the record saves WITHOUT session_id
+    and the note says the audio expired), or a retryable failure (the recap
+    stays). A dangling session_id must never be written: it renders as 'no
+    session' on Home, which would bury the expiry silently."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" })' in source
+    assert "if (r.status === 404) return { linked: false, expired: true };" in source
+    assert "body.details && body.details.status" in source
+    assert "queued: true, transcribing: true, analyzing: true, done: true" in source
+    assert "session_id: outcome.linked ? s.heldJobId : null," in source
+    assert '"Saved — the full analysis is running. "' in source
+    assert "the take's audio had expired" in source
+    # The old swallow-every-409 form must not come back.
+    assert "r.status !== 409" not in source
+
+
+def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
+    """A linked save subscribes to the job's SSE stream and updates the note
+    on done/error — otherwise a failed analysis reads as eternally
+    'running' (no surface shows errored jobs)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function watchSavedAnalysis(jobId)" in source
+    assert "new EventSource(api.getJobEvents(jobId))" in source
+    assert "if (outcome.linked) watchSavedAnalysis(s.heldJobId);" in source
+    assert '"Saved — the full analysis is ready. "' in source
+    assert '"Saved the summary — the full analysis failed. "' in source
+    # Native reconnect frames (no payload) are not failures; capped retries.
+    assert "if (!event.data) {" in source
+    assert "reconnects > 10" in source
+
+
+def test_practice_discard_deletes_the_held_take() -> None:
+    """Discard removes the held job's WAV server-side; a failed delete is
+    logged loudly (the watchdog reaps it later) and never blocks the next
+    take."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    discard = source[source.index("function discardSummary") : source.index("function saveSummary")]
+    assert 'fetch(api.deleteSession(held), { method: "DELETE" })' in discard
+    assert "r.status !== 404" in discard
+    assert "console.error" in discard
+    assert "showGauges();" in discard
+
+
 def test_practice_status_dot_pulses_only_while_live() -> None:
     """The bar's green ping next to "Stopped." read as still recording — the
     dot starts idle, arms on session start, and idles again on teardown."""

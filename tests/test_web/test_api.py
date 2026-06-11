@@ -3927,3 +3927,215 @@ def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
         },
     )
     assert resp.status_code == 422
+
+
+# ── Held realtime takes: the Save / Discard decision ──────────────────
+
+
+def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
+    """POST /jobs/{id}/analyze is the Save go-signal: the held job (WAV
+    already durable, settings already stored) flips to queued and lands on
+    the executor exactly once."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor,
+        "submit",
+        lambda fn, *args, **kwargs: submitted.append(args[0]),
+    )
+    _seed_job("held-1", status="held")
+
+    resp = client.post("/api/v1/jobs/held-1/analyze")
+
+    assert resp.status_code == 202
+    assert resp.json() == {"job_id": "held-1"}
+    assert submitted == ["held-1"]
+    job = api._get_job_store().get("held-1")
+    assert job.status == "queued"
+
+
+def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
+    """A job that is not waiting on a save decision must not be re-submitted
+    through this endpoint — that would race the worker already running it."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
+    for job_id, status in (("q-1", "queued"), ("d-1", "done")):
+        _seed_job(job_id, status=status)
+
+        resp = client.post(f"/api/v1/jobs/{job_id}/analyze")
+
+        assert resp.status_code == 409, status
+        assert resp.json()["code"] == "job_not_held"
+    assert submitted == []
+
+
+def test_analyze_held_job_404s_for_unknown_job(client):
+    resp = client.post("/api/v1/jobs/nope/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "job_not_found"
+
+
+def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    _seed_job("held-2", status="held")
+    job = api._get_job_store().get("held-2")
+    Path(job.audio_path).unlink()
+
+    resp = client.post("/api/v1/jobs/held-2/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "audio_not_found"
+
+
+def test_delete_session_accepts_a_held_take(client):
+    """Discard deletes the held job and its WAV — a held job has no worker
+    touching it, so the delete cannot race an in-flight analysis."""
+    _seed_job("held-3", status="held")
+    audio = Path(api._get_job_store().get("held-3").audio_path)
+    assert audio.exists()
+
+    resp = client.delete("/api/v1/sessions/held-3")
+
+    assert resp.status_code == 204
+    assert api._get_job_store().get("held-3") is None
+    assert not audio.exists()
+
+
+def test_delete_session_still_rejects_in_flight_jobs(client):
+    """Queued/analyzing jobs stay undeletable — a worker may be writing."""
+    for job_id, status in (("q-2", "queued"), ("a-2", "analyzing")):
+        _seed_job(job_id, status=status)
+
+        resp = client.delete(f"/api/v1/sessions/{job_id}")
+
+        assert resp.status_code == 404, status
+        assert api._get_job_store().get(job_id) is not None
+
+
+def test_practice_record_post_accepts_and_returns_session_id(client):
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 42.0,
+            "percent_in_target": 61.5,
+            "exercise": "Pitch glide",
+            "session_id": "abc12345",
+        },
+    )
+
+    assert resp.status_code == 201
+    assert resp.json()["session_id"] == "abc12345"
+    listed = client.get("/api/v1/practice-records").json()["items"]
+    assert listed[0]["session_id"] == "abc12345"
+
+
+def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
+    """An abandoned hold (recap never resolved) is DELETED by the sweep —
+    erroring it would strand a WAV no API path can remove."""
+    _seed_job("held-stale", status="held", last_heartbeat=100.0)
+    audio = Path(api._get_job_store().get("held-stale").audio_path)
+    assert audio.exists()
+
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+
+    assert api._get_job_store().get("held-stale") is None
+    assert not audio.exists()
+
+
+def test_watchdog_leaves_fresh_held_jobs_alone(client):
+    """A hold inside the timeout window — a recap the user is looking at —
+    must survive the sweep untouched."""
+    _seed_job("held-fresh", status="held", last_heartbeat=100.0)
+
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS - 5)
+
+    job = api._get_job_store().get("held-fresh")
+    assert job is not None
+    assert job.status == "held"
+
+
+def test_reconcile_deletes_held_jobs_from_a_previous_process(client):
+    """A restart kills the recap that owned the hold — nothing can resolve it
+    now, so reconcile deletes it instead of stranding an errored WAV."""
+    _seed_job("held-orphan", status="held")
+    audio = Path(api._get_job_store().get("held-orphan").audio_path)
+
+    api.reconcile_abandoned_jobs()
+
+    assert api._get_job_store().get("held-orphan") is None
+    assert not audio.exists()
+
+
+def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
+    """Save on a hold past the watchdog window reads as job-not-found (the
+    sweep at the endpoint's entry deletes it first) — not a misleading 409
+    the client would take as "already submitted"."""
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    _seed_job("held-old", status="held", last_heartbeat=100.0)  # epoch-stale
+
+    resp = client.post("/api/v1/jobs/held-old/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "job_not_found"
+
+
+def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch):
+    """The client needs to distinguish 'already submitted — proceed' from
+    'errored/expired — degrade honestly'; the 409 details carry the status."""
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    for job_id, status in (("st-q", "queued"), ("st-d", "done"), ("st-e", "error")):
+        _seed_job(job_id, status=status)
+
+        resp = client.post(f"/api/v1/jobs/{job_id}/analyze")
+
+        assert resp.status_code == 409, status
+        assert resp.json()["details"]["status"] == status
+
+
+def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
+    """If the status-guarded transition loses (a concurrent Save or Discard
+    got there first), nothing is submitted — the executor fires exactly once
+    per held job no matter how the race lands."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
+    )
+    _seed_job("held-race", status="held")
+    real_transition = api._get_job_store().transition
+
+    def steal_then_transition(job_id, **kwargs):
+        # Simulate the race: another Save wins the flip between this
+        # request's status check and its transition attempt.
+        real_transition(job_id, from_status="held", status="queued")
+        return real_transition(job_id, **kwargs)
+
+    monkeypatch.setattr(api._get_job_store(), "transition", steal_then_transition)
+
+    resp = client.post("/api/v1/jobs/held-race/analyze")
+
+    assert resp.status_code == 409
+    assert resp.json()["details"]["status"] == "queued"
+    assert submitted == []
+
+
+def test_held_label_survives_completion_into_the_session_list(client, monkeypatch):
+    """The whole link rests on this seam: a held take's label ('Practice —
+    Pitch glide') must survive _mark_job_terminal's filename fallback (gated
+    on label is None) and surface in GET /sessions, or Home's dedupe stops
+    matching and every saved take completes as 'realtime-session.wav'."""
+    monkeypatch.setattr(
+        api._executor,
+        "submit",
+        lambda fn, job_id, *a, **k: api._mark_job_terminal(job_id, status="done"),
+    )
+    _seed_job("held-label", status="held", filename="realtime-session.wav")
+    api._get_job_store().update("held-label", label="Practice — Pitch glide")
+
+    resp = client.post("/api/v1/jobs/held-label/analyze")
+    assert resp.status_code == 202
+
+    items = client.get("/api/v1/sessions").json()["items"]
+    listed = next(item for item in items if item["id"] == "held-label")
+    assert listed["label"] == "Practice — Pitch glide"

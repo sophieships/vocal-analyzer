@@ -19,6 +19,11 @@ class PracticeRecordCreate(BaseDTO):
     # Free-form display label; intentionally not validated against the exercise
     # library — a stale/unknown label is harmless metadata, never an index key.
     exercise: str | None = None
+    # The full analysis session saved from this take (a held realtime job the
+    # user chose to keep). Not validated against the job store: the analysis
+    # may still be queued when the record is written, and a later-deleted
+    # session leaves a dangling id the UI treats as "no session".
+    session_id: str | None = Field(default=None, max_length=64)
     median_pitch_hz: float | None = None
     median_dispersion_hz: float | None = None
     target_low: float | None = None

@@ -83,6 +83,10 @@
         </section>
       </div>
     </aside>
+    <aside aria-label="Recording library" class="studio-library" id="studio-library">
+      <p class="kicker mb-3">Library</p>
+      <p class="text-xs text-fog2">No recordings yet — drop an audio file to analyze one.</p>
+    </aside>
     <main class="dashboard-main" id="dashboard-main">
       <section aria-label="Live microphone preview" class="realtime-panel hidden" id="realtime-panel">
         <div class="realtime-header">
@@ -382,10 +386,10 @@
         </div>
       </div>
       <div class="empty-state" id="empty-state" style="display: none;">
-        <h2>Voice Analysis Studio</h2>
-        <p>Upload a voice recording to see your pitch, formants, and resonance mapped on an interactive timeline.</p>
-        <button class="upload-btn" id="empty-upload-btn">Upload Audio File</button>
-        <p style="font-size:0.75rem; color:var(--text-dim);">Supports WAV, MP3, AIFF</p>
+        <h2>Studio</h2>
+        <p>Pick a recording from the library to see its pitch, resonance, and quality mapped on an interactive timeline — or analyze a new one.</p>
+        <button class="upload-btn" id="empty-upload-btn">Upload audio file</button>
+        <p style="font-size:0.75rem; color:var(--text-dim);">or drop a file anywhere · WAV / MP3 / AIFF</p>
       </div>
     </main>
   </div>

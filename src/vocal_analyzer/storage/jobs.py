@@ -29,7 +29,13 @@ DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
 logger = logging.getLogger(__name__)
 
 JobKind = Literal["analyze"]
-JobStatus = Literal["queued", "transcribing", "analyzing", "done", "error"]
+# "held": the audio is finalized and durable but analysis is deliberately not
+# submitted — a realtime take waiting on the user's Save/Discard decision.
+# Abandoned holds are DELETED (job + WAV) by the watchdog sweep and the
+# startup reconcile — erroring them would strand audio no API path can
+# remove. Save responds with 404 after that, and the client degrades to a
+# summary-only record.
+JobStatus = Literal["queued", "held", "transcribing", "analyzing", "done", "error"]
 
 
 class UnsupportedSchemaVersionError(Exception):
@@ -306,6 +312,46 @@ class JobStore:
             self._write_blob(updated)
             self._upsert_row(conn, updated)
         return updated
+
+    def transition(self, job_id: str, *, from_status: JobStatus, **fields: Any) -> Job | None:
+        """Update a job only if it is currently in ``from_status``.
+
+        The status check and the write share one transaction, so two
+        concurrent callers cannot both win the same transition (e.g. two Save
+        clicks both submitting a held job's analysis). Returns the updated
+        job, or None when the job is missing or not in ``from_status``.
+        """
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT status FROM jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+            if row is None or row["status"] != from_status:
+                return None
+            current = self.get(job_id)
+            if current is None or current.status != from_status:
+                return None
+            updated = current.with_updates(**fields)
+            self._write_blob(updated)
+            self._upsert_row(conn, updated)
+            return updated
+
+    def delete_if_status(self, job_id: str, status: JobStatus) -> bool:
+        """Delete a job (row + on-disk artifacts) only if it still has ``status``.
+
+        Used by the held-take sweep: a concurrent Save may have just
+        transitioned the job out of ``held``, and deleting it then would pull
+        the audio out from under a queued analysis.
+        """
+        with self._transaction() as conn:
+            deleted = conn.execute(
+                "DELETE FROM jobs WHERE id = ? AND status = ?",
+                (job_id, status),
+            ).rowcount
+        if deleted:
+            job_dir = self._job_dir(job_id)
+            if job_dir.exists():
+                shutil.rmtree(job_dir)
+        return deleted > 0
 
     def get(self, job_id: str) -> Job | None:
         path = self._job_path(job_id)

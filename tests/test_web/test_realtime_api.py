@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -64,6 +66,109 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
             assert message["type"] == "packet"
 
 
+def test_realtime_stop_with_hold_finalizes_audio_without_submitting(
+    tmp_path, monkeypatch
+) -> None:
+    """A start message carrying finalize {mode: hold, label} makes stop write
+    the durable WAV and create the job in the 'held' status — analysis is
+    deliberately NOT submitted (that is the Save decision) and the session
+    list never shows the held take."""
+    from vocal_analyzer.storage.jobs import JobStore
+    from vocal_analyzer.web import api
+
+    store = JobStore(tmp_path / "jobstore")
+    monkeypatch.setattr(api, "_job_store", store)
+    submitted: list[str] = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
+
+    fixture = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=1.5,  # past MIN_DURATION_SECONDS so finalize succeeds
+    )
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": config.to_dict(),
+                "finalize": {"mode": "hold", "label": "Pitch glide"},
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+        while True:
+            message = websocket.receive_json()
+            if message["type"] == "stopped":
+                break
+            assert message["type"] == "packet"
+
+        assert message["held"] is True
+        job_id = message["job_id"]
+
+        job = store.get(job_id)
+        assert job is not None
+        assert job.status == "held"
+        assert job.label == "Pitch glide"
+        assert job.audio_path is not None
+        assert Path(job.audio_path).exists()
+        assert submitted == []  # analysis waits for the Save decision
+
+        sessions = client.get("/api/v1/sessions").json()
+        assert all(item["id"] != job_id for item in sessions["items"])
+
+
+def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> None:
+    """The default stop path (no finalize block) still submits analysis
+    immediately — the live-preview dashboard flow is unchanged."""
+    from vocal_analyzer.storage.jobs import JobStore
+    from vocal_analyzer.web import api
+
+    store = JobStore(tmp_path / "jobstore")
+    monkeypatch.setattr(api, "_job_store", store)
+    submitted: list[str] = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
+
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=1.5)
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+        while True:
+            message = websocket.receive_json()
+            if message["type"] == "stopped":
+                break
+            assert message["type"] == "packet"
+
+        assert "held" not in message
+        job = store.get(message["job_id"])
+        assert job is not None
+        assert job.status == "queued"
+        assert submitted == ["analysis"]
+
+
 def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
     with (
         TestClient(create_app()) as client,
@@ -106,3 +211,29 @@ def test_realtime_router_does_not_change_existing_rest_routes() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("finalize", "expected"),
+    [
+        ({"mode": "hold"}, (True, None)),
+        ({"mode": "hold", "label": "  Pitch glide  "}, (True, "Pitch glide")),
+        ({"mode": "hold", "label": "x" * 300}, (True, "x" * 120)),
+        ({"mode": "hold", "label": 42}, (True, None)),
+        ({"mode": "hold", "label": ""}, (True, None)),
+        ({"mode": "submit"}, (False, None)),
+        ({"mode": "Hold"}, (False, None)),  # exact match only
+        ("hold", (False, None)),  # not a mapping
+        (None, (False, None)),
+    ],
+)
+def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -> None:
+    """Anything other than a well-formed {mode: 'hold'} keeps the default
+    submit-on-stop behaviour; labels are trimmed, capped, and only strings."""
+    from vocal_analyzer.web.realtime_api import _finalize_intent_from_start_message
+
+    payload = {"type": "start"}
+    if finalize is not None:
+        payload["finalize"] = finalize
+
+    assert _finalize_intent_from_start_message(payload) == expected

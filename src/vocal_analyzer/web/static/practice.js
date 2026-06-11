@@ -72,6 +72,9 @@
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
+    // The held analysis job for the current take: the server finalized the
+    // WAV on Stop but defers analysis until Save (Discard deletes it).
+    heldJobId: null,
     startMs: 0,
     stoppedAtMs: 0,
     voicedS: 0,
@@ -144,7 +147,9 @@
   function makeGauge(def) {
     var g = { def: def };
     function ang(v) { return A0 + L.pitchFraction(v, def.min, def.max) * (A1 - A0); }
-    var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto;max-width:300px" });
+    // No inline max-width: .practice-ring (app.css) owns the size so short
+    // viewports can shrink the ring (width: min(360px, 34vh)).
+    var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
     g.band = svgEl("path", { class: "ring-band", d: "" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
@@ -156,7 +161,7 @@
     g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
       el("p", { class: "kicker mb-4", text: def.title }),
-      el("div", { class: "relative practice-ring w-full max-w-[300px]", children: [
+      el("div", { class: "relative practice-ring w-full", children: [
         svg,
         el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
           el("div", { class: "flex items-baseline gap-1", children: [
@@ -323,7 +328,7 @@
       // Gauge choice is per-surface customization: persisted as the ring
       // block's fields in preferences.layout.practice (additive, catalog-
       // validated), so it survives reloads like any layout edit.
-      el("div", { class: "w-full flex items-center justify-between gap-4 mb-6", children: [
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4", children: [
         el("p", { class: "kicker", text: "Live gauges" }),
         ui.gaugePicker,
       ] }),
@@ -333,11 +338,12 @@
     // The primary action sits with the meter it drives — Start/Stop used to
     // live in the far top-right bar, diagonally across the page from the ring
     // (UX review U12). Hidden while the recap holds its single decision.
-    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] });
+    ui.transportRow = el("div", { class: "practice-transport flex items-center gap-3 mt-5", children: [ui.stopBtn, ui.startBtn] });
     // Post-save confirmation that says where the session went (it reads as
     // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
     ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
-      el("span", { text: "Saved to your practice log. " }),
+      ui.savedNoteText,
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
@@ -357,7 +363,7 @@
       ] }),
     ] }));
 
-    main.appendChild(el("section", { class: "reveal practice-hero rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
+    main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
         el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
           ui.gaugePanel,
@@ -389,13 +395,16 @@
       ] }),
     ] }));
 
-    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "trace" }, children: [
+    main.appendChild(el("section", { class: "reveal rule pt-4 pb-5", attrs: { "data-block": "trace" }, children: [
       el("div", { class: "flex items-center justify-between mb-3", children: [
         el("p", { class: "kicker", text: "Live pitch trace" }),
         el("span", { class: "text-[.62rem] text-fog2", text: "last 8 seconds" }),
       ] }),
       (function () {
-        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", style: "height:auto", preserveAspectRatio: "none" });
+        // Height comes from .practice-trace (a viewport clamp) — with
+        // preserveAspectRatio:none the trace stretches, so short laptop
+        // viewports trade trace height for a no-scroll surface.
+        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", preserveAspectRatio: "none" });
         s.appendChild(svgEl("line", { x1: "0", y1: "70", x2: "600", y2: "70", stroke: "var(--line)", "stroke-width": "1" }));
         s.appendChild(ui.trace);
         return s;
@@ -460,6 +469,7 @@
     state.pitchSamples = [];
     state.dispersionSamples = [];
     state.trace = [];
+    state.heldJobId = null;
     state.startMs = 0;
     state.stoppedAtMs = 0;
     state.voicedS = 0;
@@ -473,9 +483,10 @@
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
       onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
-      // Practice finishes via `discard` (see stop()), so the terminal event is
-      // `discarded`; summarize on either terminal so the recap always appears.
-      onStopped: function () { finishSession(); },
+      // Stop finalizes the WAV into a held job (finalize: hold declared at
+      // start) — Save submits its analysis, Discard deletes it. The recap
+      // appears on either terminal so a legacy discard can't strand the UI.
+      onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); },
       onDiscarded: function () { finishSession(); },
       // A drop mid-take must not cost the session: the recap is computed
       // client-side from packets already streamed, so finish into the recap
@@ -499,23 +510,30 @@
     // library map — same contract realtime-dashboard.js uses.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     if (exercise) config.exercise = exercise;
+    // Hold the finalized WAV for the Save decision instead of auto-running
+    // analysis; the label pre-names the eventual session after the exercise.
+    var finalize = {
+      mode: "hold",
+      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
+    };
     setStatus("Requesting microphone…");
-    Promise.resolve(state.client.start({ config })).catch(function (err) {
+    Promise.resolve(state.client.start({ config: config, finalize: finalize })).catch(function (err) {
       resetTransport((err && err.message) || "Could not start the microphone.");
     });
   }
 
   function stop() {
     if (!state.running || !state.client) return;
-    // Finish with `discard`, not `stop`: practice never persists a full
-    // analysis session (decision #10). The summary is computed client-side from
-    // the streamed packets, so the server's finalized job/WAV is not needed.
+    // Finish with `stop`: the server writes the durable WAV into a held job
+    // (analysis deferred — finalize: hold was declared at start) so the Save
+    // decision can run the same full analysis an upload gets. Discard deletes
+    // the held job; nothing persists without an explicit Save.
     state.finishing = true;
     // Freeze the session length at the click, not after the server round
     // trip, so the recap doesn't inflate by the teardown latency.
     state.stoppedAtMs = Date.now();
     setStatus("Finishing…");
-    state.client.discard();
+    state.client.stop();
   }
 
   function resetTransport(msg) {
@@ -590,7 +608,12 @@
       duration: durationS,
       summary: summary,
       exerciseTitle: exercise ? exercise.title : null,
+      // The held job travels with the recap it belongs to — a connection
+      // drop (no stop round-trip) leaves it null and Save degrades honestly
+      // to a summary-only record.
+      heldJobId: state.heldJobId,
     };
+    state.heldJobId = null;
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
@@ -613,25 +636,95 @@
     showRecap();
   }
 
-  function discardSummary() { state.lastSummary = null; showGauges(); }
+  function discardSummary() {
+    var held = state.lastSummary && state.lastSummary.heldJobId;
+    state.lastSummary = null;
+    if (held) {
+      // Delete the held take's WAV/job. On failure the job lingers until the
+      // server watchdog reaps it — log loudly, never block the next take.
+      fetch(api.deleteSession(held), { method: "DELETE" }).then(function (r) {
+        if (!r.ok && r.status !== 404) throw new Error("discard delete failed (" + r.status + ")");
+      }).catch(function (err) {
+        console.error("Practice discard failed to delete the held take", err);
+      });
+    }
+    showGauges();
+  }
+
+  // After a linked Save, follow the analysis to its terminal state — no
+  // surface shows errored jobs, so without this a failed analysis would be
+  // presented as eternally "running". Same SSE stream Home uses for uploads.
+  function watchSavedAnalysis(jobId) {
+    if (typeof EventSource === "undefined" || !api.getJobEvents) return;
+    var source = new EventSource(api.getJobEvents(jobId));
+    var reconnects = 0;
+    source.addEventListener("done", function () {
+      source.close();
+      ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
+    });
+    source.addEventListener("error", function (event) {
+      if (!event.data) {
+        // Native transient reconnect (no payload) — let the browser retry,
+        // capped so a dead server doesn't leave a zombie connection.
+        reconnects += 1;
+        if (reconnects > 10) source.close();
+        return;
+      }
+      source.close();
+      ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
+    });
+  }
 
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
     ui.saveBtn.disabled = true; // one record per session — no double-submit
     ui.saveError.style.display = "none";
-    fetch(api.practiceRecords(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        duration_seconds: s.duration,
-        percent_in_target: s.summary.percentInTarget,
-        exercise: s.exerciseTitle,
-        median_pitch_hz: s.summary.medianPitch,
-        median_dispersion_hz: s.summary.medianDispersion,
-        target_low: state.target.low,
-        target_high: state.target.high,
-      }),
+    // Save = run the full analysis on the held take (same pipeline as an
+    // upload), then write the summary record linking to it. The submit
+    // resolves three ways: linked (submitted now, or a retried Save finds it
+    // already queued/analyzing/done), expired (the held take is gone — the
+    // watchdog deletes abandoned holds — degrade to a summary-only record
+    // and say so), or a retryable failure (throw; the recap stays).
+    var ALREADY_SUBMITTED = { queued: true, transcribing: true, analyzing: true, done: true };
+    var submitAnalysis = !s.heldJobId
+      ? Promise.resolve({ linked: false, expired: false })
+      : fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" }).then(function (r) {
+          if (r.ok) return { linked: true, expired: false };
+          if (r.status === 404) return { linked: false, expired: true };
+          if (r.status === 409) {
+            return r.json().catch(function () { return {}; }).then(function (body) {
+              var status = body && body.details && body.details.status;
+              return ALREADY_SUBMITTED[status]
+                ? { linked: true, expired: false }
+                : { linked: false, expired: true };
+            });
+          }
+          return r.text().then(function (body) {
+            var e = new Error("analysis submit failed (" + r.status + "): " + body);
+            e.status = r.status;
+            throw e;
+          });
+        });
+    var outcome;
+    submitAnalysis.then(function (resolved) {
+      outcome = resolved;
+      return fetch(api.practiceRecords(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          duration_seconds: s.duration,
+          percent_in_target: s.summary.percentInTarget,
+          exercise: s.exerciseTitle,
+          median_pitch_hz: s.summary.medianPitch,
+          median_dispersion_hz: s.summary.medianDispersion,
+          target_low: state.target.low,
+          target_high: state.target.high,
+          // Never link a session that will not exist — a dangling id renders
+          // as "no session" on Home, which would bury the expiry silently.
+          session_id: outcome.linked ? s.heldJobId : null,
+        }),
+      });
     }).then(function (r) {
       if (!r.ok) {
         // Read the body before throwing — FastAPI's 4xx bodies say exactly
@@ -645,6 +738,12 @@
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take, with a
       // quiet confirmation under the transport that says where the save went.
+      ui.savedNoteText.textContent = outcome.linked
+        ? "Saved — the full analysis is running. "
+        : (outcome.expired
+          ? "Saved the summary — the take's audio had expired, so no full analysis. "
+          : "Saved to your practice log. ");
+      if (outcome.linked) watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
       showGauges();
       ui.savedNote.style.display = "";

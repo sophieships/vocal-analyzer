@@ -90,14 +90,48 @@ def test_static_index_shows_header_logo() -> None:
 
 
 def test_static_index_has_primary_nav() -> None:
-    """The shell exposes the Home / Analyze / Practice surfaces as nav routes."""
+    """The shell exposes the Home / Studio / Practice surfaces as nav routes.
+
+    The analysis tab is labeled for the place ("Open in Studio" rows land
+    there); the #analyze hash stays canonical so bookmarks survive."""
     source = (STATIC_DIR / "index.html").read_text()
 
     for route in ("home", "analyze", "practice"):
         assert f'data-route="{route}"' in source
+    assert 'href="#analyze">Studio</a>' in source
+    assert ">Analyze</a>" not in source
     # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
     # linked from the user-facing shell (UX review U7).
     assert 'href="#benchmarks"' not in source
+
+
+def test_practice_surface_fits_the_viewport_by_design() -> None:
+    """The practice surface is a live cockpit: gauges yield to viewport
+    height, the trace flexes instead of holding a fixed aspect, no fixed
+    hero height forces a scroll, and the footer hides while practicing."""
+    css = (STATIC_DIR / "app.css").read_text()
+    practice_js = (STATIC_DIR / "practice.js").read_text()
+
+    assert "width: min(360px, 34vh)" in css
+    assert "height: clamp(110px, 15vh, 230px)" in css
+    assert "body:has(#practice-view:not(.hidden)) > footer" in css
+    assert "min-height: 510px" not in css
+    # The ring/trace sizes are CSS-owned — inline caps must not creep back.
+    assert "max-width:300px" not in practice_js
+    assert 'practice-trace", style: "height:auto"' not in practice_js
+
+
+def test_practice_transport_leads_the_stack_on_phones() -> None:
+    """With two gauges stacked, Start would land below the fold on a phone —
+    a Start you must scroll to is a Start that doesn't get pressed. The
+    transport flex-orders to the top of the hero column under 640px."""
+    css = (STATIC_DIR / "app.css").read_text()
+    practice_js = (STATIC_DIR / "practice.js").read_text()
+
+    assert "practice-transport" in practice_js
+    assert "@media (max-width: 639.98px)" in css
+    mobile = css[css.index("@media (max-width: 639.98px)") :]
+    assert ".practice-transport" in mobile.split("}")[0] + "}" or "order: -1" in mobile
 
 
 def test_static_index_has_settings_affordance() -> None:

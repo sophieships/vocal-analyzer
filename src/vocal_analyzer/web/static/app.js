@@ -408,7 +408,6 @@
   let loadedResultId = null;
   let eventGeneration = 0;
   let realtimeDashboard = null;
-  let latestSessionAutoloaded = false;
 
   function beginRealtimePreview() {
     eventGeneration += 1;
@@ -428,7 +427,12 @@
     subscribeToJob(jobId, { generation: eventGeneration });
   }
 
-  // ── History sidebar ────────────────────────────────
+  // ── History sidebar + Studio library rail ─────────────────────────────
+  //
+  // The legacy sidebar (and its history list) is hidden on the redesigned
+  // shell; the library rail (window.VocalAnalyzerStudioLibrary) is the
+  // visible master list. Both refresh from the same events until the legacy
+  // shell is removed.
 
   const history = new HistorySidebar(
     document.getElementById('history-list'),
@@ -447,6 +451,12 @@
   }
 
   async function loadJob(jobId, options) {
+    // Last click wins: rapid A→B picks race their fetches, and the loser
+    // must not paint the pane (the deep-linked URL would say B while the
+    // pane shows A). Window-scoped so the node test harnesses, which stub
+    // `window`, see an ordinary property rather than a free identifier.
+    const loadToken = (window.__studioLoadGeneration || 0) + 1;
+    window.__studioLoadGeneration = loadToken;
     let data;
     try {
       setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
@@ -461,6 +471,7 @@
       setStatus('Failed to load result: ' + err.message, true);
       return;
     }
+    if (loadToken !== window.__studioLoadGeneration) return; // superseded
 
     const result = data.result;
     if (!result) {
@@ -470,6 +481,7 @@
 
     currentJobId = jobId;
     currentSessionId = options && options.session ? jobId : null;
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(currentSessionId);
     eventGeneration += 1;
     setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
     if (typeof transportTitle !== 'undefined' && transportTitle) {
@@ -618,30 +630,21 @@
 
     if (currentSessionId === sessionId) {
       currentSessionId = null;
+      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
       hideResults();
       emptyState.style.display = '';
+      // Drop the dead deep link without adding a history entry.
+      if (window.location.hash === '#analyze/' + sessionId) {
+        window.history.replaceState(null, '', '#analyze');
+      }
     }
     history.refresh();
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
   history.refresh();
-
-  async function maybeLoadLatestSession() {
-    if (latestSessionAutoloaded || currentJobId || currentSessionId) return;
-    latestSessionAutoloaded = true;
-    let data;
-    try {
-      const resp = await fetch(window.apiClient.listSessions());
-      if (!resp.ok) return;
-      data = await resp.json();
-    } catch (_err) {
-      return;
-    }
-    const sessions = Array.isArray(data && data.items)
-      ? data.items
-      : (Array.isArray(data && data.sessions) ? data.sessions : []);
-    if (!sessions.length || !sessions[0].id) return;
-    await loadSession(sessions[0].id);
+  if (window.VocalAnalyzerStudioLibrary) {
+    window.VocalAnalyzerStudioLibrary.init({ onSelect: (sessionId) => openSession(sessionId) });
   }
 
   // ── Upload ──────────────────────────────────────────
@@ -740,6 +743,7 @@
       // below. Fixes the "no sessions until reload" bug (the gate used to skip
       // the refresh for non-current jobs).
       history.refresh();
+      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
       if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
         window.VocalAnalyzerHome.reload();
       }
@@ -858,6 +862,7 @@
     loadedResultId = jobId;
     if (reanalyzeBtn) reanalyzeBtn.disabled = false;
     history.refresh();
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
 
     try {
       await audio.load(window.apiClient.getJobAudio(jobId));
@@ -1033,15 +1038,27 @@
   const routeLinks = document.querySelectorAll('[data-route]');
   const headerCustomizeBtn = document.getElementById('header-customize-btn');
 
-  function currentRoute() {
-    const hash = (window.location.hash || '').replace(/^#/, '');
-    // Own-property check, not ROUTES[hash]: a bare object literal would treat
+  // Hash shape: #<route> or #analyze/<session-id> (a deep link into Studio).
+  // The arg segment is opaque to every other surface — their isActive checks
+  // compare the full hash against their own bare route name and stay false.
+  function parseRoute() {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    const slash = raw.indexOf('/');
+    const name = slash === -1 ? raw : raw.slice(0, slash);
+    const arg = slash === -1 ? null : raw.slice(slash + 1);
+    // Own-property check, not ROUTES[name]: a bare object literal would treat
     // inherited keys (#toString, #constructor, ...) as valid routes and blank
     // every view. Unknown hashes fall back to the default route.
-    return Object.prototype.hasOwnProperty.call(ROUTES, hash) ? hash : DEFAULT_ROUTE;
+    return Object.prototype.hasOwnProperty.call(ROUTES, name)
+      ? { route: name, arg: arg || null }
+      : { route: DEFAULT_ROUTE, arg: null };
   }
 
-  function applyRoute(route) {
+  function currentRoute() {
+    return parseRoute().route;
+  }
+
+  function applyRoute(route, arg) {
     Object.keys(ROUTES).forEach((name) => {
       const view = document.getElementById(ROUTES[name]);
       if (view) view.classList.toggle('hidden', name !== route);
@@ -1052,8 +1069,9 @@
     if (headerCustomizeBtn) {
       headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
     }
-    if (route === 'analyze') {
-      maybeLoadLatestSession();
+    if (route === 'analyze' && arg && arg !== currentSessionId) {
+      // Deep link: #analyze/<id> loads that session (reload-safe, shareable).
+      loadSession(arg);
     }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
@@ -1068,8 +1086,12 @@
     }
   }
 
-  window.addEventListener('hashchange', () => applyRoute(currentRoute()));
-  applyRoute(currentRoute());
+  window.addEventListener('hashchange', () => {
+    const parsed = parseRoute();
+    applyRoute(parsed.route, parsed.arg);
+  });
+  const bootRoute = parseRoute();
+  applyRoute(bootRoute.route, bootRoute.arg);
 
   // Theme toggle (initial theme already set pre-paint by theme.js).
   const themeToggleBtn = document.getElementById('theme-toggle');
@@ -1091,11 +1113,16 @@
     });
   }
 
-  // Open a saved session on the Analyze surface (used by the Home library's
-  // "Open in Studio" rows).
+  // Open a saved session on the Analyze surface (Home's "Open in Studio"
+  // rows and the Studio library rail) via its deep link, so the selection
+  // survives reloads and the URL is shareable.
   function openSession(sessionId) {
-    navigate('analyze');
-    loadSession(sessionId);
+    const target = 'analyze/' + sessionId;
+    if (window.location.hash.replace(/^#/, '') === target) {
+      applyRoute('analyze', sessionId); // hash unchanged — no hashchange will fire
+    } else {
+      window.location.hash = target; // triggers hashchange -> applyRoute
+    }
   }
 
   window.VocalAnalyzerApp = {

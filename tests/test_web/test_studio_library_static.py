@@ -1,0 +1,64 @@
+"""Static wiring coverage for the Studio library rail (studio-library.js).
+
+The rail is the master half of Studio's master-detail view; these tests pin
+the contract-critical wiring as source assertions (the project convention for
+DOM-heavy modules — see test_practice_static.py).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+STATIC_DIR = Path("src/vocal_analyzer/web/static")
+
+
+def test_library_rail_is_wired_into_the_studio_shell() -> None:
+    index = (STATIC_DIR / "index.html").read_text()
+
+    assert 'id="studio-library"' in index
+    # The module must load before app.js, which calls init() at boot.
+    assert index.index("studio-library.js") < index.index('src="app.js"')
+
+
+def test_library_selection_flows_through_app_js() -> None:
+    """Clicks report to app.js (which owns the detail pane); session loads
+    mark the active row; deletes clear it; session-list refreshes hit both
+    the legacy hidden history and the visible rail."""
+    app = (STATIC_DIR / "app.js").read_text()
+
+    init_call = (
+        "window.VocalAnalyzerStudioLibrary.init("
+        "{ onSelect: (sessionId) => openSession(sessionId) })"
+    )
+    assert init_call in app
+    assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
+    assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
+    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") >= 3
+
+
+def test_library_rows_read_like_home_recordings() -> None:
+    """Same display language as Home: live takes read as 'Live session',
+    rows carry date · duration · median pitch, and the active row is an
+    aria-pressed toggle."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+
+    assert '"realtime-session.wav" ? "Live session"' in source
+    assert '"median " + Math.round(f0) + " Hz"' in source
+    assert '"aria-pressed"' in source
+    assert "classList.toggle(\"on\", on)" in source
+
+
+def test_library_refresh_failures_keep_the_current_list() -> None:
+    """Refresh failures keep an already-loaded list; a failed FIRST load
+    renders an error with a Retry — not the affirmative 'No recordings yet'
+    copy, which would tell a user with fifty sessions their library is
+    empty."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+
+    assert 'throw new Error("session list fetch failed (" + r.status + ")")' in source
+    assert "keeping the current list" in source
+    assert "state.failed = true;" in source
+    assert "state.failed = false;" in source
+    assert '"Couldn\'t load the library."' in source
+    assert 'text: "Retry"' in source
+    assert "on: { click: refresh }" in source

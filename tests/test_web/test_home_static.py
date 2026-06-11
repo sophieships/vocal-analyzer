@@ -34,8 +34,20 @@ def test_home_recordings_renders_the_merged_activity_stream() -> None:
     source = (STATIC_DIR / "home.js").read_text()
 
     assert "M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords)" in source
-    branch = 'entry.kind === "practice" ? practiceRow(entry.item) : recordingRow(entry.item)'
-    assert branch in source
+    assert "practiceRow(entry.item, entry.sessionId)" in source
     # Practice rows keep their metadata and read as practice, not recordings.
     assert 'rec.exercise || "Free practice"' in source
     assert 'text: "Practice"' in source
+
+
+def test_home_linked_practice_rows_open_in_studio() -> None:
+    """A practice take that saved a full analysis opens in Studio from its
+    own row (mergedActivity folds the bare session row away); unlinked rows
+    render no dead Open button."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    start = source.index("function practiceRow")
+    practice_fn = source[start : source.index("function inflightRow")]
+    assert "var open = !sessionId ? null :" in practice_fn
+    assert 'text: "Open in Studio"' in practice_fn
+    assert "window.VocalAnalyzerApp.openSession(sessionId)" in practice_fn
