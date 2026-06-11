@@ -46,6 +46,30 @@ def test_noise_returns_unvoiced_with_default_threshold() -> None:
     assert estimate.f0_hz is None
 
 
+def test_quiet_periodic_hum_is_gated_by_min_rms() -> None:
+    """A fan/air-filter style hum is periodic enough to pass the confidence
+    gate, so only the level gate keeps it from reading as voice."""
+    # RMS = amplitude / sqrt(2) ~= 1.1e-3 ~= -59 dBFS: a realistic room-noise
+    # level that comfortably clears the permissive 1e-4 default.
+    hum = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=16_000,
+        duration_s=0.080,
+        amplitude=0.0016,
+    )
+
+    permissive = estimate_f0(hum.samples, sample_rate_hz=hum.sample_rate_hz)
+    gated = estimate_f0(
+        hum.samples,
+        sample_rate_hz=hum.sample_rate_hz,
+        min_rms=10.0 ** (-50.0 / 20.0),  # the realtime default level gate
+    )
+
+    assert permissive.voiced is True  # the failure mode the gate exists for
+    assert gated.voiced is False
+    assert gated.f0_hz is None
+
+
 def test_pitch_bounds_are_honored() -> None:
     fixture = sine_wave(frequency_hz=100.0, sample_rate_hz=16_000, duration_s=0.080)
 

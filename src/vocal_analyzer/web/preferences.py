@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_APP_NAME = "vocal-analyzer"
 PREFERENCES_FILENAME = "preferences.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _PREFERENCES_WRITE_LOCK = Lock()
 
 # Display-preference vocabularies. Kept here (not in the DTO) so the store is
@@ -260,17 +260,58 @@ def _parse_display(raw: object) -> DisplayPrefs:
         return DisplayPrefs()
 
 
+# Block types that once existed and were removed from the catalog. Stripped on
+# every load (not just at a version bump) so any document written while the
+# type briefly existed can't leave a dead block that 422s future layout saves.
+RETIRED_HOME_BLOCK_TYPES = ("recent_practice",)
+
+
 def _migrate(data: dict[str, object]) -> dict[str, object]:
     """Bring an on-disk document up to the current schema version.
 
-    Only version 1 exists today, so this is a near-passthrough — but the seam
-    is here so a future bump has one obvious place to add a migration step.
+    v2 briefly appended a ``recent_practice`` block to saved Home layouts;
+    the block type was retired (practice records render inside the
+    recordings list now), so v1 → v2 is a plain version stamp again and the
+    strip below cleans up any document the appending build wrote.
     """
     version = data.get("schema_version")
-    if not isinstance(version, int) or version < 1:
-        data["schema_version"] = SCHEMA_VERSION
-    # Future: `if data["schema_version"] == 1: ...migrate to 2...`
+    if isinstance(version, int) and version > SCHEMA_VERSION:
+        # A future build wrote this document; parsing it with this build's
+        # logic will drop sections it doesn't know, and the next save writes
+        # the truncated form back — make that diagnosable.
+        logger.warning(
+            "preferences document has schema_version=%s but this build supports %s; "
+            "unknown settings may be dropped on the next save.",
+            version,
+            SCHEMA_VERSION,
+        )
+    data["schema_version"] = SCHEMA_VERSION
+    _strip_retired_home_blocks(data)
     return data
+
+
+def _strip_retired_home_blocks(data: dict[str, object]) -> None:
+    layout = data.get("layout")
+    if not isinstance(layout, dict):
+        return
+    home = layout.get("home")
+    if not isinstance(home, list):
+        return
+    kept = [
+        entry
+        for entry in home
+        if not (isinstance(entry, dict) and entry.get("type") in RETIRED_HOME_BLOCK_TYPES)
+    ]
+    if len(kept) == len(home):
+        return
+    logger.info(
+        "Stripping %d retired block(s) from the saved home layout.", len(home) - len(kept)
+    )
+    # Replace the layout dict rather than writing into it — _migrate gets a
+    # shallow copy, so the nested dicts still belong to the caller's document.
+    new_layout = dict(layout)
+    new_layout["home"] = kept
+    data["layout"] = new_layout
 
 
 def preferences_from_dict(data: dict[str, object]) -> Preferences:

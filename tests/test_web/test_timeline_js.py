@@ -90,6 +90,25 @@ tr.zoomMode = 'phrase';
 tr._updateView();
 assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even in phrase mode');
 
+// layoutAxisLabels: first (priority) label wins, later colliding labels hide
+// (UX review V1 — the 165/155 stack). Gridlines are unaffected; only `show`
+// drives label drawing.
+const layout = TimelineRenderer.layoutAxisLabels;
+const identity = (v) => v;
+const placed = layout([165, 255, 90, 160], identity, 11);
+assert.strictEqual(placed[0].show, true, 'priority label always shows');
+assert.strictEqual(placed[1].show, true, 'distant label shows');
+assert.strictEqual(placed[2].show, true, 'distant label shows');
+assert.strictEqual(placed[3].show, false, '160 hides within 11px of 165');
+assert.strictEqual(placed[3].y, 160, 'hidden label still carries its position');
+assert.deepStrictEqual(
+  layout([100, 200], identity, 11).map((l) => l.show),
+  [true, true],
+  'no collision -> all labels show'
+);
+assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
+assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
+
 console.log('OK');
 """
 

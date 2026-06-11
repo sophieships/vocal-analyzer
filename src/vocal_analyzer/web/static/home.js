@@ -86,21 +86,33 @@
     return Number(latest) - prior;
   }
 
-  function deltaBadge(delta, unit, digits) {
+  // Colour by goal direction, not arrow shape: toward the target band = mint,
+  // away from it = rust, no band / no real change = neutral (UX review U1).
+  function deltaBadge(delta, unit, digits, latest, band) {
     if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) {
       return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
     }
+    var dir = M.deltaDirection(delta, latest, band);
+    var cls = dir === "good" ? "delta-up" : dir === "bad" ? "delta-down" : "text-fog2";
+    var title = dir === "good"
+      ? "Moving toward your target band since the previous take"
+      : dir === "bad"
+        ? "Moving away from your target band since the previous take"
+        : "Change since the previous take";
     var up = delta > 0;
     return el("span", {
-      class: "text-xs font-700 " + (up ? "delta-up" : "text-fog2"),
+      class: "text-xs font-700 " + cls,
+      attrs: { title: title },
       text: (up ? "▲ " : "▼ ") + fmt(Math.abs(delta), digits) + " " + unit,
     });
   }
 
+  // Always name the reference: "39 below" left newcomers asking "below
+  // what?" — and reading it as a verdict rather than a distance (review U10).
   function targetDistance(value, band, unit, digits) {
     if (value == null || !band) return "Target " + fmt(band && band[0], digits) + "–" + fmt(band && band[1], digits) + " " + unit;
-    if (value < band[0]) return fmt(band[0] - value, digits) + " below";
-    if (value > band[1]) return fmt(value - band[1], digits) + " above";
+    if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
+    if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
     return "in target";
   }
 
@@ -170,7 +182,7 @@
         class: "flex items-center justify-between",
         children: [
           el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: channel.label }),
-          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits),
+          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits, value, band),
         ],
       }),
       el("div", {
@@ -204,10 +216,16 @@
     var latest = ctx.state.sessions[0];
     var focus = "Upload a recording or start practice to begin tracking your voice.";
     if (latest && latest.headlines && latest.headlines.f0 != null) {
+      var f0 = latest.headlines.f0;
       var band = channelBand(CHANNELS[0], ctx.state.targets);
-      var dist = band ? targetDistance(latest.headlines.f0, band, "Hz", 0) : null;
-      focus = "Your pitch is trending with the latest take at " + fmt(latest.headlines.f0, 0)
-        + " Hz" + (dist ? " — " + dist + "." : ".");
+      var rel = null;
+      if (band) {
+        if (f0 < band[0]) rel = fmt(band[0] - f0, 0) + " Hz below your target band";
+        else if (f0 > band[1]) rel = fmt(f0 - band[1], 0) + " Hz above your target band";
+        else rel = "inside your target band";
+      }
+      focus = "Your latest take came in at " + fmt(f0, 0) + " Hz"
+        + (rel ? " — " + rel + "." : ".");
     }
     var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     picker.addEventListener("change", function () {
@@ -220,7 +238,7 @@
       children: [
         el("div", { children: [
           el("p", { class: "kicker mb-3", text: todayLabel() }),
-          el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back, Sophie." }),
+          el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
           el("p", { class: "mt-2 text-[1.02rem] text-fog", text: focus }),
         ] }),
         el("div", { class: "flex items-center gap-3", children: [
@@ -267,24 +285,63 @@
     });
   }
 
+  // The chart's segmented control is live (UX review F1): Pitch/Resonance
+  // switch the plotted metric for this visit, 30d narrows the range. The
+  // Customize "Field" dropdown still sets the *saved* default; the toggles
+  // are a transient view on top of it (cleared when a new default is saved).
+  function progressToggle(label, active, title, onClick) {
+    return el("button", {
+      class: "px-3 py-1.5 rounded-lg font-600" + (active ? "" : " text-fog2"),
+      text: label,
+      attrs: { type: "button", "aria-pressed": active ? "true" : "false", title: title },
+      style: active
+        ? "border:1px solid var(--line); color:var(--chalk)"
+        : "border:1px solid transparent",
+      on: { click: onClick },
+    });
+  }
+
   function renderProgress(block, ctx) {
-    var field = (block.fields && block.fields[0]) || "f0";
-    var channel = CHANNELS.filter(function (c) { return c.key === field; })[0] || CHANNELS[0];
+    var savedField = (block.fields && block.fields[0]) || "f0";
+    var field = state.progressView.field || savedField;
+    var channel = channelByKey(field) || CHANNELS[0];
+    var range30d = state.progressView.range30d;
     // Oldest -> newest, only sessions that carry this headline.
     var points = ctx.state.sessions
-      .filter(function (s) { return s.headlines && s.headlines[field] != null; })
-      .map(function (s) { return { t: s.timestamp, v: s.headlines[field] }; })
+      .filter(function (s) { return s.headlines && s.headlines[channel.key] != null; })
+      .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
       .reverse();
+    if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
 
     var body;
     if (points.length < 2) {
       body = el("p", {
         class: "text-fog2 text-sm py-8",
-        text: "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
+        text: range30d
+          ? "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
+          : "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
       });
     } else {
       body = buildTrendChart(points, channelBand(channel, ctx.state.targets), channel);
     }
+    var toggles = el("div", {
+      class: "flex items-center gap-1 text-xs",
+      attrs: { role: "group", "aria-label": "Trend chart metric and range" },
+      children: [
+        progressToggle("Pitch", channel.key === "f0", "Plot median pitch", function () {
+          state.progressView.field = "f0";
+          render();
+        }),
+        progressToggle("Resonance", channel.key === "formant_dispersion", "Plot resonance (formant dispersion)", function () {
+          state.progressView.field = "formant_dispersion";
+          render();
+        }),
+        progressToggle("30d", range30d, "Only the last 30 days", function () {
+          state.progressView.range30d = !range30d;
+          render();
+        }),
+      ],
+    });
     return el("section", {
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "progress_chart" },
@@ -294,14 +351,13 @@
             el("p", { class: "kicker", text: channel.label + " over time" }),
             el("p", {
               class: "text-xs mt-2 text-fog2",
-              text: "Across your last " + points.length + " analyzed recordings · shaded band = your target",
+              text: (range30d
+                ? "Last 30 days · " + points.length + " analyzed recording" + (points.length === 1 ? "" : "s")
+                : "Across your last " + points.length + " analyzed recordings")
+                + " · shaded band = your target",
             }),
           ] }),
-          el("div", { class: "flex items-center gap-1 text-xs", children: [
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600", text: "Pitch", attrs: { type: "button" }, style: "border:1px solid var(--line); color:var(--chalk)" }),
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "Resonance", attrs: { type: "button" } }),
-            el("button", { class: "px-3 py-1.5 rounded-lg font-600 text-fog2", text: "30d", attrs: { type: "button" } }),
-          ] }),
+          toggles,
         ] }),
         body,
       ],
@@ -321,9 +377,14 @@
     if (band) {
       var yTop = y(band[1]), yBot = y(band[0]);
       svg.appendChild(svgEl("rect", { x: padL, y: yTop, width: W - padL - padR, height: Math.max(0, yBot - yTop), fill: "var(--mint)", opacity: "0.1" }));
+      var bandLabelYs = []; // skip a band label that would overlap the other (V1)
       [band[1], band[0]].forEach(function (b) {
         svg.appendChild(svgEl("line", { x1: padL, y1: y(b), x2: W - padR, y2: y(b), stroke: "var(--mint)", "stroke-opacity": "0.4", "stroke-width": "1", "stroke-dasharray": "3 4" }));
-        var lbl = svgEl("text", { x: W - padR + 4, y: y(b) + 3, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
+        var ly = y(b) + 3;
+        var collides = bandLabelYs.some(function (py) { return Math.abs(py - ly) < 11; });
+        if (collides) return;
+        bandLabelYs.push(ly);
+        var lbl = svgEl("text", { x: W - padR + 4, y: ly, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
         lbl.textContent = fmt(b, channel.digits);
         svg.appendChild(lbl);
       });
@@ -346,9 +407,30 @@
     return el("span", { class: "pill " + (map[status] || "pill-queued"), text: label[status] || status });
   }
 
+  // "Jun 7" (with the year when it differs) — six identical
+  // realtime-session.wav rows were indistinguishable without it (review U9).
+  function dateLabel(timestamp) {
+    if (!timestamp) return null;
+    var d = new Date(timestamp);
+    if (isNaN(d.getTime())) return null;
+    var opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    try {
+      return d.toLocaleDateString(undefined, opts);
+    } catch (_err) {
+      return null;
+    }
+  }
+
   function recordingRow(session) {
     var hl = session.headlines || {};
-    var meta = [el("span", { class: "mono", text: clock(session.duration_seconds) })];
+    var meta = [];
+    var when = dateLabel(session.timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: clock(session.duration_seconds) }));
     if (hl.f0 != null) {
       meta.push(el("span", { text: "·" }));
       meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(hl.f0, 0) + " Hz" }));
@@ -368,6 +450,11 @@
       },
     });
     var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
+    // Saved live-mic takes all share the internal "realtime-session.wav"
+    // filename — show them as "Live session" (the date/median distinguish
+    // takes); the raw name stays in the hover title.
+    var rawName = session.label || session.filename || session.id;
+    var displayName = rawName === "realtime-session.wav" ? "Live session" : rawName;
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -375,7 +462,7 @@
         el("div", {
           class: "min-w-0 flex-1",
           children: [
-            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: session.label || session.filename || session.id }), statusPill("ready")] }),
+            el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
             el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
           ],
         }),
@@ -383,6 +470,48 @@
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
         el("div", { class: "shrink-0", children: [open] }),
+      ],
+    });
+  }
+
+  // A saved practice session, presented inside the same Recordings list as
+  // analysis takes (one stream of activity, not two lists). It keeps its
+  // practice metadata — exercise label, % in target — and the same pitch
+  // position strip, but no Open action: practice records are lightweight
+  // summaries (decision #10), there is no session to open.
+  function practiceRow(rec) {
+    var meta = [];
+    var when = dateLabel(rec.timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: clock(rec.duration_seconds) }));
+    if (rec.percent_in_target != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
+    }
+    if (rec.median_pitch_hz != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(rec.median_pitch_hz, 0) + " Hz" }));
+    }
+    var pos = rec.median_pitch_hz == null
+      ? null
+      : Math.max(4, Math.min(96, ((rec.median_pitch_hz - 90) / 170) * 100));
+    return el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--azure)" }),
+        el("div", { class: "min-w-0 flex-1", children: [
+          el("div", { class: "flex items-center gap-2.5", children: [
+            el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
+            el("span", { class: "pill pill-queued", text: "Practice" }),
+          ] }),
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+        ] }),
+        pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
+          el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
+        ] }),
       ],
     });
   }
@@ -418,10 +547,14 @@
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
-    ctx.state.sessions.forEach(function (s) { rows.push(recordingRow(s)); });
+    // One time-ordered stream: analysis takes and saved practice interleave
+    // by when they happened, distinguished by the row's pill, not by list.
+    M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords).forEach(function (entry) {
+      rows.push(entry.kind === "practice" ? practiceRow(entry.item) : recordingRow(entry.item));
+    });
     var body;
     if (!rows.length) {
-      body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below." : "Loading…" });
+      body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below, or save a practice session." : "Loading…" });
     } else {
       body = el("div", { children: rows });
     }
@@ -455,7 +588,11 @@
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
                 el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle", attrs: { href: "#settings", title: "Gender coding — change it in Settings" }, children: [
+                el("a", { class: "mini-toggle", attrs: {
+                  href: "#settings",
+                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
+                  "aria-label": "Gender coding — explained and changed in Settings",
+                }, children: [
                   el("span", { class: "dotx" }),
                   document.createTextNode("Gender coding"),
                 ] }),
@@ -509,42 +646,10 @@
     });
   }
 
-  // Practice records are a distinct type from analysis recordings (decision #10).
-  function renderPractice(block, ctx) {
-    var records = ctx.state.practiceRecords || [];
-    if (!records.length) return null; // only show once the user has practiced
-    var rows = records.slice(0, 5).map(function (rec) {
-      var meta = [el("span", { class: "mono", text: clock(rec.duration_seconds) })];
-      if (rec.percent_in_target != null) {
-        meta.push(el("span", { text: "·" }));
-        meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
-      }
-      return el("div", {
-        class: "row-rec flex items-center gap-4 py-3",
-        children: [
-          el("span", { class: "tick", style: "background:var(--azure)" }),
-          el("div", { class: "min-w-0 flex-1", children: [
-            el("div", { class: "flex items-center gap-2.5", children: [
-              el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
-              el("span", { class: "pill pill-queued", text: "Practice" }),
-            ] }),
-            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
-          ] }),
-        ],
-      });
-    });
-    return el("section", {
-      class: "reveal rule pt-7 pb-6",
-      attrs: { "data-block": "recent_practice" },
-      children: [el("p", { class: "kicker mb-2", text: "Recent practice" }), el("div", { children: rows })],
-    });
-  }
-
   D.registerBlock("hero", renderHero);
   D.registerBlock("standing_strip", renderStrip);
   D.registerBlock("progress_chart", renderProgress);
   D.registerBlock("recordings", renderRecordings);
-  D.registerBlock("recent_practice", renderPractice);
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
   D.registerBlock("metric_channel", renderMetricChannel);
@@ -554,12 +659,14 @@
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
     { id: "progress", type: "progress_chart", fields: ["f0"] },
     { id: "recordings", type: "recordings" },
-    { id: "practice", type: "recent_practice" },
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
+    // field:null means "use the block's saved field".
+    progressView: { field: null, range30d: false },
     // Customize edit mode (PR 9)
     editing: false, draftLayout: null, catalog: null,
   };
@@ -574,9 +681,15 @@
 
   function loadPractice() {
     return fetch(api.practiceRecords())
-      .then(function (resp) { return resp.ok ? resp.json() : { items: [] }; })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("practice records fetch failed (" + resp.status + ")");
+        return resp.json();
+      })
       .then(function (data) { state.practiceRecords = data.items || []; render(); })
-      .catch(function (err) { console.warn("Recent-practice load failed; omitting the block.", err); });
+      // Keep the cached rows on any failure — Practice promises "View it on
+      // Home", so a transient 5xx must not blank saved sessions out of the
+      // merged list (the old !ok branch replaced them with [] unlogged).
+      .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
   }
 
   function getMain() {
@@ -715,6 +828,8 @@
     P.patch({ layout: { home: layout } }).then(function () {
       state.editing = false;
       state.draftLayout = null;
+      // A freshly saved chart field should win over the transient toggle view.
+      state.progressView.field = null;
       if (typeof document !== "undefined") document.body.classList.remove("editing");
       render();
     }).catch(function (err) {

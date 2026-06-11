@@ -1529,7 +1529,6 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.va-rail,
 #home-view,
 #analyzer-view,
 #practice-view,
@@ -1540,7 +1539,15 @@ footer {
   z-index: 10;
 }
 
+/* The rail must pin to the viewport so the per-surface bars (e.g. Practice's
+   `sticky top-16` transport strip) can dock beneath it. Declared here, not
+   only as Tailwind utilities on the element: this stylesheet is unlayered and
+   loads last, so any `position` it set (it used to say `relative`) silently
+   beats the `@layer utilities` `sticky top-0 z-40` classes. */
 .va-rail {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
@@ -1550,17 +1557,6 @@ footer {
 
 .status-text {
   display: none;
-}
-
-.user-chip {
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  color: var(--amber-ink);
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 600;
 }
 
 .font-600 { font-weight: 600; }
@@ -1827,7 +1823,6 @@ footer {
   .va-rail nav {
     gap: 1rem;
   }
-  .user-chip,
   .status-text {
     display: none;
   }
@@ -1877,7 +1872,10 @@ footer {
   margin: 0 -1.5rem;
   padding: 0.75rem 1.5rem;
   border-top: 1px solid var(--line);
-  border-bottom: 0;
+  /* A visible bottom edge + soft drop shadow so the sticky bar reads as a
+     deliberate dock while content scrolls beneath it (UX review V2). */
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.65);
   background: color-mix(in srgb, var(--ink) 80%, transparent);
   backdrop-filter: blur(12px);
 }
@@ -1912,11 +1910,33 @@ footer {
   cursor: pointer;
 }
 
+/* Honest no-audio state: the transport visibly disables instead of
+   presenting clickable-looking controls that do nothing. */
+#analyzer-view .play-btn:disabled,
+#analyzer-view .speed-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .scrub {
   position: relative;
   height: 4px;
   border-radius: 999px;
   background: var(--line);
+  cursor: pointer;
+}
+
+/* Invisible overlay widening the click/drag hit area beyond the 4px track. */
+.scrub::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.scrub.disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
 }
 .scrub > i {
   position: absolute;
@@ -1992,7 +2012,12 @@ footer {
 
 #transcript-card {
   max-width: none;
-  max-height: 260px;
+  /* No inner scroll box: the fixed-height transcript was a wheel-scroll trap
+     (UX review U11) — the prototype renders it as an unbounded paragraph.
+     With no scrollable container, the karaoke highlight no longer auto-
+     scrolls either (its scroll guard compares against the container box). */
+  max-height: none;
+  overflow-y: visible;
   margin: 0;
   padding: 1.75rem 0 2rem;
   border-width: 1px 0 0;
@@ -2119,6 +2144,13 @@ footer {
   animation: ping 1.6s ease-out infinite;
 }
 
+/* A pulsing green dot next to "Stopped." reads as still recording. */
+.dot-live.idle {
+  background: var(--fog-2);
+  box-shadow: none;
+  animation: none;
+}
+
 @keyframes ping {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent); }
   70% { box-shadow: 0 0 0 7px transparent; }
@@ -2178,10 +2210,6 @@ footer {
 
 .practice-trace {
   min-height: 160px;
-}
-
-.va-practice [data-block="summary"] {
-  padding-bottom: 4rem;
 }
 
 @media (max-width: 900px) {

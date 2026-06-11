@@ -18,7 +18,10 @@
   --line-2: #333b49;
   --chalk: #ecedf1; /* primary text */
   --fog: #9aa1b1; /* secondary */
-  --fog-2: #6b7383; /* dim labels */
+  /* Dim labels carry instructions and eyebrow copy, so they must still clear
+     WCAG AA small-text contrast: 5.2:1 on --ink, 4.9:1 on --raise (the old
+     #6b7383 measured 3.99:1 — UX review N2). */
+  --fog-2: #7d8699;
   --amber-fill: #f2b33d; /* signal — fills/meters */
   --amber-ink: #f2b33d; /* signal — text/links (contrast-safe per theme) */
   --amber-deep: #b97f1c;
@@ -43,7 +46,9 @@
   --line-2: #cac3b2;
   --chalk: #23262c; /* ink */
   --fog: #585b60;
-  --fog-2: #8c887e;
+  /* 4.7:1 on the cream --ink, 5.1:1 on --raise; the old #8c887e measured
+     3.14:1 — the worst AA failure in the UX review (N2). */
+  --fog-2: #6f6b5e;
   --amber-fill: #e0a52e;
   --amber-ink: #976310; /* deep ochre — readable on paper */
   --amber-deep: #b07614;

@@ -58,6 +58,109 @@ assert.strictEqual(L.pitchFraction(300, 100, 200), 1, 'above clamps');
 assert.strictEqual(L.pitchFraction(150, 100, 100), 0, 'empty range -> 0');
 assert.strictEqual(L.pitchFraction(null, 100, 200), 0, 'null -> 0');
 
+// createFeedbackDisplay: hold across short unvoiced gaps, paced numeral
+const fb = L.createFeedbackDisplay({
+  holdMs: 600,
+  refreshMs: 150,
+  stateFor: (v) => L.pitchState(v, 145, 175),
+});
+let v = fb.update(0, 160);
+assert.strictEqual(v.phase, 'live', 'first voiced frame is live');
+assert.strictEqual(v.value, 160, 'first voiced frame shows immediately');
+assert.strictEqual(v.state, 'in');
+assert.strictEqual(v.raw, 160, 'raw echoes the per-frame value');
+v = fb.update(20, 200);
+assert.strictEqual(v.value, 160, 'numeral does not chase every frame');
+assert.strictEqual(v.raw, 200, 'raw still moves per frame');
+v = fb.update(40, 210);
+assert.strictEqual(v.value, 160, 'still inside the refresh window');
+v = fb.update(160, 220);
+assert.strictEqual(v.value, 210, 'refresh shows the median of pending frames');
+assert.strictEqual(v.state, 'near', 'state follows the smoothed value');
+// short unvoiced gap -> hold the last reading
+v = fb.update(300, null);
+assert.strictEqual(v.phase, 'hold', 'short gap holds');
+assert.strictEqual(v.value, 210, 'held value is the last shown one');
+assert.strictEqual(v.state, 'near', 'held state frozen');
+assert.strictEqual(v.raw, null);
+v = fb.update(700, null);
+assert.strictEqual(v.phase, 'hold', 'still inside holdMs of last voiced');
+// gap longer than holdMs -> idle
+v = fb.update(761, null);
+assert.strictEqual(v.phase, 'idle', 'long gap goes idle');
+assert.strictEqual(v.value, null);
+assert.strictEqual(v.state, null);
+// voice returns after idle -> immediate live display again
+v = fb.update(800, 150);
+assert.strictEqual(v.phase, 'live');
+assert.strictEqual(v.value, 150, 'fresh voicing shows immediately after idle');
+// reset clears the held value
+fb.update(900, 160);
+fb.reset();
+v = fb.update(910, null);
+assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
+// defaults exist and NaN reads as unvoiced
+const fbDefaults = L.createFeedbackDisplay({});
+assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
+
+// dispersionState: symmetric near margins (no overshoot-is-progress direction)
+assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
+assert.strictEqual(L.dispersionState(1100, 1150, 1300), 'near', 'within margin below');
+assert.strictEqual(L.dispersionState(1350, 1150, 1300), 'near', 'within margin above (symmetric)');
+assert.strictEqual(L.dispersionState(1361, 1150, 1300), 'out', 'past margin above is out');
+assert.strictEqual(L.dispersionState(1080, 1150, 1300), 'out', 'past margin below is out');
+assert.strictEqual(L.dispersionState(null, 1150, 1300), 'out', 'null is out');
+
+// gaugeFields: ring block fields -> gauges, defaulting to pitch
+assert.deepStrictEqual(L.gaugeFields(null), ['f0'], 'no layout -> pitch');
+assert.deepStrictEqual(L.gaugeFields([]), ['f0'], 'empty layout -> pitch');
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }]),
+  ['formant_dispersion'],
+  'resonance only'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([
+    { id: 'x', type: 'trace' },
+    { id: 'ring', type: 'ring', fields: ['f0', 'formant_dispersion'] },
+  ]),
+  ['f0', 'formant_dispersion'],
+  'both, ring found among other blocks'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring', fields: ['hnr_db'] }]),
+  ['f0'],
+  'unknown fields dropped -> default'
+);
+assert.deepStrictEqual(
+  L.gaugeFields([{ id: 'ring', type: 'ring' }]),
+  ['f0'],
+  'ring with no fields -> default'
+);
+
+// tracePath: wall-time x axis, gaps at nulls, dots for lone samples
+assert.strictEqual(L.tracePath([], 100, 200, 600, 140), '', 'empty -> empty path');
+assert.strictEqual(
+  L.tracePath([150], 100, 200, 600, 140),
+  'M 0.0 70.0 L 0.0 70.0',
+  'single sample renders as a dot at x=0'
+);
+assert.strictEqual(
+  L.tracePath([100, 150, 200], 100, 200, 600, 140),
+  'M 0.0 140.0 L 300.0 70.0 L 600.0 0.0',
+  'continuous run is one segment'
+);
+assert.strictEqual(
+  L.tracePath([150, null, 150], 100, 200, 600, 140),
+  'M 0.0 70.0 L 0.0 70.0 M 600.0 70.0 L 600.0 70.0',
+  'null breaks the path; x positions keep their packet slots'
+);
+assert.strictEqual(
+  L.tracePath([null, 100, 150, null, NaN], 100, 200, 600, 140),
+  'M 150.0 140.0 L 300.0 70.0',
+  'leading/trailing gaps consume x slots without drawing'
+);
+
 // describeArc / polar are well-formed
 const d = L.describeArc(150, 150, 120, 135, 405);
 assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc path shape: ' + d);

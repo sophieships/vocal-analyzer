@@ -1413,10 +1413,33 @@ def test_sessions_endpoint(client):
             "filename": "voice.wav",
             "duration_seconds": None,
             "headlines": {},
+            "has_audio": True,
         }
     ]
     # The current target bands accompany the list for Home's strip/chart.
     assert set(payload["targets"]) == {"pitch", "resonance"}
+
+
+def test_sessions_report_missing_audio_sidecar(client):
+    """has_audio flips off when the persisted audio file is gone.
+
+    Sessions saved before audio persistence (or whose sidecar was pruned)
+    must say so up front, so the client can disable the transport instead
+    of rendering a dead-looking player (UX review F2/N4).
+    """
+    _seed_job("session-noaudio", status="done", filename="old.wav", result={})
+    job = api._get_job_store().get("session-noaudio")
+    Path(job.audio_path).unlink()
+
+    item = next(
+        i
+        for i in client.get("/api/v1/sessions").json()["items"]
+        if i["id"] == "session-noaudio"
+    )
+    assert item["has_audio"] is False
+
+    detail = client.get("/api/v1/sessions/session-noaudio").json()
+    assert detail["has_audio"] is False
 
 
 def test_sessions_endpoint_extracts_headline_metrics(client):
@@ -2376,6 +2399,8 @@ def test_audio_endpoint_uses_guessed_mime_type(client):
 
     assert audio_resp.status_code == 200
     assert audio_resp.headers["content-type"].startswith("audio/mpeg")
+    # Inline disposition so media elements will play it (UX review F2).
+    assert audio_resp.headers["content-disposition"].startswith("inline")
 
 
 def test_expire_jobs_preserves_completed_durable_jobs(client):
@@ -2597,6 +2622,7 @@ def test_get_session_returns_full_blob(client):
     data = resp.json()
     assert data["id"] == session_id
     assert data["filename"] == "voice.wav"
+    assert data["has_audio"] is True
     result = data["result"]
     assert "analysis" in result
     assert "timeline" in result
@@ -2614,6 +2640,9 @@ def test_get_session_audio_returns_file(client, tmp_path):
     resp = client.get(f"/api/v1/sessions/{session_id}/audio")
     assert resp.status_code == 200
     assert len(resp.content) > 0
+    # Inline disposition: Chromium refuses to play media served as an
+    # attachment, which silently killed history playback (UX review F2).
+    assert resp.headers["content-disposition"].startswith("inline")
 
     head_resp = client.head(f"/api/v1/sessions/{session_id}/audio")
     assert head_resp.status_code == 200
@@ -3650,6 +3679,8 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
 
 
 def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import SCHEMA_VERSION
+
     monkeypatch.setattr(
         "vocal_analyzer.web.preferences.get_preferences_path",
         lambda: tmp_path / "preferences.json",
@@ -3657,7 +3688,7 @@ def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
     resp = client.get("/api/v1/preferences")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["schema_version"] == 1
+    assert body["schema_version"] == SCHEMA_VERSION
     assert body["target_overrides"] == {}
     # Decision #11: Phrase is the default timeline zoom.
     assert body["display"]["default_timeline_zoom"] == "phrase"

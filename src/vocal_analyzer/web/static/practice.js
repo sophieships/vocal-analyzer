@@ -1,14 +1,17 @@
 /*
- * Practice surface — live mic with one dominant feedback ring.
+ * Practice surface — live mic with one or two dominant feedback gauges.
  *
  * Renders into #practice-view: a transport (exercise + Start/Stop), the
- * feedback ring (pitch vs the target band, in/near/out colour states), a live
- * pitch trace, the target band (from the effective profile, the "loop"), and a
- * post-Stop session summary that fans out only on Stop with Save / Discard.
+ * feedback gauge(s) — pitch and/or resonance-as-dispersion vs their target
+ * bands, chosen per surface via the catalog-validated ring block fields in
+ * preferences.layout.practice — a live pitch trace, the target band (from the
+ * effective profile, the "loop"), and a post-Stop session summary that fans
+ * out only on Stop with Save / Discard.
  *
  * Drives the existing realtime WebSocket (RealtimeClient); the branchy logic
- * (state thresholds, summary, ring geometry) lives in practice-logic.js. DOM is
- * built with createElement/textContent (security hook).
+ * (state thresholds, display smoothing, summary, ring geometry) lives in
+ * practice-logic.js. DOM is built with createElement/textContent (security
+ * hook).
  */
 (function () {
   "use strict";
@@ -23,6 +26,13 @@
   // Fixed display range for the ring + trace axis — covers typical speaking f0
   // (low-male through high-female fundamental); independent of the target band.
   var PITCH_MIN = 80, PITCH_MAX = 280;
+  // Resonance gauge range, in formant-dispersion Hz (the family's canonical
+  // default unit — never a 0-100 score). Wide enough for the live LPC
+  // estimator's spread and typical adult dispersion bands.
+  var RES_MIN = 400, RES_MAX = 1600;
+  // Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
+  // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
+  var TRACE_LEN = 400;
   var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
   var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
@@ -43,7 +53,6 @@
     Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
     return n;
   }
-  function angleFor(pitch) { return A0 + L.pitchFraction(pitch, PITCH_MIN, PITCH_MAX) * (A1 - A0); }
   function clock(seconds) {
     var s = Math.max(0, Math.round(seconds));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -55,46 +64,282 @@
     finishing: false,
     client: null,
     target: { low: 145, high: 175 },
+    resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
     exercise: "",
+    exercisesById: {},
+    exercisesLoaded: false,
+    exercisesLoading: false,
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
     startMs: 0,
+    stoppedAtMs: 0,
+    voicedS: 0,
+    gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
+    gauges: [],
   };
   // DOM handles created in build()
   var ui = {};
 
-  function buildRing() {
+  // Steadied readouts (practice-logic.js): hold across the unvoiced gaps
+  // inside normal speech, pace the numeral/state so it stays readable, but
+  // keep per-frame `raw` for the ring position so scales keep their instant
+  // feel. stateFor reads the targets at call time, so band edits apply
+  // without rebuilding the reducers. Both reducers always run — the trace
+  // colour and the summary stay correct even when a gauge is hidden.
+  var pitchDisplay = L.createFeedbackDisplay({
+    holdMs: 600,
+    refreshMs: 150,
+    stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
+  });
+  // Dispersion estimates arrive sparsely (the server needs a voiced trailing
+  // window) and move slowly, so hold longer and refresh slower than pitch.
+  var dispersionDisplay = L.createFeedbackDisplay({
+    holdMs: 2000,
+    refreshMs: 300,
+    stateFor: function (v) {
+      return state.resonanceTarget
+        ? L.dispersionState(v, state.resonanceTarget.low, state.resonanceTarget.high)
+        : null; // no band targeted — show the value without a verdict
+    },
+  });
+
+  // The gauges the ring block can carry (catalog: ring.allowed_fields).
+  var GAUGE_DEFS = {
+    f0: {
+      key: "f0",
+      title: "Live pitch",
+      unit: "Hz",
+      min: PITCH_MIN,
+      max: PITCH_MAX,
+      band: function () { return state.target; },
+      display: function () { return pitchDisplay; },
+    },
+    formant_dispersion: {
+      key: "formant_dispersion",
+      title: "Resonance · dispersion",
+      unit: "Hz",
+      min: RES_MIN,
+      max: RES_MAX,
+      band: function () { return state.resonanceTarget; },
+      display: function () { return dispersionDisplay; },
+    },
+  };
+  // Canonical practice block list (catalog order) for layout PATCHes when the
+  // user has no saved practice layout yet.
+  var DEFAULT_PRACTICE_LAYOUT = [
+    { id: "exercise_select", type: "exercise_select" },
+    { id: "ring", type: "ring", fields: ["f0"] },
+    { id: "target_band", type: "target_band" },
+    { id: "trace", type: "trace" },
+    { id: "summary", type: "summary" },
+  ];
+  var GAUGE_CHOICES = [
+    { key: "pitch", label: "Pitch", fields: ["f0"] },
+    { key: "resonance", label: "Resonance", fields: ["formant_dispersion"] },
+    { key: "both", label: "Both", fields: ["f0", "formant_dispersion"] },
+  ];
+
+  // ── gauges ──────────────────────────────────────────────────────────────────
+  function makeGauge(def) {
+    var g = { def: def };
+    function ang(v) { return A0 + L.pitchFraction(v, def.min, def.max) * (A1 - A0); }
     var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto;max-width:300px" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
-    ui.band = svgEl("path", { class: "ring-band", d: "" });
-    ui.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
-    ui.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0" });
-    svg.appendChild(ui.band);
-    svg.appendChild(ui.prog);
-    svg.appendChild(ui.ind);
-    return svg;
+    g.band = svgEl("path", { class: "ring-band", d: "" });
+    g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
+    g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
+    svg.appendChild(g.band);
+    svg.appendChild(g.prog);
+    svg.appendChild(g.ind);
+    g.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
+    g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
+    g.root = el("div", { class: "flex flex-col items-center w-full", children: [
+      el("p", { class: "kicker mb-4", text: def.title }),
+      el("div", { class: "relative practice-ring w-full max-w-[300px]", children: [
+        svg,
+        el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
+          el("div", { class: "flex items-baseline gap-1", children: [
+            g.hz,
+            el("span", { class: "text-fog2 text-sm", text: def.unit }),
+          ] }),
+          g.pill,
+        ] }),
+      ] }),
+    ] });
+
+    g.updateBand = function () {
+      var band = def.band();
+      g.band.setAttribute(
+        "d",
+        band ? L.describeArc(CX, CY, R, ang(band.low), ang(band.high)) : ""
+      );
+    };
+
+    g.renderIdle = function (label) {
+      g.hz.textContent = "—";
+      g.pill.className = "state-idle mt-2 text-sm font-700 tracking-wide uppercase";
+      g.pill.textContent = label;
+      g.prog.setAttribute("d", "");
+      g.ind.setAttribute("visibility", "hidden");
+    };
+
+    g.renderView = function (view) {
+      if (view.phase === "idle") {
+        // A calm resting state after the hold window — not a 50 Hz flash to
+        // N/A on every unvoiced packet.
+        g.renderIdle(state.running ? "Listening" : "Ready");
+        return;
+      }
+      var st = view.state;
+      var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
+      g.hz.textContent = view.value.toFixed(0);
+      g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
+      g.pill.textContent = st ? STATE_LABEL[st] : "Live";
+      g.prog.setAttribute("stroke", fill);
+      g.ind.setAttribute("fill", fill);
+      g.ind.setAttribute("visibility", "visible");
+      if (view.raw != null) {
+        // Position is per-frame while voiced; during hold it stays frozen.
+        var a = ang(view.raw);
+        g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, a));
+        var pt = L.polar(CX, CY, R, a);
+        g.ind.setAttribute("cx", pt.x.toFixed(1));
+        g.ind.setAttribute("cy", pt.y.toFixed(1));
+      }
+    };
+
+    return g;
+  }
+
+  function rebuildGauges() {
+    if (!ui.gaugesRow) return;
+    state.gauges = state.gaugeFields
+      .filter(function (f) { return GAUGE_DEFS[f]; })
+      .map(function (f) { return makeGauge(GAUGE_DEFS[f]); });
+    while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
+    ui.gaugesRow.className = "w-full grid gap-8 justify-items-center "
+      + (state.gauges.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1");
+    state.gauges.forEach(function (g) {
+      ui.gaugesRow.appendChild(g.root);
+      g.updateBand();
+      g.renderIdle(state.running ? "Listening" : "Ready");
+    });
+    syncGaugePicker();
+  }
+
+  function updateBands() {
+    state.gauges.forEach(function (g) { g.updateBand(); });
+  }
+
+  function syncGaugePicker() {
+    if (!ui.gaugeButtons) return;
+    GAUGE_CHOICES.forEach(function (choice) {
+      var btn = ui.gaugeButtons[choice.key];
+      var on = choice.fields.join(",") === state.gaugeFields.join(",");
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  // Persist the gauge choice as the ring block's fields in the practice
+  // layout (catalog-validated server side). Optimistic: the prefs store
+  // notifies subscribers immediately and reverts on failure.
+  function setGauges(fields) {
+    if (fields.join(",") === state.gaugeFields.join(",")) return;
+    var P = window.vaPrefs;
+    var prefs = P && P.get ? P.get() : null;
+    var blocks = practiceLayoutBlocks(prefs);
+    var hasRing = blocks.some(function (b) { return b.type === "ring"; });
+    if (!hasRing) blocks.push({ id: "ring", type: "ring" });
+    blocks = blocks.map(function (b) {
+      return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
+    });
+    if (P && P.patch) {
+      var optimistic = null;
+      if (prefs) {
+        optimistic = JSON.parse(JSON.stringify(prefs));
+        optimistic.layout = optimistic.layout || {};
+        optimistic.layout.practice = blocks;
+      } else {
+        // The prefs GET hasn't resolved yet, so there is nothing to clone for
+        // an optimistic store update — apply the click locally so it lands,
+        // and still PATCH so it persists (the server response reconciles the
+        // store; the old prefs-loaded-only branch silently dropped the click
+        // and the late GET stomped the gauges back).
+        state.gaugeFields = fields.slice();
+        rebuildGauges();
+      }
+      P.patch({ layout: { practice: blocks } }, optimistic).catch(function (err) {
+        console.warn("Practice gauge choice failed to save", err);
+        setStatus("Couldn't save the gauge choice.");
+      });
+      return; // the subscription applies (and on failure reverts) the change
+    }
+    state.gaugeFields = fields.slice();
+    rebuildGauges();
+  }
+
+  function practiceLayoutBlocks(prefs) {
+    var saved = prefs && prefs.layout && prefs.layout.practice;
+    var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
+    return blocks.map(function (b) {
+      var out = { id: b.id, type: b.type };
+      if (b.fields && b.fields.length) out.fields = b.fields.slice();
+      return out;
+    });
   }
 
   function build() {
     while (view.firstChild) view.removeChild(view.firstChild);
-    ui.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
-    ui.unit = el("span", { class: "text-fog2 text-sm", text: "Hz" });
-    ui.pill = el("div", { class: "state-out mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
-    ui.startBtn = el("button", { class: "btn-amber rounded-lg px-5 h-10 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
-    ui.stopBtn = el("button", { class: "btn-ghost rounded-lg px-5 h-10 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
+    ui.startBtn = el("button", { class: "btn-amber rounded-xl px-7 h-11 text-sm", text: "Start", attrs: { type: "button" }, on: { click: start } });
+    ui.stopBtn = el("button", { class: "btn-ghost rounded-xl px-5 h-11 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
     ui.stopBtn.disabled = true;
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
+    ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
     ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
-    ui.dispText = el("span", { class: "mono", text: "— Hz" });
-    ui.voicedText = el("span", { class: "mono", text: "0" });
+    ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
+    ui.voicedText = el("span", { class: "mono", text: "0:00" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
     ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
-    ui.trace = svgEl("polyline", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", points: "" });
-    ui.summary = buildSummary();
+    ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
+    ui.gaugeButtons = {};
+    ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
+    GAUGE_CHOICES.forEach(function (choice) {
+      var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
+        on: { click: function () { setGauges(choice.fields); } } });
+      ui.gaugeButtons[choice.key] = btn;
+      ui.gaugePicker.appendChild(btn);
+    });
+    ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
+    // The hero's left bay is a two-state machine: live gauges while idle or
+    // running, the session recap once a take ends. The recap borrows the same
+    // prime space the gauges held, so the whole decision — headline, numbers,
+    // Save / Discard — reads in one viewport with nothing to scroll to.
+    ui.gaugePanel = el("div", { class: "w-full flex flex-col items-center", children: [
+      // Gauge choice is per-surface customization: persisted as the ring
+      // block's fields in preferences.layout.practice (additive, catalog-
+      // validated), so it survives reloads like any layout edit.
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-6", children: [
+        el("p", { class: "kicker", text: "Live gauges" }),
+        ui.gaugePicker,
+      ] }),
+      ui.gaugesRow,
+    ] });
+    ui.recapPanel = buildRecap();
+    // The primary action sits with the meter it drives — Start/Stop used to
+    // live in the far top-right bar, diagonally across the page from the ring
+    // (UX review U12). Hidden while the recap holds its single decision.
+    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] });
+    // Post-save confirmation that says where the session went (it reads as
+    // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
+      el("span", { text: "Saved to your practice log. " }),
+      el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
+    ] });
 
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
 
@@ -105,11 +350,9 @@
           ui.exerciseSelect,
         ] }),
         el("div", { class: "ml-auto flex items-center gap-3", children: [
-          el("span", { class: "dot-live", attrs: { "aria-hidden": "true" } }),
+          ui.liveDot,
           ui.status,
           el("span", { class: "text-xs text-fog2 hidden sm:inline", children: [ui.levelBarText] }),
-          ui.stopBtn,
-          ui.startBtn,
         ] }),
       ] }),
     ] }));
@@ -117,14 +360,10 @@
     main.appendChild(el("section", { class: "reveal practice-hero rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
         el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
-          el("p", { class: "kicker mb-6 self-start", text: "Live pitch" }),
-          el("div", { class: "relative practice-ring", children: [
-            buildRing(),
-            el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
-              el("div", { class: "flex items-baseline gap-1", children: [ui.hz, ui.unit] }),
-              ui.pill,
-            ] }),
-          ] }),
+          ui.gaugePanel,
+          ui.recapPanel,
+          ui.transportRow,
+          ui.savedNote,
         ] }),
         el("aside", { class: "practice-aside", children: [
           el("p", { class: "kicker mb-4", text: "Target band" }),
@@ -134,9 +373,12 @@
             el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
             el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
           ] }),
+          // Symmetrical with pitch: the target band (not a live readout — the
+          // gauges carry live values) plus the same Settings affordance.
           el("div", { class: "rule mt-5 pt-5", children: [
-            el("div", { class: "set-label", text: "Resonance · formant dispersion" }),
-            el("p", { class: "font-600 mt-1", children: [ui.dispText] }),
+            el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
+            el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
+            el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
           ] }),
           el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
             scoreCell("duration", ui.durationText),
@@ -159,8 +401,8 @@
         return s;
       })(),
     ] }));
-    main.appendChild(ui.summary);
     view.appendChild(main);
+    rebuildGauges();
   }
 
   function scoreCell(label, valueNode) {
@@ -170,63 +412,44 @@
     ] });
   }
 
-  function buildSummary() {
-    ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug", text: "" });
-    ui.summaryStats = el("div", { class: "score grid grid-cols-2 sm:grid-cols-4 gap-6 mt-6 text-center" });
+  // The recap panel that replaces the gauges in the hero after Stop. Read
+  // order matches decision order: headline, the numbers, then the one
+  // decision this state holds — Save or Discard.
+  function buildRecap() {
+    ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
+    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-7 text-center" });
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
-    return el("section", { class: "reveal rule pt-8 pb-16", attrs: { "data-block": "summary" }, style: "display:none", children: [
-      el("p", { class: "kicker mb-3", text: "Session summary" }),
+    ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
+    ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+    // Save failures report here, under the button the user just clicked —
+    // the top-bar status line is across the page and easy to miss.
+    ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)" });
+    return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
+      el("p", { class: "kicker justify-center mb-2", text: "Session summary" }),
       ui.summaryHeadline,
-      el("div", { class: "flex items-center gap-3 mt-5", children: [
-        el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } }),
-        ui.saveBtn,
-      ] }),
       ui.summaryStats,
+      ui.summaryActions,
+      ui.saveError,
     ] });
   }
 
-  // ── ring + readout updates ───────────────────────────────────────────────
-  function updateBand() {
-    var a = angleFor, lo = state.target.low, hi = state.target.high;
-    ui.band.setAttribute("d", L.describeArc(CX, CY, R, a(lo), a(hi)));
+  function showRecap() {
+    ui.gaugePanel.style.display = "none";
+    ui.transportRow.style.display = "none";
+    ui.savedNote.style.display = "none";
+    ui.recapPanel.style.display = "";
   }
 
-  function onPitch(pitch, voiced) {
-    if (!voiced || pitch == null) {
-      ui.hz.textContent = "—";
-      return;
-    }
-    var st = L.pitchState(pitch, state.target.low, state.target.high);
-    var ang = angleFor(pitch);
-    ui.hz.textContent = pitch.toFixed(0);
-    ui.pill.className = "state-" + st + " mt-2 text-sm font-700 tracking-wide uppercase";
-    ui.pill.textContent = STATE_LABEL[st];
-    ui.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang));
-    ui.prog.setAttribute("stroke", STATE_FILL[st]);
-    var pt = L.polar(CX, CY, R, ang);
-    ui.ind.setAttribute("cx", pt.x.toFixed(1));
-    ui.ind.setAttribute("cy", pt.y.toFixed(1));
-    ui.ind.setAttribute("fill", STATE_FILL[st]);
-
-    state.pitchSamples.push(pitch);
-    ui.voicedText.textContent = String(state.pitchSamples.length);
-    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
-    state.trace.push(pitch);
-    if (state.trace.length > 120) state.trace.shift();
-    renderTrace(STATE_INK[st]);
+  function showGauges() {
+    ui.recapPanel.style.display = "none";
+    ui.gaugePanel.style.display = "";
+    ui.transportRow.style.display = "";
   }
 
+  // ── readout updates ────────────────────────────────────────────────────────
   function renderTrace(color) {
-    var n = state.trace.length;
-    if (!n) { ui.trace.setAttribute("points", ""); return; }
-    var pts = [];
-    for (var i = 0; i < n; i++) {
-      var x = (i / Math.max(1, n - 1)) * 600;
-      var y = 140 - L.pitchFraction(state.trace[i], PITCH_MIN, PITCH_MAX) * 140;
-      pts.push(x.toFixed(1) + "," + y.toFixed(1));
-    }
-    ui.trace.setAttribute("points", pts.join(" "));
-    ui.trace.setAttribute("stroke", color);
+    ui.trace.setAttribute("d", L.tracePath(state.trace, PITCH_MIN, PITCH_MAX, 600, 140));
+    if (color) ui.trace.setAttribute("stroke", color);
   }
 
   // ── transport ──────────────────────────────────────────────────────────────
@@ -237,22 +460,45 @@
     state.pitchSamples = [];
     state.dispersionSamples = [];
     state.trace = [];
-    ui.summary.style.display = "none";
+    state.startMs = 0;
+    state.stoppedAtMs = 0;
+    state.voicedS = 0;
+    pitchDisplay.reset();
+    dispersionDisplay.reset();
+    renderTrace(null);
+    ui.voicedText.textContent = "0:00";
+    ui.durationText.textContent = "0:00";
+    showGauges();
+    ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; setStatus("Listening…"); },
+      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
       // Practice finishes via `discard` (see stop()), so the terminal event is
       // `discarded`; summarize on either terminal so the recap always appears.
       onStopped: function () { finishSession(); },
       onDiscarded: function () { finishSession(); },
-      onError: function (msg) { resetTransport(msg || "Microphone error."); },
+      // A drop mid-take must not cost the session: the recap is computed
+      // client-side from packets already streamed, so finish into the recap
+      // (Save still offered) instead of throwing the take away.
+      onError: function (msg) {
+        if (state.running && state.pitchSamples.length) {
+          finishSession();
+          setStatus((msg || "Connection lost.") + " The take was kept — save or discard it.");
+        } else {
+          resetTransport(msg || "Microphone error.");
+        }
+      },
       // Suppress the client's "Discarding live preview…" hint while finishing —
       // the user is ending a real session, not throwing one away.
       onStatus: function (msg) { if (!state.finishing) setStatus(msg); },
     });
     var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
       ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
-    if (state.exercise) config.exercise = state.exercise;
+    // The server wants the full exercise definition object (RealtimeConfig
+    // rejects a bare id string), so resolve the selected id through the
+    // library map — same contract realtime-dashboard.js uses.
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    if (exercise) config.exercise = exercise;
     setStatus("Requesting microphone…");
     Promise.resolve(state.client.start({ config })).catch(function (err) {
       resetTransport((err && err.message) || "Could not start the microphone.");
@@ -265,6 +511,9 @@
     // analysis session (decision #10). The summary is computed client-side from
     // the streamed packets, so the server's finalized job/WAV is not needed.
     state.finishing = true;
+    // Freeze the session length at the click, not after the server round
+    // trip, so the recap doesn't inflate by the teardown latency.
+    state.stoppedAtMs = Date.now();
     setStatus("Finishing…");
     state.client.discard();
   }
@@ -273,34 +522,75 @@
     state.running = false;
     state.finishing = false;
     state.client = null;
+    ui.liveDot.classList.add("idle");
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
+    ui.exerciseSelect.disabled = false;
+    pitchDisplay.reset();
+    dispersionDisplay.reset();
+    state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
     setStatus(msg || "Ready");
   }
 
   function handlePacket(packet) {
     var frame = (packet && packet.frame) || {};
-    onPitch(frame.f0_hz, !!frame.voiced);
     var resonance = (packet && packet.resonance) || null;
+    var nowMs = Date.now();
+    var voicedF0 = frame.voiced && frame.f0_hz != null ? frame.f0_hz : null;
+    // The realtime resonance estimate serializes as `formant_dispersion_hz`
+    // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
+    var disp = resonance ? resonance.formant_dispersion_hz : null;
+
+    // One trace slot per packet — voiced or not — so silence shows as a gap
+    // and the "last 8 seconds" caption stays honest.
+    state.trace.push(voicedF0);
+    if (state.trace.length > TRACE_LEN) state.trace.shift();
+    // The clock and the voiced tally are session facts, not voicing facts —
+    // tick them on every packet so silence doesn't freeze the readout.
+    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+    if (frame.voiced) {
+      state.voicedS += frame.duration_s != null ? frame.duration_s : 0.02;
+      ui.voicedText.textContent = clock(state.voicedS);
+    }
     if (frame.level_dbfs != null || frame.rms_dbfs != null) {
       var level = Number(frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs).toFixed(0) + " dBFS";
       ui.levelText.textContent = level;
       ui.levelBarText.textContent = level;
     }
-    // The realtime resonance estimate serializes as `formant_dispersion_hz`
-    // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
-    var disp = resonance ? resonance.formant_dispersion_hz : null;
-    if (disp != null) {
-      state.dispersionSamples.push(disp);
-      ui.dispText.textContent = disp.toFixed(0) + " Hz";
+    if (disp != null) state.dispersionSamples.push(disp);
+
+    // Both displays advance on every packet (trace colour + summary stay
+    // correct even when a gauge is hidden); visible gauges render from them.
+    var pitchView = pitchDisplay.update(nowMs, voicedF0);
+    var dispView = dispersionDisplay.update(nowMs, disp != null ? disp : null);
+    state.gauges.forEach(function (g) {
+      g.renderView(g.def.key === "f0" ? pitchView : dispView);
+    });
+
+    if (voicedF0 != null) {
+      state.pitchSamples.push(voicedF0);
+      renderTrace(pitchView.state ? STATE_INK[pitchView.state] : null);
+    } else {
+      renderTrace(null);
     }
   }
 
   // ── post-Stop summary ────────────────────────────────────────────────────
   function finishSession() {
-    var durationS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
+    var endMs = state.stoppedAtMs || Date.now();
+    var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
     var summary = L.summarize(state.pitchSamples, state.dispersionSamples, state.target.low, state.target.high);
-    state.lastSummary = { duration: durationS, summary: summary };
+    // Snapshot the exercise label now — resetTransport re-enables the select
+    // while the recap is up, and a save must record what was practiced, not
+    // whatever the dropdown says by the time Save is clicked. The record's
+    // exercise field is a display label (PracticeRecordCreate), so store the
+    // human title, not the library id the select carries.
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    state.lastSummary = {
+      duration: durationS,
+      summary: summary,
+      exerciseTitle: exercise ? exercise.title : null,
+    };
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
@@ -308,7 +598,7 @@
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
-    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced frames", String(summary.sampleCount)]]
+    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced time", clock(state.voicedS)]]
       .forEach(function (pair) {
         ui.summaryStats.appendChild(el("div", { children: [
           el("div", { class: "mono text-2xl font-600", text: pair[1] }),
@@ -318,67 +608,131 @@
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
-    ui.summary.style.display = "";
+    ui.saveBtn.disabled = false;
+    ui.saveError.style.display = "none";
+    showRecap();
   }
 
-  function discardSummary() { ui.summary.style.display = "none"; state.lastSummary = null; }
+  function discardSummary() { state.lastSummary = null; showGauges(); }
 
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
+    ui.saveBtn.disabled = true; // one record per session — no double-submit
+    ui.saveError.style.display = "none";
     fetch(api.practiceRecords(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         duration_seconds: s.duration,
         percent_in_target: s.summary.percentInTarget,
-        exercise: state.exercise || null,
+        exercise: s.exerciseTitle,
         median_pitch_hz: s.summary.medianPitch,
         median_dispersion_hz: s.summary.medianDispersion,
         target_low: state.target.low,
         target_high: state.target.high,
       }),
     }).then(function (r) {
-      if (!r.ok) throw new Error("save failed");
+      if (!r.ok) {
+        // Read the body before throwing — FastAPI's 4xx bodies say exactly
+        // which field was rejected, and that context is gone otherwise.
+        return r.text().then(function (body) {
+          var e = new Error("save failed (" + r.status + "): " + body);
+          e.status = r.status;
+          throw e;
+        });
+      }
       setStatus("Saved to your practice log.");
-      ui.summary.style.display = "none";
+      // Hand the bay back to the gauges, ready for the next take, with a
+      // quiet confirmation under the transport that says where the save went.
+      state.lastSummary = null;
+      showGauges();
+      ui.savedNote.style.display = "";
     }).catch(function (err) {
-      console.warn("Practice save failed", err);
-      setStatus("Couldn't save — try again.");
+      console.error("Practice save failed", err);
+      ui.saveBtn.disabled = false;
+      // A rejected record (4xx) will fail identically forever — don't tell
+      // the user to retry a request the server has refused.
+      ui.saveError.textContent = err && err.status >= 400 && err.status < 500
+        ? "The server refused this session (HTTP " + err.status + ") — it can't be saved as-is."
+        : "Couldn't save — check the server and try again.";
+      ui.saveError.style.display = "";
     });
   }
 
-  // ── target band from the effective profile (the loop) ──────────────────────
+  // ── target bands from the effective profile (the loop) ─────────────────────
   function loadTarget() {
-    fetch(api.listSessions()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    fetch(api.listSessions()).then(function (r) {
+      if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
       var t = data && data.targets && data.targets.pitch;
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
         ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
-        updateBand();
       }
-    }).catch(function (err) { console.warn("Practice target load failed; using default band.", err); });
+      var rt = data && data.targets ? data.targets.resonance : null;
+      state.resonanceTarget = rt && rt.low != null && rt.high != null
+        ? { low: rt.low, high: rt.high }
+        : null;
+      ui.resTargetText.textContent = state.resonanceTarget
+        ? Math.round(state.resonanceTarget.low) + "–" + Math.round(state.resonanceTarget.high) + " Hz"
+        : "Not targeted";
+      updateBands();
+    }).catch(function (err) {
+      // Every verdict on this surface — gauge pills, trace colour, the saved
+      // record's % in target — is computed against these bands, so a failed
+      // refresh must keep the last good bands (not silently null resonance)
+      // and say so where the user can see it.
+      console.warn("Practice target load failed; keeping the current band.", err);
+      setStatus("Couldn't load your target band — feedback may use defaults.");
+    });
   }
 
   function loadExercises() {
-    if (!api.listExercises) return;
-    fetch(api.listExercises()).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    // One success fills the select for good; a failure clears the in-flight
+    // guard so the next visit retries — a single bad response must not lock
+    // the surface into free-practice-only for the rest of the page's life.
+    if (!api.listExercises || state.exercisesLoaded || state.exercisesLoading) return;
+    state.exercisesLoading = true;
+    fetch(api.listExercises()).then(function (r) {
+      if (!r.ok) throw new Error("exercise list fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
+      state.exercisesLoaded = true;
       (data && data.items ? data.items : []).forEach(function (ex) {
+        state.exercisesById[ex.id] = ex;
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
-    }).catch(function (err) { console.warn("Practice exercise list failed; free practice only.", err); });
+    }).catch(function (err) {
+      state.exercisesLoading = false;
+      console.warn("Practice exercise list failed; free practice only until it loads.", err);
+    });
   }
 
   // ── activation ─────────────────────────────────────────────────────────────
-  var booted = false;
   function activate() {
-    if (!ui.hz) build();
-    updateBand();
+    if (!ui.gaugesRow) build();
+    updateBands();
     loadTarget(); // refresh each visit in case the band was edited in Settings
-    if (!booted) { booted = true; loadExercises(); }
+    loadExercises(); // no-op once loaded; retries an earlier failure
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });
+
+  // Follow the saved gauge choice (preferences.layout.practice ring fields)
+  // wherever it changes — boot load, this surface's picker, or another tab.
+  if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(function (prefs) {
+      var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
+      if (fields.join(",") === state.gaugeFields.join(",")) {
+        syncGaugePicker();
+        return;
+      }
+      state.gaugeFields = fields;
+      rebuildGauges();
+    });
+  }
   if (isActive()) activate();
 
   window.VocalAnalyzerPractice = { activate: activate };

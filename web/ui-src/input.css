@@ -170,6 +170,10 @@
   .delta-up {
     color: var(--mint-ink);
   }
+  /* regression colour for goal-direction-aware trend deltas (review U1) */
+  .delta-down {
+    color: var(--rust);
+  }
 
   /* — separation language: engraved rules, margin labels, scorelines — */
   .rule {
@@ -510,6 +514,35 @@
     padding: 0.95rem 1.15rem;
   }
 
+  /* — inline metric explainer toggle (visible ⓘ replacing hover-only help) — */
+  .info-btn {
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    color: var(--fog-2);
+    font-size: 0.6rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    line-height: 1;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s;
+  }
+  .info-btn:hover,
+  .info-btn[aria-expanded="true"] {
+    color: var(--amber-ink);
+    border-color: var(--amber-ink);
+  }
+  .cell-help {
+    line-height: 1.5;
+    max-width: 18rem;
+  }
+
   /* — evidence dots (quiet markers; one legend explains them) — */
   .ev {
     width: 7px;
@@ -594,6 +627,10 @@
   }
   .state-out {
     color: var(--azure);
+  }
+  /* Resting readout (no recent voicing) — calm, not an alarm state. */
+  .state-idle {
+    color: var(--fog-2);
   }
   .dot-live {
     width: 8px;

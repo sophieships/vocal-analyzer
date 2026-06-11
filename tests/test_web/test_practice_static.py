@@ -1,0 +1,209 @@
+"""Static wiring coverage for the Practice surface (practice.js).
+
+practice.js is DOM- and WebSocket-heavy, so (like
+``test_realtime_exercise_controls_are_rendered_and_styled``) these tests pin
+the contract-critical wiring as source assertions; the branchy display math is
+node-tested via practice-logic.js instead.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+STATIC_DIR = Path("src/vocal_analyzer/web/static")
+
+
+def test_practice_sends_full_exercise_definition_not_id() -> None:
+    """The server rejects a bare exercise id — the start config must carry the
+    full definition resolved through the exercise library map."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "state.exercisesById[ex.id] = ex" in source
+    assert "state.exercisesById[state.exercise]" in source
+    assert "if (exercise) config.exercise = exercise" in source
+    # The old broken form must not come back: the raw id string as the config.
+    assert "config.exercise = state.exercise;" not in source
+
+
+def test_practice_locks_exercise_selector_while_running() -> None:
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "ui.exerciseSelect.disabled = true" in source
+    assert "ui.exerciseSelect.disabled = false" in source
+
+
+def test_practice_gauge_choice_is_persisted_via_layout_preferences() -> None:
+    """The Pitch/Resonance/Both picker writes the ring block's fields through
+    the shared prefs store (catalog-validated server side) and re-renders from
+    the store's notifications — never from local state alone."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "P.patch({ layout: { practice: blocks } }, optimistic)" in source
+    assert "window.vaPrefs.subscribe" in source
+    assert "L.gaugeFields(" in source
+    # Both gauges are defined against their canonical registry field ids.
+    assert "f0:" in source
+    assert "formant_dispersion:" in source
+    # Resonance stays in the family's canonical default unit (dispersion Hz).
+    assert "RES_MIN = 400" in source and "RES_MAX = 1600" in source
+
+
+def test_practice_gauge_click_before_prefs_load_still_persists() -> None:
+    """Clicking the picker before the prefs GET resolves used to fall into the
+    local-only branch: the choice was never PATCHed, and the late GET stomped
+    the gauges back with no explanation. With no prefs to clone, apply the
+    click locally and still PATCH (the server response reconciles the store)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start = source.index("function setGauges")
+    set_gauges = source[start : source.index("function practiceLayoutBlocks")]
+    assert "if (P && P.patch) {" in set_gauges
+    assert "var optimistic = null;" in set_gauges
+    # The local apply happens inside the no-prefs-yet branch, before the PATCH.
+    assert set_gauges.index("state.gaugeFields = fields.slice();") < set_gauges.index("P.patch(")
+    # The prefs-loaded-only gate must not come back.
+    assert "P.patch && prefs" not in set_gauges
+
+
+def test_practice_gauges_read_targets_for_both_metrics() -> None:
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "data.targets.pitch" in source
+    assert "data.targets.resonance" in source
+    assert "state.resonanceTarget" in source
+
+
+def test_practice_aside_offers_symmetric_target_editing() -> None:
+    """Both target rows in the aside read as bands with the same Settings
+    affordance — resonance is not a live readout there (the gauges carry live
+    values); it shows the targeted dispersion band or an honest 'Not targeted'."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert source.count('text: "Edit target →"') == 2
+    assert 'text: "Resonance target · formant dispersion"' in source
+    assert '"Not targeted"' in source
+    assert "ui.resTargetText.textContent = state.resonanceTarget" in source
+    # The old live-dispersion aside readout must not come back.
+    assert "ui.dispText" not in source
+
+
+def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
+    """A 5xx from the targets fetch must hit the catch (not flow through as
+    null data, which used to silently null a previously loaded resonance
+    target mid-use) and must surface in the status line — the bands drive
+    every verdict this surface renders and saves."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'throw new Error("targets fetch failed (" + r.status + ")")' in source
+    assert "keeping the current band" in source
+    assert 'setStatus("Couldn\'t load your target band — feedback may use defaults.")' in source
+
+
+def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
+    """The exercise list used to load once behind a boot flag with HTTP errors
+    swallowed — one bad response silently locked the surface into free
+    practice for the page's whole life. Failures must log and clear the
+    in-flight guard so the next activation retries."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'throw new Error("exercise list fetch failed (" + r.status + ")")' in source
+    assert "state.exercisesLoaded || state.exercisesLoading" in source
+    assert "state.exercisesLoading = false" in source
+    assert "free practice only until it loads" in source
+    # Neither the one-shot boot guard nor the swallow idiom may come back.
+    assert "booted" not in source
+    assert "r.ok ? r.json() : null" not in source
+
+
+def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
+    """The hero's left bay is a two-state machine: gauges while idle/running,
+    the recap once a take ends. The recap borrows the gauges' prime space (no
+    scrolling to a bottom section), holds exactly one decision (Save/Discard —
+    the transport hides with it), and saving hands the bay back with a
+    confirmation that says where the session went."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Stop → recap; start, Discard, and Save success → gauges.
+    assert "showRecap();" in source
+    assert source.count("showGauges();") >= 3
+    # The recap state hides the transport so Save stays the one primary action.
+    assert 'ui.transportRow.style.display = "none"' in source
+    assert 'ui.recapPanel.style.display = ""' in source
+    # Saving returns to the gauges with the where-it-went confirmation.
+    assert 'text: "View it on Home →", attrs: { href: "#home" }' in source
+    assert 'ui.savedNote.style.display = ""' in source
+    # No double-submit: the button disarms on click and re-arms on failure.
+    assert "ui.saveBtn.disabled = true" in source
+    assert "ui.saveBtn.disabled = false" in source
+    # Read order matches decision order: headline, the numbers, then act.
+    assert source.index("ui.summaryHeadline,") < source.index("ui.summaryStats,")
+    assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
+
+
+def test_practice_recap_duration_freezes_at_the_stop_click() -> None:
+    """The session length is captured when Stop is clicked, not when the
+    server round-trip lands — otherwise the recap inflates by the teardown
+    latency."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    stop_fn = source[source.index("function stop()") : source.index("function resetTransport")]
+    assert "state.stoppedAtMs = Date.now();" in stop_fn
+    assert "var endMs = state.stoppedAtMs || Date.now();" in source
+
+
+def test_practice_connection_drop_keeps_the_take() -> None:
+    """The recap is computed client-side from already-streamed packets, so a
+    realtime error mid-take must finish into the recap (Save still offered),
+    not reset the transport and silently discard minutes of session data."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    on_error = source[source.index("onError:") :]
+    on_error = on_error[: on_error.index("onStatus:")]
+    assert "state.running && state.pitchSamples.length" in on_error
+    assert "finishSession();" in on_error
+    assert "The take was kept — save or discard it." in on_error
+    # Errors before any voiced audio still reset cleanly.
+    assert "resetTransport(msg" in on_error
+
+
+def test_practice_status_dot_pulses_only_while_live() -> None:
+    """The bar's green ping next to "Stopped." read as still recording — the
+    dot starts idle, arms on session start, and idles again on teardown."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'el("span", { class: "dot-live idle"' in source
+    assert 'ui.liveDot.classList.remove("idle")' in source
+    assert 'ui.liveDot.classList.add("idle")' in source
+
+
+def test_practice_save_failures_report_status_beside_the_button() -> None:
+    """A failed save must keep its diagnostics (status + response body, at
+    error severity) and report where the user is looking — under the Save
+    button, not only the far-away status line. 4xx is a refusal, not a
+    retryable hiccup, and the copy must not claim otherwise."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'new Error("save failed (" + r.status + "): " + body)' in source
+    assert 'console.error("Practice save failed", err)' in source
+    assert "err.status >= 400 && err.status < 500" in source
+    assert "ui.saveError.textContent" in source
+    # The recap clears the prior failure before the next attempt or take.
+    assert source.count('ui.saveError.style.display = "none"') >= 2
+    # The bare, diagnostics-free throw must not come back.
+    assert 'throw new Error("save failed")' not in source
+
+
+def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
+    """PracticeRecordCreate.exercise is a free-form display label — the log
+    should read "Pitch glide", not an internal library id. And it must be
+    captured when the take ends (into lastSummary), not read at save time:
+    the select re-enables while the recap is up, so changing it between Stop
+    and Save must not relabel the finished session."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "exerciseTitle: exercise ? exercise.title : null" in source
+    assert "exercise: s.exerciseTitle" in source
+    assert "exercise: state.exercise || null" not in source
+    # The snapshot happens in finishSession, before the select re-enables.
+    finish = source[source.index("function finishSession") :]
+    assert finish.index("exerciseTitle:") < finish.index('resetTransport("Stopped.")')

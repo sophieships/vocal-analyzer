@@ -769,13 +769,17 @@ def build_metric_displays(
         displays.append(
             MetricDisplay(
                 key="voice_quality_perception",
-                label="PVQD Voice-Quality Perception",
+                label="Voice-quality perception (PVQD)",
                 category=MetricCategory.SECONDARY,
                 value=perception.severity,
                 unit="CAPE-V VAS",
+                # Framed as "n ±mae / 100", not "Severity n (MAE ±x)" — a bare
+                # "Severity 100.0" with an ML error bar reads like an alarm to a
+                # newcomer (UX review U3). The 0-100 listener-scale context and
+                # "not a gender score" framing render in the Studio cell note.
                 formatted_value=(
-                    f"Severity {perception.severity:.1f} "
-                    f"(MAE ±{perception.uncertainty_mae:.1f})"
+                    f"{perception.severity:.1f} "
+                    f"±{perception.uncertainty_mae:.1f} / 100"
                 ),
                 tooltip=_TOOLTIPS["voice_quality_perception"],
                 extras={

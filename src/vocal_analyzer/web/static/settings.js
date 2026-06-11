@@ -179,7 +179,7 @@
       el("a", { class: "text-xs nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
       el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
       el("p", { class: "text-fog mt-1.5", text:
-        "Saved to your config and preferences — they drive every surface: Analyze, Practice, and Home stay in sync." }),
+        "Changes apply across every surface — Analyze, Practice, and Home — when you press Save below." }),
     ] }));
 
     // Targets
@@ -191,8 +191,8 @@
         ] }),
       ] }),
       el("p", { class: "set-help mb-2", text:
-        "Edits below are saved as target_overrides on the selected profile — they set the shaded bands "
-        + "on Analyze, the ring on Practice, and the target line on Home." }),
+        "Your edits are layered on the selected profile — they set the shaded bands on Analyze, "
+        + "the ring on Practice, and the target line on Home." }),
       ui.bandsHost,
     ] }));
 
@@ -418,10 +418,13 @@
     syncSaveButton();
     // status — skipped while a save is mid-flight or a save() set its own message.
     if (state.saving) return;
+    // One save model: edits apply on Save, so the idle copy must not imply
+    // auto-save ("All changes saved." next to a disabled Save button read as
+    // two competing save models — UX review U6).
     if (state.configLoadFailed) setStatus("Couldn't load your saved profile — reload to edit.");
     else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
-    else if (isDirty()) setStatus("Unsaved changes.");
-    else setStatus("All changes saved.");
+    else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
+    else setStatus("No unsaved changes.");
   }
 
   function syncSeg(seg, value) {

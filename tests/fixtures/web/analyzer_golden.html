@@ -162,13 +162,13 @@
         </div>
         <div class="studio-scrub flex-1 flex items-center gap-3 min-w-0">
           <span class="time-display mono text-xs text-fog2" id="time-display">00:00 / 00:00</span>
-          <div aria-hidden="true" class="scrub flex-1">
-            <i></i>
-            <b></b>
+          <div aria-label="Seek within recording" aria-valuemax="0" aria-valuemin="0" aria-valuenow="0" aria-valuetext="00:00 of 00:00" class="scrub flex-1" id="scrub" role="slider" tabindex="0">
+            <i style="width: 0%;"></i>
+            <b style="left: 0%;"></b>
           </div>
         </div>
         <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
-        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" type="button">Re-analyze</button>
+        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex" disabled="" id="reanalyze-btn" type="button">Re-analyze</button>
       </div>
       <div class="" id="studio-top">
         <section class="reveal pt-9 pb-9" data-block="verdict">
@@ -197,10 +197,10 @@
             <div>
               <div class="flex items-center justify-between mb-7 gap-3">
                 <span class="text-fog2 text-xs font-600 tracking-wide uppercase">Perception spectrum</span>
-                <span class="mini-toggle" title="Gender coding — change it in Settings">
+                <a aria-label="Gender coding is on — explained and changed in Settings" class="mini-toggle" href="#settings" title="Gender coding overlays masculine / androgynous / feminine reference ranges. Open Settings to turn it off.">
                   <span class="dotx"></span>
-                  Gender coding
-                </span>
+                  Gender coding · on
+                </a>
               </div>
               <div>
                 <div class="mb-7">
@@ -267,63 +267,6 @@
       <div id="transcript-card" style="display:none"></div>
       <div class="main-content" id="main-content">
         <div id="studio-bays">
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Pitch</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median pitch over voiced frames.">Fundamental Frequency (F0)</span>
-                    <span aria-hidden="true" class="ev ev-anchored" title="Externally anchored"></span>
-                  </div>
-                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">182.4 Hz</div>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Resonance</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Average spacing between F1, F2, and F3.">Formant Dispersion</span>
-                    <span aria-hidden="true" class="ev ev-continuity" title="Continuity-tested"></span>
-                  </div>
-                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">1078.0 Hz</div>
-                  <div class="text-[.55rem] text-fog2 mt-1">primary resonance metric</div>
-                </div>
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median first formant across voiced frames.">F1 median</span>
-                    <span aria-hidden="true" class="ev ev-anchored" title="Externally anchored"></span>
-                  </div>
-                  <div class="mono text-[1.05rem] mt-1.5">612.0 Hz</div>
-                </div>
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median second formant across voiced frames.">F2 median</span>
-                    <span aria-hidden="true" class="ev ev-anchored" title="Externally anchored"></span>
-                  </div>
-                  <div class="mono text-[1.05rem] mt-1.5">1748.0 Hz</div>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Spectral &amp; sibilants</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Spectral centroid over detected sibilant frames.">Sibilant /s/ Center of Gravity</span>
-                    <span aria-hidden="true" class="ev ev-continuity" title="Continuity-tested"></span>
-                  </div>
-                  <div class="mono text-[1.05rem] mt-1.5">6420 Hz</div>
-                </div>
-              </div>
-            </div>
-          </section>
           <section class="reveal rule pt-6 pb-8" data-block="evidence_legend">
             <p class="kicker mb-3">How to read the evidence dots</p>
             <div class="flex flex-wrap gap-x-6 gap-y-2">
@@ -343,6 +286,73 @@
                 <span class="ev ev-perception"></span>
                 Validated / experimental
               </span>
+            </div>
+          </section>
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Pitch</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median pitch over voiced frames.">Fundamental Frequency (F0)</span>
+                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                    <button aria-expanded="false" aria-label="Explain Fundamental Frequency (F0)" class="info-btn" title="What is this?" type="button">i</button>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">182.4 Hz</div>
+                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median pitch over voiced frames.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Resonance</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Average spacing between F1, F2, and F3.">Formant Dispersion</span>
+                    <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
+                    <button aria-expanded="false" aria-label="Explain Formant Dispersion" class="info-btn" title="What is this?" type="button">i</button>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5 text-amber font-600">1078.0 Hz</div>
+                  <div class="text-[.55rem] text-fog2 mt-1">primary resonance metric</div>
+                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Average spacing between F1, F2, and F3.</div>
+                </div>
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median first formant across voiced frames.">F1 median</span>
+                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                    <button aria-expanded="false" aria-label="Explain F1 median" class="info-btn" title="What is this?" type="button">i</button>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">612.0 Hz</div>
+                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median first formant across voiced frames.</div>
+                </div>
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Median second formant across voiced frames.">F2 median</span>
+                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                    <button aria-expanded="false" aria-label="Explain F2 median" class="info-btn" title="What is this?" type="button">i</button>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">1748.0 Hz</div>
+                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median second formant across voiced frames.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+            <p class="kicker mb-5">Spectral &amp; sibilants</p>
+            <div class="bay-wrap">
+              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div class="cell">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[.6rem] text-fog2 tracking-wide truncate" title="Spectral centroid over detected sibilant frames.">Sibilant /s/ Center of Gravity</span>
+                    <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
+                    <button aria-expanded="false" aria-label="Explain Sibilant /s/ Center of Gravity" class="info-btn" title="What is this?" type="button">i</button>
+                  </div>
+                  <div class="mono text-[1.05rem] mt-1.5">6420 Hz</div>
+                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Spectral centroid over detected sibilant frames.</div>
+                </div>
+              </div>
             </div>
           </section>
         </div>

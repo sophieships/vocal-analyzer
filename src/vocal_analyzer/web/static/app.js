@@ -28,6 +28,10 @@
   const playBtn = document.getElementById('play-btn');
   const timeDisplay = document.getElementById('time-display');
   const speedBtn = document.getElementById('speed-btn');
+  const scrubEl = document.getElementById('scrub');
+  const scrubFill = scrubEl ? scrubEl.querySelector('i') : null;
+  const scrubHead = scrubEl ? scrubEl.querySelector('b') : null;
+  const reanalyzeBtn = document.getElementById('reanalyze-btn');
   const transportTitle = document.getElementById('transport-title');
   const transportMeta = document.getElementById('transport-meta');
   const timelineContainer = document.getElementById('timeline-container');
@@ -399,6 +403,9 @@
   }
   let currentJobId = null;
   let currentSessionId = null;
+  // The job/session whose result is on screen — survives stopJobEvents()
+  // nulling currentJobId, so Re-analyze knows what to re-run.
+  let loadedResultId = null;
   let eventGeneration = 0;
   let realtimeDashboard = null;
   let latestSessionAutoloaded = false;
@@ -472,7 +479,15 @@
       transportMeta.textContent = (data.duration_seconds ? formatTime(data.duration_seconds) + ' · ' : '') + (options && options.session ? 'loaded from history' : 'analyzed locally');
     }
     await renderResultPayload(result);
+    loadedResultId = jobId;
+    if (reanalyzeBtn) reanalyzeBtn.disabled = false;
 
+    if (data.has_audio === false) {
+      // The server says there is nothing to play (e.g. a session saved before
+      // audio persistence) — skip the doomed request and disable the transport.
+      setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+      return;
+    }
     try {
       // A session is persisted, but its originating job expires — so load a
       // session's audio from the session endpoint (symmetric with getSession
@@ -482,9 +497,9 @@
         ? window.apiClient.getSessionAudio(jobId)
         : window.apiClient.getJobAudio(jobId);
       await audio.load(audioUrl);
-      updateTimeDisplay();
+      setTransportAudio(true);
     } catch (err) {
-      playBtn.innerHTML = '&#9654;';
+      setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
       setStatus('Failed to load audio: ' + err.message, true);
     }
   }
@@ -834,19 +849,21 @@
       if (!resp.ok) throw new Error(readApiError(data, 'Failed to fetch analysis results.'));
       if (!data.result) throw new Error('Analysis is not complete yet.');
     } catch (err) {
-      playBtn.innerHTML = '&#9654;';
+      setPlayIcon(false);
       setStatus('Failed to fetch analysis results: ' + err.message, true);
       return false;
     }
 
     await renderResultPayload(data.result);
+    loadedResultId = jobId;
+    if (reanalyzeBtn) reanalyzeBtn.disabled = false;
     history.refresh();
 
     try {
       await audio.load(window.apiClient.getJobAudio(jobId));
-      updateTimeDisplay();
+      setTransportAudio(true);
     } catch (err) {
-      playBtn.innerHTML = '&#9654;';
+      setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
       setStatus('Failed to load audio: ' + err.message, true);
     }
     return true;
@@ -854,12 +871,45 @@
 
   // ── Player controls ─────────────────────────────────
 
+  // Honest transport state: when a recording has no playable audio (a session
+  // saved before audio persistence, or a failed load) the play/speed/scrub
+  // controls are disabled and the bar says so, instead of rendering a
+  // full-featured player that silently does nothing (UX review F2/N4).
+  const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
+  let transportAudioAvailable = false;
+
+  function setPlayIcon(playing) {
+    playBtn.textContent = playing ? '❙❙' : '▶';
+  }
+
+  function setTransportAudio(available, note) {
+    transportAudioAvailable = available;
+    playBtn.disabled = !available;
+    speedBtn.disabled = !available;
+    if (scrubEl) {
+      scrubEl.classList.toggle('disabled', !available);
+      scrubEl.setAttribute('aria-disabled', available ? 'false' : 'true');
+    }
+    if (available) {
+      updateTimeDisplay();
+      return;
+    }
+    setPlayIcon(false);
+    timeDisplay.textContent = '--:-- / --:--';
+    if (note && transportMeta && !transportMeta.textContent.includes(note)) {
+      transportMeta.textContent = transportMeta.textContent
+        ? transportMeta.textContent + ' · ' + note
+        : note;
+    }
+  }
+
   playBtn.addEventListener('click', async () => {
+    if (!transportAudioAvailable) return;
     try {
       const playing = await audio.toggle();
-      playBtn.innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+      setPlayIcon(playing);
     } catch (err) {
-      playBtn.innerHTML = '&#9654;';
+      setPlayIcon(false);
       setStatus('Playback failed: ' + err.message, true);
     }
   });
@@ -869,6 +919,49 @@
     speedBtn.textContent = next + 'x';
   });
 
+  // The transport scrubber is a real control, not decoration: click or drag
+  // anywhere on the track to seek (pointer capture keeps the drag alive when
+  // the cursor leaves the 4px track).
+  function seekTo(time) {
+    audio.seek(time);
+    timeline.setCursorTime(time);
+    transcript.update(time);
+    updateTimeDisplay();
+  }
+
+  if (scrubEl) {
+    const seekFromPointer = (clientX) => {
+      const rect = scrubEl.getBoundingClientRect();
+      if (rect.width <= 0 || !audio.duration) return;
+      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      seekTo(frac * audio.duration);
+    };
+    let scrubbing = false;
+    scrubEl.addEventListener('pointerdown', (e) => {
+      if (!transportAudioAvailable) return;
+      scrubbing = true;
+      if (scrubEl.setPointerCapture && e.pointerId != null) {
+        scrubEl.setPointerCapture(e.pointerId);
+      }
+      seekFromPointer(e.clientX);
+    });
+    scrubEl.addEventListener('pointermove', (e) => {
+      if (scrubbing) seekFromPointer(e.clientX);
+    });
+    const endScrub = () => { scrubbing = false; };
+    scrubEl.addEventListener('pointerup', endScrub);
+    scrubEl.addEventListener('pointercancel', endScrub);
+  }
+
+  // "Re-analyze" re-runs the loaded recording with the current sidebar
+  // settings — previously a dead, unwired button in the transport.
+  if (reanalyzeBtn) {
+    reanalyzeBtn.addEventListener('click', () => {
+      const sourceId = currentSessionId || loadedResultId;
+      if (sourceId) rerunSession(sourceId);
+    });
+  }
+
   audio.onTimeUpdate((time) => {
     timeline.setCursorTime(time);
     transcript.update(time);
@@ -876,7 +969,7 @@
   });
 
   audio.onEnded(() => {
-    playBtn.innerHTML = '&#9654;';
+    setPlayIcon(false);
     updateTimeDisplay();
   });
 
@@ -896,6 +989,22 @@
 
   function updateTimeDisplay() {
     timeDisplay.textContent = formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration);
+    updateScrub();
+  }
+
+  function updateScrub() {
+    if (!scrubEl) return;
+    const duration = audio.duration || 0;
+    const frac = duration > 0 ? Math.max(0, Math.min(1, audio.currentTime / duration)) : 0;
+    const pct = (frac * 100).toFixed(2) + '%';
+    if (scrubFill) scrubFill.style.width = pct;
+    if (scrubHead) scrubHead.style.left = pct;
+    scrubEl.setAttribute('aria-valuemax', String(Math.round(duration)));
+    scrubEl.setAttribute('aria-valuenow', String(Math.round(audio.currentTime || 0)));
+    scrubEl.setAttribute(
+      'aria-valuetext',
+      formatTime(audio.currentTime) + ' of ' + formatTime(duration)
+    );
   }
 
   function formatTime(s) {
@@ -1039,6 +1148,8 @@
     playerBar.classList.add('hidden');
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
+    loadedResultId = null;
+    if (reanalyzeBtn) reanalyzeBtn.disabled = true;
     if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
     transcript.clear();
   }

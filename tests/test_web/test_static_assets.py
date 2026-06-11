@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -94,8 +95,9 @@ def test_static_index_has_primary_nav() -> None:
 
     for route in ("home", "analyze", "practice"):
         assert f'data-route="{route}"' in source
-    # Benchmarks is demoted out of the primary nav to a dev-only footer link.
-    assert 'href="#benchmarks"' in source
+    # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
+    # linked from the user-facing shell (UX review U7).
+    assert 'href="#benchmarks"' not in source
 
 
 def test_static_index_has_settings_affordance() -> None:
@@ -149,3 +151,35 @@ def test_mic_capture_worklet_stays_self_contained() -> None:
     assert "WebSocket" not in source
     assert "postMessage(" in source
     assert "[packet.buffer]" in source
+
+
+def test_top_rail_sticks_despite_unlayered_legacy_css() -> None:
+    """The rail's `sticky top-0 z-40` utilities live in `@layer utilities`
+    (dist/app.css), and the legacy app.css is unlayered and loads last — so any
+    `position` it gives `.va-rail` wins regardless of order or specificity. It
+    once said `relative`, which un-stuck the header on every surface and left
+    Practice's `top-16` bar docking below a strip of raw content. The unlayered
+    sheet must therefore say `sticky` itself."""
+    source = (STATIC_DIR / "app.css").read_text()
+
+    rail_rules = re.findall(r"^\.va-rail\s*\{([^}]*)\}", source, flags=re.MULTILINE)
+    assert rail_rules, "expected a dedicated .va-rail rule in app.css"
+    assert any("position: sticky" in body for body in rail_rules)
+    # No other unlayered selector group may re-position the rail.
+    for body_match in re.finditer(r"([^{}]+)\{([^}]*)\}", source):
+        selectors, body = body_match.group(1), body_match.group(2)
+        if ".va-rail" in selectors and "position" in body:
+            assert "position: sticky" in body
+
+
+def test_static_assets_demand_revalidation() -> None:
+    """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
+    apply heuristic freshness and keep serving stale bundles across plain
+    reloads — shipped fixes looked unshipped until a manual hard refresh.
+    ETag/Last-Modified make the forced revalidation a cheap 304."""
+    with TestClient(create_app()) as client:
+        for path in ("/", "/app.css", "/practice.js", "/dist/app.css"):
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers.get("cache-control") == "no-cache", path
+            assert "etag" in response.headers, path

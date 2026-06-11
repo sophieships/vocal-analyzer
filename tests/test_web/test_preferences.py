@@ -112,6 +112,85 @@ def test_migrate_missing_version_stamps_current() -> None:
     assert prefs.schema_version == SCHEMA_VERSION
 
 
+def test_load_strips_retired_recent_practice_block_any_version() -> None:
+    """The recent_practice block type briefly existed (a v2 build appended it
+    to saved Home layouts) before being retired — practice rows render inside
+    the recordings list now. Any document carrying it must shed it on load,
+    regardless of stamped version, or future layout saves would 422 against
+    the catalog."""
+    for version in (1, 2):
+        prefs = preferences_from_dict(
+            {
+                "schema_version": version,
+                "layout": {
+                    "home": [
+                        {"id": "hero", "type": "hero"},
+                        {"id": "practice", "type": "recent_practice"},
+                        {"id": "recordings", "type": "recordings"},
+                    ]
+                },
+            }
+        )
+
+        home_types = [block.type for block in prefs.layout["home"]]
+        assert home_types == ["hero", "recordings"], f"v{version}"
+        assert prefs.schema_version == SCHEMA_VERSION
+
+
+def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
+    """A saved Home holding only the retired block falls back to the default
+    layout (empty parsed layouts are dropped, and reconcile fills defaults)."""
+    prefs = preferences_from_dict(
+        {"layout": {"home": [{"id": "p", "type": "recent_practice"}]}}
+    )
+
+    assert "home" not in prefs.layout
+
+
+def test_load_strip_leaves_other_surfaces_and_blocks_alone() -> None:
+    prefs = preferences_from_dict(
+        {
+            "layout": {
+                "home": [{"id": "hero", "type": "hero"}],
+                "practice": [{"id": "ring", "type": "ring"}],
+            }
+        }
+    )
+
+    assert [block.type for block in prefs.layout["home"]] == ["hero"]
+    assert [block.type for block in prefs.layout["practice"]] == ["ring"]
+
+
+def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
+    """A document written by a future build gets parsed with this build's
+    logic and re-saved truncated — that must at least be diagnosable."""
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        prefs = preferences_from_dict({"schema_version": SCHEMA_VERSION + 1})
+
+    assert prefs.schema_version == SCHEMA_VERSION
+    assert "unknown settings may be dropped" in caplog.text
+
+
+def test_strip_does_not_mutate_the_callers_document() -> None:
+    """preferences_from_dict takes a shallow copy, so the retired-block strip
+    must replace the nested layout dict, not write into the caller's."""
+    document = {
+        "layout": {
+            "home": [
+                {"id": "hero", "type": "hero"},
+                {"id": "practice", "type": "recent_practice"},
+            ]
+        }
+    }
+
+    preferences_from_dict(document)
+
+    assert [b["type"] for b in document["layout"]["home"]] == ["hero", "recent_practice"]
+    assert "schema_version" not in document
+
+
 def test_apply_patch_merges_overrides_per_metric() -> None:
     base = Preferences(
         target_overrides={
@@ -207,7 +286,10 @@ def test_parse_drops_non_object_layout_block_with_log(caplog) -> None:
 
     with caplog.at_level(logging.WARNING):
         prefs = preferences_from_dict(
-            {"layout": {"home": [{"id": "ok", "type": "hero"}, "not-an-object", None]}}
+            {
+                "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
+                "layout": {"home": [{"id": "ok", "type": "hero"}, "not-an-object", None]},
+            }
         )
     # The valid block survives; the malformed entries are dropped and logged.
     assert [b.id for b in prefs.layout["home"]] == ["ok"]
@@ -216,6 +298,9 @@ def test_parse_drops_non_object_layout_block_with_log(caplog) -> None:
 
 def test_parse_drops_block_with_empty_id_in_valid_surface() -> None:
     prefs = preferences_from_dict(
-        {"layout": {"home": [{"id": "", "type": "hero"}, {"id": "ok", "type": "upload"}]}}
+        {
+            "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
+            "layout": {"home": [{"id": "", "type": "hero"}, {"id": "ok", "type": "upload"}]},
+        }
     )
     assert [b.id for b in prefs.layout["home"]] == ["ok"]

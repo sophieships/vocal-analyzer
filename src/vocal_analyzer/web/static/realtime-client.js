@@ -196,6 +196,10 @@
             if (!settled) {
               settled = true;
               if (pendingStartReject === rejectStart) pendingStartReject = null;
+              // Consumers (practice.js) key their transport state off this
+              // event — resolving the start() promise alone is not observable
+              // from a callbacks-only caller.
+              emit('onStarted', message.config || null);
               resolve(ws);
             }
           } else if (message.type === 'stopped') {

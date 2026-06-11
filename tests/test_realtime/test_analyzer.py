@@ -73,6 +73,178 @@ def test_streaming_analyzer_emits_deterministic_packets_for_input_stream() -> No
     assert first_packets[-1].rolling is not None
 
 
+def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:
+    """A -59 dBFS hum (air filter / fan) must stay unvoiced by default.
+
+    The hum is periodic, so it sails through the autocorrelation confidence
+    gate — only the level gates keep the practice ring dark while the room is
+    "quiet". Lowering min_level_dbfs (the escape hatch for unusual, very quiet
+    setups) must still admit a quiet signal, provided it actually rises above
+    an even quieter room bed — a constant tone with no quieter background is
+    indistinguishable from the room itself and stays gated.
+    """
+    hum = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=16_000,
+        duration_s=0.200,
+        amplitude=0.0016,  # RMS ~= -59 dBFS
+    )
+    room_bed = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=16_000,
+        duration_s=0.300,
+        amplitude=0.00025,  # RMS ~= -75 dBFS: a room quieter than the hum
+    )
+
+    gated = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=hum.sample_rate_hz,
+            enabled_metrics=("levels", "pitch"),
+        )
+    )
+    permissive = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=hum.sample_rate_hz,
+            min_level_dbfs=-80.0,
+            enabled_metrics=("levels", "pitch"),
+        )
+    )
+
+    gated_packets = gated.accept_samples(
+        hum.samples, sample_rate_hz=hum.sample_rate_hz, timestamp_s=0.0
+    )
+    permissive_packets = permissive.accept_samples(
+        np.concatenate([room_bed.samples, hum.samples]),
+        sample_rate_hz=hum.sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    assert gated_packets and permissive_packets
+    assert all(packet.frame.voiced is False for packet in gated_packets)
+    assert all(packet.frame.f0_hz is None for packet in gated_packets)
+    # Past the bed→hum boundary (80 ms pitch window), the hum reads voiced.
+    hum_packets = [p for p in permissive_packets if p.timestamp_s >= 0.400]
+    assert hum_packets
+    assert all(packet.frame.voiced for packet in hum_packets)
+
+
+def test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor() -> None:
+    """Steady room noise louder than min_level_dbfs must still stay unvoiced.
+
+    Regression for a real session: a filtered room at ~-46 dBFS cleared the
+    -50 dBFS absolute gate and logged 50 s of an ~88 Hz "voice" (and formant
+    dispersion rows) while the user wasn't speaking. The adaptive gate pins
+    the rolling room floor and demands headroom over it, so the noise can
+    never read as voice — while speech (here ~-23 dBFS) still does.
+    """
+    sample_rate_hz = 16_000
+    noise = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=1.0,
+        amplitude=0.0071,  # RMS ~= -46 dBFS: above the -50 absolute floor
+    )
+    speech = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=0.5,
+        amplitude=0.1,  # RMS ~= -23 dBFS
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "resonance"),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        np.concatenate([noise.samples, speech.samples]),
+        sample_rate_hz=sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    noise_packets = [p for p in packets if p.timestamp_s < 1.0]
+    speech_packets = [p for p in packets if p.timestamp_s >= 1.1]
+    assert noise_packets and speech_packets
+    assert all(packet.frame.voiced is False for packet in noise_packets)
+    assert all(packet.frame.f0_hz is None for packet in noise_packets)
+    # The live resonance preview shares the gate: no dispersion rows from noise.
+    assert all(
+        packet.resonance is None or packet.resonance.formant_dispersion_hz is None
+        for packet in noise_packets
+    )
+    assert all(packet.frame.voiced for packet in speech_packets)
+
+
+def test_streaming_analyzer_warmup_silence_cannot_anchor_the_noise_floor() -> None:
+    """Digital silence before capture settles must not disable the gate.
+
+    WebAudio capture commonly opens with a burst of all-zero frames. If those
+    anchored the rolling floor, min(noise) * margin would be ~0, the adaptive
+    gate would collapse to the absolute floor for the whole window, and the
+    -46 dBFS filtered room would read as an ~88 Hz voice again — the exact
+    regression the gate exists to stop. NOISE_FLOOR_MIN_RMS keeps warm-up
+    zeros out of the floor history.
+    """
+    sample_rate_hz = 16_000
+    warmup = np.zeros(int(sample_rate_hz * 0.5), dtype=np.float32)
+    noise = sine_wave(
+        frequency_hz=95.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=1.0,
+        amplitude=0.0071,  # RMS ~= -46 dBFS: above the -50 absolute floor
+    )
+    speech = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=0.5,
+        amplitude=0.1,  # RMS ~= -23 dBFS
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "resonance"),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        np.concatenate([warmup, noise.samples, speech.samples]),
+        sample_rate_hz=sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    noise_packets = [p for p in packets if 0.5 <= p.timestamp_s < 1.5]
+    speech_packets = [p for p in packets if p.timestamp_s >= 1.6]
+    assert noise_packets and speech_packets
+    assert all(packet.frame.voiced is False for packet in noise_packets)
+    assert all(packet.frame.f0_hz is None for packet in noise_packets)
+    assert all(packet.frame.voiced for packet in speech_packets)
+
+
+def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
+    """With no quiet frame in the window, the adaptive gate stays capped below
+    speech level — sustained loud phonation must not read as its own room."""
+    tone = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=1.0,
+        amplitude=0.1,
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=tone.sample_rate_hz,
+            enabled_metrics=("levels", "pitch"),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        tone.samples, sample_rate_hz=tone.sample_rate_hz, timestamp_s=0.0
+    )
+
+    assert packets
+    assert all(packet.frame.voiced for packet in packets)
+
+
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
 def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.100)

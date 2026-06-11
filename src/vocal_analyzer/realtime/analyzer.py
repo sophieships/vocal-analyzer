@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import deque
 
 import numpy as np
 
@@ -37,12 +38,36 @@ QUALITY_WINDOW_S = 0.120
 RESONANCE_WINDOW_S = 0.300
 SIBILANT_FRAME_S = 0.025
 
+# Adaptive voicing gate. The absolute floor (RealtimeConfig.min_level_dbfs)
+# cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
+# and its rumble reads as an ~88 Hz "voice" for a whole session. So track the
+# quietest recent packet RMS and require voicing to clear it by a margin —
+# speech rides well above its own room (soft speech ~12-15 dB, conversation
+# 20+), while steady noise by definition cannot out-climb itself.
+NOISE_FLOOR_WINDOW_S = 10.0
+NOISE_FLOOR_MARGIN_DB = 10.0
+# The adaptive gate never rises above this, so continuous loud input (no
+# quiet frame left in the window) cannot gate itself.
+ADAPTIVE_GATE_CEILING_DBFS = -30.0
+# Frames below this RMS are digital silence (mic warm-up zeros), not room
+# tone; letting them anchor the floor would disable the gate for a window.
+NOISE_FLOOR_MIN_RMS = 1e-5
+
 
 class StreamingAnalyzer:
     """Coordinate realtime preview modules over incoming mono PCM samples."""
 
     def __init__(self, config: RealtimeConfig | None = None) -> None:
         self.config = RealtimeConfig() if config is None else config
+        # Voicing level gate as linear RMS: steady room noise (fans, HVAC) is
+        # periodic enough to pass the autocorrelation confidence gate, so the
+        # pitch and resonance estimators also require at least this much
+        # signal before a frame may read as voiced.
+        self._min_voiced_rms = max(1e-4, 10.0 ** (self.config.min_level_dbfs / 20.0))
+        # Rolling per-packet RMS history backing the adaptive gate.
+        self._noise_rms: deque[float] = deque(
+            maxlen=max(1, round(NOISE_FLOOR_WINDOW_S / self.config.packet_duration_s))
+        )
         self._buffer = MonoRingBuffer(
             sample_rate_hz=self.config.sample_rate_hz,
             max_duration_s=max(self.config.rolling_window_s, RESONANCE_WINDOW_S, 1.0),
@@ -90,6 +115,8 @@ class StreamingAnalyzer:
                 self.config.packet_duration_s,
             )
             levels = compute_level_metrics(frame_samples)
+            if levels.rms > NOISE_FLOOR_MIN_RMS:
+                self._noise_rms.append(levels.rms)
             input_metrics = _input_metrics_from_levels(
                 levels,
                 sample_rate_hz=sample_rate_hz,
@@ -121,6 +148,22 @@ class StreamingAnalyzer:
             )
         return packets
 
+    def _voicing_min_rms(self) -> float:
+        """The linear RMS a frame must clear to read as voiced.
+
+        The configured absolute floor, or the rolling room floor plus the
+        headroom margin, whichever is higher (capped so loud continuous input
+        never gates itself).
+        """
+        if not self._noise_rms:
+            return self._min_voiced_rms
+        margin = 10.0 ** (NOISE_FLOOR_MARGIN_DB / 20.0)
+        ceiling = 10.0 ** (ADAPTIVE_GATE_CEILING_DBFS / 20.0)
+        adaptive = min(min(self._noise_rms) * margin, ceiling)
+        # The ceiling bounds only the adaptive term: a configured absolute
+        # floor above -30 dBFS still wins, by explicit user choice.
+        return max(self._min_voiced_rms, adaptive)
+
     def _estimate_pitch_if_enabled(self, end_sample: int) -> PitchEstimate | None:
         if not _metric_enabled(self.config, "pitch", "rolling_pitch"):
             return None
@@ -129,6 +172,7 @@ class StreamingAnalyzer:
             sample_rate_hz=self.config.sample_rate_hz,
             pitch_floor_hz=self.config.pitch_floor_hz,
             pitch_ceiling_hz=self.config.pitch_ceiling_hz,
+            min_rms=self._voicing_min_rms(),
         )
 
     def _frame_metrics(
@@ -209,6 +253,7 @@ class StreamingAnalyzer:
         return estimate_live_resonance(
             self._buffer.window_ending_at(end_sample, RESONANCE_WINDOW_S),
             sample_rate_hz=self.config.sample_rate_hz,
+            min_rms=self._voicing_min_rms(),
         )
 
     def _exercise_score(
