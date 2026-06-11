@@ -4079,3 +4079,42 @@ def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
 
     assert resp.status_code == 404
     assert resp.json()["code"] == "job_not_found"
+
+
+def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch):
+    """The client needs to distinguish 'already submitted — proceed' from
+    'errored/expired — degrade honestly'; the 409 details carry the status."""
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    for job_id, status in (("st-q", "queued"), ("st-d", "done"), ("st-e", "error")):
+        _seed_job(job_id, status=status)
+
+        resp = client.post(f"/api/v1/jobs/{job_id}/analyze")
+
+        assert resp.status_code == 409, status
+        assert resp.json()["details"]["status"] == status
+
+
+def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
+    """If the status-guarded transition loses (a concurrent Save or Discard
+    got there first), nothing is submitted — the executor fires exactly once
+    per held job no matter how the race lands."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
+    )
+    _seed_job("held-race", status="held")
+    real_transition = api._get_job_store().transition
+
+    def steal_then_transition(job_id, **kwargs):
+        # Simulate the race: another Save wins the flip between this
+        # request's status check and its transition attempt.
+        real_transition(job_id, from_status="held", status="queued")
+        return real_transition(job_id, **kwargs)
+
+    monkeypatch.setattr(api._get_job_store(), "transition", steal_then_transition)
+
+    resp = client.post("/api/v1/jobs/held-race/analyze")
+
+    assert resp.status_code == 409
+    assert resp.json()["details"]["status"] == "queued"
+    assert submitted == []

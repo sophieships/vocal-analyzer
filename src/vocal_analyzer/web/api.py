@@ -2171,11 +2171,14 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             ),
         )
     if job.status != "held":
+        # The status rides in details so the client can tell "already
+        # submitted — proceed" (queued/analyzing/done) from anything else.
         return api_error_response(
             ApiError(
                 code=CODE_JOB_NOT_HELD,
                 message="Job is not held for a save decision.",
                 status=409,
+                details={"status": job.status},
             ),
         )
     audio_path = Path(job.audio_path) if job.audio_path else None
@@ -2210,7 +2213,34 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             ),
         )
 
-    _update_job(job_id, status="queued", message="Queued for analysis")
+    # The transition IS the gate: two concurrent Saves both read `held`
+    # above, but only one wins this status-guarded flip — the loser answers
+    # from the job's actual state instead of double-submitting the executor.
+    transitioned = _get_job_store().transition(
+        job_id,
+        from_status="held",
+        status="queued",
+        phase="queued",
+        message="Queued for analysis",
+    )
+    if transitioned is None:
+        current = _get_job_store().get(job_id)
+        if current is None:
+            return api_error_response(
+                ApiError(
+                    code=CODE_JOB_NOT_FOUND,
+                    message="Job not found",
+                    status=404,
+                ),
+            )
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_HELD,
+                message="Job is not held for a save decision.",
+                status=409,
+                details={"status": current.status},
+            ),
+        )
     _executor.submit(
         _run_analysis,
         job_id,
