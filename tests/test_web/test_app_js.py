@@ -83,6 +83,22 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
     assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
 
 
+def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
+    """Rapid library picks race their fetches; the loser must not paint the
+    pane (the deep-linked URL would say B while the pane shows A). loadJob
+    takes a generation token and bails when superseded."""
+    source = APP_JS_PATH.read_text()
+
+    load_job = _extract_function_source(source, "async function loadJob")
+    assert "window.__studioLoadGeneration = loadToken;" in load_job
+    assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in load_job
+    # The check sits after the fetch resolves, before any state mutation.
+    fetch_at = load_job.index("await resp.json()")
+    check_at = load_job.index("loadToken !== window.__studioLoadGeneration")
+    mutate_at = load_job.index("currentJobId = jobId")
+    assert fetch_at < check_at < mutate_at
+
+
 def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 

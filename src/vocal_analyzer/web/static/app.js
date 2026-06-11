@@ -451,6 +451,12 @@
   }
 
   async function loadJob(jobId, options) {
+    // Last click wins: rapid A→B picks race their fetches, and the loser
+    // must not paint the pane (the deep-linked URL would say B while the
+    // pane shows A). Window-scoped so the node test harnesses, which stub
+    // `window`, see an ordinary property rather than a free identifier.
+    const loadToken = (window.__studioLoadGeneration || 0) + 1;
+    window.__studioLoadGeneration = loadToken;
     let data;
     try {
       setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
@@ -465,6 +471,7 @@
       setStatus('Failed to load result: ' + err.message, true);
       return;
     }
+    if (loadToken !== window.__studioLoadGeneration) return; // superseded
 
     const result = data.result;
     if (!result) {
