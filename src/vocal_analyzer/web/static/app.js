@@ -614,6 +614,30 @@
     }
   }
 
+  // Close the open recording and return Studio to its library default —
+  // the transport's back control and deletion of the open session both land
+  // here. Stays on the Studio surface: with the library rail always visible,
+  // "back" means "put the recording down", not "leave the room".
+  function closeSession() {
+    // Invalidate any in-flight load so it can't paint the pane after close.
+    window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+    eventGeneration += 1;
+    currentJobId = null;
+    currentSessionId = null;
+    audio.pause();
+    showLoading(false);
+    hideResults();
+    emptyState.style.display = '';
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
+    // Drop the deep link without adding a history entry.
+    if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
+      window.history.replaceState(null, '', '#analyze');
+    }
+  }
+
+  const closeSessionBtn = document.getElementById('close-session-btn');
+  if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
+
   async function deleteSession(sessionId) {
     if (!window.confirm('Delete this session?')) return;
 
@@ -628,16 +652,7 @@
       return;
     }
 
-    if (currentSessionId === sessionId) {
-      currentSessionId = null;
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
-      hideResults();
-      emptyState.style.display = '';
-      // Drop the dead deep link without adding a history entry.
-      if (window.location.hash === '#analyze/' + sessionId) {
-        window.history.replaceState(null, '', '#analyze');
-      }
-    }
+    if (currentSessionId === sessionId) closeSession();
     history.refresh();
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
