@@ -659,7 +659,10 @@
 
   history.refresh();
   if (window.VocalAnalyzerStudioLibrary) {
-    window.VocalAnalyzerStudioLibrary.init({ onSelect: (sessionId) => openSession(sessionId) });
+    window.VocalAnalyzerStudioLibrary.init({
+      onSelect: (sessionId) => openSession(sessionId),
+      onDelete: (sessionId) => deleteSession(sessionId),
+    });
   }
 
   // ── Upload ──────────────────────────────────────────

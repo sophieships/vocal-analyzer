@@ -1888,17 +1888,12 @@ footer {
 }
 
 .lib-row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   width: 100%;
-  text-align: left;
-  background: transparent;
-  border: 0;
   border-left: 2px solid transparent;
   border-radius: 0.5rem;
-  padding: 0.55rem 0.7rem;
-  color: var(--chalk);
-  font: inherit;
-  cursor: pointer;
 }
 
 .lib-row:hover {
@@ -1909,6 +1904,48 @@ footer {
   background: color-mix(in srgb, var(--amber-fill) 9%, transparent);
   border-left-color: var(--amber-fill);
   border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.lib-row-main {
+  display: block;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.55rem 0 0.55rem 0.7rem;
+  color: var(--chalk);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Delete sits quiet until the row is hovered or keyboard-focused, then reads
+   as a destructive affordance. Always an own tab stop (opacity, not
+   display:none) so keyboard users can reach it. */
+.lib-row-del {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.35rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog-2);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.lib-row:hover .lib-row-del,
+.lib-row-del:focus-visible,
+.lib-row.on .lib-row-del {
+  opacity: 1;
+}
+
+.lib-row-del:hover,
+.lib-row-del:focus-visible {
+  color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 12%, transparent);
 }
 
 #analyzer-view .sidebar {

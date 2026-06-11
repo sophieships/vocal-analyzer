@@ -13,7 +13,14 @@
   var host = document.getElementById("studio-library");
   if (!host) return;
 
-  var state = { sessions: [], activeId: null, onSelect: null, loaded: false, failed: false };
+  var state = {
+    sessions: [],
+    activeId: null,
+    onSelect: null,
+    onDelete: null,
+    loaded: false,
+    failed: false,
+  };
 
   function el(tag, opts) {
     var n = document.createElement(tag);
@@ -61,20 +68,33 @@
     if (dur) meta.push(dur);
     var f0 = session.headlines && session.headlines.f0;
     if (f0 != null) meta.push("median " + Math.round(f0) + " Hz");
-    var btn = el("button", {
-      class: "lib-row" + (session.id === state.activeId ? " on" : ""),
-      attrs: { type: "button", "data-session-id": session.id, "aria-pressed": session.id === state.activeId ? "true" : "false" },
+    var name = displayName(session);
+    var select = el("button", {
+      class: "lib-row-main min-w-0 flex-1",
+      attrs: { type: "button", "aria-pressed": session.id === state.activeId ? "true" : "false" },
       on: { click: function () { if (state.onSelect) state.onSelect(session.id); } },
       children: [
         el("span", {
           class: "font-600 truncate block",
-          text: displayName(session),
+          text: name,
           attrs: { title: session.filename || "" },
         }),
         el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: meta.join(" · ") }),
       ],
     });
-    return btn;
+    // Delete lives beside the select target, not inside it (buttons cannot
+    // nest); app.js owns the confirm + DELETE + open-pane teardown.
+    var del = el("button", {
+      class: "lib-row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
+      on: { click: function () { if (state.onDelete) state.onDelete(session.id); } },
+    });
+    return el("div", {
+      class: "lib-row" + (session.id === state.activeId ? " on" : ""),
+      attrs: { "data-session-id": session.id, role: "listitem" },
+      children: [select, del],
+    });
   }
 
   function render() {
@@ -134,13 +154,15 @@
     for (var i = 0; i < rows.length; i++) {
       var on = rows[i].getAttribute("data-session-id") === state.activeId;
       rows[i].classList.toggle("on", on);
-      rows[i].setAttribute("aria-pressed", on ? "true" : "false");
+      var select = rows[i].querySelector(".lib-row-main");
+      if (select) select.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
 
   window.VocalAnalyzerStudioLibrary = {
     init: function (callbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
+      state.onDelete = callbacks && callbacks.onDelete;
       render();
       refresh();
     },

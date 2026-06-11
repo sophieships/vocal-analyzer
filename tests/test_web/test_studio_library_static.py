@@ -26,11 +26,8 @@ def test_library_selection_flows_through_app_js() -> None:
     the legacy hidden history and the visible rail."""
     app = (STATIC_DIR / "app.js").read_text()
 
-    init_call = (
-        "window.VocalAnalyzerStudioLibrary.init("
-        "{ onSelect: (sessionId) => openSession(sessionId) })"
-    )
-    assert init_call in app
+    assert "onSelect: (sessionId) => openSession(sessionId)" in app
+    assert "onDelete: (sessionId) => deleteSession(sessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
     assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") >= 3
@@ -46,6 +43,23 @@ def test_library_rows_read_like_home_recordings() -> None:
     assert '"median " + Math.round(f0) + " Hz"' in source
     assert '"aria-pressed"' in source
     assert "classList.toggle(\"on\", on)" in source
+
+
+def test_library_rows_carry_a_delete_affordance() -> None:
+    """Every row deletes in place (the only delete path used to be the
+    hidden legacy sidebar — recordings were effectively undeletable). The
+    control sits beside the select button (buttons cannot nest), names its
+    target for screen readers, and routes through app.js, which owns the
+    confirm + open-pane teardown."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+    css = (STATIC_DIR / "app.css").read_text()
+
+    assert 'class: "lib-row-del"' in source
+    assert '"aria-label": "Delete " + name' in source
+    assert "if (state.onDelete) state.onDelete(session.id);" in source
+    assert "state.onDelete = callbacks && callbacks.onDelete;" in source
+    # Hidden-until-hover must stay keyboard-reachable: opacity, not display.
+    assert ".lib-row-del:focus-visible" in css
 
 
 def test_library_refresh_failures_keep_the_current_list() -> None:
