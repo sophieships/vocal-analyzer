@@ -606,13 +606,18 @@
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
                 el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle", attrs: {
+                el("a", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
                   href: "#settings",
                   title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
                   "aria-label": "Gender coding — explained and changed in Settings",
                 }, children: [
                   el("span", { class: "dotx" }),
-                  document.createTextNode("Gender coding"),
+                  document.createTextNode(
+                    // Read the saved setting, don't assert "on" before it loads.
+                    ctx.state.genderCoding === null
+                      ? "Gender coding"
+                      : "Gender coding · " + (ctx.state.genderCoding ? "on" : "off")
+                  ),
                 ] }),
               ] }),
             ] }),
@@ -682,6 +687,9 @@
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Gender-coding display setting (config.toml show_classification); null
+    // until the config loads so the pill doesn't claim a state it can't know.
+    genderCoding: null,
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -708,6 +716,21 @@
       // Home", so a transient 5xx must not blank saved sessions out of the
       // merged list (the old !ok branch replaced them with [] unlogged).
       .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
+  }
+
+  function loadDisplayConfig() {
+    return fetch(api.getConfig())
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("config fetch failed (" + resp.status + ")");
+        return resp.json();
+      })
+      .then(function (cfg) {
+        state.genderCoding = cfg.show_classification !== false;
+        render();
+      })
+      .catch(function (err) {
+        console.warn("Home: failed to load display config; pill stays neutral.", err);
+      });
   }
 
   function getMain() {
@@ -1069,6 +1092,7 @@
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
     loadPractice();
+    loadDisplayConfig(); // keeps the gender-coding pill honest after Settings edits
   }
 
   function isHomeActive() {

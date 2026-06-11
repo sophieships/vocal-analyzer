@@ -40,6 +40,21 @@ def test_home_recordings_renders_the_merged_activity_stream() -> None:
     assert 'text: "Practice"' in source
 
 
+def test_home_gender_coding_pill_reads_the_saved_setting() -> None:
+    """The pill used to be a static always-green link — it claimed gender
+    coding was on regardless of Settings. It must load config.toml's
+    show_classification and render the actual state (and stay neutral until
+    the config has loaded, instead of asserting a state it can't know)."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "fetch(api.getConfig())" in source
+    assert "state.genderCoding = cfg.show_classification !== false" in source
+    assert 'ctx.state.genderCoding === false ? " off" : ""' in source
+    assert '"Gender coding · " + (ctx.state.genderCoding ? "on" : "off")' in source
+    # Activation must actually refresh it, or a Settings round trip goes stale.
+    assert "loadDisplayConfig()" in source
+
+
 def test_home_linked_practice_rows_open_in_studio() -> None:
     """A practice take that saved a full analysis opens in Studio from its
     own row (mergedActivity folds the bare session row away); unlinked rows
