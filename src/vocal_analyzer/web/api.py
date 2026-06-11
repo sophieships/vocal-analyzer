@@ -617,7 +617,28 @@ def _watchdog_check(now: float | None = None) -> None:
         except ValueError:
             logger.warning("Watchdog: job %s has invalid updated_at.", job.id)
             continue
-        if updated_at <= cutoff and _update_job(
+        if updated_at > cutoff:
+            continue
+        if job.status == "held":
+            # An abandoned hold (the recap was never resolved). Erroring it
+            # would strand the WAV with no API path to remove it; delete the
+            # job and its audio — that is the held design's bounded lifetime.
+            # Status-guarded: a Save that just transitioned the job out of
+            # `held` must not lose its audio to this sweep.
+            try:
+                if _get_job_store().delete_if_status(job.id, "held"):
+                    logger.warning(
+                        "Watchdog: deleted held job %s — abandoned for >%ds "
+                        "without a Save/Discard decision.",
+                        job.id,
+                        WATCHDOG_TIMEOUT_SECONDS,
+                    )
+            except OSError:
+                logger.exception(
+                    "Watchdog: failed to delete stale held job %s.", job.id
+                )
+            continue
+        if _update_job(
             job.id,
             status="error",
             error=WATCHDOG_STUCK_ERROR_MESSAGE,
@@ -646,6 +667,19 @@ def reconcile_abandoned_jobs() -> None:
         return
     for job in jobs:
         if job.status in TERMINAL_JOB_STATUSES:
+            continue
+        if job.status == "held":
+            # The recap that owned this hold died with the previous process —
+            # nothing can resolve it now. Delete (status-guarded) rather than
+            # error: an errored ex-hold would strand the WAV forever.
+            try:
+                if _get_job_store().delete_if_status(job.id, "held"):
+                    logger.warning(
+                        "Reconcile: deleted held job %s from a previous process.",
+                        job.id,
+                    )
+            except OSError:
+                logger.exception("Reconcile: failed to delete held job %s.", job.id)
             continue
         _update_job(
             job.id,
@@ -2104,6 +2138,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     queued and hand it to the executor. Discard is the existing
     ``DELETE /sessions/{id}``.
     """
+    _expire_jobs()  # a stale hold should read as deleted here, not flip later
     try:
         job = _get_job_store().get(job_id)
     except JobSchemaError as exc:

@@ -4029,3 +4029,53 @@ def test_practice_record_post_accepts_and_returns_session_id(client):
     assert resp.json()["session_id"] == "abc12345"
     listed = client.get("/api/v1/practice-records").json()["items"]
     assert listed[0]["session_id"] == "abc12345"
+
+
+def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
+    """An abandoned hold (recap never resolved) is DELETED by the sweep —
+    erroring it would strand a WAV no API path can remove."""
+    _seed_job("held-stale", status="held", last_heartbeat=100.0)
+    audio = Path(api._get_job_store().get("held-stale").audio_path)
+    assert audio.exists()
+
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+
+    assert api._get_job_store().get("held-stale") is None
+    assert not audio.exists()
+
+
+def test_watchdog_leaves_fresh_held_jobs_alone(client):
+    """A hold inside the timeout window — a recap the user is looking at —
+    must survive the sweep untouched."""
+    _seed_job("held-fresh", status="held", last_heartbeat=100.0)
+
+    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS - 5)
+
+    job = api._get_job_store().get("held-fresh")
+    assert job is not None
+    assert job.status == "held"
+
+
+def test_reconcile_deletes_held_jobs_from_a_previous_process(client):
+    """A restart kills the recap that owned the hold — nothing can resolve it
+    now, so reconcile deletes it instead of stranding an errored WAV."""
+    _seed_job("held-orphan", status="held")
+    audio = Path(api._get_job_store().get("held-orphan").audio_path)
+
+    api.reconcile_abandoned_jobs()
+
+    assert api._get_job_store().get("held-orphan") is None
+    assert not audio.exists()
+
+
+def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
+    """Save on a hold past the watchdog window reads as job-not-found (the
+    sweep at the endpoint's entry deletes it first) — not a misleading 409
+    the client would take as "already submitted"."""
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    _seed_job("held-old", status="held", last_heartbeat=100.0)  # epoch-stale
+
+    resp = client.post("/api/v1/jobs/held-old/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "job_not_found"
