@@ -17,8 +17,9 @@ from vocal_analyzer.engine.formant_analysis import (
 )
 from vocal_analyzer.engine.formants import (
     _compute_formant_dispersion_hz,
-    _compute_vtl_cm,
+    _dispersion_and_vtl,
     extract_formants,
+    extract_whole_recording_formants,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.models.timeline import AlignedVowelSegment
@@ -305,7 +306,9 @@ def test_compute_formant_dispersion_uses_regression_slope() -> None:
     )
 
     assert dispersion == pytest.approx(1100.0)
-    assert _compute_vtl_cm(dispersion) == pytest.approx(15.91, abs=0.01)
+    kept_dispersion, vtl_cm = _dispersion_and_vtl(dispersion)
+    assert kept_dispersion == pytest.approx(1100.0)
+    assert vtl_cm == pytest.approx(15.91, abs=0.01)
 
 
 def test_compute_formant_dispersion_requires_three_formants() -> None:
@@ -317,7 +320,7 @@ def test_compute_formant_dispersion_requires_three_formants() -> None:
     )
 
     assert dispersion is None
-    assert _compute_vtl_cm(dispersion) is None
+    assert _dispersion_and_vtl(dispersion) == (None, None)
 
 
 def test_compute_formant_dispersion_rejects_zero_slope() -> None:
@@ -364,12 +367,46 @@ def test_compute_formant_dispersion_ignores_zero_valued_formants() -> None:
     assert dispersion == pytest.approx(1100.0)
 
 
-def test_compute_vtl_rejects_implausibly_large_value(caplog: pytest.LogCaptureFixture) -> None:
+def test_implausible_vtl_discards_the_dispersion_with_it(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An implausible VTL must take its dispersion down with it: the result
+    model requires the pair present-together-or-both-omitted, so keeping the
+    dispersion alone raised at construction and errored the entire analysis
+    (a real live-mic take died this way with job_not_complete)."""
     with caplog.at_level(logging.WARNING):
-        vtl_cm = _compute_vtl_cm(0.1)
+        dispersion, vtl_cm = _dispersion_and_vtl(0.1)
 
+    assert dispersion is None
     assert vtl_cm is None
     assert "Discarding implausible VTL" in caplog.text
+
+
+def test_whole_recording_formants_survive_implausible_dispersion(monkeypatch) -> None:
+    """End-to-end guard: clustered formant medians (low regression slope →
+    implausible VTL) must yield a valid analysis with the pair omitted, not a
+    ValueError from WholeRecordingFormantAnalysis."""
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_number: int, _t: float) -> float:
+            # Nearly flat across formant indices: slope ≈ 33 Hz → VTL ≈ 530 cm.
+            return 500.0 + 33.0 * formant_number
+
+    class _FakeAnalysis:
+        formant = _FakeFormant()
+        formant_ceiling_hz = 5500.0
+
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.array([0.1, 0.2, 0.3]),
+        voiced_mask=np.array([True, True, True]),
+        total_frames=3,
+    )
+
+    result = extract_whole_recording_formants(voiced_info, analysis=_FakeAnalysis())
+
+    assert result.formant_dispersion_hz is None
+    assert result.vtl_cm is None
+    assert result.num_voiced_frames == 3
 
 
 def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
