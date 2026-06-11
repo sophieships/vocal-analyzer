@@ -67,6 +67,22 @@ def test_studio_never_autoloads_a_session() -> None:
     assert "latestSessionAutoloaded" not in source
 
 
+def test_studio_sessions_deep_link_via_analyze_hash() -> None:
+    """#analyze/<id> is the canonical way to open a session: openSession
+    writes it (so selection survives reloads and the URL is shareable), the
+    router parses the arg segment, and applyRoute loads it exactly once
+    (guarded against the already-loaded session)."""
+    source = APP_JS_PATH.read_text()
+
+    assert "function parseRoute()" in source
+    assert "const target = 'analyze/' + sessionId;" in source
+    assert "if (route === 'analyze' && arg && arg !== currentSessionId) {" in source
+    # Deleting the open session drops its dead deep link without a new entry.
+    assert "window.history.replaceState(null, '', '#analyze')" in source
+    # Boot honors a deep link, not just the bare route.
+    assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
+
+
 def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 

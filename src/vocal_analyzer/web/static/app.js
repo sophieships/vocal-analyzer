@@ -626,6 +626,10 @@
       if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
       hideResults();
       emptyState.style.display = '';
+      // Drop the dead deep link without adding a history entry.
+      if (window.location.hash === '#analyze/' + sessionId) {
+        window.history.replaceState(null, '', '#analyze');
+      }
     }
     history.refresh();
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
@@ -1027,15 +1031,27 @@
   const routeLinks = document.querySelectorAll('[data-route]');
   const headerCustomizeBtn = document.getElementById('header-customize-btn');
 
-  function currentRoute() {
-    const hash = (window.location.hash || '').replace(/^#/, '');
-    // Own-property check, not ROUTES[hash]: a bare object literal would treat
+  // Hash shape: #<route> or #analyze/<session-id> (a deep link into Studio).
+  // The arg segment is opaque to every other surface — their isActive checks
+  // compare the full hash against their own bare route name and stay false.
+  function parseRoute() {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    const slash = raw.indexOf('/');
+    const name = slash === -1 ? raw : raw.slice(0, slash);
+    const arg = slash === -1 ? null : raw.slice(slash + 1);
+    // Own-property check, not ROUTES[name]: a bare object literal would treat
     // inherited keys (#toString, #constructor, ...) as valid routes and blank
     // every view. Unknown hashes fall back to the default route.
-    return Object.prototype.hasOwnProperty.call(ROUTES, hash) ? hash : DEFAULT_ROUTE;
+    return Object.prototype.hasOwnProperty.call(ROUTES, name)
+      ? { route: name, arg: arg || null }
+      : { route: DEFAULT_ROUTE, arg: null };
   }
 
-  function applyRoute(route) {
+  function currentRoute() {
+    return parseRoute().route;
+  }
+
+  function applyRoute(route, arg) {
     Object.keys(ROUTES).forEach((name) => {
       const view = document.getElementById(ROUTES[name]);
       if (view) view.classList.toggle('hidden', name !== route);
@@ -1045,6 +1061,10 @@
     });
     if (headerCustomizeBtn) {
       headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
+    }
+    if (route === 'analyze' && arg && arg !== currentSessionId) {
+      // Deep link: #analyze/<id> loads that session (reload-safe, shareable).
+      loadSession(arg);
     }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
@@ -1059,8 +1079,12 @@
     }
   }
 
-  window.addEventListener('hashchange', () => applyRoute(currentRoute()));
-  applyRoute(currentRoute());
+  window.addEventListener('hashchange', () => {
+    const parsed = parseRoute();
+    applyRoute(parsed.route, parsed.arg);
+  });
+  const bootRoute = parseRoute();
+  applyRoute(bootRoute.route, bootRoute.arg);
 
   // Theme toggle (initial theme already set pre-paint by theme.js).
   const themeToggleBtn = document.getElementById('theme-toggle');
@@ -1082,11 +1106,16 @@
     });
   }
 
-  // Open a saved session on the Analyze surface (used by the Home library's
-  // "Open in Studio" rows).
+  // Open a saved session on the Analyze surface (Home's "Open in Studio"
+  // rows and the Studio library rail) via its deep link, so the selection
+  // survives reloads and the URL is shareable.
   function openSession(sessionId) {
-    navigate('analyze');
-    loadSession(sessionId);
+    const target = 'analyze/' + sessionId;
+    if (window.location.hash.replace(/^#/, '') === target) {
+      applyRoute('analyze', sessionId); // hash unchanged — no hashchange will fire
+    } else {
+      window.location.hash = target; // triggers hashchange -> applyRoute
+    }
   }
 
   window.VocalAnalyzerApp = {
