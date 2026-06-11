@@ -36,6 +36,7 @@
     listSessions: (cursor) => url('/sessions?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')),
     getSession: (sessionId) => url('/sessions/' + sessionId),
     getSessionAudio: (sessionId) => url('/sessions/' + sessionId + '/audio'),
+    analyzeHeldJob: (jobId) => url('/jobs/' + jobId + '/analyze'),
     rerunSession: (sessionId) => url('/sessions/' + sessionId + '/jobs'),
     deleteSession: (sessionId) => url('/sessions/' + sessionId),
     benchmarkHistory: () => benchmarkUrl('/history?limit=200'),

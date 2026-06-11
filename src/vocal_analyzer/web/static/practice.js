@@ -72,6 +72,9 @@
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
+    // The held analysis job for the current take: the server finalized the
+    // WAV on Stop but defers analysis until Save (Discard deletes it).
+    heldJobId: null,
     startMs: 0,
     stoppedAtMs: 0,
     voicedS: 0,
@@ -336,8 +339,9 @@
     ui.transportRow = el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] });
     // Post-save confirmation that says where the session went (it reads as
     // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
     ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
-      el("span", { text: "Saved to your practice log. " }),
+      ui.savedNoteText,
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
@@ -460,6 +464,7 @@
     state.pitchSamples = [];
     state.dispersionSamples = [];
     state.trace = [];
+    state.heldJobId = null;
     state.startMs = 0;
     state.stoppedAtMs = 0;
     state.voicedS = 0;
@@ -473,9 +478,10 @@
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
       onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
-      // Practice finishes via `discard` (see stop()), so the terminal event is
-      // `discarded`; summarize on either terminal so the recap always appears.
-      onStopped: function () { finishSession(); },
+      // Stop finalizes the WAV into a held job (finalize: hold declared at
+      // start) — Save submits its analysis, Discard deletes it. The recap
+      // appears on either terminal so a legacy discard can't strand the UI.
+      onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); },
       onDiscarded: function () { finishSession(); },
       // A drop mid-take must not cost the session: the recap is computed
       // client-side from packets already streamed, so finish into the recap
@@ -499,23 +505,30 @@
     // library map — same contract realtime-dashboard.js uses.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     if (exercise) config.exercise = exercise;
+    // Hold the finalized WAV for the Save decision instead of auto-running
+    // analysis; the label pre-names the eventual session after the exercise.
+    var finalize = {
+      mode: "hold",
+      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
+    };
     setStatus("Requesting microphone…");
-    Promise.resolve(state.client.start({ config })).catch(function (err) {
+    Promise.resolve(state.client.start({ config: config, finalize: finalize })).catch(function (err) {
       resetTransport((err && err.message) || "Could not start the microphone.");
     });
   }
 
   function stop() {
     if (!state.running || !state.client) return;
-    // Finish with `discard`, not `stop`: practice never persists a full
-    // analysis session (decision #10). The summary is computed client-side from
-    // the streamed packets, so the server's finalized job/WAV is not needed.
+    // Finish with `stop`: the server writes the durable WAV into a held job
+    // (analysis deferred — finalize: hold was declared at start) so the Save
+    // decision can run the same full analysis an upload gets. Discard deletes
+    // the held job; nothing persists without an explicit Save.
     state.finishing = true;
     // Freeze the session length at the click, not after the server round
     // trip, so the recap doesn't inflate by the teardown latency.
     state.stoppedAtMs = Date.now();
     setStatus("Finishing…");
-    state.client.discard();
+    state.client.stop();
   }
 
   function resetTransport(msg) {
@@ -590,7 +603,12 @@
       duration: durationS,
       summary: summary,
       exerciseTitle: exercise ? exercise.title : null,
+      // The held job travels with the recap it belongs to — a connection
+      // drop (no stop round-trip) leaves it null and Save degrades honestly
+      // to a summary-only record.
+      heldJobId: state.heldJobId,
     };
+    state.heldJobId = null;
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
@@ -613,25 +631,55 @@
     showRecap();
   }
 
-  function discardSummary() { state.lastSummary = null; showGauges(); }
+  function discardSummary() {
+    var held = state.lastSummary && state.lastSummary.heldJobId;
+    state.lastSummary = null;
+    if (held) {
+      // Delete the held take's WAV/job. On failure the job lingers until the
+      // server watchdog reaps it — log loudly, never block the next take.
+      fetch(api.deleteSession(held), { method: "DELETE" }).then(function (r) {
+        if (!r.ok && r.status !== 404) throw new Error("discard delete failed (" + r.status + ")");
+      }).catch(function (err) {
+        console.error("Practice discard failed to delete the held take", err);
+      });
+    }
+    showGauges();
+  }
 
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
     ui.saveBtn.disabled = true; // one record per session — no double-submit
     ui.saveError.style.display = "none";
-    fetch(api.practiceRecords(), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        duration_seconds: s.duration,
-        percent_in_target: s.summary.percentInTarget,
-        exercise: s.exerciseTitle,
-        median_pitch_hz: s.summary.medianPitch,
-        median_dispersion_hz: s.summary.medianDispersion,
-        target_low: state.target.low,
-        target_high: state.target.high,
-      }),
+    // Save = run the full analysis on the held take (same pipeline as an
+    // upload), then write the summary record linking to it. 409 means an
+    // earlier attempt already submitted the job — proceed to the record.
+    var submitAnalysis = s.heldJobId
+      ? fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" }).then(function (r) {
+          if (!r.ok && r.status !== 409) {
+            return r.text().then(function (body) {
+              var e = new Error("analysis submit failed (" + r.status + "): " + body);
+              e.status = r.status;
+              throw e;
+            });
+          }
+        })
+      : Promise.resolve();
+    submitAnalysis.then(function () {
+      return fetch(api.practiceRecords(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          duration_seconds: s.duration,
+          percent_in_target: s.summary.percentInTarget,
+          exercise: s.exerciseTitle,
+          median_pitch_hz: s.summary.medianPitch,
+          median_dispersion_hz: s.summary.medianDispersion,
+          target_low: state.target.low,
+          target_high: state.target.high,
+          session_id: s.heldJobId,
+        }),
+      });
     }).then(function (r) {
       if (!r.ok) {
         // Read the body before throwing — FastAPI's 4xx bodies say exactly
@@ -645,6 +693,9 @@
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take, with a
       // quiet confirmation under the transport that says where the save went.
+      ui.savedNoteText.textContent = s.heldJobId
+        ? "Saved — the full analysis is running. "
+        : "Saved to your practice log. ";
       state.lastSummary = null;
       showGauges();
       ui.savedNote.style.display = "";

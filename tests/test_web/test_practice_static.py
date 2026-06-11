@@ -166,6 +166,50 @@ def test_practice_connection_drop_keeps_the_take() -> None:
     assert "resetTransport(msg" in on_error
 
 
+def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
+    """Stop finalizes the WAV into a held job (finalize: hold declared at
+    start, labeled after the exercise); analysis runs only on Save, and
+    nothing persists without one. The old discard-on-stop must not return."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'mode: "hold",' in source
+    assert '"Practice — " + exercise.title : "Practice — free practice"' in source
+    assert "state.client.stop();" in source
+    assert "state.client.discard();" not in source
+    on_stopped = "onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); }"
+    assert on_stopped in source
+    # The held job travels with its recap and clears for the next take.
+    assert "heldJobId: state.heldJobId," in source
+    assert "state.heldJobId = null;" in source
+
+
+def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
+    """Save = POST /jobs/{id}/analyze (409 = already submitted, proceed) then
+    the practice record carrying session_id. Without a held job (connection
+    drop) Save degrades honestly to a summary-only record."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "fetch(api.analyzeHeldJob(s.heldJobId), { method: \"POST\" })" in source
+    assert "if (!r.ok && r.status !== 409) {" in source
+    assert "session_id: s.heldJobId," in source
+    assert "s.heldJobId\n      ?" in source or "s.heldJobId ?" in source
+    assert ": Promise.resolve()" in source
+    assert '"Saved — the full analysis is running. "' in source
+
+
+def test_practice_discard_deletes_the_held_take() -> None:
+    """Discard removes the held job's WAV server-side; a failed delete is
+    logged loudly (the watchdog reaps it later) and never blocks the next
+    take."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    discard = source[source.index("function discardSummary") : source.index("function saveSummary")]
+    assert 'fetch(api.deleteSession(held), { method: "DELETE" })' in discard
+    assert "r.status !== 404" in discard
+    assert "console.error" in discard
+    assert "showGauges();" in discard
+
+
 def test_practice_status_dot_pulses_only_while_live() -> None:
     """The bar's green ping next to "Stopped." read as still recording — the
     dot starts idle, arms on session start, and idles again on teardown."""

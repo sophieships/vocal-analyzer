@@ -154,7 +154,7 @@
       }
     }
 
-    function openSocket(startConfig) {
+    function openSocket(startConfig, finalize) {
       return new Promise((resolve, reject) => {
         const ws = new WebSocket(window.apiClient.realtimeWebSocket());
         let settled = false;
@@ -169,7 +169,12 @@
         pendingStartReject = rejectStart;
         ws.onopen = () => {
           try {
-            ws.send(JSON.stringify({ type: 'start', config: startConfig }));
+            // finalize {mode: 'hold', label} defers analysis on every server
+            // finalize path (stop AND the caps) until an explicit go-signal —
+            // Practice's Save decision. Absent for the live-preview dashboard.
+            const startMessage = { type: 'start', config: startConfig };
+            if (finalize) startMessage.finalize = finalize;
+            ws.send(JSON.stringify(startMessage));
           } catch (_err) {
             rejectStart(new Error('Realtime start failed before the session was ready.'));
           }
@@ -284,7 +289,7 @@
         config.sample_rate_hz = Math.round(audioContext.sampleRate);
         config.channel_count = 1;
 
-        await openSocket(config);
+        await openSocket(config, (options && options.finalize) || null);
         if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
         sourceNode = audioContext.createMediaStreamSource(stream);
         workletNode = new AudioWorkletNode(
