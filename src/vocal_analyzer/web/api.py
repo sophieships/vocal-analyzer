@@ -720,8 +720,18 @@ def submit_analysis_job_from_audio(
     filename: str,
     settings: AnalysisSettings | None = None,
     move_audio: bool = False,
+    hold: bool = False,
+    label: str | None = None,
 ) -> str:
-    """Create a durable analysis job from an existing local audio artifact."""
+    """Create a durable analysis job from an existing local audio artifact.
+
+    With ``hold=True`` the job is created in the ``held`` status and analysis
+    is NOT submitted: the audio is safe on disk while the user decides whether
+    to keep the take (``POST /jobs/{id}/analyze``) or drop it (``DELETE
+    /sessions/{id}``). ``label`` pre-names the eventual session (held practice
+    takes carry their exercise title; unlabeled jobs fall back to the filename
+    at completion).
+    """
     settings = AnalysisSettings() if settings is None else settings
     user_config = load_config()
     config = settings.to_analysis_config(
@@ -744,19 +754,27 @@ def submit_analysis_job_from_audio(
             shutil.move(str(audio_path), durable_audio)
         else:
             shutil.copy2(audio_path, durable_audio)
-        store.create(
-            Job.new(
-                id=job_id,
-                input=settings.model_dump(mode="json", exclude_none=True),
-                audio_path=str(durable_audio),
-                filename=safe_filename,
-            )
+        job = Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(durable_audio),
+            filename=safe_filename,
+            label=label,
         )
+        if hold:
+            job = job.with_updates(
+                status="held",
+                phase="held",
+                message="Held — waiting for save",
+            )
+        store.create(job)
     except Exception:
         _safe_unlink(durable_audio)
         logger.exception("Failed to create analysis job from %s.", audio_path)
         raise
 
+    if hold:
+        return job_id
     _executor.submit(
         _run_analysis,
         job_id,

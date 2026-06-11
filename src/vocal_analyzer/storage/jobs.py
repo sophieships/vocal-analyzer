@@ -29,7 +29,11 @@ DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
 logger = logging.getLogger(__name__)
 
 JobKind = Literal["analyze"]
-JobStatus = Literal["queued", "transcribing", "analyzing", "done", "error"]
+# "held": the audio is finalized and durable but analysis is deliberately not
+# submitted — a realtime take waiting on the user's Save/Discard decision.
+# Held jobs are non-terminal, so the watchdog and the startup reconcile give
+# an abandoned hold a bounded lifetime instead of leaking disk forever.
+JobStatus = Literal["queued", "held", "transcribing", "analyzing", "done", "error"]
 
 
 class UnsupportedSchemaVersionError(Exception):

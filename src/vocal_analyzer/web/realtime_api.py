@@ -62,6 +62,11 @@ class _RealtimeConnection:
     recorder: PcmRecorder
     settings: AnalysisSettings
     final_audio_submitted: bool = False
+    # Declared on start (finalize: {mode: "hold", label}): every finalize path
+    # — explicit stop AND the idle/duration caps — creates a held job (WAV on
+    # disk, analysis deferred to the Save decision) instead of submitting.
+    hold_final_audio: bool = False
+    final_label: str | None = None
 
 
 class _RealtimeReceiveTimeoutError(RuntimeError):
@@ -264,10 +269,13 @@ async def _handle_text_message(
             except Exception:
                 recorder.discard()
                 raise
+            hold, final_label = _finalize_intent_from_start_message(payload)
             connection = _RealtimeConnection(
                 session=session,
                 recorder=recorder,
                 settings=settings,
+                hold_final_audio=hold,
+                final_label=final_label,
             )
         except ValidationError as exc:
             await _send_control_error_and_close(
@@ -330,6 +338,26 @@ async def _handle_text_message(
     return True, connection
 
 
+def _finalize_intent_from_start_message(
+    payload: Mapping[str, Any],
+) -> tuple[bool, str | None]:
+    """Parse the optional ``finalize`` block of a start message.
+
+    ``{"finalize": {"mode": "hold", "label": "Pitch glide"}}`` asks every
+    finalize path to create a held job named for the session. Anything other
+    than ``mode: "hold"`` (including the block being absent or malformed)
+    keeps the default submit-on-stop behaviour.
+    """
+    raw = payload.get("finalize")
+    if not isinstance(raw, Mapping) or raw.get("mode") != "hold":
+        return False, None
+    label = raw.get("label")
+    if not isinstance(label, str):
+        return True, None
+    label = label.strip()[:120]
+    return True, label or None
+
+
 def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
     raw_config = payload.get("config")
     if raw_config is None:
@@ -388,13 +416,21 @@ def _copy_if_present(
         destination[destination_key] = source[source_key]
 
 
-def _finalize_and_submit(recorder: PcmRecorder, settings: AnalysisSettings) -> str:
+def _finalize_and_submit(
+    recorder: PcmRecorder,
+    settings: AnalysisSettings,
+    *,
+    hold: bool = False,
+    label: str | None = None,
+) -> str:
     wav_path = recorder.finalize_wav()
     return submit_analysis_job_from_audio(
         wav_path,
         filename=_FINAL_FILENAME,
         settings=settings,
         move_audio=True,
+        hold=hold,
+        label=label,
     )
 
 
@@ -439,6 +475,8 @@ async def _finalize_and_send_stop(
             _finalize_and_submit,
             connection.recorder,
             connection.settings,
+            hold=connection.hold_final_audio,
+            label=connection.final_label,
         )
         connection.final_audio_submitted = True
     except (AudioTooShortError, UnusableAudioError) as exc:
@@ -481,6 +519,9 @@ async def _finalize_and_send_stop(
         # the socket) may have already closed it; the job is submitted, so stop.
         return
     message: dict[str, Any] = {"type": "stopped", "job_id": job_id}
+    if connection.hold_final_audio:
+        # The client decides this job's fate: analyze (save) or delete.
+        message["held"] = True
     if stopped_fields:
         message.update(stopped_fields)
     await websocket.send_json(message)
