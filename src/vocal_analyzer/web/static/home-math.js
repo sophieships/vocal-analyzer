@@ -88,16 +88,36 @@
   }
 
   // Analysis sessions and saved practice records merged into one
-  // newest-first activity stream ({kind: "session"|"practice", at, item}).
-  // Rows whose timestamp won't parse sort as epoch — they sink to the bottom
-  // rather than crash the list or float above real activity.
+  // newest-first activity stream ({kind: "session"|"practice", at, item,
+  // sessionId}). A practice record that saved a full analysis links it via
+  // session_id: once that session is ready it is folded into the practice
+  // row (sessionId set, bare session row suppressed) so one take never
+  // shows twice. A dangling/unready session_id resolves to null — the
+  // practice row simply has no session to open yet. Rows whose timestamp
+  // won't parse sort as epoch — they sink rather than crash or float.
   function mergedActivity(sessions, practiceRecords) {
+    var sessionIds = {};
+    (sessions || []).forEach(function (s) { sessionIds[s.id] = true; });
+    var claimed = {};
     var entries = [];
-    (sessions || []).forEach(function (s) {
-      entries.push({ kind: "session", at: Date.parse(s.timestamp) || 0, item: s });
-    });
     (practiceRecords || []).forEach(function (rec) {
-      entries.push({ kind: "practice", at: Date.parse(rec.timestamp) || 0, item: rec });
+      var linked = rec.session_id && sessionIds[rec.session_id] ? rec.session_id : null;
+      if (linked) claimed[linked] = true;
+      entries.push({
+        kind: "practice",
+        at: Date.parse(rec.timestamp) || 0,
+        item: rec,
+        sessionId: linked,
+      });
+    });
+    (sessions || []).forEach(function (s) {
+      if (claimed[s.id]) return; // the linked practice row carries this take
+      entries.push({
+        kind: "session",
+        at: Date.parse(s.timestamp) || 0,
+        item: s,
+        sessionId: s.id,
+      });
     });
     entries.sort(function (a, b) { return b.at - a.at; });
     return entries;

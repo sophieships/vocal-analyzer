@@ -477,9 +477,10 @@
   // A saved practice session, presented inside the same Recordings list as
   // analysis takes (one stream of activity, not two lists). It keeps its
   // practice metadata — exercise label, % in target — and the same pitch
-  // position strip, but no Open action: practice records are lightweight
-  // summaries (decision #10), there is no session to open.
-  function practiceRow(rec) {
+  // position strip. When the take saved a full analysis (sessionId), the row
+  // carries the same Open in Studio action as a recording; the bare session
+  // row is folded away by mergedActivity so one take never shows twice.
+  function practiceRow(rec, sessionId) {
     var meta = [];
     var when = dateLabel(rec.timestamp);
     if (when) {
@@ -498,6 +499,20 @@
     var pos = rec.median_pitch_hz == null
       ? null
       : Math.max(4, Math.min(96, ((rec.median_pitch_hz - 90) / 170) * 100));
+    var open = !sessionId ? null : el("button", {
+      class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
+      text: "Open in Studio",
+      attrs: { type: "button" },
+      on: {
+        click: function () {
+          if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.openSession) {
+            window.VocalAnalyzerApp.openSession(sessionId);
+          } else {
+            window.location.hash = "analyze";
+          }
+        },
+      },
+    });
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -512,6 +527,7 @@
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
+        open == null ? null : el("div", { class: "shrink-0", children: [open] }),
       ],
     });
   }
@@ -550,7 +566,9 @@
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
     M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords).forEach(function (entry) {
-      rows.push(entry.kind === "practice" ? practiceRow(entry.item) : recordingRow(entry.item));
+      rows.push(entry.kind === "practice"
+        ? practiceRow(entry.item, entry.sessionId)
+        : recordingRow(entry.item));
     });
     var body;
     if (!rows.length) {

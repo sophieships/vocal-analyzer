@@ -100,6 +100,27 @@ assert.strictEqual(M.mergedActivity(sessions, null).length, 2, 'no practice -> s
 assert.strictEqual(M.mergedActivity(null, practice).length, 2, 'no sessions -> practice only');
 assert.deepStrictEqual(M.mergedActivity(null, null), [], 'nothing -> empty');
 
+// mergedActivity dedupe: a practice record that saved a full analysis claims
+// its session — one take, one row. The practice row carries the session id;
+// dangling/unready ids resolve to null and claim nothing.
+var linkedSessions = [
+  { id: 's-take', timestamp: '2026-06-09T10:00:00Z' },
+  { id: 's-upload', timestamp: '2026-06-08T10:00:00Z' },
+];
+var linkedPractice = [
+  { id: 'p-linked', timestamp: '2026-06-09T10:00:05Z', session_id: 's-take' },
+  { id: 'p-dangling', timestamp: '2026-06-07T10:00:00Z', session_id: 's-deleted' },
+];
+var dedup = M.mergedActivity(linkedSessions, linkedPractice);
+assert.deepStrictEqual(
+  dedup.map(function (e) { return e.item.id; }),
+  ['p-linked', 's-upload', 'p-dangling'],
+  'the linked practice row replaces its bare session row'
+);
+assert.strictEqual(dedup[0].sessionId, 's-take', 'linked practice row carries its session id');
+assert.strictEqual(dedup[1].sessionId, 's-upload', 'session rows carry their own id');
+assert.strictEqual(dedup[2].sessionId, null, 'a dangling session_id resolves to null');
+
 console.log('OK');
 """
 
