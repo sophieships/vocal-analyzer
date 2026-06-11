@@ -62,6 +62,25 @@ def test_library_rows_carry_a_delete_affordance() -> None:
     assert ".lib-row-del:focus-visible" in css
 
 
+def test_library_rail_collapses_and_remembers_per_device() -> None:
+    """The rail folds to a single re-opener so one analysis can own the
+    page. Collapse is per-device view state (localStorage, like the theme),
+    never a server pref; the toggles announce state via aria-expanded, and
+    the desktop grid yields the column via :has."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+    css = (STATIC_DIR / "app.css").read_text()
+
+    assert 'var COLLAPSE_KEY = "va-studio-library-collapsed";' in source
+    assert "localStorage.getItem(COLLAPSE_KEY)" in source
+    assert "localStorage.setItem(COLLAPSE_KEY, state.collapsed" in source
+    assert 'host.classList.toggle("collapsed", state.collapsed)' in source
+    assert source.count('"aria-expanded"') == 2
+    assert '"aria-label": "Show the library"' in source
+    assert '"aria-label": "Hide the library"' in source
+
+    assert "#analyzer-view .dashboard:has(.studio-library.collapsed)" in css
+
+
 def test_library_refresh_failures_keep_the_current_list() -> None:
     """Refresh failures keep an already-loaded list; a failed FIRST load
     renders an error with a Retry — not the affirmative 'No recordings yet'

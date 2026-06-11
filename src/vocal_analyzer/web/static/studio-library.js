@@ -13,6 +13,17 @@
   var host = document.getElementById("studio-library");
   if (!host) return;
 
+  // Collapse is per-device view state (like the theme), not a server pref.
+  var COLLAPSE_KEY = "va-studio-library-collapsed";
+
+  function readCollapsed() {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === "1";
+    } catch (e) {
+      return false; // private mode etc. — default to visible
+    }
+  }
+
   var state = {
     sessions: [],
     activeId: null,
@@ -20,7 +31,18 @@
     onDelete: null,
     loaded: false,
     failed: false,
+    collapsed: readCollapsed(),
   };
+
+  function setCollapsed(next) {
+    state.collapsed = !!next;
+    try {
+      localStorage.setItem(COLLAPSE_KEY, state.collapsed ? "1" : "0");
+    } catch (e) {
+      /* persistence is best-effort */
+    }
+    render();
+  }
 
   function el(tag, opts) {
     var n = document.createElement(tag);
@@ -99,7 +121,40 @@
 
   function render() {
     while (host.firstChild) host.removeChild(host.firstChild);
-    host.appendChild(el("p", { class: "kicker mb-3", text: "Library" }));
+    host.classList.toggle("collapsed", state.collapsed);
+    if (state.collapsed) {
+      // The whole rail folds to a single re-opener so one analysis can own
+      // the page; the list (and its fetch cache) come straight back.
+      host.appendChild(el("button", {
+        class: "lib-collapse",
+        text: "\u203a",
+        attrs: {
+          type: "button",
+          title: "Show the library",
+          "aria-label": "Show the library",
+          "aria-expanded": "false",
+        },
+        on: { click: function () { setCollapsed(false); } },
+      }));
+      return;
+    }
+    host.appendChild(el("div", {
+      class: "flex items-center justify-between mb-3",
+      children: [
+        el("p", { class: "kicker", text: "Library" }),
+        el("button", {
+          class: "lib-collapse",
+          text: "\u2039",
+          attrs: {
+            type: "button",
+            title: "Hide the library",
+            "aria-label": "Hide the library",
+            "aria-expanded": "true",
+          },
+          on: { click: function () { setCollapsed(true); } },
+        }),
+      ],
+    }));
     if (!state.sessions.length) {
       if (state.failed) {
         // A failed FIRST load is an error, not an empty library — telling a

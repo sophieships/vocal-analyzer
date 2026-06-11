@@ -1861,6 +1861,12 @@ footer {
     grid-template-columns: 280px minmax(0, 1fr);
     column-gap: 2.25rem;
   }
+  /* Collapsed rail: the analysis owns the page; only the re-opener column
+     remains. :has is already a dependency of this stylesheet (footer rule). */
+  #analyzer-view .dashboard:has(.studio-library.collapsed) {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+  }
   #analyzer-view .studio-library {
     position: sticky;
     top: 4rem;
@@ -1869,6 +1875,9 @@ footer {
     overflow-y: auto;
     padding: 1.5rem 1.25rem 1.5rem 0;
     border-right: 1px solid var(--line);
+  }
+  #analyzer-view .studio-library.collapsed {
+    padding-right: 0.5rem;
   }
 }
 
@@ -1879,6 +1888,27 @@ footer {
     overflow-y: auto;
     border-bottom: 1px solid var(--line);
   }
+  #analyzer-view .studio-library.collapsed {
+    padding: 0.6rem 0 0.5rem;
+  }
+}
+
+.lib-collapse {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.lib-collapse:hover {
+  color: var(--chalk);
+  border-color: var(--fog-2);
 }
 
 .lib-list {
