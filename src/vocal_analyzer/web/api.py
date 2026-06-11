@@ -112,6 +112,7 @@ from vocal_analyzer.web.errors import (
     CODE_INVALID_NAME,
     CODE_JOB_NOT_COMPLETE,
     CODE_JOB_NOT_FOUND,
+    CODE_JOB_NOT_HELD,
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
@@ -2093,6 +2094,100 @@ async def rerun_session(
     return JSONResponse({"job_id": job_id})
 
 
+@router.post("/jobs/{job_id}/analyze")
+async def analyze_held_job(job_id: str) -> JSONResponse:
+    """Submit analysis for a held realtime take — the Save decision.
+
+    The realtime stop already finalized the WAV and stored the analysis
+    settings on the held job, so this is a pure go-signal: flip the job to
+    queued and hand it to the executor. Discard is the existing
+    ``DELETE /sessions/{id}``.
+    """
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        return api_error_response(
+            ApiError(
+                code=CODE_SCHEMA_UNSUPPORTED,
+                message=(
+                    "This job uses an unsupported storage format. "
+                    "Run vocal-analyzer migrate."
+                ),
+                status=422,
+                details={"found": exc.found, "expected": exc.expected},
+            ),
+        )
+    except (OSError, json.JSONDecodeError, ValueError):
+        logger.exception("Failed to read held job %s.", job_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_READ_FAILED,
+                message="Failed to read job data.",
+                status=500,
+            ),
+        )
+    if job is None or job.kind != "analyze":
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_FOUND,
+                message="Job not found",
+                status=404,
+            ),
+        )
+    if job.status != "held":
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_NOT_HELD,
+                message="Job is not held for a save decision.",
+                status=409,
+            ),
+        )
+    audio_path = Path(job.audio_path) if job.audio_path else None
+    if audio_path is None or not audio_path.exists():
+        return api_error_response(
+            ApiError(
+                code=CODE_AUDIO_NOT_FOUND,
+                message="Held audio not found",
+                status=404,
+            ),
+        )
+
+    try:
+        settings = AnalysisSettings(**job.input)
+        user_config = load_config()
+        config = settings.to_analysis_config(
+            default_goal_profile=user_config.goal_profile,
+        )
+        whisper_model = settings.resolved_whisper_model(
+            default=user_config.whisper_model,
+        )
+        whisper_backend = settings.resolved_whisper_backend(
+            default=user_config.whisper_backend,
+        )
+    except (TypeError, ValueError, ValidationError):
+        logger.exception("Held job %s carries unusable analysis settings.", job_id)
+        return api_error_response(
+            ApiError(
+                code=CODE_JOB_READ_FAILED,
+                message="Held job settings could not be restored.",
+                status=500,
+            ),
+        )
+
+    _update_job(job_id, status="queued", message="Queued for analysis")
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        audio_path,
+        config,
+        whisper_model,
+        whisper_backend,
+        settings.resolved_alignment_backend(),
+        settings.resolved_alignment_language(),
+    )
+    return JSONResponse({"job_id": job_id}, status_code=202)
+
+
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str):
     """Remove a saved session job and its persisted artifacts."""
@@ -2112,12 +2207,12 @@ async def delete_session(session_id: str):
         )
     except (OSError, json.JSONDecodeError, ValueError):
         return _session_read_error_response("Failed to read session data.")
-    if (
-        session is None
-        or session.kind != "analyze"
-        or session.status != "done"
-        or session.label is None
-    ):
+    # Deletable: a saved session (done + labeled) or a held realtime take the
+    # user discarded before saving. A held job has no worker touching it, so
+    # the delete cannot race an in-flight analysis.
+    is_session = session is not None and session.status == "done" and session.label is not None
+    is_held = session is not None and session.status == "held"
+    if session is None or session.kind != "analyze" or not (is_session or is_held):
         return api_error_response(
             ApiError(
                 code=CODE_SESSION_NOT_FOUND,

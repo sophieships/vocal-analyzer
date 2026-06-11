@@ -3927,3 +3927,88 @@ def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
         },
     )
     assert resp.status_code == 422
+
+
+# ── Held realtime takes: the Save / Discard decision ──────────────────
+
+
+def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
+    """POST /jobs/{id}/analyze is the Save go-signal: the held job (WAV
+    already durable, settings already stored) flips to queued and lands on
+    the executor exactly once."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor,
+        "submit",
+        lambda fn, *args, **kwargs: submitted.append(args[0]),
+    )
+    _seed_job("held-1", status="held")
+
+    resp = client.post("/api/v1/jobs/held-1/analyze")
+
+    assert resp.status_code == 202
+    assert resp.json() == {"job_id": "held-1"}
+    assert submitted == ["held-1"]
+    job = api._get_job_store().get("held-1")
+    assert job.status == "queued"
+
+
+def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
+    """A job that is not waiting on a save decision must not be re-submitted
+    through this endpoint — that would race the worker already running it."""
+    submitted = []
+    monkeypatch.setattr(
+        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
+    for job_id, status in (("q-1", "queued"), ("d-1", "done")):
+        _seed_job(job_id, status=status)
+
+        resp = client.post(f"/api/v1/jobs/{job_id}/analyze")
+
+        assert resp.status_code == 409, status
+        assert resp.json()["code"] == "job_not_held"
+    assert submitted == []
+
+
+def test_analyze_held_job_404s_for_unknown_job(client):
+    resp = client.post("/api/v1/jobs/nope/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "job_not_found"
+
+
+def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    _seed_job("held-2", status="held")
+    job = api._get_job_store().get("held-2")
+    Path(job.audio_path).unlink()
+
+    resp = client.post("/api/v1/jobs/held-2/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "audio_not_found"
+
+
+def test_delete_session_accepts_a_held_take(client):
+    """Discard deletes the held job and its WAV — a held job has no worker
+    touching it, so the delete cannot race an in-flight analysis."""
+    _seed_job("held-3", status="held")
+    audio = Path(api._get_job_store().get("held-3").audio_path)
+    assert audio.exists()
+
+    resp = client.delete("/api/v1/sessions/held-3")
+
+    assert resp.status_code == 204
+    assert api._get_job_store().get("held-3") is None
+    assert not audio.exists()
+
+
+def test_delete_session_still_rejects_in_flight_jobs(client):
+    """Queued/analyzing jobs stay undeletable — a worker may be writing."""
+    for job_id, status in (("q-2", "queued"), ("a-2", "analyzing")):
+        _seed_job(job_id, status=status)
+
+        resp = client.delete(f"/api/v1/sessions/{job_id}")
+
+        assert resp.status_code == 404, status
+        assert api._get_job_store().get(job_id) is not None

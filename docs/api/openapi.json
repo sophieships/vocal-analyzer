@@ -1312,6 +1312,44 @@
         "summary": "Get Job"
       }
     },
+    "/api/v1/jobs/{job_id}/analyze": {
+      "post": {
+        "description": "Submit analysis for a held realtime take \u2014 the Save decision.\n\nThe realtime stop already finalized the WAV and stored the analysis\nsettings on the held job, so this is a pure go-signal: flip the job to\nqueued and hand it to the executor. Discard is the existing\n``DELETE /sessions/{id}``.",
+        "operationId": "analyze_held_job_api_v1_jobs__job_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Held Job"
+      }
+    },
     "/api/v1/jobs/{job_id}/audio": {
       "get": {
         "description": "Serve the uploaded audio file back for playback.",
