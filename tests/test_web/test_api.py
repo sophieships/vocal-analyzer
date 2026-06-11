@@ -2630,6 +2630,51 @@ def test_get_session_returns_full_blob(client):
     assert "summary" in result
 
 
+def test_get_session_metrics_follow_the_current_gender_coding(client, tmp_path, monkeypatch):
+    """Classification is a display decision, not a fact about the recording:
+    turning gender coding off in Settings must reach sessions analyzed while
+    it was on (the blob bakes the analysis-time profile in, so serving it
+    verbatim froze the toggle — the user-reported propagation bug)."""
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert any(m.get("classification") for m in before), "fixture should classify by default"
+
+    assert client.put("/api/v1/config", json={"show_classification": False}).status_code == 200
+
+    after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert all(not m.get("classification") for m in after)
+
+    # And back on — the stored blob is never mutated, only the view.
+    assert client.put("/api/v1/config", json={"show_classification": True}).status_code == 200
+    again = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert any(m.get("classification") for m in again)
+
+
+def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
+    """A legacy/malformed stored analysis must degrade to the stored metric
+    payloads (frozen display), never a 500 on the session view."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    store = api._get_job_store()
+    broken = dict(store.get(session_id).result)
+    broken["analysis"] = {"not": "an analysis payload"}
+    sentinel = [{"key": "f0", "value": 180.0, "classification": "stored-as-is"}]
+    broken["metrics"] = sentinel
+    store.update(session_id, result=broken)
+
+    resp = client.get(f"/api/v1/sessions/{session_id}")
+    assert resp.status_code == 200
+    assert resp.json()["result"]["metrics"] == sentinel
+
+
 def test_get_session_audio_returns_file(client, tmp_path):
     """GET /api/v1/sessions/{id}/audio should serve the stored audio bytes."""
     _upload_with_analysis(client)

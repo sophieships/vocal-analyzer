@@ -1856,6 +1856,39 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
     })
 
 
+def _result_with_live_metrics(stored: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Re-derive the metric displays of a stored result through the profile
+    resolved *now*.
+
+    Classification (gender coding) and target bands are display decisions, not
+    facts about the recording — but the result blob bakes them in at analysis
+    time, so a Settings change never reached already-saved sessions. Rebuild
+    ``metrics`` + ``evidence_status`` from the stored analysis on every read;
+    on any rehydration failure (legacy/malformed payloads) serve the stored
+    blob unchanged rather than failing the session view.
+    """
+    if not isinstance(stored, dict):
+        return stored
+    analysis_payload = stored.get("analysis")
+    if not isinstance(analysis_payload, dict):
+        return stored
+    try:
+        result = AnalysisResult.from_dict(analysis_payload)
+        metric_displays = build_metric_displays(
+            result, goal_profile=_effective_profile_for_result(result)
+        )
+    except (KeyError, TypeError, ValueError):
+        logger.warning(
+            "Serving stored metric displays: stored analysis would not rehydrate.",
+            exc_info=True,
+        )
+        return stored
+    refreshed = dict(stored)
+    refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
+    refreshed["evidence_status"] = build_evidence_status(metric_displays)
+    return refreshed
+
+
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
     """Return one completed analyze job through the session view."""
@@ -1896,7 +1929,7 @@ async def get_session(session_id: str) -> JSONResponse:
         "label": job.label,
         "timestamp": job.created_at,
         "filename": job.filename,
-        "result": job.result,
+        "result": _result_with_live_metrics(job.result),
         "has_audio": _job_has_audio(job),
     })
 
