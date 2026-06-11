@@ -105,6 +105,22 @@ def test_static_index_has_primary_nav() -> None:
     assert 'href="#benchmarks"' not in source
 
 
+def test_practice_surface_fits_the_viewport_by_design() -> None:
+    """The practice surface is a live cockpit: gauges yield to viewport
+    height, the trace flexes instead of holding a fixed aspect, no fixed
+    hero height forces a scroll, and the footer hides while practicing."""
+    css = (STATIC_DIR / "app.css").read_text()
+    practice_js = (STATIC_DIR / "practice.js").read_text()
+
+    assert "width: min(360px, 34vh)" in css
+    assert "height: clamp(110px, 15vh, 230px)" in css
+    assert "body:has(#practice-view:not(.hidden)) > footer" in css
+    assert "min-height: 510px" not in css
+    # The ring/trace sizes are CSS-owned — inline caps must not creep back.
+    assert "max-width:300px" not in practice_js
+    assert 'practice-trace", style: "height:auto"' not in practice_js
+
+
 def test_static_index_has_settings_affordance() -> None:
     """The top rail exposes a Settings gear routing to the #settings surface."""
     source = (STATIC_DIR / "index.html").read_text()

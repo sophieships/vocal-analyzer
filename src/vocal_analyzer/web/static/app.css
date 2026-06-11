@@ -2216,17 +2216,18 @@ footer {
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 
-.practice-hero {
-  min-height: 510px;
-}
-
+/* The whole surface — bar, gauges, targets, transport, trace — must fit one
+   laptop viewport with zero scroll: the gauges are live feedback, and live
+   feedback below the fold is feedback the user never sees. The rings yield
+   to viewport height (square, so width tracks height) and the trace flexes;
+   no fixed hero height. */
 .practice-ring {
-  width: 360px;
-  max-width: min(100%, 360px);
+  width: min(360px, 34vh);
+  max-width: min(100%, 360px, 34vh);
 }
 
 .practice-ring svg {
-  max-width: 360px !important;
+  max-width: min(360px, 34vh) !important;
 }
 
 .ring-track {
@@ -2267,8 +2268,16 @@ footer {
   border-left: 1px solid var(--line);
 }
 
+/* Fixed height (not aspect-ratio): preserveAspectRatio="none" lets the trace
+   stretch, so short viewports trade trace height for a no-scroll surface. */
 .practice-trace {
-  min-height: 160px;
+  height: clamp(110px, 15vh, 230px);
+}
+
+/* A live cockpit needs no footer; on laptop heights it is exactly the
+   difference between fitting the viewport and scrolling. */
+body:has(#practice-view:not(.hidden)) > footer {
+  display: none;
 }
 
 @media (max-width: 900px) {
@@ -2276,13 +2285,11 @@ footer {
     gap: 0.75rem;
     overflow-x: auto;
   }
-  .practice-hero {
-    min-height: auto;
-  }
   .score-cell + .score-cell {
     border-left: 0;
   }
 }
+
 
 /* ── Settings prototype port ─────────────────────────────────────────────── */
 

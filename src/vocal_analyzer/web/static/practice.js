@@ -147,7 +147,9 @@
   function makeGauge(def) {
     var g = { def: def };
     function ang(v) { return A0 + L.pitchFraction(v, def.min, def.max) * (A1 - A0); }
-    var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto;max-width:300px" });
+    // No inline max-width: .practice-ring (app.css) owns the size so short
+    // viewports can shrink the ring (width: min(360px, 34vh)).
+    var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
     g.band = svgEl("path", { class: "ring-band", d: "" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
@@ -159,7 +161,7 @@
     g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
       el("p", { class: "kicker mb-4", text: def.title }),
-      el("div", { class: "relative practice-ring w-full max-w-[300px]", children: [
+      el("div", { class: "relative practice-ring w-full", children: [
         svg,
         el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
           el("div", { class: "flex items-baseline gap-1", children: [
@@ -326,7 +328,7 @@
       // Gauge choice is per-surface customization: persisted as the ring
       // block's fields in preferences.layout.practice (additive, catalog-
       // validated), so it survives reloads like any layout edit.
-      el("div", { class: "w-full flex items-center justify-between gap-4 mb-6", children: [
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4", children: [
         el("p", { class: "kicker", text: "Live gauges" }),
         ui.gaugePicker,
       ] }),
@@ -336,7 +338,7 @@
     // The primary action sits with the meter it drives — Start/Stop used to
     // live in the far top-right bar, diagonally across the page from the ring
     // (UX review U12). Hidden while the recap holds its single decision.
-    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-7", children: [ui.stopBtn, ui.startBtn] });
+    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-5", children: [ui.stopBtn, ui.startBtn] });
     // Post-save confirmation that says where the session went (it reads as
     // lost otherwise — the practice log lives on Home, not on this surface).
     ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
@@ -361,7 +363,7 @@
       ] }),
     ] }));
 
-    main.appendChild(el("section", { class: "reveal practice-hero rule pt-8 pb-8", attrs: { "data-block": "ring" }, children: [
+    main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
         el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
           ui.gaugePanel,
@@ -393,13 +395,16 @@
       ] }),
     ] }));
 
-    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-block": "trace" }, children: [
+    main.appendChild(el("section", { class: "reveal rule pt-4 pb-5", attrs: { "data-block": "trace" }, children: [
       el("div", { class: "flex items-center justify-between mb-3", children: [
         el("p", { class: "kicker", text: "Live pitch trace" }),
         el("span", { class: "text-[.62rem] text-fog2", text: "last 8 seconds" }),
       ] }),
       (function () {
-        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", style: "height:auto", preserveAspectRatio: "none" });
+        // Height comes from .practice-trace (a viewport clamp) — with
+        // preserveAspectRatio:none the trace stretches, so short laptop
+        // viewports trade trace height for a no-scroll surface.
+        var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", preserveAspectRatio: "none" });
         s.appendChild(svgEl("line", { x1: "0", y1: "70", x2: "600", y2: "70", stroke: "var(--line)", "stroke-width": "1" }));
         s.appendChild(ui.trace);
         return s;
