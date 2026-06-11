@@ -3974,6 +3974,28 @@ def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
     assert resp.status_code == 422
 
 
+def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
+    """DELETE removes exactly the named record (204) and answers an honest
+    404 for unknown ids — Home's row delete leans on both."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    created = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 30.0, "percent_in_target": 50.0},
+    ).json()
+
+    resp = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert resp.status_code == 204
+
+    assert client.get("/api/v1/practice-records").json()["items"] == []
+    # Idempotence is the client's job; the server reports the truth.
+    again = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert again.status_code == 404
+    assert again.json()["code"] == "practice_record_not_found"
+
+
 # ── Held realtime takes: the Save / Discard decision ──────────────────
 
 

@@ -40,6 +40,26 @@ def test_home_recordings_renders_the_merged_activity_stream() -> None:
     assert 'text: "Practice"' in source
 
 
+def test_home_rows_delete_in_place() -> None:
+    """Both activity row types carry a delete: recording rows DELETE the
+    session; practice rows DELETE the record and then the linked session
+    (one user-visible take, one delete). Failures surface in the list
+    header, not just the console."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function deleteSessionRow(" in source
+    assert "function deletePracticeRow(" in source
+    assert "fetch(api.deletePracticeRecord(rec.id), { method: \"DELETE\" })" in source
+    assert '"Delete this practice entry and its full analysis?"' in source
+    # Both row builders render the affordance.
+    assert source.count("deleteRowButton(") >= 3  # definition + two call sites
+    # A failed delete must be visible on the page, not only in the console.
+    assert "state.deleteError" in source
+    assert "Couldn't delete the recording" in source
+    # 404 is success for a delete; anything else non-ok is an error.
+    assert source.count("resp.status !== 404") >= 2
+
+
 def test_home_gender_coding_pill_reads_the_saved_setting() -> None:
     """The pill used to be a static always-green link — it claimed gender
     coding was on regardless of Settings. It must load config.toml's

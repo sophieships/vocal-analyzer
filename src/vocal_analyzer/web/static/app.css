@@ -1948,6 +1948,33 @@ footer {
   background: color-mix(in srgb, var(--rust) 12%, transparent);
 }
 
+/* Home's activity rows share the same quiet destructive affordance. */
+.row-del {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog-2);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.row-rec:hover .row-del,
+.row-del:focus-visible {
+  opacity: 1;
+}
+
+.row-del:hover,
+.row-del:focus-visible {
+  color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 12%, transparent);
+}
+
 #analyzer-view .sidebar {
   display: none;
 }

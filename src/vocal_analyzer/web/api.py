@@ -116,6 +116,7 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
     CODE_REFERENCE_EXISTS,
@@ -133,6 +134,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 from vocal_analyzer.web.practice_records import (
     append_practice_record,
+    delete_practice_record,
     load_practice_records,
 )
 from vocal_analyzer.web.preferences import (
@@ -1431,6 +1433,25 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             ),
         )
     return JSONResponse(saved.to_dict(), status_code=201)
+
+
+@router.delete("/practice-records/{record_id}", status_code=204)
+async def delete_practice_record_endpoint(record_id: str) -> Response:
+    """Remove one practice record from the log.
+
+    Deletes only the lightweight record; a linked full-analysis session is a
+    separate resource the client deletes via DELETE /sessions/{id} (Home's
+    delete does both when the row is linked).
+    """
+    if not delete_practice_record(record_id):
+        return api_error_response(
+            ApiError(
+                code=CODE_PRACTICE_RECORD_NOT_FOUND,
+                message="Practice record not found",
+                status=404,
+            ),
+        )
+    return Response(status_code=204)
 
 
 @router.get("/ui/catalog")

@@ -469,7 +469,10 @@
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
-        el("div", { class: "shrink-0", children: [open] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
+          open,
+          deleteRowButton(displayName, function () { deleteSessionRow(session.id, displayName); }),
+        ] }),
       ],
     });
   }
@@ -480,6 +483,63 @@
   // position strip. When the take saved a full analysis (sessionId), the row
   // carries the same Open in Studio action as a recording; the bare session
   // row is folded away by mergedActivity so one take never shows twice.
+  // Quiet per-row destructive affordance, same pattern as the Studio
+  // library: hover/focus-revealed ×, named target, window.confirm gate.
+  function deleteRowButton(label, onConfirmedDelete) {
+    return el("button", {
+      class: "row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + label, "aria-label": "Delete " + label },
+      on: { click: onConfirmedDelete },
+    });
+  }
+
+  function reportDeleteError(message, err) {
+    console.warn(message, err);
+    state.deleteError = message;
+    render();
+  }
+
+  function deleteSessionRow(sessionId, label) {
+    if (!window.confirm('Delete "' + label + '"? This removes its analysis and audio.')) return;
+    fetch(api.deleteSession(sessionId), { method: "DELETE" })
+      .then(function (resp) {
+        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        state.deleteError = null;
+        return loadSessions();
+      })
+      .catch(function (err) {
+        reportDeleteError("Couldn't delete the recording — try again.", err);
+      });
+  }
+
+  function deletePracticeRow(rec, sessionId) {
+    var msg = sessionId
+      ? "Delete this practice entry and its full analysis?"
+      : "Delete this practice entry?";
+    if (!window.confirm(msg)) return;
+    fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })
+      .then(function (resp) {
+        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        // The record is gone; now the linked session, if any. If this second
+        // delete fails the session resurfaces as its own row with its own
+        // delete — degraded but recoverable, never silently half-done.
+        return !sessionId
+          ? null
+          : fetch(api.deleteSession(sessionId), { method: "DELETE" }).then(function (sresp) {
+              if (!sresp.ok && sresp.status !== 404) throw new Error("HTTP " + sresp.status);
+            });
+      })
+      .then(function () {
+        state.deleteError = null;
+        loadSessions();
+        return loadPractice();
+      })
+      .catch(function (err) {
+        reportDeleteError("Couldn't delete the practice entry — try again.", err);
+      });
+  }
+
   function practiceRow(rec, sessionId) {
     var meta = [];
     var when = dateLabel(rec.timestamp);
@@ -527,7 +587,10 @@
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
-        open == null ? null : el("div", { class: "shrink-0", children: [open] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
+          open,
+          deleteRowButton(rec.exercise || "Free practice", function () { deletePracticeRow(rec, sessionId); }),
+        ] }),
       ],
     });
   }
@@ -621,6 +684,11 @@
                 ] }),
               ] }),
             ] }),
+            !ctx.state.deleteError ? null : el("p", {
+              class: "text-xs mb-3",
+              style: "color:var(--rust)",
+              text: ctx.state.deleteError,
+            }),
             body,
           ] }),
           side,
@@ -690,6 +758,8 @@
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
     genderCoding: null,
+    // Last row-delete failure, rendered above the recordings list.
+    deleteError: null,
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
