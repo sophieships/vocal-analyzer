@@ -657,20 +657,34 @@
     ui.saveBtn.disabled = true; // one record per session — no double-submit
     ui.saveError.style.display = "none";
     // Save = run the full analysis on the held take (same pipeline as an
-    // upload), then write the summary record linking to it. 409 means an
-    // earlier attempt already submitted the job — proceed to the record.
-    var submitAnalysis = s.heldJobId
-      ? fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" }).then(function (r) {
-          if (!r.ok && r.status !== 409) {
-            return r.text().then(function (body) {
-              var e = new Error("analysis submit failed (" + r.status + "): " + body);
-              e.status = r.status;
-              throw e;
+    // upload), then write the summary record linking to it. The submit
+    // resolves three ways: linked (submitted now, or a retried Save finds it
+    // already queued/analyzing/done), expired (the held take is gone — the
+    // watchdog deletes abandoned holds — degrade to a summary-only record
+    // and say so), or a retryable failure (throw; the recap stays).
+    var ALREADY_SUBMITTED = { queued: true, transcribing: true, analyzing: true, done: true };
+    var submitAnalysis = !s.heldJobId
+      ? Promise.resolve({ linked: false, expired: false })
+      : fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" }).then(function (r) {
+          if (r.ok) return { linked: true, expired: false };
+          if (r.status === 404) return { linked: false, expired: true };
+          if (r.status === 409) {
+            return r.json().catch(function () { return {}; }).then(function (body) {
+              var status = body && body.details && body.details.status;
+              return ALREADY_SUBMITTED[status]
+                ? { linked: true, expired: false }
+                : { linked: false, expired: true };
             });
           }
-        })
-      : Promise.resolve();
-    submitAnalysis.then(function () {
+          return r.text().then(function (body) {
+            var e = new Error("analysis submit failed (" + r.status + "): " + body);
+            e.status = r.status;
+            throw e;
+          });
+        });
+    var outcome;
+    submitAnalysis.then(function (resolved) {
+      outcome = resolved;
       return fetch(api.practiceRecords(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -682,7 +696,9 @@
           median_dispersion_hz: s.summary.medianDispersion,
           target_low: state.target.low,
           target_high: state.target.high,
-          session_id: s.heldJobId,
+          // Never link a session that will not exist — a dangling id renders
+          // as "no session" on Home, which would bury the expiry silently.
+          session_id: outcome.linked ? s.heldJobId : null,
         }),
       });
     }).then(function (r) {
@@ -698,9 +714,11 @@
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take, with a
       // quiet confirmation under the transport that says where the save went.
-      ui.savedNoteText.textContent = s.heldJobId
+      ui.savedNoteText.textContent = outcome.linked
         ? "Saved — the full analysis is running. "
-        : "Saved to your practice log. ";
+        : (outcome.expired
+          ? "Saved the summary — the take's audio had expired, so no full analysis. "
+          : "Saved to your practice log. ");
       state.lastSummary = null;
       showGauges();
       ui.savedNote.style.display = "";

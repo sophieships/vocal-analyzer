@@ -184,17 +184,24 @@ def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
 
 
 def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
-    """Save = POST /jobs/{id}/analyze (409 = already submitted, proceed) then
-    the practice record carrying session_id. Without a held job (connection
-    drop) Save degrades honestly to a summary-only record."""
+    """Save = POST /jobs/{id}/analyze, then the practice record. The submit
+    has three honest outcomes: linked (202, or a retried Save's 409 whose
+    details.status says the job is already queued/analyzing/done), expired
+    (404, or a 409 on an errored job — the record saves WITHOUT session_id
+    and the note says the audio expired), or a retryable failure (the recap
+    stays). A dangling session_id must never be written: it renders as 'no
+    session' on Home, which would bury the expiry silently."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "fetch(api.analyzeHeldJob(s.heldJobId), { method: \"POST\" })" in source
-    assert "if (!r.ok && r.status !== 409) {" in source
-    assert "session_id: s.heldJobId," in source
-    assert "s.heldJobId\n      ?" in source or "s.heldJobId ?" in source
-    assert ": Promise.resolve()" in source
+    assert 'fetch(api.analyzeHeldJob(s.heldJobId), { method: "POST" })' in source
+    assert "if (r.status === 404) return { linked: false, expired: true };" in source
+    assert "body.details && body.details.status" in source
+    assert "queued: true, transcribing: true, analyzing: true, done: true" in source
+    assert "session_id: outcome.linked ? s.heldJobId : null," in source
     assert '"Saved — the full analysis is running. "' in source
+    assert "the take's audio had expired" in source
+    # The old swallow-every-409 form must not come back.
+    assert "r.status !== 409" not in source
 
 
 def test_practice_discard_deletes_the_held_take() -> None:
