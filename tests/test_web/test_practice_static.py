@@ -204,6 +204,22 @@ def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
     assert "r.status !== 409" not in source
 
 
+def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
+    """A linked save subscribes to the job's SSE stream and updates the note
+    on done/error — otherwise a failed analysis reads as eternally
+    'running' (no surface shows errored jobs)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function watchSavedAnalysis(jobId)" in source
+    assert "new EventSource(api.getJobEvents(jobId))" in source
+    assert "if (outcome.linked) watchSavedAnalysis(s.heldJobId);" in source
+    assert '"Saved — the full analysis is ready. "' in source
+    assert '"Saved the summary — the full analysis failed. "' in source
+    # Native reconnect frames (no payload) are not failures; capped retries.
+    assert "if (!event.data) {" in source
+    assert "reconnects > 10" in source
+
+
 def test_practice_discard_deletes_the_held_take() -> None:
     """Discard removes the held job's WAV server-side; a failed delete is
     logged loudly (the watchdog reaps it later) and never blocks the next
