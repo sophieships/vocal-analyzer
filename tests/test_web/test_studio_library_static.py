@@ -49,7 +49,16 @@ def test_library_rows_read_like_home_recordings() -> None:
 
 
 def test_library_refresh_failures_keep_the_current_list() -> None:
+    """Refresh failures keep an already-loaded list; a failed FIRST load
+    renders an error with a Retry — not the affirmative 'No recordings yet'
+    copy, which would tell a user with fifty sessions their library is
+    empty."""
     source = (STATIC_DIR / "studio-library.js").read_text()
 
     assert 'throw new Error("session list fetch failed (" + r.status + ")")' in source
     assert "keeping the current list" in source
+    assert "state.failed = true;" in source
+    assert "state.failed = false;" in source
+    assert '"Couldn\'t load the library."' in source
+    assert 'text: "Retry"' in source
+    assert "on: { click: refresh }" in source

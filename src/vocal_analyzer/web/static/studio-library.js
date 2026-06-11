@@ -13,7 +13,7 @@
   var host = document.getElementById("studio-library");
   if (!host) return;
 
-  var state = { sessions: [], activeId: null, onSelect: null, loaded: false };
+  var state = { sessions: [], activeId: null, onSelect: null, loaded: false, failed: false };
 
   function el(tag, opts) {
     var n = document.createElement(tag);
@@ -81,6 +81,18 @@
     while (host.firstChild) host.removeChild(host.firstChild);
     host.appendChild(el("p", { class: "kicker mb-3", text: "Library" }));
     if (!state.sessions.length) {
+      if (state.failed) {
+        // A failed FIRST load is an error, not an empty library — telling a
+        // user with fifty sessions "No recordings yet" buries the failure.
+        host.appendChild(el("p", { class: "text-xs text-fog2", text: "Couldn't load the library." }));
+        host.appendChild(el("button", {
+          class: "btn-ghost rounded-lg px-3 h-8 text-xs mt-2",
+          text: "Retry",
+          attrs: { type: "button" },
+          on: { click: refresh },
+        }));
+        return;
+      }
       host.appendChild(el("p", {
         class: "text-xs text-fog2",
         text: state.loaded
@@ -103,13 +115,15 @@
       .then(function (data) {
         state.sessions = (data && data.items) || [];
         state.loaded = true;
+        state.failed = false;
         render();
       })
       .catch(function (err) {
         // Keep whatever the rail already shows — a transient failure must not
-        // blank the library out from under the user.
+        // blank a loaded library out from under the user. With nothing loaded
+        // yet, render() shows the error + Retry instead of a false empty state.
         console.warn("Studio library refresh failed; keeping the current list.", err);
-        state.loaded = true;
+        state.failed = true;
         render();
       });
   }
