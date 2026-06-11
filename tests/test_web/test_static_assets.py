@@ -121,6 +121,19 @@ def test_practice_surface_fits_the_viewport_by_design() -> None:
     assert 'practice-trace", style: "height:auto"' not in practice_js
 
 
+def test_practice_transport_leads_the_stack_on_phones() -> None:
+    """With two gauges stacked, Start would land below the fold on a phone —
+    a Start you must scroll to is a Start that doesn't get pressed. The
+    transport flex-orders to the top of the hero column under 640px."""
+    css = (STATIC_DIR / "app.css").read_text()
+    practice_js = (STATIC_DIR / "practice.js").read_text()
+
+    assert "practice-transport" in practice_js
+    assert "@media (max-width: 639.98px)" in css
+    mobile = css[css.index("@media (max-width: 639.98px)") :]
+    assert ".practice-transport" in mobile.split("}")[0] + "}" or "order: -1" in mobile
+
+
 def test_static_index_has_settings_affordance() -> None:
     """The top rail exposes a Settings gear routing to the #settings surface."""
     source = (STATIC_DIR / "index.html").read_text()

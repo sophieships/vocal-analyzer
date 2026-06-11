@@ -338,7 +338,7 @@
     // The primary action sits with the meter it drives — Start/Stop used to
     // live in the far top-right bar, diagonally across the page from the ring
     // (UX review U12). Hidden while the recap holds its single decision.
-    ui.transportRow = el("div", { class: "flex items-center gap-3 mt-5", children: [ui.stopBtn, ui.startBtn] });
+    ui.transportRow = el("div", { class: "practice-transport flex items-center gap-3 mt-5", children: [ui.stopBtn, ui.startBtn] });
     // Post-save confirmation that says where the session went (it reads as
     // lost otherwise — the practice log lives on Home, not on this surface).
     ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
