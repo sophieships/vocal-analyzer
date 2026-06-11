@@ -4012,3 +4012,20 @@ def test_delete_session_still_rejects_in_flight_jobs(client):
 
         assert resp.status_code == 404, status
         assert api._get_job_store().get(job_id) is not None
+
+
+def test_practice_record_post_accepts_and_returns_session_id(client):
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 42.0,
+            "percent_in_target": 61.5,
+            "exercise": "Pitch glide",
+            "session_id": "abc12345",
+        },
+    )
+
+    assert resp.status_code == 201
+    assert resp.json()["session_id"] == "abc12345"
+    listed = client.get("/api/v1/practice-records").json()["items"]
+    assert listed[0]["session_id"] == "abc12345"

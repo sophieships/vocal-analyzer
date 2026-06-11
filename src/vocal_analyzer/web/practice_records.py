@@ -1,9 +1,12 @@
-"""Lightweight practice records (decision #10).
+"""Lightweight practice records (decision #10, amended).
 
-A practice session is NOT a full analysis session: it captures only a tiny
+A practice record is NOT a full analysis session: it captures only a tiny
 summary — timestamp, exercise, duration, % of time in the target band, median
 pitch + dispersion, and the target band used — so it can surface on Home as its
 own type without entering the analysis-session continuity baseline / benchmarks.
+Saving a take can additionally run the full analysis on its audio; the record
+then carries that session's id (``session_id``) so the UI can link the two,
+while the record itself stays a lightweight summary.
 
 Stored as a JSON list in the platform *data* dir (alongside the job store, not
 the config), tolerant-load + lock-guarded append, mirroring cli/config.py.
@@ -44,6 +47,10 @@ class PracticeRecord:
     median_dispersion_hz: float | None = None
     target_low: float | None = None
     target_high: float | None = None
+    # Id of the full analysis session saved from this take, if any. May
+    # dangle (analysis still running, or session later deleted) — readers
+    # must treat an unresolvable id as "no session".
+    session_id: str | None = None
 
     def __post_init__(self) -> None:
         # The target band is an ordered, all-or-nothing pair — practice-logic.js
@@ -76,6 +83,9 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
             target_low=_opt_float(record.get("target_low")),
             target_high=_opt_float(record.get("target_high")),
+            session_id=(
+                None if record.get("session_id") is None else str(record["session_id"])
+            ),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
@@ -143,6 +153,7 @@ def append_practice_record(
     median_dispersion_hz: float | None = None,
     target_low: float | None = None,
     target_high: float | None = None,
+    session_id: str | None = None,
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
@@ -159,6 +170,7 @@ def append_practice_record(
         median_dispersion_hz=median_dispersion_hz,
         target_low=target_low,
         target_high=target_high,
+        session_id=session_id,
     )
     with _locked(records_path):
         existing = load_practice_records(records_path)

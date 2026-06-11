@@ -1377,6 +1377,7 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,
             target_high=record.target_high,
+            session_id=record.session_id,
             timestamp=datetime.now(UTC).isoformat(),
         )
     except ValueError as exc:
