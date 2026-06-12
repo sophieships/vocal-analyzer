@@ -358,7 +358,9 @@
     ui.levelFill = el("i", { style: "width:0%" });
     ui.levelBar = el("div", { class: "bar live mt-2", children: [ui.levelFill] });
     ui.clipText = el("div", { class: "text-xs text-fog2 mt-1.5", text: "no clipping" });
-    ui.levelBarText = el("span", { text: "waiting for input" });
+    // Empty while idle — "Ready · waiting for input" would say nothing twice;
+    // handlePacket fills it ("Listening · −13.9 dBFS") once audio flows.
+    ui.levelBarText = el("span", { text: "" });
     ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
     ui.gaugeButtons = {};
     ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
@@ -694,6 +696,7 @@
     pitchDisplay.reset();
     dispersionDisplay.reset();
     state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
+    ui.levelBarText.textContent = "";
     setStatus(msg || "Ready");
   }
 
@@ -729,7 +732,7 @@
     ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
     var dbfs = frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs;
     var levelView = L.levelLabel(dbfs);
-    ui.levelBarText.textContent = levelView.text;
+    ui.levelBarText.textContent = "· " + levelView.text;
     ui.levelBarText.className = levelView.quiet ? "" : "mono";
     ui.levelFill.style.width = (L.levelFraction(dbfs) * 100).toFixed(0) + "%";
     var clipping = packet && packet.input ? packet.input.clipping_fraction : null;
