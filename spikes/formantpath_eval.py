@@ -37,7 +37,7 @@ from vocal_analyzer.engine.formant_analysis import (  # noqa: E402
 )
 from vocal_analyzer.engine.formants import (  # noqa: E402
     _compute_formant_dispersion_hz,
-    _compute_vtl_cm,
+    _dispersion_and_vtl,
 )
 from vocal_analyzer.engine.pitch import extract_pitch  # noqa: E402
 
@@ -141,8 +141,9 @@ def build_formant_metrics(
 ) -> FormantMetrics:
     """Compute all formant metrics from a Formant object."""
     f1, f2, f3, f4 = extract_medians_at_voiced_times(formant, voiced_times)
-    dispersion = _compute_formant_dispersion_hz(f1=f1, f2=f2, f3=f3, f4=f4)
-    vtl = _compute_vtl_cm(dispersion)
+    dispersion, vtl = _dispersion_and_vtl(
+        _compute_formant_dispersion_hz(f1=f1, f2=f2, f3=f3, f4=f4)
+    )
     roughness = _score_formant_track(formant, voiced_times)
     return FormantMetrics(
         f1_median=f1,
