@@ -304,3 +304,17 @@ def test_practice_targets_say_where_the_band_comes_from() -> None:
     assert "provenanceText(!!overrides.pitch, state.goalProfile)" in source
     assert "provenanceText(!!overrides.resonance, state.goalProfile)" in source
     assert "updateProvenance(); // override edits change the band's provenance line" in source
+
+
+def test_practice_session_stats_track_time_in_band_live() -> None:
+    """The rail's THIS SESSION block counts band time from the same packets
+    the gauges render — voiced frames inside the pitch band accumulate
+    time-in-target, and the in-target share derives from voiced time (never
+    wall time, which would punish pauses)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "state.inTargetS += frameS" in source
+    assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
+    assert "Math.round((state.inTargetS / state.voicedS) * 100)" in source
+    # A new take starts the counters fresh.
+    assert "state.inTargetS = 0;" in source

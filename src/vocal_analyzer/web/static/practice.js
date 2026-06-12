@@ -78,6 +78,7 @@
     startMs: 0,
     stoppedAtMs: 0,
     voicedS: 0,
+    inTargetS: 0, // voiced time spent inside the pitch band this take
     gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
     gauges: [],
   };
@@ -327,6 +328,8 @@
     ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
     ui.pitchProvenance = el("span", { text: "from your goal profile" });
     ui.resProvenance = el("span", { text: "from your goal profile" });
+    ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
+    ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
@@ -425,6 +428,22 @@
               ui.resProvenance,
               document.createTextNode(" · "),
               el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
+            ] }),
+          ] }),
+          // Live session stats (prototype's THIS SESSION block): time inside
+          // the band and the in-band share of voiced speech — both derived
+          // from the packets already streaming, nothing invented.
+          el("div", { class: "rule mt-5 pt-5", children: [
+            el("p", { class: "kicker mb-4", text: "This session" }),
+            el("div", { class: "grid grid-cols-2", children: [
+              el("div", { class: "score-cell pr-4", children: [
+                ui.timeInTargetText,
+                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in target" }),
+              ] }),
+              el("div", { class: "score-cell pl-4", children: [
+                ui.inTargetPctText,
+                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "in target" }),
+              ] }),
             ] }),
           ] }),
           el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
@@ -578,6 +597,7 @@
     state.startMs = 0;
     state.stoppedAtMs = 0;
     state.voicedS = 0;
+    state.inTargetS = 0;
     pitchDisplay.reset();
     dispersionDisplay.reset();
     renderTrace(null);
@@ -585,6 +605,8 @@
     ui.durationText.textContent = "0:00";
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
+    ui.timeInTargetText.textContent = "0:00";
+    ui.inTargetPctText.textContent = "—";
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -674,7 +696,15 @@
     // tick them on every packet so silence doesn't freeze the readout.
     ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
     if (frame.voiced) {
-      state.voicedS += frame.duration_s != null ? frame.duration_s : 0.02;
+      var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+      state.voicedS += frameS;
+      if (voicedF0 != null && L.pitchState(voicedF0, state.target.low, state.target.high) === "in") {
+        state.inTargetS += frameS;
+      }
+      ui.timeInTargetText.textContent = clock(state.inTargetS);
+      ui.inTargetPctText.textContent = state.voicedS > 0
+        ? Math.round((state.inTargetS / state.voicedS) * 100) + "%"
+        : "—";
     }
     var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
     var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
