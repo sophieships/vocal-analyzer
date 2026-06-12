@@ -97,3 +97,56 @@ compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
 
 CI does not yet fail on a stale bundle (tracked in issue #306), so rebuilding
 and committing `dist/app.css` is a manual discipline for now.
+
+## Visual-parity decisions (vs the prototypes)
+
+The four prototypes in `prototypes/` are the design reference, not a spec to
+copy verbatim. The 2026-06 parity pass (`prototypes/VISUAL-PARITY-PLAN.md`,
+PRs #349/#353/#354 + the settings/theme polish PR) brought the shipped
+surfaces to parity and locked in these deliberate divergences:
+
+- **Studio master–detail library** stays (user decision): the prototype's
+  single-recording console scales poorly past a handful of takes. Only the
+  analysis pane inside the detail view tracks `studio-console.html`.
+- **Evidence legend above the bays** (UX review U4) — the prototype puts it at
+  the bottom; readers meet the dots on the way down, so the key stays first.
+- **ⓘ inline explainers and the spectrum honesty footnote** stay (UX review
+  U2); the prototype has neither.
+- **Karaoke transcript sync + click-to-seek** stay; the parity pass only
+  restyled the reading flow (left-aligned, 75ch measure, legend folded into
+  a ⓘ).
+- **Practice ring Pitch/Resonance/Both toggle** stays as per-surface
+  customization; the default remains the single pitch ring.
+- **No "Welcome back, <name>"** — the app has no identity concept.
+- **No per-row play buttons on Home** — "Open in Studio" covers playback
+  without loading per-row audio.
+- **Honest substitutions:** the practice target-band provenance reads "your
+  custom band" / "from your <profile> profile" (bands never derive from a
+  single reading, so the prototype's "from your 2026.05.28 reading" would be
+  a false claim); "clean reps" is omitted (rep detection would invent a
+  metric the engine doesn't measure) in favor of time-in-target + in-band
+  share; the timeline shades the **resolved target band** (`result.targets`,
+  overrides applied) rather than the static feminine reference range the
+  prototype hard-coded.
+
+### Timeline smoothing parameters
+
+`timeline.js` smooths contours in the time domain once at load
+(`vaTimelineMath`), then downsamples per frame:
+
+- Pitch: moving median over a **180 ms** window (keeps intonation visible).
+- Client-derived dispersion: **450 ms** window (the per-frame series is far
+  noisier).
+- Unvoiced gaps **≤ 250 ms** bridge by linear interpolation so phrases read
+  as one stroke; longer pauses still break the contour.
+- Render downsampling: ~one point per **3.5 px** bucket (median per bucket).
+
+### Canvas theming
+
+Canvases can't read `var()` at draw time: `timeline.js` resolves its palette
+from the live tokens via `getComputedStyle` (`refreshPalette()`) and repaints
+on the `va-theme-change` event that `theme.js` dispatches on every theme
+switch. A drift test pins every referenced token to plain hex in both theme
+blocks of `tokens.css`. New canvas/SVG surfaces should follow the same
+pattern (or stick to `var()`-capable SVG, like the vowel panels and trend
+chart do).
