@@ -2642,16 +2642,12 @@ def test_get_session_returns_full_blob(client):
     assert "summary" in result
 
 
-def test_get_session_metrics_follow_the_current_gender_coding(client, tmp_path, monkeypatch):
+def test_get_session_metrics_follow_the_current_gender_coding(client):
     """Classification is a display decision, not a fact about the recording:
     turning gender coding off in Settings must reach sessions analyzed while
     it was on (the blob bakes the analysis-time profile in, so serving it
-    verbatim froze the toggle — the user-reported propagation bug)."""
-    config_path = tmp_path / "config.toml"
-    monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
-        lambda: config_path,
-    )
+    verbatim froze the toggle — the user-reported propagation bug). Config
+    isolation comes from the client fixture."""
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
@@ -2667,6 +2663,47 @@ def test_get_session_metrics_follow_the_current_gender_coding(client, tmp_path, 
     assert client.put("/api/v1/config", json={"show_classification": True}).status_code == 200
     again = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
     assert any(m.get("classification") for m in again)
+
+
+def test_get_session_metrics_follow_saved_target_overrides(client):
+    """Target-band overrides ride the same read-time funnel as the gender
+    toggle (the editability keystone): reshaping the pitch target via
+    preferences must reclassify an already-saved session. A recompute that
+    resolves only the base profile would pass the toggle test and still
+    regress this."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    def f0_classification():
+        metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+        return next(m for m in metrics if m["key"] == "f0")["classification"]
+
+    assert f0_classification() == "feminine"  # fixture median 205 Hz, band 165-255
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
+    )
+    assert resp.status_code == 200
+
+    # 205 Hz now sits below the reshaped feminine band.
+    assert f0_classification() != "feminine"
+
+
+def test_get_session_refreshes_evidence_status_too(client):
+    """The recompute must replace evidence_status alongside metrics — a
+    stored sentinel value must not leak through a successful rebuild."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    store = api._get_job_store()
+    tampered = dict(store.get(session_id).result)
+    tampered["evidence_status"] = {"sentinel": True}
+    store.update(session_id, result=tampered)
+
+    served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+    assert served["evidence_status"] != {"sentinel": True}
+    assert served["evidence_status"]  # rebuilt, not blanked
 
 
 def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):

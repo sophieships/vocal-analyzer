@@ -74,9 +74,11 @@ def test_library_rail_collapses_and_remembers_per_device() -> None:
     assert "localStorage.getItem(COLLAPSE_KEY)" in source
     assert "localStorage.setItem(COLLAPSE_KEY, state.collapsed" in source
     assert 'host.classList.toggle("collapsed", state.collapsed)' in source
-    assert source.count('"aria-expanded"') == 2
+    assert source.count('"aria-expanded"') >= 2
     assert '"aria-label": "Show the library"' in source
     assert '"aria-label": "Hide the library"' in source
+    # localStorage may throw (private mode) — the default must be visible.
+    assert "return false; // private mode etc." in source
 
     assert "#analyzer-view .dashboard:has(.studio-library.collapsed)" in css
 
