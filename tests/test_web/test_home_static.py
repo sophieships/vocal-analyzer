@@ -97,3 +97,17 @@ def test_home_linked_practice_rows_open_in_studio() -> None:
     assert "var open = !sessionId ? null :" in practice_fn
     assert 'text: "Open in Studio"' in practice_fn
     assert "window.VocalAnalyzerApp.openSession(sessionId)" in practice_fn
+
+
+def test_home_activity_stream_is_capped_with_an_expander() -> None:
+    """Dozens of saved practice takes must not bury real recordings: the merged
+    stream renders at most ACTIVITY_CAP rows by default, with an explicit
+    "Show all N recordings" expander that flips a transient per-visit flag
+    (reset on every activation so Home always opens compact)."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "var ACTIVITY_CAP = 6" in source
+    assert "entries.slice(0, ACTIVITY_CAP)" in source
+    assert '"Show all " + total + " recordings' in source
+    assert "state.showAllActivity = !state.showAllActivity" in source
+    assert "state.showAllActivity = false; // each visit opens with the capped stream" in source

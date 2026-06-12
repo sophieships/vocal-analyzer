@@ -694,12 +694,19 @@
     });
   }
 
+  // Dozens of saved practice takes must not bury real recordings: the merged
+  // stream shows the newest few by default, with an explicit expander.
+  var ACTIVITY_CAP = 6;
+
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
-    M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords).forEach(function (entry) {
+    var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
+    var total = entries.length;
+    var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
+    (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
       rows.push(entry.kind === "practice"
         ? practiceRow(entry.item, entry.sessionId)
         : recordingRow(entry.item));
@@ -710,6 +717,15 @@
     } else {
       body = el("div", { children: rows });
     }
+    var expander = total <= ACTIVITY_CAP ? null : el("button", {
+      class: "mt-5 text-xs nav-link",
+      text: capped ? "Show all " + total + " recordings →" : "Show fewer ←",
+      attrs: { type: "button", "aria-expanded": capped ? "false" : "true" },
+      on: { click: function () {
+        state.showAllActivity = !state.showAllActivity;
+        render();
+      } },
+    });
     var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     input.addEventListener("change", function () {
       if (input.files && input.files.length) ctx.upload(input.files);
@@ -761,6 +777,7 @@
               text: ctx.state.deleteError,
             }),
             body,
+            expander,
           ] }),
           side,
         ] }),
@@ -831,6 +848,8 @@
     genderCoding: null,
     // Last row-delete failure, rendered above the recordings list.
     deleteError: null,
+    // Transient per-visit expansion of the capped activity stream.
+    showAllActivity: false,
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -1231,6 +1250,7 @@
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
+    state.showAllActivity = false; // each visit opens with the capped stream
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
     loadPractice();
