@@ -644,10 +644,13 @@
     try {
       const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
       if (!resp.ok && resp.status !== 404) {
-        setStatus('Failed to delete session.', true);
+        // Surface the server's structured reason, not a generic shrug.
+        const payload = await readResponseJson(resp, 'Failed to delete session.');
+        setStatus(readApiError(payload, 'Failed to delete session.'), true);
         return;
       }
-    } catch (_err) {
+    } catch (err) {
+      console.warn('Session delete failed:', err);
       setStatus('Failed to delete session: network error.', true);
       return;
     }

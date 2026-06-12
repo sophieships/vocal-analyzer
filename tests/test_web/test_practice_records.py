@@ -221,3 +221,27 @@ def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
 
 def test_delete_with_no_file_reports_false(tmp_path: Path) -> None:
     assert delete_practice_record("anything", path=tmp_path / "none.json") is False
+
+
+def test_delete_warns_when_the_rewrite_drops_malformed_entries(
+    tmp_path: Path, caplog
+) -> None:
+    """Deleting one record rewrites the file from the tolerant-load view —
+    the first destructive path through that pattern must say when it is
+    about to make a malformed entry's disappearance permanent."""
+    import logging
+
+    path = tmp_path / "practice.json"
+    rec = append_practice_record(
+        duration_seconds=30.0, percent_in_target=50.0,
+        timestamp="2026-06-09T10:00:00+00:00", path=path,
+    )
+    data = json.loads(path.read_text())
+    data.append({"id": "broken", "timestamp": "2026-06-10T10:00:00+00:00"})
+    path.write_text(json.dumps(data) + "\n")
+
+    with caplog.at_level(logging.WARNING):
+        assert delete_practice_record(rec.id, path=path) is True
+
+    assert "drops 1 malformed entry" in caplog.text
+    assert load_practice_records(path) == []
