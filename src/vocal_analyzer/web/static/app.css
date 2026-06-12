@@ -2405,13 +2405,9 @@ body:has(#practice-view:not(.hidden)) > footer {
    would otherwise land below the fold, and a Start you must scroll to is a
    Start that doesn't get pressed. (The hero column is a flex column, so
    `order` reorders without touching the DOM the recap state machine owns.) */
-@media (max-width: 639.98px) {
-  .practice-transport {
-    order: -1;
-    margin-top: 0.25rem;
-    margin-bottom: 1.25rem;
-  }
-}
+/* (The old under-the-rings transport needed a sub-640px `order: -1` reorder
+   here; the transport now lives in the sticky practice bar, which keeps
+   Start above the fold on every viewport without a layout hack.) */
 
 
 /* ── Settings prototype port ─────────────────────────────────────────────── */

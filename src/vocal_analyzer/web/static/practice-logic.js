@@ -176,6 +176,28 @@
     return parts.join(" ");
   }
 
+  // Humanized input-level readout: silence/-inf reads as a quiet "waiting
+  // for input", not raw "-inf dBFS" jargon; a live signal keeps the number.
+  function levelLabel(dbfs) {
+    if (dbfs == null || isNaN(dbfs) || !isFinite(dbfs)) {
+      return { text: "waiting for input", quiet: true };
+    }
+    return { text: Number(dbfs).toFixed(1) + " dBFS", quiet: false };
+  }
+
+  // Input-level meter fill [0,1]: -40 dBFS (quiet room) … 0 dBFS (clipping).
+  function levelFraction(dbfs) {
+    if (dbfs == null || isNaN(dbfs) || !isFinite(dbfs)) return 0;
+    return Math.max(0, Math.min(1, (dbfs + 40) / 40));
+  }
+
+  // Voiced share of the session so far, percent [0,100]; null before any
+  // wall time has elapsed (a 0/0 must not render as 0% voiced).
+  function voicedPercent(voicedS, elapsedS) {
+    if (voicedS == null || isNaN(voicedS) || !elapsedS || elapsedS <= 0) return null;
+    return Math.max(0, Math.min(100, (voicedS / elapsedS) * 100));
+  }
+
   // Point on a circle at angleDeg (0 = top, clockwise).
   function polar(cx, cy, r, angleDeg) {
     var a = ((angleDeg - 90) * Math.PI) / 180;
@@ -200,6 +222,9 @@
     median: median,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
+    levelLabel: levelLabel,
+    levelFraction: levelFraction,
+    voicedPercent: voicedPercent,
     tracePath: tracePath,
     pitchFraction: pitchFraction,
     polar: polar,

@@ -79,7 +79,7 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     values); it shows the targeted dispersion band or an honest 'Not targeted'."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert source.count('text: "Edit target →"') == 2
+    assert source.count('text: "edit target"') == 2
     assert 'text: "Resonance target · formant dispersion"' in source
     assert '"Not targeted"' in source
     assert "ui.resTargetText.textContent = state.resonanceTarget" in source
@@ -118,16 +118,18 @@ def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
 def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     """The hero's left bay is a two-state machine: gauges while idle/running,
     the recap once a take ends. The recap borrows the gauges' prime space (no
-    scrolling to a bottom section), holds exactly one decision (Save/Discard —
-    the transport hides with it), and saving hands the bay back with a
-    confirmation that says where the session went."""
+    scrolling to a bottom section) and holds exactly one decision (Save/Discard
+    — Start disarms in the sticky bar so a new take can't silently abandon the
+    unsaved one), and saving hands the bay back with a confirmation that says
+    where the session went."""
     source = (STATIC_DIR / "practice.js").read_text()
 
     # Stop → recap; start, Discard, and Save success → gauges.
     assert "showRecap();" in source
     assert source.count("showGauges();") >= 3
-    # The recap state hides the transport so Save stays the one primary action.
-    assert 'ui.transportRow.style.display = "none"' in source
+    # The recap state disarms Start so Save/Discard stays the one decision.
+    recap_fn = source[source.index("function showRecap()") : source.index("function showGauges()")]
+    assert "ui.startBtn.disabled = true" in recap_fn
     assert 'ui.recapPanel.style.display = ""' in source
     # Saving returns to the gauges with the where-it-went confirmation.
     assert 'text: "View it on Home →", attrs: { href: "#home" }' in source
@@ -274,3 +276,57 @@ def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
     # The snapshot happens in finishSession, before the select re-enables.
     finish = source[source.index("function finishSession") :]
     assert finish.index("exerciseTitle:") < finish.index('resetTransport("Stopped.")')
+
+
+def test_practice_rail_describes_the_selected_exercise() -> None:
+    """The transport select carries only the name; the rail's Exercise block
+    shows the instruction copy (the library's summary) and tracks select
+    changes — free practice gets honest no-scoring copy."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function updateExerciseInfo()" in source
+    assert "exercise.summary" in source
+    assert "state.exercise = e.target.value; updateExerciseInfo();" in source
+    assert "no script, no scoring" in source
+
+
+def test_practice_targets_say_where_the_band_comes_from() -> None:
+    """Each target row carries honest provenance: "your custom band" when a
+    Settings override reshapes it, else the named goal profile — these bands
+    never derive from a single reading, so the line must not claim one."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function provenanceText(overridden, profileKey)" in source
+    assert '"your custom band"' in source
+    assert '"from your " + label + " profile"' in source
+    # Both rows update from the same source of truth (prefs overrides + config
+    # profile), and prefs edits re-render the line live.
+    assert "provenanceText(!!overrides.pitch, state.goalProfile)" in source
+    assert "provenanceText(!!overrides.resonance, state.goalProfile)" in source
+    assert "updateProvenance(); // override edits change the band's provenance line" in source
+
+
+def test_practice_session_stats_track_time_in_band_live() -> None:
+    """The rail's THIS SESSION block counts band time from the same packets
+    the gauges render — voiced frames inside the pitch band accumulate
+    time-in-target, and the in-target share derives from voiced time (never
+    wall time, which would punish pauses)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "state.inTargetS += frameS" in source
+    assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
+    assert "Math.round((state.inTargetS / state.voicedS) * 100)" in source
+    # A new take starts the counters fresh.
+    assert "state.inTargetS = 0;" in source
+
+
+def test_practice_ring_labels_its_band_edges() -> None:
+    """The ring shows WHERE the band sits, not just that one exists: band-edge
+    Hz numerals render just outside the arc (R + 22) and hide with the band
+    (a profile that targets nothing shows no stray numbers)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "g.loLabel" in source and "g.hiLabel" in source
+    assert "L.polar(CX, CY, R + 22, ang(value))" in source
+    assert 'node.setAttribute("visibility", "hidden")' in source
+    assert "node.textContent = String(Math.round(value))" in source
