@@ -50,16 +50,19 @@
     { key: "pitch_expressiveness", label: "Expressiveness" },
   ];
 
+  // Big mono value + small unit; Hz rounds to integers (registry decimals
+  // carry no meaning at headline size). The classification caption is gone —
+  // the verdict sentence above already says where each lead sits.
   function keyNumber(metric, label) {
-    var value = metric ? metric.formatted_value : "—";
-    var children = [
-      el("div", { class: "text-[.6rem] kicker", text: label }),
-      el("div", { class: "mt-1.5 mono text-xl font-600", text: value }),
-    ];
-    if (metric && metric.classification) {
-      children.push(el("div", { class: "text-xs mt-1 text-fog2", text: metric.classification }));
+    var vu = L.splitValueUnit(metric);
+    var valueRow = el("div", { class: "mt-1.5 mono text-xl font-600", text: vu ? vu.value : "—" });
+    if (vu && vu.unit) {
+      valueRow.appendChild(el("span", { class: "text-xs text-fog2 ml-1", text: vu.unit }));
     }
-    return el("div", { children: children });
+    return el("div", { children: [
+      el("div", { class: "text-[.6rem] kicker", text: label }),
+      valueRow,
+    ] });
   }
 
   // ── anchored perception spectrum (pitch + dispersion) ──────────────────────
@@ -129,6 +132,17 @@
     return p;
   }
 
+  // Headline with the off-target phrase emphasized in amber (works in both
+  // themes via --amber-ink), so the lever reads first.
+  function verdictHeadline(metrics, targets) {
+    var p = el("p", { class: "text-[1.4rem] leading-snug font-600" });
+    L.verdictParts(metrics, targets).forEach(function (part) {
+      if (part.emphasis) p.appendChild(el("span", { class: "text-amber", text: part.text }));
+      else p.appendChild(document.createTextNode(part.text));
+    });
+    return p;
+  }
+
   function renderTop(result) {
     var top = document.getElementById("studio-top");
     if (!top) return;
@@ -176,7 +190,7 @@
         el("p", { class: "kicker mb-5", text: "Reading · this take" }),
         el("div", { class: "studio-verdict", children: [
           el("div", { class: "studio-verdict-copy", children: [
-            el("p", { class: "text-[1.32rem] leading-snug font-600", text: L.verdictText(metrics) }),
+            verdictHeadline(metrics, result.targets),
             verdictSubline(metrics, result.targets),
             el("div", { class: "grid grid-cols-3 gap-x-4 mt-6 max-w-md", children: keyCells }),
           ] }),

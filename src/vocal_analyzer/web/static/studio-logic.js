@@ -76,6 +76,54 @@
     return cap(parts.join(", ")) + ".";
   }
 
+  // Headline as renderable parts: the phrase for a lead that sits OFF its
+  // target band is emphasized (amber in the renderer) — the eye lands on the
+  // lever first. Without targets nothing is emphasized; without
+  // classifications it falls back to the gender-off line, like verdictText.
+  function verdictParts(metrics, targets) {
+    targets = targets || {};
+    var pitch = byKey(metrics, "f0");
+    var disp = byKey(metrics, "formant_dispersion");
+    var ps = pitch ? bandState(pitch.value, targets.pitch) : null;
+    var rs = disp ? bandState(disp.value, targets.resonance) : null;
+    var phrases = [];
+    var pc = lean((pitch || {}).classification);
+    var rc = lean((disp || {}).classification);
+    if (pc) phrases.push({ text: pc + " pitch", emphasis: !!(ps && ps.state !== "in") });
+    if (rc) phrases.push({ text: rc + " resonance", emphasis: !!(rs && rs.state !== "in") });
+    if (!phrases.length) {
+      return [{ text: "Tracking your voice — gender coding is off.", emphasis: false }];
+    }
+    var parts = [];
+    phrases.forEach(function (phrase, i) {
+      if (i > 0) parts.push({ text: ", ", emphasis: false });
+      parts.push({
+        text: i === 0 ? cap(phrase.text) : phrase.text,
+        emphasis: phrase.emphasis,
+      });
+    });
+    parts.push({ text: ".", emphasis: false });
+    return parts;
+  }
+
+  // Split a metric into {value, unit} for big-value/small-unit rendering.
+  // Hz values round to integers (the decimals carry no perceptual meaning at
+  // headline size); everything else reuses the registry's formatted_value
+  // with the unit peeled off, so the displayed precision can't drift from
+  // the other renderers.
+  function splitValueUnit(metric) {
+    if (!metric) return null;
+    var unit = metric.unit || "";
+    if (unit === "Hz" && metric.value != null) {
+      return { value: String(Math.round(metric.value)), unit: unit };
+    }
+    var fv = metric.formatted_value || "";
+    if (unit && fv.length > unit.length && fv.slice(-unit.length) === unit) {
+      return { value: fv.slice(0, -unit.length).trim(), unit: unit };
+    }
+    return { value: fv, unit: "" };
+  }
+
   // Where a value sits relative to a {low, high} target band.
   // -> {state: 'below'|'in'|'above', delta: Hz-to-the-nearest-edge} or null.
   function bandState(value, band) {
@@ -158,6 +206,8 @@
     familyOf: familyOf,
     isLead: isLead,
     verdictText: verdictText,
+    verdictParts: verdictParts,
+    splitValueUnit: splitValueUnit,
     bandState: bandState,
     verdictDetail: verdictDetail,
     genderCodingOn: genderCodingOn,

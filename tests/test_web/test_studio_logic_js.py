@@ -127,6 +127,54 @@ assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
 assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);
 assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
 
+// verdictParts: the OFF-band lead's phrase is emphasized; in-band stays plain
+function classified(pHz, dHz) {
+  return [
+    { key: 'f0', value: pHz, classification: 'masculine' },
+    { key: 'formant_dispersion', value: dHz, classification: 'androgynous' },
+  ];
+}
+var vp = L.verdictParts(classified(126, 1300), T); // pitch off, resonance in
+assert.deepStrictEqual(vp, [
+  { text: 'Masculine-leaning pitch', emphasis: true },
+  { text: ', ', emphasis: false },
+  { text: 'androgynous resonance', emphasis: false },
+  { text: '.', emphasis: false },
+]);
+assert.ok(
+  L.verdictParts(classified(160, 1300), T).every(function (p) { return !p.emphasis; }),
+  'all in band -> no emphasis'
+);
+assert.ok(
+  L.verdictParts(classified(126, 1300), null).every(function (p) { return !p.emphasis; }),
+  'no targets -> no emphasis'
+);
+assert.deepStrictEqual(
+  L.verdictParts([], T),
+  [{ text: 'Tracking your voice — gender coding is off.', emphasis: false }],
+  'no classifications -> gender-off line'
+);
+
+// splitValueUnit: Hz rounds; other units peel off the formatted value
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 126.4, unit: 'Hz', formatted_value: '126.4 Hz' }),
+  { value: '126', unit: 'Hz' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 2.94, unit: 'ST', formatted_value: '2.9 ST' }),
+  { value: '2.9', unit: 'ST' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 0.176, unit: '', formatted_value: '0.176' }),
+  { value: '0.176', unit: '' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: null, unit: 'Hz', formatted_value: '' }),
+  { value: '', unit: '' },
+  'no value, empty formatted -> empty'
+);
+assert.strictEqual(L.splitValueUnit(null), null);
+
 // evidenceInfo: each tier maps to a dot class; unknown tier -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
 assert.strictEqual(L.evidenceInfo(withTier('externally anchored')).cls, 'ev-anchored');
