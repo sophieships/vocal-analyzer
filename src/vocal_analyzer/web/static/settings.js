@@ -304,10 +304,10 @@
   function bandRow(metric, defaultBand) {
     var band = state.bands[metric.key];
     var lowInput = el("input", { class: "num", attrs: {
-      value: fmt(band.low), inputmode: "numeric", "aria-label": metric.label + " low" },
+      value: fmt(band.low), inputmode: "decimal", "aria-label": metric.label + " low" },
       on: { change: function (e) { onBandEdit(metric.key, "low", e.target.value); } } });
     var highInput = el("input", { class: "num", attrs: {
-      value: fmt(band.high), inputmode: "numeric", "aria-label": metric.label + " high" },
+      value: fmt(band.high), inputmode: "decimal", "aria-label": metric.label + " high" },
       on: { change: function (e) { onBandEdit(metric.key, "high", e.target.value); } } });
 
     var help = el("div", { class: "set-help", text: metric.help });
