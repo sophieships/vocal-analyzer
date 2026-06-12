@@ -250,26 +250,21 @@
     }
     p.appendChild(document.createTextNode("Your latest take came in at "));
     p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
-    var band = channelBand(CHANNELS[0], ctx.state.targets);
-    if (!band) {
+    var rel = M.bandRelation(f0, channelBand(CHANNELS[0], ctx.state.targets));
+    if (!rel) {
       p.appendChild(document.createTextNode("."));
       return p;
     }
-    if (f0 >= band[0] && f0 <= band[1]) {
+    if (rel.state === "in") {
       p.appendChild(document.createTextNode(" — "));
       p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
     } else {
-      var below = f0 < band[0];
       p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", {
-        class: "mono",
-        style: "color:var(--chalk)",
-        text: fmt(below ? band[0] - f0 : f0 - band[1], 0) + " Hz",
-      }));
+      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
       p.appendChild(document.createTextNode(" "));
       p.appendChild(el("span", {
         class: "text-amber font-600",
-        text: (below ? "below" : "above") + " your target band",
+        text: rel.state + " your target band",
       }));
     }
     p.appendChild(document.createTextNode("."));
@@ -450,8 +445,8 @@
     // baseline axis
     svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--line)", "stroke-width": "1" }));
 
-    // Left-margin value ticks (domain bottom / middle / top) — the chart had
-    // only the right-edge band labels, so off-band points were unreadable.
+    // Left-margin value ticks (domain bottom / middle / top) keep off-band —
+    // and band-less — charts readable; the right edge only labels the band.
     [lo, (lo + hi) / 2, hi].forEach(function (v) {
       var tick = svgEl("text", {
         x: padL - 8, y: y(v) + 3, "font-size": "10",
@@ -461,9 +456,9 @@
       svg.appendChild(tick);
     });
 
-    // X-axis date labels: first take, the middle one (when there's room), and
-    // the latest in amber (the prototype's "now" anchor, but honest about
-    // when the take actually happened).
+    // X-axis date labels: first take, the middle one (5+ points), and the
+    // latest in amber (the prototype's "now" anchor, but honest about when
+    // the take actually happened).
     var xLabelIdx = [0];
     var midIdx = Math.floor((points.length - 1) / 2);
     if (points.length >= 5 && midIdx !== 0 && midIdx !== points.length - 1) xLabelIdx.push(midIdx);
@@ -868,14 +863,6 @@
     });
   }
 
-  // "2:40" practiced reads as hours:minutes once it crosses an hour.
-  function practicedLabel(seconds) {
-    if (!seconds || isNaN(seconds) || seconds < 60) return "0m";
-    var minutes = Math.round(seconds / 60);
-    if (minutes < 60) return minutes + "m";
-    return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
-  }
-
   function monthStatCell(value, label, amber) {
     return el("div", { children: [
       el("div", { class: "mono text-xl font-600" + (amber ? " text-amber" : ""), text: value }),
@@ -893,7 +880,7 @@
         el("div", { class: "grid grid-cols-3 gap-3 text-center max-w-[22rem]", children: [
           monthStatCell(String(stats.sessions), "sessions"),
           monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
-          monthStatCell(practicedLabel(stats.practicedSeconds), "practiced"),
+          monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
         ] }),
       ],
     });
@@ -909,8 +896,8 @@
   D.registerBlock("this_month", renderMonthStats);
 
   // suggested_focus is part of the default flow (prototype: the "Suggested
-  // focus → Practice this" loop) — it was registered but absent here, so the
-  // rail never appeared without a manual Customize add.
+  // focus → Practice this" loop) — it must stay in the default layout or the
+  // loop only exists for users who add it by hand in Customize.
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },

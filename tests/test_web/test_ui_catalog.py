@@ -173,3 +173,23 @@ def test_every_home_catalog_block_has_a_renderer() -> None:
     assert registered, "expected home.js to register block renderers"
     orphans = _catalog_block_types("home") - registered
     assert not orphans, f"home catalog blocks with no renderer: {sorted(orphans)}"
+
+
+def test_default_home_layout_validates_against_the_catalog() -> None:
+    """Mirror of the practice-layout test: validate home.js's
+    DEFAULT_HOME_LAYOUT literal as a whole layout — ids, fields, cap,
+    singletons — not just types-in-catalog, so a drifted default can't make
+    reconcile/PATCH paths fail for users with no saved layout."""
+    home_js = (STATIC_DIR / "home.js").read_text()
+    layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
+    assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
+    entries = re.findall(
+        r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
+        layout.group(1),
+    )
+    assert len(entries) >= 6, "could not parse the DEFAULT_HOME_LAYOUT entries"
+    blocks = [
+        LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
+        for bid, btype, fields in entries
+    ]
+    assert validate_layout("home", blocks) == []

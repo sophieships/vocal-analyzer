@@ -159,6 +159,51 @@ assert.strictEqual(
   'unparseable timestamps never count'
 );
 
+// monthStats year guard: the same calendar month a year earlier must not count
+var lastYear = M.monthStats(
+  [{ id: 'old', timestamp: iso(2025, 5, 10) }],
+  [{ id: 'oldp', timestamp: iso(2025, 5, 10, 18), duration_seconds: 500 }],
+  NOW
+);
+assert.strictEqual(lastYear.sessions, 0, 'June 2025 is not "this month" in June 2026');
+assert.strictEqual(lastYear.practicedSeconds, 0, 'old practice time does not count');
+
+// streak across a month boundary (the setDate rollover is load-bearing)
+var JULY1 = new Date(2026, 6, 1, 12).getTime();
+var boundary = M.monthStats(
+  [{ id: 'b1', timestamp: iso(2026, 5, 30) }, { id: 'b2', timestamp: iso(2026, 5, 29) }],
+  [],
+  JULY1
+);
+assert.strictEqual(boundary.streakDays, 2, 'streak walks back across the month edge');
+
+// a duration-less practice record must not NaN the practiced sum
+var noDur = M.monthStats(
+  [],
+  [
+    { id: 'd1', timestamp: iso(2026, 5, 10, 9), duration_seconds: 240 },
+    { id: 'd2', timestamp: iso(2026, 5, 10, 10) },
+  ],
+  NOW
+);
+assert.strictEqual(noDur.practicedSeconds, 240, 'missing duration contributes 0, not NaN');
+
+// bandRelation: the hero subline's below/in/above arithmetic
+assert.deepStrictEqual(M.bandRelation(126, [145, 175]), { state: 'below', delta: 19 });
+assert.deepStrictEqual(M.bandRelation(160, [145, 175]), { state: 'in', delta: 0 });
+assert.deepStrictEqual(M.bandRelation(190, [145, 175]), { state: 'above', delta: 15 });
+assert.strictEqual(M.bandRelation(null, [145, 175]), null, 'no value -> null');
+assert.strictEqual(M.bandRelation(126, null), null, 'no band -> null');
+
+// practicedLabel: minutes under an hour, hours:minutes (zero-padded) after
+assert.strictEqual(M.practicedLabel(0), '0m');
+assert.strictEqual(M.practicedLabel(45), '0m', 'sub-minute floors at 0m');
+assert.strictEqual(M.practicedLabel(2280), '38m');
+assert.strictEqual(M.practicedLabel(3570), '1:00', '59.5 min rounds to the hour');
+assert.strictEqual(M.practicedLabel(9600), '2:40');
+assert.strictEqual(M.practicedLabel(7500), '2:05', 'minutes zero-pad');
+assert.strictEqual(M.practicedLabel(null), '0m');
+
 console.log('OK');
 """
 
