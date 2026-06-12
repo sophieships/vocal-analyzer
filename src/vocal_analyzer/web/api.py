@@ -116,6 +116,7 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_PRACTICE_DELETE_FAILED,
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
@@ -1443,7 +1444,20 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
     separate resource the client deletes via DELETE /sessions/{id} (Home's
     delete does both when the row is linked).
     """
-    if not delete_practice_record(record_id):
+    try:
+        removed = delete_practice_record(record_id)
+    except OSError as exc:
+        # Same contract as the POST sibling: disk trouble is a structured,
+        # logged 500 — not a bare framework traceback.
+        logger.error("Failed to delete practice record %s: %s", record_id, exc)
+        return api_error_response(
+            ApiError(
+                code=CODE_PRACTICE_DELETE_FAILED,
+                message="Could not delete the practice record.",
+                status=500,
+            ),
+        )
+    if not removed:
         return api_error_response(
             ApiError(
                 code=CODE_PRACTICE_RECORD_NOT_FOUND,

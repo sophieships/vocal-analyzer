@@ -4026,6 +4026,18 @@ def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
     assert again.json()["code"] == "practice_record_not_found"
 
 
+def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
+    """Disk trouble must answer the same way the POST sibling does — a
+    logged, coded 500 — never a bare framework traceback."""
+    monkeypatch.setattr(
+        api, "delete_practice_record", lambda _id: (_ for _ in ()).throw(OSError("disk full"))
+    )
+
+    resp = client.delete("/api/v1/practice-records/whatever")
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "practice_delete_failed"
+
+
 # ── Held realtime takes: the Save / Discard decision ──────────────────
 
 
