@@ -546,11 +546,20 @@
     }
     await renderResultPayload(result);
     loadedResultId = jobId;
-    if (reanalyzeBtn) reanalyzeBtn.disabled = false;
+    if (reanalyzeBtn) {
+      reanalyzeBtn.disabled = false;
+      reanalyzeBtn.style.display = '';
+    }
 
     if (data.has_audio === false) {
       // The server says there is nothing to play (e.g. a session saved before
       // audio persistence) — skip the doomed request and disable the transport.
+      // Re-analyze needs the stored audio too, so it hides rather than
+      // offering a re-run that can only fail.
+      if (reanalyzeBtn) {
+        reanalyzeBtn.disabled = true;
+        reanalyzeBtn.style.display = 'none';
+      }
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
       return;
     }
@@ -1264,7 +1273,10 @@
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
     loadedResultId = null;
-    if (reanalyzeBtn) reanalyzeBtn.disabled = true;
+    if (reanalyzeBtn) {
+      reanalyzeBtn.disabled = true;
+      reanalyzeBtn.style.display = '';
+    }
     if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
     transcript.clear();
   }

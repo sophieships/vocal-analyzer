@@ -552,7 +552,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         let loadedResultId = null;
-        const reanalyzeBtn = {{ disabled: true }};
+        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         function setTransportAudio() {{}}
         function setPlayIcon() {{}}
@@ -677,7 +677,7 @@ def _run_load_audio_scenario(
         let audioUrl = null;
         const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         const playBtn = {{}};
-        const reanalyzeBtn = {{ disabled: true }};
+        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
@@ -1032,3 +1032,17 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["integerKhz"] == "48 kHz"
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
+
+
+def test_reanalyze_hides_when_audio_is_unavailable() -> None:
+    """Re-analyze re-runs from the stored audio sidecar; without it the only
+    honest state is hidden (a visible-but-doomed button invites a dead end).
+    It returns whenever a playable recording loads."""
+    source = APP_JS_PATH.read_text()
+    no_audio_branch = source[source.index("if (data.has_audio === false)"):]
+    no_audio_branch = no_audio_branch[: no_audio_branch.index("setTransportAudio")]
+    assert "reanalyzeBtn.disabled = true" in no_audio_branch
+    assert "reanalyzeBtn.style.display = 'none'" in no_audio_branch
+    # The load path restores visibility before the has_audio gate runs.
+    restore = source[source.index("loadedResultId = jobId;"):]
+    assert "reanalyzeBtn.style.display = ''" in restore
