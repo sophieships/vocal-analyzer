@@ -107,21 +107,119 @@
   }
 
   // Split a metric into {value, unit} for big-value/small-unit rendering.
-  // Hz values round to integers (the decimals carry no perceptual meaning at
-  // headline size); everything else reuses the registry's formatted_value
-  // with the unit peeled off, so the displayed precision can't drift from
-  // the other renderers.
+  // Simple Hz values round to integers (the decimals carry no perceptual
+  // meaning at display size); compound values (distributions, ranges) and
+  // other units reuse the registry's formatted_value with the unit peeled
+  // off, so the displayed precision can't drift from the other renderers.
   function splitValueUnit(metric) {
     if (!metric) return null;
     var unit = metric.unit || "";
-    if (unit === "Hz" && metric.value != null) {
+    var fv = metric.formatted_value || "";
+    var simpleHz = fv === "" || /^-?[\d.,]+\s?Hz$/.test(fv);
+    if (unit === "Hz" && metric.value != null && simpleHz) {
       return { value: String(Math.round(metric.value)), unit: unit };
     }
-    var fv = metric.formatted_value || "";
     if (unit && fv.length > unit.length && fv.slice(-unit.length) === unit) {
       return { value: fv.slice(0, -unit.length).trim(), unit: unit };
     }
     return { value: fv, unit: "" };
+  }
+
+  // ── bay-cell status captions + mini target meters ──────────────────────────
+
+  // The 2–4 ST "typical for conversational speech" band the expressiveness
+  // tooltip already states; the meter draws it on a 0–6 ST display span.
+  var EXPRESSIVENESS_TYPICAL = { low: 2, high: 4 };
+  var EXPRESSIVENESS_SPAN = { low: 0, high: 6 };
+
+  // One-line cell captions for metrics without a target band — descriptive
+  // context only (what the number is), never an invented threshold.
+  var CELL_CAPTIONS = {
+    percentage_voiced: "of frames",
+    pitch_dynamism_quotient: "descriptive",
+    pitch_range: "descriptive",
+    f0_tilt_coherence: "descriptive correlation",
+    hnr_db: "voice clarity",
+    cpps_db: "voice clarity",
+    alpha_ratio: "LTAS",
+    hammarberg_index: "LTAS",
+    spectral_slope: "LTAS",
+    jitter_local: "descriptive",
+    shimmer_local: "descriptive",
+    sibilant_cog: "/s/ brightness",
+    sibilant_spread: "descriptive",
+    sibilant_skewness: "descriptive",
+    sibilant_kurtosis: "descriptive",
+    formant_ceiling_hz: "analysis setting",
+    num_voiced_frames: "frame count",
+    speaker_similarity: "tracking cue",
+  };
+  var FORMANT_TONES = { f1_median: "f1", f2_median: "f2", f3_median: "f3" };
+
+  function describeDelta(st) {
+    if (st.state === "in") return "in your target band";
+    return Math.round(st.delta) + " Hz " + st.state + " target";
+  }
+
+  // Status caption for one bay cell -> {caption, tone?} or null (no caption).
+  // Target-band deltas for the leads; the typical-range note for
+  // expressiveness; descriptive context for the rest.
+  function cellStatus(metric, targets) {
+    targets = targets || {};
+    if (metric.key === "f0") {
+      var ps = bandState(metric.value, targets.pitch);
+      return ps ? { caption: describeDelta(ps) } : null;
+    }
+    if (metric.key === "formant_dispersion") {
+      var rs = bandState(metric.value, targets.resonance);
+      if (!rs) return { caption: "primary resonance metric" };
+      return { caption: "primary resonance metric · " + describeDelta(rs) };
+    }
+    if (metric.key === "pitch_expressiveness") {
+      var es = bandState(metric.value, EXPRESSIVENESS_TYPICAL);
+      if (!es) return null;
+      if (es.state === "in") return { caption: "within the typical 2–4 ST range" };
+      return { caption: es.state + " the typical 2–4 ST range" };
+    }
+    if (FORMANT_TONES[metric.key]) {
+      return { caption: metric.key.slice(0, 2).toUpperCase(), tone: FORMANT_TONES[metric.key] };
+    }
+    var caption = CELL_CAPTIONS[metric.key];
+    return caption ? { caption: caption } : null;
+  }
+
+  // Mini target meter (.mm) model -> {bandLeft, bandRight, val} as 0–100
+  // percentages, or null when the metric has no band to draw. The display
+  // span is the full reference range (same scale as the spectrum) so the
+  // dot's position means the same thing everywhere.
+  function cellMeter(metric, targets, ranges) {
+    if (!metric || metric.value == null) return null;
+    targets = targets || {};
+    ranges = ranges || {};
+    var spec = null;
+    if (metric.key === "f0" && targets.pitch && ranges.pitch) {
+      spec = {
+        band: targets.pitch,
+        span: { low: ranges.pitch.masculine.low, high: ranges.pitch.feminine.high },
+      };
+    } else if (metric.key === "formant_dispersion" && targets.resonance && ranges.formant_dispersion) {
+      spec = {
+        band: targets.resonance,
+        span: {
+          low: ranges.formant_dispersion.masculine.low,
+          high: ranges.formant_dispersion.feminine.high,
+        },
+      };
+    } else if (metric.key === "pitch_expressiveness") {
+      spec = { band: EXPRESSIVENESS_TYPICAL, span: EXPRESSIVENESS_SPAN };
+    }
+    if (!spec) return null;
+    var span = spec.span.high - spec.span.low;
+    if (!(span > 0) || spec.band.low == null || spec.band.high == null) return null;
+    function pct(v) {
+      return Math.max(0, Math.min(100, ((v - spec.span.low) / span) * 100));
+    }
+    return { bandLeft: pct(spec.band.low), bandRight: pct(spec.band.high), val: pct(metric.value) };
   }
 
   // Where a value sits relative to a {low, high} target band.
@@ -209,6 +307,8 @@
     verdictParts: verdictParts,
     splitValueUnit: splitValueUnit,
     bandState: bandState,
+    cellStatus: cellStatus,
+    cellMeter: cellMeter,
     verdictDetail: verdictDetail,
     genderCodingOn: genderCodingOn,
     evidenceInfo: evidenceInfo,

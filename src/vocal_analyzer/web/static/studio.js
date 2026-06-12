@@ -227,10 +227,17 @@
   // ── family patch-bays ──────────────────────────────────────────────────────
   var CATEGORY_RANK = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
 
-  function metricCell(metric, lead) {
+  function metricCell(metric, lead, targets, ranges) {
+    // Status caption: target-band deltas / descriptive context from the
+    // pure logic; a couple of fixed honesty notes stay renderer-side.
     var note = null;
-    if (metric.key === "formant_dispersion") note = "primary resonance metric";
-    else if (metric.key === "vtl_cm") note = "derived from dispersion";
+    var tone = null;
+    var status = L.cellStatus(metric, targets);
+    if (status) {
+      note = status.caption;
+      tone = status.tone || null;
+    }
+    if (metric.key === "vtl_cm") note = "derived from dispersion";
     else if (metric.key === "voice_quality_perception") {
       // Defuse the bare severity number (UX review U3): polarity + boundary.
       note = "predicted listener rating · 0 = typical — not a gender score";
@@ -265,15 +272,46 @@
       });
     }
 
+    // Big mono value + small unit (prototype split); compound values keep
+    // their registry formatting via splitValueUnit's guard.
+    var vu = L.splitValueUnit(metric);
+    var valueRow = el("div", { class: "mt-1.5 flex items-baseline gap-1", children: [
+      el("span", {
+        class: "mono text-lg font-600" + (lead ? " text-amber" : ""),
+        text: vu && vu.value !== "" ? vu.value : "—",
+      }),
+      vu && vu.unit ? el("span", { class: "text-xs text-fog2", text: vu.unit }) : null,
+    ] });
+
+    // Mini target meter under metrics that have a band to be relative to.
+    var meterModel = L.cellMeter(metric, targets, ranges);
+    var meter = null;
+    if (meterModel) {
+      meter = el("div", { class: "mm mt-2.5", children: [
+        el("span", {
+          class: "band",
+          style: "left:" + meterModel.bandLeft.toFixed(1) + "%; right:" + (100 - meterModel.bandRight).toFixed(1) + "%",
+        }),
+        el("span", { class: "val", style: "left:" + meterModel.val.toFixed(1) + "%" }),
+      ] });
+    }
+
     var children = [
       el("div", { class: "flex items-center gap-1.5", children: [
         el("span", { class: "text-[.6rem] text-fog2 tracking-wide truncate", text: metric.label, title: metric.tooltip || metric.label }),
         evidenceDot(metric),
         infoBtn,
       ] }),
-      el("div", { class: "mono text-[1.05rem] mt-1.5" + (lead ? " text-amber font-600" : ""), text: metric.formatted_value }),
+      valueRow,
+      meter,
     ];
-    if (note) children.push(el("div", { class: "text-[.55rem] text-fog2 mt-1", text: note }));
+    if (note) {
+      children.push(el("div", {
+        class: "text-[.55rem] mt-1" + (tone ? "" : " text-fog2"),
+        style: tone ? "color:var(--" + tone + ")" : undefined,
+        text: note,
+      }));
+    }
     if (help) children.push(help);
     return el("div", { class: "cell", children: children });
   }
@@ -322,7 +360,9 @@
     L.FAMILY_ORDER.forEach(function (family) {
       var fm = familyMetrics(metrics, family);
       if (!fm.length) return;
-      var cells = fm.map(function (m) { return metricCell(m, L.isLead(m)); });
+      var cells = fm.map(function (m) {
+        return metricCell(m, L.isLead(m), result.targets, result.ranges);
+      });
       host.appendChild(el("section", {
         class: "reveal rule pt-7 pb-6",
         attrs: { "data-block": "patch_bay" },

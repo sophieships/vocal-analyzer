@@ -174,6 +174,72 @@ assert.deepStrictEqual(
   'no value, empty formatted -> empty'
 );
 assert.strictEqual(L.splitValueUnit(null), null);
+// compound Hz strings (distribution / range) must NOT collapse to the bare value
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 126, unit: 'Hz', formatted_value: '106 / 126 / 179 Hz (IQR 34 Hz)' }),
+  { value: '106 / 126 / 179 Hz (IQR 34 Hz)', unit: '' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 235, unit: 'Hz', formatted_value: '85-320 Hz' }),
+  { value: '85-320', unit: 'Hz' }
+);
+
+// cellStatus: lead deltas, expressiveness typical range, descriptive captions
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 126 }, T),
+  { caption: '19 Hz below target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 160 }, T),
+  { caption: 'in your target band' }
+);
+assert.strictEqual(L.cellStatus({ key: 'f0', value: 126 }, null), null, 'no target -> no caption');
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, T),
+  { caption: 'primary resonance metric · 75 Hz below target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, null),
+  { caption: 'primary resonance metric' },
+  'dispersion keeps its role note without a target'
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T),
+  { caption: 'within the typical 2\u20134 ST range' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
+  { caption: 'below the typical 2\u20134 ST range' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'hnr_db', value: 14.1 }, T), { caption: 'voice clarity' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'percentage_voiced', value: 0.5 }, T), { caption: 'of frames' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f1_median', value: 422 }, T),
+  { caption: 'F1', tone: 'f1' }
+);
+assert.strictEqual(L.cellStatus({ key: 'unknown_metric', value: 1 }, T), null);
+
+// cellMeter: percent positions on the full reference span; null without a band
+var RANGES = {
+  pitch: { masculine: { low: 90 }, feminine: { high: 255 } },
+  formant_dispersion: { masculine: { low: 850 }, feminine: { high: 1650 } },
+};
+var meter = L.cellMeter({ key: 'f0', value: 126 }, T, RANGES);
+assert.ok(Math.abs(meter.val - ((126 - 90) / 165) * 100) < 1e-9, 'value pct on the full span');
+assert.ok(Math.abs(meter.bandLeft - ((145 - 90) / 165) * 100) < 1e-9, 'band low pct');
+assert.ok(Math.abs(meter.bandRight - ((175 - 90) / 165) * 100) < 1e-9, 'band high pct');
+assert.ok(L.cellMeter({ key: 'formant_dispersion', value: 1100 }, T, RANGES), 'dispersion meter');
+var em = L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, {}, {});
+assert.strictEqual(em.val, 50, 'expressiveness meter on the fixed 0-6 ST span');
+assert.strictEqual(L.cellMeter({ key: 'f0', value: 126 }, {}, RANGES), null, 'no target');
+assert.strictEqual(L.cellMeter({ key: 'f0', value: null }, T, RANGES), null, 'no value');
+assert.strictEqual(L.cellMeter({ key: 'hnr_db', value: 14 }, T, RANGES), null, 'no band');
+var clamped = L.cellMeter({ key: 'f0', value: 9999 }, T, RANGES);
+assert.strictEqual(clamped.val, 100, 'value clamps to the span');
 
 // evidenceInfo: each tier maps to a dot class; unknown tier -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
