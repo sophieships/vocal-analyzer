@@ -709,6 +709,8 @@ def _run_load_audio_scenario(
             audioUrl,
             transportCalls,
             reanalyzeDisabled: reanalyzeBtn.disabled,
+            reanalyzeDisplay: reanalyzeBtn.style.display === undefined
+              ? null : reanalyzeBtn.style.display,
           }}));
         }})()
           .catch((e) => {{ console.error(e); process.exit(1); }});
@@ -728,6 +730,7 @@ def test_session_audio_loads_from_session_endpoint() -> None:
     assert result["audioUrl"] == "/api/v1/sessions/sess-1/audio"
     assert result["transportCalls"] == [{"available": True, "note": None}]
     assert result["reanalyzeDisabled"] is False
+    assert result["reanalyzeDisplay"] == ""  # visible when a re-run is possible
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -745,6 +748,10 @@ def test_session_without_audio_skips_request_and_disables_transport() -> None:
     assert result["transportCalls"] == [
         {"available": False, "note": "playback unavailable for this recording"}
     ]
+    # Re-analyze needs the stored audio: without it the button hides instead
+    # of offering a re-run that can only fail.
+    assert result["reanalyzeDisabled"] is True
+    assert result["reanalyzeDisplay"] == "none"
 
 
 def _run_download_helper_scenario(
@@ -1033,16 +1040,3 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
 
-
-def test_reanalyze_hides_when_audio_is_unavailable() -> None:
-    """Re-analyze re-runs from the stored audio sidecar; without it the only
-    honest state is hidden (a visible-but-doomed button invites a dead end).
-    It returns whenever a playable recording loads."""
-    source = APP_JS_PATH.read_text()
-    no_audio_branch = source[source.index("if (data.has_audio === false)"):]
-    no_audio_branch = no_audio_branch[: no_audio_branch.index("setTransportAudio")]
-    assert "reanalyzeBtn.disabled = true" in no_audio_branch
-    assert "reanalyzeBtn.style.display = 'none'" in no_audio_branch
-    # The load path restores visibility before the has_audio gate runs.
-    restore = source[source.index("loadedResultId = jobId;"):]
-    assert "reanalyzeBtn.style.display = ''" in restore

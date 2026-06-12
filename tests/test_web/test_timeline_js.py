@@ -182,3 +182,34 @@ def test_timeline_logic(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     assert "OK" in result.stdout
+
+
+def test_timeline_palette_tokens_exist_in_both_themes() -> None:
+    """refreshPalette hardcodes design-token names; a rename or a move to a
+    non-hex format (oklch/color-mix) in tokens.css would silently leave a
+    mixed-theme canvas, because the fallback path keeps the dark value with
+    no console output. Every referenced token must exist in BOTH theme
+    blocks as plain hex — the only format hexToRgba understands."""
+    import re
+
+    static_dir = TIMELINE_JS.parent
+    timeline = TIMELINE_JS.read_text()
+    tokens_css = (static_dir / "tokens.css").read_text()
+
+    refresh = timeline[
+        timeline.index("function refreshPalette") : timeline.index("// Pure axis-label layout")
+    ]
+    names = set(re.findall(r'"(--[a-z0-9-]+)"', refresh))
+    assert names, "refreshPalette no longer names any tokens — update this test"
+
+    # Split on the light selector LINE (the header comment also mentions it).
+    dark_block, light_block = tokens_css.split('\n[data-theme="light"] {')
+    for name in sorted(names):
+        for block, label in ((dark_block, "dark"), (light_block, "light")):
+            declarations = re.findall(
+                re.escape(name) + r":\s*(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)\s*;", block
+            )
+            assert declarations, (
+                f"{name} (used by timeline.js refreshPalette) is missing from the "
+                f"{label} theme tokens or is no longer plain hex"
+            )

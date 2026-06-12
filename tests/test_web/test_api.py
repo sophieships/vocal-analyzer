@@ -2690,6 +2690,35 @@ def test_get_session_metrics_follow_saved_target_overrides(client):
     assert f0_classification() != "feminine"
 
 
+def test_job_result_includes_resolved_targets(client):
+    """The fresh-analysis blob must carry ``targets`` itself: GET /jobs/{id}
+    serves the stored result verbatim (no read-time refresh), and the Studio
+    verdict + bay meters render from it right after an upload — losing this
+    field silently downgrades the verdict to the generic sentence."""
+    job_id = _upload_with_analysis(client)
+
+    resp = client.get(f"/api/v1/jobs/{job_id}")
+    assert resp.status_code == 200
+    targets = resp.json()["result"]["targets"]
+    assert set(targets) == {"pitch", "resonance"}
+    assert targets["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
+
+
+def test_target_band_none_for_tracking_only_profile():
+    """The tracking-only profile targets nothing, so per-result ``targets``
+    serve None per metric — the JS side treats that as "no verdict deltas,
+    no meters" rather than inventing a band."""
+    from vocal_analyzer.models.profiles import (
+        PITCH_METRIC,
+        RESONANCE_METRIC,
+        get_profile,
+    )
+
+    profile = get_profile("custom_tracking_only")
+    assert api._target_band(profile, PITCH_METRIC) is None
+    assert api._target_band(profile, RESONANCE_METRIC) is None
+
+
 def test_get_session_targets_follow_saved_overrides(client):
     """The result payload carries the resolved target bands (``targets``) the
     Studio verdict and bay meters measure deltas against, and a preferences

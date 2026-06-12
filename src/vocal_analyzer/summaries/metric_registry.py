@@ -300,6 +300,9 @@ EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
     },
 }
 
+# Import-time guard (defined below the tier map it checks): every short label
+# must name a real display key — a typo'd key would silently fall back to the
+# truncating full label, re-introducing the bug the map exists to fix.
 _DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
     "f0": "externally anchored",
     "f1_median": "externally anchored",
@@ -334,6 +337,12 @@ _DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
     "sample_rate": "descriptive only",
     "speaker_similarity": "experimental",
 }
+
+
+assert set(_SHORT_LABELS) <= set(_DISPLAY_METRIC_EVIDENCE_TIERS), (
+    "_SHORT_LABELS names keys outside the display registry: "
+    f"{sorted(set(_SHORT_LABELS) - set(_DISPLAY_METRIC_EVIDENCE_TIERS))}"
+)
 
 
 def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
