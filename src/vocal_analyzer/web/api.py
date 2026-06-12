@@ -1938,9 +1938,13 @@ def _result_with_live_metrics(
             "resonance": _target_band(effective_profile, RESONANCE_METRIC),
         }
     except Exception:
+        # Note: this fallback also withholds the refreshed `targets`, so for
+        # legacy blobs the Studio verdict downgrades to its generic sentence
+        # — client-side that's indistinguishable from a tracking-only
+        # profile, making this log line the only trace.
         logger.warning(
-            "Serving session %s's stored metric displays: the stored analysis "
-            "would not rebuild through the live profile.",
+            "Serving session %s's stored metric displays/targets: the stored "
+            "analysis would not rebuild through the live profile.",
             session_id,
             exc_info=True,
         )

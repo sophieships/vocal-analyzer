@@ -32,8 +32,11 @@
     "mid-central": "fog-2",
   };
 
-  // Display windows (Hz). Same windows as the old server charts so the
-  // geometry doesn't shift meaning; values clamp to the window edges.
+  // Display windows (Hz); values clamp to the window edges. The F1/F2 space
+  // windows match the old server scatter, but two prototype-parity flips are
+  // deliberate: the x-axis is un-reversed (front/high-F2 on the RIGHT, per
+  // the "front →" margin label) and bars scale from 0 Hz rather than the
+  // old 800 Hz baseline (heights are proportional to F2, not to F2−800).
   var F2_WINDOW = { low: 800, high: 2800 };
   var F1_WINDOW = { low: 200, high: 900 };
   var BARS_F2_MAX = 2400;

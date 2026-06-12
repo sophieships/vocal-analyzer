@@ -1001,8 +1001,8 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
 def test_transport_meta_built_from_stored_result() -> None:
     """The meta line reads "duration · sample rate · analyzed date" from the
     stored analysis result, so a history session whose audio sidecar is gone
-    still gets a complete line (it used to show only "loaded from history");
-    with nothing available it falls back to the old wording."""
+    still gets a complete line (it used to carry only the duration plus a
+    "loaded from history" tag); with nothing available it falls back."""
     source = APP_JS_PATH.read_text()
     helpers = "\n".join(
         [

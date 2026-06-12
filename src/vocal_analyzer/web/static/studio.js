@@ -4,7 +4,8 @@
  * Renders, from one analysis result blob, into the Analyze surface:
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
  *   #studio-bays  — family-grouped patch-bay metrics + an evidence legend
- * Vowel charts (server SVGs) are delegated to summary.js' renderVowelCharts.
+ * Vowel panels are delegated to vowel-charts.js (VocalAnalyzerVowelCharts),
+ * client-rendered from the per-vowel analysis data.
  *
  * Resonance is led by formant dispersion in Hz (canonical default), VTL is
  * "derived from dispersion", and F1/F2/F3 are detail — matching the metric
@@ -232,7 +233,9 @@
 
   function metricCell(metric, lead, targets, ranges) {
     // Status caption: target-band deltas / descriptive context from the
-    // pure logic; a couple of fixed honesty notes stay renderer-side.
+    // pure logic. The renderer-side notes below cover vtl_cm and legacy
+    // PVQD payloads; compactCell's caption wins whenever structured extras
+    // exist (the normal case for PVQD).
     var note = null;
     var tone = null;
     var status = L.cellStatus(metric, targets);

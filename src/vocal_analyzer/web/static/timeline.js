@@ -2,17 +2,18 @@
  * Canvas timeline — the legible redesign.
  *
  * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
- * RESONANCE (formant dispersion in Hz). Each lane has a real Hz axis, a shaded
- * feminine target band, and a gridline at the band onset. A thin waveform sits
- * on top and word labels at the bottom; a red cursor tracks playback and the
- * canvas is click-to-seek.
+ * RESONANCE (formant dispersion in Hz). Each lane has a real Hz axis in the
+ * left margin and a shaded band — the user's resolved target band when the
+ * payload carries one, else the feminine reference band. A thin waveform sits
+ * on top and word labels at the bottom; an amber playhead (triangle marker +
+ * line) tracks playback and the canvas is click-to-seek.
  *
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
  * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
  * in the time domain once at load (moving median + short-gap bridging via
  * vaTimelineMath, so phrases read as single strokes), then downsampled to
- * ~one point per 3.5px per frame, so rendering stays cheap on long
- * recordings (decision #3: canvas downsample/smooth + axis overlay).
+ * ~one point per SMOOTH.pxPerBucket px per frame, so rendering stays cheap
+ * on long recordings (decision #3: canvas downsample/smooth + axis overlay).
  *
  * The dispersion contour is derived in the client from the per-frame formant
  * tracks (mean adjacent-formant spacing ≈ (F3−F1)/2), which tracks the rigorous
@@ -104,7 +105,7 @@ function layoutAxisLabels(values, scaleY, minGap) {
   });
 }
 
-// Time-domain smoothing parameters. Pitch gets a short window (it carries
+// Smoothing + render-downsampling parameters. Pitch gets a short window (it carries
 // intonation, which the eye should still see); the client-derived dispersion
 // series is far noisier per frame, so it gets a much wider one. Gaps shorter
 // than the bridge window join into one stroke; longer ones are real pauses.
@@ -279,7 +280,8 @@ class TimelineRenderer {
     return lo;
   }
 
-  // Bucket in-view points into ~one per 3.5px; median per bucket; null = gap.
+  // Bucket in-view points into ~one per SMOOTH.pxPerBucket px; median per
+  // bucket; null = gap.
   // Binary-searches the visible window so a long recording only visits the
   // points on screen each frame (Phrase mode re-renders on every cursor tick).
   _downsample(series, buckets) {

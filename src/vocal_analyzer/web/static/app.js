@@ -336,7 +336,8 @@
 
   // ── transport meta ("5:12 · 44.1 kHz · analyzed May 28") ────────────────
   // Built from the stored analysis result, so the line is complete even when
-  // the audio sidecar is gone (history sessions used to show "00:00 / 00:00").
+  // the audio sidecar is gone (it used to carry only the duration plus a
+  // "loaded from history" tag — no sample rate, no analyzed date).
 
   function clockTime(seconds) {
     if (seconds == null || isNaN(seconds)) return null;

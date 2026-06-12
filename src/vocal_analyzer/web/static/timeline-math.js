@@ -37,6 +37,8 @@
         if (vv != null) vals.push(vv);
       }
       if (!vals.length) {
+        // Defensive only: the window always contains the current non-null
+        // point, so this branch is unreachable with a sorted series.
         out[i] = [t, v];
         continue;
       }
