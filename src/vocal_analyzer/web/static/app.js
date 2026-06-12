@@ -882,7 +882,7 @@
 
     let timelineRendered = false;
     try {
-      timeline.setData(result.timeline, result.ranges);
+      timeline.setData(result.timeline, result.ranges, result.targets);
       timelineRendered = true;
     } catch (err) {
       timelineContainer.classList.add('hidden');

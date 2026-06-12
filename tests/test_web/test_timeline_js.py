@@ -109,6 +109,41 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
 assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
 
+// _laneBand: the user's resolved target band wins (Settings overrides and
+// non-feminine profiles must move the shading); the feminine reference band
+// is only the fallback for payloads that predate `targets`.
+const ranges = { feminine: { low: 165, high: 255 }, masculine: { low: 90 } };
+assert.deepStrictEqual(
+  tr._laneBand(ranges, { low: 145, high: 175 }),
+  { low: 145, high: 175, name: 'target' }
+);
+assert.deepStrictEqual(
+  tr._laneBand(ranges, null),
+  { low: 165, high: 255, name: 'feminine' }
+);
+assert.deepStrictEqual(
+  tr._laneBand(ranges, { low: 145, high: null }),
+  { low: 165, high: 255, name: 'feminine' },
+  'half-open target band falls back'
+);
+assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
+
+// setData threads targets through (smoothing path needs the math module)
+global.window.vaTimelineMath = {
+  movingMedian: (s) => s || [],
+  bridgeGaps: (s) => s || [],
+};
+tr._resize = function () {};
+tr.render = function () {};
+tr.setData(
+  { duration: 10, pitch_contour: [], formant_tracks: [] },
+  ranges,
+  { pitch: { low: 145, high: 175 } }
+);
+assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
+tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
+assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
+
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
 const hexToRgba = TimelineRenderer.hexToRgba;

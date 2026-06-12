@@ -146,9 +146,13 @@ class TimelineRenderer {
     this._setupInteraction();
   }
 
-  setData(data, ranges) {
+  setData(data, ranges, targets) {
     this.data = data;
     this.ranges = ranges;
+    // The user's resolved target bands (overrides applied) — what the shaded
+    // band must show for "shaded bands = your targets" to be true. The
+    // reference ranges above only set the axis scale.
+    this.targets = targets || null;
     this.duration = data.duration || 0;
     refreshPalette(); // pick up the boot theme before first paint
     // Smooth once at load (time domain), not per frame: render only re-buckets.
@@ -241,8 +245,23 @@ class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
 
     this._drawWaveform(ctx, w);
-    this._drawLane(ctx, w, this.tracks.pitch, this.pitchSeries || [], this.ranges && this.ranges.pitch, TL.pitch, false);
-    this._drawLane(ctx, w, this.tracks.disp, this.dispersionSeries, this.ranges && this.ranges.formant_dispersion, TL.disp, true);
+    this._drawLane(
+      ctx, w, this.tracks.pitch, this.pitchSeries || [],
+      this.ranges && this.ranges.pitch,
+      TL.pitch,
+      this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
+      false
+    );
+    this._drawLane(
+      ctx, w, this.tracks.disp, this.dispersionSeries,
+      this.ranges && this.ranges.formant_dispersion,
+      TL.disp,
+      this._laneBand(
+        this.ranges && this.ranges.formant_dispersion,
+        this.targets && this.targets.resonance
+      ),
+      true
+    );
     this._drawWords(ctx, w);
     this._drawLaneLabels(ctx);
     this._drawTimeAxis(ctx, w);
@@ -286,7 +305,22 @@ class TimelineRenderer {
     return out;
   }
 
-  _drawLane(ctx, w, lane, series, range, color, annotate) {
+  // Which band a lane shades, and how the in-band annotation names it. The
+  // user's resolved target band wins when present (the legend says "Target",
+  // so the shading must follow Settings overrides and non-feminine profiles);
+  // the feminine reference band is the legacy fallback for payloads that
+  // predate `targets`. Pure: node-tested.
+  _laneBand(range, targetBand) {
+    if (targetBand && targetBand.low != null && targetBand.high != null) {
+      return { low: targetBand.low, high: targetBand.high, name: "target" };
+    }
+    if (range && range.feminine) {
+      return { low: range.feminine.low, high: range.feminine.high, name: "feminine" };
+    }
+    return null;
+  }
+
+  _drawLane(ctx, w, lane, series, range, color, band, annotate) {
     if (!range) return;
     var x0 = this.plotX0;
     var vMin = range.masculine.low, vMax = range.feminine.high;
@@ -295,18 +329,22 @@ class TimelineRenderer {
     var hspan = hi - lo || 1; // guard a degenerate (collapsed) range
     var scaleY = function (v) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
-    // Feminine target band + onset edge.
-    var yTop = scaleY(range.feminine.high), yBot = scaleY(range.feminine.low);
-    ctx.fillStyle = TL.band;
-    ctx.fillRect(x0, yTop, w - x0, yBot - yTop);
-    ctx.strokeStyle = TL.bandEdge;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 4]);
-    ctx.beginPath();
-    ctx.moveTo(x0, scaleY(range.feminine.low));
-    ctx.lineTo(w, scaleY(range.feminine.low));
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // Shaded band (the user's target when available) + onset edge.
+    var yTop = null, yBot = null;
+    if (band) {
+      yTop = scaleY(band.high);
+      yBot = scaleY(band.low);
+      ctx.fillStyle = TL.band;
+      ctx.fillRect(x0, yTop, w - x0, yBot - yTop);
+      ctx.strokeStyle = TL.bandEdge;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x0, yBot);
+      ctx.lineTo(w, yBot);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Hz axis: gridlines at every band boundary, labels only where they fit —
     // in the left margin (prototype), not floating over the contour. Band
@@ -338,11 +376,15 @@ class TimelineRenderer {
     }
     ctx.textAlign = "left";
 
-    // In-band annotation ("feminine ≥ 1175") — names the shaded band right
+    // In-band annotation ("target 1175–1600") — names the shaded band right
     // where it sits, so the reader never has to cross-reference a legend.
-    if (annotate && yBot - yTop > 14) {
+    if (annotate && band && yBot - yTop > 14) {
       ctx.fillStyle = TL.bandText;
-      ctx.fillText("feminine ≥ " + Math.round(range.feminine.low), x0 + 6, yBot - 7);
+      ctx.fillText(
+        band.name + " " + Math.round(band.low) + "–" + Math.round(band.high),
+        x0 + 6,
+        yBot - 7
+      );
     }
 
     // Smoothed downsampled contour.
