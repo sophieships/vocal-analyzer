@@ -236,3 +236,16 @@ def test_static_assets_demand_revalidation() -> None:
             assert response.status_code == 200, path
             assert response.headers.get("cache-control") == "no-cache", path
             assert "etag" in response.headers, path
+
+
+def test_canvas_surfaces_repaint_on_theme_change() -> None:
+    """The timeline canvas can't react to a CSS variable flip on its own:
+    theme.js must broadcast the change and timeline.js must re-resolve its
+    palette and repaint. If either end of the event drifts, the canvas
+    silently keeps the previous theme's colors after a toggle."""
+    theme = (STATIC_DIR / "theme.js").read_text()
+    timeline = (STATIC_DIR / "timeline.js").read_text()
+
+    assert 'new CustomEvent("va-theme-change"' in theme
+    assert 'window.addEventListener("va-theme-change"' in timeline
+    assert "refreshPalette()" in timeline

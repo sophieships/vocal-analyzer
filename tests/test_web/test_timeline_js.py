@@ -109,6 +109,63 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
 assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
 
+// _laneBand: the user's resolved target band wins (Settings overrides and
+// non-feminine profiles must move the shading); the feminine reference band
+// is only the fallback for payloads that predate `targets`.
+const ranges = { feminine: { low: 165, high: 255 }, masculine: { low: 90 } };
+assert.deepStrictEqual(
+  tr._laneBand(ranges, { low: 145, high: 175 }),
+  { low: 145, high: 175, name: 'target' }
+);
+assert.deepStrictEqual(
+  tr._laneBand(ranges, null),
+  { low: 165, high: 255, name: 'feminine' }
+);
+assert.deepStrictEqual(
+  tr._laneBand(ranges, { low: 145, high: null }),
+  { low: 165, high: 255, name: 'feminine' },
+  'half-open target band falls back'
+);
+assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
+
+// setData threads targets through (smoothing path needs the math module)
+global.window.vaTimelineMath = {
+  movingMedian: (s) => s || [],
+  bridgeGaps: (s) => s || [],
+};
+tr._resize = function () {};
+tr.render = function () {};
+tr.setData(
+  { duration: 10, pitch_contour: [], formant_tracks: [] },
+  ranges,
+  { pitch: { low: 145, high: 175 } }
+);
+assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
+tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
+assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
+
+// hexToRgba: hex tokens (short + long) convert; anything else returns null so
+// refreshPalette keeps the fallback instead of feeding canvas a bad colour.
+const hexToRgba = TimelineRenderer.hexToRgba;
+assert.strictEqual(hexToRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)');
+assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
+assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
+assert.strictEqual(hexToRgba('', 1), null);
+assert.strictEqual(hexToRgba(null, 1), null);
+
+// refreshPalette: resolves solid entries from the live tokens; a derived
+// translucent entry whose token is unreadable keeps its dark fallback.
+const TL = TimelineRenderer.TL;
+const fallbackBand = TL.band;
+global.document = { documentElement: {} };
+global.window.getComputedStyle = () => ({
+  getPropertyValue: (name) => ({ '--ink': '#f4f1ea', '--azure': '#3c73bd' }[name] || ''),
+});
+TimelineRenderer.refreshPalette();
+assert.strictEqual(TL.bg, '#f4f1ea', 'solid token resolved from the theme');
+assert.strictEqual(TL.wave, 'rgba(60,115,189,0.3)', 'derived token resolved with alpha');
+assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');
+
 console.log('OK');
 """
 
@@ -125,3 +182,34 @@ def test_timeline_logic(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     assert "OK" in result.stdout
+
+
+def test_timeline_palette_tokens_exist_in_both_themes() -> None:
+    """refreshPalette hardcodes design-token names; a rename or a move to a
+    non-hex format (oklch/color-mix) in tokens.css would silently leave a
+    mixed-theme canvas, because the fallback path keeps the dark value with
+    no console output. Every referenced token must exist in BOTH theme
+    blocks as plain hex — the only format hexToRgba understands."""
+    import re
+
+    static_dir = TIMELINE_JS.parent
+    timeline = TIMELINE_JS.read_text()
+    tokens_css = (static_dir / "tokens.css").read_text()
+
+    refresh = timeline[
+        timeline.index("function refreshPalette") : timeline.index("// Pure axis-label layout")
+    ]
+    names = set(re.findall(r'"(--[a-z0-9-]+)"', refresh))
+    assert names, "refreshPalette no longer names any tokens — update this test"
+
+    # Split on the light selector LINE (the header comment also mentions it).
+    dark_block, light_block = tokens_css.split('\n[data-theme="light"] {')
+    for name in sorted(names):
+        for block, label in ((dark_block, "dark"), (light_block, "light")):
+            declarations = re.findall(
+                re.escape(name) + r":\s*(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)\s*;", block
+            )
+            assert declarations, (
+                f"{name} (used by timeline.js refreshPalette) is missing from the "
+                f"{label} theme tokens or is no longer plain hex"
+            )

@@ -32,9 +32,41 @@ class SyncTranscript {
     this._lastSpokenIndex = -1;
     this._container.innerHTML = '';
 
+    // Header row: kicker-style heading, the seek affordance, and a ⓘ that
+    // folds the old always-on color legend into an on-demand explainer.
+    const header = document.createElement('div');
+    header.className = 'transcript-header';
     const heading = document.createElement('h2');
     heading.textContent = 'Transcript';
-    this._container.appendChild(heading);
+    header.appendChild(heading);
+
+    const aside = document.createElement('span');
+    aside.className = 'transcript-hint';
+    aside.appendChild(document.createTextNode('click a word to seek'));
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'info-btn';
+    infoBtn.textContent = 'i';
+    infoBtn.setAttribute('aria-expanded', 'false');
+    infoBtn.setAttribute('aria-label', 'Explain the transcript colors');
+    infoBtn.title = 'What do the colors mean?';
+    aside.appendChild(infoBtn);
+    header.appendChild(aside);
+    this._container.appendChild(header);
+
+    const help = document.createElement('p');
+    help.className = 'transcript-help';
+    help.textContent =
+      'Amber words carry a measured vowel resonance; grey words have no '
+      + 'measurement. Words brighten as they are spoken.';
+    help.setAttribute('hidden', '');
+    infoBtn.addEventListener('click', () => {
+      const opening = help.hasAttribute('hidden');
+      if (opening) help.removeAttribute('hidden');
+      else help.setAttribute('hidden', '');
+      infoBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    });
+    this._container.appendChild(help);
 
     const body = document.createElement('p');
     body.className = 'transcript-body';
@@ -72,25 +104,6 @@ class SyncTranscript {
     }
 
     this._container.appendChild(body);
-
-    // Legend
-    const legend = document.createElement('div');
-    legend.className = 'transcript-legend';
-    const items = [
-      { color: '#E6C04A', label: 'measured resonance' },
-      { color: '#8B8FA3', label: 'no measurement' },
-    ];
-    for (const item of items) {
-      const el = document.createElement('span');
-      el.className = 'transcript-legend-item';
-      const dot = document.createElement('span');
-      dot.className = 'transcript-legend-dot';
-      dot.style.background = item.color;
-      el.appendChild(dot);
-      el.appendChild(document.createTextNode(' ' + item.label));
-      legend.appendChild(el);
-    }
-    this._container.appendChild(legend);
 
     this._container.style.display = 'block';
   }

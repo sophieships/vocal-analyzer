@@ -2690,6 +2690,57 @@ def test_get_session_metrics_follow_saved_target_overrides(client):
     assert f0_classification() != "feminine"
 
 
+def test_job_result_includes_resolved_targets(client):
+    """The fresh-analysis blob must carry ``targets`` itself: GET /jobs/{id}
+    serves the stored result verbatim (no read-time refresh), and the Studio
+    verdict + bay meters render from it right after an upload — losing this
+    field silently downgrades the verdict to the generic sentence."""
+    job_id = _upload_with_analysis(client)
+
+    resp = client.get(f"/api/v1/jobs/{job_id}")
+    assert resp.status_code == 200
+    targets = resp.json()["result"]["targets"]
+    assert set(targets) == {"pitch", "resonance"}
+    assert targets["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
+
+
+def test_target_band_none_for_tracking_only_profile():
+    """The tracking-only profile targets nothing, so per-result ``targets``
+    serve None per metric — the JS side treats that as "no verdict deltas,
+    no meters" rather than inventing a band."""
+    from vocal_analyzer.models.profiles import (
+        PITCH_METRIC,
+        RESONANCE_METRIC,
+        get_profile,
+    )
+
+    profile = get_profile("custom_tracking_only")
+    assert api._target_band(profile, PITCH_METRIC) is None
+    assert api._target_band(profile, RESONANCE_METRIC) is None
+
+
+def test_get_session_targets_follow_saved_overrides(client):
+    """The result payload carries the resolved target bands (``targets``) the
+    Studio verdict and bay meters measure deltas against, and a preferences
+    edit reaches already-saved sessions at read time like the other display
+    decisions."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
+    assert set(before) == {"pitch", "resonance"}
+    assert before["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+    )
+    assert resp.status_code == 200
+
+    after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
+    assert after["pitch"] == {"low": 145.0, "high": 175.0}
+
+
 def test_get_session_refreshes_evidence_status_too(client):
     """The recompute must replace evidence_status alongside metrics — a
     stored sentinel value must not leak through a successful rebuild."""

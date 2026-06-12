@@ -62,6 +62,267 @@ assert.strictEqual(
   L.isLead({ key: 'f0', is_family_default: true, family: 'Pitch' }), true, 'server default',
 );
 
+// shortLabelOf: server short_label wins; fallback map for pre-tagging
+// sessions; full label, then key, as last resorts
+assert.strictEqual(L.shortLabelOf({ key: 'f0', short_label: 'Median F0' }), 'Median F0');
+assert.strictEqual(L.shortLabelOf({ key: 'formant_dispersion' }), 'Formant dispersion');
+assert.strictEqual(L.shortLabelOf({ key: 'mystery', label: 'Mystery Metric' }), 'Mystery Metric');
+assert.strictEqual(L.shortLabelOf({ key: 'mystery' }), 'mystery');
+
+// bandState: below / in / above with delta to the nearest band edge
+assert.deepStrictEqual(L.bandState(126, { low: 145, high: 175 }), { state: 'below', delta: 19 });
+assert.deepStrictEqual(L.bandState(160, { low: 145, high: 175 }), { state: 'in', delta: 0 });
+assert.deepStrictEqual(L.bandState(190, { low: 145, high: 175 }), { state: 'above', delta: 15 });
+assert.strictEqual(L.bandState(null, { low: 145, high: 175 }), null, 'no value -> null');
+assert.strictEqual(L.bandState(126, null), null, 'no band -> null');
+assert.strictEqual(L.bandState(126, { low: null, high: 175 }), null, 'half band -> null');
+
+// verdictDetail: computed subline parts (text / mono / edit link)
+function leads(pitchHz, dispHz) {
+  return [
+    { key: 'f0', value: pitchHz },
+    { key: 'formant_dispersion', value: dispHz },
+  ];
+}
+var T = { pitch: { low: 145, high: 175 }, resonance: { low: 1175, high: 1600 } };
+function flat(parts) {
+  return parts
+    .map(function (p) { return p.edit ? '✎' : (p.mono != null ? p.mono : p.text); })
+    .join('');
+}
+
+// pitch below band, resonance in band — the prototype's exact sentence shape
+var d1 = L.verdictDetail(leads(126, 1300), T);
+assert.strictEqual(
+  flat(d1),
+  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
+);
+assert.ok(d1.some(function (p) { return p.mono === '126 Hz'; }), 'value is a mono part');
+assert.ok(d1.some(function (p) { return p.edit; }), 'edit pencil present');
+
+// both in band
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1300), T)),
+  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well too — both leads are in band.'
+);
+
+// resonance off, pitch in — resonance leads
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1100), T)),
+  'Formant dispersion 1100 Hz — 75 Hz below your 1175\u20131600 Hz target band ✎.' +
+  ' Pitch is tracking well; resonance is the lever with the most headroom.'
+);
+
+// both off — pitch leads, resonance named as off too
+assert.strictEqual(
+  flat(L.verdictDetail(leads(190, 1100), T)),
+  'Median 190 Hz — 15 Hz above your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is off band too — pitch is usually the stronger lever.'
+);
+
+// only pitch has a band
+assert.strictEqual(
+  flat(L.verdictDetail(leads(126, 1300), { pitch: T.pitch })),
+  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  ' Pitch height is the lever with the most headroom.'
+);
+
+// sub-half-Hz miss: never the self-contradictory "0 Hz below target"
+assert.strictEqual(
+  flat(L.verdictDetail(leads(144.7, 1300), T)),
+  'Median 145 Hz — just below your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 144.7 }, T),
+  { caption: 'just below target' }
+);
+
+// pitch-only band, in-band value: lead sentence stands alone (no closing)
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1300), { pitch: T.pitch })),
+  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.'
+);
+
+// no targets at all (tracking-only / legacy payloads) -> null (caller falls back)
+assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
+assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);
+assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
+
+// verdictParts: the OFF-band lead's phrase is emphasized; in-band stays plain
+function classified(pHz, dHz) {
+  return [
+    { key: 'f0', value: pHz, classification: 'masculine' },
+    { key: 'formant_dispersion', value: dHz, classification: 'androgynous' },
+  ];
+}
+var vp = L.verdictParts(classified(126, 1300), T); // pitch off, resonance in
+assert.deepStrictEqual(vp, [
+  { text: 'Masculine-leaning pitch', emphasis: true },
+  { text: ', ', emphasis: false },
+  { text: 'androgynous resonance', emphasis: false },
+  { text: '.', emphasis: false },
+]);
+assert.ok(
+  L.verdictParts(classified(160, 1300), T).every(function (p) { return !p.emphasis; }),
+  'all in band -> no emphasis'
+);
+assert.ok(
+  L.verdictParts(classified(126, 1300), null).every(function (p) { return !p.emphasis; }),
+  'no targets -> no emphasis'
+);
+assert.deepStrictEqual(
+  L.verdictParts([], T),
+  [{ text: 'Tracking your voice — gender coding is off.', emphasis: false }],
+  'no classifications -> gender-off line'
+);
+
+// splitValueUnit: Hz rounds; other units peel off the formatted value
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 126.4, unit: 'Hz', formatted_value: '126.4 Hz' }),
+  { value: '126', unit: 'Hz' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 2.94, unit: 'ST', formatted_value: '2.9 ST' }),
+  { value: '2.9', unit: 'ST' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 0.176, unit: '', formatted_value: '0.176' }),
+  { value: '0.176', unit: '' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: null, unit: 'Hz', formatted_value: '' }),
+  { value: '', unit: '' },
+  'no value, empty formatted -> empty'
+);
+assert.strictEqual(L.splitValueUnit(null), null);
+// compound Hz strings (distribution / range) must NOT collapse to the bare value
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 126, unit: 'Hz', formatted_value: '106 / 126 / 179 Hz (IQR 34 Hz)' }),
+  { value: '106 / 126 / 179 Hz (IQR 34 Hz)', unit: '' }
+);
+assert.deepStrictEqual(
+  L.splitValueUnit({ value: 235, unit: 'Hz', formatted_value: '85-320 Hz' }),
+  { value: '85-320', unit: 'Hz' }
+);
+
+// cellStatus: lead deltas, expressiveness typical range, descriptive captions
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 126 }, T),
+  { caption: '19 Hz below target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 160 }, T),
+  { caption: 'in your target band' }
+);
+assert.strictEqual(L.cellStatus({ key: 'f0', value: 126 }, null), null, 'no target -> no caption');
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, T),
+  { caption: 'primary resonance metric · 75 Hz below target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'formant_dispersion', value: 1100 }, null),
+  { caption: 'primary resonance metric' },
+  'dispersion keeps its role note without a target'
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T),
+  { caption: 'within the typical 2\u20134 ST range' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
+  { caption: 'below the typical 2\u20134 ST range' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'hnr_db', value: 14.1 }, T), { caption: 'voice clarity' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'percentage_voiced', value: 0.5 }, T), { caption: 'of frames' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f1_median', value: 422 }, T),
+  { caption: 'F1', tone: 'f1' }
+);
+assert.strictEqual(L.cellStatus({ key: 'unknown_metric', value: 1 }, T), null);
+
+// cellMeter: percent positions on the full reference span; null without a band
+var RANGES = {
+  pitch: { masculine: { low: 90 }, feminine: { high: 255 } },
+  formant_dispersion: { masculine: { low: 850 }, feminine: { high: 1650 } },
+};
+var meter = L.cellMeter({ key: 'f0', value: 126 }, T, RANGES);
+assert.ok(Math.abs(meter.val - ((126 - 90) / 165) * 100) < 1e-9, 'value pct on the full span');
+assert.ok(Math.abs(meter.bandLeft - ((145 - 90) / 165) * 100) < 1e-9, 'band low pct');
+assert.ok(Math.abs(meter.bandRight - ((175 - 90) / 165) * 100) < 1e-9, 'band high pct');
+assert.ok(L.cellMeter({ key: 'formant_dispersion', value: 1100 }, T, RANGES), 'dispersion meter');
+var em = L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, {}, {});
+assert.strictEqual(em.val, 50, 'expressiveness meter on the fixed 0-6 ST span');
+assert.strictEqual(L.cellMeter({ key: 'f0', value: 126 }, {}, RANGES), null, 'no target');
+assert.strictEqual(L.cellMeter({ key: 'f0', value: null }, T, RANGES), null, 'no value');
+assert.strictEqual(L.cellMeter({ key: 'hnr_db', value: 14 }, T, RANGES), null, 'no band');
+var clamped = L.cellMeter({ key: 'f0', value: 9999 }, T, RANGES);
+assert.strictEqual(clamped.val, 100, 'value clamps to the span');
+
+// compactCell: compound values lay out as pieces with dim separators
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'f0_distribution', value: 126.2,
+    extras: { p5_hz: 106.4, p95_hz: 179.1, iqr_hz: 34.2 },
+  }),
+  {
+    main: [
+      { text: '106' }, { text: ' / ', dim: true },
+      { text: '126' }, { text: ' / ', dim: true },
+      { text: '179' },
+    ],
+    caption: 'p5 · median · p95 · IQR 34 Hz',
+  }
+);
+assert.strictEqual(
+  L.compactCell({ key: 'f0_distribution', value: 126, extras: {} }), null,
+  'no structured extras -> ordinary cell (legacy payloads)'
+);
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'voice_quality_perception',
+    extras: { severity: 100.04, uncertainty_mae: 11.52 },
+  }),
+  {
+    main: [{ text: 'severity 100' }, { text: ' ±11.5', dim: true }],
+    caption: 'CAPE-V VAS (predicted) · 0 = typical — not a gender score',
+  }
+);
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'per_vowel_coverage',
+    extras: { segment_count: 12, vowel_class_count: 5, mean_stability: 0.824 },
+  }),
+  {
+    main: [{ text: '12' }, { text: ' / ', dim: true }, { text: '5' }],
+    caption: 'segments / vowel classes · stability 0.82',
+  }
+);
+assert.strictEqual(L.compactCell({ key: 'f0', value: 126 }), null, 'plain metrics stay plain');
+
+// mergedJitterShimmer: one cell from two metrics, evidence rides on jitter's
+var merged = L.mergedJitterShimmer(
+  {
+    key: 'jitter_local', value: 3.331, formatted_value: '3.331%', tooltip: 'jit',
+    category: 'secondary', extras: { evidence_status: { tier: 'descriptive only' } },
+  },
+  { key: 'shimmer_local', value: 9.884, formatted_value: '9.884%', category: 'secondary' }
+);
+assert.strictEqual(merged.key, 'jitter_shimmer');
+assert.strictEqual(merged.short_label, 'Jitter / Shimmer');
+assert.strictEqual(merged.formatted_value, '3.331% / 9.884%');
+assert.strictEqual(L.evidenceInfo(merged).cls, 'ev-descriptive');
+assert.deepStrictEqual(L.compactCell(merged).main, [
+  { text: '3.331%' }, { text: ' / ', dim: true }, { text: '9.884%' },
+]);
+assert.strictEqual(L.compactCell(merged).caption, 'descriptive');
+
 // evidenceInfo: each tier maps to a dot class; unknown tier -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
 assert.strictEqual(L.evidenceInfo(withTier('externally anchored')).cls, 'ev-anchored');
@@ -112,4 +373,26 @@ def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
     py_map = {key: family.value for key, family in _METRIC_FAMILIES.items()}
     assert js_map == py_map, (
         "studio-logic.js FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
+    )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
+    """The JS FALLBACK_SHORT_LABEL map must not drift from the Python registry."""
+    import json
+
+    from vocal_analyzer.summaries.metric_registry import _SHORT_LABELS
+
+    dump = tmp_path / "dump.cjs"
+    dump.write_text(
+        "const fs=require('fs');const vm=require('vm');global.window=undefined;"
+        f"vm.runInThisContext(fs.readFileSync({str(STUDIO_LOGIC_JS)!r},'utf8'));"
+        "process.stdout.write(JSON.stringify(globalThis.vaStudioLogic.FALLBACK_SHORT_LABEL));",
+        encoding="utf-8",
+    )
+    out = subprocess.run(["node", str(dump)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    js_map = json.loads(out.stdout)
+    assert js_map == dict(_SHORT_LABELS), (
+        "studio-logic.js FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
     )

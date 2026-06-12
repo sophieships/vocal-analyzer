@@ -4,7 +4,8 @@
  * Renders, from one analysis result blob, into the Analyze surface:
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
  *   #studio-bays  — family-grouped patch-bay metrics + an evidence legend
- * Vowel charts (server SVGs) are delegated to summary.js' renderVowelCharts.
+ * Vowel panels are delegated to vowel-charts.js (VocalAnalyzerVowelCharts),
+ * client-rendered from the per-vowel analysis data.
  *
  * Resonance is led by formant dispersion in Hz (canonical default), VTL is
  * "derived from dispersion", and F1/F2/F3 are detail — matching the metric
@@ -31,6 +32,23 @@
   }
   function clear(node) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
+  // The .reveal entrance animation must never leave a block translucent: if
+  // a section animates while the view is hidden (deep-link load, route
+  // switch, re-render) the animation can be interrupted and the 'forwards'
+  // fill freezes mid-fade. Settle each block by dropping the class once the
+  // animation completes — with a timeout fallback for the cases where
+  // animationend never fires. After removal the natural styles apply
+  // (opacity 1), so a replayed render can't get stuck.
+  function settleReveals(root) {
+    if (!root || !root.querySelectorAll) return;
+    var nodes = root.querySelectorAll(".reveal");
+    Array.prototype.forEach.call(nodes, function (node) {
+      var settle = function () { node.classList.remove("reveal"); };
+      node.addEventListener("animationend", settle, { once: true });
+      setTimeout(settle, 900);
+    });
+  }
+
   function evidenceDot(metric) {
     var info = L.evidenceInfo(metric);
     if (!info) return null;
@@ -50,16 +68,22 @@
     { key: "pitch_expressiveness", label: "Expressiveness" },
   ];
 
+  // Big mono value + small unit; Hz rounds to integers (registry decimals
+  // carry no meaning at headline size). The classification caption is gone —
+  // the verdict sentence above already says where each lead sits.
   function keyNumber(metric, label) {
-    var value = metric ? metric.formatted_value : "—";
-    var children = [
-      el("div", { class: "text-[.6rem] kicker", text: label }),
-      el("div", { class: "mt-1.5 mono text-xl font-600", text: value }),
-    ];
-    if (metric && metric.classification) {
-      children.push(el("div", { class: "text-xs mt-1 text-fog2", text: metric.classification }));
+    var vu = L.splitValueUnit(metric);
+    var valueRow = el("div", {
+      class: "mt-1.5 mono text-xl font-600",
+      text: vu && vu.value !== "" ? vu.value : "—",
+    });
+    if (vu && vu.unit) {
+      valueRow.appendChild(el("span", { class: "text-xs text-fog2 ml-1", text: vu.unit }));
     }
-    return el("div", { children: children });
+    return el("div", { children: [
+      el("div", { class: "text-[.6rem] kicker", text: label }),
+      valueRow,
+    ] });
   }
 
   // ── anchored perception spectrum (pitch + dispersion) ──────────────────────
@@ -97,6 +121,47 @@
         ] }),
       ],
     });
+  }
+
+  // The verdict subline: computed from the lead metrics' deltas to the user's
+  // target bands when available (L.verdictDetail), with inline mono numbers
+  // and a ✎ link to Settings targets; the generic practice-loop sentence is
+  // the no-targets fallback (tracking-only profile, legacy payloads).
+  function verdictSubline(metrics, targets) {
+    var parts = L.verdictDetail(metrics, targets);
+    if (!parts) {
+      return el("p", {
+        class: "mt-3 text-fog leading-relaxed",
+        text: "Use the target bands as a practice loop, not a judgement. Pitch, resonance, and quality are separated so the next lever is visible at a glance.",
+      });
+    }
+    var p = el("p", { class: "mt-3 text-fog leading-relaxed" });
+    parts.forEach(function (part) {
+      if (part.mono != null) {
+        p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: part.mono }));
+      } else if (part.edit) {
+        p.appendChild(el("a", {
+          class: "edit-pencil",
+          text: "✎",
+          title: "Edit your target band",
+          attrs: { href: "#settings", "aria-label": "Edit your target band in Settings" },
+        }));
+      } else {
+        p.appendChild(document.createTextNode(part.text));
+      }
+    });
+    return p;
+  }
+
+  // Headline with the off-target phrase emphasized in amber (works in both
+  // themes via --amber-ink), so the lever reads first.
+  function verdictHeadline(metrics, targets) {
+    var p = el("p", { class: "text-[1.4rem] leading-snug font-600" });
+    L.verdictParts(metrics, targets).forEach(function (part) {
+      if (part.emphasis) p.appendChild(el("span", { class: "text-amber", text: part.text }));
+      else p.appendChild(document.createTextNode(part.text));
+    });
+    return p;
   }
 
   function renderTop(result) {
@@ -146,8 +211,8 @@
         el("p", { class: "kicker mb-5", text: "Reading · this take" }),
         el("div", { class: "studio-verdict", children: [
           el("div", { class: "studio-verdict-copy", children: [
-            el("p", { class: "text-[1.32rem] leading-snug font-600", text: L.verdictText(metrics) }),
-            el("p", { class: "mt-3 text-fog leading-relaxed", text: "Use the target bands as a practice loop, not a judgement. Pitch, resonance, and quality are separated so the next lever is visible at a glance." }),
+            verdictHeadline(metrics, result.targets),
+            verdictSubline(metrics, result.targets),
             el("div", { class: "grid grid-cols-3 gap-x-4 mt-6 max-w-md", children: keyCells }),
           ] }),
           el("div", { children: [
@@ -166,10 +231,19 @@
   // ── family patch-bays ──────────────────────────────────────────────────────
   var CATEGORY_RANK = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
 
-  function metricCell(metric, lead) {
+  function metricCell(metric, lead, targets, ranges) {
+    // Status caption: target-band deltas / descriptive context from the
+    // pure logic. The renderer-side notes below cover vtl_cm and legacy
+    // PVQD payloads; compactCell's caption wins whenever structured extras
+    // exist (the normal case for PVQD).
     var note = null;
-    if (metric.key === "formant_dispersion") note = "primary resonance metric";
-    else if (metric.key === "vtl_cm") note = "derived from dispersion";
+    var tone = null;
+    var status = L.cellStatus(metric, targets);
+    if (status) {
+      note = status.caption;
+      tone = status.tone || null;
+    }
+    if (metric.key === "vtl_cm") note = "derived from dispersion";
     else if (metric.key === "voice_quality_perception") {
       // Defuse the bare severity number (UX review U3): polarity + boundary.
       note = "predicted listener rating · 0 = typical — not a gender score";
@@ -204,15 +278,62 @@
       });
     }
 
+    // Compound cells (distribution / PVQD / coverage / jitter+shimmer) render
+    // as smaller mono pieces with dim separators; ordinary metrics get the
+    // big mono value + small unit split.
+    var compact = L.compactCell(metric);
+    var valueRow;
+    if (compact) {
+      valueRow = el("div", { class: "mt-1.5 mono text-sm font-600" });
+      compact.main.forEach(function (piece) {
+        if (piece.dim) valueRow.appendChild(el("span", { class: "text-fog2 text-xs", text: piece.text }));
+        else valueRow.appendChild(document.createTextNode(piece.text));
+      });
+      if (compact.caption) note = compact.caption;
+    } else {
+      var vu = L.splitValueUnit(metric);
+      valueRow = el("div", { class: "mt-1.5 flex items-baseline gap-1", children: [
+        el("span", {
+          class: "mono text-lg font-600" + (lead ? " text-amber" : ""),
+          text: vu && vu.value !== "" ? vu.value : "—",
+        }),
+        vu && vu.unit ? el("span", { class: "text-xs text-fog2", text: vu.unit }) : null,
+      ] });
+    }
+
+    // Mini target meter under metrics that have a band to be relative to.
+    var meterModel = L.cellMeter(metric, targets, ranges);
+    var meter = null;
+    if (meterModel) {
+      meter = el("div", { class: "mm mt-2.5", children: [
+        el("span", {
+          class: "band",
+          style: "left:" + meterModel.bandLeft.toFixed(1) + "%; right:" + (100 - meterModel.bandRight).toFixed(1) + "%",
+        }),
+        el("span", { class: "val", style: "left:" + meterModel.val.toFixed(1) + "%" }),
+      ] });
+    }
+
     var children = [
       el("div", { class: "flex items-center gap-1.5", children: [
-        el("span", { class: "text-[.6rem] text-fog2 tracking-wide truncate", text: metric.label, title: metric.tooltip || metric.label }),
+        el("span", {
+          class: "text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate",
+          text: L.shortLabelOf(metric),
+          title: metric.tooltip || metric.label,
+        }),
         evidenceDot(metric),
         infoBtn,
       ] }),
-      el("div", { class: "mono text-[1.05rem] mt-1.5" + (lead ? " text-amber font-600" : ""), text: metric.formatted_value }),
+      valueRow,
+      meter,
     ];
-    if (note) children.push(el("div", { class: "text-[.55rem] text-fog2 mt-1", text: note }));
+    if (note) {
+      children.push(el("div", {
+        class: "text-[.55rem] mt-1" + (tone ? "" : " text-fog2"),
+        style: tone ? "color:var(--" + tone + ")" : undefined,
+        text: note,
+      }));
+    }
     if (help) children.push(help);
     return el("div", { class: "cell", children: children });
   }
@@ -261,7 +382,20 @@
     L.FAMILY_ORDER.forEach(function (family) {
       var fm = familyMetrics(metrics, family);
       if (!fm.length) return;
-      var cells = fm.map(function (m) { return metricCell(m, L.isLead(m)); });
+      // Jitter + shimmer fold into one cell when both are present.
+      var byKey = {};
+      fm.forEach(function (m) { byKey[m.key] = m; });
+      var cells = [];
+      fm.forEach(function (m) {
+        if (m.key === "shimmer_local" && byKey.jitter_local) return;
+        if (m.key === "jitter_local" && byKey.shimmer_local) {
+          cells.push(metricCell(
+            L.mergedJitterShimmer(m, byKey.shimmer_local), false, result.targets, result.ranges
+          ));
+          return;
+        }
+        cells.push(metricCell(m, L.isLead(m), result.targets, result.ranges));
+      });
       host.appendChild(el("section", {
         class: "reveal rule pt-7 pb-6",
         attrs: { "data-block": "patch_bay" },
@@ -279,15 +413,30 @@
   function renderStudio(result) {
     renderTop(result);
     renderBays(result);
-    if (typeof window.renderVowelCharts === "function") {
-      try { window.renderVowelCharts(result); } catch (e) { console.warn("vowel charts failed", e); }
+    if (window.VocalAnalyzerVowelCharts) {
+      try {
+        window.VocalAnalyzerVowelCharts.render(result);
+      } catch (e) {
+        // Degrade to honestly-absent panels (never the previous take's
+        // charts) and tell the user — silently-missing panels would read
+        // as "this recording produced no vowel data".
+        console.warn("vowel charts failed", e);
+        try { window.VocalAnalyzerVowelCharts.clear(); } catch (_e) { /* already absent */ }
+        if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.setStatus) {
+          window.VocalAnalyzerApp.setStatus("Vowel charts unavailable: " + e.message, true);
+        }
+      }
     }
+    settleReveals(document.getElementById("studio-top"));
+    settleReveals(document.getElementById("studio-bays"));
+    settleReveals(document.getElementById("vowel-charts-grid"));
   }
 
   function clearStudio() {
     var top = document.getElementById("studio-top");
     if (top) { clear(top); top.classList.add("hidden"); }
     clear(document.getElementById("studio-bays"));
+    if (window.VocalAnalyzerVowelCharts) window.VocalAnalyzerVowelCharts.clear();
   }
 
   window.VocalAnalyzerStudio = { render: renderStudio, clear: clearStudio };

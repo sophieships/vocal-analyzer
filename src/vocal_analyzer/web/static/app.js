@@ -334,6 +334,61 @@
     return settings;
   }
 
+  // ── transport meta ("5:12 · 44.1 kHz · analyzed May 28") ────────────────
+  // Built from the stored analysis result, so the line is complete even when
+  // the audio sidecar is gone (it used to carry only the duration plus a
+  // "loaded from history" tag — no sample rate, no analyzed date).
+
+  function clockTime(seconds) {
+    if (seconds == null || isNaN(seconds)) return null;
+    const s = Math.max(0, Math.round(seconds));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function metricValue(result, key) {
+    const metrics = (result && result.metrics) || [];
+    for (const m of metrics) {
+      if (m && m.key === key && m.value != null) return m.value;
+    }
+    return null;
+  }
+
+  function formatSampleRate(sr) {
+    if (!sr || isNaN(sr)) return null;
+    const khz = sr / 1000;
+    return (Number.isInteger(khz) ? String(khz) : khz.toFixed(1)) + ' kHz';
+  }
+
+  // "analyzed May 28" (with the year when it differs) — same date language
+  // as the library rail.
+  function analyzedDateLabel(timestamp) {
+    if (!timestamp) return null;
+    const d = new Date(timestamp);
+    if (isNaN(d.getTime())) return null;
+    const opts = { month: 'short', day: 'numeric' };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+    try {
+      return 'analyzed ' + d.toLocaleDateString(undefined, opts);
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function buildTransportMeta(payload) {
+    const result = payload && payload.result;
+    const parts = [];
+    const durationSeconds = metricValue(result, 'duration_seconds');
+    const duration = clockTime(
+      durationSeconds != null ? durationSeconds : payload && payload.duration_seconds
+    );
+    if (duration) parts.push(duration);
+    const sampleRate = formatSampleRate(metricValue(result, 'sample_rate'));
+    if (sampleRate) parts.push(sampleRate);
+    const when = analyzedDateLabel(payload && payload.timestamp);
+    if (when) parts.push(when);
+    return parts.length ? parts.join(' · ') : 'analyzed locally';
+  }
+
   function formatTranscriptionMeta(result) {
     const status = result && result.transcript_status;
     if (!status || status.state !== 'available') return '';
@@ -488,15 +543,24 @@
       transportTitle.textContent = data.filename || data.label || 'Current recording';
     }
     if (typeof transportMeta !== 'undefined' && transportMeta) {
-      transportMeta.textContent = (data.duration_seconds ? formatTime(data.duration_seconds) + ' · ' : '') + (options && options.session ? 'loaded from history' : 'analyzed locally');
+      transportMeta.textContent = buildTransportMeta(data);
     }
     await renderResultPayload(result);
     loadedResultId = jobId;
-    if (reanalyzeBtn) reanalyzeBtn.disabled = false;
+    if (reanalyzeBtn) {
+      reanalyzeBtn.disabled = false;
+      reanalyzeBtn.style.display = '';
+    }
 
     if (data.has_audio === false) {
       // The server says there is nothing to play (e.g. a session saved before
       // audio persistence) — skip the doomed request and disable the transport.
+      // Re-analyze needs the stored audio too, so it hides rather than
+      // offering a re-run that can only fail.
+      if (reanalyzeBtn) {
+        reanalyzeBtn.disabled = true;
+        reanalyzeBtn.style.display = 'none';
+      }
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
       return;
     }
@@ -819,7 +883,7 @@
 
     let timelineRendered = false;
     try {
-      timeline.setData(result.timeline, result.ranges);
+      timeline.setData(result.timeline, result.ranges, result.targets);
       timelineRendered = true;
     } catch (err) {
       timelineContainer.classList.add('hidden');
@@ -879,6 +943,15 @@
       return false;
     }
 
+    if (typeof transportTitle !== 'undefined' && transportTitle) {
+      transportTitle.textContent = data.filename || data.label || 'Current recording';
+    }
+    if (
+      typeof transportMeta !== 'undefined' && transportMeta
+      && typeof buildTransportMeta === 'function'
+    ) {
+      transportMeta.textContent = buildTransportMeta(data);
+    }
     await renderResultPayload(data.result);
     loadedResultId = jobId;
     if (reanalyzeBtn) reanalyzeBtn.disabled = false;
@@ -917,15 +990,19 @@
       scrubEl.setAttribute('aria-disabled', available ? 'false' : 'true');
     }
     if (available) {
+      playBtn.title = 'Play/Pause';
+      playBtn.setAttribute('aria-label', 'Play or pause');
       updateTimeDisplay();
       return;
     }
     setPlayIcon(false);
-    timeDisplay.textContent = '--:-- / --:--';
-    if (note && transportMeta && !transportMeta.textContent.includes(note)) {
-      transportMeta.textContent = transportMeta.textContent
-        ? transportMeta.textContent + ' · ' + note
-        : note;
+    // Quiet no-audio state: the time slot says so once, and the disabled
+    // play control explains on hover/for AT — the meta line stays clean for
+    // the duration · sample rate · analyzed date facts.
+    timeDisplay.textContent = 'no audio';
+    if (note) {
+      playBtn.title = note;
+      playBtn.setAttribute('aria-label', note);
     }
   }
 
@@ -1197,7 +1274,10 @@
     timelineContainer.classList.add('hidden');
     mainContent.classList.add('hidden');
     loadedResultId = null;
-    if (reanalyzeBtn) reanalyzeBtn.disabled = true;
+    if (reanalyzeBtn) {
+      reanalyzeBtn.disabled = true;
+      reanalyzeBtn.style.display = '';
+    }
     if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
     transcript.clear();
   }

@@ -552,7 +552,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         let loadedResultId = null;
-        const reanalyzeBtn = {{ disabled: true }};
+        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         function setTransportAudio() {{}}
         function setPlayIcon() {{}}
@@ -677,7 +677,7 @@ def _run_load_audio_scenario(
         let audioUrl = null;
         const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         const playBtn = {{}};
-        const reanalyzeBtn = {{ disabled: true }};
+        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
@@ -709,6 +709,8 @@ def _run_load_audio_scenario(
             audioUrl,
             transportCalls,
             reanalyzeDisabled: reanalyzeBtn.disabled,
+            reanalyzeDisplay: reanalyzeBtn.style.display === undefined
+              ? null : reanalyzeBtn.style.display,
           }}));
         }})()
           .catch((e) => {{ console.error(e); process.exit(1); }});
@@ -728,6 +730,7 @@ def test_session_audio_loads_from_session_endpoint() -> None:
     assert result["audioUrl"] == "/api/v1/sessions/sess-1/audio"
     assert result["transportCalls"] == [{"available": True, "note": None}]
     assert result["reanalyzeDisabled"] is False
+    assert result["reanalyzeDisplay"] == ""  # visible when a re-run is possible
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -745,6 +748,10 @@ def test_session_without_audio_skips_request_and_disables_transport() -> None:
     assert result["transportCalls"] == [
         {"available": False, "note": "playback unavailable for this recording"}
     ]
+    # Re-analyze needs the stored audio: without it the button hides instead
+    # of offering a re-run that can only fail.
+    assert result["reanalyzeDisabled"] is True
+    assert result["reanalyzeDisplay"] == "none"
 
 
 def _run_download_helper_scenario(
@@ -938,6 +945,8 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
           scrubHasDisabledClass: scrubEl.classes.has('disabled'),
           time: timeDisplay.textContent,
           meta: transportMeta.textContent,
+          playTitle: playBtn.title,
+          playAria: playBtn.attrs['aria-label'],
           available: transportAudioAvailable,
         }};
 
@@ -970,11 +979,13 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     assert disabled["speedDisabled"] is True
     assert disabled["scrubAriaDisabled"] == "true"
     assert disabled["scrubHasDisabledClass"] is True
-    assert disabled["time"] == "--:-- / --:--"
+    # Quiet no-audio state: the time slot says so; the note moves to the
+    # disabled play control (title + aria) instead of polluting the meta line.
+    assert disabled["time"] == "no audio"
     assert disabled["available"] is False
-    assert disabled["meta"] == (
-        "5:12 · loaded from history · playback unavailable for this recording"
-    )
+    assert disabled["meta"] == "5:12 · loaded from history"
+    assert disabled["playTitle"] == "playback unavailable for this recording"
+    assert disabled["playAria"] == "playback unavailable for this recording"
 
     enabled = result["enabledState"]
     assert enabled["playDisabled"] is False
@@ -984,3 +995,48 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     assert enabled["time"] == "00:00 / 05:29"
     assert enabled["ariaMax"] == "329"
     assert enabled["available"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_transport_meta_built_from_stored_result() -> None:
+    """The meta line reads "duration · sample rate · analyzed date" from the
+    stored analysis result, so a history session whose audio sidecar is gone
+    still gets a complete line (it used to carry only the duration plus a
+    "loaded from history" tag); with nothing available it falls back."""
+    source = APP_JS_PATH.read_text()
+    helpers = "\n".join(
+        [
+            _extract_function_source(source, "function clockTime(seconds)"),
+            _extract_function_source(source, "function metricValue(result, key)"),
+            _extract_function_source(source, "function formatSampleRate(sr)"),
+            _extract_function_source(source, "function analyzedDateLabel(timestamp)"),
+            _extract_function_source(source, "function buildTransportMeta(payload)"),
+        ]
+    )
+    script = textwrap.dedent(
+        f"""
+        {helpers}
+        const full = buildTransportMeta({{
+          timestamp: '2026-04-11T10:00:00+00:00',
+          result: {{ metrics: [
+            {{ key: 'duration_seconds', value: 329.4 }},
+            {{ key: 'sample_rate', value: 44100 }},
+          ] }},
+        }});
+        const integerKhz = buildTransportMeta({{
+          result: {{ metrics: [{{ key: 'sample_rate', value: 48000 }}] }},
+        }});
+        const listDuration = buildTransportMeta({{ duration_seconds: 61 }});
+        const empty = buildTransportMeta({{}});
+        console.log(JSON.stringify({{ full, integerKhz, listDuration, empty }}));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+    )
+    result = json.loads(completed.stdout.strip())
+    assert result["full"].startswith("5:12 · 44.1 kHz · analyzed ")
+    assert result["integerKhz"] == "48 kHz"
+    assert result["listDuration"] == "1:01"
+    assert result["empty"] == "analyzed locally"
+
