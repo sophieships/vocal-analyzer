@@ -30,6 +30,7 @@
     getEvidenceStatus: () => url('/evidence-status'),
     listExercises: () => url('/exercises'),
     practiceRecords: () => url('/practice-records'),
+    deletePracticeRecord: (recordId) => url('/practice-records/' + encodeURIComponent(recordId)),
     getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),

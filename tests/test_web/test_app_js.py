@@ -83,6 +83,30 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
     assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
 
 
+def test_close_control_returns_to_the_library_not_home() -> None:
+    """The transport's back control used to be a hard #home link — closing a
+    recording threw the user off the Studio surface entirely. With the
+    library rail always visible, "back" means "put the recording down":
+    clear the pane, show the default state, stay on #analyze."""
+    source = APP_JS_PATH.read_text()
+
+    close_fn = _extract_function_source(source, "function closeSession")
+    assert "currentSessionId = null;" in close_fn
+    assert "audio.pause();" in close_fn
+    assert "hideResults();" in close_fn
+    assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in close_fn
+    # The deep link is dropped in place — no #home, no new history entry.
+    assert "window.history.replaceState(null, '', '#analyze')" in close_fn
+    # An in-flight load must not paint the pane after close.
+    increment = "window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;"
+    assert increment in close_fn
+
+    assert "document.getElementById('close-session-btn')" in source
+    assert "closeSessionBtn.addEventListener('click', closeSession)" in source
+    # Deleting the open session reuses the same teardown.
+    assert "if (currentSessionId === sessionId) closeSession();" in source
+
+
 def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
     """Rapid library picks race their fetches; the loser must not paint the
     pane (the deep-linked URL would say B while the pane shows A). loadJob

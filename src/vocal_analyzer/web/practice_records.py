@@ -144,6 +144,42 @@ def _locked(records_path: Path) -> Iterator[None]:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
+def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
+    """Remove one record by id under the write lock.
+
+    Returns whether a record was actually removed, so the API can answer 404
+    honestly for unknown ids. A missing file is just "nothing to delete".
+    """
+    records_path = path or get_practice_path()
+    with _locked(records_path):
+        existing = load_practice_records(records_path)
+        kept = [r for r in existing if r.id != record_id]
+        if len(kept) == len(existing):
+            return False
+        # The rewrite persists the tolerant-load view: entries _coerce dropped
+        # as malformed disappear with it. They were already invisible (and
+        # logged) on every read, but say so before the first destructive
+        # rewrite makes it permanent.
+        try:
+            raw = json.loads(records_path.read_text(encoding="utf-8"))
+            raw_count = len(raw) if isinstance(raw, list) else 0
+        except (OSError, json.JSONDecodeError):
+            raw_count = 0
+        if raw_count > len(existing):
+            logger.warning(
+                "Rewriting %s drops %d malformed entr%s alongside record %s.",
+                records_path,
+                raw_count - len(existing),
+                "y" if raw_count - len(existing) == 1 else "ies",
+                record_id,
+            )
+        records_path.parent.mkdir(parents=True, exist_ok=True)
+        records_path.write_text(
+            json.dumps([r.to_dict() for r in kept], indent=2) + "\n", encoding="utf-8"
+        )
+    return True
+
+
 def append_practice_record(
     *,
     duration_seconds: float,

@@ -13,7 +13,36 @@
   var host = document.getElementById("studio-library");
   if (!host) return;
 
-  var state = { sessions: [], activeId: null, onSelect: null, loaded: false, failed: false };
+  // Collapse is per-device view state (like the theme), not a server pref.
+  var COLLAPSE_KEY = "va-studio-library-collapsed";
+
+  function readCollapsed() {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === "1";
+    } catch (e) {
+      return false; // private mode etc. — default to visible
+    }
+  }
+
+  var state = {
+    sessions: [],
+    activeId: null,
+    onSelect: null,
+    onDelete: null,
+    loaded: false,
+    failed: false,
+    collapsed: readCollapsed(),
+  };
+
+  function setCollapsed(next) {
+    state.collapsed = !!next;
+    try {
+      localStorage.setItem(COLLAPSE_KEY, state.collapsed ? "1" : "0");
+    } catch (e) {
+      /* persistence is best-effort */
+    }
+    render();
+  }
 
   function el(tag, opts) {
     var n = document.createElement(tag);
@@ -61,25 +90,71 @@
     if (dur) meta.push(dur);
     var f0 = session.headlines && session.headlines.f0;
     if (f0 != null) meta.push("median " + Math.round(f0) + " Hz");
-    var btn = el("button", {
-      class: "lib-row" + (session.id === state.activeId ? " on" : ""),
-      attrs: { type: "button", "data-session-id": session.id, "aria-pressed": session.id === state.activeId ? "true" : "false" },
+    var name = displayName(session);
+    var select = el("button", {
+      class: "lib-row-main min-w-0 flex-1",
+      attrs: { type: "button", "aria-pressed": session.id === state.activeId ? "true" : "false" },
       on: { click: function () { if (state.onSelect) state.onSelect(session.id); } },
       children: [
         el("span", {
           class: "font-600 truncate block",
-          text: displayName(session),
+          text: name,
           attrs: { title: session.filename || "" },
         }),
         el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: meta.join(" · ") }),
       ],
     });
-    return btn;
+    // Delete lives beside the select target, not inside it (buttons cannot
+    // nest); app.js owns the confirm + DELETE + open-pane teardown.
+    var del = el("button", {
+      class: "lib-row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
+      on: { click: function () { if (state.onDelete) state.onDelete(session.id); } },
+    });
+    return el("div", {
+      class: "lib-row" + (session.id === state.activeId ? " on" : ""),
+      attrs: { "data-session-id": session.id, role: "listitem" },
+      children: [select, del],
+    });
   }
 
   function render() {
     while (host.firstChild) host.removeChild(host.firstChild);
-    host.appendChild(el("p", { class: "kicker mb-3", text: "Library" }));
+    host.classList.toggle("collapsed", state.collapsed);
+    if (state.collapsed) {
+      // The whole rail folds to a single re-opener so one analysis can own
+      // the page; the list (and its fetch cache) come straight back.
+      host.appendChild(el("button", {
+        class: "lib-collapse",
+        text: "\u203a",
+        attrs: {
+          type: "button",
+          title: "Show the library",
+          "aria-label": "Show the library",
+          "aria-expanded": "false",
+        },
+        on: { click: function () { setCollapsed(false); } },
+      }));
+      return;
+    }
+    host.appendChild(el("div", {
+      class: "flex items-center justify-between mb-3",
+      children: [
+        el("p", { class: "kicker", text: "Library" }),
+        el("button", {
+          class: "lib-collapse",
+          text: "\u2039",
+          attrs: {
+            type: "button",
+            title: "Hide the library",
+            "aria-label": "Hide the library",
+            "aria-expanded": "true",
+          },
+          on: { click: function () { setCollapsed(true); } },
+        }),
+      ],
+    }));
     if (!state.sessions.length) {
       if (state.failed) {
         // A failed FIRST load is an error, not an empty library — telling a
@@ -134,13 +209,15 @@
     for (var i = 0; i < rows.length; i++) {
       var on = rows[i].getAttribute("data-session-id") === state.activeId;
       rows[i].classList.toggle("on", on);
-      rows[i].setAttribute("aria-pressed", on ? "true" : "false");
+      var select = rows[i].querySelector(".lib-row-main");
+      if (select) select.setAttribute("aria-pressed", on ? "true" : "false");
     }
   }
 
   window.VocalAnalyzerStudioLibrary = {
     init: function (callbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
+      state.onDelete = callbacks && callbacks.onDelete;
       render();
       refresh();
     },

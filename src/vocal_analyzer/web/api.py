@@ -116,6 +116,8 @@ from vocal_analyzer.web.errors import (
     CODE_JOB_READ_FAILED,
     CODE_NEURAL_UNAVAILABLE,
     CODE_NO_FILE_PROVIDED,
+    CODE_PRACTICE_DELETE_FAILED,
+    CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
     CODE_REFERENCE_EXISTS,
@@ -133,6 +135,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 from vocal_analyzer.web.practice_records import (
     append_practice_record,
+    delete_practice_record,
     load_practice_records,
 )
 from vocal_analyzer.web.preferences import (
@@ -1433,6 +1436,38 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
     return JSONResponse(saved.to_dict(), status_code=201)
 
 
+@router.delete("/practice-records/{record_id}", status_code=204)
+async def delete_practice_record_endpoint(record_id: str) -> Response:
+    """Remove one practice record from the log.
+
+    Deletes only the lightweight record; a linked full-analysis session is a
+    separate resource the client deletes via DELETE /sessions/{id} (Home's
+    delete does both when the row is linked).
+    """
+    try:
+        removed = delete_practice_record(record_id)
+    except OSError as exc:
+        # Same contract as the POST sibling: disk trouble is a structured,
+        # logged 500 — not a bare framework traceback.
+        logger.error("Failed to delete practice record %s: %s", record_id, exc)
+        return api_error_response(
+            ApiError(
+                code=CODE_PRACTICE_DELETE_FAILED,
+                message="Could not delete the practice record.",
+                status=500,
+            ),
+        )
+    if not removed:
+        return api_error_response(
+            ApiError(
+                code=CODE_PRACTICE_RECORD_NOT_FOUND,
+                message="Practice record not found",
+                status=404,
+            ),
+        )
+    return Response(status_code=204)
+
+
 @router.get("/ui/catalog")
 async def get_ui_catalog() -> JSONResponse:
     """Enumerate surfaces → legal block types / fields / caps for layout editing.
@@ -1856,6 +1891,46 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
     })
 
 
+def _result_with_live_metrics(
+    stored: dict[str, Any] | None, session_id: str
+) -> dict[str, Any] | None:
+    """Re-derive the metric displays of a stored result through the profile
+    resolved *now*.
+
+    Classification (gender coding) and target bands are display decisions, not
+    facts about the recording — but the result blob bakes them in at analysis
+    time, so a Settings change never reached already-saved sessions. Rebuild
+    ``metrics`` + ``evidence_status`` from the stored analysis on every read;
+    on *any* failure (legacy/malformed payloads, display-pipeline surprises)
+    serve the stored blob unchanged rather than failing the session view —
+    stale-but-correct displays beat a 500. The broad except is deliberate:
+    the failure is logged with the session id and a traceback, and the
+    degraded state is the pre-#344 behavior, not data loss.
+    """
+    if not isinstance(stored, dict):
+        return stored
+    analysis_payload = stored.get("analysis")
+    if not isinstance(analysis_payload, dict):
+        return stored
+    try:
+        result = AnalysisResult.from_dict(analysis_payload)
+        metric_displays = build_metric_displays(
+            result, goal_profile=_effective_profile_for_result(result)
+        )
+        refreshed = dict(stored)
+        refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
+        refreshed["evidence_status"] = build_evidence_status(metric_displays)
+    except Exception:
+        logger.warning(
+            "Serving session %s's stored metric displays: the stored analysis "
+            "would not rebuild through the live profile.",
+            session_id,
+            exc_info=True,
+        )
+        return stored
+    return refreshed
+
+
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
     """Return one completed analyze job through the session view."""
@@ -1896,7 +1971,7 @@ async def get_session(session_id: str) -> JSONResponse:
         "label": job.label,
         "timestamp": job.created_at,
         "filename": job.filename,
-        "result": job.result,
+        "result": _result_with_live_metrics(job.result, job.id),
         "has_audio": _job_has_audio(job),
     })
 

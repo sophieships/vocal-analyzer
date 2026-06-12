@@ -86,19 +86,28 @@ def _compute_formant_dispersion_hz(
     return dispersion_hz
 
 
-def _compute_vtl_cm(formant_dispersion_hz: float | None) -> float | None:
-    """Estimate vocal tract length from formant dispersion."""
+def _dispersion_and_vtl(
+    formant_dispersion_hz: float | None,
+) -> tuple[float | None, float | None]:
+    """Pair a dispersion estimate with its implied vocal tract length.
+
+    The two are one measurement in different units, and the result model
+    enforces that they are present together or both omitted. An implausible
+    VTL means the dispersion estimate itself is not credible (typically
+    clustered formant medians from noisy material), so both are discarded
+    rather than letting a half-populated pair crash the analysis.
+    """
     if formant_dispersion_hz is None or formant_dispersion_hz <= 0:
-        return None
+        return None, None
     vtl_cm = round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
     if vtl_cm > MAX_CREDIBLE_VTL_CM:
         logger.warning(
-            "Discarding implausible VTL %.2f cm derived from dispersion %.3f Hz.",
+            "Discarding implausible VTL %.2f cm (and its dispersion %.3f Hz).",
             vtl_cm,
             formant_dispersion_hz,
         )
-        return None
-    return vtl_cm
+        return None, None
+    return formant_dispersion_hz, vtl_cm
 
 
 def extract_formants(
@@ -197,11 +206,13 @@ def extract_whole_recording_formants(
     f2_median = round(float(np.median(f2_values)), 1) if f2_values else 0.0
     f3_median = round(float(np.median(f3_values)), 1) if f3_values else 0.0
     f4_median = round(float(np.median(f4_values)), 1) if f4_values else None
-    formant_dispersion_hz = _compute_formant_dispersion_hz(
-        f1=f1_median if f1_values else None,
-        f2=f2_median if f2_values else None,
-        f3=f3_median if f3_values else None,
-        f4=f4_median,
+    formant_dispersion_hz, vtl_cm = _dispersion_and_vtl(
+        _compute_formant_dispersion_hz(
+            f1=f1_median if f1_values else None,
+            f2=f2_median if f2_values else None,
+            f3=f3_median if f3_values else None,
+            f4=f4_median,
+        )
     )
 
     return WholeRecordingFormantAnalysis(
@@ -212,7 +223,7 @@ def extract_whole_recording_formants(
         f4_median=f4_median,
         formant_ceiling_hz=analysis.formant_ceiling_hz,
         formant_dispersion_hz=formant_dispersion_hz,
-        vtl_cm=_compute_vtl_cm(formant_dispersion_hz),
+        vtl_cm=vtl_cm,
     )
 
 

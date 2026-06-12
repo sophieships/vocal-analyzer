@@ -40,6 +40,52 @@ def test_home_recordings_renders_the_merged_activity_stream() -> None:
     assert 'text: "Practice"' in source
 
 
+def test_home_rows_delete_in_place() -> None:
+    """Both activity row types carry a delete: recording rows DELETE the
+    session; practice rows DELETE the record and then the linked session
+    (one user-visible take, one delete). Failures surface in the list
+    header, not just the console."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function deleteSessionRow(" in source
+    assert "function deletePracticeRow(" in source
+    assert '"Delete this practice entry and its full analysis?"' in source
+    # Both row builders render the affordance.
+    assert source.count("deleteRowButton(") >= 3  # definition + two call sites
+    # A failed delete must be visible on the page, not only in the console.
+    assert "state.deleteError" in source
+    assert "Couldn't delete the recording" in source
+    # 404 is success for a delete; anything else non-ok is an error.
+    assert source.count("resp.status !== 404") >= 2
+
+    # The two-step chain (record, then linked session) lives inside
+    # deletePracticeRow, and a partial failure must blame the right half —
+    # the record is already gone, so "couldn't delete the entry" is a lie.
+    start = source.index("function deletePracticeRow")
+    chain = source[start : source.index("function practiceRow")]
+    assert 'fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in chain
+    assert "fetch(api.deleteSession(sessionId)" in chain
+    assert "recordDeleted = true;" in chain
+    assert "Removed the practice entry, but its full analysis couldn't be deleted" in chain
+    # The catch refreshes both lists so the stale merged row clears at once.
+    assert chain.count("loadSessions()") == 2 and chain.count("loadPractice()") == 2
+
+
+def test_home_gender_coding_pill_reads_the_saved_setting() -> None:
+    """The pill used to be a static always-green link — it claimed gender
+    coding was on regardless of Settings. It must load config.toml's
+    show_classification and render the actual state (and stay neutral until
+    the config has loaded, instead of asserting a state it can't know)."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "fetch(api.getConfig())" in source
+    assert "state.genderCoding = cfg.show_classification !== false" in source
+    assert 'ctx.state.genderCoding === false ? " off" : ""' in source
+    assert '"Gender coding · " + (ctx.state.genderCoding ? "on" : "off")' in source
+    # Activation must actually refresh it, or a Settings round trip goes stale.
+    assert "loadDisplayConfig()" in source
+
+
 def test_home_linked_practice_rows_open_in_studio() -> None:
     """A practice take that saved a full analysis opens in Studio from its
     own row (mergedActivity folds the bare session row away); unlinked rows

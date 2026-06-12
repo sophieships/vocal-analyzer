@@ -124,13 +124,19 @@
 
     // Only emit a spectrum row when the range carries all three bands; a
     // malformed range is skipped so it can't abort the verdict + key numbers.
+    // With gender coding off the spectrum is withheld entirely — Settings
+    // promises "raw values and your own target band only", and these bands
+    // ARE the masculine/androgynous/feminine overlay.
     var spectrumRows = [];
-    if (hasBands(ranges.pitch)) {
+    if (codingOn && hasBands(ranges.pitch)) {
       spectrumRows.push(spectrumRow("Pitch (F0)", L.byKey(metrics, "f0"), ranges.pitch));
     }
-    if (hasBands(ranges.formant_dispersion)) {
+    if (codingOn && hasBands(ranges.formant_dispersion)) {
       spectrumRows.push(spectrumRow("Resonance · formant dispersion", L.byKey(metrics, "formant_dispersion"), ranges.formant_dispersion));
     }
+    var spectrumFootnote = codingOn
+      ? "Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender."
+      : "Reference bands hidden — your own target band still shows on the meters below.";
 
     top.classList.remove("hidden");
     top.appendChild(el("section", {
@@ -150,7 +156,7 @@
               pill,
             ] }),
             el("div", { children: spectrumRows }),
-            el("p", { class: "text-[.62rem] text-fog2 mt-2", text: "Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender." }),
+            el("p", { class: "text-[.62rem] text-fog2 mt-2", text: spectrumFootnote }),
           ] }),
         ] }),
       ],

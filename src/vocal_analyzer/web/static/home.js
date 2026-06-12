@@ -469,9 +469,82 @@
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
-        el("div", { class: "shrink-0", children: [open] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
+          open,
+          deleteRowButton(displayName, function () { deleteSessionRow(session.id, displayName); }),
+        ] }),
       ],
     });
+  }
+
+  // Quiet per-row destructive affordance, same pattern as the Studio
+  // library: hover/focus-revealed ×, named target, window.confirm gate.
+  function deleteRowButton(label, onConfirmedDelete) {
+    return el("button", {
+      class: "row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + label, "aria-label": "Delete " + label },
+      on: { click: onConfirmedDelete },
+    });
+  }
+
+  function reportDeleteError(message, err) {
+    console.warn(message, err);
+    state.deleteError = message;
+    render();
+  }
+
+  function deleteSessionRow(sessionId, label) {
+    if (!window.confirm('Delete "' + label + '"? This removes its analysis and audio.')) return;
+    fetch(api.deleteSession(sessionId), { method: "DELETE" })
+      .then(function (resp) {
+        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        state.deleteError = null;
+        return loadSessions();
+      })
+      .catch(function (err) {
+        reportDeleteError("Couldn't delete the recording — try again.", err);
+      });
+  }
+
+  function deletePracticeRow(rec, sessionId) {
+    var msg = sessionId
+      ? "Delete this practice entry and its full analysis?"
+      : "Delete this practice entry?";
+    if (!window.confirm(msg)) return;
+    // Two resources, two steps: the record first, then the linked session.
+    // recordDeleted lets the catch report which half actually failed — a
+    // partial failure must not claim "couldn't delete the entry" when the
+    // entry is already gone.
+    var recordDeleted = false;
+    fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })
+      .then(function (resp) {
+        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        recordDeleted = true;
+        return !sessionId
+          ? null
+          : fetch(api.deleteSession(sessionId), { method: "DELETE" }).then(function (sresp) {
+              if (!sresp.ok && sresp.status !== 404) throw new Error("HTTP " + sresp.status);
+            });
+      })
+      .then(function () {
+        state.deleteError = null;
+        loadSessions();
+        return loadPractice();
+      })
+      .catch(function (err) {
+        reportDeleteError(
+          recordDeleted
+            ? "Removed the practice entry, but its full analysis couldn't be deleted — try again from its own row."
+            : "Couldn't delete the practice entry — try again.",
+          err
+        );
+        // Refresh either way: after a partial failure the merged row is
+        // stale (the record is gone), and the orphaned session must
+        // resurface as its own row — with its own delete — right now.
+        loadSessions();
+        loadPractice();
+      });
   }
 
   // A saved practice session, presented inside the same Recordings list as
@@ -527,7 +600,10 @@
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
         ] }),
-        open == null ? null : el("div", { class: "shrink-0", children: [open] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
+          open,
+          deleteRowButton(rec.exercise || "Free practice", function () { deletePracticeRow(rec, sessionId); }),
+        ] }),
       ],
     });
   }
@@ -606,16 +682,26 @@
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
                 el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle", attrs: {
+                el("a", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
                   href: "#settings",
                   title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
                   "aria-label": "Gender coding — explained and changed in Settings",
                 }, children: [
                   el("span", { class: "dotx" }),
-                  document.createTextNode("Gender coding"),
+                  document.createTextNode(
+                    // Read the saved setting, don't assert "on" before it loads.
+                    ctx.state.genderCoding === null
+                      ? "Gender coding"
+                      : "Gender coding · " + (ctx.state.genderCoding ? "on" : "off")
+                  ),
                 ] }),
               ] }),
             ] }),
+            !ctx.state.deleteError ? null : el("p", {
+              class: "text-xs mb-3",
+              style: "color:var(--rust)",
+              text: ctx.state.deleteError,
+            }),
             body,
           ] }),
           side,
@@ -682,6 +768,11 @@
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Gender-coding display setting (config.toml show_classification); null
+    // until the config loads so the pill doesn't claim a state it can't know.
+    genderCoding: null,
+    // Last row-delete failure, rendered above the recordings list.
+    deleteError: null,
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -708,6 +799,21 @@
       // Home", so a transient 5xx must not blank saved sessions out of the
       // merged list (the old !ok branch replaced them with [] unlogged).
       .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
+  }
+
+  function loadDisplayConfig() {
+    return fetch(api.getConfig())
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("config fetch failed (" + resp.status + ")");
+        return resp.json();
+      })
+      .then(function (cfg) {
+        state.genderCoding = cfg.show_classification !== false;
+        render();
+      })
+      .catch(function (err) {
+        console.warn("Home: failed to load display config; pill stays neutral.", err);
+      });
   }
 
   function getMain() {
@@ -1066,9 +1172,11 @@
 
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
+    state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
     loadPractice();
+    loadDisplayConfig(); // keeps the gender-coding pill honest after Settings edits
   }
 
   function isHomeActive() {

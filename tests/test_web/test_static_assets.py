@@ -121,6 +121,25 @@ def test_practice_surface_fits_the_viewport_by_design() -> None:
     assert 'practice-trace", style: "height:auto"' not in practice_js
 
 
+def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
+    """Studio used to re-declare the dark design tokens inside #analyzer-view.
+    Once its background went transparent that pin meant near-white text on
+    light-mode's cream paper — the whole surface was illegible. Only the
+    unmigrated Benchmark view stays pinned; everything Studio renders now
+    resolves the live theme tokens."""
+    css = (STATIC_DIR / "app.css").read_text()
+
+    # The re-pin block is gone (its marker was the local color-scheme).
+    assert "#analyzer-view {\n  color-scheme: dark;" not in css
+    assert css.count("--chalk: #ecedf1") == 0  # tokens live in tokens.css only
+    # Benchmark keeps the legacy dark pin until it migrates.
+    assert "#benchmark-view {\n  background: var(--bg);" in css
+    # Light paper has less contrast headroom: the unspoken transcript words
+    # need their deeper-ink variants or they vanish into cream at 0.3 opacity.
+    assert '[data-theme="light"] .word-measured' in css
+    assert '[data-theme="light"] .word-neutral' in css
+
+
 def test_practice_transport_leads_the_stack_on_phones() -> None:
     """With two gauges stacked, Start would land below the fold on a phone —
     a Start you must scroll to is a Start that doesn't get pressed. The

@@ -266,6 +266,18 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_job_store", store)
+    # Hermetic config + prefs: the analysis/read paths resolve the effective
+    # profile via load_config()/load_preferences(), so without these the suite
+    # reads the developer's real files — toggling gender coding in the app
+    # broke three upload tests. Tests that need their own path re-monkeypatch.
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: tmp_path / "config.toml",
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
     workspace = SimpleNamespace(
         sound=object(),
         formant_analysis=SimpleNamespace(formant=object()),
@@ -2630,6 +2642,106 @@ def test_get_session_returns_full_blob(client):
     assert "summary" in result
 
 
+def test_get_session_metrics_follow_the_current_gender_coding(client):
+    """Classification is a display decision, not a fact about the recording:
+    turning gender coding off in Settings must reach sessions analyzed while
+    it was on (the blob bakes the analysis-time profile in, so serving it
+    verbatim froze the toggle — the user-reported propagation bug). Config
+    isolation comes from the client fixture."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert any(m.get("classification") for m in before), "fixture should classify by default"
+
+    assert client.put("/api/v1/config", json={"show_classification": False}).status_code == 200
+
+    after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert all(not m.get("classification") for m in after)
+
+    # And back on — the stored blob is never mutated, only the view.
+    assert client.put("/api/v1/config", json={"show_classification": True}).status_code == 200
+    again = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert any(m.get("classification") for m in again)
+
+
+def test_get_session_metrics_follow_saved_target_overrides(client):
+    """Target-band overrides ride the same read-time funnel as the gender
+    toggle (the editability keystone): reshaping the pitch target via
+    preferences must reclassify an already-saved session. A recompute that
+    resolves only the base profile would pass the toggle test and still
+    regress this."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    def f0_classification():
+        metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+        return next(m for m in metrics if m["key"] == "f0")["classification"]
+
+    assert f0_classification() == "feminine"  # fixture median 205 Hz, band 165-255
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
+    )
+    assert resp.status_code == 200
+
+    # 205 Hz now sits below the reshaped feminine band.
+    assert f0_classification() != "feminine"
+
+
+def test_get_session_refreshes_evidence_status_too(client):
+    """The recompute must replace evidence_status alongside metrics — a
+    stored sentinel value must not leak through a successful rebuild."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    store = api._get_job_store()
+    tampered = dict(store.get(session_id).result)
+    tampered["evidence_status"] = {"sentinel": True}
+    store.update(session_id, result=tampered)
+
+    served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+    assert served["evidence_status"] != {"sentinel": True}
+    assert served["evidence_status"]  # rebuilt, not blanked
+
+
+def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
+    """A legacy/malformed stored analysis must degrade to the stored metric
+    payloads (frozen display), never a 500 on the session view."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    store = api._get_job_store()
+    broken = dict(store.get(session_id).result)
+    broken["analysis"] = {"not": "an analysis payload"}
+    sentinel = [{"key": "f0", "value": 180.0, "classification": "stored-as-is"}]
+    broken["metrics"] = sentinel
+    store.update(session_id, result=broken)
+
+    resp = client.get(f"/api/v1/sessions/{session_id}")
+    assert resp.status_code == 200
+    assert resp.json()["result"]["metrics"] == sentinel
+
+
+def test_get_session_survives_display_pipeline_surprises(client, monkeypatch):
+    """The recompute's fallback contract is "never fail the session view":
+    even an exception type nobody anticipated (here AttributeError from the
+    display pipeline) must degrade to the stored payloads, not a 500."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+    stored_metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+
+    def _boom(*_args, **_kwargs):
+        raise AttributeError("display pipeline surprise")
+
+    monkeypatch.setattr(api, "build_metric_displays", _boom)
+
+    resp = client.get(f"/api/v1/sessions/{session_id}")
+    assert resp.status_code == 200
+    assert resp.json()["result"]["metrics"] == stored_metrics
+
+
 def test_get_session_audio_returns_file(client, tmp_path):
     """GET /api/v1/sessions/{id}/audio should serve the stored audio bytes."""
     _upload_with_analysis(client)
@@ -3927,6 +4039,40 @@ def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
         },
     )
     assert resp.status_code == 422
+
+
+def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
+    """DELETE removes exactly the named record (204) and answers an honest
+    404 for unknown ids — Home's row delete leans on both."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    created = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 30.0, "percent_in_target": 50.0},
+    ).json()
+
+    resp = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert resp.status_code == 204
+
+    assert client.get("/api/v1/practice-records").json()["items"] == []
+    # Idempotence is the client's job; the server reports the truth.
+    again = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert again.status_code == 404
+    assert again.json()["code"] == "practice_record_not_found"
+
+
+def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
+    """Disk trouble must answer the same way the POST sibling does — a
+    logged, coded 500 — never a bare framework traceback."""
+    monkeypatch.setattr(
+        api, "delete_practice_record", lambda _id: (_ for _ in ()).throw(OSError("disk full"))
+    )
+
+    resp = client.delete("/api/v1/practice-records/whatever")
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "practice_delete_failed"
 
 
 # ── Held realtime takes: the Save / Discard decision ──────────────────

@@ -614,37 +614,58 @@
     }
   }
 
+  // Close the open recording and return Studio to its library default —
+  // the transport's back control and deletion of the open session both land
+  // here. Stays on the Studio surface: with the library rail always visible,
+  // "back" means "put the recording down", not "leave the room".
+  function closeSession() {
+    // Invalidate any in-flight load so it can't paint the pane after close.
+    window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+    eventGeneration += 1;
+    currentJobId = null;
+    currentSessionId = null;
+    audio.pause();
+    showLoading(false);
+    hideResults();
+    emptyState.style.display = '';
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
+    // Drop the deep link without adding a history entry.
+    if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
+      window.history.replaceState(null, '', '#analyze');
+    }
+  }
+
+  const closeSessionBtn = document.getElementById('close-session-btn');
+  if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
+
   async function deleteSession(sessionId) {
     if (!window.confirm('Delete this session?')) return;
 
     try {
       const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
       if (!resp.ok && resp.status !== 404) {
-        setStatus('Failed to delete session.', true);
+        // Surface the server's structured reason, not a generic shrug.
+        const payload = await readResponseJson(resp, 'Failed to delete session.');
+        setStatus(readApiError(payload, 'Failed to delete session.'), true);
         return;
       }
-    } catch (_err) {
+    } catch (err) {
+      console.warn('Session delete failed:', err);
       setStatus('Failed to delete session: network error.', true);
       return;
     }
 
-    if (currentSessionId === sessionId) {
-      currentSessionId = null;
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
-      hideResults();
-      emptyState.style.display = '';
-      // Drop the dead deep link without adding a history entry.
-      if (window.location.hash === '#analyze/' + sessionId) {
-        window.history.replaceState(null, '', '#analyze');
-      }
-    }
+    if (currentSessionId === sessionId) closeSession();
     history.refresh();
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
   history.refresh();
   if (window.VocalAnalyzerStudioLibrary) {
-    window.VocalAnalyzerStudioLibrary.init({ onSelect: (sessionId) => openSession(sessionId) });
+    window.VocalAnalyzerStudioLibrary.init({
+      onSelect: (sessionId) => openSession(sessionId),
+      onDelete: (sessionId) => deleteSession(sessionId),
+    });
   }
 
   // ── Upload ──────────────────────────────────────────

@@ -7,41 +7,17 @@
  * report" updates.
  */
 
-/* The legacy Analyze + Benchmark dashboards are not fully theme-migrated yet;
-   pin them to the dark palette so the global light theme (the new shell) does
-   not half-apply and leave dark panels on a light page. Remove once those
-   surfaces adopt the design-system tokens. */
-#analyzer-view,
+/* The legacy Benchmark dashboard is not theme-migrated yet; pin it to the
+   dark palette so the global light theme does not half-apply and leave dark
+   panels on a light page. Remove once it adopts the design-system tokens.
+   (Studio used to be pinned the same way; its components now follow the
+   theme. The instrument visuals inside it — the canvas timeline and the
+   server-rendered vowel-chart SVGs, whose colors are baked dark — stay dark
+   panels in both themes, like hardware scopes on drafting paper.) */
 #benchmark-view {
   background: var(--bg);
   color: var(--text);
   min-height: calc(100vh - 4rem);
-}
-/* #analyzer-view now also hosts the redesigned (design-system) Studio results.
-   Re-declare the dark design tokens locally so those new components render dark
-   regardless of the global light/dark toggle, until the Analyze sidebar
-   migrates too (the rest of the view is still the legacy dark dashboard). */
-#analyzer-view {
-  color-scheme: dark;
-  --ink: #0e1014;
-  --raise: #15181f;
-  --line: #262c38;
-  --line-2: #333b49;
-  --chalk: #ecedf1;
-  --fog: #9aa1b1;
-  --fog-2: #6b7383;
-  --amber-fill: #f2b33d;
-  --amber-ink: #f2b33d;
-  --amber-deep: #b97f1c;
-  --mint: #3fd8a4;
-  --mint-ink: #4fe0ae;
-  --mint-deep: #1c8b66;
-  --rust: #e8675f;
-  --azure: #5aa0e6;
-  --f1: #5aa0e6;
-  --f2: #f2b33d;
-  --f3: #e8675f;
-  --glow: rgba(242, 179, 61, 0.1);
 }
 
 :root {
@@ -66,10 +42,9 @@ html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
   font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
-  /* Theme-aware via the design-system tokens so the new shell (rail, Home,
-     Practice) follows the light/dark toggle. The not-yet-migrated Analyze and
-     Benchmark surfaces are pinned to the dark palette above until they adopt
-     the design-system tokens. */
+  /* Theme-aware via the design-system tokens so the shell (rail, Home,
+     Studio, Practice) follows the light/dark toggle. Only the not-yet-
+     migrated Benchmark surface stays pinned to the dark palette above. */
   background: var(--ink);
   color: var(--chalk);
   line-height: 1.6;
@@ -1168,6 +1143,14 @@ body {
 .word-measured   { color: var(--andro); opacity: 0.3; }
 .word-neutral    { color: var(--text-2); opacity: 0.3; }
 
+/* Light paper carries far less contrast headroom than the dark console:
+   the same gold at 0.3 opacity disappears into cream. Deeper inks and a
+   higher floor keep the unspoken text readable without losing the
+   karaoke dim-until-spoken rhythm. */
+[data-theme="light"] .word-measured { color: var(--amber-deep); opacity: 0.5; }
+[data-theme="light"] .word-neutral { color: var(--fog); opacity: 0.5; }
+[data-theme="light"] .transcript-word:hover { background-color: rgba(0, 0, 0, 0.05); }
+
 /* Spoken (past) */
 .transcript-word.spoken { opacity: 0.55; }
 
@@ -1861,6 +1844,12 @@ footer {
     grid-template-columns: 280px minmax(0, 1fr);
     column-gap: 2.25rem;
   }
+  /* Collapsed rail: the analysis owns the page; only the re-opener column
+     remains. :has is already a dependency of this stylesheet (footer rule). */
+  #analyzer-view .dashboard:has(.studio-library.collapsed) {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+  }
   #analyzer-view .studio-library {
     position: sticky;
     top: 4rem;
@@ -1869,6 +1858,9 @@ footer {
     overflow-y: auto;
     padding: 1.5rem 1.25rem 1.5rem 0;
     border-right: 1px solid var(--line);
+  }
+  #analyzer-view .studio-library.collapsed {
+    padding-right: 0.5rem;
   }
 }
 
@@ -1879,6 +1871,27 @@ footer {
     overflow-y: auto;
     border-bottom: 1px solid var(--line);
   }
+  #analyzer-view .studio-library.collapsed {
+    padding: 0.6rem 0 0.5rem;
+  }
+}
+
+.lib-collapse {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.lib-collapse:hover {
+  color: var(--chalk);
+  border-color: var(--fog-2);
 }
 
 .lib-list {
@@ -1888,17 +1901,12 @@ footer {
 }
 
 .lib-row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   width: 100%;
-  text-align: left;
-  background: transparent;
-  border: 0;
   border-left: 2px solid transparent;
   border-radius: 0.5rem;
-  padding: 0.55rem 0.7rem;
-  color: var(--chalk);
-  font: inherit;
-  cursor: pointer;
 }
 
 .lib-row:hover {
@@ -1909,6 +1917,75 @@ footer {
   background: color-mix(in srgb, var(--amber-fill) 9%, transparent);
   border-left-color: var(--amber-fill);
   border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.lib-row-main {
+  display: block;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.55rem 0 0.55rem 0.7rem;
+  color: var(--chalk);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Delete sits quiet until the row is hovered or keyboard-focused, then reads
+   as a destructive affordance. Always an own tab stop (opacity, not
+   display:none) so keyboard users can reach it. */
+.lib-row-del {
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.35rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog-2);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.lib-row:hover .lib-row-del,
+.lib-row-del:focus-visible,
+.lib-row.on .lib-row-del {
+  opacity: 1;
+}
+
+.lib-row-del:hover,
+.lib-row-del:focus-visible {
+  color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 12%, transparent);
+}
+
+/* Home's activity rows share the same quiet destructive affordance. */
+.row-del {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--fog-2);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.row-rec:hover .row-del,
+.row-del:focus-visible {
+  opacity: 1;
+}
+
+.row-del:hover,
+.row-del:focus-visible {
+  color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 12%, transparent);
 }
 
 #analyzer-view .sidebar {
