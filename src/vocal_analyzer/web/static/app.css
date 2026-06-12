@@ -7,41 +7,17 @@
  * report" updates.
  */
 
-/* The legacy Analyze + Benchmark dashboards are not fully theme-migrated yet;
-   pin them to the dark palette so the global light theme (the new shell) does
-   not half-apply and leave dark panels on a light page. Remove once those
-   surfaces adopt the design-system tokens. */
-#analyzer-view,
+/* The legacy Benchmark dashboard is not theme-migrated yet; pin it to the
+   dark palette so the global light theme does not half-apply and leave dark
+   panels on a light page. Remove once it adopts the design-system tokens.
+   (Studio used to be pinned the same way; its components now follow the
+   theme. The instrument visuals inside it — the canvas timeline and the
+   server-rendered vowel-chart SVGs, whose colors are baked dark — stay dark
+   panels in both themes, like hardware scopes on drafting paper.) */
 #benchmark-view {
   background: var(--bg);
   color: var(--text);
   min-height: calc(100vh - 4rem);
-}
-/* #analyzer-view now also hosts the redesigned (design-system) Studio results.
-   Re-declare the dark design tokens locally so those new components render dark
-   regardless of the global light/dark toggle, until the Analyze sidebar
-   migrates too (the rest of the view is still the legacy dark dashboard). */
-#analyzer-view {
-  color-scheme: dark;
-  --ink: #0e1014;
-  --raise: #15181f;
-  --line: #262c38;
-  --line-2: #333b49;
-  --chalk: #ecedf1;
-  --fog: #9aa1b1;
-  --fog-2: #6b7383;
-  --amber-fill: #f2b33d;
-  --amber-ink: #f2b33d;
-  --amber-deep: #b97f1c;
-  --mint: #3fd8a4;
-  --mint-ink: #4fe0ae;
-  --mint-deep: #1c8b66;
-  --rust: #e8675f;
-  --azure: #5aa0e6;
-  --f1: #5aa0e6;
-  --f2: #f2b33d;
-  --f3: #e8675f;
-  --glow: rgba(242, 179, 61, 0.1);
 }
 
 :root {
@@ -66,10 +42,9 @@ html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
   font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
-  /* Theme-aware via the design-system tokens so the new shell (rail, Home,
-     Practice) follows the light/dark toggle. The not-yet-migrated Analyze and
-     Benchmark surfaces are pinned to the dark palette above until they adopt
-     the design-system tokens. */
+  /* Theme-aware via the design-system tokens so the shell (rail, Home,
+     Studio, Practice) follows the light/dark toggle. Only the not-yet-
+     migrated Benchmark surface stays pinned to the dark palette above. */
   background: var(--ink);
   color: var(--chalk);
   line-height: 1.6;
