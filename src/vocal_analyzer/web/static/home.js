@@ -450,6 +450,38 @@
     // baseline axis
     svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--line)", "stroke-width": "1" }));
 
+    // Left-margin value ticks (domain bottom / middle / top) — the chart had
+    // only the right-edge band labels, so off-band points were unreadable.
+    [lo, (lo + hi) / 2, hi].forEach(function (v) {
+      var tick = svgEl("text", {
+        x: padL - 8, y: y(v) + 3, "font-size": "10",
+        fill: "var(--fog-2)", "font-family": "var(--font-mono)", "text-anchor": "end",
+      });
+      tick.textContent = fmt(v, channel.digits);
+      svg.appendChild(tick);
+    });
+
+    // X-axis date labels: first take, the middle one (when there's room), and
+    // the latest in amber (the prototype's "now" anchor, but honest about
+    // when the take actually happened).
+    var xLabelIdx = [0];
+    var midIdx = Math.floor((points.length - 1) / 2);
+    if (points.length >= 5 && midIdx !== 0 && midIdx !== points.length - 1) xLabelIdx.push(midIdx);
+    if (points.length > 1) xLabelIdx.push(points.length - 1);
+    xLabelIdx.forEach(function (i) {
+      var isLatest = i === points.length - 1;
+      var when = dateLabel(points[i].t);
+      if (!when) return;
+      var lbl = svgEl("text", {
+        x: x(i), y: H - padB + 20, "font-size": "10",
+        fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
+        "font-family": "var(--font-mono)",
+        "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
+      });
+      lbl.textContent = when;
+      svg.appendChild(lbl);
+    });
+
     var d = points.map(function (p, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
     svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
     points.forEach(function (p, i) {
