@@ -52,6 +52,31 @@
     return node;
   }
 
+  // Small stroke icons for actions (prototype): built with createElementNS,
+  // never raw-HTML strings. currentColor follows the button's text colour.
+  var ICON_PATHS = {
+    upload: "M12 16V4m0 0L7 9m5-5l5 5M5 20h14",
+    mic: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
+      + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
+  };
+  function actionIcon(name, size) {
+    var svg = svgEl("svg", {
+      width: String(size || 16),
+      height: String(size || 16),
+      viewBox: "0 0 24 24",
+      fill: "none",
+      "aria-hidden": "true",
+    });
+    svg.appendChild(svgEl("path", {
+      d: ICON_PATHS[name],
+      stroke: "currentColor",
+      "stroke-width": "1.7",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }));
+    return svg;
+  }
+
   function fmt(value, digits) {
     if (value == null || isNaN(value)) return "—";
     return Number(value).toFixed(digits == null ? 0 : digits);
@@ -212,21 +237,41 @@
 
   // ── block render functions ────────────────────────────────────────────────
 
-  function renderHero(block, ctx) {
+  // Hero subline with the prototype's emphasis: mono numbers, the relation
+  // phrase amber when off band / mint when inside it. Plain sentence (no
+  // colour) when there is no take or no band to relate to.
+  function heroSubline(ctx) {
+    var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
     var latest = ctx.state.sessions[0];
-    var focus = "Upload a recording or start practice to begin tracking your voice.";
-    if (latest && latest.headlines && latest.headlines.f0 != null) {
-      var f0 = latest.headlines.f0;
-      var band = channelBand(CHANNELS[0], ctx.state.targets);
-      var rel = null;
-      if (band) {
-        if (f0 < band[0]) rel = fmt(band[0] - f0, 0) + " Hz below your target band";
-        else if (f0 > band[1]) rel = fmt(f0 - band[1], 0) + " Hz above your target band";
-        else rel = "inside your target band";
-      }
-      focus = "Your latest take came in at " + fmt(f0, 0) + " Hz"
-        + (rel ? " — " + rel + "." : ".");
+    var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
+    if (f0 == null) {
+      p.textContent = "Upload a recording or start practice to begin tracking your voice.";
+      return p;
     }
+    p.appendChild(document.createTextNode("Your latest take came in at "));
+    p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
+    var rel = M.bandRelation(f0, channelBand(CHANNELS[0], ctx.state.targets));
+    if (!rel) {
+      p.appendChild(document.createTextNode("."));
+      return p;
+    }
+    if (rel.state === "in") {
+      p.appendChild(document.createTextNode(" — "));
+      p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
+    } else {
+      p.appendChild(document.createTextNode(" — "));
+      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
+      p.appendChild(document.createTextNode(" "));
+      p.appendChild(el("span", {
+        class: "text-amber font-600",
+        text: rel.state + " your target band",
+      }));
+    }
+    p.appendChild(document.createTextNode("."));
+    return p;
+  }
+
+  function renderHero(block, ctx) {
     var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     picker.addEventListener("change", function () {
       if (picker.files && picker.files.length) ctx.upload(picker.files);
@@ -239,17 +284,25 @@
         el("div", { children: [
           el("p", { class: "kicker mb-3", text: todayLabel() }),
           el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
-          el("p", { class: "mt-2 text-[1.02rem] text-fog", text: focus }),
+          heroSubline(ctx),
         ] }),
         el("div", { class: "flex items-center gap-3", children: [
           el("label", {
             class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer",
             children: [
+              actionIcon("upload"),
               el("span", { text: "Upload recordings" }),
               picker,
             ],
           }),
-          el("a", { class: "btn-amber rounded-xl px-5 h-11 flex items-center gap-2 text-sm", text: "Start practice", attrs: { href: "#practice" } }),
+          el("a", {
+            class: "btn-amber rounded-xl px-5 h-11 flex items-center gap-2 text-sm",
+            attrs: { href: "#practice" },
+            children: [
+              actionIcon("mic"),
+              el("span", { text: "Start practice" }),
+            ],
+          }),
         ] }),
       ],
     });
@@ -391,6 +444,38 @@
     }
     // baseline axis
     svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--line)", "stroke-width": "1" }));
+
+    // Left-margin value ticks (domain bottom / middle / top) keep off-band —
+    // and band-less — charts readable; the right edge only labels the band.
+    [lo, (lo + hi) / 2, hi].forEach(function (v) {
+      var tick = svgEl("text", {
+        x: padL - 8, y: y(v) + 3, "font-size": "10",
+        fill: "var(--fog-2)", "font-family": "var(--font-mono)", "text-anchor": "end",
+      });
+      tick.textContent = fmt(v, channel.digits);
+      svg.appendChild(tick);
+    });
+
+    // X-axis date labels: first take, the middle one (5+ points), and the
+    // latest in amber (the prototype's "now" anchor, but honest about when
+    // the take actually happened).
+    var xLabelIdx = [0];
+    var midIdx = Math.floor((points.length - 1) / 2);
+    if (points.length >= 5 && midIdx !== 0 && midIdx !== points.length - 1) xLabelIdx.push(midIdx);
+    if (points.length > 1) xLabelIdx.push(points.length - 1);
+    xLabelIdx.forEach(function (i) {
+      var isLatest = i === points.length - 1;
+      var when = dateLabel(points[i].t);
+      if (!when) return;
+      var lbl = svgEl("text", {
+        x: x(i), y: H - padB + 20, "font-size": "10",
+        fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
+        "font-family": "var(--font-mono)",
+        "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
+      });
+      lbl.textContent = when;
+      svg.appendChild(lbl);
+    });
 
     var d = points.map(function (p, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
     svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
@@ -636,12 +721,56 @@
     });
   }
 
+  // Shared dropzone (prototype parity): circled upload icon, "browse files"
+  // as the visible affordance, format caption BELOW the box so the drop
+  // target itself stays scannable.
+  function dropzone(ctx) {
+    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+    input.addEventListener("change", function () {
+      if (input.files && input.files.length) ctx.upload(input.files);
+      input.value = "";
+    });
+    var circle = el("span", {
+      class: "w-11 h-11 mx-auto mb-3 grid place-items-center rounded-full",
+      style: "background:color-mix(in srgb, var(--amber-fill) 12%, transparent); "
+        + "border:1px solid color-mix(in srgb, var(--amber-fill) 32%, transparent); "
+        + "color:var(--amber-ink)",
+      children: [actionIcon("upload", 20)],
+    });
+    return el("div", { children: [
+      el("label", {
+        class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
+        children: [
+          circle,
+          el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
+          el("span", { class: "block text-xs mt-1 text-fog2", children: [
+            document.createTextNode("or "),
+            el("span", { class: "text-amber", text: "browse files" }),
+            document.createTextNode(" · multiple OK"),
+          ] }),
+          input,
+        ],
+      }),
+      el("p", {
+        class: "text-xs mt-3 leading-relaxed text-fog2",
+        text: "WAV · MP3 · AIFF. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
+      }),
+    ] });
+  }
+
+  // Dozens of saved practice takes must not bury real recordings: the merged
+  // stream shows the newest few by default, with an explicit expander.
+  var ACTIVITY_CAP = 6;
+
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
-    M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords).forEach(function (entry) {
+    var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
+    var total = entries.length;
+    var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
+    (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
       rows.push(entry.kind === "practice"
         ? practiceRow(entry.item, entry.sessionId)
         : recordingRow(entry.item));
@@ -652,20 +781,17 @@
     } else {
       body = el("div", { children: rows });
     }
-    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
-    input.addEventListener("change", function () {
-      if (input.files && input.files.length) ctx.upload(input.files);
-      input.value = "";
+    var expander = total <= ACTIVITY_CAP ? null : el("button", {
+      class: "mt-5 text-xs nav-link",
+      text: capped ? "Show all " + total + " recordings →" : "Show fewer ←",
+      attrs: { type: "button", "aria-expanded": capped ? "false" : "true" },
+      on: { click: function () {
+        state.showAllActivity = !state.showAllActivity;
+        render();
+      } },
     });
     var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [
-      el("label", {
-        class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
-        children: [
-          el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
-          el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
-          input,
-        ],
-      }),
+      dropzone(ctx),
       el("div", { class: "rule mt-7 pt-6", children: [
         el("p", { class: "kicker mb-3", text: "Practice loop" }),
         el("p", { class: "text-sm text-fog", text: "Practice uses your current target band, then Home tracks saved practice alongside recordings." }),
@@ -703,6 +829,7 @@
               text: ctx.state.deleteError,
             }),
             body,
+            expander,
           ] }),
           side,
         ] }),
@@ -711,26 +838,12 @@
   }
 
   function renderUpload(block, ctx) {
-    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
-    input.addEventListener("change", function () {
-      if (input.files && input.files.length) ctx.upload(input.files);
-      input.value = "";
-    });
-    var label = el("label", {
-      class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
-      children: [
-        el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
-        el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
-        input,
-      ],
-    });
     return el("section", {
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "upload" },
       children: [
         el("p", { class: "kicker mb-4", text: "Add recordings" }),
-        label,
-        el("p", { class: "text-xs mt-3 text-fog2", text: "Analyzed in the background with your saved defaults — they appear above as they finish." }),
+        dropzone(ctx),
       ],
     });
   }
@@ -750,6 +863,29 @@
     });
   }
 
+  function monthStatCell(value, label, amber) {
+    return el("div", { children: [
+      el("div", { class: "mono text-xl font-600" + (amber ? " text-amber" : ""), text: value }),
+      el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: label }),
+    ] });
+  }
+
+  function renderMonthStats(block, ctx) {
+    var stats = M.monthStats(ctx.state.sessions, ctx.state.practiceRecords, Date.now());
+    return el("section", {
+      class: "reveal rule pt-7 pb-9",
+      attrs: { "data-block": "this_month" },
+      children: [
+        el("p", { class: "kicker mb-4", text: "This month" }),
+        el("div", { class: "grid grid-cols-3 gap-3 text-center max-w-[22rem]", children: [
+          monthStatCell(String(stats.sessions), "sessions"),
+          monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
+          monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
+        ] }),
+      ],
+    });
+  }
+
   D.registerBlock("hero", renderHero);
   D.registerBlock("standing_strip", renderStrip);
   D.registerBlock("progress_chart", renderProgress);
@@ -757,12 +893,18 @@
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
   D.registerBlock("metric_channel", renderMetricChannel);
+  D.registerBlock("this_month", renderMonthStats);
 
+  // suggested_focus is part of the default flow (prototype: the "Suggested
+  // focus → Practice this" loop) — it must stay in the default layout or the
+  // loop only exists for users who add it by hand in Customize.
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
     { id: "progress", type: "progress_chart", fields: ["f0"] },
+    { id: "suggested", type: "suggested_focus" },
     { id: "recordings", type: "recordings" },
+    { id: "month", type: "this_month" },
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
@@ -773,6 +915,8 @@
     genderCoding: null,
     // Last row-delete failure, rendered above the recordings list.
     deleteError: null,
+    // Transient per-visit expansion of the capped activity stream.
+    showAllActivity: false,
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -1173,6 +1317,7 @@
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
+    state.showAllActivity = false; // each visit opens with the capped stream
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
     loadPractice();

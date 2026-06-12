@@ -61,6 +61,26 @@
     return 0;
   }
 
+  // Where a value sits relative to a [low, high] band ->
+  // {state: 'below'|'in'|'above', delta} or null when either side is missing.
+  // The hero subline renders from this so the below/above arithmetic is
+  // testable without a DOM.
+  function bandRelation(value, band) {
+    if (value == null || isNaN(value) || !band) return null;
+    if (value < band[0]) return { state: "below", delta: band[0] - value };
+    if (value > band[1]) return { state: "above", delta: value - band[1] };
+    return { state: "in", delta: 0 };
+  }
+
+  // "36m" under an hour, then hours:minutes ("2:40"); zero-ish input floors
+  // at "0m" rather than faking precision.
+  function practicedLabel(seconds) {
+    if (!seconds || isNaN(seconds) || seconds < 60) return "0m";
+    var minutes = Math.round(seconds / 60);
+    if (minutes < 60) return minutes + "m";
+    return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
+  }
+
   // Goal-direction semantics for a headline delta: "good" when the latest
   // take moved toward (or into) the target band, "bad" when it moved away,
   // "neutral" when there's no band, no meaningful change, or movement within
@@ -123,12 +143,50 @@
     return entries;
   }
 
+  // "This month" stats from the same deduped activity stream the recordings
+  // list renders (a practice take with a linked session counts once):
+  //   sessions  — activity entries in the current calendar month
+  //   streakDays — consecutive days with any activity ending today (a day of
+  //                grace: an unbroken run through yesterday still counts —
+  //                the streak shouldn't read 0 before today's practice)
+  //   practicedSeconds — practice duration recorded this month
+  function monthStats(sessions, practiceRecords, nowMs) {
+    var now = new Date(nowMs);
+    var entries = mergedActivity(sessions, practiceRecords);
+    var activityDays = {};
+    var monthCount = 0;
+    var practicedSeconds = 0;
+    function dayKey(d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+    entries.forEach(function (entry) {
+      if (!entry.at) return; // unparseable timestamps don't fake activity
+      var d = new Date(entry.at);
+      activityDays[dayKey(d)] = true;
+      var inMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      if (!inMonth) return;
+      monthCount += 1;
+      if (entry.kind === "practice" && entry.item && entry.item.duration_seconds) {
+        practicedSeconds += entry.item.duration_seconds;
+      }
+    });
+    var streak = 0;
+    var cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!activityDays[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    while (activityDays[dayKey(cursor)]) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1); // calendar step (DST-safe)
+    }
+    return { sessions: monthCount, streakDays: streak, practicedSeconds: practicedSeconds };
+  }
+
   root.vaHomeMath = {
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,
+    bandRelation: bandRelation,
+    practicedLabel: practicedLabel,
     deltaDirection: deltaDirection,
     filterRecentPoints: filterRecentPoints,
     mergedActivity: mergedActivity,
+    monthStats: monthStats,
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -121,6 +121,89 @@ assert.strictEqual(dedup[0].sessionId, 's-take', 'linked practice row carries it
 assert.strictEqual(dedup[1].sessionId, 's-upload', 'session rows carry their own id');
 assert.strictEqual(dedup[2].sessionId, null, 'a dangling session_id resolves to null');
 
+// monthStats: counts the deduped activity stream, practice time, and the
+// day streak (with one day of grace before today's first practice).
+var NOW = new Date(2026, 5, 11, 12).getTime(); // local Jun 11 2026, noon
+function iso(y, mo, d, h) { return new Date(y, mo, d, h == null ? 10 : h).toISOString(); }
+var msSessions = [
+  { id: 's1', timestamp: iso(2026, 5, 10) },      // June, yesterday
+  { id: 's2', timestamp: iso(2026, 5, 9) },       // June
+  { id: 's3', timestamp: iso(2026, 4, 28) },      // May -> not this month
+];
+var msPractice = [
+  { id: 'p1', timestamp: iso(2026, 5, 10, 18), duration_seconds: 600 },           // June
+  // claims s2:
+  { id: 'p2', timestamp: iso(2026, 5, 9, 18), duration_seconds: 300, session_id: 's2' },
+  { id: 'p3', timestamp: iso(2026, 4, 28, 18), duration_seconds: 900 },           // May
+];
+var stats = M.monthStats(msSessions, msPractice, NOW);
+// June entries after dedupe: s1, p1, p2 (s2 folded into p2) = 3
+assert.strictEqual(stats.sessions, 3, 'this-month count uses the deduped stream');
+assert.strictEqual(stats.practicedSeconds, 900, 'June practice time only (600 + 300)');
+// activity on Jun 9 + Jun 10, nothing today -> grace day keeps the streak at 2
+assert.strictEqual(stats.streakDays, 2, 'unbroken run through yesterday still counts');
+
+// activity today extends the streak; a gap breaks it
+var todayStats = M.monthStats([{ id: 't', timestamp: iso(2026, 5, 11) }], [], NOW);
+assert.strictEqual(todayStats.streakDays, 1, 'today alone -> streak 1');
+var gap = M.monthStats([{ id: 'g', timestamp: iso(2026, 5, 8) }], [], NOW);
+assert.strictEqual(gap.streakDays, 0, 'no activity today or yesterday -> streak 0');
+
+// empty / junk input
+assert.deepStrictEqual(
+  M.monthStats(null, null, NOW),
+  { sessions: 0, streakDays: 0, practicedSeconds: 0 }
+);
+assert.strictEqual(
+  M.monthStats([{ id: 'x', timestamp: 'not-a-date' }], [], NOW).sessions, 0,
+  'unparseable timestamps never count'
+);
+
+// monthStats year guard: the same calendar month a year earlier must not count
+var lastYear = M.monthStats(
+  [{ id: 'old', timestamp: iso(2025, 5, 10) }],
+  [{ id: 'oldp', timestamp: iso(2025, 5, 10, 18), duration_seconds: 500 }],
+  NOW
+);
+assert.strictEqual(lastYear.sessions, 0, 'June 2025 is not "this month" in June 2026');
+assert.strictEqual(lastYear.practicedSeconds, 0, 'old practice time does not count');
+
+// streak across a month boundary (the setDate rollover is load-bearing)
+var JULY1 = new Date(2026, 6, 1, 12).getTime();
+var boundary = M.monthStats(
+  [{ id: 'b1', timestamp: iso(2026, 5, 30) }, { id: 'b2', timestamp: iso(2026, 5, 29) }],
+  [],
+  JULY1
+);
+assert.strictEqual(boundary.streakDays, 2, 'streak walks back across the month edge');
+
+// a duration-less practice record must not NaN the practiced sum
+var noDur = M.monthStats(
+  [],
+  [
+    { id: 'd1', timestamp: iso(2026, 5, 10, 9), duration_seconds: 240 },
+    { id: 'd2', timestamp: iso(2026, 5, 10, 10) },
+  ],
+  NOW
+);
+assert.strictEqual(noDur.practicedSeconds, 240, 'missing duration contributes 0, not NaN');
+
+// bandRelation: the hero subline's below/in/above arithmetic
+assert.deepStrictEqual(M.bandRelation(126, [145, 175]), { state: 'below', delta: 19 });
+assert.deepStrictEqual(M.bandRelation(160, [145, 175]), { state: 'in', delta: 0 });
+assert.deepStrictEqual(M.bandRelation(190, [145, 175]), { state: 'above', delta: 15 });
+assert.strictEqual(M.bandRelation(null, [145, 175]), null, 'no value -> null');
+assert.strictEqual(M.bandRelation(126, null), null, 'no band -> null');
+
+// practicedLabel: minutes under an hour, hours:minutes (zero-padded) after
+assert.strictEqual(M.practicedLabel(0), '0m');
+assert.strictEqual(M.practicedLabel(45), '0m', 'sub-minute floors at 0m');
+assert.strictEqual(M.practicedLabel(2280), '38m');
+assert.strictEqual(M.practicedLabel(3570), '1:00', '59.5 min rounds to the hour');
+assert.strictEqual(M.practicedLabel(9600), '2:40');
+assert.strictEqual(M.practicedLabel(7500), '2:05', 'minutes zero-pad');
+assert.strictEqual(M.practicedLabel(null), '0m');
+
 console.log('OK');
 """
 

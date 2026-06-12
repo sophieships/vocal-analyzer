@@ -71,6 +71,7 @@ _HOME_BLOCKS = (
     # recordings list now; preferences.py strips the block from saved layouts.
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
+    BlockType("this_month", "This month (sessions · streak · practiced)"),
     BlockType(
         "metric_channel",
         "Extra metric channel",

@@ -97,3 +97,33 @@ def test_home_linked_practice_rows_open_in_studio() -> None:
     assert "var open = !sessionId ? null :" in practice_fn
     assert 'text: "Open in Studio"' in practice_fn
     assert "window.VocalAnalyzerApp.openSession(sessionId)" in practice_fn
+
+
+def test_home_activity_stream_is_capped_with_an_expander() -> None:
+    """Dozens of saved practice takes must not bury real recordings: the merged
+    stream renders at most ACTIVITY_CAP rows by default, with an explicit
+    "Show all N recordings" expander that flips a transient per-visit flag
+    (reset on every activation so Home always opens compact)."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "var ACTIVITY_CAP = 6" in source
+    assert "entries.slice(0, ACTIVITY_CAP)" in source
+    assert '"Show all " + total + " recordings' in source
+    assert "state.showAllActivity = !state.showAllActivity" in source
+    # The reset must live in activate() so every visit re-opens compact.
+    activate_body = source[
+        source.index("function activate()") : source.index("function isHomeActive()")
+    ]
+    assert "state.showAllActivity = false" in activate_body
+
+
+def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
+    """The default layout must carry suggested_focus (the "Suggested focus →
+    Practice this" loop, which was registered but reachable only via a manual
+    Customize add) and the new this_month stats block."""
+    source = (STATIC_DIR / "home.js").read_text()
+    layout_start = source.index("var DEFAULT_HOME_LAYOUT")
+    layout = source[layout_start : source.index("];", layout_start)]
+
+    assert 'type: "suggested_focus"' in layout
+    assert 'type: "this_month"' in layout
