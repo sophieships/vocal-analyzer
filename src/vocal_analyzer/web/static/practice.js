@@ -155,9 +155,15 @@
     g.band = svgEl("path", { class: "ring-band", d: "" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
     g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
+    // Band-edge numerals just outside the arc (prototype): the ring says
+    // where the band IS, not only that one exists.
+    g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
+    g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
     svg.appendChild(g.band);
     svg.appendChild(g.prog);
     svg.appendChild(g.ind);
+    svg.appendChild(g.loLabel);
+    svg.appendChild(g.hiLabel);
     g.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
     g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
@@ -180,6 +186,18 @@
         "d",
         band ? L.describeArc(CX, CY, R, ang(band.low), ang(band.high)) : ""
       );
+      [[g.loLabel, band && band.low], [g.hiLabel, band && band.high]].forEach(function (pair) {
+        var node = pair[0], value = pair[1];
+        if (value == null) {
+          node.setAttribute("visibility", "hidden");
+          return;
+        }
+        var pt = L.polar(CX, CY, R + 22, ang(value));
+        node.setAttribute("x", pt.x.toFixed(1));
+        node.setAttribute("y", (pt.y + 3).toFixed(1));
+        node.textContent = String(Math.round(value));
+        node.setAttribute("visibility", "visible");
+      });
     };
 
     g.renderIdle = function (label) {

@@ -318,3 +318,15 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     assert "Math.round((state.inTargetS / state.voicedS) * 100)" in source
     # A new take starts the counters fresh.
     assert "state.inTargetS = 0;" in source
+
+
+def test_practice_ring_labels_its_band_edges() -> None:
+    """The ring shows WHERE the band sits, not just that one exists: band-edge
+    Hz numerals render just outside the arc (R + 22) and hide with the band
+    (a profile that targets nothing shows no stray numbers)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "g.loLabel" in source and "g.hiLabel" in source
+    assert "L.polar(CX, CY, R + 22, ang(value))" in source
+    assert 'node.setAttribute("visibility", "hidden")' in source
+    assert "node.textContent = String(Math.round(value))" in source
