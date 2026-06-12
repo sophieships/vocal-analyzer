@@ -266,6 +266,18 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api, "_upload_dir", upload_dir)
     monkeypatch.setattr(api, "_job_store", store)
+    # Hermetic config + prefs: the analysis/read paths resolve the effective
+    # profile via load_config()/load_preferences(), so without these the suite
+    # reads the developer's real files — toggling gender coding in the app
+    # broke three upload tests. Tests that need their own path re-monkeypatch.
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: tmp_path / "config.toml",
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
     workspace = SimpleNamespace(
         sound=object(),
         formant_analysis=SimpleNamespace(formant=object()),
