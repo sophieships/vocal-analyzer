@@ -53,6 +53,14 @@
         + "Vocal-tract length (cm) is the same measurement; pick the unit under Display.",
       vtl: true,
     },
+    {
+      key: "expressiveness",
+      label: "Expressiveness (pitch variation)",
+      help: "Pitch standard deviation in semitones — how much your pitch moves while "
+        + "speaking. No gendered reference range; the default is a typical "
+        + "conversational span.",
+      vtl: false,
+    },
   ];
 
   function el(tag, opts) {
@@ -312,9 +320,10 @@
     }
 
     var valid = L.validateBand(band.low, band.high);
+    var unit = (L.DOMAINS[metric.key] && L.DOMAINS[metric.key].unit) || "Hz";
     var controls = [
       lowInput, el("span", { class: "to", text: "–" }), highInput,
-      el("span", { class: "to", text: "Hz" }),
+      el("span", { class: "to", text: unit }),
     ];
     if (defaultBand && !L.bandsEqual(defaultBand, band)) {
       controls.push(el("a", { class: "reset-link ml-1", text: "reset",
@@ -332,8 +341,11 @@
     ] });
   }
 
+  // Hz bands are whole numbers; the ST band keeps one decimal (3.5 ST must
+  // not render — or clamp-report — as 4).
   function fmt(value) {
-    return Number.isFinite(value) ? String(Math.round(value)) : "";
+    if (!Number.isFinite(value)) return "";
+    return String(Math.round(value * 10) / 10);
   }
 
   // ── interactions ────────────────────────────────────────────────────────────
@@ -356,7 +368,8 @@
     // A finite entry outside the sanity domain is silently rewritten by the
     // clamp — tell the user instead of letting their value change unexplained.
     if (Number.isFinite(num) && clamped[edge] !== num) {
-      setStatus("Outside the supported range — capped to " + fmt(clamped[edge]) + " Hz.");
+      var unit = (L.DOMAINS[metricKey] && L.DOMAINS[metricKey].unit) || "Hz";
+      setStatus("Outside the supported range — capped to " + fmt(clamped[edge]) + " " + unit + ".");
       syncSaveButton();
     } else {
       syncControls();

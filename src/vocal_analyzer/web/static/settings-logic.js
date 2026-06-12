@@ -17,6 +17,9 @@
   var DOMAINS = {
     pitch: { min: 60, max: 400, unit: "Hz", step: 1 },
     resonance: { min: 700, max: 1800, unit: "Hz", step: 5 },
+    // Pitch SD in semitones — ~2-4 ST is typical conversational speech, so
+    // the guard only rejects clearly-implausible entries.
+    expressiveness: { min: 0.5, max: 12, unit: "ST", step: 0.1 },
   };
 
   function isNum(v) { return typeof v === "number" && isFinite(v); }
