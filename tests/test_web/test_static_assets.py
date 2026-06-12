@@ -140,17 +140,20 @@ def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
     assert '[data-theme="light"] .word-neutral' in css
 
 
-def test_practice_transport_leads_the_stack_on_phones() -> None:
-    """With two gauges stacked, Start would land below the fold on a phone —
-    a Start you must scroll to is a Start that doesn't get pressed. The
-    transport flex-orders to the top of the hero column under 640px."""
+def test_practice_transport_lives_in_the_sticky_bar() -> None:
+    """Start must never land below the fold — a Start you must scroll to is a
+    Start that doesn't get pressed. The transport (status · Stop · Start) sits
+    inside the sticky practice bar, so no viewport needs a reorder hack (the
+    old sub-640px `order: -1` rule is gone)."""
     css = (STATIC_DIR / "app.css").read_text()
     practice_js = (STATIC_DIR / "practice.js").read_text()
 
     assert "practice-transport" in practice_js
-    assert "@media (max-width: 639.98px)" in css
-    mobile = css[css.index("@media (max-width: 639.98px)") :]
-    assert ".practice-transport" in mobile.split("}")[0] + "}" or "order: -1" in mobile
+    bar = practice_js[practice_js.index('class: "practice-bar') :]
+    bar = bar[: bar.index("main.appendChild")]
+    assert "practice-transport" in bar, "the transport cluster must render inside the bar"
+    assert "ui.stopBtn" in bar and "ui.startBtn" in bar
+    assert ".practice-transport {\n    order: -1;" not in css
 
 
 def test_static_index_has_settings_affordance() -> None:

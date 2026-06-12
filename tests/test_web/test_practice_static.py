@@ -118,16 +118,18 @@ def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
 def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     """The hero's left bay is a two-state machine: gauges while idle/running,
     the recap once a take ends. The recap borrows the gauges' prime space (no
-    scrolling to a bottom section), holds exactly one decision (Save/Discard —
-    the transport hides with it), and saving hands the bay back with a
-    confirmation that says where the session went."""
+    scrolling to a bottom section) and holds exactly one decision (Save/Discard
+    — Start disarms in the sticky bar so a new take can't silently abandon the
+    unsaved one), and saving hands the bay back with a confirmation that says
+    where the session went."""
     source = (STATIC_DIR / "practice.js").read_text()
 
     # Stop → recap; start, Discard, and Save success → gauges.
     assert "showRecap();" in source
     assert source.count("showGauges();") >= 3
-    # The recap state hides the transport so Save stays the one primary action.
-    assert 'ui.transportRow.style.display = "none"' in source
+    # The recap state disarms Start so Save/Discard stays the one decision.
+    recap_fn = source[source.index("function showRecap()") : source.index("function showGauges()")]
+    assert "ui.startBtn.disabled = true" in recap_fn
     assert 'ui.recapPanel.style.display = ""' in source
     # Saving returns to the gauges with the where-it-went confirmation.
     assert 'text: "View it on Home →", attrs: { href: "#home" }' in source
