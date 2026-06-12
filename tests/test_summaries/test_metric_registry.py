@@ -703,6 +703,7 @@ def test_metric_display_to_dict_round_trip_keys():
     assert all(set(d.keys()) == {
         "key",
         "label",
+        "short_label",
         "category",
         "family",
         "is_family_default",

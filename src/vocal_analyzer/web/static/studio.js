@@ -298,7 +298,11 @@
 
     var children = [
       el("div", { class: "flex items-center gap-1.5", children: [
-        el("span", { class: "text-[.6rem] text-fog2 tracking-wide truncate", text: metric.label, title: metric.tooltip || metric.label }),
+        el("span", {
+          class: "text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate",
+          text: L.shortLabelOf(metric),
+          title: metric.tooltip || metric.label,
+        }),
         evidenceDot(metric),
         infoBtn,
       ] }),

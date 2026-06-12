@@ -37,6 +37,31 @@
     "Weight & quality": "hnr_db", "Spectral & sibilants": "alpha_ratio",
   };
 
+  // Compact cell labels for sessions whose payloads predate the registry's
+  // `short_label` field. Mirrors _SHORT_LABELS in metric_registry.py and is
+  // drift-checked by a Python test, like FALLBACK_FAMILY.
+  var FALLBACK_SHORT_LABEL = {
+    f0: "Median F0", f0_tilt_coherence: "F0 / tilt coherence",
+    pitch_expressiveness: "Expressiveness", f0_distribution: "Distribution",
+    pitch_range: "Pitch range", pitch_dynamism_quotient: "Dynamism (PDQ)",
+    percentage_voiced: "% Voiced", formant_dispersion: "Formant dispersion",
+    vtl_cm: "Vocal tract length", f1_median: "F1 median", f2_median: "F2 median",
+    f3_median: "F3 median", f4_median: "F4 median",
+    formant_ceiling_hz: "Formant ceiling", per_vowel_coverage: "Per-vowel coverage",
+    hnr_db: "HNR · clarity", cpps_db: "CPPS", voice_quality: "Voice quality H1*",
+    voice_quality_perception: "PVQD perception", jitter_local: "Jitter",
+    shimmer_local: "Shimmer", alpha_ratio: "Alpha ratio",
+    hammarberg_index: "Hammarberg", spectral_slope: "Spectral slope",
+    sibilant_cog: "Sibilant CoG", sibilant_spread: "Sibilant spread",
+    sibilant_skewness: "Sibilant skewness", sibilant_kurtosis: "Sibilant kurtosis",
+    speaker_similarity: "Speaker similarity", num_voiced_frames: "Voiced frames",
+    duration_seconds: "Duration", sample_rate: "Sample rate",
+  };
+
+  function shortLabelOf(m) {
+    return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
+  }
+
   // Evidence tier -> dot class + legend label.
   var EVIDENCE = {
     "externally anchored": { cls: "ev-anchored", label: "Externally anchored" },
@@ -299,6 +324,8 @@
     FAMILY_ORDER: FAMILY_ORDER,
     FALLBACK_FAMILY: FALLBACK_FAMILY,
     FALLBACK_DEFAULT: FALLBACK_DEFAULT,
+    FALLBACK_SHORT_LABEL: FALLBACK_SHORT_LABEL,
+    shortLabelOf: shortLabelOf,
     EVIDENCE: EVIDENCE,
     byKey: byKey,
     familyOf: familyOf,

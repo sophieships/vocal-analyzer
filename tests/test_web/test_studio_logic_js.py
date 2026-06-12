@@ -62,6 +62,13 @@ assert.strictEqual(
   L.isLead({ key: 'f0', is_family_default: true, family: 'Pitch' }), true, 'server default',
 );
 
+// shortLabelOf: server short_label wins; fallback map for pre-tagging
+// sessions; full label, then key, as last resorts
+assert.strictEqual(L.shortLabelOf({ key: 'f0', short_label: 'Median F0' }), 'Median F0');
+assert.strictEqual(L.shortLabelOf({ key: 'formant_dispersion' }), 'Formant dispersion');
+assert.strictEqual(L.shortLabelOf({ key: 'mystery', label: 'Mystery Metric' }), 'Mystery Metric');
+assert.strictEqual(L.shortLabelOf({ key: 'mystery' }), 'mystery');
+
 // bandState: below / in / above with delta to the nearest band edge
 assert.deepStrictEqual(L.bandState(126, { low: 145, high: 175 }), { state: 'below', delta: 19 });
 assert.deepStrictEqual(L.bandState(160, { low: 145, high: 175 }), { state: 'in', delta: 0 });
@@ -291,4 +298,26 @@ def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
     py_map = {key: family.value for key, family in _METRIC_FAMILIES.items()}
     assert js_map == py_map, (
         "studio-logic.js FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
+    )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
+    """The JS FALLBACK_SHORT_LABEL map must not drift from the Python registry."""
+    import json
+
+    from vocal_analyzer.summaries.metric_registry import _SHORT_LABELS
+
+    dump = tmp_path / "dump.cjs"
+    dump.write_text(
+        "const fs=require('fs');const vm=require('vm');global.window=undefined;"
+        f"vm.runInThisContext(fs.readFileSync({str(STUDIO_LOGIC_JS)!r},'utf8'));"
+        "process.stdout.write(JSON.stringify(globalThis.vaStudioLogic.FALLBACK_SHORT_LABEL));",
+        encoding="utf-8",
+    )
+    out = subprocess.run(["node", str(dump)], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    js_map = json.loads(out.stdout)
+    assert js_map == dict(_SHORT_LABELS), (
+        "studio-logic.js FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
     )

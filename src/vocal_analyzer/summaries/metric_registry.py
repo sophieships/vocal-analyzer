@@ -129,6 +129,51 @@ assert all(
 assert MetricFamily.OTHER not in _FAMILY_DEFAULT_KEYS
 
 
+# Short display labels for compact surfaces (the Studio patch-bay cells render
+# these uppercase). The full ``label`` stays canonical for reports and
+# tooltips; keys absent here fall back to it. Keep entries terse enough that
+# a bay cell never truncates ("Resonance Proxy (Formant D…" was the bug).
+_SHORT_LABELS: Final[dict[str, str]] = {
+    "f0": "Median F0",
+    "f0_tilt_coherence": "F0 / tilt coherence",
+    "pitch_expressiveness": "Expressiveness",
+    "f0_distribution": "Distribution",
+    "pitch_range": "Pitch range",
+    "pitch_dynamism_quotient": "Dynamism (PDQ)",
+    "percentage_voiced": "% Voiced",
+    "formant_dispersion": "Formant dispersion",
+    "vtl_cm": "Vocal tract length",
+    "f1_median": "F1 median",
+    "f2_median": "F2 median",
+    "f3_median": "F3 median",
+    "f4_median": "F4 median",
+    "formant_ceiling_hz": "Formant ceiling",
+    "per_vowel_coverage": "Per-vowel coverage",
+    "hnr_db": "HNR · clarity",
+    "cpps_db": "CPPS",
+    "voice_quality": "Voice quality H1*",
+    "voice_quality_perception": "PVQD perception",
+    "jitter_local": "Jitter",
+    "shimmer_local": "Shimmer",
+    "alpha_ratio": "Alpha ratio",
+    "hammarberg_index": "Hammarberg",
+    "spectral_slope": "Spectral slope",
+    "sibilant_cog": "Sibilant CoG",
+    "sibilant_spread": "Sibilant spread",
+    "sibilant_skewness": "Sibilant skewness",
+    "sibilant_kurtosis": "Sibilant kurtosis",
+    "speaker_similarity": "Speaker similarity",
+    "num_voiced_frames": "Voiced frames",
+    "duration_seconds": "Duration",
+    "sample_rate": "Sample rate",
+}
+
+
+def metric_short_label(metric_key: str, fallback: str = "") -> str:
+    """Return the compact display label for a registry key."""
+    return _SHORT_LABELS.get(metric_key, fallback or metric_key)
+
+
 def metric_family(metric_key: str) -> MetricFamily:
     """Return the family for a registry key (``OTHER`` if untagged)."""
     return _METRIC_FAMILIES.get(metric_key, MetricFamily.OTHER)
@@ -198,10 +243,17 @@ class MetricDisplay:
     # the canonical-default policy without callers having to set anything.
     family: MetricFamily = field(init=False, default=MetricFamily.OTHER)
     is_family_default: bool = field(init=False, default=False)
+    # ``short_label`` is likewise derived from ``key`` so compact surfaces
+    # (the Studio bay cells) and the full reports can never disagree about
+    # which metric a label names. Falls back to the full ``label``.
+    short_label: str = field(init=False, default="")
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "family", metric_family(self.key))
         object.__setattr__(self, "is_family_default", is_family_default(self.key))
+        object.__setattr__(
+            self, "short_label", metric_short_label(self.key, fallback=self.label)
+        )
 
 
 EVIDENCE_STATUS_SCHEMA_VERSION: Final = "metric-evidence-status-v1"
@@ -1147,6 +1199,7 @@ def metric_display_to_dict(display: MetricDisplay) -> dict:
     return {
         "key": display.key,
         "label": display.label,
+        "short_label": display.short_label,
         "category": display.category.value,
         "family": display.family.value,
         "is_family_default": display.is_family_default,
