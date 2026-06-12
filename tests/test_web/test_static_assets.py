@@ -134,6 +134,10 @@ def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
     assert css.count("--chalk: #ecedf1") == 0  # tokens live in tokens.css only
     # Benchmark keeps the legacy dark pin until it migrates.
     assert "#benchmark-view {\n  background: var(--bg);" in css
+    # Light paper has less contrast headroom: the unspoken transcript words
+    # need their deeper-ink variants or they vanish into cream at 0.3 opacity.
+    assert '[data-theme="light"] .word-measured' in css
+    assert '[data-theme="light"] .word-neutral' in css
 
 
 def test_practice_transport_leads_the_stack_on_phones() -> None:

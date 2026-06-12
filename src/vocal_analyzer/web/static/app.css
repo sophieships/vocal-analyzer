@@ -1143,6 +1143,14 @@ body {
 .word-measured   { color: var(--andro); opacity: 0.3; }
 .word-neutral    { color: var(--text-2); opacity: 0.3; }
 
+/* Light paper carries far less contrast headroom than the dark console:
+   the same gold at 0.3 opacity disappears into cream. Deeper inks and a
+   higher floor keep the unspoken text readable without losing the
+   karaoke dim-until-spoken rhythm. */
+[data-theme="light"] .word-measured { color: var(--amber-deep); opacity: 0.5; }
+[data-theme="light"] .word-neutral { color: var(--fog); opacity: 0.5; }
+[data-theme="light"] .transcript-word:hover { background-color: rgba(0, 0, 0, 0.05); }
+
 /* Spoken (past) */
 .transcript-word.spoken { opacity: 0.55; }
 
