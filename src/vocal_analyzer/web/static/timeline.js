@@ -20,8 +20,10 @@
  * a per-frame dispersion series.
  */
 
-// Dark-theme palette (the Analyze surface is pinned dark). Hex, since canvas
-// can't read CSS custom properties.
+// Theme palette. The values below are the dark-theme fallbacks (canvas can't
+// read `var()` directly); refreshPalette() re-resolves every entry from the
+// live design tokens so the canvas follows data-theme like the rest of the
+// page instead of staying pinned dark inside the light theme.
 var TL = {
   bg: "#0E1014",
   grid: "rgba(125,134,153,0.18)",
@@ -38,6 +40,55 @@ var TL = {
   wordBorder: "rgba(242,179,61,0.20)",
   wordText: "#9AA1B1",
 };
+
+// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else (keeps the
+// fallback when a token is missing or not plain hex).
+function hexToRgba(hex, alpha) {
+  var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  var h = m[1];
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  var n = parseInt(h, 16);
+  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+}
+
+// Re-resolve the canvas palette from the live tokens (tokens.css). Solid
+// entries map 1:1 to a custom property; translucent ones derive from a token
+// plus a fixed alpha. Any unreadable token keeps its current value.
+function refreshPalette() {
+  if (typeof document === "undefined" || typeof window.getComputedStyle !== "function") return;
+  var cs = window.getComputedStyle(document.documentElement);
+  function token(name) {
+    var v = (cs.getPropertyValue(name) || "").trim();
+    return v || null;
+  }
+  var solid = {
+    bg: "--ink",
+    axisText: "--fog-2",
+    laneLabel: "--fog",
+    cursor: "--amber-fill",
+    pitch: "--amber-ink",
+    disp: "--mint",
+    bandText: "--mint-ink",
+    wordText: "--fog",
+  };
+  Object.keys(solid).forEach(function (key) {
+    var v = token(solid[key]);
+    if (v) TL[key] = v;
+  });
+  var translucent = {
+    grid: ["--fog-2", 0.18],
+    band: ["--mint", 0.1],
+    bandEdge: ["--mint", 0.4],
+    wave: ["--azure", 0.3],
+    wordBg: ["--amber-fill", 0.08],
+    wordBorder: ["--amber-fill", 0.2],
+  };
+  Object.keys(translucent).forEach(function (key) {
+    var v = hexToRgba(token(translucent[key][0]), translucent[key][1]);
+    if (v) TL[key] = v;
+  });
+}
 
 // Pure axis-label layout: place tick labels in priority order (first wins),
 // hiding any later label whose y-position lands within `minGap` px of an
@@ -99,6 +150,7 @@ class TimelineRenderer {
     this.data = data;
     this.ranges = ranges;
     this.duration = data.duration || 0;
+    refreshPalette(); // pick up the boot theme before first paint
     // Smooth once at load (time domain), not per frame: render only re-buckets.
     var M = window.vaTimelineMath;
     this.pitchSeries = M.bridgeGaps(
@@ -432,8 +484,16 @@ class TimelineRenderer {
     window.addEventListener("resize", () => {
       if (this.data) { this._resize(); this.render(); }
     });
+    // Theme toggles repaint the canvas with the new tokens (theme.js event).
+    window.addEventListener("va-theme-change", () => {
+      refreshPalette();
+      if (this.data) this.render();
+    });
   }
 }
 
 TimelineRenderer.layoutAxisLabels = layoutAxisLabels;
+TimelineRenderer.refreshPalette = refreshPalette;
+TimelineRenderer.hexToRgba = hexToRgba;
+TimelineRenderer.TL = TL;
 window.TimelineRenderer = TimelineRenderer;

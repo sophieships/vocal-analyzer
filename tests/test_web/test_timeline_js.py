@@ -109,6 +109,28 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
 assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
 
+// hexToRgba: hex tokens (short + long) convert; anything else returns null so
+// refreshPalette keeps the fallback instead of feeding canvas a bad colour.
+const hexToRgba = TimelineRenderer.hexToRgba;
+assert.strictEqual(hexToRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)');
+assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
+assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
+assert.strictEqual(hexToRgba('', 1), null);
+assert.strictEqual(hexToRgba(null, 1), null);
+
+// refreshPalette: resolves solid entries from the live tokens; a derived
+// translucent entry whose token is unreadable keeps its dark fallback.
+const TL = TimelineRenderer.TL;
+const fallbackBand = TL.band;
+global.document = { documentElement: {} };
+global.window.getComputedStyle = () => ({
+  getPropertyValue: (name) => ({ '--ink': '#f4f1ea', '--azure': '#3c73bd' }[name] || ''),
+});
+TimelineRenderer.refreshPalette();
+assert.strictEqual(TL.bg, '#f4f1ea', 'solid token resolved from the theme');
+assert.strictEqual(TL.wave, 'rgba(60,115,189,0.3)', 'derived token resolved with alpha');
+assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');
+
 console.log('OK');
 """
 

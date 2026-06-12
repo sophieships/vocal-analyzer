@@ -32,6 +32,13 @@
 
   function apply(theme) {
     document.documentElement.setAttribute("data-theme", theme);
+    // Canvas surfaces can't react to a CSS variable flip on their own — let
+    // them re-resolve their palettes and repaint (timeline, charts).
+    try {
+      window.dispatchEvent(new CustomEvent("va-theme-change", { detail: { theme: theme } }));
+    } catch (e) {
+      /* CustomEvent may be unavailable in stub environments; best-effort */
+    }
   }
 
   // Pre-paint: synchronous top-level call so the theme is correct before render.
