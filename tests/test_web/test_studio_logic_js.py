@@ -129,6 +129,23 @@ assert.strictEqual(
   ' Pitch height is the lever with the most headroom.'
 );
 
+// sub-half-Hz miss: never the self-contradictory "0 Hz below target"
+assert.strictEqual(
+  flat(L.verdictDetail(leads(144.7, 1300), T)),
+  'Median 145 Hz — just below your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 144.7 }, T),
+  { caption: 'just below target' }
+);
+
+// pitch-only band, in-band value: lead sentence stands alone (no closing)
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1300), { pitch: T.pitch })),
+  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.'
+);
+
 // no targets at all (tracking-only / legacy payloads) -> null (caller falls back)
 assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
 assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);

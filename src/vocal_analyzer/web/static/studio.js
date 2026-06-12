@@ -72,7 +72,10 @@
   // the verdict sentence above already says where each lead sits.
   function keyNumber(metric, label) {
     var vu = L.splitValueUnit(metric);
-    var valueRow = el("div", { class: "mt-1.5 mono text-xl font-600", text: vu ? vu.value : "—" });
+    var valueRow = el("div", {
+      class: "mt-1.5 mono text-xl font-600",
+      text: vu && vu.value !== "" ? vu.value : "—",
+    });
     if (vu && vu.unit) {
       valueRow.appendChild(el("span", { class: "text-xs text-fog2 ml-1", text: vu.unit }));
     }

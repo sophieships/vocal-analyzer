@@ -183,7 +183,10 @@
 
   function describeDelta(st) {
     if (st.state === "in") return "in your target band";
-    return Math.round(st.delta) + " Hz " + st.state + " target";
+    // A sub-half-Hz miss must not read "0 Hz below target" — say "just".
+    var rounded = Math.round(st.delta);
+    if (rounded === 0) return "just " + st.state + " target";
+    return rounded + " Hz " + st.state + " target";
   }
 
   // Status caption for one bay cell -> {caption, tone?} or null (no caption).
@@ -356,6 +359,9 @@
     var parts = [{ text: lead.name + " " }, { mono: fmtHz(lead.value) }];
     if (lead.st.state === "in") {
       parts.push({ text: " sits inside your " + fmtBand(lead.band) + " target band " });
+    } else if (Math.round(lead.st.delta) === 0) {
+      // Sub-half-Hz miss: "— 0 Hz below your band" would contradict itself.
+      parts.push({ text: " — just " + lead.st.state + " your " + fmtBand(lead.band) + " target band " });
     } else {
       parts.push({ text: " — " });
       parts.push({ mono: fmtHz(lead.st.delta) });
