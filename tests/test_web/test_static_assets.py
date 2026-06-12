@@ -84,8 +84,12 @@ def test_static_index_references_icon_family() -> None:
 def test_static_index_shows_header_logo() -> None:
     source = (STATIC_DIR / "index.html").read_text()
 
-    # The redesigned top rail brand shows the app logo and name.
-    assert '<img src="favicon.svg" alt="" width="24" height="24">' in source
+    # The brand mark is the inline waveform glyph stroked with the live amber
+    # token — the favicon <img> bakes in a dark rounded background that read
+    # as a black box on the light theme's paper.
+    assert 'M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22' in source
+    assert 'stroke="var(--amber-ink)"' in source
+    assert '<img src="favicon.svg"' not in source
     assert "Vocal&nbsp;Analyzer" in source
 
 

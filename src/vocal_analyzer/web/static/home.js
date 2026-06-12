@@ -177,18 +177,20 @@
       key: "pitch_expressiveness",
       label: "Expressiveness",
       unit: "ST",
-      target: null,
-      band: [3, 6],
+      target: "expressiveness",
+      band: [3, 6], // legacy fallback for payloads without the served band
       min: 0,
       max: 8,
       digits: 1,
     },
   ];
 
+  // The server-resolved band (overrides applied) wins; a channel's static
+  // band is only the fallback for payloads that predate it being served.
   function channelBand(channel, targets) {
-    if (channel.band) return channel.band;
-    var t = targets && targets[channel.target];
-    return t ? [t.low, t.high] : null;
+    var t = channel.target && targets ? targets[channel.target] : null;
+    if (t && t.low != null && t.high != null) return [t.low, t.high];
+    return channel.band || null;
   }
 
   function channelByKey(key) {

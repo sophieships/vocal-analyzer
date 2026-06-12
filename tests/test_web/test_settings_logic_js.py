@@ -86,6 +86,11 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(L.effectiveBand(null, null), null, 'nothing -> null');
 
+// expressiveness domain: ST clamp guard + one-decimal-friendly step
+assert.deepStrictEqual(L.clampBand('expressiveness', 0.1, 20), { low: 0.5, high: 12 });
+assert.deepStrictEqual(L.clampBand('expressiveness', 2.5, 5), { low: 2.5, high: 5 });
+assert.strictEqual(L.DOMAINS.expressiveness.unit, 'ST');
+
 console.log('OK');
 """
 

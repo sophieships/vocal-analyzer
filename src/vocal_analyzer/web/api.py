@@ -224,6 +224,36 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
 
+# The default expressiveness target band (pitch SD, semitones). Unlike pitch
+# and resonance this is profile-agnostic — there is no gendered reference
+# range for expressiveness — so the band is a typical-conversational-speech
+# span the user can reshape via target_overrides["expressiveness"]. Matches
+# the band Home's standing strip has always drawn (3-6 ST).
+EXPRESSIVENESS_METRIC: Final = "expressiveness"
+_EXPRESSIVENESS_DEFAULT_BAND: Final[dict[str, float]] = {"low": 3.0, "high": 6.0}
+
+
+def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
+    """The expressiveness target band the surfaces should draw.
+
+    None for a tracking-only profile (consistent with pitch/resonance: no
+    targets means no bands anywhere). A saved override reshapes the default;
+    a degenerate override (low >= high) falls back rather than rendering an
+    inverted band — the Settings write path validates edits.
+    """
+    if not profile.target_labels:
+        return None
+    override = load_preferences().target_overrides.get(EXPRESSIVENESS_METRIC)
+    low = override.low if override and override.low is not None else None
+    high = override.high if override and override.high is not None else None
+    if low is None:
+        low = _EXPRESSIVENESS_DEFAULT_BAND["low"]
+    if high is None:
+        high = _EXPRESSIVENESS_DEFAULT_BAND["high"]
+    if not low < high:
+        return dict(_EXPRESSIVENESS_DEFAULT_BAND)
+    return {"low": low, "high": high}
+
 
 # Headline metrics surfaced per session (Home library + standing strip + trend).
 # One canonical default field per family, matching the registry policy so Home
@@ -1630,10 +1660,19 @@ async def get_profiles() -> JSONResponse:
             # The {low, high} band this profile targets per metric, so the
             # Settings editor can prefill rows and "reset to profile default"
             # without hardcoding the reference ranges. Empty for a
-            # tracking-only profile (it targets nothing).
+            # tracking-only profile (it targets nothing). Expressiveness is
+            # profile-agnostic (no gendered reference range): reference
+            # profiles all share the same typical-speech default span.
             "target_bands": {
-                metric: _target_band(profile, metric)
-                for metric in profile.target_labels
+                **{
+                    metric: _target_band(profile, metric)
+                    for metric in profile.target_labels
+                },
+                **(
+                    {EXPRESSIVENESS_METRIC: dict(_EXPRESSIVENESS_DEFAULT_BAND)}
+                    if profile.target_labels
+                    else {}
+                ),
             },
         }
         for profile in BUILTIN_PROFILES.values()
@@ -1896,6 +1935,7 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
         "targets": {
             "pitch": _target_band(profile, PITCH_METRIC),
             "resonance": _target_band(profile, RESONANCE_METRIC),
+            "expressiveness": _expressiveness_band(profile),
         },
     })
 
