@@ -908,10 +908,14 @@
   D.registerBlock("metric_channel", renderMetricChannel);
   D.registerBlock("this_month", renderMonthStats);
 
+  // suggested_focus is part of the default flow (prototype: the "Suggested
+  // focus → Practice this" loop) — it was registered but absent here, so the
+  // rail never appeared without a manual Customize add.
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
     { id: "progress", type: "progress_chart", fields: ["f0"] },
+    { id: "suggested", type: "suggested_focus" },
     { id: "recordings", type: "recordings" },
     { id: "month", type: "this_month" },
   ];

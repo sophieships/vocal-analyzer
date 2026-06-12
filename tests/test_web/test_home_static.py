@@ -111,3 +111,15 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     assert '"Show all " + total + " recordings' in source
     assert "state.showAllActivity = !state.showAllActivity" in source
     assert "state.showAllActivity = false; // each visit opens with the capped stream" in source
+
+
+def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
+    """The default layout must carry suggested_focus (the "Suggested focus →
+    Practice this" loop) and this_month — both were registered but reachable
+    only via a manual Customize add."""
+    source = (STATIC_DIR / "home.js").read_text()
+    layout_start = source.index("var DEFAULT_HOME_LAYOUT")
+    layout = source[layout_start : source.index("];", layout_start)]
+
+    assert 'type: "suggested_focus"' in layout
+    assert 'type: "this_month"' in layout
