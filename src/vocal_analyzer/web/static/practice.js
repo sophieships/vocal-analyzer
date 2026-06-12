@@ -696,7 +696,10 @@
     pitchDisplay.reset();
     dispersionDisplay.reset();
     state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
+    // The aside meter must not freeze at its last live fill through the recap.
     ui.levelBarText.textContent = "";
+    ui.levelFill.style.width = "0%";
+    ui.clipText.textContent = "no clipping";
     setStatus(msg || "Ready");
   }
 
@@ -730,7 +733,9 @@
     var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
     var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
     ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
-    var dbfs = frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs;
+    // The realtime frame carries rms_dbfs (level_dbfs never existed — the
+    // old fallback chain read a phantom field first).
+    var dbfs = frame.rms_dbfs;
     var levelView = L.levelLabel(dbfs);
     ui.levelBarText.textContent = "· " + levelView.text;
     ui.levelBarText.className = levelView.quiet ? "" : "mono";
