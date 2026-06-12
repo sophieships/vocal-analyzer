@@ -477,12 +477,6 @@
     });
   }
 
-  // A saved practice session, presented inside the same Recordings list as
-  // analysis takes (one stream of activity, not two lists). It keeps its
-  // practice metadata — exercise label, % in target — and the same pitch
-  // position strip. When the take saved a full analysis (sessionId), the row
-  // carries the same Open in Studio action as a recording; the bare session
-  // row is folded away by mergedActivity so one take never shows twice.
   // Quiet per-row destructive affordance, same pattern as the Studio
   // library: hover/focus-revealed ×, named target, window.confirm gate.
   function deleteRowButton(label, onConfirmedDelete) {
@@ -518,12 +512,15 @@
       ? "Delete this practice entry and its full analysis?"
       : "Delete this practice entry?";
     if (!window.confirm(msg)) return;
+    // Two resources, two steps: the record first, then the linked session.
+    // recordDeleted lets the catch report which half actually failed — a
+    // partial failure must not claim "couldn't delete the entry" when the
+    // entry is already gone.
+    var recordDeleted = false;
     fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })
       .then(function (resp) {
         if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
-        // The record is gone; now the linked session, if any. If this second
-        // delete fails the session resurfaces as its own row with its own
-        // delete — degraded but recoverable, never silently half-done.
+        recordDeleted = true;
         return !sessionId
           ? null
           : fetch(api.deleteSession(sessionId), { method: "DELETE" }).then(function (sresp) {
@@ -536,10 +533,26 @@
         return loadPractice();
       })
       .catch(function (err) {
-        reportDeleteError("Couldn't delete the practice entry — try again.", err);
+        reportDeleteError(
+          recordDeleted
+            ? "Removed the practice entry, but its full analysis couldn't be deleted — try again from its own row."
+            : "Couldn't delete the practice entry — try again.",
+          err
+        );
+        // Refresh either way: after a partial failure the merged row is
+        // stale (the record is gone), and the orphaned session must
+        // resurface as its own row — with its own delete — right now.
+        loadSessions();
+        loadPractice();
       });
   }
 
+  // A saved practice session, presented inside the same Recordings list as
+  // analysis takes (one stream of activity, not two lists). It keeps its
+  // practice metadata — exercise label, % in target — and the same pitch
+  // position strip. When the take saved a full analysis (sessionId), the row
+  // carries the same Open in Studio action as a recording; the bare session
+  // row is folded away by mergedActivity so one take never shows twice.
   function practiceRow(rec, sessionId) {
     var meta = [];
     var when = dateLabel(rec.timestamp);
@@ -1159,6 +1172,7 @@
 
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
+    state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     render(); // paint immediately from cache…
     loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
     loadPractice();
