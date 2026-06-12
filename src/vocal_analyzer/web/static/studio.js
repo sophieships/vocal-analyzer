@@ -99,6 +99,36 @@
     });
   }
 
+  // The verdict subline: computed from the lead metrics' deltas to the user's
+  // target bands when available (L.verdictDetail), with inline mono numbers
+  // and a ✎ link to Settings targets; the generic practice-loop sentence is
+  // the no-targets fallback (tracking-only profile, legacy payloads).
+  function verdictSubline(metrics, targets) {
+    var parts = L.verdictDetail(metrics, targets);
+    if (!parts) {
+      return el("p", {
+        class: "mt-3 text-fog leading-relaxed",
+        text: "Use the target bands as a practice loop, not a judgement. Pitch, resonance, and quality are separated so the next lever is visible at a glance.",
+      });
+    }
+    var p = el("p", { class: "mt-3 text-fog leading-relaxed" });
+    parts.forEach(function (part) {
+      if (part.mono != null) {
+        p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: part.mono }));
+      } else if (part.edit) {
+        p.appendChild(el("a", {
+          class: "edit-pencil",
+          text: "✎",
+          title: "Edit your target band",
+          attrs: { href: "#settings", "aria-label": "Edit your target band in Settings" },
+        }));
+      } else {
+        p.appendChild(document.createTextNode(part.text));
+      }
+    });
+    return p;
+  }
+
   function renderTop(result) {
     var top = document.getElementById("studio-top");
     if (!top) return;
@@ -147,7 +177,7 @@
         el("div", { class: "studio-verdict", children: [
           el("div", { class: "studio-verdict-copy", children: [
             el("p", { class: "text-[1.32rem] leading-snug font-600", text: L.verdictText(metrics) }),
-            el("p", { class: "mt-3 text-fog leading-relaxed", text: "Use the target bands as a practice loop, not a judgement. Pitch, resonance, and quality are separated so the next lever is visible at a glance." }),
+            verdictSubline(metrics, result.targets),
             el("div", { class: "grid grid-cols-3 gap-x-4 mt-6 max-w-md", children: keyCells }),
           ] }),
           el("div", { children: [

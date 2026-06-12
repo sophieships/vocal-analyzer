@@ -76,6 +76,65 @@
     return cap(parts.join(", ")) + ".";
   }
 
+  // Where a value sits relative to a {low, high} target band.
+  // -> {state: 'below'|'in'|'above', delta: Hz-to-the-nearest-edge} or null.
+  function bandState(value, band) {
+    if (value == null || !band || band.low == null || band.high == null) return null;
+    if (value < band.low) return { state: "below", delta: band.low - value };
+    if (value > band.high) return { state: "above", delta: value - band.high };
+    return { state: "in", delta: 0 };
+  }
+
+  function fmtHz(v) { return Math.round(v) + " Hz"; }
+  function fmtBand(band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
+
+  // Data-driven verdict subline (prototype: "Median 126 Hz — 19 Hz below your
+  // 145–175 Hz target band ✎. Resonance is tracking well; pitch height is the
+  // lever with the most headroom."). Returns an array of parts —
+  // {text}, {mono} (inline number), {edit: true} (✎ link to Settings) — or
+  // null when no target band applies (tracking-only profile, missing leads),
+  // in which case the caller keeps its generic practice-loop sentence.
+  function verdictDetail(metrics, targets) {
+    targets = targets || {};
+    var pitch = byKey(metrics, "f0");
+    var disp = byKey(metrics, "formant_dispersion");
+    var ps = pitch ? bandState(pitch.value, targets.pitch) : null;
+    var rs = disp ? bandState(disp.value, targets.resonance) : null;
+    if (!ps && !rs) return null;
+
+    // Lead sentence: an off-band lead wins (pitch over resonance — the
+    // stronger perceptual cue); with everything in band, pitch leads.
+    var leadPitch = ps && ps.state !== "in" ? true : !(rs && rs.state !== "in") && !!ps;
+    var lead = leadPitch
+      ? { name: "Median", value: pitch.value, st: ps, band: targets.pitch }
+      : { name: "Formant dispersion", value: disp.value, st: rs, band: targets.resonance };
+
+    var parts = [{ text: lead.name + " " }, { mono: fmtHz(lead.value) }];
+    if (lead.st.state === "in") {
+      parts.push({ text: " sits inside your " + fmtBand(lead.band) + " target band " });
+    } else {
+      parts.push({ text: " — " });
+      parts.push({ mono: fmtHz(lead.st.delta) });
+      parts.push({ text: " " + lead.st.state + " your " + fmtBand(lead.band) + " target band " });
+    }
+    parts.push({ edit: true });
+    parts.push({ text: "." });
+
+    var pIn = ps && ps.state === "in";
+    var pOff = ps && !pIn;
+    var rIn = rs && rs.state === "in";
+    var rOff = rs && !rIn;
+    var closing = "";
+    if (pOff && rIn) closing = "Resonance is tracking well; pitch height is the lever with the most headroom.";
+    else if (pOff && rOff) closing = "Resonance is off band too — pitch is usually the stronger lever.";
+    else if (pOff) closing = "Pitch height is the lever with the most headroom.";
+    else if (rOff && pIn) closing = "Pitch is tracking well; resonance is the lever with the most headroom.";
+    else if (rOff) closing = "Resonance is the lever with the most headroom.";
+    else if (pIn && rIn) closing = "Resonance is tracking well too — both leads are in band.";
+    if (closing) parts.push({ text: " " + closing });
+    return parts;
+  }
+
   function genderCodingOn(metrics) {
     return !!(
       (byKey(metrics, "f0") || {}).classification ||
@@ -99,6 +158,8 @@
     familyOf: familyOf,
     isLead: isLead,
     verdictText: verdictText,
+    bandState: bandState,
+    verdictDetail: verdictDetail,
     genderCodingOn: genderCodingOn,
     evidenceInfo: evidenceInfo,
   };

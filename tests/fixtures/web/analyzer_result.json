@@ -216,5 +216,15 @@
     ]
   },
   "vowel_space_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 120\" width=\"100%\"><rect x=\"0\" y=\"0\" width=\"200\" height=\"120\" fill=\"#0F1117\"/><circle cx=\"60\" cy=\"40\" r=\"4\" fill=\"#E6C04A\"/><circle cx=\"140\" cy=\"80\" r=\"4\" fill=\"#D94A8C\"/><text x=\"60\" y=\"32\" fill=\"#E8E9ED\" font-size=\"8\">i</text><text x=\"140\" y=\"96\" fill=\"#E8E9ED\" font-size=\"8\">a</text></svg>",
-  "vowel_bars_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 80\" width=\"100%\"><rect x=\"10\" y=\"20\" width=\"40\" height=\"50\" fill=\"#4A90D9\"/><rect x=\"60\" y=\"30\" width=\"40\" height=\"40\" fill=\"#E6C04A\"/><rect x=\"110\" y=\"15\" width=\"40\" height=\"55\" fill=\"#D94A8C\"/></svg>"
+  "vowel_bars_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 80\" width=\"100%\"><rect x=\"10\" y=\"20\" width=\"40\" height=\"50\" fill=\"#4A90D9\"/><rect x=\"60\" y=\"30\" width=\"40\" height=\"40\" fill=\"#E6C04A\"/><rect x=\"110\" y=\"15\" width=\"40\" height=\"55\" fill=\"#D94A8C\"/></svg>",
+  "targets": {
+    "pitch": {
+      "low": 165.0,
+      "high": 255.0
+    },
+    "resonance": {
+      "low": 1175.0,
+      "high": 1600.0
+    }
+  }
 }

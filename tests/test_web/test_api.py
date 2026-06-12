@@ -2690,6 +2690,28 @@ def test_get_session_metrics_follow_saved_target_overrides(client):
     assert f0_classification() != "feminine"
 
 
+def test_get_session_targets_follow_saved_overrides(client):
+    """The result payload carries the resolved target bands (``targets``) the
+    Studio verdict and bay meters measure deltas against, and a preferences
+    edit reaches already-saved sessions at read time like the other display
+    decisions."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
+    assert set(before) == {"pitch", "resonance"}
+    assert before["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+    )
+    assert resp.status_code == 200
+
+    after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
+    assert after["pitch"] == {"low": 145.0, "high": 175.0}
+
+
 def test_get_session_refreshes_evidence_status_too(client):
     """The recompute must replace evidence_status alongside metrics — a
     stored sentinel value must not leak through a successful rebuild."""

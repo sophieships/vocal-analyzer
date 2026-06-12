@@ -1040,8 +1040,9 @@ def _run_analysis(
         # Build the canonical metric displays + a data-only summary paragraph.
         # Route through the resolved profile so saved target-band overrides and
         # the gender-coding toggle take effect (behavior-preserving by default).
+        effective_profile = _effective_profile_for_result(result)
         metric_displays = build_metric_displays(
-            result, goal_profile=_effective_profile_for_result(result)
+            result, goal_profile=effective_profile
         )
         metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
         summary = generate_summary(result)
@@ -1071,6 +1072,14 @@ def _run_analysis(
             "evidence_status": build_evidence_status(metric_displays),
             "summary": summary,
             "ranges": ranges_data,
+            # The {low, high} band the user's resolved profile targets per
+            # lead metric (overrides applied) — what the Studio verdict and
+            # bay meters measure deltas against. None per metric when the
+            # profile targets nothing (tracking-only).
+            "targets": {
+                "pitch": _target_band(effective_profile, PITCH_METRIC),
+                "resonance": _target_band(effective_profile, RESONANCE_METRIC),
+            },
             "vowel_space_svg": vowel_space_svg,
             "vowel_bars_svg": vowel_bars_svg,
         }
@@ -1914,12 +1923,20 @@ def _result_with_live_metrics(
         return stored
     try:
         result = AnalysisResult.from_dict(analysis_payload)
+        effective_profile = _effective_profile_for_result(result)
         metric_displays = build_metric_displays(
-            result, goal_profile=_effective_profile_for_result(result)
+            result, goal_profile=effective_profile
         )
         refreshed = dict(stored)
         refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
         refreshed["evidence_status"] = build_evidence_status(metric_displays)
+        # Target bands are display state too — refresh them through the live
+        # profile so Settings edits reach saved sessions (legacy blobs also
+        # gain the field here).
+        refreshed["targets"] = {
+            "pitch": _target_band(effective_profile, PITCH_METRIC),
+            "resonance": _target_band(effective_profile, RESONANCE_METRIC),
+        }
     except Exception:
         logger.warning(
             "Serving session %s's stored metric displays: the stored analysis "

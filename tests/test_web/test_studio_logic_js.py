@@ -62,6 +62,71 @@ assert.strictEqual(
   L.isLead({ key: 'f0', is_family_default: true, family: 'Pitch' }), true, 'server default',
 );
 
+// bandState: below / in / above with delta to the nearest band edge
+assert.deepStrictEqual(L.bandState(126, { low: 145, high: 175 }), { state: 'below', delta: 19 });
+assert.deepStrictEqual(L.bandState(160, { low: 145, high: 175 }), { state: 'in', delta: 0 });
+assert.deepStrictEqual(L.bandState(190, { low: 145, high: 175 }), { state: 'above', delta: 15 });
+assert.strictEqual(L.bandState(null, { low: 145, high: 175 }), null, 'no value -> null');
+assert.strictEqual(L.bandState(126, null), null, 'no band -> null');
+assert.strictEqual(L.bandState(126, { low: null, high: 175 }), null, 'half band -> null');
+
+// verdictDetail: computed subline parts (text / mono / edit link)
+function leads(pitchHz, dispHz) {
+  return [
+    { key: 'f0', value: pitchHz },
+    { key: 'formant_dispersion', value: dispHz },
+  ];
+}
+var T = { pitch: { low: 145, high: 175 }, resonance: { low: 1175, high: 1600 } };
+function flat(parts) {
+  return parts
+    .map(function (p) { return p.edit ? '✎' : (p.mono != null ? p.mono : p.text); })
+    .join('');
+}
+
+// pitch below band, resonance in band — the prototype's exact sentence shape
+var d1 = L.verdictDetail(leads(126, 1300), T);
+assert.strictEqual(
+  flat(d1),
+  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
+);
+assert.ok(d1.some(function (p) { return p.mono === '126 Hz'; }), 'value is a mono part');
+assert.ok(d1.some(function (p) { return p.edit; }), 'edit pencil present');
+
+// both in band
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1300), T)),
+  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well too — both leads are in band.'
+);
+
+// resonance off, pitch in — resonance leads
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1100), T)),
+  'Formant dispersion 1100 Hz — 75 Hz below your 1175\u20131600 Hz target band ✎.' +
+  ' Pitch is tracking well; resonance is the lever with the most headroom.'
+);
+
+// both off — pitch leads, resonance named as off too
+assert.strictEqual(
+  flat(L.verdictDetail(leads(190, 1100), T)),
+  'Median 190 Hz — 15 Hz above your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is off band too — pitch is usually the stronger lever.'
+);
+
+// only pitch has a band
+assert.strictEqual(
+  flat(L.verdictDetail(leads(126, 1300), { pitch: T.pitch })),
+  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  ' Pitch height is the lever with the most headroom.'
+);
+
+// no targets at all (tracking-only / legacy payloads) -> null (caller falls back)
+assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
+assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);
+assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
+
 // evidenceInfo: each tier maps to a dot class; unknown tier -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
 assert.strictEqual(L.evidenceInfo(withTier('externally anchored')).cls, 'ev-anchored');
