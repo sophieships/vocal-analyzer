@@ -325,6 +325,8 @@
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.exerciseTitle = el("h2", { class: "text-xl font-700 leading-snug", text: "Free practice" });
     ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
+    ui.pitchProvenance = el("span", { text: "from your goal profile" });
+    ui.resProvenance = el("span", { text: "from your goal profile" });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
@@ -408,14 +410,22 @@
           el("div", { class: "rule mt-5 pt-5", children: [
             el("div", { class: "set-label", text: "Pitch target" }),
             el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
-            el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
+            el("p", { class: "text-xs text-fog2 mt-1.5", children: [
+              ui.pitchProvenance,
+              document.createTextNode(" · "),
+              el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
+            ] }),
           ] }),
           // Symmetrical with pitch: the target band (not a live readout — the
           // gauges carry live values) plus the same Settings affordance.
           el("div", { class: "rule mt-5 pt-5", children: [
             el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
             el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
-            el("a", { class: "edit-pencil text-xs", text: "Edit target →", attrs: { href: "#settings" } }),
+            el("p", { class: "text-xs text-fog2 mt-1.5", children: [
+              ui.resProvenance,
+              document.createTextNode(" · "),
+              el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
+            ] }),
           ] }),
           el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
             scoreCell("duration", ui.durationText),
@@ -456,6 +466,43 @@
   }
 
   var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no scoring.";
+
+  // Where each band actually comes from: a saved Settings override ("your
+  // custom band") or the goal profile's reference band, named. Honest
+  // provenance — the bands here never derive from a single reading.
+  var PROFILE_LABELS = {
+    feminine_reference: "feminine reference",
+    masculine_reference: "masculine reference",
+    androgynous_reference: "androgynous reference",
+    custom_tracking_only: "tracking-only",
+  };
+
+  function provenanceText(overridden, profileKey) {
+    if (overridden) return "your custom band";
+    var label = PROFILE_LABELS[profileKey];
+    return label ? "from your " + label + " profile" : "from your goal profile";
+  }
+
+  function updateProvenance() {
+    if (!ui.pitchProvenance) return;
+    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
+    var overrides = (prefs && prefs.target_overrides) || {};
+    ui.pitchProvenance.textContent = provenanceText(!!overrides.pitch, state.goalProfile);
+    ui.resProvenance.textContent = provenanceText(!!overrides.resonance, state.goalProfile);
+  }
+
+  function loadProfileName() {
+    if (!api.getConfig) return;
+    fetch(api.getConfig()).then(function (r) {
+      if (!r.ok) throw new Error("config fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (cfg) {
+      state.goalProfile = cfg && cfg.goal_profile;
+      updateProvenance();
+    }).catch(function (err) {
+      console.warn("Practice profile name load failed; provenance stays generic.", err);
+    });
+  }
 
   // Keep the rail's exercise block in step with the transport select.
   function updateExerciseInfo() {
@@ -881,6 +928,8 @@
     updateBands();
     loadTarget(); // refresh each visit in case the band was edited in Settings
     loadExercises(); // no-op once loaded; retries an earlier failure
+    loadProfileName(); // provenance follows Settings profile changes
+    updateProvenance();
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });
@@ -889,6 +938,7 @@
   // wherever it changes — boot load, this surface's picker, or another tab.
   if (window.vaPrefs && window.vaPrefs.subscribe) {
     window.vaPrefs.subscribe(function (prefs) {
+      updateProvenance(); // override edits change the band's provenance line
       var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
       if (fields.join(",") === state.gaugeFields.join(",")) {
         syncGaugePicker();

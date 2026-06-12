@@ -79,7 +79,7 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     values); it shows the targeted dispersion band or an honest 'Not targeted'."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert source.count('text: "Edit target →"') == 2
+    assert source.count('text: "edit target"') == 2
     assert 'text: "Resonance target · formant dispersion"' in source
     assert '"Not targeted"' in source
     assert "ui.resTargetText.textContent = state.resonanceTarget" in source
@@ -288,3 +288,19 @@ def test_practice_rail_describes_the_selected_exercise() -> None:
     assert "exercise.summary" in source
     assert "state.exercise = e.target.value; updateExerciseInfo();" in source
     assert "no script, no scoring" in source
+
+
+def test_practice_targets_say_where_the_band_comes_from() -> None:
+    """Each target row carries honest provenance: "your custom band" when a
+    Settings override reshapes it, else the named goal profile — these bands
+    never derive from a single reading, so the line must not claim one."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function provenanceText(overridden, profileKey)" in source
+    assert '"your custom band"' in source
+    assert '"from your " + label + " profile"' in source
+    # Both rows update from the same source of truth (prefs overrides + config
+    # profile), and prefs edits re-render the line live.
+    assert "provenanceText(!!overrides.pitch, state.goalProfile)" in source
+    assert "provenanceText(!!overrides.resonance, state.goalProfile)" in source
+    assert "updateProvenance(); // override edits change the band's provenance line" in source
