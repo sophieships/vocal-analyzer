@@ -293,5 +293,44 @@
         ]
       }
     }
+  },
+  "transcript": {
+    "segments": [
+      {
+        "text": "A",
+        "start": 0.5,
+        "end": 0.62
+      },
+      {
+        "text": "sort",
+        "start": 0.7,
+        "end": 0.95
+      },
+      {
+        "text": "of",
+        "start": 1.0,
+        "end": 1.1
+      },
+      {
+        "text": "vapid",
+        "start": 1.15,
+        "end": 1.5
+      },
+      {
+        "text": "eagerness",
+        "start": 1.6,
+        "end": 2.2
+      }
+    ],
+    "vowel_formants": [
+      {
+        "segment": {
+          "text": "sort",
+          "start": 0.7,
+          "end": 0.95
+        },
+        "f2_median": 1240.0
+      }
+    ]
   }
 }

@@ -304,7 +304,23 @@
         </div>
         <canvas height="304" id="timeline-canvas" style="height: 304px;" width="0"></canvas>
       </div>
-      <div id="transcript-card" style="display:none"></div>
+      <div id="transcript-card" style="display: block;">
+        <div class="transcript-header">
+          <h2>Transcript</h2>
+          <span class="transcript-hint">
+            click a word to seek
+            <button aria-expanded="false" aria-label="Explain the transcript colors" class="info-btn" title="What do the colors mean?" type="button">i</button>
+          </span>
+        </div>
+        <p class="transcript-help" hidden="">Amber words carry a measured vowel resonance; grey words have no measurement. Words brighten as they are spoken.</p>
+        <p class="transcript-body">
+          <span class="transcript-word word-neutral" data-end="0.62" data-index="0" data-start="0.5">A</span>
+          <span class="transcript-word word-measured" data-end="0.95" data-index="1" data-start="0.7">sort</span>
+          <span class="transcript-word word-neutral" data-end="1.1" data-index="2" data-start="1">of</span>
+          <span class="transcript-word word-neutral" data-end="1.5" data-index="3" data-start="1.15">vapid</span>
+          <span class="transcript-word word-neutral" data-end="2.2" data-index="4" data-start="1.6">eagerness</span>
+        </p>
+      </div>
       <div class="main-content" id="main-content">
         <div id="studio-bays">
           <section class="reveal rule pt-6 pb-8" data-block="evidence_legend">
