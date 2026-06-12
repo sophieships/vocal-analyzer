@@ -694,6 +694,43 @@
     });
   }
 
+  // Shared dropzone (prototype parity): circled upload icon, "browse files"
+  // as the visible affordance, format caption BELOW the box so the drop
+  // target itself stays scannable.
+  function dropzone(ctx) {
+    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+    input.addEventListener("change", function () {
+      if (input.files && input.files.length) ctx.upload(input.files);
+      input.value = "";
+    });
+    var circle = el("span", {
+      class: "w-11 h-11 mx-auto mb-3 grid place-items-center rounded-full",
+      style: "background:color-mix(in srgb, var(--amber-fill) 12%, transparent); "
+        + "border:1px solid color-mix(in srgb, var(--amber-fill) 32%, transparent); "
+        + "color:var(--amber-ink)",
+      children: [actionIcon("upload", 20)],
+    });
+    return el("div", { children: [
+      el("label", {
+        class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
+        children: [
+          circle,
+          el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
+          el("span", { class: "block text-xs mt-1 text-fog2", children: [
+            document.createTextNode("or "),
+            el("span", { class: "text-amber", text: "browse files" }),
+            document.createTextNode(" · multiple OK"),
+          ] }),
+          input,
+        ],
+      }),
+      el("p", {
+        class: "text-xs mt-3 leading-relaxed text-fog2",
+        text: "WAV · MP3 · AIFF. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
+      }),
+    ] });
+  }
+
   // Dozens of saved practice takes must not bury real recordings: the merged
   // stream shows the newest few by default, with an explicit expander.
   var ACTIVITY_CAP = 6;
@@ -726,20 +763,8 @@
         render();
       } },
     });
-    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
-    input.addEventListener("change", function () {
-      if (input.files && input.files.length) ctx.upload(input.files);
-      input.value = "";
-    });
     var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [
-      el("label", {
-        class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
-        children: [
-          el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
-          el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
-          input,
-        ],
-      }),
+      dropzone(ctx),
       el("div", { class: "rule mt-7 pt-6", children: [
         el("p", { class: "kicker mb-3", text: "Practice loop" }),
         el("p", { class: "text-sm text-fog", text: "Practice uses your current target band, then Home tracks saved practice alongside recordings." }),
@@ -786,26 +811,12 @@
   }
 
   function renderUpload(block, ctx) {
-    var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
-    input.addEventListener("change", function () {
-      if (input.files && input.files.length) ctx.upload(input.files);
-      input.value = "";
-    });
-    var label = el("label", {
-      class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
-      children: [
-        el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
-        el("span", { class: "block text-xs mt-1 text-fog2", text: "or browse files · multiple OK · WAV / MP3 / AIFF" }),
-        input,
-      ],
-    });
     return el("section", {
       class: "reveal rule pt-7 pb-9",
       attrs: { "data-block": "upload" },
       children: [
         el("p", { class: "kicker mb-4", text: "Add recordings" }),
-        label,
-        el("p", { class: "text-xs mt-3 text-fog2", text: "Analyzed in the background with your saved defaults — they appear above as they finish." }),
+        dropzone(ctx),
       ],
     });
   }
