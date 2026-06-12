@@ -315,16 +315,24 @@
         <!-- studio.js renders the family patch-bays + evidence legend here -->
         <div id="studio-bays"></div>
 
-        <!-- Vowel space (F1 × F2) and per-vowel resonance bars (server SVGs) -->
-        <div class="vowel-charts-grid" id="vowel-charts-grid">
-          <div class="card vowel-chart-card" id="vowel-space-card" hidden>
-            <h2>Vowel Space (F1 × F2)</h2>
-            <div class="vowel-chart-host" id="vowel-space-host"></div>
-          </div>
-          <div class="card vowel-chart-card" id="vowel-bars-card" hidden>
-            <h2>Per-Vowel Resonance</h2>
-            <div class="vowel-chart-host" id="vowel-bars-host"></div>
-          </div>
+        <!-- Vowel space (F1 × F2) and per-vowel resonance bars — client-rendered
+             by vowel-charts.js from the per-vowel analysis data (no cards:
+             rules + kickers + explanatory sublines, per the design system). -->
+        <div class="vowel-charts-grid hidden" id="vowel-charts-grid">
+          <section class="reveal rule pt-7 pb-9">
+            <div class="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-12 gap-y-9">
+              <div class="lg:pr-12 lg:border-r" style="border-color:var(--line)" id="vowel-space-panel" hidden>
+                <p class="kicker mb-1">Vowel space · F1 × F2</p>
+                <p class="text-xs text-fog2 mb-3">Each cluster is a vowel category · larger spread = more articulation</p>
+                <div id="vowel-space-host"></div>
+              </div>
+              <div id="vowel-bars-panel" hidden>
+                <p class="kicker mb-1">Per-vowel resonance · F2</p>
+                <p class="text-xs text-fog2 mb-3">Higher = brighter / more fronted</p>
+                <div id="vowel-bars-host"></div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
 
@@ -491,6 +499,7 @@
   <script src="timeline.js"></script>
   <script src="summary.js"></script>
   <script src="studio-logic.js"></script>
+  <script src="vowel-charts.js"></script>
   <script src="studio.js"></script>
   <script src="transcript.js"></script>
   <script src="studio-library.js"></script>

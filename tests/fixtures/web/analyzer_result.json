@@ -226,5 +226,72 @@
       "low": 1175.0,
       "high": 1600.0
     }
+  },
+  "analysis": {
+    "formants": {
+      "per_vowel": {
+        "vowel_segments": [
+          {
+            "start_time": 0.5,
+            "end_time": 0.62,
+            "duration": 0.12,
+            "f1": 320.0,
+            "f2": 2180.0,
+            "f3": 2900.0,
+            "stability_score": 0.9,
+            "vowel_class": "close-front"
+          },
+          {
+            "start_time": 1.1,
+            "end_time": 1.25,
+            "duration": 0.15,
+            "f1": 760.0,
+            "f2": 1320.0,
+            "f3": 2600.0,
+            "stability_score": 0.8,
+            "vowel_class": "open"
+          },
+          {
+            "start_time": 2.0,
+            "end_time": 2.1,
+            "duration": 0.1,
+            "f1": 355.0,
+            "f2": 1010.0,
+            "f3": 2500.0,
+            "stability_score": 0.7,
+            "vowel_class": "close-back"
+          }
+        ],
+        "vowel_summaries": [
+          {
+            "vowel_class": "close-back",
+            "count": 4,
+            "f1_median": 355.0,
+            "f2_median": 1010.0,
+            "f3_median": 2500.0,
+            "f1_std": 20.0,
+            "f2_std": 40.0
+          },
+          {
+            "vowel_class": "open",
+            "count": 6,
+            "f1_median": 760.0,
+            "f2_median": 1320.0,
+            "f3_median": 2600.0,
+            "f1_std": 30.0,
+            "f2_std": 50.0
+          },
+          {
+            "vowel_class": "close-front",
+            "count": 5,
+            "f1_median": 330.0,
+            "f2_median": 2180.0,
+            "f3_median": 2900.0,
+            "f1_std": 18.0,
+            "f2_std": 60.0
+          }
+        ]
+      }
+    }
   }
 }

@@ -37,4 +37,4 @@ def test_reveal_animation_settles_after_render() -> None:
     assert "function settleReveals(root)" in source
     assert 'node.addEventListener("animationend", settle, { once: true })' in source
     assert "setTimeout(settle, 900)" in source
-    assert source.count("settleReveals(document.getElementById(") == 2
+    assert source.count("settleReveals(document.getElementById(") == 3

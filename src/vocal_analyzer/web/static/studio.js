@@ -407,17 +407,19 @@
   function renderStudio(result) {
     renderTop(result);
     renderBays(result);
+    if (window.VocalAnalyzerVowelCharts) {
+      try { window.VocalAnalyzerVowelCharts.render(result); } catch (e) { console.warn("vowel charts failed", e); }
+    }
     settleReveals(document.getElementById("studio-top"));
     settleReveals(document.getElementById("studio-bays"));
-    if (typeof window.renderVowelCharts === "function") {
-      try { window.renderVowelCharts(result); } catch (e) { console.warn("vowel charts failed", e); }
-    }
+    settleReveals(document.getElementById("vowel-charts-grid"));
   }
 
   function clearStudio() {
     var top = document.getElementById("studio-top");
     if (top) { clear(top); top.classList.add("hidden"); }
     clear(document.getElementById("studio-bays"));
+    if (window.VocalAnalyzerVowelCharts) window.VocalAnalyzerVowelCharts.clear();
   }
 
   window.VocalAnalyzerStudio = { render: renderStudio, clear: clearStudio };
