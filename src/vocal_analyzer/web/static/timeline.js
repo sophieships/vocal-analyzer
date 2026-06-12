@@ -8,9 +8,11 @@
  * canvas is click-to-seek.
  *
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
- * file stays legible; "Full" is a toggle (setZoomMode). Contours are
- * downsampled to ~one point per 2px and smoothed, so rendering stays cheap on
- * long recordings (decision #3: canvas downsample/smooth + axis overlay).
+ * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
+ * in the time domain once at load (moving median + short-gap bridging via
+ * vaTimelineMath, so phrases read as single strokes), then downsampled to
+ * ~one point per 3.5px per frame, so rendering stays cheap on long
+ * recordings (decision #3: canvas downsample/smooth + axis overlay).
  *
  * The dispersion contour is derived in the client from the per-frame formant
  * tracks (mean adjacent-formant spacing ≈ (F3−F1)/2), which tracks the rigorous
@@ -50,6 +52,17 @@ function layoutAxisLabels(values, scaleY, minGap) {
   });
 }
 
+// Time-domain smoothing parameters. Pitch gets a short window (it carries
+// intonation, which the eye should still see); the client-derived dispersion
+// series is far noisier per frame, so it gets a much wider one. Gaps shorter
+// than the bridge window join into one stroke; longer ones are real pauses.
+var SMOOTH = {
+  pitchWindowS: 0.18,
+  dispWindowS: 0.45,
+  bridgeGapS: 0.25,
+  pxPerBucket: 3.5,
+};
+
 class TimelineRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -82,7 +95,16 @@ class TimelineRenderer {
     this.data = data;
     this.ranges = ranges;
     this.duration = data.duration || 0;
-    this.dispersionSeries = this._computeDispersion(data.formant_tracks || []);
+    // Smooth once at load (time domain), not per frame: render only re-buckets.
+    var M = window.vaTimelineMath;
+    this.pitchSeries = M.bridgeGaps(
+      M.movingMedian(data.pitch_contour || [], SMOOTH.pitchWindowS),
+      SMOOTH.bridgeGapS
+    );
+    this.dispersionSeries = M.bridgeGaps(
+      M.movingMedian(this._computeDispersion(data.formant_tracks || []), SMOOTH.dispWindowS),
+      SMOOTH.bridgeGapS
+    );
     this.cursorTime = 0;
     this._updateView();
     this._resize();
@@ -160,7 +182,7 @@ class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
 
     this._drawWaveform(ctx, w);
-    this._drawLane(ctx, w, this.tracks.pitch, this.data.pitch_contour || [], this.ranges && this.ranges.pitch, TL.pitch);
+    this._drawLane(ctx, w, this.tracks.pitch, this.pitchSeries || [], this.ranges && this.ranges.pitch, TL.pitch);
     this._drawLane(ctx, w, this.tracks.disp, this.dispersionSeries, this.ranges && this.ranges.formant_dispersion, TL.disp);
     this._drawWords(ctx, w);
     this._drawLaneLabels(ctx);
@@ -179,7 +201,7 @@ class TimelineRenderer {
     return lo;
   }
 
-  // Bucket in-view points into ~one per 2px; median per bucket; null = gap.
+  // Bucket in-view points into ~one per 3.5px; median per bucket; null = gap.
   // Binary-searches the visible window so a long recording only visits the
   // points on screen each frame (Phrase mode re-renders on every cursor tick).
   _downsample(series, buckets) {
@@ -256,7 +278,7 @@ class TimelineRenderer {
     ctx.textAlign = "left";
 
     // Smoothed downsampled contour.
-    var pts = this._downsample(series, Math.max(2, Math.floor(w / 2)));
+    var pts = this._downsample(series, Math.max(2, Math.floor(w / SMOOTH.pxPerBucket)));
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
