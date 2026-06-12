@@ -121,6 +121,44 @@ assert.strictEqual(dedup[0].sessionId, 's-take', 'linked practice row carries it
 assert.strictEqual(dedup[1].sessionId, 's-upload', 'session rows carry their own id');
 assert.strictEqual(dedup[2].sessionId, null, 'a dangling session_id resolves to null');
 
+// monthStats: counts the deduped activity stream, practice time, and the
+// day streak (with one day of grace before today's first practice).
+var NOW = new Date(2026, 5, 11, 12).getTime(); // local Jun 11 2026, noon
+function iso(y, mo, d, h) { return new Date(y, mo, d, h == null ? 10 : h).toISOString(); }
+var msSessions = [
+  { id: 's1', timestamp: iso(2026, 5, 10) },      // June, yesterday
+  { id: 's2', timestamp: iso(2026, 5, 9) },       // June
+  { id: 's3', timestamp: iso(2026, 4, 28) },      // May -> not this month
+];
+var msPractice = [
+  { id: 'p1', timestamp: iso(2026, 5, 10, 18), duration_seconds: 600 },           // June
+  // claims s2:
+  { id: 'p2', timestamp: iso(2026, 5, 9, 18), duration_seconds: 300, session_id: 's2' },
+  { id: 'p3', timestamp: iso(2026, 4, 28, 18), duration_seconds: 900 },           // May
+];
+var stats = M.monthStats(msSessions, msPractice, NOW);
+// June entries after dedupe: s1, p1, p2 (s2 folded into p2) = 3
+assert.strictEqual(stats.sessions, 3, 'this-month count uses the deduped stream');
+assert.strictEqual(stats.practicedSeconds, 900, 'June practice time only (600 + 300)');
+// activity on Jun 9 + Jun 10, nothing today -> grace day keeps the streak at 2
+assert.strictEqual(stats.streakDays, 2, 'unbroken run through yesterday still counts');
+
+// activity today extends the streak; a gap breaks it
+var todayStats = M.monthStats([{ id: 't', timestamp: iso(2026, 5, 11) }], [], NOW);
+assert.strictEqual(todayStats.streakDays, 1, 'today alone -> streak 1');
+var gap = M.monthStats([{ id: 'g', timestamp: iso(2026, 5, 8) }], [], NOW);
+assert.strictEqual(gap.streakDays, 0, 'no activity today or yesterday -> streak 0');
+
+// empty / junk input
+assert.deepStrictEqual(
+  M.monthStats(null, null, NOW),
+  { sessions: 0, streakDays: 0, practicedSeconds: 0 }
+);
+assert.strictEqual(
+  M.monthStats([{ id: 'x', timestamp: 'not-a-date' }], [], NOW).sessions, 0,
+  'unparseable timestamps never count'
+);
+
 console.log('OK');
 """
 

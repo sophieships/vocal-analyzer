@@ -123,6 +123,41 @@
     return entries;
   }
 
+  // "This month" stats from the same deduped activity stream the recordings
+  // list renders (a practice take with a linked session counts once):
+  //   sessions  — activity entries in the current calendar month
+  //   streakDays — consecutive days with any activity ending today (a day of
+  //                grace: an unbroken run through yesterday still counts —
+  //                the streak shouldn't read 0 before today's practice)
+  //   practicedSeconds — practice duration recorded this month
+  function monthStats(sessions, practiceRecords, nowMs) {
+    var now = new Date(nowMs);
+    var entries = mergedActivity(sessions, practiceRecords);
+    var activityDays = {};
+    var monthCount = 0;
+    var practicedSeconds = 0;
+    function dayKey(d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+    entries.forEach(function (entry) {
+      if (!entry.at) return; // unparseable timestamps don't fake activity
+      var d = new Date(entry.at);
+      activityDays[dayKey(d)] = true;
+      var inMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      if (!inMonth) return;
+      monthCount += 1;
+      if (entry.kind === "practice" && entry.item && entry.item.duration_seconds) {
+        practicedSeconds += entry.item.duration_seconds;
+      }
+    });
+    var streak = 0;
+    var cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!activityDays[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    while (activityDays[dayKey(cursor)]) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1); // calendar step (DST-safe)
+    }
+    return { sessions: monthCount, streakDays: streak, practicedSeconds: practicedSeconds };
+  }
+
   root.vaHomeMath = {
     ledFraction: ledFraction,
     trendDomain: trendDomain,
@@ -130,5 +165,6 @@
     deltaDirection: deltaDirection,
     filterRecentPoints: filterRecentPoints,
     mergedActivity: mergedActivity,
+    monthStats: monthStats,
   };
 })(typeof window !== "undefined" ? window : globalThis);

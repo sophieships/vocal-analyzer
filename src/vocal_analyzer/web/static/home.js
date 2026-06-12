@@ -836,6 +836,37 @@
     });
   }
 
+  // "2:40" practiced reads as hours:minutes once it crosses an hour.
+  function practicedLabel(seconds) {
+    if (!seconds || isNaN(seconds) || seconds < 60) return "0m";
+    var minutes = Math.round(seconds / 60);
+    if (minutes < 60) return minutes + "m";
+    return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
+  }
+
+  function monthStatCell(value, label, amber) {
+    return el("div", { children: [
+      el("div", { class: "mono text-xl font-600" + (amber ? " text-amber" : ""), text: value }),
+      el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: label }),
+    ] });
+  }
+
+  function renderMonthStats(block, ctx) {
+    var stats = M.monthStats(ctx.state.sessions, ctx.state.practiceRecords, Date.now());
+    return el("section", {
+      class: "reveal rule pt-7 pb-9",
+      attrs: { "data-block": "this_month" },
+      children: [
+        el("p", { class: "kicker mb-4", text: "This month" }),
+        el("div", { class: "grid grid-cols-3 gap-3 text-center max-w-[22rem]", children: [
+          monthStatCell(String(stats.sessions), "sessions"),
+          monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
+          monthStatCell(practicedLabel(stats.practicedSeconds), "practiced"),
+        ] }),
+      ],
+    });
+  }
+
   D.registerBlock("hero", renderHero);
   D.registerBlock("standing_strip", renderStrip);
   D.registerBlock("progress_chart", renderProgress);
@@ -843,12 +874,14 @@
   D.registerBlock("upload", renderUpload);
   D.registerBlock("suggested_focus", renderSuggested);
   D.registerBlock("metric_channel", renderMetricChannel);
+  D.registerBlock("this_month", renderMonthStats);
 
   var DEFAULT_HOME_LAYOUT = [
     { id: "hero", type: "hero" },
     { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
     { id: "progress", type: "progress_chart", fields: ["f0"] },
     { id: "recordings", type: "recordings" },
+    { id: "month", type: "this_month" },
   ];
 
   // ── state + rendering ─────────────────────────────────────────────────────
