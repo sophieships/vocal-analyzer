@@ -32,6 +32,7 @@ var TL = {
   disp: "#3FD8A4", // mint — the on-target colour, not the waveform's azure
   band: "rgba(63,216,164,0.10)",
   bandEdge: "rgba(63,216,164,0.40)",
+  bandText: "#4FE0AE", // keep in sync with --mint-ink (dark)
   wave: "rgba(90,160,230,0.30)",
   wordBg: "rgba(242,179,61,0.08)",
   wordBorder: "rgba(242,179,61,0.20)",
@@ -80,12 +81,15 @@ class TimelineRenderer {
     this.PHRASE_SECONDS = 12;
 
     this.tracks = {
-      waveform: { y: 4, h: 40, label: "" },
+      waveform: { y: 4, h: 40, label: "WAVEFORM" },
       pitch: { y: 56, h: 92, label: "PITCH · Hz" },
       disp: { y: 164, h: 92, label: "RESONANCE · formant dispersion (Hz)" },
-      words: { y: 268, h: 28, label: "" },
+      words: { y: 268, h: 28, label: "WORDS" },
     };
     this.totalHeight = 304;
+    // Left gutter for Hz tick labels (prototype): the axis reads in the
+    // margin instead of floating over the contour at the right edge.
+    this.plotX0 = 50;
 
     this._onSeek = null;
     this._setupInteraction();
@@ -164,13 +168,16 @@ class TimelineRenderer {
 
   _timeToX(t) {
     var d = this.viewEnd - this.viewStart;
-    if (d <= 0 || this.width <= 0) return 0;
-    return ((t - this.viewStart) / d) * this.width;
+    var span = this.width - this.plotX0;
+    if (d <= 0 || span <= 0) return this.plotX0;
+    return this.plotX0 + ((t - this.viewStart) / d) * span;
   }
   _xToTime(x) {
     var d = this.viewEnd - this.viewStart;
-    if (d <= 0 || this.width <= 0) return this.viewStart;
-    return this.viewStart + (x / this.width) * d;
+    var span = this.width - this.plotX0;
+    if (d <= 0 || span <= 0) return this.viewStart;
+    var frac = Math.max(0, Math.min(1, (x - this.plotX0) / span));
+    return this.viewStart + frac * d;
   }
 
   render() {
@@ -182,8 +189,8 @@ class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
 
     this._drawWaveform(ctx, w);
-    this._drawLane(ctx, w, this.tracks.pitch, this.pitchSeries || [], this.ranges && this.ranges.pitch, TL.pitch);
-    this._drawLane(ctx, w, this.tracks.disp, this.dispersionSeries, this.ranges && this.ranges.formant_dispersion, TL.disp);
+    this._drawLane(ctx, w, this.tracks.pitch, this.pitchSeries || [], this.ranges && this.ranges.pitch, TL.pitch, false);
+    this._drawLane(ctx, w, this.tracks.disp, this.dispersionSeries, this.ranges && this.ranges.formant_dispersion, TL.disp, true);
     this._drawWords(ctx, w);
     this._drawLaneLabels(ctx);
     this._drawTimeAxis(ctx, w);
@@ -227,8 +234,9 @@ class TimelineRenderer {
     return out;
   }
 
-  _drawLane(ctx, w, lane, series, range, color) {
+  _drawLane(ctx, w, lane, series, range, color, annotate) {
     if (!range) return;
+    var x0 = this.plotX0;
     var vMin = range.masculine.low, vMax = range.feminine.high;
     var pad = (vMax - vMin) * 0.08;
     var lo = vMin - pad, hi = vMax + pad;
@@ -238,19 +246,20 @@ class TimelineRenderer {
     // Feminine target band + onset edge.
     var yTop = scaleY(range.feminine.high), yBot = scaleY(range.feminine.low);
     ctx.fillStyle = TL.band;
-    ctx.fillRect(0, yTop, w, yBot - yTop);
+    ctx.fillRect(x0, yTop, w - x0, yBot - yTop);
     ctx.strokeStyle = TL.bandEdge;
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, scaleY(range.feminine.low));
+    ctx.moveTo(x0, scaleY(range.feminine.low));
     ctx.lineTo(w, scaleY(range.feminine.low));
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Hz axis: gridlines at every band boundary, labels only where they fit.
-    // Band edges are passed first so they win a collision (e.g. "165" beats
-    // the crowding "155" the UX review flagged — V1).
+    // Hz axis: gridlines at every band boundary, labels only where they fit —
+    // in the left margin (prototype), not floating over the contour. Band
+    // edges are passed first so they win a collision (e.g. "165" beats the
+    // crowding "155" the UX review flagged — V1).
     var ticks = [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high];
     var labels = layoutAxisLabels(
       [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
@@ -266,19 +275,26 @@ class TimelineRenderer {
       ctx.strokeStyle = TL.grid;
       ctx.lineWidth = 0.5;
       ctx.beginPath();
-      ctx.moveTo(0, y);
+      ctx.moveTo(x0, y);
       ctx.lineTo(w, y);
       ctx.stroke();
     }
     for (var li = 0; li < labels.length; li++) {
       if (labels[li].show) {
-        ctx.fillText(String(Math.round(labels[li].value)), w - 4, labels[li].y);
+        ctx.fillText(String(Math.round(labels[li].value)), x0 - 4, labels[li].y);
       }
     }
     ctx.textAlign = "left";
 
+    // In-band annotation ("feminine ≥ 1175") — names the shaded band right
+    // where it sits, so the reader never has to cross-reference a legend.
+    if (annotate && yBot - yTop > 14) {
+      ctx.fillStyle = TL.bandText;
+      ctx.fillText("feminine ≥ " + Math.round(range.feminine.low), x0 + 6, yBot - 7);
+    }
+
     // Smoothed downsampled contour.
-    var pts = this._downsample(series, Math.max(2, Math.floor(w / SMOOTH.pxPerBucket)));
+    var pts = this._downsample(series, Math.max(2, Math.floor((w - x0) / SMOOTH.pxPerBucket)));
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
@@ -308,7 +324,7 @@ class TimelineRenderer {
 
     var i0 = Math.max(0, Math.floor(this.viewStart * sr));
     var i1 = Math.min(samples.length - 1, Math.ceil(this.viewEnd * sr));
-    var step = Math.max(1, Math.floor((i1 - i0) / Math.max(1, w)));
+    var step = Math.max(1, Math.floor((i1 - i0) / Math.max(1, w - this.plotX0)));
     ctx.fillStyle = TL.wave;
     ctx.beginPath();
     ctx.moveTo(this._timeToX(this.viewStart), midY);
@@ -331,7 +347,7 @@ class TimelineRenderer {
     for (var i = 0; i < words.length; i++) {
       var seg = words[i];
       if (seg.end < this.viewStart || seg.start > this.viewEnd) continue;
-      var x1 = Math.max(0, this._timeToX(seg.start));
+      var x1 = Math.max(this.plotX0, this._timeToX(seg.start));
       var x2 = Math.min(w, this._timeToX(seg.end));
       var segW = x2 - x1;
       ctx.fillStyle = TL.wordBg;
@@ -352,8 +368,12 @@ class TimelineRenderer {
     ctx.fillStyle = TL.laneLabel;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
+    // Waveform/words label inside the lane (nothing draws in their gutter);
+    // pitch/disp above their lane so the Hz tick labels keep the margin.
+    ctx.fillText(this.tracks.waveform.label, 4, this.tracks.waveform.y + 8);
     ctx.fillText(this.tracks.pitch.label, 4, this.tracks.pitch.y - 12);
     ctx.fillText(this.tracks.disp.label, 4, this.tracks.disp.y - 12);
+    ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
   }
 
   _drawCursor(ctx) {
