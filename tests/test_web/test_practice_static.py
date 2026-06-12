@@ -276,3 +276,15 @@ def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
     # The snapshot happens in finishSession, before the select re-enables.
     finish = source[source.index("function finishSession") :]
     assert finish.index("exerciseTitle:") < finish.index('resetTransport("Stopped.")')
+
+
+def test_practice_rail_describes_the_selected_exercise() -> None:
+    """The transport select carries only the name; the rail's Exercise block
+    shows the instruction copy (the library's summary) and tracks select
+    changes — free practice gets honest no-scoring copy."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function updateExerciseInfo()" in source
+    assert "exercise.summary" in source
+    assert "state.exercise = e.target.value; updateExerciseInfo();" in source
+    assert "no script, no scoring" in source

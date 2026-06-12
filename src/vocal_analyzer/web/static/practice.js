@@ -321,8 +321,10 @@
     ui.stopBtn.disabled = true;
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
     ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
-    ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; } },
+    ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; updateExerciseInfo(); } },
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
+    ui.exerciseTitle = el("h2", { class: "text-xl font-700 leading-snug", text: "Free practice" });
+    ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
@@ -397,8 +399,12 @@
           ui.savedNote,
         ] }),
         el("aside", { class: "practice-aside", children: [
-          el("p", { class: "kicker mb-4", text: "Target band" }),
-          el("p", { class: "text-[1.15rem] leading-snug font-600", text: "Hold comfortable speech inside your current pitch band." }),
+          // The exercise the user picked, with its instruction copy (the
+          // select in the transport carries only the name) — prototype's
+          // EXERCISE block.
+          el("p", { class: "kicker mb-3", text: "Exercise" }),
+          ui.exerciseTitle,
+          ui.exerciseCopy,
           el("div", { class: "rule mt-5 pt-5", children: [
             el("div", { class: "set-label", text: "Pitch target" }),
             el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
@@ -447,6 +453,18 @@
     ] }));
     view.appendChild(main);
     rebuildGauges();
+  }
+
+  var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no scoring.";
+
+  // Keep the rail's exercise block in step with the transport select.
+  function updateExerciseInfo() {
+    if (!ui.exerciseTitle) return;
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
+    ui.exerciseCopy.textContent = exercise
+      ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
+      : FREE_PRACTICE_COPY;
   }
 
   function scoreCell(label, valueNode) {
