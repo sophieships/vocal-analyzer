@@ -31,6 +31,23 @@
   }
   function clear(node) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
+  // The .reveal entrance animation must never leave a block translucent: if
+  // a section animates while the view is hidden (deep-link load, route
+  // switch, re-render) the animation can be interrupted and the 'forwards'
+  // fill freezes mid-fade. Settle each block by dropping the class once the
+  // animation completes — with a timeout fallback for the cases where
+  // animationend never fires. After removal the natural styles apply
+  // (opacity 1), so a replayed render can't get stuck.
+  function settleReveals(root) {
+    if (!root || !root.querySelectorAll) return;
+    var nodes = root.querySelectorAll(".reveal");
+    Array.prototype.forEach.call(nodes, function (node) {
+      var settle = function () { node.classList.remove("reveal"); };
+      node.addEventListener("animationend", settle, { once: true });
+      setTimeout(settle, 900);
+    });
+  }
+
   function evidenceDot(metric) {
     var info = L.evidenceInfo(metric);
     if (!info) return null;
@@ -323,6 +340,8 @@
   function renderStudio(result) {
     renderTop(result);
     renderBays(result);
+    settleReveals(document.getElementById("studio-top"));
+    settleReveals(document.getElementById("studio-bays"));
     if (typeof window.renderVowelCharts === "function") {
       try { window.renderVowelCharts(result); } catch (e) { console.warn("vowel charts failed", e); }
     }
