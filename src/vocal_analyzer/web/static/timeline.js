@@ -27,9 +27,9 @@ var TL = {
   grid: "rgba(125,134,153,0.18)",
   axisText: "#7D8699", // keep in sync with --fog-2 (dark) in tokens.css
   laneLabel: "#9AA1B1",
-  cursor: "#E8675F",
+  cursor: "#F2B33D", // amber playhead (prototype) — red read as an error state
   pitch: "#F2B33D",
-  disp: "#5AA0E6",
+  disp: "#3FD8A4", // mint — the on-target colour, not the waveform's azure
   band: "rgba(63,216,164,0.10)",
   bandEdge: "rgba(63,216,164,0.40)",
   wave: "rgba(90,160,230,0.30)",
@@ -360,12 +360,21 @@ class TimelineRenderer {
     if (this.cursorTime < this.viewStart || this.cursorTime > this.viewEnd) return;
     var x = this._timeToX(this.cursorTime);
     ctx.strokeStyle = TL.cursor;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.5;
     ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.moveTo(x, 0);
+    ctx.moveTo(x, 8);
     ctx.lineTo(x, this.totalHeight);
     ctx.stroke();
+    // Top triangle marker (prototype): the playhead reads as a marker, not a
+    // stray gridline.
+    ctx.fillStyle = TL.cursor;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, 0);
+    ctx.lineTo(x + 5, 0);
+    ctx.lineTo(x, 8);
+    ctx.closePath();
+    ctx.fill();
   }
 
   _drawTimeAxis(ctx, w) {
