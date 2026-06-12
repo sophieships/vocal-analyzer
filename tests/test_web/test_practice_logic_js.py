@@ -167,6 +167,28 @@ assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc pat
 const pt = L.polar(150, 150, 120, 90); // 90deg from top = right side
 assert.ok(Math.abs(pt.x - 270) < 0.001 && Math.abs(pt.y - 150) < 0.001, 'polar at 90deg');
 
+// levelLabel: -inf / null / NaN read as a quiet humanized state, not jargon
+assert.deepStrictEqual(L.levelLabel(-13.94), { text: '-13.9 dBFS', quiet: false });
+assert.deepStrictEqual(L.levelLabel(-Infinity), { text: 'waiting for input', quiet: true });
+assert.deepStrictEqual(L.levelLabel(null), { text: 'waiting for input', quiet: true });
+assert.deepStrictEqual(L.levelLabel(NaN), { text: 'waiting for input', quiet: true });
+
+// levelFraction: -40 dBFS floor, 0 dBFS ceiling, silence -> empty bar
+assert.strictEqual(L.levelFraction(-40), 0);
+assert.strictEqual(L.levelFraction(-20), 0.5);
+assert.strictEqual(L.levelFraction(0), 1);
+assert.strictEqual(L.levelFraction(6), 1, 'over-zero clamps');
+assert.strictEqual(L.levelFraction(-80), 0, 'very quiet clamps');
+assert.strictEqual(L.levelFraction(null), 0);
+assert.strictEqual(L.levelFraction(-Infinity), 0);
+
+// voicedPercent: share of wall time; 0/0 must not read as 0% voiced
+assert.strictEqual(L.voicedPercent(4, 8), 50);
+assert.strictEqual(L.voicedPercent(0, 8), 0);
+assert.strictEqual(L.voicedPercent(9, 8), 100, 'clamps over 100');
+assert.strictEqual(L.voicedPercent(1, 0), null);
+assert.strictEqual(L.voicedPercent(null, 8), null);
+
 console.log('OK');
 """
 

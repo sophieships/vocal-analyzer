@@ -325,10 +325,15 @@
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
     ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
-    ui.voicedText = el("span", { class: "mono", text: "0:00" });
+    ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
-    ui.levelText = el("span", { class: "mono", text: "-inf dBFS" });
-    ui.levelBarText = el("span", { class: "mono", text: "-inf dBFS" });
+    // Input level renders as a live meter + clipping caption (prototype);
+    // the strip keeps a humanized text twin ("waiting for input" until a
+    // signal arrives — never raw "-inf dBFS").
+    ui.levelFill = el("i", { style: "width:0%" });
+    ui.levelBar = el("div", { class: "bar live mt-2", children: [ui.levelFill] });
+    ui.clipText = el("div", { class: "text-xs text-fog2 mt-1.5", text: "no clipping" });
+    ui.levelBarText = el("span", { text: "waiting for input" });
     ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
     ui.gaugeButtons = {};
     ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
@@ -408,8 +413,18 @@
           ] }),
           el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
             scoreCell("duration", ui.durationText),
-            scoreCell("voiced", ui.voicedText),
-            scoreCell("input", ui.levelText),
+            el("div", { class: "score-cell px-4", children: [
+              el("div", { class: "text-[.6rem] kicker", text: "voiced" }),
+              el("div", { class: "mt-1.5", children: [
+                ui.voicedText,
+                el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
+              ] }),
+            ] }),
+            el("div", { class: "score-cell px-4", children: [
+              el("div", { class: "text-[.6rem] kicker", text: "input" }),
+              ui.levelBar,
+              ui.clipText,
+            ] }),
           ] }),
         ] }),
       ] }),
@@ -501,8 +516,10 @@
     pitchDisplay.reset();
     dispersionDisplay.reset();
     renderTrace(null);
-    ui.voicedText.textContent = "0:00";
+    ui.voicedText.textContent = "—";
     ui.durationText.textContent = "0:00";
+    ui.levelFill.style.width = "0%";
+    ui.clipText.textContent = "no clipping";
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -593,13 +610,19 @@
     ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
     if (frame.voiced) {
       state.voicedS += frame.duration_s != null ? frame.duration_s : 0.02;
-      ui.voicedText.textContent = clock(state.voicedS);
     }
-    if (frame.level_dbfs != null || frame.rms_dbfs != null) {
-      var level = Number(frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs).toFixed(0) + " dBFS";
-      ui.levelText.textContent = level;
-      ui.levelBarText.textContent = level;
-    }
+    var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
+    var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
+    ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
+    var dbfs = frame.level_dbfs != null ? frame.level_dbfs : frame.rms_dbfs;
+    var levelView = L.levelLabel(dbfs);
+    ui.levelBarText.textContent = levelView.text;
+    ui.levelBarText.className = levelView.quiet ? "" : "mono";
+    ui.levelFill.style.width = (L.levelFraction(dbfs) * 100).toFixed(0) + "%";
+    var clipping = packet && packet.input ? packet.input.clipping_fraction : null;
+    ui.clipText.textContent = clipping > 0
+      ? "clipping " + (clipping * 100).toFixed(1) + "%"
+      : "no clipping";
     if (disp != null) state.dispersionSamples.push(disp);
 
     // Both displays advance on every packet (trace colour + summary stay
