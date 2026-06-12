@@ -212,21 +212,46 @@
 
   // ── block render functions ────────────────────────────────────────────────
 
-  function renderHero(block, ctx) {
+  // Hero subline with the prototype's emphasis: mono numbers, the relation
+  // phrase amber when off band / mint when inside it. Plain sentence (no
+  // colour) when there is no take or no band to relate to.
+  function heroSubline(ctx) {
+    var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
     var latest = ctx.state.sessions[0];
-    var focus = "Upload a recording or start practice to begin tracking your voice.";
-    if (latest && latest.headlines && latest.headlines.f0 != null) {
-      var f0 = latest.headlines.f0;
-      var band = channelBand(CHANNELS[0], ctx.state.targets);
-      var rel = null;
-      if (band) {
-        if (f0 < band[0]) rel = fmt(band[0] - f0, 0) + " Hz below your target band";
-        else if (f0 > band[1]) rel = fmt(f0 - band[1], 0) + " Hz above your target band";
-        else rel = "inside your target band";
-      }
-      focus = "Your latest take came in at " + fmt(f0, 0) + " Hz"
-        + (rel ? " — " + rel + "." : ".");
+    var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
+    if (f0 == null) {
+      p.textContent = "Upload a recording or start practice to begin tracking your voice.";
+      return p;
     }
+    p.appendChild(document.createTextNode("Your latest take came in at "));
+    p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
+    var band = channelBand(CHANNELS[0], ctx.state.targets);
+    if (!band) {
+      p.appendChild(document.createTextNode("."));
+      return p;
+    }
+    if (f0 >= band[0] && f0 <= band[1]) {
+      p.appendChild(document.createTextNode(" — "));
+      p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
+    } else {
+      var below = f0 < band[0];
+      p.appendChild(document.createTextNode(" — "));
+      p.appendChild(el("span", {
+        class: "mono",
+        style: "color:var(--chalk)",
+        text: fmt(below ? band[0] - f0 : f0 - band[1], 0) + " Hz",
+      }));
+      p.appendChild(document.createTextNode(" "));
+      p.appendChild(el("span", {
+        class: "text-amber font-600",
+        text: (below ? "below" : "above") + " your target band",
+      }));
+    }
+    p.appendChild(document.createTextNode("."));
+    return p;
+  }
+
+  function renderHero(block, ctx) {
     var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     picker.addEventListener("change", function () {
       if (picker.files && picker.files.length) ctx.upload(picker.files);
@@ -239,7 +264,7 @@
         el("div", { children: [
           el("p", { class: "kicker mb-3", text: todayLabel() }),
           el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
-          el("p", { class: "mt-2 text-[1.02rem] text-fog", text: focus }),
+          heroSubline(ctx),
         ] }),
         el("div", { class: "flex items-center gap-3", children: [
           el("label", {
