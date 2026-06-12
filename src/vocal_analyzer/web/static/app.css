@@ -2168,8 +2168,43 @@ footer {
   font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.16em;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0;
   padding: 0;
+}
+
+/* Reading-flow restyle (prototype): kicker header with the seek hint at the
+   right, an on-demand ⓘ explainer instead of the always-on legend, and a
+   left-aligned paragraph at a comfortable measure and leading. */
+.transcript-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.transcript-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.62rem;
+  color: var(--fog-2);
+}
+
+.transcript-help {
+  font-size: 0.72rem;
+  color: var(--fog-2);
+  margin-bottom: 0.75rem;
+  max-width: 48rem;
+  line-height: 1.5;
+}
+
+#transcript-card .transcript-body {
+  text-align: left;
+  font-size: 0.99rem;
+  line-height: 1.75;
+  color: var(--fog);
+  max-width: 75ch;
 }
 
 .bay-wrap { overflow: hidden; }
