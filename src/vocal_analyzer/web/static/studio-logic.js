@@ -213,6 +213,79 @@
     return caption ? { caption: caption } : null;
   }
 
+  // Compound-value cells rendered as smaller mono pieces (dim separators)
+  // instead of one wrapping string -> {main: [{text, dim?}], caption} or null
+  // for ordinary single-value metrics. Uses the structured extras when
+  // present; without them the cell falls back to the formatted string.
+  function compactCell(metric) {
+    var x = metric.extras || {};
+    if (metric.key === "f0_distribution" && x.p5_hz != null && x.p95_hz != null && metric.value != null) {
+      var caption = "p5 · median · p95";
+      if (x.iqr_hz != null) caption += " · IQR " + Math.round(x.iqr_hz) + " Hz";
+      return {
+        main: [
+          { text: String(Math.round(x.p5_hz)) },
+          { text: " / ", dim: true },
+          { text: String(Math.round(metric.value)) },
+          { text: " / ", dim: true },
+          { text: String(Math.round(x.p95_hz)) },
+        ],
+        caption: caption,
+      };
+    }
+    if (metric.key === "voice_quality_perception" && x.severity != null) {
+      var main = [{ text: "severity " + Math.round(x.severity * 10) / 10 }];
+      if (x.uncertainty_mae != null) {
+        main.push({ text: " ±" + Math.round(x.uncertainty_mae * 10) / 10, dim: true });
+      }
+      // CAPE-V context + the U3 polarity note, in one line.
+      return { main: main, caption: "CAPE-V VAS (predicted) · 0 = typical — not a gender score" };
+    }
+    if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {
+      var pvCaption = "segments / vowel classes";
+      if (x.mean_stability != null) {
+        pvCaption += " · stability " + (Math.round(x.mean_stability * 100) / 100).toFixed(2);
+      }
+      return {
+        main: [
+          { text: String(x.segment_count) },
+          { text: " / ", dim: true },
+          { text: String(x.vowel_class_count) },
+        ],
+        caption: pvCaption,
+      };
+    }
+    if (metric.key === "jitter_shimmer" && metric.parts) {
+      return {
+        main: [
+          { text: metric.parts.jitter },
+          { text: " / ", dim: true },
+          { text: metric.parts.shimmer },
+        ],
+        caption: "descriptive",
+      };
+    }
+    return null;
+  }
+
+  // Fold jitter + shimmer into one display entry (prototype: a single
+  // "JITTER / SHIMMER" cell). Evidence/tooltip ride on jitter's; both carry
+  // the same descriptive tier.
+  function mergedJitterShimmer(jitter, shimmer) {
+    return {
+      key: "jitter_shimmer",
+      short_label: "Jitter / Shimmer",
+      label: "Local jitter / local shimmer",
+      category: jitter.category,
+      tooltip: jitter.tooltip,
+      extras: jitter.extras,
+      unit: "",
+      value: jitter.value,
+      formatted_value: jitter.formatted_value + " / " + shimmer.formatted_value,
+      parts: { jitter: jitter.formatted_value, shimmer: shimmer.formatted_value },
+    };
+  }
+
   // Mini target meter (.mm) model -> {bandLeft, bandRight, val} as 0–100
   // percentages, or null when the metric has no band to draw. The display
   // span is the full reference range (same scale as the spectrum) so the
@@ -336,6 +409,8 @@
     bandState: bandState,
     cellStatus: cellStatus,
     cellMeter: cellMeter,
+    compactCell: compactCell,
+    mergedJitterShimmer: mergedJitterShimmer,
     verdictDetail: verdictDetail,
     genderCodingOn: genderCodingOn,
     evidenceInfo: evidenceInfo,

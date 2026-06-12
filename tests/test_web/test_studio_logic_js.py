@@ -248,6 +248,64 @@ assert.strictEqual(L.cellMeter({ key: 'hnr_db', value: 14 }, T, RANGES), null, '
 var clamped = L.cellMeter({ key: 'f0', value: 9999 }, T, RANGES);
 assert.strictEqual(clamped.val, 100, 'value clamps to the span');
 
+// compactCell: compound values lay out as pieces with dim separators
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'f0_distribution', value: 126.2,
+    extras: { p5_hz: 106.4, p95_hz: 179.1, iqr_hz: 34.2 },
+  }),
+  {
+    main: [
+      { text: '106' }, { text: ' / ', dim: true },
+      { text: '126' }, { text: ' / ', dim: true },
+      { text: '179' },
+    ],
+    caption: 'p5 · median · p95 · IQR 34 Hz',
+  }
+);
+assert.strictEqual(
+  L.compactCell({ key: 'f0_distribution', value: 126, extras: {} }), null,
+  'no structured extras -> ordinary cell (legacy payloads)'
+);
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'voice_quality_perception',
+    extras: { severity: 100.04, uncertainty_mae: 11.52 },
+  }),
+  {
+    main: [{ text: 'severity 100' }, { text: ' ±11.5', dim: true }],
+    caption: 'CAPE-V VAS (predicted) · 0 = typical — not a gender score',
+  }
+);
+assert.deepStrictEqual(
+  L.compactCell({
+    key: 'per_vowel_coverage',
+    extras: { segment_count: 12, vowel_class_count: 5, mean_stability: 0.824 },
+  }),
+  {
+    main: [{ text: '12' }, { text: ' / ', dim: true }, { text: '5' }],
+    caption: 'segments / vowel classes · stability 0.82',
+  }
+);
+assert.strictEqual(L.compactCell({ key: 'f0', value: 126 }), null, 'plain metrics stay plain');
+
+// mergedJitterShimmer: one cell from two metrics, evidence rides on jitter's
+var merged = L.mergedJitterShimmer(
+  {
+    key: 'jitter_local', value: 3.331, formatted_value: '3.331%', tooltip: 'jit',
+    category: 'secondary', extras: { evidence_status: { tier: 'descriptive only' } },
+  },
+  { key: 'shimmer_local', value: 9.884, formatted_value: '9.884%', category: 'secondary' }
+);
+assert.strictEqual(merged.key, 'jitter_shimmer');
+assert.strictEqual(merged.short_label, 'Jitter / Shimmer');
+assert.strictEqual(merged.formatted_value, '3.331% / 9.884%');
+assert.strictEqual(L.evidenceInfo(merged).cls, 'ev-descriptive');
+assert.deepStrictEqual(L.compactCell(merged).main, [
+  { text: '3.331%' }, { text: ' / ', dim: true }, { text: '9.884%' },
+]);
+assert.strictEqual(L.compactCell(merged).caption, 'descriptive');
+
 // evidenceInfo: each tier maps to a dot class; unknown tier -> null
 function withTier(tier) { return { extras: { evidence_status: { tier: tier } } }; }
 assert.strictEqual(L.evidenceInfo(withTier('externally anchored')).cls, 'ev-anchored');

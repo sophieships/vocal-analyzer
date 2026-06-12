@@ -761,6 +761,20 @@ def test_f0_distribution_appears_when_percentile_stats_are_populated():
     assert "170" in f0_distribution.formatted_value
     assert "210" in f0_distribution.formatted_value
     assert "IQR" in f0_distribution.formatted_value
+    # Structured percentiles ride in extras for compact renderers.
+    assert f0_distribution.extras["p5_hz"] == pytest.approx(140.0)
+    assert f0_distribution.extras["p95_hz"] == pytest.approx(210.0)
+    assert "iqr_hz" in f0_distribution.extras
+
+
+def test_short_labels_derive_from_key():
+    """Every display carries a compact label for bay cells; unmapped keys
+    fall back to the full label so nothing renders blank."""
+    displays = build_metric_displays(_make_result())
+    by_key = {m.key: m for m in displays}
+    assert by_key["f0"].short_label == "Median F0"
+    assert by_key["formant_dispersion"].short_label == "Formant dispersion"
+    assert all(m.short_label for m in displays)
 
 
 def test_pitch_range_demoted_to_detail_when_f0_distribution_present():

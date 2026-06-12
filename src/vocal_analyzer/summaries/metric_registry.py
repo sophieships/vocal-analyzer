@@ -710,6 +710,15 @@ def build_metric_displays(
             if result.pitch.iqr_hz is not None
             else ""
         )
+        # Structured percentiles ride along in extras so compact surfaces
+        # (the Studio bay cell) can lay the numbers out without re-parsing
+        # the formatted string.
+        distribution_extras: dict[str, object] = {
+            "p5_hz": result.pitch.p5_hz,
+            "p95_hz": result.pitch.p95_hz,
+        }
+        if result.pitch.iqr_hz is not None:
+            distribution_extras["iqr_hz"] = result.pitch.iqr_hz
         displays.append(
             MetricDisplay(
                 key="f0_distribution",
@@ -724,6 +733,7 @@ def build_metric_displays(
                     f"{iqr_part}"
                 ),
                 tooltip=_TOOLTIPS["f0_distribution"],
+                extras=distribution_extras,
             )
         )
 

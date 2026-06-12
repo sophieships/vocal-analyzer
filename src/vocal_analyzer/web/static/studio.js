@@ -272,16 +272,28 @@
       });
     }
 
-    // Big mono value + small unit (prototype split); compound values keep
-    // their registry formatting via splitValueUnit's guard.
-    var vu = L.splitValueUnit(metric);
-    var valueRow = el("div", { class: "mt-1.5 flex items-baseline gap-1", children: [
-      el("span", {
-        class: "mono text-lg font-600" + (lead ? " text-amber" : ""),
-        text: vu && vu.value !== "" ? vu.value : "—",
-      }),
-      vu && vu.unit ? el("span", { class: "text-xs text-fog2", text: vu.unit }) : null,
-    ] });
+    // Compound cells (distribution / PVQD / coverage / jitter+shimmer) render
+    // as smaller mono pieces with dim separators; ordinary metrics get the
+    // big mono value + small unit split.
+    var compact = L.compactCell(metric);
+    var valueRow;
+    if (compact) {
+      valueRow = el("div", { class: "mt-1.5 mono text-sm font-600" });
+      compact.main.forEach(function (piece) {
+        if (piece.dim) valueRow.appendChild(el("span", { class: "text-fog2 text-xs", text: piece.text }));
+        else valueRow.appendChild(document.createTextNode(piece.text));
+      });
+      if (compact.caption) note = compact.caption;
+    } else {
+      var vu = L.splitValueUnit(metric);
+      valueRow = el("div", { class: "mt-1.5 flex items-baseline gap-1", children: [
+        el("span", {
+          class: "mono text-lg font-600" + (lead ? " text-amber" : ""),
+          text: vu && vu.value !== "" ? vu.value : "—",
+        }),
+        vu && vu.unit ? el("span", { class: "text-xs text-fog2", text: vu.unit }) : null,
+      ] });
+    }
 
     // Mini target meter under metrics that have a band to be relative to.
     var meterModel = L.cellMeter(metric, targets, ranges);
@@ -364,8 +376,19 @@
     L.FAMILY_ORDER.forEach(function (family) {
       var fm = familyMetrics(metrics, family);
       if (!fm.length) return;
-      var cells = fm.map(function (m) {
-        return metricCell(m, L.isLead(m), result.targets, result.ranges);
+      // Jitter + shimmer fold into one cell when both are present.
+      var byKey = {};
+      fm.forEach(function (m) { byKey[m.key] = m; });
+      var cells = [];
+      fm.forEach(function (m) {
+        if (m.key === "shimmer_local" && byKey.jitter_local) return;
+        if (m.key === "jitter_local" && byKey.shimmer_local) {
+          cells.push(metricCell(
+            L.mergedJitterShimmer(m, byKey.shimmer_local), false, result.targets, result.ranges
+          ));
+          return;
+        }
+        cells.push(metricCell(m, L.isLead(m), result.targets, result.ranges));
       });
       host.appendChild(el("section", {
         class: "reveal rule pt-7 pb-6",
