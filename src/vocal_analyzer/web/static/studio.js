@@ -408,7 +408,18 @@
     renderTop(result);
     renderBays(result);
     if (window.VocalAnalyzerVowelCharts) {
-      try { window.VocalAnalyzerVowelCharts.render(result); } catch (e) { console.warn("vowel charts failed", e); }
+      try {
+        window.VocalAnalyzerVowelCharts.render(result);
+      } catch (e) {
+        // Degrade to honestly-absent panels (never the previous take's
+        // charts) and tell the user — silently-missing panels would read
+        // as "this recording produced no vowel data".
+        console.warn("vowel charts failed", e);
+        try { window.VocalAnalyzerVowelCharts.clear(); } catch (_e) { /* already absent */ }
+        if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.setStatus) {
+          window.VocalAnalyzerApp.setStatus("Vowel charts unavailable: " + e.message, true);
+        }
+      }
     }
     settleReveals(document.getElementById("studio-top"));
     settleReveals(document.getElementById("studio-bays"));

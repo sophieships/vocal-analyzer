@@ -224,36 +224,59 @@
     host.appendChild(svg);
   }
 
+  function panelParts() {
+    return {
+      grid: document.getElementById("vowel-charts-grid"),
+      spacePanel: document.getElementById("vowel-space-panel"),
+      barsPanel: document.getElementById("vowel-bars-panel"),
+      spaceHost: document.getElementById("vowel-space-host"),
+      barsHost: document.getElementById("vowel-bars-host"),
+    };
+  }
+  function empty(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
   // Entry point: render both panels from one result blob; hide what has no
-  // data (no chart, no panel — same contract as the old cards).
+  // data (no chart, no panel — same contract as the old cards). The hosts are
+  // emptied and hidden BEFORE rendering, so a mid-render exception (caught by
+  // studio.js) can never leave the previous recording's charts on screen
+  // under a new session's verdict.
   function render(result) {
-    var grid = document.getElementById("vowel-charts-grid");
-    var spacePanel = document.getElementById("vowel-space-panel");
-    var barsPanel = document.getElementById("vowel-bars-panel");
-    var spaceHost = document.getElementById("vowel-space-host");
-    var barsHost = document.getElementById("vowel-bars-host");
-    if (!grid || !spacePanel || !barsPanel || !spaceHost || !barsHost) return;
+    var parts = panelParts();
+    if (!parts.grid || !parts.spacePanel || !parts.barsPanel || !parts.spaceHost || !parts.barsHost) {
+      console.warn("vowel chart panels missing from the document; skipping render");
+      return;
+    }
+    clearCharts();
 
     var analysis = result && result.analysis;
     var formants = (analysis && analysis.formants) || {};
     var perVowel = formants.per_vowel || {};
     var spaceModel = vowelSpaceModel(perVowel.vowel_segments, perVowel.vowel_summaries);
     var barsModel = vowelBarsModel(perVowel.vowel_summaries);
+    if (!spaceModel.length && !barsModel.length) return;
 
-    spacePanel.hidden = !spaceModel.length;
-    if (spaceModel.length) renderVowelSpace(spaceHost, spaceModel);
-    else while (spaceHost.firstChild) spaceHost.removeChild(spaceHost.firstChild);
-
-    barsPanel.hidden = !barsModel.length;
-    if (barsModel.length) renderVowelBars(barsHost, barsModel);
-    else while (barsHost.firstChild) barsHost.removeChild(barsHost.firstChild);
-
-    grid.classList.toggle("hidden", !spaceModel.length && !barsModel.length);
+    parts.grid.classList.remove("hidden");
+    if (spaceModel.length) {
+      renderVowelSpace(parts.spaceHost, spaceModel);
+      parts.spacePanel.hidden = false;
+    }
+    if (barsModel.length) {
+      renderVowelBars(parts.barsHost, barsModel);
+      parts.barsPanel.hidden = false;
+    }
   }
 
+  // Hide the section AND empty both hosts — the cleared state must be
+  // honestly absent, not merely display:none with stale SVG behind it.
   function clearCharts() {
-    var grid = document.getElementById("vowel-charts-grid");
-    if (grid) grid.classList.add("hidden");
+    var parts = panelParts();
+    if (parts.grid) parts.grid.classList.add("hidden");
+    if (parts.spacePanel) parts.spacePanel.hidden = true;
+    if (parts.barsPanel) parts.barsPanel.hidden = true;
+    if (parts.spaceHost) empty(parts.spaceHost);
+    if (parts.barsHost) empty(parts.barsHost);
   }
 
   root.VocalAnalyzerVowelCharts = { render: render, clear: clearCharts };
