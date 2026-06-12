@@ -1877,7 +1877,9 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
     })
 
 
-def _result_with_live_metrics(stored: dict[str, Any] | None) -> dict[str, Any] | None:
+def _result_with_live_metrics(
+    stored: dict[str, Any] | None, session_id: str
+) -> dict[str, Any] | None:
     """Re-derive the metric displays of a stored result through the profile
     resolved *now*.
 
@@ -1885,8 +1887,11 @@ def _result_with_live_metrics(stored: dict[str, Any] | None) -> dict[str, Any] |
     facts about the recording — but the result blob bakes them in at analysis
     time, so a Settings change never reached already-saved sessions. Rebuild
     ``metrics`` + ``evidence_status`` from the stored analysis on every read;
-    on any rehydration failure (legacy/malformed payloads) serve the stored
-    blob unchanged rather than failing the session view.
+    on *any* failure (legacy/malformed payloads, display-pipeline surprises)
+    serve the stored blob unchanged rather than failing the session view —
+    stale-but-correct displays beat a 500. The broad except is deliberate:
+    the failure is logged with the session id and a traceback, and the
+    degraded state is the pre-#344 behavior, not data loss.
     """
     if not isinstance(stored, dict):
         return stored
@@ -1898,15 +1903,17 @@ def _result_with_live_metrics(stored: dict[str, Any] | None) -> dict[str, Any] |
         metric_displays = build_metric_displays(
             result, goal_profile=_effective_profile_for_result(result)
         )
-    except (KeyError, TypeError, ValueError):
+        refreshed = dict(stored)
+        refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
+        refreshed["evidence_status"] = build_evidence_status(metric_displays)
+    except Exception:
         logger.warning(
-            "Serving stored metric displays: stored analysis would not rehydrate.",
+            "Serving session %s's stored metric displays: the stored analysis "
+            "would not rebuild through the live profile.",
+            session_id,
             exc_info=True,
         )
         return stored
-    refreshed = dict(stored)
-    refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
-    refreshed["evidence_status"] = build_evidence_status(metric_displays)
     return refreshed
 
 
@@ -1950,7 +1957,7 @@ async def get_session(session_id: str) -> JSONResponse:
         "label": job.label,
         "timestamp": job.created_at,
         "filename": job.filename,
-        "result": _result_with_live_metrics(job.result),
+        "result": _result_with_live_metrics(job.result, job.id),
         "has_audio": _job_has_audio(job),
     })
 

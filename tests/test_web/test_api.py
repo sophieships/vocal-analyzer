@@ -2687,6 +2687,24 @@ def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
     assert resp.json()["result"]["metrics"] == sentinel
 
 
+def test_get_session_survives_display_pipeline_surprises(client, monkeypatch):
+    """The recompute's fallback contract is "never fail the session view":
+    even an exception type nobody anticipated (here AttributeError from the
+    display pipeline) must degrade to the stored payloads, not a 500."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+    stored_metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+
+    def _boom(*_args, **_kwargs):
+        raise AttributeError("display pipeline surprise")
+
+    monkeypatch.setattr(api, "build_metric_displays", _boom)
+
+    resp = client.get(f"/api/v1/sessions/{session_id}")
+    assert resp.status_code == 200
+    assert resp.json()["result"]["metrics"] == stored_metrics
+
+
 def test_get_session_audio_returns_file(client, tmp_path):
     """GET /api/v1/sessions/{id}/audio should serve the stored audio bytes."""
     _upload_with_analysis(client)
