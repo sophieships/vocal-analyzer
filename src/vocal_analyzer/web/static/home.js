@@ -1003,15 +1003,23 @@
   // styles + tokens only, so it can't depend on a tree-shaken utility class.
   function loadingDot(delay) {
     return el("span", { attrs: { "aria-hidden": "true" }, style:
-      "width:7px;height:7px;border-radius:999px;background:var(--fog-2);"
+      "width:11px;height:11px;border-radius:999px;background:var(--fog);"
       + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
   }
   function renderLoader(main) {
     while (main.firstChild) main.removeChild(main.firstChild);
+    // Fill the viewport below the rail and centre the indicator both ways, so
+    // it reads as a deliberate loading state — not a few stray dots up top.
     main.appendChild(el("div", {
       attrs: { role: "status", "aria-label": "Loading your progress" },
-      style: "min-height:60vh;display:flex;gap:8px;align-items:center;justify-content:center",
-      children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")],
+      style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
+        + "align-items:center;justify-content:center;text-align:center",
+      children: [
+        el("div", { style: "display:flex;gap:11px;align-items:center",
+          children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
+        el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
+          + "text-transform:uppercase", text: "Loading…" }),
+      ],
     }));
   }
 
