@@ -1016,14 +1016,49 @@
   }
 
   function render() {
+    // Suppressed during a warm-revisit refresh() so the per-fetch renders don't
+    // each rebuild the DOM (see refresh()).
+    if (state.suppressRender) return;
     var main = getMain();
     renderToolbar(ensureToolbar());
     if (state.editing) { renderEditing(main); return; }
-    // Hold the loader until the first load settles (state.ready), then paint the
-    // real content once. The intermediate loadX render() calls below land here
-    // as cheap loader repaints while the gate is still open.
+    // Hold the loader until the first load settles (state.ready), then content.
     if (!state.ready) { renderLoader(main); return; }
     D.renderLayout(main, currentLayout(), ctx());
+  }
+
+  // True when the surface already shows real content (not the loader / empty).
+  function homeHasContent() {
+    var main = view.querySelector("main.va-home");
+    return !!(main && main.children.length && !main.querySelector('[role="status"]'));
+  }
+
+  // A cheap signature of everything render() reads, so a warm revisit can skip
+  // repainting when nothing actually changed since the last visit.
+  function dataSig() {
+    return [
+      state.sessions.length,
+      (state.sessions[0] || {}).id,
+      state.practiceRecords.length,
+      state.genderCoding,
+      state.inflight.size,
+      JSON.stringify(state.targets),
+    ].join("|");
+  }
+
+  // Quiet background refresh for a warm revisit: the content from the last visit
+  // stays on screen, the per-fetch render() calls are suppressed, and we repaint
+  // exactly once — and only if the data actually changed. Without this a revisit
+  // fired four renders (cache + one per fetch, each resolving a frame apart), so
+  // rAF can't coalesce them — they rebuilt the DOM (and the trend chart) four
+  // times: the flicker the user saw as "loading twice" on every return to Home.
+  function refresh() {
+    var before = dataSig();
+    state.suppressRender = true;
+    Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
+      state.suppressRender = false;
+      if (dataSig() !== before) render();
+    });
   }
 
   // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
@@ -1349,12 +1384,12 @@
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
     if (state.ready) {
-      // Revisit: the cache is warm, so paint immediately, then refresh in the
-      // background (a cheap re-render once the fetches land).
-      render();
-      loadSessions();
-      loadPractice();
-      loadDisplayConfig();
+      // Warm revisit: last visit's content is still in the DOM, so leave it on
+      // screen (only repaint if it's somehow missing/stale), then refresh
+      // quietly and repaint once — and only if the data actually changed. This
+      // is what stops the return-to-Home flicker.
+      if (!homeHasContent()) render();
+      refresh();
       return;
     }
     // First visit: hold the loader until prefs (the saved layout) AND every boot

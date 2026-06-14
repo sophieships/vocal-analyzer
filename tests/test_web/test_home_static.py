@@ -128,19 +128,31 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     the user on the loader. A warm revisit paints immediately, no gate."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    render_body = source[source.index("function render()") : source.index("function homeCap()")]
+    render_body = source[
+        source.index("function render()") : source.index("function homeHasContent()")
+    ]
     assert "if (!state.ready) { renderLoader(" in render_body
     assert render_body.index("renderLoader(") < render_body.index("D.renderLayout(")
+    # render() is suppressible so a revisit refresh doesn't repaint per fetch.
+    assert "if (state.suppressRender) return;" in render_body
 
     activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # Gate: prefs + all boot fetches, settle-not-succeed, reveal once, with a
-    # safety timer; warm revisits skip the gate.
-    assert "if (state.ready) {" in activate
+    # First visit: gate on prefs + all boot fetches, settle-not-succeed, reveal
+    # once, with a safety timer.
     assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
     assert "loadDisplayConfig()]).then(reveal)" in activate
     assert "window.vaPrefs.load()" in activate
     assert "setTimeout(reveal, 4000)" in activate
     assert "state.ready = true" in activate
+
+    # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
+    # data changed — not once per fetch (the return-to-Home flicker).
+    assert "if (state.ready) {" in activate
+    assert "if (!homeHasContent()) render();" in activate
+    assert "refresh();" in activate
+    refresh = source[source.index("function refresh()") : source.index("function activate()")]
+    assert "state.suppressRender = true;" in refresh
+    assert "if (dataSig() !== before) render();" in refresh
 
     # The loader is a status region, not content (the per-block skeleton is gone).
     assert "function renderLoader(" in source
