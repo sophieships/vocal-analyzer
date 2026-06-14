@@ -117,26 +117,35 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     assert "state.showAllActivity = false" in activate_body
 
 
-def test_home_paints_a_skeleton_before_the_first_load() -> None:
-    """Home renders from cache the instant activate() runs — before GET
-    /sessions resolves, that cache is empty, so the metric blocks would paint
-    "—" everywhere and then flip to real numbers a beat later (the reported
-    "everything is N/A, then data appears" flash). render() must instead paint
-    a loading skeleton until state.loaded, then the real layout: one calm
-    transition, no value flash. The gate keys on state.loaded (set only by the
-    sessions fetch), and the skeleton is decorative (aria-hidden) and built from
-    inline tokens so it can't depend on a tree-shaken utility class."""
+def test_home_holds_one_loader_until_data_is_ready() -> None:
+    """Home renders from cache the instant activate() runs — before the boot
+    fetches resolve, that cache is empty. Rather than paint an empty/"—" pass
+    (or a content-shaped skeleton, which read as a finished page that then
+    "reloaded"), render() holds a single loader until state.ready, then paints
+    the real content once. The gate keys on state.ready, which activate() flips
+    only after prefs + every boot fetch SETTLE (allSettled, so a failure still
+    reveals the page), with a setTimeout safety so a hung request can't strand
+    the user on the loader. A warm revisit paints immediately, no gate."""
     source = (STATIC_DIR / "home.js").read_text()
 
     render_body = source[source.index("function render()") : source.index("function homeCap()")]
-    # The skeleton branch sits before the real layout render and gates on the
-    # data flag, not on editing.
-    assert "if (!state.loaded) { renderSkeleton(" in render_body
-    assert render_body.index("renderSkeleton(") < render_body.index("D.renderLayout(")
+    assert "if (!state.ready) { renderLoader(" in render_body
+    assert render_body.index("renderLoader(") < render_body.index("D.renderLayout(")
 
-    assert "function renderSkeleton(" in source
-    assert '"aria-hidden": "true"' in source
-    assert "var(--line)" in source  # token-built placeholder, no utility classes
+    activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
+    # Gate: prefs + all boot fetches, settle-not-succeed, reveal once, with a
+    # safety timer; warm revisits skip the gate.
+    assert "if (state.ready) {" in activate
+    assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
+    assert "loadDisplayConfig()]).then(reveal)" in activate
+    assert "window.vaPrefs.load()" in activate
+    assert "setTimeout(reveal, 4000)" in activate
+    assert "state.ready = true" in activate
+
+    # The loader is a status region, not content (the per-block skeleton is gone).
+    assert "function renderLoader(" in source
+    assert "function renderSkeleton(" not in source
+    assert '"aria-label": "Loading your progress"' in source
 
 
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:

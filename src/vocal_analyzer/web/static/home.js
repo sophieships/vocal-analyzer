@@ -911,6 +911,10 @@
 
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
+    // First-paint gate: stays false until prefs + the boot fetches settle, so
+    // the surface shows one loader and then one real paint (never an empty or
+    // "—"-filled pass that re-renders a beat later).
+    ready: false,
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
@@ -991,40 +995,34 @@
     return D.reconcile(saved, DEFAULT_HOME_LAYOUT);
   }
 
-  // Until the first GET /sessions resolves, paint neutral placeholder cards —
-  // one per block in the saved layout — instead of metric blocks rendered with
-  // "—" everywhere. A literal N/A render reads as broken data the instant before
-  // the real numbers replace it (the reported "everything is N/A, then data
-  // appears" flash); a skeleton reads as "loading", keeps the layout footprint
-  // stable, and turns the hydrate into one calm transition with no value flash.
-  // Built from inline styles + tokens only (no utility classes), so it never
-  // depends on a class surviving the bundle's tree-shake.
-  function skelBar(width, height) {
-    return el("div", { style: "width:" + width + ";height:" + height
-      + ";border-radius:6px;background:var(--line-2)" });
+  // A single, minimal loading indicator — three muted dots that pulse via the
+  // bundle's `breathe` keyframe. Deliberately NOT content-shaped: an earlier
+  // per-block skeleton read as a finished page that then "reloaded" when the
+  // real cards replaced it. This shows briefly in place of the page and is
+  // swapped for the real content exactly once, when the data is ready. Inline
+  // styles + tokens only, so it can't depend on a tree-shaken utility class.
+  function loadingDot(delay) {
+    return el("span", { attrs: { "aria-hidden": "true" }, style:
+      "width:7px;height:7px;border-radius:999px;background:var(--fog-2);"
+      + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
   }
-  function skeletonCard() {
-    return el("section", {
-      attrs: { "aria-hidden": "true" },
-      style: "border:1px solid var(--line);border-radius:18px;opacity:.6;"
-        + "padding:1.5rem 1.6rem;margin-top:1.5rem;"
-        + "display:flex;flex-direction:column;gap:1.05rem",
-      children: [skelBar("32%", ".6rem"), skelBar("58%", "1.7rem"), skelBar("85%", ".6rem")],
-    });
-  }
-  function renderSkeleton(main, blocks) {
+  function renderLoader(main) {
     while (main.firstChild) main.removeChild(main.firstChild);
-    (blocks && blocks.length ? blocks : [0, 0, 0]).forEach(function () {
-      main.appendChild(skeletonCard());
-    });
+    main.appendChild(el("div", {
+      attrs: { role: "status", "aria-label": "Loading your progress" },
+      style: "min-height:60vh;display:flex;gap:8px;align-items:center;justify-content:center",
+      children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")],
+    }));
   }
 
   function render() {
     var main = getMain();
     renderToolbar(ensureToolbar());
     if (state.editing) { renderEditing(main); return; }
-    // First paint, before any data: a loading skeleton, not a grid of "—".
-    if (!state.loaded) { renderSkeleton(main, currentLayout()); return; }
+    // Hold the loader until the first load settles (state.ready), then paint the
+    // real content once. The intermediate loadX render() calls below land here
+    // as cheap loader repaints while the gate is still open.
+    if (!state.ready) { renderLoader(main); return; }
     D.renderLayout(main, currentLayout(), ctx());
   }
 
@@ -1350,10 +1348,31 @@
   function activate() {
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
-    render(); // paint immediately from cache…
-    loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
-    loadPractice();
-    loadDisplayConfig(); // keeps the gender-coding pill honest after Settings edits
+    if (state.ready) {
+      // Revisit: the cache is warm, so paint immediately, then refresh in the
+      // background (a cheap re-render once the fetches land).
+      render();
+      loadSessions();
+      loadPractice();
+      loadDisplayConfig();
+      return;
+    }
+    // First visit: hold the loader until prefs (the saved layout) AND every boot
+    // fetch settle, then paint the real content exactly once. allSettled (not
+    // all) means one failed fetch still reveals the page; the safety timer
+    // guarantees we never strand the user on the loader if a request hangs.
+    render(); // loader
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      state.ready = true;
+      if (isHomeActive()) render();
+    }
+    var prefs = window.vaPrefs && window.vaPrefs.load
+      ? window.vaPrefs.load() : Promise.resolve();
+    Promise.allSettled([prefs, loadSessions(), loadPractice(), loadDisplayConfig()]).then(reveal);
+    setTimeout(reveal, 4000);
   }
 
   function isHomeActive() {
