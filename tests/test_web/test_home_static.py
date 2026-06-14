@@ -117,6 +117,28 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     assert "state.showAllActivity = false" in activate_body
 
 
+def test_home_paints_a_skeleton_before_the_first_load() -> None:
+    """Home renders from cache the instant activate() runs — before GET
+    /sessions resolves, that cache is empty, so the metric blocks would paint
+    "—" everywhere and then flip to real numbers a beat later (the reported
+    "everything is N/A, then data appears" flash). render() must instead paint
+    a loading skeleton until state.loaded, then the real layout: one calm
+    transition, no value flash. The gate keys on state.loaded (set only by the
+    sessions fetch), and the skeleton is decorative (aria-hidden) and built from
+    inline tokens so it can't depend on a tree-shaken utility class."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    render_body = source[source.index("function render()") : source.index("function homeCap()")]
+    # The skeleton branch sits before the real layout render and gates on the
+    # data flag, not on editing.
+    assert "if (!state.loaded) { renderSkeleton(" in render_body
+    assert render_body.index("renderSkeleton(") < render_body.index("D.renderLayout(")
+
+    assert "function renderSkeleton(" in source
+    assert '"aria-hidden": "true"' in source
+    assert "var(--line)" in source  # token-built placeholder, no utility classes
+
+
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
     """The default layout must carry suggested_focus (the "Suggested focus →
     Practice this" loop, which was registered but reachable only via a manual

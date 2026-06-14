@@ -991,11 +991,41 @@
     return D.reconcile(saved, DEFAULT_HOME_LAYOUT);
   }
 
+  // Until the first GET /sessions resolves, paint neutral placeholder cards —
+  // one per block in the saved layout — instead of metric blocks rendered with
+  // "—" everywhere. A literal N/A render reads as broken data the instant before
+  // the real numbers replace it (the reported "everything is N/A, then data
+  // appears" flash); a skeleton reads as "loading", keeps the layout footprint
+  // stable, and turns the hydrate into one calm transition with no value flash.
+  // Built from inline styles + tokens only (no utility classes), so it never
+  // depends on a class surviving the bundle's tree-shake.
+  function skelBar(width, height) {
+    return el("div", { style: "width:" + width + ";height:" + height
+      + ";border-radius:6px;background:var(--line-2)" });
+  }
+  function skeletonCard() {
+    return el("section", {
+      attrs: { "aria-hidden": "true" },
+      style: "border:1px solid var(--line);border-radius:18px;opacity:.6;"
+        + "padding:1.5rem 1.6rem;margin-top:1.5rem;"
+        + "display:flex;flex-direction:column;gap:1.05rem",
+      children: [skelBar("32%", ".6rem"), skelBar("58%", "1.7rem"), skelBar("85%", ".6rem")],
+    });
+  }
+  function renderSkeleton(main, blocks) {
+    while (main.firstChild) main.removeChild(main.firstChild);
+    (blocks && blocks.length ? blocks : [0, 0, 0]).forEach(function () {
+      main.appendChild(skeletonCard());
+    });
+  }
+
   function render() {
     var main = getMain();
     renderToolbar(ensureToolbar());
-    if (state.editing) renderEditing(main);
-    else D.renderLayout(main, currentLayout(), ctx());
+    if (state.editing) { renderEditing(main); return; }
+    // First paint, before any data: a loading skeleton, not a grid of "—".
+    if (!state.loaded) { renderSkeleton(main, currentLayout()); return; }
+    D.renderLayout(main, currentLayout(), ctx());
   }
 
   // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
