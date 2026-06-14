@@ -1023,7 +1023,11 @@
       });
       view.appendChild(ui.loader);
     }
-    if (ui.loader) ui.loader.style.display = on ? "" : "none";
+    // Reveal with "flex", not "" — the loader's centring relies on display:flex
+    // from its style string, and setting .style.display = "" wipes that property,
+    // collapsing the dots to the top-left (the block fallback). "flex" keeps the
+    // viewport-centred column so it reads identically to Home's loader.
+    if (ui.loader) ui.loader.style.display = on ? "flex" : "none";
     if (ui.bar) ui.bar.style.display = on ? "none" : "";
     if (ui.main) ui.main.style.display = on ? "none" : "";
   }

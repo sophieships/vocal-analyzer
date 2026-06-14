@@ -109,6 +109,10 @@ def test_practice_holds_one_loader_until_targets_ready() -> None:
     assert "ui.bar = el(" in source and "ui.main = main;" in source
     assert "function showLoader(" in source
     assert '"aria-label": "Loading your practice targets"' in source
+    # Reveal with "flex", not "" — .style.display = "" wipes the loader's own
+    # display:flex and collapses the dots to the top-left (block fallback); only
+    # "flex" keeps it viewport-centred like Home's loader.
+    assert 'ui.loader.style.display = on ? "flex" : "none"' in source
 
     activate = source[source.index("function activate()") : source.index("function isActive()")]
     assert "if (state.ready) {" in activate  # warm revisit skips the gate
