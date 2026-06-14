@@ -348,8 +348,13 @@
     ui.resProvenance = el("span", { text: "from your goal profile" });
     ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
     ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
-    ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
-    ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
+    // Neutral "—" until loadTarget() resolves: rendering the hardcoded
+    // state.target default (145–175) here flashes a wrong band to anyone whose
+    // real profile differs, then snaps to the loaded value a beat later. The
+    // gauge math still uses that default silently (the ring reads "—" until you
+    // speak), but the aside must not assert a band it hasn't loaded yet.
+    ui.targetText = el("span", { class: "mono text-fog", text: "—" });
+    ui.resTargetText = el("span", { class: "mono text-fog", text: "—" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     // Input level renders as a live meter + clipping caption (prototype);
@@ -938,6 +943,10 @@
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
         ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
+      } else {
+        // A tracking-only profile targets no pitch band: say so, the same way
+        // resonance does, so the initial "—" reads as "loading", not "none".
+        ui.targetText.textContent = "Not targeted";
       }
       var rt = data && data.targets ? data.targets.resonance : null;
       state.resonanceTarget = rt && rt.low != null && rt.high != null

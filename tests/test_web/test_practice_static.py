@@ -87,6 +87,29 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "ui.dispText" not in source
 
 
+def test_practice_band_text_starts_neutral_until_targets_load() -> None:
+    """The aside used to render the hardcoded state.target default (145-175)
+    as the initial band text, then snap to the loaded value once loadTarget
+    resolved — a wrong band flashed to anyone whose profile differs. Both
+    band readouts must start as a neutral "—" placeholder; loadTarget fills
+    the real band (or an honest "Not targeted" when the profile targets none),
+    so "—" reads as "loading", never as a claimed value. The gauge math keeps
+    its silent numeric default — the ring shows "—" until you speak."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # The initial pitch readout no longer interpolates the numeric default
+    # (the gauge math still reads state.target.low/high as call args — that
+    # stays; only the "text: <interpolated band>" initial is gone).
+    assert "text: state.target.low" not in source
+    assert source.count('ui.targetText = el("span", { class: "mono text-fog", text: "—" })') == 1
+    assert source.count('ui.resTargetText = el("span", { class: "mono text-fog", text: "—" })') == 1
+
+    # loadTarget fills the pitch readout: the real band, or "Not targeted" for
+    # a tracking-only profile (the else branch keeps the loading "—" unambiguous).
+    assert 'ui.targetText.textContent = Math.round(t.low)' in source
+    assert 'ui.targetText.textContent = "Not targeted"' in source
+
+
 def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
     """A 5xx from the targets fetch must hit the catch (not flow through as
     null data, which used to silently null a previously loaded resonance
