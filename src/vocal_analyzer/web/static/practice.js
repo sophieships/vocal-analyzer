@@ -60,6 +60,11 @@
 
   // ── state ──────────────────────────────────────────────────────────────────
   var state = {
+    // First-paint gate: hold the surface behind a loader until prefs (which
+    // gauges to show) + the target band + the profile name resolve, so the
+    // gauges/aside appear once with real values — no default band arc or "—"
+    // targets flashing to the loaded ones a beat later.
+    ready: false,
     running: false,
     finishing: false,
     client: null,
@@ -405,7 +410,7 @@
     // on the left; live status + Stop + amber mic Start on the right. The
     // sticky bar keeps Start above the fold on every viewport — the old
     // under-the-rings placement needed a mobile reorder hack.
-    view.appendChild(el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
+    ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
       el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
         el("span", { class: "kicker shrink-0", text: "Live practice" }),
         ui.exerciseSelect,
@@ -419,7 +424,8 @@
           ui.startBtn,
         ] }),
       ] }),
-    ] }));
+    ] });
+    view.appendChild(ui.bar);
 
     main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
@@ -505,6 +511,7 @@
         return s;
       })(),
     ] }));
+    ui.main = main;
     view.appendChild(main);
     rebuildGauges();
   }
@@ -536,8 +543,8 @@
   }
 
   function loadProfileName() {
-    if (!api.getConfig) return;
-    fetch(api.getConfig()).then(function (r) {
+    if (!api.getConfig) return Promise.resolve();
+    return fetch(api.getConfig()).then(function (r) {
       if (!r.ok) throw new Error("config fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (cfg) {
@@ -935,7 +942,7 @@
 
   // ── target bands from the effective profile (the loop) ─────────────────────
   function loadTarget() {
-    fetch(api.listSessions()).then(function (r) {
+    return fetch(api.listSessions()).then(function (r) {
       if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (data) {
@@ -988,13 +995,63 @@
   }
 
   // ── activation ─────────────────────────────────────────────────────────────
+
+  // A single, minimal loading indicator (three muted dots pulsing via the
+  // bundle's `breathe` keyframe) shown in place of the cockpit until its
+  // targets are ready — so the gauges/aside appear once, fully populated,
+  // instead of drawing a default band that jumps to the loaded one. Inline
+  // styles + tokens only, no utility classes to tree-shake away.
+  function loadingDot(delay) {
+    return el("span", { attrs: { "aria-hidden": "true" }, style:
+      "width:7px;height:7px;border-radius:999px;background:var(--fog-2);"
+      + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
+  }
+  function showLoader(on) {
+    if (on && !ui.loader) {
+      ui.loader = el("div", {
+        attrs: { role: "status", "aria-label": "Loading your practice targets" },
+        style: "min-height:55vh;display:flex;gap:8px;align-items:center;justify-content:center",
+        children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")],
+      });
+      view.appendChild(ui.loader);
+    }
+    if (ui.loader) ui.loader.style.display = on ? "" : "none";
+    if (ui.bar) ui.bar.style.display = on ? "none" : "";
+    if (ui.main) ui.main.style.display = on ? "none" : "";
+  }
+
   function activate() {
     if (!ui.gaugesRow) build();
-    updateBands();
-    loadTarget(); // refresh each visit in case the band was edited in Settings
-    loadExercises(); // no-op once loaded; retries an earlier failure
-    loadProfileName(); // provenance follows Settings profile changes
-    updateProvenance();
+    if (state.ready) {
+      // Revisit: targets are cached, so reveal immediately, then refresh each
+      // visit in case a band was edited in Settings.
+      showLoader(false);
+      updateBands();
+      loadTarget();
+      loadExercises();
+      loadProfileName();
+      updateProvenance();
+      return;
+    }
+    // First visit: hold the loader until prefs (which gauges to show, applied by
+    // the prefs subscriber), the target band, and the profile name resolve, then
+    // reveal the fully-populated cockpit once. allSettled (not all) reveals even
+    // if a fetch fails; the safety timer guards against a hung request.
+    showLoader(true);
+    loadExercises(); // non-blocking: fills the (closed) exercise select in place
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      updateBands(); // draw the real band arc on the prefs-resolved gauges
+      updateProvenance();
+      state.ready = true;
+      if (isActive()) showLoader(false);
+    }
+    var prefs = window.vaPrefs && window.vaPrefs.load
+      ? window.vaPrefs.load() : Promise.resolve();
+    Promise.allSettled([prefs, loadTarget(), loadProfileName()]).then(reveal);
+    setTimeout(reveal, 4000);
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });
