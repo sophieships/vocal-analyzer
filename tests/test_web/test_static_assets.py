@@ -202,6 +202,63 @@ def test_shell_assets_exist_on_disk() -> None:
     assert '<script src="home.js"></script>' in (STATIC_DIR / "index.html").read_text()
 
 
+# The above-the-fold weights the shell preloads (Archivo body/labels/headings +
+# the big Martian Mono numbers on Home and the Practice gauges). These are the
+# weights that must paint correct from the first frame under font-display:
+# optional — see test_font_faces_avoid_the_swap_reflow.
+_PRELOADED_FONTS = (
+    "archivo-latin-400-normal.woff2",
+    "archivo-latin-600-normal.woff2",
+    "archivo-latin-700-normal.woff2",
+    "martian-mono-latin-600-normal.woff2",
+    "martian-mono-latin-700-normal.woff2",
+)
+
+
+def test_static_index_preloads_critical_fonts() -> None:
+    """The shell preloads the prominent above-the-fold font weights so they're
+    in hand before the bundle's @font-face is parsed. Without this, optional
+    falls back on first paint (the fonts are discovered too late to win the
+    block period); with it, text paints in the real font from frame one and
+    never reflows. crossorigin is mandatory even same-origin — fonts fetch in
+    CORS mode, and a preload missing it downloads a copy the page can't reuse."""
+    source = (STATIC_DIR / "index.html").read_text()
+
+    for font in _PRELOADED_FONTS:
+        assert (
+            f'<link rel="preload" as="font" type="font/woff2" crossorigin '
+            f'href="fonts/{font}">'
+        ) in source, f"missing font preload: {font}"
+
+
+def test_preloaded_fonts_are_served() -> None:
+    """A preload pointing at a 404 is worse than none — it costs a request and
+    still falls back. Every preloaded weight must exist on disk and serve."""
+    with TestClient(create_app()) as client:
+        for font in _PRELOADED_FONTS:
+            assert (STATIC_DIR / "fonts" / font).is_file(), f"missing font file: {font}"
+            response = client.get(f"/fonts/{font}")
+            assert response.status_code == 200, font
+            assert response.content[:4] == b"wOF2", f"{font} is not a woff2"
+
+
+def test_font_faces_avoid_the_swap_reflow() -> None:
+    """Every @font-face uses font-display: optional, not swap. swap renders
+    fallback text first and swaps the web font in once it loads, reflowing
+    every metric and heading a beat after paint (the reported "fonts shift
+    shortly after load"). optional never swaps. Asserted on both the source
+    (input.css) and the served bundle so a rebuild can't regress one."""
+    src = Path("web/ui-src/input.css").read_text()
+    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
+
+    assert "font-display: swap" not in src
+    assert "font-display:swap" not in bundle
+    # Match the declaration (trailing semicolon) so the prose in the source
+    # comment that names the property doesn't inflate the count.
+    assert src.count("font-display: optional;") == 9
+    assert bundle.count("font-display:optional") == 9
+
+
 def test_mic_capture_worklet_stays_self_contained() -> None:
     source = (STATIC_DIR / "mic-capture-worklet.js").read_text()
 
