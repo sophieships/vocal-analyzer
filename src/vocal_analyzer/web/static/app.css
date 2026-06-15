@@ -2372,6 +2372,14 @@ footer {
   transition: stroke 0.25s, d 0.25s;
 }
 .ind { transition: fill 0.25s; }
+/* The running-median pitch "centre" marker — a hollow tick that reads as
+   secondary to the solid live needle. Central tendency, not the live value. */
+.ring-ghost {
+  fill: none;
+  stroke: var(--fog-2);
+  stroke-width: 2.5;
+  transition: stroke 0.25s;
+}
 .state-in { color: var(--mint-ink); }
 .state-near { color: var(--amber-ink); }
 .state-out { color: var(--azure); }

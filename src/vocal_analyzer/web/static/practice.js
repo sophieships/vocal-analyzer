@@ -101,6 +101,12 @@
     refreshMs: 150,
     stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
   });
+  // A faint "centre" marker alongside the live pitch needle: the running median
+  // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
+  // live to show contour — but the training outcome is where the median sits,
+  // not whether every syllable is in band; this marks that central tendency
+  // without flattening the contour. Reset with the other reducers per take.
+  var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
   // Resonance is a *posture* you hold, not a gesture you modulate, and the live
   // LPC dispersion estimate is sparse and low-confidence — chasing its per-frame
   // value invites correcting artifacts. So the gauge shows a recency-bounded
@@ -162,6 +168,8 @@
     g.uncertainty = svgEl("path", { class: "ring-uncertainty", d: "", visibility: "hidden" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
     g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
+    // Hollow "centre" tick: the running-median pitch, secondary to the needle.
+    g.ghost = svgEl("circle", { class: "ring-ghost", r: "5", cx: "0", cy: "0", visibility: "hidden" });
     // Band-edge numerals just outside the arc (prototype): the ring says
     // where the band IS, not only that one exists.
     g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
@@ -169,6 +177,7 @@
     svg.appendChild(g.band);
     svg.appendChild(g.uncertainty);
     svg.appendChild(g.prog);
+    svg.appendChild(g.ghost);
     svg.appendChild(g.ind);
     svg.appendChild(g.loLabel);
     svg.appendChild(g.hiLabel);
@@ -214,6 +223,7 @@
       g.pill.textContent = label;
       g.prog.setAttribute("d", "");
       g.uncertainty.setAttribute("visibility", "hidden");
+      g.ghost.setAttribute("visibility", "hidden");
       g.ind.setAttribute("visibility", "hidden");
     };
 
@@ -226,6 +236,7 @@
     //   state   "in" | "near" | "out" | null — the verdict colour
     //   label   string|null — pill text override (else the state label)
     //   band    {lo,hi}|null — a spread arc (posture gauge); replaces the fill
+    //   ghost   number|null — a faint secondary marker (pitch running median)
     g.render = function (o) {
       if (o.phase === "idle") {
         // A calm resting state after the hold window — not a 50 Hz flash to
@@ -260,6 +271,14 @@
         g.prog.setAttribute("stroke", fill);
         if (o.marker != null) g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
       }
+      if (o.ghost != null) {
+        var gp = L.polar(CX, CY, R, ang(o.ghost));
+        g.ghost.setAttribute("cx", gp.x.toFixed(1));
+        g.ghost.setAttribute("cy", gp.y.toFixed(1));
+        g.ghost.setAttribute("visibility", "visible");
+      } else {
+        g.ghost.setAttribute("visibility", "hidden");
+      }
     };
 
     return g;
@@ -268,8 +287,14 @@
   // Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
   // gauge render contract: the indicator tracks the live per-frame position
   // (`raw`) while the numeral/state stay paced.
-  function liveOpts(view) {
-    return { phase: view.phase, marker: view.raw, numeral: view.value, state: view.state };
+  function liveOpts(view, centerView) {
+    return {
+      phase: view.phase,
+      marker: view.raw,
+      numeral: view.value,
+      state: view.state,
+      ghost: centerView && centerView.value != null ? centerView.value : null,
+    };
   }
 
   // Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
@@ -682,6 +707,7 @@
     state.voicedS = 0;
     state.inTargetS = 0;
     pitchDisplay.reset();
+    pitchCenter.reset();
     dispersionDisplay.reset();
     renderTrace(null);
     ui.voicedText.textContent = "—";
@@ -757,6 +783,7 @@
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
     pitchDisplay.reset();
+    pitchCenter.reset();
     dispersionDisplay.reset();
     state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
     // The aside meter must not freeze at its last live fill through the recap.
@@ -812,9 +839,10 @@
     // Both displays advance on every packet (trace colour + summary stay
     // correct even when a gauge is hidden); visible gauges render from them.
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
+    var centerView = pitchCenter.update(nowMs, voicedF0);
     var dispView = dispersionDisplay.update(nowMs, disp);
     state.gauges.forEach(function (g) {
-      g.render(g.def.key === "f0" ? liveOpts(pitchView) : rollingOpts(dispView));
+      g.render(g.def.key === "f0" ? liveOpts(pitchView, centerView) : rollingOpts(dispView));
     });
 
     if (voicedF0 != null) {
