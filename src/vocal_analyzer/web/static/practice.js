@@ -126,6 +126,11 @@
       key: "f0",
       title: "Live pitch",
       unit: "Hz",
+      info: "Your speaking pitch — the fundamental frequency of your voice — right now. "
+        + "The solid needle is the live value (watch it move with your intonation); the faint "
+        + "hollow tick is your running median over the last few seconds, and keeping that median "
+        + "inside the band is the real goal. The arc reads green inside your target band, amber "
+        + "just outside, blue further out.",
       min: PITCH_MIN,
       max: PITCH_MAX,
       band: function () { return state.target; },
@@ -135,6 +140,12 @@
       key: "formant_dispersion",
       title: "Resonance · dispersion",
       unit: "Hz",
+      info: "Resonance, shown as formant dispersion — how tightly your vocal-tract resonances are "
+        + "spaced. Lower reads as a longer, darker-sounding tract; higher as a shorter, brighter "
+        + "one. The marker is a rolling median of the last few seconds, not the jumpy instant "
+        + "reading (a low-confidence live estimate), and the shaded arc shows how much recent "
+        + "readings spread. It shows “Stabilizing…” until enough voiced sound builds up. "
+        + "Green / amber / blue mark in / near / outside your target band.",
       min: RES_MIN,
       max: RES_MAX,
       band: function () { return state.resonanceTarget; },
@@ -186,8 +197,24 @@
     svg.appendChild(g.hiLabel);
     g.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
     g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
+    // Title + an info affordance: a lower-case-i button whose tooltip explains
+    // what the gauge, marker, band and colours mean. Built per gauge, so it
+    // reads correctly for pitch-only, resonance-only, or both. Hover or keyboard
+    // focus reveals it (CSS :hover/:focus-within); role=tooltip + aria-describedby
+    // tie it to the button for screen readers.
+    var tipId = "gauge-tip-" + def.key;
+    g.tip = el("span", { class: "gauge-tip", attrs: { role: "tooltip", id: tipId }, text: def.info });
+    var infoBtn = el("button", {
+      class: "gauge-info",
+      attrs: { type: "button", "aria-label": "About the " + def.title + " gauge", "aria-describedby": tipId },
+      children: [infoIcon()],
+    });
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
-      el("p", { class: "kicker mb-4", text: def.title }),
+      el("div", { class: "gauge-info-wrap flex items-center gap-1.5 mb-4", children: [
+        el("p", { class: "kicker", text: def.title }),
+        infoBtn,
+        g.tip,
+      ] }),
       el("div", { class: "relative practice-ring w-full", children: [
         svg,
         el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
@@ -411,6 +438,16 @@
       if (b.fields && b.fields.length) out.fields = b.fields.slice();
       return out;
     });
+  }
+
+  // Lower-case "i" in a circle for the gauge info affordance — createElementNS
+  // only (no innerHTML). currentColor so the button's :hover state tints it.
+  function infoIcon() {
+    var svg = svgEl("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
+    svg.appendChild(svgEl("circle", { cx: "12", cy: "12", r: "9", stroke: "currentColor", "stroke-width": "1.6" }));
+    svg.appendChild(svgEl("line", { x1: "12", y1: "11", x2: "12", y2: "16.5", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round" }));
+    svg.appendChild(svgEl("circle", { cx: "12", cy: "7.75", r: "1.05", fill: "currentColor" }));
+    return svg;
   }
 
   // Amber mic glyph for the Start control (prototype) — createElementNS only.

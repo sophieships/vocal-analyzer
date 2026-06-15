@@ -409,6 +409,25 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     assert '"resonance in zone"' in source
 
 
+def test_practice_gauges_have_an_info_tooltip() -> None:
+    """Each gauge carries a lower-case-i info button whose hover/focus tooltip
+    explains the metric, marker, band and colours. Built per gauge, so it works
+    for pitch-only, resonance-only, or both; DOM is built without innerHTML."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Per-gauge info copy on both gauge defs.
+    assert "Your speaking pitch" in source
+    assert "formant dispersion — how tightly" in source
+    # A focusable info button tied to a role=tooltip via aria-describedby.
+    assert "function infoIcon()" in source
+    assert 'class: "gauge-info"' in source
+    assert '"aria-describedby": tipId' in source
+    assert 'attrs: { role: "tooltip", id: tipId }' in source
+    assert "text: def.info" in source
+    # The icon is built from SVG primitives (no innerHTML).
+    assert 'svgEl("circle"' in source
+
+
 def test_practice_ring_labels_its_band_edges() -> None:
     """The ring shows WHERE the band sits, not just that one exists: band-edge
     Hz numerals render just outside the arc (R + 22) and hide with the band

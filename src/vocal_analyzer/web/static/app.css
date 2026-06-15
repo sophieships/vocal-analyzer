@@ -2384,6 +2384,53 @@ footer {
 .state-near { color: var(--amber-ink); }
 .state-out { color: var(--azure); }
 
+/* Gauge info affordance: a quiet "i" button whose tooltip explains the gauge.
+   The tip reveals on hover or keyboard focus of the wrapper, sits above other
+   ring layers (z-index), and never steals pointer events. */
+.gauge-info-wrap {
+  position: relative;
+}
+.gauge-info {
+  display: inline-flex;
+  color: var(--fog-2);
+  cursor: help;
+  transition: color 0.15s;
+}
+.gauge-info:hover,
+.gauge-info:focus-visible {
+  color: var(--chalk);
+}
+.gauge-tip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 9px);
+  transform: translateX(-50%);
+  width: 250px;
+  max-width: 72vw;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--raise);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 8px 24px var(--vignette);
+  color: var(--fog);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s;
+  pointer-events: none;
+  z-index: 50;
+}
+.gauge-info-wrap:hover .gauge-tip,
+.gauge-info-wrap:focus-within .gauge-tip {
+  opacity: 1;
+  visibility: visible;
+}
+
 .practice-aside {
   align-self: center;
 }
