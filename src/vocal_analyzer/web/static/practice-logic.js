@@ -61,6 +61,33 @@
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 
+  // Linear-interpolated percentile (p in [0,1]) — the spread primitive behind
+  // the resonance uncertainty band (p25..p75 = the middle half of recent
+  // readings). null for an empty set; the lone value for a single sample.
+  function percentile(values, p) {
+    if (!values.length) return null;
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    if (sorted.length === 1) return sorted[0];
+    var idx = p * (sorted.length - 1);
+    var lo = Math.floor(idx);
+    var hi = Math.ceil(idx);
+    if (lo === hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  // Which metric the live "in target" session stats describe, given the active
+  // ring gauges. Pitch is the continuity baseline (and the more predictive
+  // measure), so any layout that shows pitch scores pitch; a resonance-only
+  // layout scores the resonance zone. The labels name the metric so the number
+  // is never an unattributed "in target".
+  function sessionMetric(gaugeFields) {
+    var fields = gaugeFields || [];
+    if (fields.indexOf("f0") === -1 && fields.indexOf("formant_dispersion") !== -1) {
+      return { key: "resonance", timeLabel: "time in resonance zone", pctLabel: "resonance in zone" };
+    }
+    return { key: "pitch", timeLabel: "time in pitch band", pctLabel: "pitch in band" };
+  }
+
   // Summary over the voiced pitch samples collected during a session.
   function summarize(pitchSamples, dispersionSamples, low, high) {
     var inTarget = 0;
@@ -130,6 +157,59 @@
       shownState = null;
       pending = [];
     }
+
+    return { update: update, reset: reset };
+  }
+
+  /*
+   * Rolling estimate for a *posture* metric (resonance) or a central-tendency
+   * marker (pitch): a recency-bounded window of recent voiced samples reduced
+   * to a robust median plus an inter-quartile spread.
+   *
+   * Unlike createFeedbackDisplay (which echoes a per-frame `raw` so a fast,
+   * intentional gesture like a pitch glide reads live), this is for quantities
+   * you settle into and hold. The per-frame live LPC formant dispersion — which
+   * the server itself labels low-confidence — is far too jumpy to chase as a
+   * needle; the trustworthy signal is "where have the last few seconds of
+   * voiced sound sat?". Knobs, injected by the caller:
+   *
+   * - maxAgeMs: samples older than this are dropped on every tick (voiced or
+   *   not), so a real pause expires the estimate instead of leaving a stale
+   *   posture lingering as if current. ~3 s for resonance balances noise
+   *   rejection against catching a deliberate shift within ~half the window.
+   * - minSamples: coverage before the value is "stable"; below it the caller
+   *   shows a "stabilizing" state rather than a confident verdict.
+   *
+   * Pure and time-injected: update(nowMs, value) -> view, no Date.now().
+   */
+  function createRollingEstimate(opts) {
+    opts = opts || {};
+    var maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 3000;
+    var minSamples = opts.minSamples != null ? opts.minSamples : 5;
+    var samples = []; // [{ t, v }] in arrival order (t non-decreasing)
+
+    function update(nowMs, value) {
+      if (value != null && !isNaN(value)) samples.push({ t: nowMs, v: value });
+      // Age out anything past the recency window. Runs on every tick, so a
+      // silent stretch (value == null) still expires stale samples.
+      var cutoff = nowMs - maxAgeMs;
+      while (samples.length && samples[0].t < cutoff) samples.shift();
+      if (!samples.length) {
+        return { phase: "idle", value: null, lo: null, hi: null, count: 0, stable: false };
+      }
+      var values = samples.map(function (s) { return s.v; });
+      var stable = samples.length >= minSamples;
+      return {
+        phase: stable ? "live" : "stabilizing",
+        value: median(values),
+        lo: percentile(values, 0.25),
+        hi: percentile(values, 0.75),
+        count: samples.length,
+        stable: stable,
+      };
+    }
+
+    function reset() { samples = []; }
 
     return { update: update, reset: reset };
   }
@@ -220,8 +300,11 @@
     dispersionState: dispersionState,
     gaugeFields: gaugeFields,
     median: median,
+    percentile: percentile,
+    sessionMetric: sessionMetric,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
+    createRollingEstimate: createRollingEstimate,
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,

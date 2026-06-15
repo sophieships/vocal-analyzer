@@ -103,6 +103,52 @@ assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
 const fbDefaults = L.createFeedbackDisplay({});
 assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
 
+// percentile: linear interpolation, edge cases
+assert.strictEqual(L.percentile([], 0.5), null, 'empty -> null');
+assert.strictEqual(L.percentile([7], 0.25), 7, 'single sample -> that value');
+assert.strictEqual(L.percentile([1, 2, 3, 4, 5], 0.5), 3, 'median by percentile');
+assert.strictEqual(L.percentile([1, 2, 3, 4], 0.25), 1.75, 'p25 interpolates');
+assert.strictEqual(L.percentile([1, 2, 3, 4], 0.75), 3.25, 'p75 interpolates');
+
+// sessionMetric: pitch is the baseline; resonance-only scores the zone
+assert.strictEqual(L.sessionMetric(['f0']).key, 'pitch', 'pitch only -> pitch');
+assert.strictEqual(L.sessionMetric(['f0', 'formant_dispersion']).key, 'pitch', 'both -> baseline');
+assert.strictEqual(L.sessionMetric(['formant_dispersion']).key, 'resonance', 'resonance only');
+assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
+assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
+assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
+
+// createRollingEstimate: recency-bounded median + IQR spread, stabilizing gate
+const roll = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 3 });
+let r = roll.update(0, 1200);
+assert.strictEqual(r.phase, 'stabilizing', 'below minSamples -> stabilizing');
+assert.strictEqual(r.value, 1200, 'median of one sample');
+assert.strictEqual(r.count, 1);
+assert.strictEqual(r.stable, false);
+roll.update(100, 1300);
+r = roll.update(200, 1100);
+assert.strictEqual(r.phase, 'live', 'at minSamples -> live/stable');
+assert.strictEqual(r.stable, true);
+assert.strictEqual(r.value, 1200, 'robust median across the window');
+assert.strictEqual(r.lo, 1150, 'p25 of [1100,1200,1300]');
+assert.strictEqual(r.hi, 1250, 'p75 of [1100,1200,1300]');
+// null ticks still age out stale samples
+r = roll.update(900, null);
+assert.strictEqual(r.count, 3, 'within window, null tick keeps samples');
+r = roll.update(1150, null);
+assert.strictEqual(r.count, 1, 'samples older than maxAgeMs aged out (only t=200 survives)');
+assert.strictEqual(r.phase, 'stabilizing', 'window thinned back below minSamples');
+r = roll.update(1300, null);
+assert.strictEqual(r.phase, 'idle', 'silence past the window -> idle/expired');
+assert.strictEqual(r.value, null);
+assert.strictEqual(r.count, 0);
+// reset clears the window
+roll.update(1400, 1000);
+roll.reset();
+assert.strictEqual(roll.update(1410, null).phase, 'idle', 'reset empties the window');
+// defaults exist
+assert.strictEqual(L.createRollingEstimate({}).update(0, 500).phase, 'stabilizing', 'defaults ok');
+
 // dispersionState: symmetric near margins (no overshoot-is-progress direction)
 assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
 assert.strictEqual(L.dispersionState(1100, 1150, 1300), 'near', 'within margin below');
