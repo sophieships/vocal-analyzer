@@ -213,24 +213,33 @@
       g.ind.setAttribute("visibility", "hidden");
     };
 
-    g.renderView = function (view) {
-      if (view.phase === "idle") {
+    // Normalized render contract shared by every gauge, whatever reducer
+    // drives it. The caller (handlePacket) adapts its reducer's view into:
+    //   phase   "idle" | "hold" | "live" | "stabilizing"
+    //   marker  number|null — where the main indicator sits on the arc; null
+    //           leaves it frozen (a held pitch) without hiding it
+    //   numeral number|null — the big Hz readout
+    //   state   "in" | "near" | "out" | null — the verdict colour
+    //   label   string|null — pill text override (else the state label)
+    // (band/ghost are added by the resonance and pitch reworks.)
+    g.render = function (o) {
+      if (o.phase === "idle") {
         // A calm resting state after the hold window — not a 50 Hz flash to
         // N/A on every unvoiced packet.
         g.renderIdle(state.running ? "Listening" : "Ready");
         return;
       }
-      var st = view.state;
+      var st = o.state;
       var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-      g.hz.textContent = view.value.toFixed(0);
+      g.hz.textContent = o.numeral != null ? o.numeral.toFixed(0) : "—";
       g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
-      g.pill.textContent = st ? STATE_LABEL[st] : "Live";
+      g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
       g.prog.setAttribute("stroke", fill);
       g.ind.setAttribute("fill", fill);
       g.ind.setAttribute("visibility", "visible");
-      if (view.raw != null) {
+      if (o.marker != null) {
         // Position is per-frame while voiced; during hold it stays frozen.
-        var a = ang(view.raw);
+        var a = ang(o.marker);
         g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, a));
         var pt = L.polar(CX, CY, R, a);
         g.ind.setAttribute("cx", pt.x.toFixed(1));
@@ -239,6 +248,13 @@
     };
 
     return g;
+  }
+
+  // Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
+  // gauge render contract: the indicator tracks the live per-frame position
+  // (`raw`) while the numeral/state stay paced.
+  function liveOpts(view) {
+    return { phase: view.phase, marker: view.raw, numeral: view.value, state: view.state };
   }
 
   function rebuildGauges() {
@@ -763,7 +779,7 @@
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
     var dispView = dispersionDisplay.update(nowMs, disp != null ? disp : null);
     state.gauges.forEach(function (g) {
-      g.renderView(g.def.key === "f0" ? pitchView : dispView);
+      g.render(liveOpts(g.def.key === "f0" ? pitchView : dispView));
     });
 
     if (voicedF0 != null) {
