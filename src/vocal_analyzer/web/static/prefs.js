@@ -48,9 +48,16 @@
       };
     }
 
+    // Cache the in-flight (then resolved) load so every surface that awaits
+    // prefs at boot shares ONE request: Home and Practice gate their first
+    // paint on prefs being loaded, and app.js also kicks a load — without this
+    // each would fire its own GET /preferences. Reset on failure so a later
+    // call retries instead of returning a permanently-rejected promise.
+    var loadPromise = null;
     function load() {
+      if (loadPromise) return loadPromise;
       if (!fetchFn) return Promise.reject(new Error("no fetch available"));
-      return fetchFn(urlFor("/preferences"))
+      loadPromise = fetchFn(urlFor("/preferences"))
         .then(function (resp) {
           if (!resp.ok) throw new Error("Failed to load preferences (" + resp.status + ")");
           return resp.json();
@@ -59,7 +66,12 @@
           state = data;
           notify();
           return state;
+        })
+        .catch(function (err) {
+          loadPromise = null;
+          throw err;
         });
+      return loadPromise;
     }
 
     // Optimistic PATCH. `optimisticNext` (optional) is applied to the cache

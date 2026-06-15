@@ -60,6 +60,11 @@
 
   // ── state ──────────────────────────────────────────────────────────────────
   var state = {
+    // First-paint gate: hold the surface behind a loader until prefs (which
+    // gauges to show) + the target band + the profile name resolve, so the
+    // gauges/aside appear once with real values — no default band arc or "—"
+    // targets flashing to the loaded ones a beat later.
+    ready: false,
     running: false,
     finishing: false,
     client: null,
@@ -348,8 +353,13 @@
     ui.resProvenance = el("span", { text: "from your goal profile" });
     ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
     ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
-    ui.targetText = el("span", { class: "mono text-fog", text: state.target.low + "–" + state.target.high + " Hz" });
-    ui.resTargetText = el("span", { class: "mono text-fog", text: "Not targeted" });
+    // Neutral "—" until loadTarget() resolves: rendering the hardcoded
+    // state.target default (145–175) here flashes a wrong band to anyone whose
+    // real profile differs, then snaps to the loaded value a beat later. The
+    // gauge math still uses that default silently (the ring reads "—" until you
+    // speak), but the aside must not assert a band it hasn't loaded yet.
+    ui.targetText = el("span", { class: "mono text-fog", text: "—" });
+    ui.resTargetText = el("span", { class: "mono text-fog", text: "—" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
     ui.durationText = el("span", { class: "mono", text: "0:00" });
     // Input level renders as a live meter + clipping caption (prototype);
@@ -400,7 +410,7 @@
     // on the left; live status + Stop + amber mic Start on the right. The
     // sticky bar keeps Start above the fold on every viewport — the old
     // under-the-rings placement needed a mobile reorder hack.
-    view.appendChild(el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
+    ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
       el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
         el("span", { class: "kicker shrink-0", text: "Live practice" }),
         ui.exerciseSelect,
@@ -414,7 +424,8 @@
           ui.startBtn,
         ] }),
       ] }),
-    ] }));
+    ] });
+    view.appendChild(ui.bar);
 
     main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
       el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
@@ -500,6 +511,7 @@
         return s;
       })(),
     ] }));
+    ui.main = main;
     view.appendChild(main);
     rebuildGauges();
   }
@@ -531,8 +543,8 @@
   }
 
   function loadProfileName() {
-    if (!api.getConfig) return;
-    fetch(api.getConfig()).then(function (r) {
+    if (!api.getConfig) return Promise.resolve();
+    return fetch(api.getConfig()).then(function (r) {
       if (!r.ok) throw new Error("config fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (cfg) {
@@ -930,7 +942,7 @@
 
   // ── target bands from the effective profile (the loop) ─────────────────────
   function loadTarget() {
-    fetch(api.listSessions()).then(function (r) {
+    return fetch(api.listSessions()).then(function (r) {
       if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (data) {
@@ -938,6 +950,10 @@
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
         ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
+      } else {
+        // A tracking-only profile targets no pitch band: say so, the same way
+        // resonance does, so the initial "—" reads as "loading", not "none".
+        ui.targetText.textContent = "Not targeted";
       }
       var rt = data && data.targets ? data.targets.resonance : null;
       state.resonanceTarget = rt && rt.low != null && rt.high != null
@@ -979,13 +995,75 @@
   }
 
   // ── activation ─────────────────────────────────────────────────────────────
+
+  // A single, minimal loading indicator (three muted dots pulsing via the
+  // bundle's `breathe` keyframe) shown in place of the cockpit until its
+  // targets are ready — so the gauges/aside appear once, fully populated,
+  // instead of drawing a default band that jumps to the loaded one. Inline
+  // styles + tokens only, no utility classes to tree-shake away.
+  function loadingDot(delay) {
+    return el("span", { attrs: { "aria-hidden": "true" }, style:
+      "width:11px;height:11px;border-radius:999px;background:var(--fog);"
+      + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
+  }
+  function showLoader(on) {
+    if (on && !ui.loader) {
+      // Fill the viewport below the rail and centre the indicator both ways so
+      // it's unmistakable, not a few stray dots near the top.
+      ui.loader = el("div", {
+        attrs: { role: "status", "aria-label": "Loading your practice targets" },
+        style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
+          + "align-items:center;justify-content:center;text-align:center",
+        children: [
+          el("div", { style: "display:flex;gap:11px;align-items:center",
+            children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
+          el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
+            + "text-transform:uppercase", text: "Loading…" }),
+        ],
+      });
+      view.appendChild(ui.loader);
+    }
+    // Reveal with "flex", not "" — the loader's centring relies on display:flex
+    // from its style string, and setting .style.display = "" wipes that property,
+    // collapsing the dots to the top-left (the block fallback). "flex" keeps the
+    // viewport-centred column so it reads identically to Home's loader.
+    if (ui.loader) ui.loader.style.display = on ? "flex" : "none";
+    if (ui.bar) ui.bar.style.display = on ? "none" : "";
+    if (ui.main) ui.main.style.display = on ? "none" : "";
+  }
+
   function activate() {
     if (!ui.gaugesRow) build();
-    updateBands();
-    loadTarget(); // refresh each visit in case the band was edited in Settings
-    loadExercises(); // no-op once loaded; retries an earlier failure
-    loadProfileName(); // provenance follows Settings profile changes
-    updateProvenance();
+    if (state.ready) {
+      // Revisit: targets are cached, so reveal immediately, then refresh each
+      // visit in case a band was edited in Settings.
+      showLoader(false);
+      updateBands();
+      loadTarget();
+      loadExercises();
+      loadProfileName();
+      updateProvenance();
+      return;
+    }
+    // First visit: hold the loader until prefs (which gauges to show, applied by
+    // the prefs subscriber), the target band, and the profile name resolve, then
+    // reveal the fully-populated cockpit once. allSettled (not all) reveals even
+    // if a fetch fails; the safety timer guards against a hung request.
+    showLoader(true);
+    loadExercises(); // non-blocking: fills the (closed) exercise select in place
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      updateBands(); // draw the real band arc on the prefs-resolved gauges
+      updateProvenance();
+      state.ready = true;
+      if (isActive()) showLoader(false);
+    }
+    var prefs = window.vaPrefs && window.vaPrefs.load
+      ? window.vaPrefs.load() : Promise.resolve();
+    Promise.allSettled([prefs, loadTarget(), loadProfileName()]).then(reveal);
+    setTimeout(reveal, 4000);
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
   window.addEventListener("hashchange", function () { if (isActive()) activate(); });

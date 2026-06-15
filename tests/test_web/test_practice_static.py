@@ -87,6 +87,64 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "ui.dispText" not in source
 
 
+def test_practice_holds_one_loader_until_targets_ready() -> None:
+    """build() used to draw the cockpit immediately, so a fresh load showed the
+    hardcoded default band arc + "—" targets and then jumped to the loaded band
+    half a second later. activate() now holds a single loader until prefs (which
+    gauges to show), the target band, and the profile name SETTLE, then reveals
+    the fully-populated surface once. allSettled (not all) reveals even if a
+    fetch fails; a setTimeout safety keeps a hung request from stranding the
+    user; warm revisits skip the gate. The reveal needs the loaders to be
+    awaitable, so loadTarget/loadProfileName must return their promises, and the
+    loader toggles the captured bar/main handles."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "ready: false," in source  # the first-paint gate flag
+
+    # The awaited loaders return their promises (so allSettled can gate on them).
+    assert "return fetch(api.listSessions())" in source
+    assert "return fetch(api.getConfig())" in source
+
+    # The loader toggles the captured chrome handles instead of leaving content up.
+    assert "ui.bar = el(" in source and "ui.main = main;" in source
+    assert "function showLoader(" in source
+    assert '"aria-label": "Loading your practice targets"' in source
+    # Reveal with "flex", not "" — .style.display = "" wipes the loader's own
+    # display:flex and collapses the dots to the top-left (block fallback); only
+    # "flex" keeps it viewport-centred like Home's loader.
+    assert 'ui.loader.style.display = on ? "flex" : "none"' in source
+
+    activate = source[source.index("function activate()") : source.index("function isActive()")]
+    assert "if (state.ready) {" in activate  # warm revisit skips the gate
+    assert "showLoader(true)" in activate
+    assert "Promise.allSettled([prefs, loadTarget(), loadProfileName()]).then(reveal)" in activate
+    assert "window.vaPrefs.load()" in activate
+    assert "setTimeout(reveal, 4000)" in activate
+
+
+def test_practice_band_text_starts_neutral_until_targets_load() -> None:
+    """The aside used to render the hardcoded state.target default (145-175)
+    as the initial band text, then snap to the loaded value once loadTarget
+    resolved — a wrong band flashed to anyone whose profile differs. Both
+    band readouts must start as a neutral "—" placeholder; loadTarget fills
+    the real band (or an honest "Not targeted" when the profile targets none),
+    so "—" reads as "loading", never as a claimed value. The gauge math keeps
+    its silent numeric default — the ring shows "—" until you speak."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # The initial pitch readout no longer interpolates the numeric default
+    # (the gauge math still reads state.target.low/high as call args — that
+    # stays; only the "text: <interpolated band>" initial is gone).
+    assert "text: state.target.low" not in source
+    assert source.count('ui.targetText = el("span", { class: "mono text-fog", text: "—" })') == 1
+    assert source.count('ui.resTargetText = el("span", { class: "mono text-fog", text: "—" })') == 1
+
+    # loadTarget fills the pitch readout: the real band, or "Not targeted" for
+    # a tracking-only profile (the else branch keeps the loading "—" unambiguous).
+    assert 'ui.targetText.textContent = Math.round(t.low)' in source
+    assert 'ui.targetText.textContent = "Not targeted"' in source
+
+
 def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
     """A 5xx from the targets fetch must hit the catch (not flow through as
     null data, which used to silently null a previously loaded resonance

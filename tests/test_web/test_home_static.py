@@ -117,6 +117,53 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     assert "state.showAllActivity = false" in activate_body
 
 
+def test_home_holds_one_loader_until_data_is_ready() -> None:
+    """Home renders from cache the instant activate() runs — before the boot
+    fetches resolve, that cache is empty. Rather than paint an empty/"—" pass
+    (or a content-shaped skeleton, which read as a finished page that then
+    "reloaded"), render() holds a single loader until state.ready, then paints
+    the real content once. The gate keys on state.ready, which activate() flips
+    only after prefs + every boot fetch SETTLE (allSettled, so a failure still
+    reveals the page), with a setTimeout safety so a hung request can't strand
+    the user on the loader. A warm revisit paints immediately, no gate."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    render_body = source[
+        source.index("function render()") : source.index("function homeHasContent()")
+    ]
+    assert "if (!state.ready) { renderLoader(" in render_body
+    assert render_body.index("renderLoader(") < render_body.index("D.renderLayout(")
+    # render() is suppressible so a revisit refresh doesn't repaint per fetch.
+    assert "if (state.suppressRender) return;" in render_body
+
+    activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
+    # First visit: gate on prefs + all boot fetches, settle-not-succeed, reveal
+    # once, with a safety timer.
+    assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
+    assert "loadDisplayConfig()]).then(reveal)" in activate
+    assert "window.vaPrefs.load()" in activate
+    assert "setTimeout(reveal, 4000)" in activate
+    assert "state.ready = true" in activate
+
+    # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
+    # data changed — not once per fetch (the return-to-Home flicker). A per-visit
+    # reset (cleared error banner / collapsed activity list) still forces one
+    # repaint, since the quiet refresh only repaints on changed *data* and
+    # dataSig() deliberately excludes that transient view-state.
+    assert "if (state.ready) {" in activate
+    assert "var resetChanged = state.deleteError !== null || state.showAllActivity;" in activate
+    assert "if (!homeHasContent() || resetChanged) render();" in activate
+    assert "refresh();" in activate
+    refresh = source[source.index("function refresh()") : source.index("function activate()")]
+    assert "state.suppressRender = true;" in refresh
+    assert "if (dataSig() !== before) render();" in refresh
+
+    # The loader is a status region, not content (the per-block skeleton is gone).
+    assert "function renderLoader(" in source
+    assert "function renderSkeleton(" not in source
+    assert '"aria-label": "Loading your progress"' in source
+
+
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
     """The default layout must carry suggested_focus (the "Suggested focus →
     Practice this" loop, which was registered but reachable only via a manual

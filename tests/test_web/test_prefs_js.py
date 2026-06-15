@@ -173,6 +173,36 @@ function resp(ok, payload, status) {
   assert.ok(loadThrew, 'load rejects on non-ok response');
   assert.strictEqual(store4.get(), null, 'failed load leaves state unset');
 
+  // load() is idempotent: concurrent/repeat calls share ONE request so the
+  // boot surfaces that each await prefs don't multiply GET /preferences.
+  let loadCalls = 0;
+  const store6 = makeStore({
+    fetch: () => { loadCalls += 1; return resp(true, loaded); },
+    url: (p) => p,
+  });
+  const p1 = store6.load();
+  const p2 = store6.load();
+  assert.strictEqual(p1, p2, 'concurrent load() calls share one promise');
+  await Promise.all([p1, p2]);
+  await store6.load(); // already resolved -> still no new request
+  assert.strictEqual(loadCalls, 1, 'load() fetches once and caches');
+
+  // A failed load resets the cache so a later call actually retries.
+  let retryCalls = 0;
+  const store7 = makeStore({
+    fetch: () => {
+      retryCalls += 1;
+      return retryCalls === 1 ? resp(false, {}, 500) : resp(true, loaded);
+    },
+    url: (p) => p,
+  });
+  let firstFailed = false;
+  try { await store7.load(); } catch (e) { firstFailed = true; }
+  assert.ok(firstFailed, 'first load rejects');
+  await store7.load();
+  assert.strictEqual(retryCalls, 2, 'load() retries after a failed load');
+  assert.deepStrictEqual(store7.get(), loaded, 'retry populates state');
+
   // patch with no optimistic value: no pre-notify, cache jumps straight to server
   const serverOnly = {
     schema_version: 1, target_overrides: {}, layout: {}, display: loaded.display,

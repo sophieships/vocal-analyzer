@@ -911,6 +911,10 @@
 
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
+    // First-paint gate: stays false until prefs + the boot fetches settle, so
+    // the surface shows one loader and then one real paint (never an empty or
+    // "—"-filled pass that re-renders a beat later).
+    ready: false,
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
@@ -991,11 +995,81 @@
     return D.reconcile(saved, DEFAULT_HOME_LAYOUT);
   }
 
+  // A single, minimal loading indicator — three muted dots that pulse via the
+  // bundle's `breathe` keyframe. Deliberately NOT content-shaped: an earlier
+  // per-block skeleton read as a finished page that then "reloaded" when the
+  // real cards replaced it. This shows briefly in place of the page and is
+  // swapped for the real content exactly once, when the data is ready. Inline
+  // styles + tokens only, so it can't depend on a tree-shaken utility class.
+  function loadingDot(delay) {
+    return el("span", { attrs: { "aria-hidden": "true" }, style:
+      "width:11px;height:11px;border-radius:999px;background:var(--fog);"
+      + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
+  }
+  function renderLoader(main) {
+    while (main.firstChild) main.removeChild(main.firstChild);
+    // Fill the viewport below the rail and centre the indicator both ways, so
+    // it reads as a deliberate loading state — not a few stray dots up top.
+    main.appendChild(el("div", {
+      attrs: { role: "status", "aria-label": "Loading your progress" },
+      style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
+        + "align-items:center;justify-content:center;text-align:center",
+      children: [
+        el("div", { style: "display:flex;gap:11px;align-items:center",
+          children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
+        el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
+          + "text-transform:uppercase", text: "Loading…" }),
+      ],
+    }));
+  }
+
   function render() {
+    // Suppressed during a warm-revisit refresh() so the per-fetch renders don't
+    // each rebuild the DOM (see refresh()).
+    if (state.suppressRender) return;
     var main = getMain();
     renderToolbar(ensureToolbar());
-    if (state.editing) renderEditing(main);
-    else D.renderLayout(main, currentLayout(), ctx());
+    if (state.editing) { renderEditing(main); return; }
+    // Hold the loader until the first load settles (state.ready), then content.
+    if (!state.ready) { renderLoader(main); return; }
+    D.renderLayout(main, currentLayout(), ctx());
+  }
+
+  // True when the surface already shows real content (not the loader / empty).
+  function homeHasContent() {
+    var main = view.querySelector("main.va-home");
+    return !!(main && main.children.length && !main.querySelector('[role="status"]'));
+  }
+
+  // A cheap signature of the fetch-derived state refresh() can change, so a warm
+  // revisit can skip repainting when the background fetches returned nothing new.
+  // Transient view-state (deleteError, showAllActivity, progressView) is excluded
+  // on purpose — it changes only via user actions that already render(), and
+  // activate() forces a repaint when a per-visit reset clears one of them.
+  function dataSig() {
+    return [
+      state.sessions.length,
+      (state.sessions[0] || {}).id,
+      state.practiceRecords.length,
+      state.genderCoding,
+      state.inflight.size,
+      JSON.stringify(state.targets),
+    ].join("|");
+  }
+
+  // Quiet background refresh for a warm revisit: the content from the last visit
+  // stays on screen, the per-fetch render() calls are suppressed, and we repaint
+  // exactly once — and only if the data actually changed. Without this a revisit
+  // fired four renders (cache + one per fetch, each resolving a frame apart), so
+  // rAF can't coalesce them — they rebuilt the DOM (and the trend chart) four
+  // times: the flicker the user saw as "loading twice" on every return to Home.
+  function refresh() {
+    var before = dataSig();
+    state.suppressRender = true;
+    Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
+      state.suppressRender = false;
+      if (dataSig() !== before) render();
+    });
   }
 
   // ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
@@ -1318,12 +1392,39 @@
 
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
+    // Capture whether either per-visit reset actually clears something the DOM
+    // is still showing: the warm path below skips the per-fetch repaint, so a
+    // reset that changed the view (but not the fetched data) must force one — or
+    // a stale banner / expanded list would survive the revisit.
+    var resetChanged = state.deleteError !== null || state.showAllActivity;
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
-    render(); // paint immediately from cache…
-    loadSessions(); // …then refresh (cheap), so revisiting Home shows new takes
-    loadPractice();
-    loadDisplayConfig(); // keeps the gender-coding pill honest after Settings edits
+    if (state.ready) {
+      // Warm revisit: last visit's content is still in the DOM, so leave it on
+      // screen (repaint only if it's missing/stale, or a reset above just
+      // cleared something visible), then refresh quietly and repaint once — and
+      // only if the data actually changed. This is what stops the
+      // return-to-Home flicker.
+      if (!homeHasContent() || resetChanged) render();
+      refresh();
+      return;
+    }
+    // First visit: hold the loader until prefs (the saved layout) AND every boot
+    // fetch settle, then paint the real content exactly once. allSettled (not
+    // all) means one failed fetch still reveals the page; the safety timer
+    // guarantees we never strand the user on the loader if a request hangs.
+    render(); // loader
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      state.ready = true;
+      if (isHomeActive()) render();
+    }
+    var prefs = window.vaPrefs && window.vaPrefs.load
+      ? window.vaPrefs.load() : Promise.resolve();
+    Promise.allSettled([prefs, loadSessions(), loadPractice(), loadDisplayConfig()]).then(reveal);
+    setTimeout(reveal, 4000);
   }
 
   function isHomeActive() {
