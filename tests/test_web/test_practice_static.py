@@ -365,17 +365,48 @@ def test_practice_targets_say_where_the_band_comes_from() -> None:
 
 
 def test_practice_session_stats_track_time_in_band_live() -> None:
-    """The rail's THIS SESSION block counts band time from the same packets
-    the gauges render — voiced frames inside the pitch band accumulate
-    time-in-target, and the in-target share derives from voiced time (never
-    wall time, which would punish pauses)."""
+    """The rail's THIS SESSION block counts dwell from the same packets the
+    gauges render, per the active metric. Pitch in-band accumulates per voiced
+    frame; resonance in-zone per packet while the settled estimate holds. Both
+    shares derive from their own denominator (voiced / settled time), never wall
+    time (which would punish pauses), and renderSessionStats picks the metric."""
     source = (STATIC_DIR / "practice.js").read_text()
 
+    # Pitch dwell: per voiced frame in band.
     assert "state.inTargetS += frameS" in source
     assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
-    assert "Math.round((state.inTargetS / state.voicedS) * 100)" in source
-    # A new take starts the counters fresh.
+    # Resonance dwell: per packet while the rolling estimate is settled & in zone.
+    assert "if (dispView.stable)" in source
+    assert "state.resStableS += frameS" in source
+    assert "state.resInTargetS += frameS" in source
+    # The share is computed per active metric against its own denominator.
+    assert "Math.round((inS / denomS) * 100)" in source
+    assert 'var inS = m.key === "resonance" ? state.resInTargetS : state.inTargetS;' in source
+    assert 'var denomS = m.key === "resonance" ? state.resStableS : state.voicedS;' in source
+    # A new take starts every counter fresh.
     assert "state.inTargetS = 0;" in source
+    assert "state.resStableS = 0;" in source
+    assert "state.resInTargetS = 0;" in source
+
+
+def test_practice_session_stats_are_labelled_per_metric() -> None:
+    """The session stats name the metric they score (never a bare 'in target'):
+    labels follow the active gauges via L.sessionMetric, and the recap reports
+    the resonance zone only when a band was targeted and the estimate settled."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Labels are driven by the per-metric helper, not hardcoded "in target".
+    assert "L.sessionMetric(state.gaugeFields)" in source
+    assert "ui.timeInTargetLabel.textContent = m.timeLabel" in source
+    assert "ui.inTargetLabel.textContent = m.pctLabel" in source
+    assert '"in target"' not in source  # the unattributed legacy label is gone
+    # Switching gauges refreshes the labels immediately.
+    assert "renderSessionStats(); // labels track the active metric" in source
+    # The recap headline and cells are pitch-attributed; resonance is additive.
+    assert '"% pitch in band"' in source
+    assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
+    assert "if (state.resonanceTarget && state.resStableS > 0) {" in source
+    assert '"resonance in zone"' in source
 
 
 def test_practice_ring_labels_its_band_edges() -> None:

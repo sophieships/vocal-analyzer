@@ -84,6 +84,8 @@
     stoppedAtMs: 0,
     voicedS: 0,
     inTargetS: 0, // voiced time spent inside the pitch band this take
+    resStableS: 0, // time the rolling resonance estimate held a settled value
+    resInTargetS: 0, // of that, time the settled estimate sat in the zone
     gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
     gauges: [],
   };
@@ -317,6 +319,22 @@
     };
   }
 
+  // The "this session" cells follow the active gauges: pitch is the continuity
+  // baseline, so a pitch (or both) layout scores pitch in-band per voiced frame;
+  // a resonance-only layout scores time the settled estimate held its zone. The
+  // labels always name the metric so the number is never an unattributed "in
+  // target". Values stay neutral ("—") until a take has run.
+  function renderSessionStats() {
+    var m = L.sessionMetric(state.gaugeFields);
+    if (ui.timeInTargetLabel) ui.timeInTargetLabel.textContent = m.timeLabel;
+    if (ui.inTargetLabel) ui.inTargetLabel.textContent = m.pctLabel;
+    if (!ui.timeInTargetText || (!state.running && !state.startMs)) return;
+    var inS = m.key === "resonance" ? state.resInTargetS : state.inTargetS;
+    var denomS = m.key === "resonance" ? state.resStableS : state.voicedS;
+    ui.timeInTargetText.textContent = clock(inS);
+    ui.inTargetPctText.textContent = denomS > 0 ? Math.round((inS / denomS) * 100) + "%" : "—";
+  }
+
   function rebuildGauges() {
     if (!ui.gaugesRow) return;
     state.gauges = state.gaugeFields
@@ -331,6 +349,7 @@
       g.renderIdle(state.running ? "Listening" : "Ready");
     });
     syncGaugePicker();
+    renderSessionStats(); // labels track the active metric
   }
 
   function updateBands() {
@@ -537,19 +556,20 @@
               el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
             ] }),
           ] }),
-          // Live session stats (prototype's THIS SESSION block): time inside
-          // the band and the in-band share of voiced speech — both derived
-          // from the packets already streaming, nothing invented.
+          // Live session stats (prototype's THIS SESSION block): dwell time in
+          // the band and the in-band share — derived from the streaming packets.
+          // The labels name the metric (renderSessionStats), so the numbers
+          // follow whichever gauges are active rather than always meaning pitch.
           el("div", { class: "rule mt-5 pt-5", children: [
             el("p", { class: "kicker mb-4", text: "This session" }),
             el("div", { class: "grid grid-cols-2", children: [
               el("div", { class: "score-cell pr-4", children: [
                 ui.timeInTargetText,
-                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in target" }),
+                ui.timeInTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in pitch band" }),
               ] }),
               el("div", { class: "score-cell pl-4", children: [
                 ui.inTargetPctText,
-                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "in target" }),
+                ui.inTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "pitch in band" }),
               ] }),
             ] }),
           ] }),
@@ -706,6 +726,8 @@
     state.stoppedAtMs = 0;
     state.voicedS = 0;
     state.inTargetS = 0;
+    state.resStableS = 0;
+    state.resInTargetS = 0;
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
@@ -716,6 +738,7 @@
     ui.clipText.textContent = "no clipping";
     ui.timeInTargetText.textContent = "0:00";
     ui.inTargetPctText.textContent = "—";
+    renderSessionStats(); // refresh the cell labels for the active metric
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -809,16 +832,13 @@
     // The clock and the voiced tally are session facts, not voicing facts —
     // tick them on every packet so silence doesn't freeze the readout.
     ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+    var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+    // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
     if (frame.voiced) {
-      var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
       state.voicedS += frameS;
       if (voicedF0 != null && L.pitchState(voicedF0, state.target.low, state.target.high) === "in") {
         state.inTargetS += frameS;
       }
-      ui.timeInTargetText.textContent = clock(state.inTargetS);
-      ui.inTargetPctText.textContent = state.voicedS > 0
-        ? Math.round((state.inTargetS / state.voicedS) * 100) + "%"
-        : "—";
     }
     var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
     var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
@@ -844,6 +864,16 @@
     state.gauges.forEach(function (g) {
       g.render(g.def.key === "f0" ? liveOpts(pitchView, centerView) : rollingOpts(dispView));
     });
+    // Resonance dwell is per packet while the settled estimate holds — a posture
+    // you sustain, not an instantaneous hit (the median is already smoothed).
+    if (dispView.stable) {
+      state.resStableS += frameS;
+      if (state.resonanceTarget
+          && L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
+        state.resInTargetS += frameS;
+      }
+    }
+    renderSessionStats();
 
     if (voicedF0 != null) {
       state.pitchSamples.push(voicedF0);
@@ -877,12 +907,18 @@
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
-      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% in target";
+      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
-    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced time", clock(state.voicedS)]]
-      .forEach(function (pair) {
+    // Per-metric stats: pitch in-band % (the baseline) always; resonance
+    // in-zone dwell only when a band was targeted and the estimate settled.
+    var stats = [["median pitch", medP], ["formant disp.", medD], ["pitch in band", Math.round(summary.percentInTarget) + "%"]];
+    if (state.resonanceTarget && state.resStableS > 0) {
+      stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
+    }
+    stats.push(["voiced time", clock(state.voicedS)]);
+    stats.forEach(function (pair) {
         ui.summaryStats.appendChild(el("div", { children: [
           el("div", { class: "mono text-2xl font-600", text: pair[1] }),
           el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
