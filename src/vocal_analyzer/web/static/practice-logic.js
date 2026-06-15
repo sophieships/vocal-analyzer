@@ -88,6 +88,26 @@
     return { key: "pitch", timeLabel: "time in pitch band", pctLabel: "pitch in band" };
   }
 
+  // The live "in target" session stat for the active gauges: which metric, its
+  // labels, and the in-target time over its own denominator — pitch scores
+  // in-band voiced time (inTargetS / voicedS), resonance scores settled-voiced
+  // in-zone time (resInTargetS / resStableS). pct is null when the denominator
+  // is empty (no eligible time yet) so the caller renders an honest "—" rather
+  // than a 0/0. Pure: tallies is { inTargetS, voicedS, resInTargetS, resStableS }.
+  function sessionStat(gaugeFields, tallies) {
+    var m = sessionMetric(gaugeFields);
+    var resonance = m.key === "resonance";
+    var inS = resonance ? tallies.resInTargetS : tallies.inTargetS;
+    var denomS = resonance ? tallies.resStableS : tallies.voicedS;
+    return {
+      key: m.key,
+      timeLabel: m.timeLabel,
+      pctLabel: m.pctLabel,
+      inTargetS: inS,
+      pct: denomS > 0 ? Math.round((inS / denomS) * 100) : null,
+    };
+  }
+
   // Summary over the voiced pitch samples collected during a session.
   function summarize(pitchSamples, dispersionSamples, low, high) {
     var inTarget = 0;
@@ -307,6 +327,7 @@
     median: median,
     percentile: percentile,
     sessionMetric: sessionMetric,
+    sessionStat: sessionStat,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
     createRollingEstimate: createRollingEstimate,

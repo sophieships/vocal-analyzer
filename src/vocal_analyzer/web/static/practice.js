@@ -326,14 +326,12 @@
   // labels always name the metric so the number is never an unattributed "in
   // target". Values stay neutral ("—") until a take has run.
   function renderSessionStats() {
-    var m = L.sessionMetric(state.gaugeFields);
-    if (ui.timeInTargetLabel) ui.timeInTargetLabel.textContent = m.timeLabel;
-    if (ui.inTargetLabel) ui.inTargetLabel.textContent = m.pctLabel;
+    var s = L.sessionStat(state.gaugeFields, state);
+    if (ui.timeInTargetLabel) ui.timeInTargetLabel.textContent = s.timeLabel;
+    if (ui.inTargetLabel) ui.inTargetLabel.textContent = s.pctLabel;
     if (!ui.timeInTargetText || (!state.running && !state.startMs)) return;
-    var inS = m.key === "resonance" ? state.resInTargetS : state.inTargetS;
-    var denomS = m.key === "resonance" ? state.resStableS : state.voicedS;
-    ui.timeInTargetText.textContent = clock(inS);
-    ui.inTargetPctText.textContent = denomS > 0 ? Math.round((inS / denomS) * 100) + "%" : "—";
+    ui.timeInTargetText.textContent = clock(s.inTargetS);
+    ui.inTargetPctText.textContent = s.pct == null ? "—" : s.pct + "%";
   }
 
   function rebuildGauges() {

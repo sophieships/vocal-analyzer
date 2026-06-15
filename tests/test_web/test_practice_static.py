@@ -380,10 +380,9 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
-    # The share is computed per active metric against its own denominator.
-    assert "Math.round((inS / denomS) * 100)" in source
-    assert 'var inS = m.key === "resonance" ? state.resInTargetS : state.inTargetS;' in source
-    assert 'var denomS = m.key === "resonance" ? state.resStableS : state.voicedS;' in source
+    # The per-metric share + denominator selection is delegated to the
+    # node-tested pure helper (see test_practice_logic_js); the glue renders it.
+    assert "L.sessionStat(state.gaugeFields, state)" in source
     # A new take starts every counter fresh.
     assert "state.inTargetS = 0;" in source
     assert "state.resStableS = 0;" in source
@@ -397,9 +396,9 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     # Labels are driven by the per-metric helper, not hardcoded "in target".
-    assert "L.sessionMetric(state.gaugeFields)" in source
-    assert "ui.timeInTargetLabel.textContent = m.timeLabel" in source
-    assert "ui.inTargetLabel.textContent = m.pctLabel" in source
+    assert "L.sessionStat(state.gaugeFields, state)" in source
+    assert "ui.timeInTargetLabel.textContent = s.timeLabel" in source
+    assert "ui.inTargetLabel.textContent = s.pctLabel" in source
     assert '"in target"' not in source  # the unattributed legacy label is gone
     # Switching gauges refreshes the labels immediately.
     assert "renderSessionStats(); // labels track the active metric" in source

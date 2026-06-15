@@ -118,6 +118,24 @@ assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
 assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
 assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
 
+// sessionStat: per-metric in-target time over the metric's own denominator
+const tallies = { inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12 };
+let ss = L.sessionStat(['f0'], tallies);
+assert.strictEqual(ss.key, 'pitch');
+assert.strictEqual(ss.inTargetS, 6, 'pitch uses inTargetS');
+assert.strictEqual(ss.pct, 60, 'pitch % over voiced time (6/10)');
+assert.strictEqual(ss.timeLabel, 'time in pitch band');
+ss = L.sessionStat(['formant_dispersion'], tallies);
+assert.strictEqual(ss.key, 'resonance');
+assert.strictEqual(ss.inTargetS, 3, 'resonance uses resInTargetS');
+assert.strictEqual(ss.pct, 25, 'resonance % over settled time (3/12)');
+assert.strictEqual(ss.pctLabel, 'resonance in zone');
+assert.strictEqual(L.sessionStat(['f0', 'formant_dispersion'], tallies).key, 'pitch');
+// empty denominator -> null pct (honest "—"), never a 0/0 NaN
+const noData = { inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0 };
+assert.strictEqual(L.sessionStat(['f0'], noData).pct, null, 'no voiced time -> null');
+assert.strictEqual(L.sessionStat(['formant_dispersion'], noData).pct, null, 'no settled -> null');
+
 // createRollingEstimate: recency-bounded median + IQR spread, stabilizing gate
 const roll = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 3 });
 let r = roll.update(0, 1200);
