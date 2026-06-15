@@ -375,8 +375,9 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     # Pitch dwell: per voiced frame in band.
     assert "state.inTargetS += frameS" in source
     assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
-    # Resonance dwell: per packet while the rolling estimate is settled & in zone.
-    assert "if (dispView.stable)" in source
+    # Resonance dwell: voiced time while the rolling estimate is settled & in
+    # zone — gated on voicing and a targeted band so it shares pitch's basis.
+    assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
     # The share is computed per active metric against its own denominator.

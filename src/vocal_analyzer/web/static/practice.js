@@ -864,12 +864,15 @@
     state.gauges.forEach(function (g) {
       g.render(g.def.key === "f0" ? liveOpts(pitchView, centerView) : rollingOpts(dispView));
     });
-    // Resonance dwell is per packet while the settled estimate holds — a posture
-    // you sustain, not an instantaneous hit (the median is already smoothed).
-    if (dispView.stable) {
+    // Resonance dwell: voiced time the settled estimate held its zone. Gated on
+    // voicing (the median lingers up to maxAgeMs into silence, but a posture is
+    // not being *held* through a pause) and on a targeted band (no zone to be in
+    // otherwise), so the numerator and denominator cover the same eligible time —
+    // the same voiced-time basis as the pitch dwell above. The verdict is still
+    // the settled median, not a per-frame hit: resonance is a posture.
+    if (dispView.stable && frame.voiced && state.resonanceTarget) {
       state.resStableS += frameS;
-      if (state.resonanceTarget
-          && L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
+      if (L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
         state.resInTargetS += frameS;
       }
     }
