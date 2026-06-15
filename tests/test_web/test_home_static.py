@@ -146,9 +146,13 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "state.ready = true" in activate
 
     # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
-    # data changed — not once per fetch (the return-to-Home flicker).
+    # data changed — not once per fetch (the return-to-Home flicker). A per-visit
+    # reset (cleared error banner / collapsed activity list) still forces one
+    # repaint, since the quiet refresh only repaints on changed *data* and
+    # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "if (!homeHasContent()) render();" in activate
+    assert "var resetChanged = state.deleteError !== null || state.showAllActivity;" in activate
+    assert "if (!homeHasContent() || resetChanged) render();" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
     assert "state.suppressRender = true;" in refresh

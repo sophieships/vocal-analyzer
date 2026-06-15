@@ -1041,8 +1041,11 @@
     return !!(main && main.children.length && !main.querySelector('[role="status"]'));
   }
 
-  // A cheap signature of everything render() reads, so a warm revisit can skip
-  // repainting when nothing actually changed since the last visit.
+  // A cheap signature of the fetch-derived state refresh() can change, so a warm
+  // revisit can skip repainting when the background fetches returned nothing new.
+  // Transient view-state (deleteError, showAllActivity, progressView) is excluded
+  // on purpose — it changes only via user actions that already render(), and
+  // activate() forces a repaint when a per-visit reset clears one of them.
   function dataSig() {
     return [
       state.sessions.length,
@@ -1389,14 +1392,20 @@
 
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
+    // Capture whether either per-visit reset actually clears something the DOM
+    // is still showing: the warm path below skips the per-fetch repaint, so a
+    // reset that changed the view (but not the fetched data) must force one — or
+    // a stale banner / expanded list would survive the revisit.
+    var resetChanged = state.deleteError !== null || state.showAllActivity;
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
     if (state.ready) {
       // Warm revisit: last visit's content is still in the DOM, so leave it on
-      // screen (only repaint if it's somehow missing/stale), then refresh
-      // quietly and repaint once — and only if the data actually changed. This
-      // is what stops the return-to-Home flicker.
-      if (!homeHasContent()) render();
+      // screen (repaint only if it's missing/stale, or a reset above just
+      // cleared something visible), then refresh quietly and repaint once — and
+      // only if the data actually changed. This is what stops the
+      // return-to-Home flicker.
+      if (!homeHasContent() || resetChanged) render();
       refresh();
       return;
     }
