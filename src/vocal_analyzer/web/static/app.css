@@ -2360,6 +2360,17 @@ footer {
   stroke-linecap: round;
   transition: stroke 0.25s;
 }
+/* The spread of recent resonance readings (p25..p75) — a translucent segment
+   of the ring, verdict-tinted (stroke set inline), so the track and the mint
+   target band still read through it. Honest width for a low-confidence,
+   posture-not-gesture estimate. */
+.ring-uncertainty {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+  opacity: 0.32;
+  transition: stroke 0.25s, d 0.25s;
+}
 .ind { transition: fill 0.25s; }
 .state-in { color: var(--mint-ink); }
 .state-near { color: var(--amber-ink); }

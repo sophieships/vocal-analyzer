@@ -101,17 +101,15 @@
     refreshMs: 150,
     stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
   });
-  // Dispersion estimates arrive sparsely (the server needs a voiced trailing
-  // window) and move slowly, so hold longer and refresh slower than pitch.
-  var dispersionDisplay = L.createFeedbackDisplay({
-    holdMs: 2000,
-    refreshMs: 300,
-    stateFor: function (v) {
-      return state.resonanceTarget
-        ? L.dispersionState(v, state.resonanceTarget.low, state.resonanceTarget.high)
-        : null; // no band targeted — show the value without a verdict
-    },
-  });
+  // Resonance is a *posture* you hold, not a gesture you modulate, and the live
+  // LPC dispersion estimate is sparse and low-confidence — chasing its per-frame
+  // value invites correcting artifacts. So the gauge shows a recency-bounded
+  // rolling median (where the last few seconds of voiced sound actually sat)
+  // with an inter-quartile uncertainty band, not a twitchy needle. maxAgeMs ~3 s
+  // rejects the jitter while still catching a deliberate shift within ~half the
+  // window; minSamples gates the verdict behind a "stabilizing" state. The
+  // verdict (dispersionState) is applied in the adapter, against the live band.
+  var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
 
   // The gauges the ring block can carry (catalog: ring.allowed_fields).
   var GAUGE_DEFS = {
@@ -158,6 +156,10 @@
     var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
     g.band = svgEl("path", { class: "ring-band", d: "" });
+    // The spread of recent readings (p25..p75) for a posture gauge — drawn over
+    // the target band, under the marker, tinted by the verdict. Hidden for the
+    // live "level fill" (pitch) gauges.
+    g.uncertainty = svgEl("path", { class: "ring-uncertainty", d: "", visibility: "hidden" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
     g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
     // Band-edge numerals just outside the arc (prototype): the ring says
@@ -165,6 +167,7 @@
     g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
     g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
     svg.appendChild(g.band);
+    svg.appendChild(g.uncertainty);
     svg.appendChild(g.prog);
     svg.appendChild(g.ind);
     svg.appendChild(g.loLabel);
@@ -210,6 +213,7 @@
       g.pill.className = "state-idle mt-2 text-sm font-700 tracking-wide uppercase";
       g.pill.textContent = label;
       g.prog.setAttribute("d", "");
+      g.uncertainty.setAttribute("visibility", "hidden");
       g.ind.setAttribute("visibility", "hidden");
     };
 
@@ -221,7 +225,7 @@
     //   numeral number|null — the big Hz readout
     //   state   "in" | "near" | "out" | null — the verdict colour
     //   label   string|null — pill text override (else the state label)
-    // (band/ghost are added by the resonance and pitch reworks.)
+    //   band    {lo,hi}|null — a spread arc (posture gauge); replaces the fill
     g.render = function (o) {
       if (o.phase === "idle") {
         // A calm resting state after the hold window — not a 50 Hz flash to
@@ -234,16 +238,27 @@
       g.hz.textContent = o.numeral != null ? o.numeral.toFixed(0) : "—";
       g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
       g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
-      g.prog.setAttribute("stroke", fill);
       g.ind.setAttribute("fill", fill);
       g.ind.setAttribute("visibility", "visible");
       if (o.marker != null) {
-        // Position is per-frame while voiced; during hold it stays frozen.
-        var a = ang(o.marker);
-        g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, a));
-        var pt = L.polar(CX, CY, R, a);
+        // Position is per-frame while voiced (pitch) or the settled median
+        // (resonance); during a pitch hold marker is null so it stays frozen.
+        var pt = L.polar(CX, CY, R, ang(o.marker));
         g.ind.setAttribute("cx", pt.x.toFixed(1));
         g.ind.setAttribute("cy", pt.y.toFixed(1));
+      }
+      if (o.band && o.band.lo != null && o.band.hi != null) {
+        // Posture gauge: show where recent readings spread, not a level fill —
+        // an honest "around here, ± this much" for a low-confidence estimate.
+        g.uncertainty.setAttribute("d", L.describeArc(CX, CY, R, ang(o.band.lo), ang(o.band.hi)));
+        g.uncertainty.setAttribute("stroke", fill);
+        g.uncertainty.setAttribute("visibility", "visible");
+        g.prog.setAttribute("d", "");
+      } else {
+        // Gesture gauge: fill the arc up to the live position (the scale feel).
+        g.uncertainty.setAttribute("visibility", "hidden");
+        g.prog.setAttribute("stroke", fill);
+        if (o.marker != null) g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
       }
     };
 
@@ -255,6 +270,26 @@
   // (`raw`) while the numeral/state stay paced.
   function liveOpts(view) {
     return { phase: view.phase, marker: view.raw, numeral: view.value, state: view.state };
+  }
+
+  // Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
+  // render contract: the marker sits at the settled median, the band shows the
+  // p25..p75 spread, and the verdict is withheld behind "Stabilizing…" until
+  // enough voiced samples have accrued (so the pill never asserts a band on
+  // one noisy frame). No band targeted → a value with no verdict.
+  function rollingOpts(view) {
+    if (view.phase === "idle") return { phase: "idle" };
+    var st = view.stable && state.resonanceTarget
+      ? L.dispersionState(view.value, state.resonanceTarget.low, state.resonanceTarget.high)
+      : null;
+    return {
+      phase: view.phase,
+      marker: view.value,
+      numeral: view.value,
+      state: st,
+      band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
+      label: view.stable ? null : "Stabilizing…",
+    };
   }
 
   function rebuildGauges() {
@@ -777,9 +812,9 @@
     // Both displays advance on every packet (trace colour + summary stay
     // correct even when a gauge is hidden); visible gauges render from them.
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
-    var dispView = dispersionDisplay.update(nowMs, disp != null ? disp : null);
+    var dispView = dispersionDisplay.update(nowMs, disp);
     state.gauges.forEach(function (g) {
-      g.render(liveOpts(g.def.key === "f0" ? pitchView : dispView));
+      g.render(g.def.key === "f0" ? liveOpts(pitchView) : rollingOpts(dispView));
     });
 
     if (voicedF0 != null) {
