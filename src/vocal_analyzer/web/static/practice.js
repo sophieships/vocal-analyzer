@@ -140,6 +140,9 @@
       key: "formant_dispersion",
       title: "Resonance · dispersion",
       unit: "Hz",
+      // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
+      // so single-Hz digits would imply precision it doesn't have.
+      round: 10,
       info: "Resonance, shown as formant dispersion — how tightly your vocal-tract resonances are "
         + "spaced. Lower reads as a longer, darker-sounding tract; higher as a shorter, brighter "
         + "one. The marker is a rolling median of the last few seconds, not the jumpy instant "
@@ -276,7 +279,7 @@
       }
       var st = o.state;
       var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-      g.hz.textContent = o.numeral != null ? o.numeral.toFixed(0) : "—";
+      g.hz.textContent = o.numeral != null ? String(L.roundStep(o.numeral, def.round)) : "—";
       g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
       g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
       g.ind.setAttribute("fill", fill);
@@ -353,12 +356,18 @@
   // labels always name the metric so the number is never an unattributed "in
   // target". Values stay neutral ("—") until a take has run.
   function renderSessionStats() {
-    var s = L.sessionStat(state.gaugeFields, state);
-    if (ui.timeInTargetLabel) ui.timeInTargetLabel.textContent = s.timeLabel;
-    if (ui.inTargetLabel) ui.inTargetLabel.textContent = s.pctLabel;
-    if (!ui.timeInTargetText || (!state.running && !state.startMs)) return;
-    ui.timeInTargetText.textContent = clock(s.inTargetS);
-    ui.inTargetPctText.textContent = s.pct == null ? "—" : s.pct + "%";
+    if (!ui.timeInTargetLabel) return;
+    var cells = L.sessionCells(state.gaugeFields, state);
+    var slots = [[ui.timeInTargetText, ui.timeInTargetLabel], [ui.inTargetPctText, ui.inTargetLabel]];
+    // Before a take, labels follow the gauge choice but the values stay "—"
+    // (no data yet); once running (or after a take) they render the tallies.
+    var live = state.running || state.startMs;
+    cells.forEach(function (cell, i) {
+      slots[i][1].textContent = cell.label;
+      if (!live) { slots[i][0].textContent = "—"; return; }
+      if (cell.timeS != null) slots[i][0].textContent = clock(cell.timeS);
+      else slots[i][0].textContent = cell.pct == null ? "—" : cell.pct + "%";
+    });
   }
 
   function rebuildGauges() {
@@ -772,9 +781,7 @@
     ui.durationText.textContent = "0:00";
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
-    ui.timeInTargetText.textContent = "0:00";
-    ui.inTargetPctText.textContent = "—";
-    renderSessionStats(); // refresh the cell labels for the active metric
+    renderSessionStats(); // reset the cells to "—" and label them per metric
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -949,7 +956,7 @@
       clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
-    var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
+    var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
     // Per-metric stats: pitch in-band % (the baseline) always; resonance
     // in-zone dwell only when a band was targeted and the estimate settled.
     var stats = [["median pitch", medP], ["formant disp.", medD], ["pitch in band", Math.round(summary.percentInTarget) + "%"]];

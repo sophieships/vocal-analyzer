@@ -75,6 +75,16 @@
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
   }
 
+  // Round to a coarser display step (resonance to the nearest 10 Hz): the live
+  // LPC dispersion estimate's real spread is tens of Hz, so single-Hz digits
+  // would imply precision it doesn't have. A null/NaN passes through; step <= 0
+  // is treated as 1 (round to integer), so pitch (no step) stays nearest-1 Hz.
+  function roundStep(value, step) {
+    if (value == null || isNaN(value)) return value;
+    var s = step && step > 0 ? step : 1;
+    return Math.round(value / s) * s;
+  }
+
   // Which metric the live "in target" session stats describe, given the active
   // ring gauges. Pitch is the continuity baseline (and the more predictive
   // measure), so any layout that shows pitch scores pitch; a resonance-only
@@ -88,24 +98,37 @@
     return { key: "pitch", timeLabel: "time in pitch band", pctLabel: "pitch in band" };
   }
 
-  // The live "in target" session stat for the active gauges: which metric, its
-  // labels, and the in-target time over its own denominator — pitch scores
-  // in-band voiced time (inTargetS / voicedS), resonance scores settled-voiced
-  // in-zone time (resInTargetS / resStableS). pct is null when the denominator
-  // is empty (no eligible time yet) so the caller renders an honest "—" rather
-  // than a 0/0. Pure: tallies is { inTargetS, voicedS, resInTargetS, resStableS }.
-  function sessionStat(gaugeFields, tallies) {
-    var m = sessionMetric(gaugeFields);
+  // The (up to two) THIS SESSION cells for the active gauges. A single metric
+  // gets [dwell-time, in-target %]; both gauges get [pitch %, resonance %] side
+  // by side — the comparison ("which dimension needs work?") is the actionable
+  // read, and one combined "both at once" number would only hide it (it is
+  // always <= the worse of the two). Each cell carries a label and exactly one
+  // of timeS (seconds) or pct (0-100, or null when its denominator is empty, so
+  // the caller renders an honest "—"). Pitch scores in-band voiced time
+  // (inTargetS / voicedS); resonance scores settled-voiced in-zone time
+  // (resInTargetS / resStableS). Pure: tallies is
+  // { inTargetS, voicedS, resInTargetS, resStableS }.
+  function sessionCells(gaugeFields, tallies) {
+    var fields = gaugeFields || [];
+    var hasPitch = fields.indexOf("f0") !== -1;
+    var hasResonance = fields.indexOf("formant_dispersion") !== -1;
+    function pct(inS, denomS) {
+      return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
+    }
+    if (hasPitch && hasResonance) {
+      return [
+        { label: "pitch in band", pct: pct(tallies.inTargetS, tallies.voicedS) },
+        { label: "resonance in zone", pct: pct(tallies.resInTargetS, tallies.resStableS) },
+      ];
+    }
+    var m = sessionMetric(fields);
     var resonance = m.key === "resonance";
     var inS = resonance ? tallies.resInTargetS : tallies.inTargetS;
     var denomS = resonance ? tallies.resStableS : tallies.voicedS;
-    return {
-      key: m.key,
-      timeLabel: m.timeLabel,
-      pctLabel: m.pctLabel,
-      inTargetS: inS,
-      pct: denomS > 0 ? Math.round((inS / denomS) * 100) : null,
-    };
+    return [
+      { label: m.timeLabel, timeS: inS },
+      { label: m.pctLabel, pct: pct(inS, denomS) },
+    ];
   }
 
   // Summary over the voiced pitch samples collected during a session.
@@ -326,8 +349,9 @@
     gaugeFields: gaugeFields,
     median: median,
     percentile: percentile,
+    roundStep: roundStep,
     sessionMetric: sessionMetric,
-    sessionStat: sessionStat,
+    sessionCells: sessionCells,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
     createRollingEstimate: createRollingEstimate,

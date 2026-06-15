@@ -118,23 +118,38 @@ assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
 assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
 assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
 
-// sessionStat: per-metric in-target time over the metric's own denominator
+// sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
 const tallies = { inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12 };
-let ss = L.sessionStat(['f0'], tallies);
-assert.strictEqual(ss.key, 'pitch');
-assert.strictEqual(ss.inTargetS, 6, 'pitch uses inTargetS');
-assert.strictEqual(ss.pct, 60, 'pitch % over voiced time (6/10)');
-assert.strictEqual(ss.timeLabel, 'time in pitch band');
-ss = L.sessionStat(['formant_dispersion'], tallies);
-assert.strictEqual(ss.key, 'resonance');
-assert.strictEqual(ss.inTargetS, 3, 'resonance uses resInTargetS');
-assert.strictEqual(ss.pct, 25, 'resonance % over settled time (3/12)');
-assert.strictEqual(ss.pctLabel, 'resonance in zone');
-assert.strictEqual(L.sessionStat(['f0', 'formant_dispersion'], tallies).key, 'pitch');
+let cells = L.sessionCells(['f0'], tallies);
+assert.strictEqual(cells.length, 2);
+assert.strictEqual(cells[0].label, 'time in pitch band');
+assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
+assert.strictEqual(cells[1].label, 'pitch in band');
+assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/voicedS (6/10)');
+cells = L.sessionCells(['formant_dispersion'], tallies);
+assert.strictEqual(cells[0].label, 'time in resonance zone');
+assert.strictEqual(cells[0].timeS, 3, 'resonance cell 0 is settled dwell time');
+assert.strictEqual(cells[1].pct, 25, 'resonance % = resInTargetS/resStableS (3/12)');
+// both -> two comparative % cells, each over its own denominator, no clock
+cells = L.sessionCells(['f0', 'formant_dispersion'], tallies);
+assert.strictEqual(cells[0].label, 'pitch in band');
+assert.strictEqual(cells[0].pct, 60);
+assert.strictEqual(cells[0].timeS, undefined, 'both mode drops the dwell clock');
+assert.strictEqual(cells[1].label, 'resonance in zone');
+assert.strictEqual(cells[1].pct, 25);
 // empty denominator -> null pct (honest "—"), never a 0/0 NaN
 const noData = { inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0 };
-assert.strictEqual(L.sessionStat(['f0'], noData).pct, null, 'no voiced time -> null');
-assert.strictEqual(L.sessionStat(['formant_dispersion'], noData).pct, null, 'no settled -> null');
+assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> null');
+assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, null, 'both: none');
+
+// roundStep: coarse display rounding (resonance 10 Hz), null/NaN passthrough
+assert.strictEqual(L.roundStep(1243, 10), 1240, 'nearest 10');
+assert.strictEqual(L.roundStep(1245, 10), 1250, 'rounds up at the half step');
+assert.strictEqual(L.roundStep(193.4, 1), 193, 'step 1 -> integer');
+assert.strictEqual(L.roundStep(193.4), 193, 'no step -> integer');
+assert.strictEqual(L.roundStep(1243, 0), 1243, 'step 0 treated as 1');
+assert.strictEqual(L.roundStep(null, 10), null, 'null passthrough');
+assert.ok(isNaN(L.roundStep(NaN, 10)), 'NaN passthrough');
 
 // createRollingEstimate: recency-bounded median + IQR spread, stabilizing gate
 const roll = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 3 });

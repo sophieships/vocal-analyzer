@@ -380,9 +380,9 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
-    # The per-metric share + denominator selection is delegated to the
-    # node-tested pure helper (see test_practice_logic_js); the glue renders it.
-    assert "L.sessionStat(state.gaugeFields, state)" in source
+    # The per-metric cells (single metric -> time+%, both -> pitch% + resonance%)
+    # are built by the node-tested pure helper; the glue just renders them.
+    assert "L.sessionCells(state.gaugeFields, state)" in source
     # A new take starts every counter fresh.
     assert "state.inTargetS = 0;" in source
     assert "state.resStableS = 0;" in source
@@ -395,10 +395,10 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     the resonance zone only when a band was targeted and the estimate settled."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # Labels are driven by the per-metric helper, not hardcoded "in target".
-    assert "L.sessionStat(state.gaugeFields, state)" in source
-    assert "ui.timeInTargetLabel.textContent = s.timeLabel" in source
-    assert "ui.inTargetLabel.textContent = s.pctLabel" in source
+    # Labels + values are driven by the per-metric cells helper, and "both" mode
+    # shows pitch% + resonance% side by side (node-tested in sessionCells).
+    assert "L.sessionCells(state.gaugeFields, state)" in source
+    assert "slots[i][1].textContent = cell.label" in source
     assert '"in target"' not in source  # the unattributed legacy label is gone
     # Switching gauges refreshes the labels immediately.
     assert "renderSessionStats(); // labels track the active metric" in source
@@ -407,6 +407,17 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
     assert "if (state.resonanceTarget && state.resStableS > 0) {" in source
     assert '"resonance in zone"' in source
+
+
+def test_practice_resonance_readout_is_coarsely_rounded() -> None:
+    """The resonance numeral rounds to 10 Hz (its live estimate's real spread is
+    tens of Hz, so single-Hz digits would lie about precision); pitch keeps
+    nearest-1 via the default step. The recap median rounds the same way."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "round: 10," in source
+    assert "L.roundStep(o.numeral, def.round)" in source
+    assert "L.roundStep(summary.medianDispersion, 10)" in source
 
 
 def test_practice_gauges_have_an_info_tooltip() -> None:
