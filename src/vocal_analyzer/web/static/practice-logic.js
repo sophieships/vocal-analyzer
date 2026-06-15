@@ -174,9 +174,12 @@
    * voiced sound sat?". Knobs, injected by the caller:
    *
    * - maxAgeMs: samples older than this are dropped on every tick (voiced or
-   *   not), so a real pause expires the estimate instead of leaving a stale
-   *   posture lingering as if current. ~3 s for resonance balances noise
-   *   rejection against catching a deliberate shift within ~half the window.
+   *   not), which both trims the trailing edge during continuous speech (a true
+   *   rolling window) and expires the estimate after a real pause. ~3 s for
+   *   resonance trades noise rejection against responsiveness: the median only
+   *   crosses to a new posture once recent samples outweigh the aging ones
+   *   (~1.5 s of continuous voicing) and fully settles over the whole window;
+   *   unvoiced gaps stretch that wall-clock time, since samples age by time.
    * - minSamples: coverage before the value is "stable"; below it the caller
    *   shows a "stabilizing" state rather than a confident verdict.
    *
@@ -189,7 +192,9 @@
     var samples = []; // [{ t, v }] in arrival order (t non-decreasing)
 
     function update(nowMs, value) {
-      if (value != null && !isNaN(value)) samples.push({ t: nowMs, v: value });
+      // Finite numbers only: a NaN/±Infinity reading would silently poison the
+      // median and percentile spread, so it's dropped like an unvoiced frame.
+      if (value != null && Number.isFinite(value)) samples.push({ t: nowMs, v: value });
       // Age out anything past the recency window. Runs on every tick, so a
       // silent stretch (value == null) still expires stale samples.
       var cutoff = nowMs - maxAgeMs;

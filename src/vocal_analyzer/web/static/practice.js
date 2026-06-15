@@ -114,8 +114,9 @@
   // value invites correcting artifacts. So the gauge shows a recency-bounded
   // rolling median (where the last few seconds of voiced sound actually sat)
   // with an inter-quartile uncertainty band, not a twitchy needle. maxAgeMs ~3 s
-  // rejects the jitter while still catching a deliberate shift within ~half the
-  // window; minSamples gates the verdict behind a "stabilizing" state. The
+  // rejects the jitter; a deliberate shift crosses the median once recent
+  // samples outweigh the aging ones (~1.5 s of voicing) and fully settles over
+  // the window. minSamples gates the verdict behind a "stabilizing" state; the
   // verdict (dispersionState) is applied in the adapter, against the live band.
   var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
 

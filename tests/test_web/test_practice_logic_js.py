@@ -148,6 +148,23 @@ roll.reset();
 assert.strictEqual(roll.update(1410, null).phase, 'idle', 'reset empties the window');
 // defaults exist
 assert.strictEqual(L.createRollingEstimate({}).update(0, 500).phase, 'stabilizing', 'defaults ok');
+// non-finite / null samples are rejected, not folded into the window (the
+// production call site passes raw disp, so this guard is load-bearing)
+const guard = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 });
+assert.strictEqual(guard.update(0, 1200).count, 1, 'finite sample admitted');
+assert.strictEqual(guard.update(10, NaN).count, 1, 'NaN rejected');
+assert.strictEqual(guard.update(20, Infinity).count, 1, 'Infinity rejected');
+assert.strictEqual(guard.update(30, null).count, 1, 'null rejected');
+assert.strictEqual(guard.update(40, 1300).count, 2, 'next finite sample admitted');
+// single-sample window: lo === hi === value (a zero-width band arc)
+const one = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 }).update(0, 900);
+assert.strictEqual(one.lo, 900, 'single sample lo == value');
+assert.strictEqual(one.hi, 900, 'single sample hi == value');
+// age-out boundary is strict <: a sample exactly maxAgeMs old is kept
+const edge = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 });
+edge.update(0, 1000);
+assert.strictEqual(edge.update(1000, 1100).count, 2, 'sample exactly maxAgeMs old is kept');
+assert.strictEqual(edge.update(1001, null).count, 1, 'one ms past maxAgeMs drops it');
 
 // dispersionState: symmetric near margins (no overshoot-is-progress direction)
 assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
