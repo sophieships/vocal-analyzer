@@ -84,6 +84,8 @@
     stoppedAtMs: 0,
     voicedS: 0,
     inTargetS: 0, // voiced time spent inside the pitch band this take
+    resStableS: 0, // time the rolling resonance estimate held a settled value
+    resInTargetS: 0, // of that, time the settled estimate sat in the zone
     gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
     gauges: [],
   };
@@ -101,17 +103,22 @@
     refreshMs: 150,
     stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
   });
-  // Dispersion estimates arrive sparsely (the server needs a voiced trailing
-  // window) and move slowly, so hold longer and refresh slower than pitch.
-  var dispersionDisplay = L.createFeedbackDisplay({
-    holdMs: 2000,
-    refreshMs: 300,
-    stateFor: function (v) {
-      return state.resonanceTarget
-        ? L.dispersionState(v, state.resonanceTarget.low, state.resonanceTarget.high)
-        : null; // no band targeted — show the value without a verdict
-    },
-  });
+  // A faint "centre" marker alongside the live pitch needle: the running median
+  // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
+  // live to show contour — but the training outcome is where the median sits,
+  // not whether every syllable is in band; this marks that central tendency
+  // without flattening the contour. Reset with the other reducers per take.
+  var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
+  // Resonance is a *posture* you hold, not a gesture you modulate, and the live
+  // LPC dispersion estimate is sparse and low-confidence — chasing its per-frame
+  // value invites correcting artifacts. So the gauge shows a recency-bounded
+  // rolling median (where the last few seconds of voiced sound actually sat)
+  // with an inter-quartile uncertainty band, not a twitchy needle. maxAgeMs ~3 s
+  // rejects the jitter; a deliberate shift crosses the median once recent
+  // samples outweigh the aging ones (~1.5 s of voicing) and fully settles over
+  // the window. minSamples gates the verdict behind a "stabilizing" state; the
+  // verdict (dispersionState) is applied in the adapter, against the live band.
+  var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
 
   // The gauges the ring block can carry (catalog: ring.allowed_fields).
   var GAUGE_DEFS = {
@@ -119,6 +126,12 @@
       key: "f0",
       title: "Live pitch",
       unit: "Hz",
+      info: "Your speaking pitch — the fundamental frequency of your voice — right now. "
+        + "The solid needle is the live value (watch it move with your intonation); the faint "
+        + "hollow tick is your running median over the last few seconds, and keeping that median "
+        + "inside the band is the real goal. The arc reads green inside your target band and amber "
+        + "just outside; dropping well below the band reads blue. Overshooting above the band stays "
+        + "amber — raising pitch is the goal, so it isn't penalised.",
       min: PITCH_MIN,
       max: PITCH_MAX,
       band: function () { return state.target; },
@@ -128,6 +141,15 @@
       key: "formant_dispersion",
       title: "Resonance · dispersion",
       unit: "Hz",
+      // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
+      // so single-Hz digits would imply precision it doesn't have.
+      round: 10,
+      info: "Resonance, shown as formant dispersion — how tightly your vocal-tract resonances are "
+        + "spaced. Lower reads as a longer, darker-sounding tract; higher as a shorter, brighter "
+        + "one. The marker is a rolling median of the last few seconds, not the jumpy instant "
+        + "reading (a low-confidence live estimate), and the shaded arc shows how much recent "
+        + "readings spread. It shows “Stabilizing…” until enough voiced sound builds up. "
+        + "Green / amber / blue mark in / near / outside your target band.",
       min: RES_MIN,
       max: RES_MAX,
       band: function () { return state.resonanceTarget; },
@@ -158,21 +180,45 @@
     var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
     svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
     g.band = svgEl("path", { class: "ring-band", d: "" });
+    // The spread of recent readings (p25..p75) for a posture gauge — drawn over
+    // the target band, under the marker, tinted by the verdict. Hidden for the
+    // live "level fill" (pitch) gauges.
+    g.uncertainty = svgEl("path", { class: "ring-uncertainty", d: "", visibility: "hidden" });
     g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
     g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
+    // Hollow "centre" tick: the running-median pitch, secondary to the needle.
+    g.ghost = svgEl("circle", { class: "ring-ghost", r: "5", cx: "0", cy: "0", visibility: "hidden" });
     // Band-edge numerals just outside the arc (prototype): the ring says
     // where the band IS, not only that one exists.
     g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
     g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
     svg.appendChild(g.band);
+    svg.appendChild(g.uncertainty);
     svg.appendChild(g.prog);
+    svg.appendChild(g.ghost);
     svg.appendChild(g.ind);
     svg.appendChild(g.loLabel);
     svg.appendChild(g.hiLabel);
     g.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
     g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
+    // Title + an info affordance: a lower-case-i button whose tooltip explains
+    // what the gauge, marker, band and colours mean. Built per gauge, so it
+    // reads correctly for pitch-only, resonance-only, or both. Hover or keyboard
+    // focus reveals it (CSS :hover/:focus-within); role=tooltip + aria-describedby
+    // tie it to the button for screen readers.
+    var tipId = "gauge-tip-" + def.key;
+    g.tip = el("span", { class: "gauge-tip", attrs: { role: "tooltip", id: tipId }, text: def.info });
+    var infoBtn = el("button", {
+      class: "gauge-info",
+      attrs: { type: "button", "aria-label": "About the " + def.title + " gauge", "aria-describedby": tipId },
+      children: [infoIcon()],
+    });
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
-      el("p", { class: "kicker mb-4", text: def.title }),
+      el("div", { class: "gauge-info-wrap flex items-center gap-1.5 mb-4", children: [
+        el("p", { class: "kicker", text: def.title }),
+        infoBtn,
+        g.tip,
+      ] }),
       el("div", { class: "relative practice-ring w-full", children: [
         svg,
         el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
@@ -210,35 +256,119 @@
       g.pill.className = "state-idle mt-2 text-sm font-700 tracking-wide uppercase";
       g.pill.textContent = label;
       g.prog.setAttribute("d", "");
+      g.uncertainty.setAttribute("visibility", "hidden");
+      g.ghost.setAttribute("visibility", "hidden");
       g.ind.setAttribute("visibility", "hidden");
     };
 
-    g.renderView = function (view) {
-      if (view.phase === "idle") {
+    // Normalized render contract shared by every gauge, whatever reducer
+    // drives it. The caller (handlePacket) adapts its reducer's view into:
+    //   phase   "idle" | "hold" | "live" | "stabilizing"
+    //   marker  number|null — where the main indicator sits on the arc; null
+    //           leaves it frozen (a held pitch) without hiding it
+    //   numeral number|null — the big Hz readout
+    //   state   "in" | "near" | "out" | null — the verdict colour
+    //   label   string|null — pill text override (else the state label)
+    //   band    {lo,hi}|null — a spread arc (posture gauge); replaces the fill
+    //   ghost   number|null — a faint secondary marker (pitch running median)
+    g.render = function (o) {
+      if (o.phase === "idle") {
         // A calm resting state after the hold window — not a 50 Hz flash to
         // N/A on every unvoiced packet.
         g.renderIdle(state.running ? "Listening" : "Ready");
         return;
       }
-      var st = view.state;
+      var st = o.state;
       var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-      g.hz.textContent = view.value.toFixed(0);
+      g.hz.textContent = o.numeral != null ? String(L.roundStep(o.numeral, def.round)) : "—";
       g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
-      g.pill.textContent = st ? STATE_LABEL[st] : "Live";
-      g.prog.setAttribute("stroke", fill);
+      g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
       g.ind.setAttribute("fill", fill);
       g.ind.setAttribute("visibility", "visible");
-      if (view.raw != null) {
-        // Position is per-frame while voiced; during hold it stays frozen.
-        var a = ang(view.raw);
-        g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, a));
-        var pt = L.polar(CX, CY, R, a);
+      if (o.marker != null) {
+        // Position is per-frame while voiced (pitch) or the settled median
+        // (resonance); during a pitch hold marker is null so it stays frozen.
+        var pt = L.polar(CX, CY, R, ang(o.marker));
         g.ind.setAttribute("cx", pt.x.toFixed(1));
         g.ind.setAttribute("cy", pt.y.toFixed(1));
+      }
+      if (o.band && o.band.lo != null && o.band.hi != null) {
+        // Posture gauge: show where recent readings spread, not a level fill —
+        // an honest "around here, ± this much" for a low-confidence estimate.
+        g.uncertainty.setAttribute("d", L.describeArc(CX, CY, R, ang(o.band.lo), ang(o.band.hi)));
+        g.uncertainty.setAttribute("stroke", fill);
+        g.uncertainty.setAttribute("visibility", "visible");
+        g.prog.setAttribute("d", "");
+      } else {
+        // Gesture gauge: fill the arc up to the live position (the scale feel).
+        g.uncertainty.setAttribute("visibility", "hidden");
+        g.prog.setAttribute("stroke", fill);
+        if (o.marker != null) g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
+      }
+      if (o.ghost != null) {
+        var gp = L.polar(CX, CY, R, ang(o.ghost));
+        g.ghost.setAttribute("cx", gp.x.toFixed(1));
+        g.ghost.setAttribute("cy", gp.y.toFixed(1));
+        g.ghost.setAttribute("visibility", "visible");
+      } else {
+        g.ghost.setAttribute("visibility", "hidden");
       }
     };
 
     return g;
+  }
+
+  // Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
+  // gauge render contract: the indicator tracks the live per-frame position
+  // (`raw`) while the numeral/state stay paced.
+  function liveOpts(view, centerView) {
+    return {
+      phase: view.phase,
+      marker: view.raw,
+      numeral: view.value,
+      state: view.state,
+      ghost: centerView && centerView.value != null ? centerView.value : null,
+    };
+  }
+
+  // Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
+  // render contract: the marker sits at the settled median, the band shows the
+  // p25..p75 spread, and the verdict is withheld behind "Stabilizing…" until
+  // enough voiced samples have accrued (so the pill never asserts a band on
+  // one noisy frame). No band targeted → a value with no verdict.
+  function rollingOpts(view) {
+    if (view.phase === "idle") return { phase: "idle" };
+    var st = view.stable && state.resonanceTarget
+      ? L.dispersionState(view.value, state.resonanceTarget.low, state.resonanceTarget.high)
+      : null;
+    return {
+      phase: view.phase,
+      marker: view.value,
+      numeral: view.value,
+      state: st,
+      band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
+      label: view.stable ? null : "Stabilizing…",
+    };
+  }
+
+  // The "this session" cells follow the active gauges: pitch is the continuity
+  // baseline, so a pitch (or both) layout scores pitch in-band per voiced frame;
+  // a resonance-only layout scores time the settled estimate held its zone. The
+  // labels always name the metric so the number is never an unattributed "in
+  // target". Values stay neutral ("—") until a take has run.
+  function renderSessionStats() {
+    if (!ui.timeInTargetLabel) return;
+    var cells = L.sessionCells(state.gaugeFields, state);
+    var slots = [[ui.timeInTargetText, ui.timeInTargetLabel], [ui.inTargetPctText, ui.inTargetLabel]];
+    // Before a take, labels follow the gauge choice but the values stay "—"
+    // (no data yet); once running (or after a take) they render the tallies.
+    var live = state.running || state.startMs;
+    cells.forEach(function (cell, i) {
+      slots[i][1].textContent = cell.label;
+      if (!live) { slots[i][0].textContent = "—"; return; }
+      if (cell.timeS != null) slots[i][0].textContent = clock(cell.timeS);
+      else slots[i][0].textContent = cell.pct == null ? "—" : cell.pct + "%";
+    });
   }
 
   function rebuildGauges() {
@@ -255,6 +385,7 @@
       g.renderIdle(state.running ? "Listening" : "Ready");
     });
     syncGaugePicker();
+    renderSessionStats(); // labels track the active metric
   }
 
   function updateBands() {
@@ -317,6 +448,16 @@
       if (b.fields && b.fields.length) out.fields = b.fields.slice();
       return out;
     });
+  }
+
+  // Lower-case "i" in a circle for the gauge info affordance — createElementNS
+  // only (no innerHTML). currentColor so the button's :hover state tints it.
+  function infoIcon() {
+    var svg = svgEl("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
+    svg.appendChild(svgEl("circle", { cx: "12", cy: "12", r: "9", stroke: "currentColor", "stroke-width": "1.6" }));
+    svg.appendChild(svgEl("line", { x1: "12", y1: "11", x2: "12", y2: "16.5", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round" }));
+    svg.appendChild(svgEl("circle", { cx: "12", cy: "7.75", r: "1.05", fill: "currentColor" }));
+    return svg;
   }
 
   // Amber mic glyph for the Start control (prototype) — createElementNS only.
@@ -461,19 +602,20 @@
               el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
             ] }),
           ] }),
-          // Live session stats (prototype's THIS SESSION block): time inside
-          // the band and the in-band share of voiced speech — both derived
-          // from the packets already streaming, nothing invented.
+          // Live session stats (prototype's THIS SESSION block): dwell time in
+          // the band and the in-band share — derived from the streaming packets.
+          // The labels name the metric (renderSessionStats), so the numbers
+          // follow whichever gauges are active rather than always meaning pitch.
           el("div", { class: "rule mt-5 pt-5", children: [
             el("p", { class: "kicker mb-4", text: "This session" }),
             el("div", { class: "grid grid-cols-2", children: [
               el("div", { class: "score-cell pr-4", children: [
                 ui.timeInTargetText,
-                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in target" }),
+                ui.timeInTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in pitch band" }),
               ] }),
               el("div", { class: "score-cell pl-4", children: [
                 ui.inTargetPctText,
-                el("div", { class: "text-[.6rem] kicker mt-1.5", text: "in target" }),
+                ui.inTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "pitch in band" }),
               ] }),
             ] }),
           ] }),
@@ -630,15 +772,17 @@
     state.stoppedAtMs = 0;
     state.voicedS = 0;
     state.inTargetS = 0;
+    state.resStableS = 0;
+    state.resInTargetS = 0;
     pitchDisplay.reset();
+    pitchCenter.reset();
     dispersionDisplay.reset();
     renderTrace(null);
     ui.voicedText.textContent = "—";
     ui.durationText.textContent = "0:00";
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
-    ui.timeInTargetText.textContent = "0:00";
-    ui.inTargetPctText.textContent = "—";
+    renderSessionStats(); // reset the cells to "—" and label them per metric
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -706,6 +850,7 @@
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
     pitchDisplay.reset();
+    pitchCenter.reset();
     dispersionDisplay.reset();
     state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
     // The aside meter must not freeze at its last live fill through the recap.
@@ -731,16 +876,13 @@
     // The clock and the voiced tally are session facts, not voicing facts —
     // tick them on every packet so silence doesn't freeze the readout.
     ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+    var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
+    // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
     if (frame.voiced) {
-      var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
       state.voicedS += frameS;
       if (voicedF0 != null && L.pitchState(voicedF0, state.target.low, state.target.high) === "in") {
         state.inTargetS += frameS;
       }
-      ui.timeInTargetText.textContent = clock(state.inTargetS);
-      ui.inTargetPctText.textContent = state.voicedS > 0
-        ? Math.round((state.inTargetS / state.voicedS) * 100) + "%"
-        : "—";
     }
     var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
     var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
@@ -761,10 +903,27 @@
     // Both displays advance on every packet (trace colour + summary stay
     // correct even when a gauge is hidden); visible gauges render from them.
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
-    var dispView = dispersionDisplay.update(nowMs, disp != null ? disp : null);
+    var centerView = pitchCenter.update(nowMs, voicedF0);
+    var dispView = dispersionDisplay.update(nowMs, disp);
     state.gauges.forEach(function (g) {
-      g.renderView(g.def.key === "f0" ? pitchView : dispView);
+      g.render(g.def.key === "f0" ? liveOpts(pitchView, centerView) : rollingOpts(dispView));
     });
+    // Resonance dwell: voiced time the settled estimate held its zone. Gated on
+    // voicing (the median lingers up to maxAgeMs into silence, but a posture is
+    // not being *held* through a pause) and on a targeted band (no zone to be in
+    // otherwise), so the numerator and denominator cover the same eligible time.
+    // It shares the per-voiced-frame frameS accumulation of the pitch dwell
+    // above, but additionally gated on a settled estimate — so its denominator
+    // is voiced time minus the stabilizing stretches (the initial warm-up and
+    // any re-stabilization after a pause thins the window), a subset of pitch's.
+    // The verdict is still the settled median, not a per-frame hit: a posture.
+    if (dispView.stable && frame.voiced && state.resonanceTarget) {
+      state.resStableS += frameS;
+      if (L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
+        state.resInTargetS += frameS;
+      }
+    }
+    renderSessionStats();
 
     if (voicedF0 != null) {
       state.pitchSamples.push(voicedF0);
@@ -798,12 +957,18 @@
     resetTransport("Stopped.");
 
     ui.summaryHeadline.textContent =
-      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% in target";
+      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
-    var medD = summary.medianDispersion == null ? "—" : summary.medianDispersion.toFixed(0) + " Hz";
-    [["median pitch", medP], ["formant disp.", medD], ["in target", Math.round(summary.percentInTarget) + "%"], ["voiced time", clock(state.voicedS)]]
-      .forEach(function (pair) {
+    var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
+    // Per-metric stats: pitch in-band % (the baseline) always; resonance
+    // in-zone dwell only when a band was targeted and the estimate settled.
+    var stats = [["median pitch", medP], ["formant disp.", medD], ["pitch in band", Math.round(summary.percentInTarget) + "%"]];
+    if (state.resonanceTarget && state.resStableS > 0) {
+      stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
+    }
+    stats.push(["voiced time", clock(state.voicedS)]);
+    stats.forEach(function (pair) {
         ui.summaryStats.appendChild(el("div", { children: [
           el("div", { class: "mono text-2xl font-600", text: pair[1] }),
           el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),

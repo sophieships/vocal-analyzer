@@ -365,17 +365,78 @@ def test_practice_targets_say_where_the_band_comes_from() -> None:
 
 
 def test_practice_session_stats_track_time_in_band_live() -> None:
-    """The rail's THIS SESSION block counts band time from the same packets
-    the gauges render — voiced frames inside the pitch band accumulate
-    time-in-target, and the in-target share derives from voiced time (never
-    wall time, which would punish pauses)."""
+    """The rail's THIS SESSION block counts dwell from the same packets the
+    gauges render, per the active metric. Pitch in-band accumulates per voiced
+    frame; resonance in-zone per packet while the settled estimate holds. Both
+    shares derive from their own denominator (voiced / settled time), never wall
+    time (which would punish pauses), and renderSessionStats picks the metric."""
     source = (STATIC_DIR / "practice.js").read_text()
 
+    # Pitch dwell: per voiced frame in band.
     assert "state.inTargetS += frameS" in source
     assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
-    assert "Math.round((state.inTargetS / state.voicedS) * 100)" in source
-    # A new take starts the counters fresh.
+    # Resonance dwell: voiced time while the rolling estimate is settled & in
+    # zone — gated on voicing and a targeted band so it shares pitch's basis.
+    assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
+    assert "state.resStableS += frameS" in source
+    assert "state.resInTargetS += frameS" in source
+    # The per-metric cells (single metric -> time+%, both -> pitch% + resonance%)
+    # are built by the node-tested pure helper; the glue just renders them.
+    assert "L.sessionCells(state.gaugeFields, state)" in source
+    # A new take starts every counter fresh.
     assert "state.inTargetS = 0;" in source
+    assert "state.resStableS = 0;" in source
+    assert "state.resInTargetS = 0;" in source
+
+
+def test_practice_session_stats_are_labelled_per_metric() -> None:
+    """The session stats name the metric they score (never a bare 'in target'):
+    labels follow the active gauges via L.sessionMetric, and the recap reports
+    the resonance zone only when a band was targeted and the estimate settled."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Labels + values are driven by the per-metric cells helper, and "both" mode
+    # shows pitch% + resonance% side by side (node-tested in sessionCells).
+    assert "L.sessionCells(state.gaugeFields, state)" in source
+    assert "slots[i][1].textContent = cell.label" in source
+    assert '"in target"' not in source  # the unattributed legacy label is gone
+    # Switching gauges refreshes the labels immediately.
+    assert "renderSessionStats(); // labels track the active metric" in source
+    # The recap headline and cells are pitch-attributed; resonance is additive.
+    assert '"% pitch in band"' in source
+    assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
+    assert "if (state.resonanceTarget && state.resStableS > 0) {" in source
+    assert '"resonance in zone"' in source
+
+
+def test_practice_resonance_readout_is_coarsely_rounded() -> None:
+    """The resonance numeral rounds to 10 Hz (its live estimate's real spread is
+    tens of Hz, so single-Hz digits would lie about precision); pitch keeps
+    nearest-1 via the default step. The recap median rounds the same way."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "round: 10," in source
+    assert "L.roundStep(o.numeral, def.round)" in source
+    assert "L.roundStep(summary.medianDispersion, 10)" in source
+
+
+def test_practice_gauges_have_an_info_tooltip() -> None:
+    """Each gauge carries a lower-case-i info button whose hover/focus tooltip
+    explains the metric, marker, band and colours. Built per gauge, so it works
+    for pitch-only, resonance-only, or both; DOM is built without innerHTML."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Per-gauge info copy on both gauge defs.
+    assert "Your speaking pitch" in source
+    assert "formant dispersion — how tightly" in source
+    # A focusable info button tied to a role=tooltip via aria-describedby.
+    assert "function infoIcon()" in source
+    assert 'class: "gauge-info"' in source
+    assert '"aria-describedby": tipId' in source
+    assert 'attrs: { role: "tooltip", id: tipId }' in source
+    assert "text: def.info" in source
+    # The icon is built from SVG primitives (no innerHTML).
+    assert 'svgEl("circle"' in source
 
 
 def test_practice_ring_labels_its_band_edges() -> None:

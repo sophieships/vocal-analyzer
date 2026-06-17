@@ -103,6 +103,102 @@ assert.strictEqual(v.phase, 'idle', 'reset drops any held value');
 const fbDefaults = L.createFeedbackDisplay({});
 assert.strictEqual(fbDefaults.update(0, NaN).phase, 'idle', 'NaN is unvoiced');
 
+// percentile: linear interpolation, edge cases
+assert.strictEqual(L.percentile([], 0.5), null, 'empty -> null');
+assert.strictEqual(L.percentile([7], 0.25), 7, 'single sample -> that value');
+assert.strictEqual(L.percentile([1, 2, 3, 4, 5], 0.5), 3, 'median by percentile');
+assert.strictEqual(L.percentile([1, 2, 3, 4], 0.25), 1.75, 'p25 interpolates');
+assert.strictEqual(L.percentile([1, 2, 3, 4], 0.75), 3.25, 'p75 interpolates');
+
+// sessionMetric: pitch is the baseline; resonance-only scores the zone
+assert.strictEqual(L.sessionMetric(['f0']).key, 'pitch', 'pitch only -> pitch');
+assert.strictEqual(L.sessionMetric(['f0', 'formant_dispersion']).key, 'pitch', 'both -> baseline');
+assert.strictEqual(L.sessionMetric(['formant_dispersion']).key, 'resonance', 'resonance only');
+assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
+assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
+assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
+
+// sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
+const tallies = { inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12 };
+let cells = L.sessionCells(['f0'], tallies);
+assert.strictEqual(cells.length, 2);
+assert.strictEqual(cells[0].label, 'time in pitch band');
+assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
+assert.strictEqual(cells[1].label, 'pitch in band');
+assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/voicedS (6/10)');
+cells = L.sessionCells(['formant_dispersion'], tallies);
+assert.strictEqual(cells[0].label, 'time in resonance zone');
+assert.strictEqual(cells[0].timeS, 3, 'resonance cell 0 is settled dwell time');
+assert.strictEqual(cells[1].pct, 25, 'resonance % = resInTargetS/resStableS (3/12)');
+// both -> two comparative % cells, each over its own denominator, no clock
+cells = L.sessionCells(['f0', 'formant_dispersion'], tallies);
+assert.strictEqual(cells[0].label, 'pitch in band');
+assert.strictEqual(cells[0].pct, 60);
+assert.strictEqual(cells[0].timeS, undefined, 'both mode drops the dwell clock');
+assert.strictEqual(cells[1].label, 'resonance in zone');
+assert.strictEqual(cells[1].pct, 25);
+// empty denominator -> null pct (honest "—"), never a 0/0 NaN
+const noData = { inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0 };
+assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> null');
+assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, null, 'both: none');
+
+// roundStep: coarse display rounding (resonance 10 Hz), null/NaN passthrough
+assert.strictEqual(L.roundStep(1243, 10), 1240, 'nearest 10');
+assert.strictEqual(L.roundStep(1245, 10), 1250, 'rounds up at the half step');
+assert.strictEqual(L.roundStep(193.4, 1), 193, 'step 1 -> integer');
+assert.strictEqual(L.roundStep(193.4), 193, 'no step -> integer');
+assert.strictEqual(L.roundStep(1243, 0), 1243, 'step 0 treated as 1');
+assert.strictEqual(L.roundStep(null, 10), null, 'null passthrough');
+assert.ok(isNaN(L.roundStep(NaN, 10)), 'NaN passthrough');
+
+// createRollingEstimate: recency-bounded median + IQR spread, stabilizing gate
+const roll = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 3 });
+let r = roll.update(0, 1200);
+assert.strictEqual(r.phase, 'stabilizing', 'below minSamples -> stabilizing');
+assert.strictEqual(r.value, 1200, 'median of one sample');
+assert.strictEqual(r.count, 1);
+assert.strictEqual(r.stable, false);
+roll.update(100, 1300);
+r = roll.update(200, 1100);
+assert.strictEqual(r.phase, 'live', 'at minSamples -> live/stable');
+assert.strictEqual(r.stable, true);
+assert.strictEqual(r.value, 1200, 'robust median across the window');
+assert.strictEqual(r.lo, 1150, 'p25 of [1100,1200,1300]');
+assert.strictEqual(r.hi, 1250, 'p75 of [1100,1200,1300]');
+// null ticks still age out stale samples
+r = roll.update(900, null);
+assert.strictEqual(r.count, 3, 'within window, null tick keeps samples');
+r = roll.update(1150, null);
+assert.strictEqual(r.count, 1, 'samples older than maxAgeMs aged out (only t=200 survives)');
+assert.strictEqual(r.phase, 'stabilizing', 'window thinned back below minSamples');
+r = roll.update(1300, null);
+assert.strictEqual(r.phase, 'idle', 'silence past the window -> idle/expired');
+assert.strictEqual(r.value, null);
+assert.strictEqual(r.count, 0);
+// reset clears the window
+roll.update(1400, 1000);
+roll.reset();
+assert.strictEqual(roll.update(1410, null).phase, 'idle', 'reset empties the window');
+// defaults exist
+assert.strictEqual(L.createRollingEstimate({}).update(0, 500).phase, 'stabilizing', 'defaults ok');
+// non-finite / null samples are rejected, not folded into the window (the
+// production call site passes raw disp, so this guard is load-bearing)
+const guard = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 });
+assert.strictEqual(guard.update(0, 1200).count, 1, 'finite sample admitted');
+assert.strictEqual(guard.update(10, NaN).count, 1, 'NaN rejected');
+assert.strictEqual(guard.update(20, Infinity).count, 1, 'Infinity rejected');
+assert.strictEqual(guard.update(30, null).count, 1, 'null rejected');
+assert.strictEqual(guard.update(40, 1300).count, 2, 'next finite sample admitted');
+// single-sample window: lo === hi === value (a zero-width band arc)
+const one = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 }).update(0, 900);
+assert.strictEqual(one.lo, 900, 'single sample lo == value');
+assert.strictEqual(one.hi, 900, 'single sample hi == value');
+// age-out boundary is strict <: a sample exactly maxAgeMs old is kept
+const edge = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 });
+edge.update(0, 1000);
+assert.strictEqual(edge.update(1000, 1100).count, 2, 'sample exactly maxAgeMs old is kept');
+assert.strictEqual(edge.update(1001, null).count, 1, 'one ms past maxAgeMs drops it');
+
 // dispersionState: symmetric near margins (no overshoot-is-progress direction)
 assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
 assert.strictEqual(L.dispersionState(1100, 1150, 1300), 'near', 'within margin below');
