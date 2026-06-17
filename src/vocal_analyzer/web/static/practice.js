@@ -129,8 +129,9 @@
       info: "Your speaking pitch — the fundamental frequency of your voice — right now. "
         + "The solid needle is the live value (watch it move with your intonation); the faint "
         + "hollow tick is your running median over the last few seconds, and keeping that median "
-        + "inside the band is the real goal. The arc reads green inside your target band, amber "
-        + "just outside, blue further out.",
+        + "inside the band is the real goal. The arc reads green inside your target band and amber "
+        + "just outside; dropping well below the band reads blue. Overshooting above the band stays "
+        + "amber — raising pitch is the goal, so it isn't penalised.",
       min: PITCH_MIN,
       max: PITCH_MAX,
       band: function () { return state.target; },
