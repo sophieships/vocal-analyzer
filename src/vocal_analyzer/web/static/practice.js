@@ -911,9 +911,12 @@
     // Resonance dwell: voiced time the settled estimate held its zone. Gated on
     // voicing (the median lingers up to maxAgeMs into silence, but a posture is
     // not being *held* through a pause) and on a targeted band (no zone to be in
-    // otherwise), so the numerator and denominator cover the same eligible time —
-    // the same voiced-time basis as the pitch dwell above. The verdict is still
-    // the settled median, not a per-frame hit: resonance is a posture.
+    // otherwise), so the numerator and denominator cover the same eligible time.
+    // It shares the per-voiced-frame frameS accumulation of the pitch dwell
+    // above, but additionally gated on a settled estimate — so its denominator
+    // is voiced time minus the stabilizing stretches (the initial warm-up and
+    // any re-stabilization after a pause thins the window), a subset of pitch's.
+    // The verdict is still the settled median, not a per-frame hit: a posture.
     if (dispView.stable && frame.voiced && state.resonanceTarget) {
       state.resStableS += frameS;
       if (L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
