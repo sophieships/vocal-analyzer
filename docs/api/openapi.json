@@ -628,6 +628,18 @@
             "title": "Percent In Target",
             "type": "number"
           },
+          "record_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
+          },
           "session_id": {
             "anyOf": [
               {

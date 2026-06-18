@@ -191,6 +191,74 @@ def test_records_without_session_id_load_as_none(tmp_path):
     assert record.session_id is None
 
 
+def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
+    """A retried Save (same client-minted record_id) must not duplicate the row.
+
+    The store no-ops on the second append and returns the already-stored record,
+    so one row survives — the server-side source of truth for #341 idempotency.
+    """
+    path = tmp_path / "practice.json"
+    first = append_practice_record(
+        duration_seconds=30.0,
+        percent_in_target=70.0,
+        session_id="sess-1",
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="recap-abc",
+        path=path,
+    )
+
+    # The retry carries the same id but (plausibly) different stamps/payload —
+    # the dedupe keys on the id alone and keeps the first write verbatim.
+    second = append_practice_record(
+        duration_seconds=999.0,
+        percent_in_target=10.0,
+        session_id="sess-1",
+        timestamp="2026-06-11T00:05:00+00:00",
+        record_id="recap-abc",
+        path=path,
+    )
+
+    loaded = load_practice_records(path)
+    assert len(loaded) == 1
+    assert loaded[0].id == "recap-abc"
+    # The stored record is the FIRST write, untouched by the retry's payload.
+    assert second == first
+    assert loaded[0].duration_seconds == 30.0
+    assert loaded[0].percent_in_target == 70.0
+
+
+def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
+    """Dedupe keys on the id only — two genuinely different recaps coexist."""
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-a", path=path,
+    )
+    append_practice_record(
+        duration_seconds=20.0, percent_in_target=60.0,
+        timestamp="2026-06-11T00:01:00+00:00", record_id="recap-b", path=path,
+    )
+
+    assert {r.id for r in load_practice_records(path)} == {"recap-a", "recap-b"}
+
+
+def test_omitted_record_id_still_mints_a_fresh_id_each_call(tmp_path: Path) -> None:
+    """Legacy callers (no record_id) keep the append-always behaviour — the
+    dedupe path is opt-in and must not collapse independent server-minted ids."""
+    path = tmp_path / "practice.json"
+    a = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", path=path,
+    )
+    b = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00", path=path,
+    )
+
+    assert a.id != b.id
+    assert len(load_practice_records(path)) == 2
+
+
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     keep = append_practice_record(

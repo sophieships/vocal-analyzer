@@ -194,7 +194,13 @@ def append_practice_record(
     path: Path | None = None,
     record_id: str | None = None,
 ) -> PracticeRecord:
-    """Append a practice record under a lock, capping the file at MAX_RECORDS."""
+    """Append a practice record under a lock, capping the file at MAX_RECORDS.
+
+    When ``record_id`` is supplied and a record with that id already exists, the
+    append is a no-op that returns the stored record unchanged. This makes a
+    retried Save idempotent: a lost POST response that the client re-sends with
+    the same client-minted id can never duplicate the row (issue #341).
+    """
     records_path = path or get_practice_path()
     record = PracticeRecord(
         id=record_id or uuid.uuid4().hex[:12],
@@ -210,6 +216,12 @@ def append_practice_record(
     )
     with _locked(records_path):
         existing = load_practice_records(records_path)
+        # Dedupe inside the lock so the existence check and the write are one
+        # atomic step — two concurrent retries can't both miss and both write.
+        if record_id is not None:
+            for stored in existing:
+                if stored.id == record_id:
+                    return stored
         existing.insert(0, record)
         trimmed = existing[:MAX_RECORDS]
         records_path.parent.mkdir(parents=True, exist_ok=True)
