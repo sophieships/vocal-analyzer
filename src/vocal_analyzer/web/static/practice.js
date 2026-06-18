@@ -53,6 +53,19 @@
     Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
     return n;
   }
+  // A stable id minted once per recap so a retried Save (the POST landed but
+  // its response was lost) re-sends the SAME id — the server dedupes on it
+  // instead of writing a second practice row (#341). crypto.randomUUID is the
+  // norm; the timestamp+random fallback covers older/insecure-context browsers.
+  // Both stay well under PracticeRecordCreate.record_id's 64-char cap.
+  function recordId() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    // Two independent Math.random draws (~80 bits) plus the timestamp so two
+    // recaps minted in the same millisecond on an old browser still differ —
+    // the server's first-write-wins dedupe would otherwise drop the second.
+    var rand = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    return "rec-" + Date.now().toString(36) + "-" + rand.slice(0, 16);
+  }
   function clock(seconds) {
     var s = Math.max(0, Math.round(seconds));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -948,6 +961,11 @@
       duration: durationS,
       summary: summary,
       exerciseTitle: exercise ? exercise.title : null,
+      // Mint the record id once, here, so every Save attempt for THIS recap
+      // (the first plus any network-blip retry) carries the same id and the
+      // server dedupes them into one row (#341). Minting it in saveSummary
+      // would hand each retry a fresh id and defeat the dedupe.
+      recordId: recordId(),
       // The held job travels with the recap it belongs to — a connection
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
@@ -1059,6 +1077,9 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          // Stable per recap: a retried Save re-sends this id so the server
+          // no-ops the duplicate instead of writing a second row (#341).
+          record_id: s.recordId,
           duration_seconds: s.duration,
           percent_in_target: s.summary.percentInTarget,
           exercise: s.exerciseTitle,

@@ -4264,6 +4264,56 @@ def test_practice_record_post_accepts_and_returns_session_id(client):
     assert listed[0]["session_id"] == "abc12345"
 
 
+def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monkeypatch):
+    """A retried Save (lost POST response) re-sends the same client-minted
+    record_id; the second POST must no-op, leaving exactly one row (#341)."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    body = {
+        "duration_seconds": 42.0,
+        "percent_in_target": 61.5,
+        "exercise": "Pitch glide",
+        "session_id": "abc12345",
+        "record_id": "recap-fixed-id",
+    }
+
+    first = client.post("/api/v1/practice-records", json=body)
+    second = client.post("/api/v1/practice-records", json=body)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    # Both responses describe the same single record.
+    assert first.json()["id"] == "recap-fixed-id"
+    assert second.json()["id"] == "recap-fixed-id"
+
+    listed = client.get("/api/v1/practice-records").json()["items"]
+    assert [r["id"] for r in listed] == ["recap-fixed-id"]
+    assert listed[0]["session_id"] == "abc12345"
+
+
+def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, monkeypatch):
+    """The record_id field caps at 64 chars (the DTO contract): a 64-char id is
+    accepted, 65 is rejected — so a client can't smuggle an unbounded key."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    base = {"duration_seconds": 10.0, "percent_in_target": 50.0}
+
+    at_cap = client.post(
+        "/api/v1/practice-records", json={**base, "record_id": "x" * 64}
+    )
+    assert at_cap.status_code == 201
+    assert at_cap.json()["id"] == "x" * 64
+
+    over_cap = client.post(
+        "/api/v1/practice-records", json={**base, "record_id": "x" * 65}
+    )
+    assert over_cap.status_code == 422
+
+
 def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
     """An abandoned hold (recap never resolved) is DELETED by the sweep —
     erroring it would strand a WAV no API path can remove."""

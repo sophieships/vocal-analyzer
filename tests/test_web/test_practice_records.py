@@ -191,6 +191,147 @@ def test_records_without_session_id_load_as_none(tmp_path):
     assert record.session_id is None
 
 
+def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
+    """A retried Save (same client-minted record_id) must not duplicate the row.
+
+    The store no-ops on the second append and returns the already-stored record,
+    so one row survives — the server-side source of truth for #341 idempotency.
+    """
+    path = tmp_path / "practice.json"
+    first = append_practice_record(
+        duration_seconds=30.0,
+        percent_in_target=70.0,
+        session_id="sess-1",
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="recap-abc",
+        path=path,
+    )
+
+    # The retry carries the same id but (plausibly) different stamps/payload —
+    # the dedupe keys on the id alone and keeps the first write verbatim.
+    second = append_practice_record(
+        duration_seconds=999.0,
+        percent_in_target=10.0,
+        session_id="sess-1",
+        timestamp="2026-06-11T00:05:00+00:00",
+        record_id="recap-abc",
+        path=path,
+    )
+
+    loaded = load_practice_records(path)
+    assert len(loaded) == 1
+    assert loaded[0].id == "recap-abc"
+    # The stored record is the FIRST write, untouched by the retry's payload.
+    assert second == first
+    assert loaded[0].duration_seconds == 30.0
+    assert loaded[0].percent_in_target == 70.0
+
+
+def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
+    """A retry whose held take expired between attempts posts session_id=None.
+    The dedupe must keep the FIRST (linked) write, never blank its session_id —
+    losing the analysis link is exactly the regression #341 guards against."""
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0, session_id="sess-1",
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    kept = append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0, session_id=None,
+        timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    assert kept.session_id == "sess-1"
+    [loaded] = load_practice_records(path)
+    assert loaded.session_id == "sess-1"
+
+
+def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, caplog) -> None:
+    """A true retry (same payload) no-ops silently; an id reused by a DIFFERENT
+    recap is misuse, not a retry — discarding it must be logged so a
+    vanished-but-"saved" session is debuggable, never a silent drop."""
+    import logging
+
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    # Identical payload, different (server-stamped) timestamp: an honest retry.
+    with caplog.at_level(logging.WARNING):
+        append_practice_record(
+            duration_seconds=30.0, percent_in_target=70.0,
+            timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+        )
+    assert "different payload" not in caplog.text
+
+    # Same id, genuinely different summary: a collision/misuse — logged.
+    with caplog.at_level(logging.WARNING):
+        append_practice_record(
+            duration_seconds=999.0, percent_in_target=10.0,
+            timestamp="2026-06-11T00:06:00+00:00", record_id="recap-abc", path=path,
+        )
+    assert "recap-abc" in caplog.text
+    assert "different payload" in caplog.text
+    # First write wins verbatim: one row, still the original payload.
+    [loaded] = load_practice_records(path)
+    assert loaded.duration_seconds == 30.0
+    assert loaded.percent_in_target == 70.0
+
+
+def test_empty_record_id_mints_a_server_id_and_does_not_dedupe(tmp_path: Path) -> None:
+    """An empty record_id is falsy: it falls through to a server-minted id (not
+    stored as ""), and two empty-id appends stay distinct — the truthiness guard
+    keeps the dedupe key and the stored id from diverging."""
+    path = tmp_path / "practice.json"
+    a = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="", path=path,
+    )
+    b = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00", record_id="", path=path,
+    )
+
+    assert a.id and b.id and a.id != ""  # a real minted id, not the empty string
+    assert a.id != b.id
+    assert len(load_practice_records(path)) == 2
+
+
+def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
+    """Dedupe keys on the id only — two genuinely different recaps coexist."""
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-a", path=path,
+    )
+    append_practice_record(
+        duration_seconds=20.0, percent_in_target=60.0,
+        timestamp="2026-06-11T00:01:00+00:00", record_id="recap-b", path=path,
+    )
+
+    assert {r.id for r in load_practice_records(path)} == {"recap-a", "recap-b"}
+
+
+def test_omitted_record_id_still_mints_a_fresh_id_each_call(tmp_path: Path) -> None:
+    """Legacy callers (no record_id) keep the append-always behaviour — the
+    dedupe path is opt-in and must not collapse independent server-minted ids."""
+    path = tmp_path / "practice.json"
+    a = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", path=path,
+    )
+    b = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00", path=path,
+    )
+
+    assert a.id != b.id
+    assert len(load_practice_records(path)) == 2
+
+
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     keep = append_practice_record(

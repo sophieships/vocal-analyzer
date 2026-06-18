@@ -1455,6 +1455,7 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             target_high=record.target_high,
             session_id=record.session_id,
             timestamp=datetime.now(UTC).isoformat(),
+            record_id=record.record_id,
         )
     except ValueError as exc:
         # Defense in depth: the DTO validates the band before we reach here, but

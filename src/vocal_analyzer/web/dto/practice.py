@@ -16,6 +16,11 @@ class PracticeRecordCreate(BaseDTO):
 
     duration_seconds: float = Field(ge=0)
     percent_in_target: float = Field(ge=0, le=100)
+    # Client-minted, stable id for this recap so a retried Save (e.g. the POST
+    # response was lost to a network blip) is idempotent: the store no-ops when
+    # the id already exists instead of writing a duplicate row. Omitting it
+    # keeps the legacy behaviour (server mints a fresh id per request).
+    record_id: str | None = Field(default=None, max_length=64)
     # Free-form display label; intentionally not validated against the exercise
     # library — a stale/unknown label is harmless metadata, never an index key.
     exercise: str | None = None
