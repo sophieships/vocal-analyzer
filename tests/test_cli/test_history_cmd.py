@@ -137,7 +137,12 @@ def test_history_renders_populated_rows(tmp_path, monkeypatch) -> None:
 
 
 def test_history_respects_limit_option(tmp_path, monkeypatch) -> None:
-    """--limit is threaded through to the store query, capping the rows shown."""
+    """--limit both threads into the query and caps the rows the user sees.
+
+    Three sessions are seeded but only the two newest may render under
+    ``--limit 2``: the oldest label must be absent. labels[0] is newest.
+    """
+    _widen_console(monkeypatch)
     captured: dict = {}
     real_list = JobStore.list
 
@@ -146,12 +151,17 @@ def test_history_respects_limit_option(tmp_path, monkeypatch) -> None:
         return real_list(self, **kwargs)
 
     monkeypatch.setattr(JobStore, "list", spy_list)
-    _seeded_store(tmp_path, monkeypatch, labels=["a", "b", "c"])
+    _seeded_store(tmp_path, monkeypatch, labels=["newest", "middle", "oldest"])
 
     result = runner.invoke(app, ["history", "--limit", "2"])
 
     assert result.exit_code == 0
     assert captured["limit"] == 2
+    output = result.output.replace("\n", " ")
+    # The two newest render; the out-of-window oldest does not.
+    assert "newest" in output
+    assert "middle" in output
+    assert "oldest" not in output
 
 
 # --- _analysis_from_job helper ---------------------------------------------
@@ -199,33 +209,60 @@ def test_get_session_single_prefix_match(tmp_path, monkeypatch) -> None:
 
 
 def test_get_session_ambiguous_prefix_returns_none(tmp_path, monkeypatch) -> None:
-    """An ambiguous prefix matching 2+ sessions resolves to None."""
+    """An ambiguous prefix resolves to None; a unique one still resolves.
+
+    The positive contrast (``abcd1`` -> one job) proves the None for
+    ``abcd`` is specifically due to *ambiguity*, not a dead prefix scan
+    that always returns None.
+    """
     store = JobStore(root=tmp_path / "history")
-    # Two jobs sharing a known id prefix make the prefix ambiguous.
+    # Two jobs sharing a known id prefix make "abcd" ambiguous.
     _seed_session(store, id_override="abcd1111", label="one")
     _seed_session(store, id_override="abcd2222", label="two")
 
     assert history_cmd._get_session(store, "abcd") is None
+    # A prefix unique to one of the two still resolves to that job.
+    unique = history_cmd._get_session(store, "abcd1")
+    assert unique is not None
+    assert unique.id == "abcd1111"
 
 
 # --- compare command -------------------------------------------------------
 
 
 def test_compare_two_explicit_ids_renders(tmp_path, monkeypatch) -> None:
-    """Two resolvable ids render a side-by-side comparison (exit 0)."""
-    _widen_console(monkeypatch)
-    store = _seeded_store(
-        tmp_path, monkeypatch, labels=["baseline take", "latest take"]
-    )
-    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
-    id_a, id_b = jobs[0].id, jobs[1].id
+    """Two resolvable ids render a side-by-side comparison of the two results.
 
-    result = runner.invoke(app, ["compare", id_a, id_b])
+    The two sessions carry *different* pitch medians so the test proves the
+    command compared A against B (not A against itself): both pitch values
+    and their delta must appear. The first argument becomes column A.
+    """
+    _widen_console(monkeypatch)
+    store = JobStore(root=tmp_path / "history")
+    job_a = _seed_session(
+        store,
+        label="baseline take",
+        created_at="2026-01-02T12:00:00+00:00",
+        result=make_analysis_result(pitch_median=150.0),
+    )
+    job_b = _seed_session(
+        store,
+        label="latest take",
+        created_at="2026-01-01T12:00:00+00:00",
+        result=make_analysis_result(pitch_median=200.0),
+    )
+    monkeypatch.setattr(history_cmd, "JobStore", lambda: store)
+
+    result = runner.invoke(app, ["compare", job_a.id, job_b.id])
 
     assert result.exit_code == 0
     output = result.output.replace("\n", " ")
     assert "baseline take" in output
     assert "latest take" in output
+    # Both distinct pitch values and the +50 Hz delta surface, proving A vs B.
+    assert "150.0 Hz" in output
+    assert "200.0 Hz" in output
+    assert "+50.0 Hz" in output
 
 
 def test_compare_first_arg_unresolvable_exits(tmp_path, monkeypatch) -> None:
@@ -324,6 +361,33 @@ def test_compare_last_n_fallback_renders_oldest_to_newest(tmp_path, monkeypatch)
     # Oldest and newest of the window are the two compared.
     assert "newest" in output
     assert "oldest" in output
+
+
+def test_compare_last_n_window_caps_to_requested_count(tmp_path, monkeypatch) -> None:
+    """--last caps the window: sessions outside the last N are not compared.
+
+    Four sessions are seeded but ``--last 2`` must compare only the two
+    newest (oldest-vs-newest *within the window*), so the two older labels
+    must be absent from the rendered comparison.
+    """
+    _widen_console(monkeypatch)
+    # newest -> oldest, strictly decreasing created_at.
+    _seeded_store(
+        tmp_path,
+        monkeypatch,
+        labels=["s_newest", "s_second", "s_third", "s_oldest"],
+    )
+
+    result = runner.invoke(app, ["compare", "--last", "2"])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    # Window is the two newest; they are the compared pair.
+    assert "s_newest" in output
+    assert "s_second" in output
+    # Out-of-window sessions must not appear.
+    assert "s_third" not in output
+    assert "s_oldest" not in output
 
 
 def test_compare_guard_needs_two_sessions(tmp_path, monkeypatch) -> None:

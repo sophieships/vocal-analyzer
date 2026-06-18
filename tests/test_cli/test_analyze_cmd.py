@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+import sqlite3
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from tests.test_cli.test_display import _make_result as make_analysis_result
@@ -15,6 +18,9 @@ from vocal_analyzer.engine.audio import (
 )
 from vocal_analyzer.storage import jobs as jobs_module
 from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.jobs import (
+    UnsupportedSchemaVersionError as JobSchemaError,
+)
 
 runner = CliRunner()
 
@@ -167,9 +173,14 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     )
 
     assert result.exit_code != 0
+    output = result.output.replace("\n", " ")
     # Rich wraps the hint mid-line at narrow widths; match on the
     # distinctive tail so the test is resilient to terminal width.
-    assert "--extra transcribe" in result.output.replace("\n", " ")
+    assert "--extra transcribe" in output
+    # Assert the arm-specific wording so a swap of the two word_gated
+    # install-hint blocks (faster-whisper vs transcribe-extra) is caught:
+    # this is the WhisperNotAvailableError arm, not the ImportError arm.
+    assert "requires faster-whisper" in output
 
 
 def test_analyze_command_default_speaker_similarity_is_off(monkeypatch) -> None:
@@ -550,15 +561,29 @@ def test_analyze_no_save_skips_history(tmp_path, monkeypatch) -> None:
     assert jobs == []
 
 
-def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch) -> None:
-    """A store error during save is caught and reported as a warning, not a crash."""
+@pytest.mark.parametrize(
+    "exc",
+    [
+        OSError("disk full"),
+        json.JSONDecodeError("bad json", doc="", pos=0),
+        sqlite3.DatabaseError("db locked"),
+        JobSchemaError(found="9", expected="2"),
+    ],
+)
+def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch, exc) -> None:
+    """Each caught store error is reported as a warning, not a crash.
+
+    The save block catches (OSError, json.JSONDecodeError,
+    sqlite3.DatabaseError, JobSchemaError). All four must be swallowed into
+    a warning so a failed save never fails an otherwise-successful analysis.
+    """
     _stub_analyze_ok(monkeypatch)
     store = _redirect_store(tmp_path, monkeypatch)
 
-    def raise_oserror(_job):
-        raise OSError("disk full")
+    def raise_exc(_job):
+        raise exc
 
-    monkeypatch.setattr(store, "create", raise_oserror)
+    monkeypatch.setattr(store, "create", raise_exc)
 
     result = runner.invoke(app, ["analyze", "test.wav"])
 
@@ -567,7 +592,27 @@ def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch) -> N
     output = result.output.replace("\n", " ")
     assert "Warning:" in output
     assert "Failed to save session" in output
-    assert "disk full" in output
+
+
+def test_analyze_save_unexpected_error_is_not_swallowed(tmp_path, monkeypatch) -> None:
+    """An exception outside the caught set must NOT be swallowed.
+
+    Pins the boundary so a regression that broadens the catch to bare
+    ``except Exception`` (hiding real bugs) is caught: a ValueError from the
+    store should propagate and fail the command, not warn-and-continue.
+    """
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    def raise_value_error(_job):
+        raise ValueError("unexpected bug")
+
+    monkeypatch.setattr(store, "create", raise_value_error)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code != 0
+    assert "Failed to save session" not in result.output
 
 
 # --- word_gated install-hint exits -----------------------------------------
