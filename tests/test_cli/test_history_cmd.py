@@ -228,28 +228,87 @@ def test_compare_two_explicit_ids_renders(tmp_path, monkeypatch) -> None:
     assert "latest take" in output
 
 
-def test_compare_first_id_not_found_exits(tmp_path, monkeypatch) -> None:
-    """An unresolvable first id exits 1 naming the missing id."""
+def test_compare_first_arg_unresolvable_exits(tmp_path, monkeypatch) -> None:
+    """A first arg that is neither a session nor a file exits 1 naming it."""
     store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
     real_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
 
     result = runner.invoke(app, ["compare", "ffffffff", real_id])
 
     assert result.exit_code == 1
-    assert "Session not found:" in result.output
-    assert "ffffffff" in result.output
+    output = result.output.replace("\n", " ")
+    assert "Not found:" in output
+    assert "not a session ID or file path" in output
+    assert "ffffffff" in output
 
 
-def test_compare_second_id_not_found_exits(tmp_path, monkeypatch) -> None:
-    """A resolvable first id but unresolvable second id exits 1."""
+def test_compare_second_arg_unresolvable_exits(tmp_path, monkeypatch) -> None:
+    """A resolvable first arg but unresolvable second arg exits 1."""
     store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
     real_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
 
     result = runner.invoke(app, ["compare", real_id, "ffffffff"])
 
     assert result.exit_code == 1
-    assert "Session not found:" in result.output
-    assert "ffffffff" in result.output
+    output = result.output.replace("\n", " ")
+    assert "Not found:" in output
+    assert "ffffffff" in output
+
+
+def test_compare_file_path_argument_analyzes_and_renders(tmp_path, monkeypatch) -> None:
+    """An argument that is an existing file (not a session) is analyzed."""
+    _widen_console(monkeypatch)
+    _seeded_store(tmp_path, monkeypatch)  # empty store: args won't resolve as ids
+
+    # Two real files on disk so the file-path fallback is taken for both.
+    file_a = tmp_path / "before.wav"
+    file_b = tmp_path / "after.wav"
+    file_a.write_bytes(b"RIFF")
+    file_b.write_bytes(b"RIFF")
+
+    from vocal_analyzer.engine import analyzer as analyzer_module
+
+    analyzed: list[str] = []
+
+    def fake_analyze_file(path, config=None):
+        analyzed.append(str(path))
+        return make_analysis_result()
+
+    monkeypatch.setattr(analyzer_module, "analyze_file", fake_analyze_file)
+
+    result = runner.invoke(app, ["compare", str(file_a), str(file_b)])
+
+    assert result.exit_code == 0
+    # Both files were analyzed and the raw path strings are used as labels.
+    assert analyzed == [str(file_a), str(file_b)]
+    output = result.output.replace("\n", " ")
+    assert "before.wav" in output
+    assert "after.wav" in output
+
+
+def test_compare_mixed_session_and_file_path(tmp_path, monkeypatch) -> None:
+    """One arg resolves as a session, the other as a file path."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(tmp_path, monkeypatch, labels=["saved session"])
+    session_id = store.list(
+        kind="analyze", status="done", label_set=True, limit=10
+    )[0][0].id
+
+    audio = tmp_path / "fresh.wav"
+    audio.write_bytes(b"RIFF")
+
+    from vocal_analyzer.engine import analyzer as analyzer_module
+
+    monkeypatch.setattr(
+        analyzer_module, "analyze_file", lambda path, config=None: make_analysis_result()
+    )
+
+    result = runner.invoke(app, ["compare", session_id, str(audio)])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "saved session" in output  # session label
+    assert "fresh.wav" in output  # file-path label
 
 
 def test_compare_last_n_fallback_renders_oldest_to_newest(tmp_path, monkeypatch) -> None:
