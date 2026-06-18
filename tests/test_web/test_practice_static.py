@@ -264,6 +264,35 @@ def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
     assert "r.status !== 409" not in source
 
 
+def test_practice_save_sends_a_stable_record_id_per_recap() -> None:
+    """A retried Save (the record POST landed but its response was lost) must
+    re-send the SAME client-minted record_id so the server dedupes it into one
+    row (#341). The id is minted once into the recap snapshot (finishSession),
+    not at save time — otherwise each retry would carry a fresh id and the
+    server would write a duplicate. saveSummary reads it back off the snapshot
+    and includes it in the POST body."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # A dedicated id minter with a crypto.randomUUID primary and a fallback for
+    # older/insecure-context browsers (both under the 64-char DTO cap).
+    assert "function recordId()" in source
+    assert "window.crypto.randomUUID()" in source
+
+    # Minted once per recap, in finishSession, as part of lastSummary — before
+    # resetTransport hands the surface back (so it belongs to this take only).
+    finish = source[source.index("function finishSession") :]
+    finish = finish[: finish.index("function discardSummary")]
+    assert "recordId: recordId()," in finish
+    assert finish.index("recordId: recordId()") < finish.index('resetTransport("Stopped.")')
+
+    # saveSummary sends the snapshot's id (s.recordId), never a freshly minted
+    # one — re-minting in saveSummary would defeat the retry dedupe.
+    save = source[source.index("function saveSummary") :]
+    save = save[: save.index("function loadTarget")]
+    assert "record_id: s.recordId," in save
+    assert "recordId()" not in save
+
+
 def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
     """A linked save subscribes to the job's SSE stream and updates the note
     on done/error — otherwise a failed analysis reads as eternally
