@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from typer.testing import CliRunner
 
 from tests.test_cli.test_display import _make_result as make_analysis_result
@@ -44,6 +45,7 @@ def _seed_session(
     filename: str | None = "take.wav",
     created_at: str | None = None,
     result: AnalysisResult | None = None,
+    id_override: str | None = None,
 ) -> Job:
     """Create one ``done`` analyze job carrying a real analysis result.
 
@@ -51,6 +53,7 @@ def _seed_session(
     """
     analysis = result if result is not None else make_analysis_result()
     job = Job.new(
+        id=id_override,
         input={},
         audio_path="/tmp/take.wav",
         filename=filename,
@@ -149,3 +152,160 @@ def test_history_respects_limit_option(tmp_path, monkeypatch) -> None:
 
     assert result.exit_code == 0
     assert captured["limit"] == 2
+
+
+# --- _analysis_from_job helper ---------------------------------------------
+
+
+def test_analysis_from_job_raises_without_result() -> None:
+    """A job missing its analysis result raises a clear ValueError."""
+    job = Job.new(input={}, label="no-result").with_updates(
+        status="done", phase="done", result=None
+    )
+
+    with pytest.raises(ValueError, match="has no analysis result"):
+        history_cmd._analysis_from_job(job)
+
+
+# --- _get_session helper ---------------------------------------------------
+
+
+def test_get_session_exact_hit(tmp_path, monkeypatch) -> None:
+    """An exact id hits store.get() directly without scanning the list."""
+    store = _seeded_store(tmp_path, monkeypatch, labels=["exact"])
+    seeded = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0]
+
+    found = history_cmd._get_session(store, seeded.id)
+
+    assert found is not None
+    assert found.id == seeded.id
+
+
+def test_get_session_single_prefix_match(tmp_path, monkeypatch) -> None:
+    """A non-exact id that is a unique prefix resolves to the one match."""
+    store = JobStore(root=tmp_path / "history")
+    _seed_session(store, label="prefixed", filename="take.wav")
+    seeded = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0]
+
+    # A strict prefix (not the full id) should not hit store.get() but should
+    # resolve via the single-prefix-match branch.
+    prefix = seeded.id[:4]
+    assert store.get(prefix) is None  # guard: prefix is not itself a real id
+
+    found = history_cmd._get_session(store, prefix)
+
+    assert found is not None
+    assert found.id == seeded.id
+
+
+def test_get_session_ambiguous_prefix_returns_none(tmp_path, monkeypatch) -> None:
+    """An ambiguous prefix matching 2+ sessions resolves to None."""
+    store = JobStore(root=tmp_path / "history")
+    # Two jobs sharing a known id prefix make the prefix ambiguous.
+    _seed_session(store, id_override="abcd1111", label="one")
+    _seed_session(store, id_override="abcd2222", label="two")
+
+    assert history_cmd._get_session(store, "abcd") is None
+
+
+# --- compare command -------------------------------------------------------
+
+
+def test_compare_two_explicit_ids_renders(tmp_path, monkeypatch) -> None:
+    """Two resolvable ids render a side-by-side comparison (exit 0)."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(
+        tmp_path, monkeypatch, labels=["baseline take", "latest take"]
+    )
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    id_a, id_b = jobs[0].id, jobs[1].id
+
+    result = runner.invoke(app, ["compare", id_a, id_b])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "baseline take" in output
+    assert "latest take" in output
+
+
+def test_compare_first_id_not_found_exits(tmp_path, monkeypatch) -> None:
+    """An unresolvable first id exits 1 naming the missing id."""
+    store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
+    real_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
+
+    result = runner.invoke(app, ["compare", "ffffffff", real_id])
+
+    assert result.exit_code == 1
+    assert "Session not found:" in result.output
+    assert "ffffffff" in result.output
+
+
+def test_compare_second_id_not_found_exits(tmp_path, monkeypatch) -> None:
+    """A resolvable first id but unresolvable second id exits 1."""
+    store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
+    real_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
+
+    result = runner.invoke(app, ["compare", real_id, "ffffffff"])
+
+    assert result.exit_code == 1
+    assert "Session not found:" in result.output
+    assert "ffffffff" in result.output
+
+
+def test_compare_last_n_fallback_renders_oldest_to_newest(tmp_path, monkeypatch) -> None:
+    """With no ids, compare uses the last N sessions, oldest vs newest."""
+    _widen_console(monkeypatch)
+    # labels[0] is newest, labels[-1] is oldest (see _seeded_store ordering).
+    _seeded_store(tmp_path, monkeypatch, labels=["newest", "middle", "oldest"])
+
+    result = runner.invoke(app, ["compare", "--last", "3"])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    # Oldest and newest of the window are the two compared.
+    assert "newest" in output
+    assert "oldest" in output
+
+
+def test_compare_guard_needs_two_sessions(tmp_path, monkeypatch) -> None:
+    """Fewer than two sessions trips the guard and exits 0 with a hint."""
+    _seeded_store(tmp_path, monkeypatch, labels=["lonely"])
+
+    result = runner.invoke(app, ["compare"])
+
+    assert result.exit_code == 0
+    assert "Need at least 2 sessions to compare" in result.output
+
+
+def test_compare_falls_back_to_created_at_label_when_unlabelled(
+    tmp_path, monkeypatch
+) -> None:
+    """When a compared session has no label, its created-at date is the label."""
+    _widen_console(monkeypatch)
+    store = JobStore(root=tmp_path / "history")
+    # Two labelled sessions are needed for list() (it filters label_set), but
+    # we blank the label on the on-disk job so the command's
+    # ``session.label or session.created_at[:10]`` fallback is exercised.
+    _seed_session(
+        store, label="kept", created_at="2026-02-02T09:00:00+00:00"
+    )
+    _seed_session(
+        store, label="kept2", created_at="2026-02-01T09:00:00+00:00"
+    )
+    monkeypatch.setattr(history_cmd, "JobStore", lambda: store)
+
+    # Drop labels on the returned Job objects to hit the date fallback.
+    real_list = JobStore.list
+
+    def list_without_labels(self, **kwargs):
+        jobs, cursor = real_list(self, **kwargs)
+        return [job.with_updates(label=None) for job in jobs], cursor
+
+    monkeypatch.setattr(JobStore, "list", list_without_labels)
+
+    result = runner.invoke(app, ["compare", "--last", "2"])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "2026-02-01" in output
+    assert "2026-02-02" in output
