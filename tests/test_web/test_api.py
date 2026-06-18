@@ -4293,6 +4293,27 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
     assert listed[0]["session_id"] == "abc12345"
 
 
+def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, monkeypatch):
+    """The record_id field caps at 64 chars (the DTO contract): a 64-char id is
+    accepted, 65 is rejected — so a client can't smuggle an unbounded key."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    base = {"duration_seconds": 10.0, "percent_in_target": 50.0}
+
+    at_cap = client.post(
+        "/api/v1/practice-records", json={**base, "record_id": "x" * 64}
+    )
+    assert at_cap.status_code == 201
+    assert at_cap.json()["id"] == "x" * 64
+
+    over_cap = client.post(
+        "/api/v1/practice-records", json={**base, "record_id": "x" * 65}
+    )
+    assert over_cap.status_code == 422
+
+
 def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
     """An abandoned hold (recap never resolved) is DELETED by the sweep —
     erroring it would strand a WAV no API path can remove."""

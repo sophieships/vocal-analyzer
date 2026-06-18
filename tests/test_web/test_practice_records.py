@@ -227,6 +227,76 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     assert loaded[0].percent_in_target == 70.0
 
 
+def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
+    """A retry whose held take expired between attempts posts session_id=None.
+    The dedupe must keep the FIRST (linked) write, never blank its session_id —
+    losing the analysis link is exactly the regression #341 guards against."""
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0, session_id="sess-1",
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    kept = append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0, session_id=None,
+        timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    assert kept.session_id == "sess-1"
+    [loaded] = load_practice_records(path)
+    assert loaded.session_id == "sess-1"
+
+
+def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, caplog) -> None:
+    """A true retry (same payload) no-ops silently; an id reused by a DIFFERENT
+    recap is misuse, not a retry — discarding it must be logged so a
+    vanished-but-"saved" session is debuggable, never a silent drop."""
+    import logging
+
+    path = tmp_path / "practice.json"
+    append_practice_record(
+        duration_seconds=30.0, percent_in_target=70.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+    )
+
+    # Identical payload, different (server-stamped) timestamp: an honest retry.
+    with caplog.at_level(logging.WARNING):
+        append_practice_record(
+            duration_seconds=30.0, percent_in_target=70.0,
+            timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+        )
+    assert "different payload" not in caplog.text
+
+    # Same id, genuinely different summary: a collision/misuse — logged.
+    with caplog.at_level(logging.WARNING):
+        append_practice_record(
+            duration_seconds=999.0, percent_in_target=10.0,
+            timestamp="2026-06-11T00:06:00+00:00", record_id="recap-abc", path=path,
+        )
+    assert "recap-abc" in caplog.text
+    assert "different payload" in caplog.text
+    assert len(load_practice_records(path)) == 1  # still one row
+
+
+def test_empty_record_id_mints_a_server_id_and_does_not_dedupe(tmp_path: Path) -> None:
+    """An empty record_id is falsy: it falls through to a server-minted id (not
+    stored as ""), and two empty-id appends stay distinct — the truthiness guard
+    keeps the dedupe key and the stored id from diverging."""
+    path = tmp_path / "practice.json"
+    a = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00", record_id="", path=path,
+    )
+    b = append_practice_record(
+        duration_seconds=10.0, percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00", record_id="", path=path,
+    )
+
+    assert a.id and b.id and a.id != ""  # a real minted id, not the empty string
+    assert a.id != b.id
+    assert len(load_practice_records(path)) == 2
+
+
 def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
     """Dedupe keys on the id only — two genuinely different recaps coexist."""
     path = tmp_path / "practice.json"

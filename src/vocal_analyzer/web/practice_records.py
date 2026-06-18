@@ -101,6 +101,28 @@ def _opt_float(value: object) -> float | None:
         return None
 
 
+# Client-supplied payload fields. Excludes ``id`` (identical by construction on
+# the dedupe path) and ``timestamp`` (server-stamped per attempt, so it
+# legitimately differs between a save and its retry) — comparing those would
+# flag every honest retry as a divergence.
+_PAYLOAD_FIELDS = (
+    "duration_seconds",
+    "percent_in_target",
+    "exercise",
+    "median_pitch_hz",
+    "median_dispersion_hz",
+    "target_low",
+    "target_high",
+    "session_id",
+)
+
+
+def _same_payload(a: PracticeRecord, b: PracticeRecord) -> bool:
+    """Whether two records carry the same client-supplied summary (id/timestamp
+    aside) — used to tell an honest retry from an id collision before the no-op."""
+    return all(getattr(a, f) == getattr(b, f) for f in _PAYLOAD_FIELDS)
+
+
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
     """Load all records (newest first), tolerating a missing/malformed file."""
     records_path = path or get_practice_path()
@@ -196,10 +218,21 @@ def append_practice_record(
 ) -> PracticeRecord:
     """Append a practice record under a lock, capping the file at MAX_RECORDS.
 
-    When ``record_id`` is supplied and a record with that id already exists, the
-    append is a no-op that returns the stored record unchanged. This makes a
-    retried Save idempotent: a lost POST response that the client re-sends with
-    the same client-minted id can never duplicate the row (issue #341).
+    When a non-empty ``record_id`` is supplied and a record with that id already
+    exists, the append is a no-op that returns the stored record unchanged. This
+    makes a retried Save idempotent: a lost POST response that the client
+    re-sends with the same client-minted id can never duplicate the row (issue
+    #341). The dedupe keys on the id alone and keeps the first write verbatim, so
+    a retry that resolved its session link differently (e.g. the held take
+    expired between attempts, so the retry carries ``session_id=None``) cannot
+    blank the originally-linked record.
+
+    First-write-wins means an id reused by a *different* recap would be discarded.
+    Client ids are collision-free UUIDs, so that is misuse, not a retry — it is
+    logged (never silently dropped) so a vanished-but-"saved" session is
+    debuggable. The dedupe scan only sees the retained ``MAX_RECORDS`` window; a
+    retry delayed past that many newer saves would not find its id and re-append,
+    but a real network-blip retry lands within seconds, far inside the window.
     """
     records_path = path or get_practice_path()
     record = PracticeRecord(
@@ -218,9 +251,18 @@ def append_practice_record(
         existing = load_practice_records(records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
-        if record_id is not None:
+        # Guard on truthiness (not `is not None`) so an empty id falls through to
+        # the server-minted path above rather than scanning for an id that the
+        # `record_id or uuid...` fallback never actually stored.
+        if record_id:
             for stored in existing:
                 if stored.id == record_id:
+                    if not _same_payload(stored, record):
+                        logger.warning(
+                            "Practice record_id %s reused with a different payload; "
+                            "keeping the first write and discarding the new one.",
+                            record_id,
+                        )
                     return stored
         existing.insert(0, record)
         trimmed = existing[:MAX_RECORDS]
