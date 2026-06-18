@@ -275,7 +275,10 @@ def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, ca
         )
     assert "recap-abc" in caplog.text
     assert "different payload" in caplog.text
-    assert len(load_practice_records(path)) == 1  # still one row
+    # First write wins verbatim: one row, still the original payload.
+    [loaded] = load_practice_records(path)
+    assert loaded.duration_seconds == 30.0
+    assert loaded.percent_in_target == 70.0
 
 
 def test_empty_record_id_mints_a_server_id_and_does_not_dedupe(tmp_path: Path) -> None:
