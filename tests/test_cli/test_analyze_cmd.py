@@ -568,3 +568,32 @@ def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch) -> N
     assert "Warning:" in output
     assert "Failed to save session" in output
     assert "disk full" in output
+
+
+# --- word_gated install-hint exits -----------------------------------------
+
+
+def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
+    """When the transcription module can't be imported, exit 1 with install hint.
+
+    Setting the module to None in sys.modules makes ``from
+    vocal_analyzer.engine.transcription import ...`` raise ImportError,
+    exercising the ImportError arm distinct from WhisperNotAvailableError.
+    """
+    import sys
+
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("analysis must not run when the transcribe extra is missing")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_sound", should_not_run)
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
+    monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--sibilant-method", "word_gated"]
+    )
+
+    assert result.exit_code == 1
+    output = result.output.replace("\n", " ")
+    assert "requires the transcribe extra" in output
+    assert "--extra transcribe" in output
