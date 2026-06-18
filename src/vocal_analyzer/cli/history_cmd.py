@@ -82,44 +82,42 @@ def compare(
     storage = JobStore()
 
     if session_ids and len(session_ids) >= 2:
-        # Compare by ID
-        session_a = _get_session(storage, session_ids[0])
-        session_b = _get_session(storage, session_ids[1])
-        if not session_a:
-            console.print(f"[red]Session not found:[/red] {session_ids[0]}")
-            raise typer.Exit(1)
-        if not session_b:
-            console.print(f"[red]Session not found:[/red] {session_ids[1]}")
-            raise typer.Exit(1)
-    elif session_ids and len(session_ids) == 2:
-        # Try as file paths
+        # Each argument is a session ID *or* a file path (per the help
+        # text). Resolve each: try it as a session first, then fall back to
+        # analyzing it as an audio file on disk, and only error if neither.
         from vocal_analyzer.engine.analyzer import analyze_file
 
-        results = []
-        for path_str in session_ids:
-            path = Path(path_str)
+        resolved: list[tuple[str, AnalysisResult]] = []
+        for arg in session_ids[:2]:
+            session = _get_session(storage, arg)
+            if session is not None:
+                label = session.label or session.created_at[:10]
+                resolved.append((label, _analysis_from_job(session)))
+                continue
+            path = Path(arg)
             if path.exists():
-                results.append(analyze_file(path))
-            else:
-                console.print(f"[red]Not found:[/red] {path_str} (not a session ID or file path)")
-                raise typer.Exit(1)
-
-        label_a = session_ids[0]
-        label_b = session_ids[1]
-        render_comparison(label_a, results[0], label_b, results[1])
-        return
-    else:
-        # Compare last N sessions
-        sessions = _list_sessions(storage, limit=last)
-        if len(sessions) < 2:
+                resolved.append((arg, analyze_file(path)))
+                continue
             console.print(
-                "[dim]Need at least 2 sessions to compare. "
-                "Run 'vocal-analyzer analyze <file>' a few times first.[/dim]"
+                f"[red]Not found:[/red] {arg} (not a session ID or file path)"
             )
-            raise typer.Exit()
-        # sessions are most-recent-first, compare oldest to newest
-        session_a = sessions[-1]
-        session_b = sessions[0]
+            raise typer.Exit(1)
+
+        (label_a, result_a), (label_b, result_b) = resolved
+        render_comparison(label_a, result_a, label_b, result_b)
+        return
+
+    # Compare last N sessions
+    sessions = _list_sessions(storage, limit=last)
+    if len(sessions) < 2:
+        console.print(
+            "[dim]Need at least 2 sessions to compare. "
+            "Run 'vocal-analyzer analyze <file>' a few times first.[/dim]"
+        )
+        raise typer.Exit()
+    # sessions are most-recent-first, compare oldest to newest
+    session_a = sessions[-1]
+    session_b = sessions[0]
 
     label_a = session_a.label or session_a.created_at[:10]
     label_b = session_b.label or session_b.created_at[:10]

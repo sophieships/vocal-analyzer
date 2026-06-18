@@ -1,15 +1,51 @@
 from __future__ import annotations
 
+import json
+import sqlite3
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
+from tests.test_cli.test_display import _make_result as make_analysis_result
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.config import UserConfig
-from vocal_analyzer.engine.audio import UnusableAudioError
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+)
+from vocal_analyzer.storage import jobs as jobs_module
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.jobs import (
+    UnsupportedSchemaVersionError as JobSchemaError,
+)
 
 runner = CliRunner()
+
+
+def _stub_analyze_ok(monkeypatch, result=None):
+    """Stub analyze_file so the command reaches the post-analysis flow.
+
+    Returns the AnalysisResult the stub yields so tests can assert on it.
+    """
+    analysis = result if result is not None else make_analysis_result()
+    monkeypatch.setattr(
+        analyze_cmd, "analyze_file", lambda _path, config=None: analysis
+    )
+    return analysis
+
+
+def _redirect_store(tmp_path, monkeypatch) -> JobStore:
+    """Point the analyze save path's JobStore at a temp root.
+
+    The save block imports JobStore from vocal_analyzer.storage.jobs at call
+    time, so the source symbol is what must be patched.
+    """
+    store = JobStore(root=tmp_path / "history")
+    monkeypatch.setattr(jobs_module, "JobStore", lambda: store)
+    return store
 
 
 def test_top_level_help_uses_descriptive_language() -> None:
@@ -137,9 +173,14 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     )
 
     assert result.exit_code != 0
+    output = result.output.replace("\n", " ")
     # Rich wraps the hint mid-line at narrow widths; match on the
     # distinctive tail so the test is resilient to terminal width.
-    assert "--extra transcribe" in result.output.replace("\n", " ")
+    assert "--extra transcribe" in output
+    # Assert the arm-specific wording so a swap of the two word_gated
+    # install-hint blocks (faster-whisper vs transcribe-extra) is caught:
+    # this is the WhisperNotAvailableError arm, not the ImportError arm.
+    assert "requires faster-whisper" in output
 
 
 def test_analyze_command_default_speaker_similarity_is_off(monkeypatch) -> None:
@@ -305,3 +346,299 @@ def test_analyze_command_rejects_unknown_goal_profile(monkeypatch) -> None:
     result = runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "bogus"])
     assert result.exit_code == 1
     assert "Unknown voice goal profile 'bogus'" in result.output
+
+
+# --- output-format dispatch ------------------------------------------------
+
+
+def test_analyze_format_json_renders_to_stdout(tmp_path, monkeypatch) -> None:
+    """--format json prints the serialized result as JSON to stdout."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--format", "json"])
+
+    assert result.exit_code == 0
+    # render_json prints the to_dict() payload; key fields surface as JSON.
+    assert '"pitch"' in result.output
+    assert '"file_path"' in result.output
+
+
+def test_analyze_format_md_derives_path_and_writes(tmp_path, monkeypatch) -> None:
+    """--format md writes a markdown file at the derived path and reports it."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+
+    result = runner.invoke(app, ["analyze", str(audio), "--format", "md"])
+
+    derived = tmp_path / "take_analysis.md"
+    assert result.exit_code == 0
+    assert derived.exists()
+    assert derived.read_text(encoding="utf-8").startswith("# Voice Analysis")
+    assert "Analysis saved to:" in result.output.replace("\n", " ")
+    assert "take_analysis.md" in result.output.replace("\n", " ")
+
+
+def test_analyze_format_html_derives_path_and_writes(tmp_path, monkeypatch) -> None:
+    """--format html writes an HTML file at the derived path and reports it."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+
+    result = runner.invoke(app, ["analyze", str(audio), "--format", "html"])
+
+    derived = tmp_path / "take_analysis.html"
+    assert result.exit_code == 0
+    assert derived.exists()
+    assert "<html" in derived.read_text(encoding="utf-8").lower()
+    assert "HTML report saved to:" in result.output.replace("\n", " ")
+    assert "take_analysis.html" in result.output.replace("\n", " ")
+
+
+def test_analyze_format_md_honors_explicit_output(tmp_path, monkeypatch) -> None:
+    """--output overrides the derived path for md format."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+    out_path = tmp_path / "custom" / "report.md"
+    out_path.parent.mkdir()
+
+    result = runner.invoke(
+        app, ["analyze", str(audio), "--format", "md", "--output", str(out_path)]
+    )
+
+    assert result.exit_code == 0
+    assert out_path.exists()
+    assert not (tmp_path / "take_analysis.md").exists()
+
+
+def test_analyze_format_terminal_is_default(tmp_path, monkeypatch) -> None:
+    """The default (rich) path renders the analysis panel to the terminal."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code == 0
+    assert "Voice Analysis Results" in result.output
+
+
+# --- --output guard and audio-error exits ----------------------------------
+
+
+def test_analyze_output_rejected_without_md_or_html(monkeypatch) -> None:
+    """--output is only valid with --format md or html; otherwise exit 1."""
+    def should_not_run(_path, config=None):
+        raise AssertionError("analyze_file must not run when --output is rejected")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--output", "out.md", "--format", "json"]
+    )
+
+    assert result.exit_code == 1
+    assert "--output is only supported with --format md or html" in result.output
+
+
+def test_analyze_output_allowed_with_md(tmp_path, monkeypatch) -> None:
+    """The guard permits --output when --format is md (no early exit)."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    out_path = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--output", str(out_path), "--format", "md"]
+    )
+
+    assert result.exit_code == 0
+    assert out_path.exists()
+
+
+def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:
+    """AudioLoadError surfaces its message and exits 1 with no traceback."""
+    def raise_load_error(_path, config=None):
+        raise AudioLoadError("Could not read codec.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_load_error)
+
+    result = runner.invoke(app, ["analyze", "bad.wav"])
+
+    assert result.exit_code == 1
+    assert "Could not read codec." in result.output
+    assert "Traceback" not in result.output
+
+
+def test_analyze_audio_too_short_error_exits_cleanly(monkeypatch) -> None:
+    """AudioTooShortError surfaces its message and exits 1."""
+    def raise_too_short(_path, config=None):
+        raise AudioTooShortError("Recording is too short to analyze.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_too_short)
+
+    result = runner.invoke(app, ["analyze", "short.wav"])
+
+    assert result.exit_code == 1
+    assert "Recording is too short to analyze." in result.output
+    assert "Traceback" not in result.output
+
+
+def test_analyze_unusable_audio_error_exits_cleanly(monkeypatch) -> None:
+    """UnusableAudioError surfaces its message and exits 1."""
+    def raise_unusable(_path, config=None):
+        raise UnusableAudioError("Recording contains no voiced audio.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_unusable)
+
+    result = runner.invoke(app, ["analyze", "silent.wav"])
+
+    assert result.exit_code == 1
+    assert "Recording contains no voiced audio." in result.output
+    assert "Traceback" not in result.output
+
+
+# --- history save / --no-save / save-failure -------------------------------
+
+
+def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
+    """A successful analysis persists a done job and prints the saved id."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--label", "week 3"])
+
+    assert result.exit_code == 0
+    assert "Session saved" in result.output
+
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert len(jobs) == 1
+    saved = jobs[0]
+    assert saved.label == "week 3"
+    assert saved.status == "done"
+    # The persisted result round-trips to the analysis we stubbed in.
+    assert saved.result is not None
+    assert "analysis" in saved.result
+    # The printed id prefix matches the persisted job.
+    assert saved.id[:8] in result.output
+
+
+def test_analyze_label_defaults_to_filename(tmp_path, monkeypatch) -> None:
+    """Without --label, the saved session is labelled with the filename."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code == 0
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert len(jobs) == 1
+    # result.audio_info.file_path is /tmp/test.wav -> filename test.wav.
+    assert jobs[0].label == "test.wav"
+    assert jobs[0].filename == "test.wav"
+
+
+def test_analyze_no_save_skips_history(tmp_path, monkeypatch) -> None:
+    """--no-save skips the save block entirely: nothing persisted, no message."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    # If the save block ran it would call create(); make that fail loudly so a
+    # regression that ignores --no-save is caught here too.
+    def fail_create(_job):
+        raise AssertionError("create must not run when --no-save is passed")
+
+    monkeypatch.setattr(store, "create", fail_create)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--no-save"])
+
+    assert result.exit_code == 0
+    assert "Session saved" not in result.output
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert jobs == []
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        OSError("disk full"),
+        json.JSONDecodeError("bad json", doc="", pos=0),
+        sqlite3.DatabaseError("db locked"),
+        JobSchemaError(found="9", expected="2"),
+    ],
+)
+def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch, exc) -> None:
+    """Each caught store error is reported as a warning, not a crash.
+
+    The save block catches (OSError, json.JSONDecodeError,
+    sqlite3.DatabaseError, JobSchemaError). All four must be swallowed into
+    a warning so a failed save never fails an otherwise-successful analysis.
+    """
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    def raise_exc(_job):
+        raise exc
+
+    monkeypatch.setattr(store, "create", raise_exc)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    # The analysis itself succeeded; the save failure must not fail the command.
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "Warning:" in output
+    assert "Failed to save session" in output
+
+
+def test_analyze_save_unexpected_error_is_not_swallowed(tmp_path, monkeypatch) -> None:
+    """An exception outside the caught set must NOT be swallowed.
+
+    Pins the boundary so a regression that broadens the catch to bare
+    ``except Exception`` (hiding real bugs) is caught: a ValueError from the
+    store should propagate and fail the command, not warn-and-continue.
+    """
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    def raise_value_error(_job):
+        raise ValueError("unexpected bug")
+
+    monkeypatch.setattr(store, "create", raise_value_error)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code != 0
+    assert "Failed to save session" not in result.output
+
+
+# --- word_gated install-hint exits -----------------------------------------
+
+
+def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
+    """When the transcription module can't be imported, exit 1 with install hint.
+
+    Setting the module to None in sys.modules makes ``from
+    vocal_analyzer.engine.transcription import ...`` raise ImportError,
+    exercising the ImportError arm distinct from WhisperNotAvailableError.
+    """
+    import sys
+
+    def should_not_run(*_args, **_kwargs):
+        raise AssertionError("analysis must not run when the transcribe extra is missing")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_sound", should_not_run)
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
+    monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--sibilant-method", "word_gated"]
+    )
+
+    assert result.exit_code == 1
+    output = result.output.replace("\n", " ")
+    assert "requires the transcribe extra" in output
+    assert "--extra transcribe" in output
