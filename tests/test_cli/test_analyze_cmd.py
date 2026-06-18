@@ -4,12 +4,38 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from tests.test_cli.test_display import _make_result as make_analysis_result
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.config import UserConfig
 from vocal_analyzer.engine.audio import UnusableAudioError
+from vocal_analyzer.storage import jobs as jobs_module
+from vocal_analyzer.storage.jobs import JobStore
 
 runner = CliRunner()
+
+
+def _stub_analyze_ok(monkeypatch, result=None):
+    """Stub analyze_file so the command reaches the post-analysis flow.
+
+    Returns the AnalysisResult the stub yields so tests can assert on it.
+    """
+    analysis = result if result is not None else make_analysis_result()
+    monkeypatch.setattr(
+        analyze_cmd, "analyze_file", lambda _path, config=None: analysis
+    )
+    return analysis
+
+
+def _redirect_store(tmp_path, monkeypatch) -> JobStore:
+    """Point the analyze save path's JobStore at a temp root.
+
+    The save block imports JobStore from vocal_analyzer.storage.jobs at call
+    time, so the source symbol is what must be patched.
+    """
+    store = JobStore(root=tmp_path / "history")
+    monkeypatch.setattr(jobs_module, "JobStore", lambda: store)
+    return store
 
 
 def test_top_level_help_uses_descriptive_language() -> None:
@@ -305,3 +331,82 @@ def test_analyze_command_rejects_unknown_goal_profile(monkeypatch) -> None:
     result = runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "bogus"])
     assert result.exit_code == 1
     assert "Unknown voice goal profile 'bogus'" in result.output
+
+
+# --- output-format dispatch ------------------------------------------------
+
+
+def test_analyze_format_json_renders_to_stdout(tmp_path, monkeypatch) -> None:
+    """--format json prints the serialized result as JSON to stdout."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--format", "json"])
+
+    assert result.exit_code == 0
+    # render_json prints the to_dict() payload; key fields surface as JSON.
+    assert '"pitch"' in result.output
+    assert '"file_path"' in result.output
+
+
+def test_analyze_format_md_derives_path_and_writes(tmp_path, monkeypatch) -> None:
+    """--format md writes a markdown file at the derived path and reports it."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+
+    result = runner.invoke(app, ["analyze", str(audio), "--format", "md"])
+
+    derived = tmp_path / "take_analysis.md"
+    assert result.exit_code == 0
+    assert derived.exists()
+    assert derived.read_text(encoding="utf-8").startswith("# Voice Analysis")
+    assert "Analysis saved to:" in result.output.replace("\n", " ")
+    assert "take_analysis.md" in result.output.replace("\n", " ")
+
+
+def test_analyze_format_html_derives_path_and_writes(tmp_path, monkeypatch) -> None:
+    """--format html writes an HTML file at the derived path and reports it."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+
+    result = runner.invoke(app, ["analyze", str(audio), "--format", "html"])
+
+    derived = tmp_path / "take_analysis.html"
+    assert result.exit_code == 0
+    assert derived.exists()
+    assert "<html" in derived.read_text(encoding="utf-8").lower()
+    assert "HTML report saved to:" in result.output.replace("\n", " ")
+    assert "take_analysis.html" in result.output.replace("\n", " ")
+
+
+def test_analyze_format_md_honors_explicit_output(tmp_path, monkeypatch) -> None:
+    """--output overrides the derived path for md format."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+    out_path = tmp_path / "custom" / "report.md"
+    out_path.parent.mkdir()
+
+    result = runner.invoke(
+        app, ["analyze", str(audio), "--format", "md", "--output", str(out_path)]
+    )
+
+    assert result.exit_code == 0
+    assert out_path.exists()
+    assert not (tmp_path / "take_analysis.md").exists()
+
+
+def test_analyze_format_terminal_is_default(tmp_path, monkeypatch) -> None:
+    """The default (rich) path renders the analysis panel to the terminal."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code == 0
+    assert "Voice Analysis Results" in result.output
