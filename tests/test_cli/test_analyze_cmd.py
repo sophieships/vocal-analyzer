@@ -8,7 +8,11 @@ from tests.test_cli.test_display import _make_result as make_analysis_result
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.config import UserConfig
-from vocal_analyzer.engine.audio import UnusableAudioError
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+)
 from vocal_analyzer.storage import jobs as jobs_module
 from vocal_analyzer.storage.jobs import JobStore
 
@@ -410,3 +414,77 @@ def test_analyze_format_terminal_is_default(tmp_path, monkeypatch) -> None:
 
     assert result.exit_code == 0
     assert "Voice Analysis Results" in result.output
+
+
+# --- --output guard and audio-error exits ----------------------------------
+
+
+def test_analyze_output_rejected_without_md_or_html(monkeypatch) -> None:
+    """--output is only valid with --format md or html; otherwise exit 1."""
+    def should_not_run(_path, config=None):
+        raise AssertionError("analyze_file must not run when --output is rejected")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--output", "out.md", "--format", "json"]
+    )
+
+    assert result.exit_code == 1
+    assert "--output is only supported with --format md or html" in result.output
+
+
+def test_analyze_output_allowed_with_md(tmp_path, monkeypatch) -> None:
+    """The guard permits --output when --format is md (no early exit)."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    out_path = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--output", str(out_path), "--format", "md"]
+    )
+
+    assert result.exit_code == 0
+    assert out_path.exists()
+
+
+def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:
+    """AudioLoadError surfaces its message and exits 1 with no traceback."""
+    def raise_load_error(_path, config=None):
+        raise AudioLoadError("Could not read codec.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_load_error)
+
+    result = runner.invoke(app, ["analyze", "bad.wav"])
+
+    assert result.exit_code == 1
+    assert "Could not read codec." in result.output
+    assert "Traceback" not in result.output
+
+
+def test_analyze_audio_too_short_error_exits_cleanly(monkeypatch) -> None:
+    """AudioTooShortError surfaces its message and exits 1."""
+    def raise_too_short(_path, config=None):
+        raise AudioTooShortError("Recording is too short to analyze.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_too_short)
+
+    result = runner.invoke(app, ["analyze", "short.wav"])
+
+    assert result.exit_code == 1
+    assert "Recording is too short to analyze." in result.output
+    assert "Traceback" not in result.output
+
+
+def test_analyze_unusable_audio_error_exits_cleanly(monkeypatch) -> None:
+    """UnusableAudioError surfaces its message and exits 1."""
+    def raise_unusable(_path, config=None):
+        raise UnusableAudioError("Recording contains no voiced audio.")
+
+    monkeypatch.setattr(analyze_cmd, "analyze_file", raise_unusable)
+
+    result = runner.invoke(app, ["analyze", "silent.wav"])
+
+    assert result.exit_code == 1
+    assert "Recording contains no voiced audio." in result.output
+    assert "Traceback" not in result.output
