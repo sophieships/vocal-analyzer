@@ -488,3 +488,83 @@ def test_analyze_unusable_audio_error_exits_cleanly(monkeypatch) -> None:
     assert result.exit_code == 1
     assert "Recording contains no voiced audio." in result.output
     assert "Traceback" not in result.output
+
+
+# --- history save / --no-save / save-failure -------------------------------
+
+
+def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
+    """A successful analysis persists a done job and prints the saved id."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--label", "week 3"])
+
+    assert result.exit_code == 0
+    assert "Session saved" in result.output
+
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert len(jobs) == 1
+    saved = jobs[0]
+    assert saved.label == "week 3"
+    assert saved.status == "done"
+    # The persisted result round-trips to the analysis we stubbed in.
+    assert saved.result is not None
+    assert "analysis" in saved.result
+    # The printed id prefix matches the persisted job.
+    assert saved.id[:8] in result.output
+
+
+def test_analyze_label_defaults_to_filename(tmp_path, monkeypatch) -> None:
+    """Without --label, the saved session is labelled with the filename."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code == 0
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert len(jobs) == 1
+    # result.audio_info.file_path is /tmp/test.wav -> filename test.wav.
+    assert jobs[0].label == "test.wav"
+    assert jobs[0].filename == "test.wav"
+
+
+def test_analyze_no_save_skips_history(tmp_path, monkeypatch) -> None:
+    """--no-save skips the save block entirely: nothing persisted, no message."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    # If the save block ran it would call create(); make that fail loudly so a
+    # regression that ignores --no-save is caught here too.
+    def fail_create(_job):
+        raise AssertionError("create must not run when --no-save is passed")
+
+    monkeypatch.setattr(store, "create", fail_create)
+
+    result = runner.invoke(app, ["analyze", "test.wav", "--no-save"])
+
+    assert result.exit_code == 0
+    assert "Session saved" not in result.output
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert jobs == []
+
+
+def test_analyze_save_failure_warns_without_crashing(tmp_path, monkeypatch) -> None:
+    """A store error during save is caught and reported as a warning, not a crash."""
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    def raise_oserror(_job):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store, "create", raise_oserror)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    # The analysis itself succeeded; the save failure must not fail the command.
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "Warning:" in output
+    assert "Failed to save session" in output
+    assert "disk full" in output
