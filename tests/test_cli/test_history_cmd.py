@@ -14,10 +14,27 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from typer.testing import CliRunner
+
 from tests.test_cli.test_display import _make_result as make_analysis_result
+from vocal_analyzer.cli import display as display_module
 from vocal_analyzer.cli import history_cmd
+from vocal_analyzer.cli.app import app
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.storage.jobs import Job, JobStore
+
+runner = CliRunner()
+
+
+def _widen_console(monkeypatch, width: int = 200) -> None:
+    """Force the shared Rich console wide so table columns aren't ellipsized.
+
+    The module-level console is created at import with an 80-col fallback
+    (CliRunner is not a TTY), which squeezes ``expand=True`` tables and
+    truncates short cells like the ISO date. Widening it lets tests assert
+    on the rendered cell text without coupling to terminal width.
+    """
+    monkeypatch.setattr(display_module.console, "_width", width, raising=False)
 
 
 def _seed_session(
@@ -84,3 +101,51 @@ def test_seed_session_round_trips_analysis(tmp_path, monkeypatch) -> None:
     analysis = history_cmd._analysis_from_job(sessions[0])
     assert isinstance(analysis, AnalysisResult)
     assert analysis.pitch.median == make_analysis_result().pitch.median
+
+
+# --- history command -------------------------------------------------------
+
+
+def test_history_empty_state_exits_with_hint(tmp_path, monkeypatch) -> None:
+    """With no sessions, history prints the hint and exits 0 (early Exit())."""
+    _seeded_store(tmp_path, monkeypatch)  # empty store
+
+    result = runner.invoke(app, ["history"])
+
+    assert result.exit_code == 0
+    assert "No sessions yet" in result.output
+    assert "vocal-analyzer analyze" in result.output
+
+
+def test_history_renders_populated_rows(tmp_path, monkeypatch) -> None:
+    """A populated store renders a row per session with its label."""
+    _widen_console(monkeypatch)
+    _seeded_store(tmp_path, monkeypatch, labels=["morning warmup", "evening take"])
+
+    result = runner.invoke(app, ["history"])
+
+    assert result.exit_code == 0
+    # Both labels surface in the rendered table.
+    output = result.output.replace("\n", " ")
+    assert "morning warmup" in output
+    assert "evening take" in output
+    # The ISO date portion of the seeded created_at is shown.
+    assert "2026-01-01" in output
+
+
+def test_history_respects_limit_option(tmp_path, monkeypatch) -> None:
+    """--limit is threaded through to the store query, capping the rows shown."""
+    captured: dict = {}
+    real_list = JobStore.list
+
+    def spy_list(self, **kwargs):
+        captured["limit"] = kwargs.get("limit")
+        return real_list(self, **kwargs)
+
+    monkeypatch.setattr(JobStore, "list", spy_list)
+    _seeded_store(tmp_path, monkeypatch, labels=["a", "b", "c"])
+
+    result = runner.invoke(app, ["history", "--limit", "2"])
+
+    assert result.exit_code == 0
+    assert captured["limit"] == 2
