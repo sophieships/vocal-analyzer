@@ -6,11 +6,11 @@ Reading rule: treat the diagrams and maps in this doc set as **concept-first**. 
 
 ## 30-second summary
 
-`vocal-analyzer` is a **local-first Python CLI plus FastAPI dashboard** for offline voice analysis. It loads a local audio file, extracts acoustic metrics via **Parselmouth/Praat**, maps those metrics into research-derived perception ranges, renders user-facing output, and stores web jobs plus saved CLI analyses in a local SQLite index with JSON/audio sidecars.
+`vocal-analyzer` is a **local-first Python CLI plus FastAPI dashboard** for offline voice analysis. It loads a local audio file, extracts acoustic metrics via **Parselmouth/Praat**, maps those metrics into research-derived perception ranges, renders user-facing output, and stores web jobs plus saved CLI analyses in a local SQLite index with JSON/audio sidecars. The dashboard adds upload analysis, a live-mic **practice** surface, history/comparison, and a developer benchmark view — all over the same engine, with no hosted service.
 
 The repository has two major halves:
 
-- `src/vocal_analyzer/`: the installable product
+- `src/vocal_analyzer/`: the installable product (CLI + web + a shared engine)
 - `benchmarks/`: a local-first regression harness that batch-runs the product against normalized public audio corpora
 
 ## Mental model
@@ -18,11 +18,17 @@ The repository has two major halves:
 ```mermaid
 flowchart LR
     User[User / developer] --> CLI[vocal-analyzer CLI]
+    User --> Browser[Local browser]
+    Browser <--> Web[FastAPI dashboard + realtime WS]
     CLI --> Engine[Analysis engine]
+    Web --> Engine
+    Web --> Realtime[Realtime live-preview engine]
+    Realtime -->|Stop → WAV → normal job| Engine
     Engine --> Praat[Parselmouth / Praat]
     Engine --> Result[AnalysisResult]
-    Result --> Summary[Plain-English interpretation]
-    Result --> Display[Rich / JSON / Markdown output]
+    Result --> Registry[Metric display registry]
+    Result --> Summary[Plain-English summary]
+    Result --> Display[Rich / JSON / Markdown / web output]
     Result --> Storage[Local JobStore jobs and sessions]
     Engine --> Bench[Benchmark harness reuses engine]
 ```
@@ -33,12 +39,17 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 
 | Path | What lives here | Why it matters |
 |------|------------------|----------------|
-| `src/vocal_analyzer/cli/` | Typer commands and renderers | The entire user-facing surface area |
-| `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, voice quality, orchestration | Core computation and the main extension seam |
-| `src/vocal_analyzer/models/` | `AnalysisResult` and metric ranges | Analysis serialization contract and policy boundary |
-| `src/vocal_analyzer/summaries/` | Insight generation and plain-English summary text | Converts analysis into coaching guidance |
-| `src/vocal_analyzer/storage/` | SQLite job index plus JSON sidecars | Durable local product state |
-| `benchmarks/` | Corpus manifests, normalization, controls, runs, comparisons | Regression safety net and baseline management |
+| `src/vocal_analyzer/cli/` | Typer commands and renderers | The CLI user-facing surface |
+| `src/vocal_analyzer/web/` | FastAPI app, REST/benchmark/realtime/docs routers, DTOs, static vanilla-JS UI | The dashboard user-facing surface |
+| `src/vocal_analyzer/engine/` | Audio validation, pitch, formants, voice quality, intensity, coherence, sibilants, transcription, orchestration (+ `engine/neural`) | Core computation and the main extension seam |
+| `src/vocal_analyzer/realtime/` | Streaming live-preview engine (transient packets) | Live-mic feedback; separate from batch results |
+| `src/vocal_analyzer/models/` | `AnalysisResult`, metric ranges, goal profiles, timeline/transcript models | Analysis serialization contract and policy boundary |
+| `src/vocal_analyzer/summaries/` | Metric display registry + plain-English summary text | The single metric-display contract; converts analysis into guidance |
+| `src/vocal_analyzer/exercises/` | Guided realtime exercises (definitions, adaptive library, scoring) | Practice-surface targets seeded from user history |
+| `src/vocal_analyzer/perception/` | Optional PVQD CAPE-V voice-quality perception model | The one externally-validated perception tier |
+| `src/vocal_analyzer/visualizations/` | Shared vowel-chart SVG builders | Reused by the HTML report and web dashboard |
+| `src/vocal_analyzer/storage/` | SQLite job index, JSON sidecars, speaker enrollments | Durable local product state |
+| `benchmarks/` | Corpus manifests, normalization, controls, runs, comparisons, perf | Regression safety net and baseline management |
 | `tests/` | Unit/integration/regression coverage | Mirrors the major runtime and benchmark modules |
 | `docs/` | Architecture material | Entry point for human reviewers and maintainers |
 
@@ -54,13 +65,16 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
    when present.
 6. `extract_hnr()` computes descriptive clarity context, and `extract_corrected_voice_quality()` computes the structured descriptive voice-quality metrics while preserving the legacy `spectral_tilt` alias.
 7. The engine returns one `AnalysisResult`.
-8. `summaries/interpreter.py` turns the result into `Insight` objects and a summary paragraph.
-9. `cli/display.py` renders rich terminal output, JSON, or Markdown.
+8. `summaries/metric_registry.py:build_metric_displays` produces the profile-aware per-metric display set, and `summaries/interpreter.py:generate_summary` produces the plain-English paragraph.
+9. `cli/display.py` (or the web/HTML/Markdown renderers) render from those displays.
 10. `storage/jobs.py` optionally persists a completed analyze job to local history.
 
 ## What is architecturally special here
 
 - The repo stays local-first. The web UI uses FastAPI and a local SQLite job index, but there is no hosted multi-user service.
+- The **CLI and the web app are two entrypoints over one shared engine** — neither owns analysis semantics, so both produce the same `AnalysisResult`.
+- **Realtime live-mic preview** is a separate transient subsystem: it streams unvalidated preview packets, then on Stop writes a WAV and submits a normal batch job. Preview packets are never persisted as `AnalysisResult`.
+- `summaries/metric_registry.py` is the single metric-display contract feeding every surface (CLI, web JSON, HTML, Markdown, benchmarks).
 - `analyze_sound()` is the clean computation seam and should stay reusable and test-friendly.
 - The formant pipeline has **two modes**:
   - whole-recording: historical continuity baseline
@@ -81,6 +95,13 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 - Phone/vowel alignment layers are timing aids only. They must not be
   presented as pronunciation scoring, accent assessment, speaker
   verification, or validated perceptual claims.
+- Realtime preview packets are transient and are never stored as
+  `AnalysisResult`; the batch report stays canonical for history,
+  comparison, and benchmarks.
+- All surfaces render from `summaries/metric_registry.build_metric_displays`,
+  so metric label/family/category/profile changes happen in exactly one place.
+- Web prefs split by concern: scalar defaults in `config.toml`, structured
+  per-surface layout/display in `preferences.json` (catalog-validated).
 - `benchmarks/` remains a sibling subsystem, but its Python modules and
   committed public baseline JSON ship in the wheel so the dashboard works
   from an installed environment.
@@ -106,10 +127,10 @@ Implementation note: this is a current reading order through today's tree, so it
 
 1. `src/vocal_analyzer/engine/analyzer.py`
 2. `src/vocal_analyzer/models/results.py`
-3. `src/vocal_analyzer/summaries/interpreter.py`
+3. `src/vocal_analyzer/summaries/metric_registry.py` (and `interpreter.py`)
 4. `src/vocal_analyzer/cli/analyze_cmd.py`
-5. `benchmarks/run.py`
-6. `benchmarks/compare.py`
+5. `src/vocal_analyzer/web/api.py`
+6. `benchmarks/run.py` + `benchmarks/compare.py`
 
 ## Verification commands
 
