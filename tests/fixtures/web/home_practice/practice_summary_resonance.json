@@ -1,0 +1,17 @@
+{
+  "_comment": "Practice post-Stop recap for a take that targeted a resonance band. resonanceTarget is set and resStableSeconds > 0, so finishSession's `if (state.resonanceTarget && state.resStableS > 0)` branch pushes the extra 'resonance in zone' stat — 18 of 30 settled seconds in zone -> 60%. The other stats render as in the voiced scenario. This pins the conditional per-metric stat branch that the always-on scenarios never reach.",
+  "view": "practice",
+  "practice": {
+    "durationSeconds": 40,
+    "pitchSamples": [170, 180, 190, 200, 160, 175, 185, 195],
+    "dispersionSamples": [1200, 1250, 1180, 1300],
+    "target": { "low": 165, "high": 255 },
+    "resonanceTarget": { "low": 1175, "high": 1300 },
+    "voicedSeconds": 35,
+    "inTargetSeconds": 28,
+    "resStableSeconds": 30,
+    "resInTargetSeconds": 18,
+    "exercise": "ex-res",
+    "exercisesById": { "ex-res": { "title": "Bright forward placement" } }
+  }
+}

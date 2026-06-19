@@ -1,0 +1,20 @@
+{
+  "_comment": "Home surface where a saved practice record links to an analysis session (session_id matches a seeded session). mergedActivity folds the bare session row into the practice row (one take, one row — not two), and renderRecordings' practiceRow takes its sessionId-truthy arm, rendering the 'Open in Studio' action ON the practice row. Pins the DOM-level linked-take branch of practiceRow (home.js) that the unlinked fixtures never reach; the pure dedup logic itself is unit-tested in test_home_math_js.py.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        { "id": "sess-linked", "timestamp": "2026-01-12T10:00:00Z", "duration_seconds": 45, "label": "linked-take.wav", "headlines": { "f0": 190 } }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": { "low": 165, "high": 255 }
+      }
+    },
+    "practiceRecords": {
+      "items": [
+        { "record_id": "prac-linked", "timestamp": "2026-01-12T10:00:05Z", "session_id": "sess-linked", "duration_seconds": 45, "exercise": "Linked humming", "percent_in_target": 80, "median_pitch_hz": 191 }
+      ]
+    }
+  }
+}

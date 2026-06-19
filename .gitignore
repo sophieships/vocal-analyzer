@@ -51,6 +51,8 @@ tmp/
 # Analysis data
 *.json
 !pyproject.toml
+# Web DOM-test fixtures are committed JSON scenarios, not analysis output.
+!tests/fixtures/web/**/*.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/
