@@ -290,7 +290,7 @@ sequenceDiagram
     A->>PW: validate + clipping + extract_pitch_frame_track + SNR + prepare formants
     PW-->>A: AnalysisWorkspace (Parselmouth objects kept here)
     A->>AW: workspace, config
-    Note over AW: formants → voice quality (+ CPPS, LTAS, jitter/shimmer)<br/>→ sibilants → speaker similarity → HNR → intensity<br/>→ F0–tilt coherence → warnings + metric_evidence<br/>→ optional PVQD CAPE-V perception
+    Note over AW: formants → voice quality (+ CPPS, LTAS, jitter/shimmer)<br/>→ sibilants → speaker similarity → HNR → intensity<br/>→ warnings → F0–tilt coherence → metric_evidence<br/>→ optional PVQD CAPE-V perception
     AW-->>A: AnalysisResult
     A-->>AF: AnalysisResult
     AF-->>CLI: AnalysisResult
@@ -355,9 +355,11 @@ erDiagram
     PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
 ```
 
-`audio_info`, `pitch`, `formants`, and `harmonicity` are always present; the
-remaining substructures are `None` when their extractor was disabled, not
-applicable, or could not run. `VoiceQualityResult` carries the structured
+`audio_info`, `pitch`, `formants`, and `harmonicity` are always present; most of
+the remaining substructures are `None` when their extractor was disabled, not
+applicable, or could not run. (`intensity` is the exception — an
+`IntensityResult` is always attached, but its `mean_db` can be `None` on
+failure.) `VoiceQualityResult` carries the structured
 descriptive metrics plus CPPS, the LTAS scalars, and local jitter/shimmer;
 `VoiceQualityPerceptionResult` carries the optional PVQD CAPE-V predictions; and
 `metric_evidence` is a per-metric-key map of `MetricEvidence` (confidence +
