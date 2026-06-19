@@ -258,7 +258,7 @@ function renderPracticeSummary(window, seed) {
     throw new Error(
       "window._practiceTestHooks is not exposed — the test hook at the " +
         "end of practice.js' IIFE failed to attach. Check that it still " +
-        "reads `window._practiceTestHooks = { finishSession, state, ui };`.",
+        "reads `window._practiceTestHooks = { finishSession, state };`.",
     );
   }
   const state = hooks.state;
