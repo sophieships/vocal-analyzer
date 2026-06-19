@@ -40,6 +40,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 - **Fundamental frequency (F0) analysis** - pitch mean, median, range, and semitone variability
 - **Resonance proxy** - whole-recording formants plus formant dispersion and estimated VTL, shown as a size/resonance cue rather than a direct anatomical measurement
 - **Voice quality analysis** - structured descriptive voice-quality metrics with HNR retained as clarity context
+- **Voice-quality perception (optional)** - PVQD-trained ridge model that predicts CAPE-V severity, roughness, breathiness, and strain ratings (0–100) with an uncertainty estimate. This is a CAPE-V voice-quality cue only — not perceived gender, clinical, or speaker-identity validation — and degrades to unavailable if the optional model cannot run.
 - **F0 / spectral-tilt coherence** - descriptive cue (Buckley, Abur & Stepp 2023) indicating whether your pitch and spectral-tilt values sit at similar percentile positions within the active reference bands
 - **Sibilant-like fricative analysis** - optional energy-heuristic /s/-like center-of-gravity and spectral moments for descriptive articulation tracking
 - **Speaker similarity (optional, user-enrolled)** - cosine similarity between today's recording and a reference you recorded yourself, using a WeSpeaker ResNet34 embedding. A descriptive tracking cue only, against your own enrollment — not speaker verification, not a judgement of the voice, and not a substitute for the acoustic measures. No default references ship. See [docs/neural/wespeaker.md](docs/neural/wespeaker.md).
@@ -71,12 +72,17 @@ make sync
 full web UI (including Whisper transcription and WeSpeaker similarity)
 works out of the box — equivalent to `uv sync --extra web --extra transcribe --extra neural`.
 
-The `transcribe` extra installs `faster-whisper` (CTranslate2), the
-sole transcription backend. Within one running process, repeated calls with the
-same `(model, device, compute_type)` reuse a warm faster-whisper model instead
-of constructing it for every transcription. The in-process cache keeps only the
-most recently used model, so switching model sizes may trigger one fresh load
-but does not retain every selected model for the lifetime of the web server.
+The `transcribe` extra installs two Whisper backends: `faster-whisper`
+(CTranslate2), the cross-platform default, and `mlx-whisper`, which is installed
+and auto-selected on Apple Silicon (macOS arm64). The backend is chosen by the
+`--backend auto|faster-whisper|mlx` option (default `auto`, which prefers MLX on
+Apple Silicon and otherwise falls back to faster-whisper) and can be persisted
+with `config set whisper-backend`. On the faster-whisper path, repeated calls
+within one running process with the same `(model, device, compute_type)` reuse a
+warm model instead of constructing it for every transcription. That in-process
+cache keeps only the most recently used model, so switching model sizes may
+trigger one fresh load but does not retain every selected model for the lifetime
+of the web server.
 
 ## Running the web UI
 
