@@ -342,12 +342,26 @@ erDiagram
     AnalysisResult ||--|| PitchResult : has
     AnalysisResult ||--|| FormantResult : has
     AnalysisResult ||--|| HarmonicityResult : has
+    AnalysisResult o|o| IntensityResult : optional
+    AnalysisResult o|o| VoiceQualityResult : optional
     AnalysisResult o|o| SibilantResult : optional
+    AnalysisResult o|o| VoiceQualityPerceptionResult : optional
+    AnalysisResult o|o| SpeakerSimilarityResult : optional
+    AnalysisResult o|o| F0TiltCoherence : optional
+    AnalysisResult ||--o{ MetricEvidence : "metric_evidence map"
     FormantResult o|o| WholeRecordingFormantAnalysis : optional
     FormantResult o|o| PerVowelFormantAnalysis : optional
     PerVowelFormantAnalysis ||--|{ VowelSegment : contains
     PerVowelFormantAnalysis ||--|{ VowelClassSummary : contains
 ```
+
+`audio_info`, `pitch`, `formants`, and `harmonicity` are always present; the
+remaining substructures are `None` when their extractor was disabled, not
+applicable, or could not run. `VoiceQualityResult` carries the structured
+descriptive metrics plus CPPS, the LTAS scalars, and local jitter/shimmer;
+`VoiceQualityPerceptionResult` carries the optional PVQD CAPE-V predictions; and
+`metric_evidence` is a per-metric-key map of `MetricEvidence` (confidence +
+reason codes) consumed by every renderer.
 
 Serialization: `AnalysisResult.to_dict()` produces JSON-friendly analysis payloads. Durable web and CLI runs are stored as `JobStore` records with a SQLite index plus JSON sidecars. Legacy flat formant keys are still accepted on read (`FormantResult.from_dict`) for older result payloads.
 
@@ -542,7 +556,7 @@ flowchart LR
     Baselines --> Compare
 ```
 
-`benchmarks/run.py` calls **`analyze_file`** and **`interpret_result` / `generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, HNR, and aggregate sibilant moments remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics; sibilants serialize only aggregate moments and coverage, never raw frames or segments.
+`benchmarks/run.py` calls **`analyze_file`**, **`build_metric_displays`**, and **`generate_summary`** to mirror production semantics. **`benchmarks/normalize.py`** strips corpus-specific variance; **`benchmarks/compare.py`** handles stability checks and baseline blessing. Benchmark reference-band overlays track the current scientific metric set (`pitch`, `formant_dispersion`), while structured voice quality, raw F1/F2/F3, legacy `spectral_tilt`, HNR, and aggregate sibilant moments remain in the payload as descriptive continuity metrics. Aggregate benchmark comparisons intentionally **drop** raw `vowel_segments` / `vowel_summaries` after normalization (see project rules) so comparisons stay on stable aggregate metrics; sibilants serialize only aggregate moments and coverage, never raw frames or segments.
 
 `benchmarks/perf/run.py` is the local performance harness. In addition to the
 historical acoustic analysis timings, it can measure web-equivalent phase
@@ -589,19 +603,33 @@ real computation rather than cache hits.
   using the neural API.
 - **Sibilant-like fricatives.** `engine/sibilants.py:extract_sibilant_moments` is a dependency-free, NumPy-only heuristic. It frames audio at 25 ms with a 10 ms hop, applies a Hamming window, gates candidates by high-band energy ratio, absolute high-band floor, zero-crossing rate, sample rate, and proximity to voiced frames, then merges candidate frames into short segments. Segments below the /s/-like CoG floor are rejected so lower-band frication does not masquerade as /s/. The public payload is `AnalysisResult.sibilants: SibilantResult | None`, containing aggregate CoG, spread, skewness, kurtosis, segment count, total duration, and method only. `AnalysisConfig.sibilant_method` defaults to `energy`; `off` disables extraction; `word_gated` narrows the same spectral detector to transcript word windows or aligned `/s z/` phone windows when a phone layer is present. `_build_metric_evidence` publishes the `sibilants` confidence key with `heuristic_detector`, `word_gated`, `phone_gated`, `no_sibilant_detected`, `sample_rate_below_16khz`, `low_snr`, `sibilant_low_coverage`, and timing-unavailable reasons. The default heuristic path is capped at moderate; timing-gated paths can reach high only when timing and spectral evidence agree. The metric registry emits CoG as SECONDARY and the remaining moments as DETAIL; web, Markdown, rich CLI, and HTML reports inherit that path or add matching detail rows where they still bypass the registry.
 - **Speaker similarity (opt-in, user-enrolled).** `engine/neural/speaker_embedding.py:compute_speaker_embedding` runs the pinned WeSpeaker VoxCeleb ResNet34 LM checkpoint (manifest: `WESPEAKER_VOXCELEB_RESNET34_MANIFEST`) on a Kaldi-style 80-bin log-mel fbank (`engine/neural/features.py:compute_fbank_features`, pure numpy) and L2-normalises the 256-d output so `engine/neural/speaker_similarity.py:cosine_similarity` reduces to a dot product. References are user-enrolled JSON files under `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"` (`storage/enrollments.py`); no default references ship because a bundled reference would turn a tracking cue into a judgement against someone else's voice. `AnalysisConfig.speaker_similarity_method` defaults to `"off"` — the feature requires both a user-downloaded ONNX file and a named enrollment. `analyzer.py:_try_compute_speaker_similarity` walks a hard gate chain (method, reference, sample rate, `neural.is_available()`, model-file presence, enrollment load, model-vs-manifest match, embedding integrity) and emits one of twelve reason codes on failure — `speaker_similarity_disabled`, `no_reference`, `sample_rate_below_16khz`, `onnxruntime_not_available`, `model_not_downloaded`, `enrollment_not_found`, `enrollment_malformed`, `embedding_model_mismatch`, `model_integrity_mismatch`, `audio_too_short`, `embedding_unusable`, `inference_failed` — which `_build_metric_evidence` packages into `MetricEvidence`. Confidence caps at **moderate** on success with a single `descriptive_cue` reason; this is tracking against a user's own enrollment, not speaker verification. See `docs/neural/wespeaker.md` for the download command, expected sha256, and enrollment workflow.
+- **Intensity, CPPS, and perturbation.** `engine/intensity.py:extract_intensity` reports mean intensity from Praat's intensity contour; it is uncalibrated (relative dB), so it is descriptive context for within-recording comparison, not an absolute loudness measure. `engine/voice_quality.py:extract_cpps` adds smoothed cepstral peak prominence as a periodicity/clarity cue, and `extract_perturbation_measures` adds local jitter and shimmer. All three are descriptive complements landing on `IntensityResult` / `VoiceQualityResult`; none are overlaid on the reference bands.
+- **PVQD voice-quality perception (optional, externally validated).** `perception/pvqd_voice_quality.py:predict_pvqd_voice_quality` runs a closed-form ridge model (`perception/models.py:RidgeModel`, schema `pvqd-perception-v1`) over acoustic features exported from the `AnalysisResult` and predicts four CAPE-V ratings — `severity`, `roughness`, `breathiness`, `strain` (0–100, clamped) — plus an `uncertainty_mae`. It is the one `externally validated perception` evidence tier and is **CAPE-V voice-quality only**: not perceived gender, clinical, speaker-identity, or outcome validation. `AnalysisConfig.enable_voice_quality_perception` defaults to `True`, but the call is wrapped so a missing `[perception]` extra or any failure logs and continues with `voice_quality_perception = None`. The model coefficients ship as a committed JSON artifact; the heavy `scikit-learn` / `statsmodels` / `openpyxl` dependencies are training-time only (`[perception]` extra) and are not required to apply the model at runtime.
+- **Metric display registry.** `summaries/metric_registry.py` is the single contract for *how* a metric is shown: `build_metric_displays` returns one `MetricDisplay` per metric key, tagged with a `MetricFamily` (Pitch / Resonance / Weight & quality / Spectral & sibilants / Other) and a `MetricCategory` (PRIMARY / COHERENCE / SECONDARY / DETAIL / WARNING). Each family declares one canonical default key (resonance = `formant_dispersion`). Because every surface (CLI, HTML, web JSON, Markdown, benchmarks) renders from this one call, a label/family/category change propagates everywhere and stays profile-aware.
 
 ## 11. External dependencies (implementation snapshot)
 
 Keep this section updated when the runtime stack or packaging contract changes.
 
+Core runtime (always installed):
+
 | Dependency | Role |
 |------------|------|
-| `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, and spectrum analysis |
+| `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, intensity, and spectrum analysis |
 | `typer` | CLI parsing and command composition |
 | `rich` | Terminal formatting, tables, spectrum-style UI |
 | `platformdirs` | OS-appropriate `user_data_dir` for `jobs.db`/`jobs/` and `user_cache_dir` for neural model files |
-| `numpy` | Transitive / used in engine numeric paths |
-| `onnxruntime` (optional, `[neural]`) | Tier-3 neural model inference; never imported at package load; deferred to `is_available()` / `load_inference_session()` call sites |
+| `numpy` | Transitive (via parselmouth) / used across engine numeric paths |
+
+Optional extras (`uv sync --extra <name>`; `make sync` installs `web` + `transcribe` + `neural`):
+
+| Extra | Packages | Role |
+|-------|----------|------|
+| `web` | `fastapi`, `uvicorn`, `websockets`, `python-multipart` | The local dashboard: app, routers, realtime WebSocket, multipart uploads |
+| `transcribe` | `faster-whisper`; `mlx-whisper` (macOS arm64) | Whisper transcription backends; `auto` prefers MLX on Apple Silicon |
+| `neural` | `onnxruntime` | Tier-3 inference (WeSpeaker speaker embedding); never imported at package load — deferred to `is_available()` / `load_inference_session()` |
+| `perception` | `openpyxl`, `scikit-learn`, `statsmodels` | PVQD perception model **training/build** only; runtime applies a committed JSON artifact |
+| `validation-comparators` | `librosa`, `opensmile` | Offline benchmark comparator exports (e.g. openSMILE jitter/shimmer anchors) |
 
 **Python:** `>=3.11` per `pyproject.toml`.
 
@@ -615,7 +643,7 @@ Keep this section updated when the runtime stack or packaging contract changes.
 | **Privacy** | All data local; job history path is standard user data dir |
 | **Testability** | `analyze_sound` avoids file I/O; engine tests use `Sound` objects |
 | **Performance** | Batch benchmarks are offline developer workflow; no SLA defined for interactive CLI |
-| **Extensibility** | New output formats hook in `cli/display.py`; new storage implements patterns in `storage/`; new metrics extend `engine/` + `models/results.py` + `ranges` + `interpreter` |
+| **Extensibility** | New output formats hook in `cli/display.py`; new storage implements patterns in `storage/`; new metrics extend `engine/` + `models/results.py` + `ranges` + `summaries/metric_registry` + `interpreter` (see the metric-change checklist in `CONTRIBUTING.md`) |
 
 ---
 
