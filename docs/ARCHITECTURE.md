@@ -1,6 +1,6 @@
 # vocal-analyzer — system architecture
 
-This document is aimed at **software architects** onboarding to the codebase: boundaries, data flow, persistence, and the separate benchmark harness. It complements [README.md](../README.md) (user-facing) and [BENCHMARKS.md](../BENCHMARKS.md) (benchmark workflow).
+This document is aimed at **software architects** onboarding to the codebase: boundaries, data flow, persistence, the local web dashboard and realtime live-preview subsystems, and the separate benchmark harness. It complements [README.md](../README.md) (user-facing) and [BENCHMARKS.md](../BENCHMARKS.md) (benchmark workflow).
 
 Architect starter pack:
 
@@ -27,16 +27,18 @@ Diagram design rule:
 
 | Aspect | Choice |
 |--------|--------|
-| **Product shape** | Single-user CLI plus local FastAPI dashboard; no hosted network service |
-| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, and spectral tilt, plus NumPy-only sibilant heuristics |
-| **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
-| **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`) |
+| **Product shape** | Single-user CLI plus a local FastAPI dashboard (upload analysis, live-mic practice, history/comparison, and a developer benchmark view); no hosted multi-user service |
+| **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, intensity, and spectral measures, plus NumPy-only sibilant heuristics and optional ONNX (speaker embedding) / Whisper (transcription) tiers |
+| **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + a **metric display registry** (`summaries/metric_registry.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
+| **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`); structured web preferences in `preferences.json` |
 | **Regression / QA** | **Local-first** `benchmarks/` package; installed with the wheel for dashboard imports while generated/private benchmark payloads stay excluded |
 
-Non-goals today: multi-tenant storage, cloud sync, hosted real-time streaming
-service, or clinical certification. Local realtime microphone feedback is a
-separate live-preview subsystem with its own transient packet schema; saved
-reports continue to come from the batch analyzer.
+Non-goals today: multi-tenant storage, cloud sync, a hosted real-time streaming
+service, or clinical certification. Both the CLI and the web dashboard run
+in-process on the user's machine (or a Docker container they control). Local
+realtime microphone feedback is a separate live-preview subsystem with its own
+transient packet schema; saved reports continue to come from the batch
+analyzer.
 
 ---
 
@@ -51,51 +53,100 @@ sections should usually remain valid with little or no editing.
 
 ```mermaid
 flowchart LR
-    User([User / clinician / self-tracker])
+    User([User / self-tracker])
+    Browser([Local browser])
     CLI[vocal-analyzer CLI]
+    Web[Local FastAPI dashboard]
     FS[(Audio files WAV/MP3)]
     History[(jobs.db + jobs/ user data dir)]
     PraatLib[[Praat via Parselmouth]]
+    OptModels[[Optional Whisper / ONNX models]]
 
     User --> CLI
+    User --> Browser
+    Browser <-->|HTTP + SSE + WebSocket| Web
     CLI --> FS
+    Web --> FS
     CLI --> History
+    Web --> History
     CLI --> PraatLib
+    Web --> PraatLib
+    CLI -. opt-in .-> OptModels
+    Web -. opt-in .-> OptModels
 ```
 
-**External runtime:** Praat is bundled/used through `praat-parselmouth`; the CLI process loads audio into a `parselmouth.Sound` and runs Praat-backed algorithms in-process.
+**External runtime:** Praat is used through `praat-parselmouth`; the CLI and the
+web process each load audio into a `parselmouth.Sound` and run Praat-backed
+algorithms in-process. The browser only ever talks to the **local** FastAPI app
+over same-origin HTTP, Server-Sent Events (job progress), and a WebSocket (live
+mic preview) — there is no remote service. Whisper transcription models and the
+WeSpeaker ONNX embedding are optional, user-provided, and loaded on demand.
 
 ---
 
 ## 3. Containers (C4 Level 2)
 
+The product ships two entrypoints — the Typer CLI and the FastAPI web app — over
+**one shared library core** (`engine`, `realtime`, `models`, `summaries`,
+`storage`). Neither entrypoint owns analysis semantics; both call into the same
+engine so a recording analyzed in the dashboard and one analyzed from the CLI
+produce the same `AnalysisResult`.
+
 ```mermaid
 flowchart TB
-    subgraph process [Single OS process]
+    subgraph cli [CLI entrypoint]
         Typer[Typer CLI layer]
-        Engine[Analysis engine]
-        Models[Domain models and ranges]
-        Summaries[Summary interpreter]
-        Display[Rich terminal + JSON/Markdown/HTML renderers]
-    Storage[SQLite job index + JSON sidecars]
-
-        Typer --> Engine
-        Typer --> Summaries
-        Typer --> Display
-        Typer --> Storage
-        Engine --> Models
-        Summaries --> Models
-        Display --> Summaries
-        Storage --> Models
-        Engine --> PM[[Parselmouth]]
+        Display[Rich + JSON/Markdown/HTML renderers]
     end
+
+    subgraph web [Web entrypoint: FastAPI app]
+        REST[REST router /api/v1]
+        Bench[Benchmark router /api/v1/benchmarks]
+        RT[Realtime WebSocket /api/v1/realtime/ws]
+        DocsR[User-docs router /docs]
+        Static[Static vanilla-JS UI]
+        Prefs[(config.toml + preferences.json)]
+    end
+
+    subgraph core [Shared library core]
+        Engine[Analysis engine + engine/neural]
+        Realtime[Realtime streaming engine]
+        Summaries[metric_registry + interpreter]
+        Models[Domain models, ranges, profiles]
+        Storage[JobStore: SQLite + JSON/audio sidecars]
+    end
+
+    Typer --> Engine
+    Typer --> Summaries
+    Typer --> Display
+    Typer --> Storage
+    Static <--> REST
+    Static <--> RT
+    REST --> Engine
+    REST --> Summaries
+    REST --> Storage
+    REST --> Prefs
+    RT --> Realtime
+    RT --> Storage
+    Bench --> BenchArt[(benchmarks/.artifacts + baselines)]
+    DocsR --> UserDocs[(docs/user/build)]
+    Engine --> Models
+    Realtime --> Models
+    Summaries --> Models
+    Storage --> Models
+    Engine --> PM[[Parselmouth]]
 
     Audio[(Audio files)]
     Disk[(jobs.db + jobs/<id>/)]
-
     Engine --> Audio
     Storage --> Disk
 ```
+
+A stopped realtime session does not persist preview packets: it writes a WAV and
+submits a **normal** analysis job through the same engine + `JobStore` path, so
+history, comparison, and benchmarks all stay anchored on the batch
+`AnalysisResult`. The benchmark router is read-only and serves run artifacts and
+baselines for the developer dashboard; it never drives analysis.
 
 ---
 
