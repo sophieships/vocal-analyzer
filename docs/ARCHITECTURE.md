@@ -514,7 +514,7 @@ flowchart LR
     subgraph analyze [analyze]
         A1[resolve audio input + config]
         A2[run analysis engine]
-        A3[interpret + render output]
+        A3[render output rich/json/md/html]
         A4[persist session optional]
     end
 
@@ -527,7 +527,34 @@ flowchart LR
         C1[resolve two analysis sources]
         C2[render_comparison]
     end
+
+    subgraph transcribe [transcribe]
+        T1[resolve backend]
+        T2[Whisper transcript + word timing]
+    end
+
+    subgraph serve [serve]
+        S1[launch local FastAPI app via uvicorn]
+    end
+
+    subgraph config [config show/set]
+        G1[read/write config.toml scalars]
+    end
+
+    subgraph refs [enroll-reference / list-references]
+        R1[compute + store / list speaker enrollments]
+    end
+
+    subgraph migrate [migrate]
+        M1[upgrade legacy local job/session data]
+    end
 ```
+
+The `analyze`, `history`, and `compare` flows are the stable user core; `serve`
+exposes the web subsystem (§7b/§7c); `transcribe`, `enroll-reference` /
+`list-references` cover the optional transcription and speaker-similarity tiers;
+`config` edits the persisted scalar defaults; and `migrate` is a one-shot
+upgrade for older on-disk data.
 
 ---
 
@@ -672,6 +699,10 @@ These rules are the most important architectural constraints to keep in mind whe
 | Benchmark comparisons normalize away raw `vowel_segments` and `vowel_summaries` | Stability checks focus on aggregate metrics instead of inherently noisy segment-level detail |
 | `benchmarks/` is a sibling subsystem with a narrow wheel payload | Dashboard imports and public baseline JSON work after install; generated/private/audio payloads stay out of the wheel |
 | Product persistence is local `JobStore` data under `platformdirs` | The local CLI/dashboard stays privacy-preserving and operationally simple |
+| CLI and web share one engine; both produce the same `AnalysisResult` | Analysis semantics never fork by entrypoint, so history/comparison/benchmarks stay comparable across surfaces |
+| Realtime preview packets are never persisted as `AnalysisResult` | Live values are transient and unvalidated; a stopped session re-enters the normal batch job path for the canonical report |
+| `summaries/metric_registry.build_metric_displays` is the single metric-display contract | A metric's label, family, category, and profile-awareness change in one place and propagate to every surface |
+| Web prefs split: scalars in `config.toml`, structured prefs in `preferences.json` | Keeps CLI-relevant defaults and web-only layout/display state from entangling; layouts are catalog-validated |
 
 ## 15. Change impact matrix
 
@@ -684,6 +715,9 @@ When an architect is assessing a proposal, this table shows the usual blast radi
 | User-facing metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py`, tests | Benchmarks also derive classifications from the same range definitions |
 | Session/history behavior | `storage/jobs.py`, `cli/history_cmd.py`, web API tests | `history`, `compare`, and dashboard sessions all read completed analyze jobs |
 | CLI contract or output shape | `cli/app.py`, `cli/analyze_cmd.py`, `cli/history_cmd.py`, `cli/display.py`, CLI tests | Markdown/JSON/rich output modes share the same `AnalysisResult` payload |
+| Metric display (label/family/category) | `summaries/metric_registry.py`, `web/docs_registry.py`, `tests/test_web/test_docs_registry.py`, surface tests | One registry feeds CLI, web JSON, HTML, Markdown, and benchmarks; a new metric also needs a docs pointer |
+| Web API or DTO contract | `web/api.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`), `tests/test_web/*` | The OpenAPI artifact is CI-checked; the structured error envelope and `AnalysisSettings` rules are the single contract for forms |
+| Realtime preview behavior | `realtime/*`, `web/realtime_api.py`, `web/realtime_sessions.py`, `docs/api/realtime.md`, realtime tests | Packets stay separate from `AnalysisResult`; finalization must still submit a normal job |
 | Benchmark corpus composition | `benchmarks/manifest_public.py`, `download.py`, `normalize.py`, `controls.py`, regression docs | Public baselines and relation checks may need recalibration |
 | Benchmark pass/fail policy | `benchmarks/tolerances.py`, `benchmarks/compare.py`, baseline bundles, regression tests | Re-blessing baselines should happen in a dedicated reviewable change |
 
@@ -694,10 +728,13 @@ present tree. Update them when the code layout changes.
 
 | Landmark | Path | Why review it |
 |----------|------|---------------|
-| Runtime entrypoint | `src/vocal_analyzer/cli/app.py` | Shows the full user-visible surface area |
+| CLI entrypoint | `src/vocal_analyzer/cli/app.py` | Shows the full CLI command surface |
+| Web entrypoint | `src/vocal_analyzer/web/app.py` and `web/api.py` | Router composition, job orchestration, and the REST surface |
 | Core orchestration | `src/vocal_analyzer/engine/analyzer.py` | Defines the canonical analysis pipeline |
 | Data contract | `src/vocal_analyzer/models/results.py` | Central serialization and compatibility boundary |
-| Interpretation policy | `src/vocal_analyzer/summaries/interpreter.py` | Explains how raw metrics become user guidance |
+| Metric display contract | `src/vocal_analyzer/summaries/metric_registry.py` | The single profile-aware metric-display registry feeding every surface |
+| Interpretation policy | `src/vocal_analyzer/summaries/interpreter.py` | Explains how raw metrics become the plain-English summary |
+| Realtime boundary | `src/vocal_analyzer/realtime/analyzer.py` and `web/realtime_sessions.py` | The live-preview engine and its handoff back to the batch pipeline |
 | Persistence boundary | `src/vocal_analyzer/storage/jobs.py` | Defines all durable job and session behavior |
 | Regression harness | `benchmarks/run.py` and `benchmarks/compare.py` | Captures how the team evaluates change safety |
 | Corpus policy | `benchmarks/manifest_public.py` | Encodes the benchmark suite's intentional coverage |
