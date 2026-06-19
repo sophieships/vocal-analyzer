@@ -56,8 +56,8 @@ Implementation note: this table is a **navigation aid**, not the canonical archi
 ## Core runtime flow
 
 1. `cli/analyze_cmd.py` collects flags and creates `AnalysisConfig`.
-2. `engine/analyzer.py` calls `load_audio()` and `validate_audio()`.
-3. `extract_pitch()` produces both `PitchResult` and `VoicedFrameInfo`.
+2. `engine/analyzer.py` calls `load_audio()`, then `prepare_analysis_workspace()` runs `validate_audio()` and the pitch pass.
+3. `extract_pitch_frame_track()` + `summarize_pitch_frame_track()` produce the `PitchResult` and `VoicedFrameInfo` reused downstream.
 4. Optional transcript/alignment work builds word, phone, and vowel
    timing layers when the selected backend can provide them.
 5. `extract_formants()` consumes `VoicedFrameInfo` and runs `whole`,
