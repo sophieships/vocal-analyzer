@@ -32,6 +32,7 @@ Covered branches (the issue #318 gaps):
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -117,6 +118,22 @@ def _render(scenario: str) -> str:
     return proc.stdout
 
 
+def _merged_entry_count(scenario: str) -> int:
+    """Number of activity entries a scenario seeds (sessions + records).
+
+    Derived from the scenario fixture rather than hardcoded, so editing the
+    fixture's item lists can't leave a stale magic number that fails (or
+    passes) the cap test for the wrong reason. Mirrors mergedActivity's
+    inputs — every session and practice record becomes one entry (the
+    fixtures here keep them unlinked, so none dedup away).
+    """
+    data = json.loads((SCENARIO_DIR / scenario).read_text(encoding="utf-8"))
+    fetch = data.get("fetch", {})
+    sessions = fetch.get("sessions", {}).get("items", [])
+    records = fetch.get("practiceRecords", {}).get("items", [])
+    return len(sessions) + len(records)
+
+
 # ── Home: renderRecordings / practiceRow branches ──────────────────────────
 
 
@@ -152,6 +169,27 @@ def test_home_practice_row_renders_percent_in_target() -> None:
     assert "median 190 Hz" in dom
 
 
+def test_home_populated_renders_both_merged_arms() -> None:
+    """renderRecordings renders both mergedActivity arms.
+
+    home_populated.json carries one analysis session and one (unlinked)
+    practice record, so mergedActivity yields two entries and the
+    `entry.kind === "practice" ? practiceRow : recordingRow` ternary takes
+    both arms: the practice row (Practice pill) and the recording row (label
+    + "Open in Studio"). Pinning the recording arm here guards the sibling
+    branch of the function the issue targets — e.g. a mergedActivity dedup
+    regression that dropped or doubled the session row.
+    """
+    _require_runtime()
+    dom = _render("home_populated.json")
+    assert dom.count('class="row-rec') == 2, "expected one practice row + one recording row"
+    # The recording (analysis-session) arm: its label and the recording-only
+    # "Open in Studio" action render. The practice row carries no such button
+    # here (the record is unlinked), so this pins the recordingRow branch.
+    assert "morning-read.wav" in dom, "recording row (session arm) did not render"
+    assert "Open in Studio" in dom, "recording row's Open-in-Studio action missing"
+
+
 def test_home_empty_renders_placeholder_not_rows() -> None:
     """renderRecordings' empty early-out: placeholder, no rows.
 
@@ -168,26 +206,33 @@ def test_home_empty_renders_placeholder_not_rows() -> None:
 
 
 def test_home_capped_renders_only_cap_rows_with_expander() -> None:
-    """renderRecordings' cap: exactly ACTIVITY_CAP rows + a Show-all expander.
+    """renderRecordings' cap over a MIXED, sorted stream.
 
-    The scenario seeds ACTIVITY_CAP + 2 practice records. The capped slice
-    renders exactly ACTIVITY_CAP row-rec elements and a "Show all N
-    recordings" expander reporting the full count.
+    The scenario seeds 4 sessions + 4 practice records (> ACTIVITY_CAP).
+    mergedActivity merges and sorts both lists newest-first, then
+    renderRecordings caps the combined stream: exactly ACTIVITY_CAP row-rec
+    elements render plus a "Show all N recordings" expander reporting the
+    full count. The surviving rows are the newest, drawn from BOTH lists —
+    so a regression that capped each list independently, or sliced before
+    the merge/sort, would still leave 6 rows but the wrong ones.
     """
     _require_runtime()
     dom = _render("home_capped.json")
-    total = 8  # records in home_capped.json (ACTIVITY_CAP + 2)
+    total = _merged_entry_count("home_capped.json")
     assert total > ACTIVITY_CAP, "fixture must exceed the cap to test it"
     row_count = dom.count('class="row-rec')
     assert row_count == ACTIVITY_CAP, (
-        f"expected exactly ACTIVITY_CAP={ACTIVITY_CAP} rows under the cap, "
-        f"got {row_count}"
+        f"expected exactly ACTIVITY_CAP={ACTIVITY_CAP} rows under the cap, got {row_count}"
     )
     assert f"Show all {total} recordings" in dom, "Show-all expander missing/wrong count"
-    # Newest-first: the most recent take (Take 8) survives the slice; the
-    # oldest (Take 1) is dropped below the fold.
-    assert "Take 8" in dom, "newest record should render under the cap"
-    assert "Take 1" not in dom, "oldest record should be hidden below the cap"
+    # The capped slice spans both arms: the newest entries are a mix of a
+    # session row and a practice row (pinning the cap runs over the merged,
+    # sorted stream — not one list).
+    assert "newest-session.wav" in dom, "newest session should survive the cap"
+    assert "Take 7" in dom, "newest practice record should survive the cap"
+    # The two oldest entries (one per list) are dropped below the fold.
+    assert "oldest-session.wav" not in dom, "oldest session should be hidden below the cap"
+    assert "Take 1" not in dom, "oldest practice record should be hidden below the cap"
 
 
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
@@ -229,8 +274,40 @@ def test_practice_summary_hides_save_for_empty_take() -> None:
     assert "0:12 practiced · 0% pitch in band" in dom, "empty-take headline wrong"
     save = _save_button(dom)
     assert "display: none" in save, "Save button should be hidden for an empty take"
+    # With no samples, median pitch is null -> the recap stat renders the
+    # em-dash placeholder. Pin it to the median-pitch stat cell specifically
+    # (value div immediately followed by its "median pitch" label) so the
+    # `medianPitch == null ? "—" : ...` branch is asserted, not just any —.
+    assert re.search(
+        r'<div class="mono text-2xl font-600">—</div>\s*'
+        r'<div class="text-\[\.6rem\] kicker justify-center mt-1\.5">median pitch</div>',
+        dom,
+    ), "empty-take median pitch did not render the em-dash placeholder"
     # Discard stays available so the user can clear the empty recap.
     assert "Discard" in dom, "Discard action missing from the empty recap"
+
+
+def test_practice_summary_renders_resonance_stat_when_targeted() -> None:
+    """finishSession adds the 'resonance in zone' stat when a band was targeted.
+
+    The conditional `if (state.resonanceTarget && state.resStableS > 0)`
+    stat is absent from the always-on scenarios (they target no resonance
+    band). This scenario sets resonanceTarget and resStableSeconds > 0, so
+    the extra stat renders: 18 of 30 settled seconds in zone -> 60%. The
+    baseline stats still render alongside it.
+    """
+    _require_runtime()
+    dom = _render("practice_summary_resonance.json")
+    assert 'data-block="summary"' in dom, "summary block missing"
+    assert ">resonance in zone<" in dom, "resonance-in-zone stat branch did not render"
+    assert re.search(
+        r'<div class="mono text-2xl font-600">60%</div>\s*'
+        r'<div class="text-\[\.6rem\] kicker justify-center mt-1\.5">resonance in zone</div>',
+        dom,
+    ), "resonance-in-zone percentage did not render as expected"
+    # The baseline stats still render in the same recap.
+    for label in ("median pitch", "pitch in band", "voiced time"):
+        assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
 
 
 def _save_button(dom: str) -> str:
