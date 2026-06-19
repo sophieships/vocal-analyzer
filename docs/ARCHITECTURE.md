@@ -361,6 +361,87 @@ validators.
 
 ---
 
+## 7b. Web dashboard subsystem
+
+The web dashboard is the second product entrypoint over the shared engine.
+`web/app.py:create_app` assembles the FastAPI app, registers the
+`RequestValidationError` handler that routes 422s through the structured
+envelope (§7a), includes four routers, and mounts the static UI **last** so the
+docs router wins `/docs` before the catch-all static mount:
+
+| Router | Prefix | Role |
+|--------|--------|------|
+| `web/api.py:router` | `/api/v1` | Jobs, sessions, references, config, preferences, practice-records, exercises, profiles, `ui/catalog`, `evidence-status`, `docs-links`, `health`. Runs analysis on a thread pool and streams job progress over SSE via `web/events.py:JobEventBus`. |
+| `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | **Read-only** regression/perf dashboard data from `benchmarks/.artifacts` and committed baselines. Never drives analysis; guards run-id parsing against path traversal. |
+| `web/realtime_api.py:realtime_router` | `/api/v1` | The live-mic WebSocket (§7c). |
+| `web/docs_router.py:docs_router` | (none) | Serves the pre-rendered user-docs site from `docs/user/build/en`. |
+
+Static assets are served by `RevalidatingStaticFiles` at `/` with `html=True`
+(no-cache revalidation so a redeployed bundle is picked up).
+
+**Engine reuse without recompute.** `web/api.py` builds one `AnalysisWorkspace`
+per recording (§6), then the web timeline (`engine/timeline.py`) and
+transcript-segment formants (`engine/vowel_formants.py`) consume that workspace
+rather than re-running Praat. The browser receives three payloads: the
+`AnalysisResult` (scalar metrics + families + evidence), the timeline
+(per-metric time series), and the transcript (segments + per-vowel formants).
+
+**Cross-cutting stores and contracts.**
+
+- `web/preferences.py` + `cli/config.py` split web prefs by concern:
+  `config.toml` holds scalars (`goal_profile`, `show_classification`, whisper),
+  `preferences.json` holds structured prefs (`target_overrides`, per-surface
+  `layout`, `display`) via GET/PATCH `/api/v1/preferences`.
+- `web/ui_catalog.py` is the block catalog; `validate_layout` rejects unknown
+  block types, duplicates, and over-cap layouts against GET `/api/v1/ui/catalog`.
+- `web/practice_records.py` is a lightweight, capped practice-summary store
+  (records can link a full analysis session).
+- `web/docs_registry.py` maps each metric to its user-docs URL; a CI test fails
+  if a new metric ships without a docs pointer.
+
+**Static UI (the `§7b` anchor referenced in §4).** The front-end under
+`web/static` is a **buildless vanilla-JS** redesign across four hash-routed
+surfaces — Home (`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`),
+Settings (`#settings`) — plus a developer benchmark dashboard and the realtime
+dashboard. Pure UI logic lives in window-attached IIFE modules
+(`descriptors.js`, `*-logic.js`, `*-math.js`) that are node-tested without a
+DOM; rendering builds nodes with `createElement`/`textContent` (not raw-HTML
+setters). Styling is Tailwind v4 compiled to the committed
+`web/static/dist/app.css` bundle.
+
+## 7c. Realtime live-preview subsystem
+
+`vocal_analyzer.realtime` is a self-contained streaming engine with no batch or
+cloud dependencies. `realtime/analyzer.py:StreamingAnalyzer` accepts PCM frames
+and, on a fixed hop, emits frozen `RealtimePacket`s (`realtime/models.py`,
+schema `realtime-packet-v1`) built from per-concern modules: `levels`
+(RMS/peak/clipping), `pitch` (FFT autocorrelation preview F0), `rolling_stats`
+(trailing-window F0 percentiles, IQR, % voiced), and the experimental
+`sibilants`, `quality`, and `resonance` proxies. `ring_buffer.py` provides the
+bounded buffer + fixed-hop frame scheduler; `recorder.py:PcmRecorder` streams
+PCM to a temp WAV in parallel.
+
+Three metric tiers carry deliberately different trust:
+
+1. **Live frame** (≈20 ms hop): level, peak, clipping, voicing, preview F0.
+2. **Rolling** (trailing window): F0 stats plus experimental sibilant/quality/
+   resonance estimates, all carrying confidence labels and reason codes.
+3. **Final** (batch job): the canonical `AnalysisResult` after Stop.
+
+The web glue lives in `web/realtime_api.py` (WebSocket at
+`/api/v1/realtime/ws`) and `web/realtime_sessions.py`. `RealtimeSession` runs the
+analyzer on a worker thread behind bounded input/output queues that drop under
+backpressure and report the drop counts; `RealtimeSessionManager` caps active
+sessions (default 2). A session auto-finalizes on a 30 s idle or 10 min wall
+timeout. On **Stop**, the recorder finalizes a WAV and the server submits a
+**normal** analysis job, returning a `job_id` the client follows over the usual
+SSE event stream; **Discard** removes the capture with no job. Preview packets
+are never stored as `AnalysisResult` — the separation is enforced by type and
+schema, not policy. See [`docs/design/realtime-feedback.md`](design/realtime-feedback.md)
+and [`docs/api/realtime.md`](api/realtime.md).
+
+---
+
 ## 8. CLI capability flows (semi-stable)
 
 This section is more stable than a file-level flowchart, but still
