@@ -19,7 +19,20 @@ plus an append-only history log.
 - `benchmarks/controls.py`: deterministic derived controls
 - `benchmarks/run.py`: batch benchmark runner and artifact emission
 - `benchmarks/compare.py`: stability checks, baseline blessing, and baseline comparison
+- `benchmarks/tolerances.py`: per-metric tolerances for baseline regression comparison
+- `benchmarks/validation_report.py`: renders reviewable `validation-report.{json,md}` from run artifacts
 - `benchmarks/history.py`: append-only run history summary
+- `benchmarks/reporting.py`: shared reporting helpers for benchmark artifacts
+- `benchmarks/models.py` / `benchmarks/paths.py`: shared data models and filesystem paths for the harness
+- `benchmarks/baseline_audit.py`: audits registry-pinned baseline bundles (`make bench-audit`)
+- `benchmarks/baseline_delta.py`: human-readable delta summary between two blessed baselines
+- `benchmarks/license_matrix.py`: renders the public corpus license matrix
+
+Subpackages:
+
+- `benchmarks/perf/`: performance harness — import/analysis timing, memory, scaling, and optional web/CLI/transcription phases (`perf/run.py`, `perf/measure.py`)
+- `benchmarks/validation/`: external/offline acoustic anchors and comparators — PTDB-TUG pitch (`ptdb_tug.py`), SpAA-LAB and synthetic formants (`spaa_vowels.py`, `synthetic_formants.py`), PVQD ingestion (`pvqd.py`), and openSMILE exports (`comparators.py`, `export_opensmile.py`)
+- `benchmarks/perception/`: PVQD CAPE-V voice-quality perception model training helpers (`[perception]` extra)
 
 Local-only working data:
 
