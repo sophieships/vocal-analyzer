@@ -154,14 +154,22 @@ baselines for the developer dashboard; it never drives analysis.
 
 | Path | Role |
 |------|------|
-| `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `enroll-reference`, `list-references`), Rich/JSON/Markdown/HTML output |
-| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality (`extract_hnr`, `extract_corrected_voice_quality`), and heuristic sibilant moments (`engine.sibilants`); **`analyzer.analyze_sound` / `analyze_file`** are the main API |
-| `vocal_analyzer.realtime` | Transient live-preview DTOs and streaming engine primitives. Packets are separate from `AnalysisResult`; finalization submits captured audio back through the normal job pipeline. |
-| `vocal_analyzer.models` | Immutable-ish dataclasses: `AnalysisResult` and formant substructures; **`ranges`** encodes the current reference bands (pitch, resonance proxy) used as interpretation overlays |
-| `vocal_analyzer.summaries` | **`interpret_result`** → structured `Insight`s; **`generate_summary`** → short narrative using reference-band framing |
-| `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars |
+| `vocal_analyzer.cli` | Typer app, commands (`analyze`, `history`, `compare`, `config`, `transcribe`, `serve`, `enroll-reference`, `list-references`, `migrate`), Rich/JSON/Markdown/HTML output |
+| `vocal_analyzer.engine` | Audio I/O, pitch (F0), formants (whole + optional per-vowel), voice quality / CPPS / LTAS / perturbation, HNR (`extract_hnr`), intensity, F0–tilt coherence, heuristic sibilant moments, and optional transcription/alignment; **`analyzer.analyze_sound` / `analyze_file`** are the main API |
+| `vocal_analyzer.engine.neural` | Opt-in tier-3 ONNX infrastructure (model cache/manifest/session) plus the WeSpeaker speaker-embedding + cosine-similarity path; never imports `onnxruntime` at package load |
+| `vocal_analyzer.realtime` | Transient live-preview DTOs and the streaming engine (levels, pitch, rolling stats, sibilants, quality, resonance, ring buffer, recorder). Packets are separate from `AnalysisResult`; finalization submits captured audio back through the normal job pipeline. |
+| `vocal_analyzer.models` | Mostly-frozen dataclasses: `AnalysisResult` and its substructures, plus `ranges` (reference bands), `profiles` (goal-profile overlays), `timeline`/`transcription` (alignment + transcript payloads), and `acoustics` (shared constants) |
+| `vocal_analyzer.summaries` | **`metric_registry.build_metric_displays`** — the single profile-aware metric-display contract every surface renders — and **`interpreter.generate_summary`** → a short data-only narrative using reference-band framing |
+| `vocal_analyzer.exercises` | Guided realtime voice exercises: typed definitions/models, an adaptive library seeded from the user's own history, target profiles, and frame/session scoring |
+| `vocal_analyzer.perception` | Optional PVQD CAPE-V voice-quality perception model (feature export, ridge model, prediction, validation) gated behind the `[perception]` extra |
+| `vocal_analyzer.visualizations` | Shared vowel-space / per-vowel SVG chart builders consumed by the HTML report and the web dashboard |
+| `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars; **`enrollments`** stores user speaker references |
+| `vocal_analyzer.web` | FastAPI app factory, REST/benchmark/realtime/docs routers, request/response DTOs (`web/dto`), structured error envelope, SSE job events, preferences/UI-catalog/practice-record stores, and the buildless static UI under `web/static` (see §7b) |
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
+
+> The legacy `src/vocal_analyzer/prom/` directory (a removed self-report
+> module) no longer ships any Python; only build caches may linger there.
 
 ---
 
