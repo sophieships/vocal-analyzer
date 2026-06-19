@@ -116,16 +116,19 @@ function makeFetchStub(bodies) {
   return async (input, init) => {
     const url = typeof input === "string" ? input : input.url;
     const method = (init && init.method) || "GET";
-    // Mutating calls (DELETE held take, POST analyze) are wired by the
-    // save/discard paths; the harness never reaches them for the Home
-    // scenarios, and the Practice summary scenario only renders the recap
-    // (it does not click Save/Discard). Answer them benignly so an
-    // accidental fire does not reject and fail the run.
+    // The render scenarios only READ. Every non-GET call in the surfaces
+    // under test is the save/discard/delete/upload wiring the tests are
+    // supposed NOT to reach (the Home scenarios never click delete/upload;
+    // the Practice summary scenario only renders the recap, never clicks
+    // Save/Discard). So a mutating call here means that wiring fired during
+    // render — a regression. Fail loudly rather than answering a benign 200
+    // that would let it pass silently (mirrors the unrouted-GET throw below).
     if (method !== "GET") {
-      return new Response("{}", {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+      throw new Error(
+        `harness fetch stub received an unexpected ${method} ${url}. ` +
+          "The Home/Practice render scenarios only read; a mutating call " +
+          "means save/discard/delete/upload wiring fired during render.",
+      );
     }
     for (const [pattern, key] of routes) {
       if (pattern.test(url)) {
@@ -231,16 +234,15 @@ async function buildJsdom(bodies) {
 
   // Drain microtasks queued by the startup fetches so the first-visit
   // reveal (state.ready -> render) has run before we serialize.
-  await drainMicrotasks(window_(dom), 8);
+  await drainMicrotasks(8);
 
   return dom;
 }
 
-function window_(dom) {
-  return dom.window;
-}
-
-async function drainMicrotasks(window, rounds) {
+// Let queued microtasks (the async boot/render chains) settle. setImmediate
+// yields a full macrotask turn per round, which drains the microtask queue
+// jsdom schedules its fetch/render continuations on.
+async function drainMicrotasks(rounds) {
   for (let i = 0; i < rounds; i += 1) {
     await new Promise((r) => setImmediate(r));
   }
@@ -300,15 +302,15 @@ async function main() {
   if (view === "practice") {
     window.location.hash = "practice";
     window.VocalAnalyzerPractice.activate();
-    await drainMicrotasks(window, 8);
+    await drainMicrotasks(8);
     renderPracticeSummary(window, scenario.practice || {});
-    await drainMicrotasks(window, 3);
+    await drainMicrotasks(3);
   } else {
     // Home boots on the default (empty) hash; re-activate so the seeded
     // fetch bodies repaint deterministically regardless of boot timing.
     window.location.hash = "home";
     window.VocalAnalyzerHome.activate();
-    await drainMicrotasks(window, 8);
+    await drainMicrotasks(8);
   }
 
   const rootId = view === "practice" ? "practice-view" : "home-view";
