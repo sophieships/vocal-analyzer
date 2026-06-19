@@ -1,10 +1,11 @@
-"""DOM render tests for the Home surface.
+"""DOM render tests for the Home and Practice surfaces.
 
 Sibling to ``test_dom_golden.py`` (the analyzer dashboard golden). Where
 that test pins one fixed renderer's whole-DOM snapshot, this one drives a
 scenario-driven jsdom harness (``tests/web_golden/home_render.mjs``) that
 boots the same shell, seeds the boot-time fetch bodies from a JSON
-scenario, and serializes a target surface (here ``#home-view``).
+scenario, and serializes a target surface (``#home-view`` or
+``#practice-view``).
 
 The assertions are *targeted and structural* rather than a full golden
 snapshot: each test seeds a scenario that forces one branch and asserts
@@ -23,11 +24,16 @@ Covered branches (the issue #318 gaps):
     home.js other blocks via D.renderLayout: hero / standing_strip /
         progress_chart / suggested_focus / recordings / this_month all
         render as data-block sections.
+    practice.js finishSession (post-Stop summary): the recap headline +
+        per-metric stats, and the sampleCount-gated Save button (shown
+        for a voiced take, hidden for an empty/aborted take). Live-mic
+        streaming is out of scope; only the post-stop DOM is driven.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -182,3 +188,59 @@ def test_home_capped_renders_only_cap_rows_with_expander() -> None:
     # oldest (Take 1) is dropped below the fold.
     assert "Take 8" in dom, "newest record should render under the cap"
     assert "Take 1" not in dom, "oldest record should be hidden below the cap"
+
+
+# ── Practice: finishSession post-Stop summary ──────────────────────────────
+
+
+def test_practice_summary_renders_recap_for_voiced_take() -> None:
+    """finishSession renders the recap headline, stats, and a visible Save.
+
+    The seeded take has 8 pitch samples, 7 inside the 165-255 band -> 88%
+    pitch in band; the median of {160,170,175,180,185,190,195,200} is
+    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced".
+    sampleCount > 0 so the Save button is visible (not display:none).
+    """
+    _require_runtime()
+    dom = _render("practice_summary.json")
+    assert 'data-block="summary"' in dom, "summary block missing"
+    assert "1:05 practiced · 88% pitch in band" in dom, "recap headline wrong"
+    # Per-metric stat labels the recap always emits.
+    for label in ("median pitch", "formant disp.", "pitch in band", "voiced time"):
+        assert f">{label}<" in dom, f"missing recap stat: {label}"
+    assert ">183 Hz<" in dom, "median pitch stat did not render"
+    # Save is shown for a voiced take; isolate the Save button markup so a
+    # display:none on it (the empty-take branch) would fail this assertion.
+    save = _save_button(dom)
+    assert "display: none" not in save, "Save button hidden for a voiced take"
+    assert "Discard" in dom, "Discard action missing from the recap"
+
+
+def test_practice_summary_hides_save_for_empty_take() -> None:
+    """finishSession hides Save when the take has no voiced samples.
+
+    sampleCount === 0 -> the recap still shows, but the Save button is
+    display:none so an empty/aborted take cannot enter the practice log.
+    Median pitch/dispersion render as the em-dash placeholder.
+    """
+    _require_runtime()
+    dom = _render("practice_summary_empty.json")
+    assert 'data-block="summary"' in dom, "summary block missing"
+    assert "0:12 practiced · 0% pitch in band" in dom, "empty-take headline wrong"
+    save = _save_button(dom)
+    assert "display: none" in save, "Save button should be hidden for an empty take"
+    # Discard stays available so the user can clear the empty recap.
+    assert "Discard" in dom, "Discard action missing from the empty recap"
+
+
+def _save_button(dom: str) -> str:
+    """Return just the 'Save to practice log' button's opening tag.
+
+    Isolating the button keeps the display:none assertions pinned to the
+    Save control specifically (the gauge panel and other nodes also carry
+    display styles), so a regression that flips Save's visibility is caught
+    without matching an unrelated hidden node.
+    """
+    match = re.search(r"<button[^>]*>Save to practice log</button>", dom)
+    assert match is not None, "Save to practice log button not found in recap"
+    return match.group(0)
