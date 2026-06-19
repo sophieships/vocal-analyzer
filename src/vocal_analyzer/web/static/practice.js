@@ -1271,4 +1271,11 @@
   if (isActive()) activate();
 
   window.VocalAnalyzerPractice = { activate: activate };
+
+  // Test hook (mirrors app.js' window._renderResultPayload): exposes the
+  // post-Stop recap path so the DOM render harness can seed a take's
+  // samples on `state` and drive the real finishSession() — the post-stop
+  // summary DOM is the testable half; live-mic streaming is not. Never read
+  // by production code; the surface attaches it once, at IIFE close.
+  window._practiceTestHooks = { finishSession: finishSession, state: state, ui: ui };
 })();
