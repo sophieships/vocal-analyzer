@@ -1,0 +1,327 @@
+// jsdom harness for the Home / Practice DOM render tests.
+//
+// Usage: node home_render.mjs <scenario-json-path>
+// Writes the normalized serialized DOM of the scenario's target view
+// (#home-view or #practice-view) to stdout.
+//
+// Sibling to render.mjs (the analyzer dashboard golden). Where that
+// harness drives one fixed renderer (window._renderResultPayload), this
+// one boots the same shell but is *scenario-driven*: a JSON file seeds
+// the boot-time fetch responses (so home.js' loadSessions/loadPractice
+// paint real rows) and selects which surface to serialize. The Practice
+// post-stop summary scenario additionally seeds the practice take's
+// samples and drives the real finishSession via its test hook, exercising
+// the post-Stop recap DOM without any live-mic streaming.
+//
+// A scenario file looks like:
+//   {
+//     "view": "home" | "practice",
+//     "fetch": { "sessions": {...}, "practiceRecords": {...}, ... },
+//     "practice": { ...seed for the post-stop summary... }   // view=practice
+//   }
+
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+
+import { serialize } from "./serialize.mjs";
+
+process.on("unhandledRejection", (reason) => {
+  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
+  process.stderr.write(`unhandled rejection: ${message}\n`);
+  process.exit(1);
+});
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..");
+const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
+const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
+
+// External URLs the harness stubs with an empty body (matched by
+// String.prototype.includes). Anything else rejects so a new CDN
+// dependency cannot be silently swallowed — same contract as render.mjs.
+const STUBBED_EXTERNAL_URLS = ["cdn.jsdelivr.net/npm/chart.js"];
+
+class HarnessResourceLoader extends ResourceLoader {
+  fetch(url, options) {
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
+      if (!stubbed) {
+        return Promise.reject(
+          new Error(
+            `harness blocked unknown external URL: ${url}. ` +
+              "If this is an intentional new dependency, add it to " +
+              "STUBBED_EXTERNAL_URLS in home_render.mjs and decide how it " +
+              "should be stubbed.",
+          ),
+        );
+      }
+      return Promise.resolve(Buffer.from(""));
+    }
+    if (url.endsWith(".css")) {
+      // Stylesheets don't affect the DOM-structure assertions and the
+      // production Tailwind bundle uses CSS jsdom's parser rejects.
+      return Promise.resolve(Buffer.from(""));
+    }
+    return super.fetch(url, options);
+  }
+}
+
+// Default boot responses: the same benign canned shapes render.mjs uses,
+// so the shell initializes without throwing. A scenario can override any
+// route's JSON body via its `fetch` map (keyed by the names below).
+function defaultFetchBodies() {
+  return {
+    config: { models: [], default_model: "", show_classification: true },
+    docsLinks: {},
+    sessions: {
+      items: [],
+      next_cursor: null,
+      targets: {
+        pitch: { low: 165, high: 255 },
+        resonance: { low: 1175, high: 1300 },
+      },
+    },
+    references: { references: [] },
+    practiceRecords: { items: [] },
+    preferences: {
+      schema_version: 1,
+      target_overrides: {},
+      layout: {},
+      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+    },
+    exercises: { exercises: [] },
+    uiCatalog: { surfaces: [] },
+  };
+}
+
+function makeFetchStub(bodies) {
+  // Order matters: /docs-links must be checked before the looser /docs
+  // patterns, and /practice-records before /sessions etc. Each entry is a
+  // [regex, bodyKey] — the body is taken from `bodies[key]` so a scenario's
+  // overrides flow through.
+  const routes = [
+    [/\/api\/v1\/config/, "config"],
+    [/\/api\/v1\/docs-links/, "docsLinks"],
+    [/\/api\/v1\/practice-records/, "practiceRecords"],
+    [/\/api\/v1\/sessions/, "sessions"],
+    [/\/api\/v1\/references/, "references"],
+    [/\/api\/v1\/preferences/, "preferences"],
+    [/\/api\/v1\/exercises/, "exercises"],
+    [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
+  ];
+
+  return async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    const method = (init && init.method) || "GET";
+    // Mutating calls (DELETE held take, POST analyze) are wired by the
+    // save/discard paths; the harness never reaches them for the Home
+    // scenarios, and the Practice summary scenario only renders the recap
+    // (it does not click Save/Discard). Answer them benignly so an
+    // accidental fire does not reject and fail the run.
+    if (method !== "GET") {
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    for (const [pattern, key] of routes) {
+      if (pattern.test(url)) {
+        return new Response(JSON.stringify(bodies[key]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    throw new Error(
+      `harness fetch stub has no route for ${url}. ` +
+        "If this is an intentional new boot-time call, add a route in " +
+        "makeFetchStub() (and a default body in defaultFetchBodies()).",
+    );
+  };
+}
+
+async function buildJsdom(bodies) {
+  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const virtualConsole = new VirtualConsole();
+  // Any error-class signal from the page fails the run (the pytest wrapper
+  // treats stderr output as a failure), so a console.warn from a broken
+  // boot fetch or a script-load error cannot pass silently.
+  virtualConsole.on("jsdomError", (err) => {
+    process.stderr.write(`[jsdom] ${err.message}\n`);
+  });
+  virtualConsole.on("error", (...args) => {
+    process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+  });
+  virtualConsole.on("warn", (...args) => {
+    process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
+  });
+
+  const dom = new JSDOM(html, {
+    url: pathToFileURL(INDEX_HTML_PATH).href,
+    runScripts: "dangerously",
+    resources: new HarnessResourceLoader(),
+    pretendToBeVisual: true,
+    virtualConsole,
+    beforeParse(window) {
+      // Freeze time so dateLabel()/"This month" formatting is deterministic.
+      const FROZEN_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
+      const RealDate = window.Date;
+      class FrozenDate extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) {
+            super(FROZEN_NOW);
+          } else {
+            super(...args);
+          }
+        }
+        static now() {
+          return FROZEN_NOW;
+        }
+      }
+      window.Date = FrozenDate;
+
+      window.Chart = class ChartStub {
+        constructor() {}
+        update() {}
+        destroy() {}
+        resize() {}
+      };
+      window.Chart.register = () => {};
+      window.Chart.defaults = { font: {}, color: "" };
+
+      window.HTMLCanvasElement.prototype.getContext = function () {
+        return new Proxy(
+          {},
+          {
+            get() {
+              return () => undefined;
+            },
+          },
+        );
+      };
+
+      window.requestAnimationFrame = (cb) => {
+        window.queueMicrotask(() => cb(window.performance.now()));
+        return 0;
+      };
+      window.cancelAnimationFrame = () => {};
+
+      window.fetch = makeFetchStub(bodies);
+
+      // Practice's start() guards on window.RealtimeClient; the harness
+      // never starts a live take, but keep a no-op so the surface boots.
+      window.EventSource = class {
+        constructor() {}
+        addEventListener() {}
+        close() {}
+      };
+    },
+  });
+
+  await new Promise((resolveLoad) => {
+    if (dom.window.document.readyState === "complete") {
+      resolveLoad();
+    } else {
+      dom.window.addEventListener("load", () => resolveLoad(), { once: true });
+    }
+  });
+
+  // Drain microtasks queued by the startup fetches so the first-visit
+  // reveal (state.ready -> render) has run before we serialize.
+  await drainMicrotasks(window_(dom), 8);
+
+  return dom;
+}
+
+function window_(dom) {
+  return dom.window;
+}
+
+async function drainMicrotasks(window, rounds) {
+  for (let i = 0; i < rounds; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+}
+
+// Seed the practice take's state and drive the real finishSession, so the
+// post-Stop recap renders from data exactly as a live Stop would — minus
+// the un-unit-testable live-mic streaming. Reads the same test hooks the
+// surface attaches at the end of its IIFE.
+function renderPracticeSummary(window, seed) {
+  const hooks = window._practiceTestHooks;
+  if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
+    throw new Error(
+      "window._practiceTestHooks is not exposed — the test hook at the " +
+        "end of practice.js' IIFE failed to attach. Check that it still " +
+        "reads `window._practiceTestHooks = { finishSession, state, ui };`.",
+    );
+  }
+  const state = hooks.state;
+  // The take's samples and tallies that finishSession + L.summarize read.
+  state.pitchSamples = seed.pitchSamples || [];
+  state.dispersionSamples = seed.dispersionSamples || [];
+  state.target = seed.target || { low: 165, high: 255 };
+  state.resonanceTarget = seed.resonanceTarget || null;
+  // finishSession derives duration from startMs/stoppedAtMs (and reports
+  // 0:00 when startMs is falsy — the drop-before-start branch). Use a fixed
+  // non-zero base so a seeded durationSeconds maps to a real clock value.
+  const START_BASE_MS = 1_000_000;
+  state.startMs = START_BASE_MS;
+  state.stoppedAtMs = START_BASE_MS + (seed.durationSeconds || 0) * 1000;
+  state.voicedS = seed.voicedSeconds || 0;
+  state.inTargetS = seed.inTargetSeconds || 0;
+  state.resStableS = seed.resStableSeconds || 0;
+  state.resInTargetS = seed.resInTargetSeconds || 0;
+  state.heldJobId = seed.heldJobId || null;
+  state.exercise = seed.exercise || "";
+  state.exercisesById = seed.exercisesById || {};
+  hooks.finishSession();
+}
+
+async function main() {
+  const scenarioPath = process.argv[2];
+  if (!scenarioPath) {
+    process.stderr.write("usage: node home_render.mjs <scenario-json-path>\n");
+    process.exit(2);
+  }
+
+  const scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
+  const view = scenario.view || "home";
+
+  const bodies = defaultFetchBodies();
+  Object.assign(bodies, scenario.fetch || {});
+
+  const dom = await buildJsdom(bodies);
+  const { window } = dom;
+
+  if (view === "practice") {
+    window.location.hash = "practice";
+    window.VocalAnalyzerPractice.activate();
+    await drainMicrotasks(window, 8);
+    renderPracticeSummary(window, scenario.practice || {});
+    await drainMicrotasks(window, 3);
+  } else {
+    // Home boots on the default (empty) hash; re-activate so the seeded
+    // fetch bodies repaint deterministically regardless of boot timing.
+    window.location.hash = "home";
+    window.VocalAnalyzerHome.activate();
+    await drainMicrotasks(window, 8);
+  }
+
+  const rootId = view === "practice" ? "practice-view" : "home-view";
+  const root = window.document.getElementById(rootId);
+  if (!root) {
+    process.stderr.write(`error: #${rootId} not found in DOM\n`);
+    process.exit(3);
+  }
+
+  process.stdout.write(serialize(root));
+}
+
+main().catch((err) => {
+  process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
+  process.exit(1);
+});
