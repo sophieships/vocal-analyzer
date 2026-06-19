@@ -205,6 +205,28 @@ def test_home_empty_renders_placeholder_not_rows() -> None:
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
+def test_home_linked_practice_folds_into_one_row_with_open_action() -> None:
+    """A linked practice record dedups and takes practiceRow's sessionId arm.
+
+    home_linked.json seeds a practice record whose session_id matches a
+    seeded session. mergedActivity folds the bare session row into the
+    practice row (one take, one row — not two), and renderRecordings'
+    practiceRow takes its sessionId-truthy arm, rendering "Open in Studio"
+    ON the practice row. This pins the DOM-level linked-take branch the
+    unlinked fixtures never reach (the dedup logic itself is unit-tested in
+    test_home_math_js.py).
+    """
+    _require_runtime()
+    dom = _render("home_linked.json")
+    assert dom.count('class="row-rec') == 1, "linked take should collapse to a single row"
+    assert ">Practice<" in dom, "the surviving row should be the practice row"
+    assert "Linked humming" in dom, "practice row's exercise label missing"
+    assert "Open in Studio" in dom, "linked practice row should carry the Open-in-Studio action"
+    # The bare session row was folded away — its label must not surface as a
+    # second, duplicate row.
+    assert "linked-take.wav" not in dom, "bare session row should be suppressed after dedup"
+
+
 def test_home_capped_renders_only_cap_rows_with_expander() -> None:
     """renderRecordings' cap over a MIXED, sorted stream.
 
@@ -253,7 +275,10 @@ def test_practice_summary_renders_recap_for_voiced_take() -> None:
     # Per-metric stat labels the recap always emits.
     for label in ("median pitch", "formant disp.", "pitch in band", "voiced time"):
         assert f">{label}<" in dom, f"missing recap stat: {label}"
-    assert ">183 Hz<" in dom, "median pitch stat did not render"
+    assert ">183 Hz<" in dom, "median pitch stat did not render (.toFixed(0) of 182.5)"
+    # The dispersion stat uses a different formatter (L.roundStep(_, 10), not
+    # toFixed): median of {1180,1200,1250,1300} = 1225 -> rounded to 1230.
+    assert ">1230 Hz<" in dom, "formant dispersion stat did not render via roundStep"
     # Save is shown for a voiced take; isolate the Save button markup so a
     # display:none on it (the empty-take branch) would fail this assertion.
     save = _save_button(dom)
