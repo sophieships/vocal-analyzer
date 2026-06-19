@@ -988,6 +988,7 @@
       <button class="tab" data-view="benchmarks">Benchmark subsystem</button>
       <button class="tab" data-view="impact">Change impact</button>
       <button class="tab" data-view="spectrum">Voice spectrum</button>
+      <button class="tab" data-view="webrt">Web &amp; realtime</button>
     </nav>
 
     <section class="view active" id="pipeline">
@@ -1138,6 +1139,87 @@
       </article>
     </section>
 
+    <section class="view" id="webrt">
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Subsystem</div>
+            <h2>Web &amp; realtime</h2>
+          </div>
+          <p>
+            The CLI is one entrypoint; the local FastAPI dashboard is the other.
+            Both run in-process over the <strong>same shared engine</strong>, so
+            an analysis is identical whichever surface starts it. See
+            <code>ARCHITECTURE.md</code> §7b / §7c for detail.
+          </p>
+        </div>
+
+        <div class="model-tree">
+          <div class="model-card">
+            <strong>FastAPI app — <code>web/app.py:create_app</code></strong>
+            <p>
+              Mounts four routers, then serves the static UI last:
+              <code>/api/v1</code> REST (jobs, sessions, references, config,
+              preferences, practice-records, exercises, profiles, catalog,
+              health), <code>/api/v1/benchmarks</code> (read-only regression /
+              perf dashboard), <code>/api/v1/realtime/ws</code> (live mic), and
+              <code>/docs</code> (pre-rendered user docs). Job progress streams
+              over SSE via <code>web/events.py</code>.
+            </p>
+          </div>
+          <div class="model-card">
+            <strong>Static UI — <code>web/static</code> (buildless vanilla JS)</strong>
+            <p>
+              Four hash-routed surfaces — Home (<code>#home</code>),
+              Analyze/Studio (<code>#analyze</code>), Practice
+              (<code>#practice</code>), Settings (<code>#settings</code>) — plus
+              a developer benchmark dashboard and the realtime dashboard. Pure
+              logic lives in node-tested IIFE modules
+              (<code>descriptors.js</code>, <code>*-logic.js</code>,
+              <code>*-math.js</code>); Tailwind compiles to the committed
+              <code>dist/app.css</code>.
+            </p>
+          </div>
+          <div class="model-card">
+            <strong>Engine reuse — one <code>AnalysisWorkspace</code></strong>
+            <p>
+              <code>web/api.py</code> builds the workspace once; the timeline
+              (<code>engine/timeline.py</code>) and transcript-segment formants
+              (<code>engine/vowel_formants.py</code>) reuse it instead of
+              re-running Praat. The browser receives the
+              <code>AnalysisResult</code>, the timeline, and the transcript.
+            </p>
+          </div>
+          <div class="model-card">
+            <strong>Realtime live preview — <code>realtime/</code> + <code>web/realtime_sessions.py</code></strong>
+            <p>
+              <code>StreamingAnalyzer</code> emits transient
+              <code>RealtimePacket</code>s (schema <code>realtime-packet-v1</code>)
+              over a worker thread with bounded, backpressure-aware queues
+              (session cap 2; 30&nbsp;s idle / 10&nbsp;min wall timeouts). On
+              <strong>Stop</strong> it writes a WAV and submits a
+              <em>normal</em> job, returning a <code>job_id</code> followed over
+              SSE. Preview packets are never persisted as
+              <code>AnalysisResult</code> — separation is enforced by type and
+              schema.
+            </p>
+          </div>
+          <div class="model-card">
+            <strong>Preferences split</strong>
+            <p>
+              Scalar defaults (<code>goal_profile</code>,
+              <code>show_classification</code>, whisper) live in
+              <code>config.toml</code>; structured per-surface
+              <code>layout</code> / <code>display</code> / target overrides live
+              in <code>preferences.json</code> via GET/PATCH
+              <code>/api/v1/preferences</code>, catalog-validated against
+              <code>/api/v1/ui/catalog</code>.
+            </p>
+          </div>
+        </div>
+      </article>
+    </section>
+
     <div class="footer-note">
       <span>Companion docs: <code>ARCHITECTURE.md</code>, <code>ARCHITECTURE_QUICKSTART.md</code>, <code>BENCHMARKS.md</code></span>
       <span>Drift-prone implementation snapshots live in the appendix sections of <code>ARCHITECTURE.md</code></span>
@@ -1211,8 +1293,8 @@
          d:"Additive detail: detects vowel segments via intensity peaks, classifies by F1/F2 position, stability-weighted aggregates."},
         {id:"ar",label:"AnalysisResult",sub:"models/results.py",cx:420,cy:430,w:218,h:52,c:"mint",
          d:"Complete payload: AudioInfo + PitchResult + FormantResult + HarmonicityResult + optional structured VoiceQualityResult and the legacy spectral_tilt alias. __post_init__ back-fills spectral_tilt from VoiceQualityResult.raw_h1_h2_db unless high-F0 suppression applies, in which case spectral_tilt is forced to None so the legacy alias cannot leak a suppressed value. The interchange contract between all subsystems."},
-        {id:"in",label:"interpret_result()",sub:"\u2192 Insight[]",cx:140,cy:570,w:178,h:52,c:"blue",
-         d:"Maps each metric through ranges.classify() \u2192 structured Insight with value, classification, explanation, suggestion."},
+        {id:"in",label:"build_metric_displays()",sub:"\u2192 MetricDisplay[]",cx:140,cy:570,w:178,h:52,c:"blue",
+         d:"summaries/metric_registry.py: the single profile-aware metric-display contract every surface renders; generate_summary() adds the plain-English paragraph."},
         {id:"di",label:"display.render_*()",sub:"cli/display.py",cx:400,cy:570,w:178,h:52,c:"gold",
          d:"Rich terminal tables with spectrum bars, JSON export, or Markdown output. All formats consume the same AnalysisResult."},
         {id:"st",label:"JobStore",sub:"durable jobs",cx:660,cy:570,w:178,h:52,c:"red",
@@ -1745,7 +1827,7 @@
         {name:"download.py", d:"Fetches or materializes raw public corpus assets into local cache."},
         {name:"normalize.py", d:"Converts audio to mono 44.1 kHz WAV with peak normalization."},
         {name:"controls.py", d:"Generates deterministic derived controls to probe edge behavior."},
-        {name:"run.py", d:"Calls analyze_file(), interpret_result(), generate_summary() per entry."},
+        {name:"run.py", d:"Calls analyze_file(), build_metric_displays(), generate_summary() per entry."},
         {name:"Artifacts", d:"metadata.json, results.json, comparison.json, summary.md per run."},
         {name:"compare.py", d:"Stability checks, delta comparisons, classification flip checks, relation groups."},
         {name:"Pass", d:"All metrics within tolerance of blessed baseline."},
