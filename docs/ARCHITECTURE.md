@@ -176,8 +176,11 @@ The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `
 ## 5. Internal module dependency (implementation appendix, drift-prone)
 
 This section is intentionally **implementation-shaped**.
-It shows current direct `vocal_analyzer.*` imports (library layers, not third-party).
-Update it when modules move, split, merge, or invert dependencies.
+It shows the main direct `vocal_analyzer.*` imports among the analysis core
+(library layers, not third-party). It is **not exhaustive** — the `web/dto`,
+`exercises`, and `visualizations` modules consumed by `web.api`, and the many
+leaf edges into `models.results`, are collapsed for legibility. Arrows read
+"imports". Update it when modules move, split, merge, or invert dependencies.
 
 ```mermaid
 flowchart BT
@@ -185,49 +188,84 @@ flowchart BT
     analyze_cmd[cli.analyze_cmd]
     history_cmd[cli.history_cmd]
     display[cli.display]
+    webapi[web.api]
+
     analyzer[engine.analyzer]
     audio[engine.audio]
     pitch[engine.pitch]
     formants[engine.formants]
+    formant_analysis[engine.formant_analysis]
     vowel_seg[engine.vowel_segments]
-    voiceq[engine.harmonicity / engine.voice_quality]
+    vowel_form[engine.vowel_formants]
+    voiceq[engine.voice_quality]
+    hnr[engine.harmonicity]
+    intensity[engine.intensity]
+    coherence[engine.coherence]
     sibilants[engine.sibilants]
+    timeline[engine.timeline]
+    transcription[engine.transcription]
+    neural[engine.neural.*]
+    perception[perception.pvqd_voice_quality]
+
+    registry[summaries.metric_registry]
     interpreter[summaries.interpreter]
     jobs[storage.jobs]
+    enroll[storage.enrollments]
     results[models.results]
     ranges[models.ranges]
+    profiles[models.profiles]
 
     app --> analyze_cmd
     app --> history_cmd
-    analyze_cmd --> display
     analyze_cmd --> analyzer
+    analyze_cmd --> display
+    analyze_cmd --> registry
     analyze_cmd --> interpreter
+    analyze_cmd --> jobs
     history_cmd --> display
     history_cmd --> jobs
-    analyze_cmd --> jobs
-    display --> interpreter
-    display --> results
-    display --> ranges
-    interpreter --> results
-    interpreter --> ranges
-    interpreter --> vowel_seg
-    jobs --> results
+    webapi --> analyzer
+    webapi --> timeline
+    webapi --> vowel_form
+    webapi --> transcription
+    webapi --> registry
+    webapi --> interpreter
+    webapi --> jobs
+    webapi --> enroll
+
     analyzer --> audio
     analyzer --> pitch
     analyzer --> formants
+    analyzer --> formant_analysis
     analyzer --> voiceq
+    analyzer --> hnr
+    analyzer --> intensity
+    analyzer --> coherence
     analyzer --> sibilants
+    analyzer --> neural
+    analyzer --> perception
+    analyzer --> enroll
+    analyzer --> profiles
     analyzer --> results
-    analyzer --> ranges
-    pitch --> results
+
     formants --> pitch
     formants --> vowel_seg
-    formants --> results
+    formants --> formant_analysis
     vowel_seg --> pitch
-    vowel_seg --> results
+    coherence --> profiles
+    coherence --> results
+    registry --> voiceq
+    registry --> profiles
+    interpreter --> profiles
+    display --> registry
+    jobs --> results
+    perception --> results
+    pitch --> results
     voiceq --> results
     sibilants --> results
-    audio --> results
+    timeline --> results
+    transcription --> results
+    registry --> results
 ```
 
 ---
@@ -236,27 +274,31 @@ flowchart BT
 
 High-level path from file to `AnalysisResult`:
 
+Analysis is a **two-phase** flow: `prepare_analysis_workspace` builds the
+reusable Praat state, then `analyze_workspace` runs the extractors in order.
+
 ```mermaid
 sequenceDiagram
-    participant CLI as analyze_cmd
+    participant CLI as analyze_cmd / web.api
     participant AF as analyze_file
     participant A as analyze_sound
-    participant Aud as audio
-    participant P as pitch
-    participant F as formants
-    participant H as voice quality
-    participant S as sibilants
+    participant PW as prepare_analysis_workspace
+    participant AW as analyze_workspace
 
     CLI->>AF: Path, AnalysisConfig
-    AF->>Aud: load_audio, validate_audio
-    AF->>A: Sound, config
-    A->>P: extract_pitch → PitchResult + VoicedFrameInfo
-    A->>F: extract_formants (whole / per_vowel / both)
-    A->>H: extract_hnr + extract_corrected_voice_quality
-    A->>S: extract_sibilant_moments (optional energy heuristic)
+    AF->>A: load_audio → Sound, config
+    A->>PW: validate + clipping + extract_pitch_frame_track + SNR + prepare formants
+    PW-->>A: AnalysisWorkspace (Parselmouth objects kept here)
+    A->>AW: workspace, config
+    Note over AW: formants → voice quality (+ CPPS, LTAS, jitter/shimmer)<br/>→ sibilants → speaker similarity → HNR → intensity<br/>→ F0–tilt coherence → warnings + metric_evidence<br/>→ optional PVQD CAPE-V perception
+    AW-->>A: AnalysisResult
     A-->>AF: AnalysisResult
     AF-->>CLI: AnalysisResult
 ```
+
+Most extractors are best-effort: speaker similarity, PVQD perception, and the
+optional voice-quality complements degrade to `None` (with a reason code in
+`metric_evidence`) rather than failing the whole analysis.
 
 **Formant modes:** `whole` preserves voiced-frame medians (continuity baseline for history and benchmarks). `per_vowel` adds vowel nuclei, stability weighting, and optional aggregates. `both` runs both; `FormantResult` exposes flat `f1_median` / `f2_median` / `f3_median` from **whole-recording first** when present, so downstream UX stays stable.
 
@@ -277,12 +319,17 @@ submits a normal job on stop. Realtime packets are never stored as
 `AnalysisResult` payloads, and the batch report remains the canonical source
 for history, comparisons, and benchmark calibration.
 
-Whisper transcription uses a process-local faster-whisper model cache keyed by
-`(model_name, device, compute_type)`, with locking around construction and
-per-model transcription. This is intentionally an in-memory runtime cache; it
-does not change when transcription runs or what the CLI/web outputs. The cache
-is capped at the single most recently used model so the web model selector does
-not accumulate every model size in memory.
+Whisper transcription resolves a backend before running:
+`engine/transcription.py:resolve_whisper_backend` maps the operator-facing
+`auto` / `faster-whisper` / `mlx` choice to a concrete implementation, where
+`auto` selects the MLX backend (`engine/_whisper_mlx.py`) on macOS arm64 when
+`mlx-whisper` is installed and falls back to faster-whisper
+(`engine/_whisper_faster.py`) otherwise. The faster-whisper path uses a
+process-local model cache keyed by `(model_name, device, compute_type)`, with
+locking around construction and per-model transcription. This is intentionally
+an in-memory runtime cache; it does not change what the CLI/web output. The
+cache is capped at the single most recently used model so the web model selector
+does not accumulate every model size in memory.
 
 ---
 
