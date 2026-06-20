@@ -168,9 +168,6 @@ baselines for the developer dashboard; it never drives analysis.
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
 
-> The legacy `src/vocal_analyzer/prom/` directory (a removed self-report
-> module) no longer ships any Python; only build caches may linger there.
-
 ---
 
 ## 5. Internal module dependency (implementation appendix, drift-prone)
