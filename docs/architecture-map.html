@@ -1682,23 +1682,24 @@
       ];
 
       var depEdges = [
-        {s:"app",t:"analyze_cmd"},{s:"app",t:"history_cmd"},
-        {s:"analyze_cmd",t:"analyzer"},{s:"analyze_cmd",t:"interpreter"},{s:"analyze_cmd",t:"display"},{s:"analyze_cmd",t:"jobs"},
-        {s:"history_cmd",t:"jobs"},{s:"history_cmd",t:"display"},
-        {s:"display",t:"results"},{s:"display",t:"ranges"},
-        {s:"analyzer",t:"audio"},{s:"analyzer",t:"pitch"},{s:"analyzer",t:"formants"},{s:"analyzer",t:"harmonicity"},{s:"analyzer",t:"ranges"},
-        {s:"formants",t:"vowel_seg"},
-        {s:"pitch",t:"results"},{s:"formants",t:"results"},{s:"harmonicity",t:"results"},{s:"audio",t:"results"},
-        {s:"interpreter",t:"ranges"},{s:"interpreter",t:"results"},{s:"interpreter",t:"vowel_seg"},
-        {s:"jobs",t:"results"},
-        {s:"bm_run",t:"analyzer"},{s:"bm_run",t:"interpreter"},{s:"bm_run",t:"bm_manifest"},
-        {s:"bm_compare",t:"results"},
+        {source:"app",target:"analyze_cmd"},{source:"app",target:"history_cmd"},
+        {source:"analyze_cmd",target:"analyzer"},{source:"analyze_cmd",target:"interpreter"},{source:"analyze_cmd",target:"display"},{source:"analyze_cmd",target:"jobs"},
+        {source:"history_cmd",target:"jobs"},{source:"history_cmd",target:"display"},
+        {source:"display",target:"results"},{source:"display",target:"ranges"},
+        {source:"analyzer",target:"audio"},{source:"analyzer",target:"pitch"},{source:"analyzer",target:"formants"},{source:"analyzer",target:"harmonicity"},{source:"analyzer",target:"ranges"},
+        {source:"formants",target:"vowel_seg"},
+        {source:"pitch",target:"results"},{source:"formants",target:"results"},{source:"harmonicity",target:"results"},{source:"audio",target:"results"},
+        {source:"interpreter",target:"ranges"},{source:"interpreter",target:"results"},{source:"interpreter",target:"vowel_seg"},
+        {source:"jobs",target:"results"},
+        {source:"bm_run",target:"analyzer"},{source:"bm_run",target:"interpreter"},{source:"bm_run",target:"bm_manifest"},
+        {source:"bm_compare",target:"results"},
       ];
 
-      /* adjacency (directed) */
+      /* adjacency (directed). Read source/target before d3.forceLink() mutates
+         them from id strings into node references. */
       var downstream = {}, upstream = {};
       depNodes.forEach(function(n){ downstream[n.id] = []; upstream[n.id] = []; });
-      depEdges.forEach(function(e){ downstream[e.s].push(e.t); upstream[e.t].push(e.s); });
+      depEdges.forEach(function(e){ downstream[e.source].push(e.target); upstream[e.target].push(e.source); });
 
       function bfs(start, adj) {
         var visited = new Set([start]), queue = [start];
