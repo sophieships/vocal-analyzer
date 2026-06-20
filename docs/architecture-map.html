@@ -610,8 +610,11 @@
 
     .dm-field:hover, .dm-field.hl { background: rgba(246,190,96,0.08); color: var(--text); }
     .dm-ftype { color: var(--accent-2); }
-    .dm-kids { overflow: hidden; max-height: 0; transition: max-height 220ms ease; }
-    .dm-kids.open { max-height: 999px; }
+    /* Use display rather than a max-height cap: the AnalysisResult subtree is
+       deeper than any fixed cap, and nested max-height transitions did not
+       reliably collapse the top-level containers. */
+    .dm-kids { display: none; }
+    .dm-kids.open { display: block; }
     .dm-inactive { opacity: 0.2; transition: opacity 200ms; }
 
     .json-panel {
