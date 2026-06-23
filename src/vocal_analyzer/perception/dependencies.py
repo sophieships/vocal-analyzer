@@ -11,6 +11,17 @@ OPTIONAL_PERCEPTION_DEPENDENCIES: Final[tuple[str, ...]] = (
     "statsmodels",
 )
 
+# Import module names whose install/distribution package name differs. Modules
+# absent from this mapping install under their own name.
+_INSTALL_PACKAGE_NAMES: Final[dict[str, str]] = {
+    "sklearn": "scikit-learn",
+}
+
+
+def _install_package_name(module_name: str) -> str:
+    """Return the install/distribution package name for an import module."""
+    return _INSTALL_PACKAGE_NAMES.get(module_name, module_name)
+
 
 class PerceptionDependencyError(ImportError):
     """Raised when a workflow needs the optional perception extra."""
@@ -35,7 +46,7 @@ def require_perception_dependencies() -> None:
     missing = missing_perception_dependencies()
     if not missing:
         return
-    missing_list = ", ".join(missing)
+    missing_list = ", ".join(_install_package_name(module) for module in missing)
     raise PerceptionDependencyError(
         "The optional perception dependencies are required for this workflow. "
         f"Missing: {missing_list}. Install with `uv sync --extra perception`."

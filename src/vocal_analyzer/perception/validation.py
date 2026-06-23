@@ -62,11 +62,17 @@ class RegressionScore:
 
     @property
     def macro_r2(self) -> float:
-        return float(np.nanmean([metric.r2 for metric in self.target_metrics]))
+        return _macro_mean(
+            [metric.r2 for metric in self.target_metrics],
+            metric_label="R2",
+        )
 
     @property
     def macro_mae(self) -> float:
-        return float(np.nanmean([metric.mae for metric in self.target_metrics]))
+        return _macro_mean(
+            [metric.mae for metric in self.target_metrics],
+            metric_label="MAE",
+        )
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -445,6 +451,23 @@ def held_out_ridge_score(
         bootstrap_iterations=bootstrap_iterations,
         random_seed=random_seed,
     )
+
+
+def _macro_mean(target_scores: list[float], *, metric_label: str) -> float:
+    """Average finite per-target scores, failing loudly when none are valid.
+
+    Per-target metrics may legitimately be unavailable (for example a
+    constant-target R2 is NaN). Macro aggregation skips those unavailable
+    scores, but a macro value computed from *no* valid target scores would
+    silently misrepresent the model and must instead raise.
+    """
+    valid_scores = [score for score in target_scores if isfinite(score)]
+    if not valid_scores:
+        raise ValueError(
+            f"Cannot compute macro {metric_label}: no valid target "
+            f"{metric_label} scores were available across targets"
+        )
+    return float(np.mean(valid_scores))
 
 
 def _as_group_array(groups: npt.ArrayLike) -> npt.NDArray[np.str_]:

@@ -128,6 +128,7 @@ class RidgeModel:
         if x.shape[1] != len(self.feature_names):
             raise ValueError("features column count must match feature_names")
         x_imputed = _impute_nan_features(x, self.imputation_values)
+        _reject_non_finite_features(x_imputed, self.feature_names)
         return x_imputed @ self.coefficients.T + self.intercepts
 
     def to_dict(self) -> dict[str, object]:
@@ -227,6 +228,34 @@ def _impute_nan_features(features: FloatArray, imputation_values: FloatArray) ->
     if features.shape[1] != imputation_values.shape[0]:
         raise ValueError("imputation_values length must match feature columns")
     return np.where(np.isnan(features), imputation_values, features)
+
+
+def _reject_non_finite_features(
+    features: FloatArray,
+    feature_names: tuple[str, ...],
+) -> None:
+    """Reject post-imputation rows that still hold non-finite values.
+
+    Missing values (NaN) are mean-imputed before this check, so any remaining
+    non-finite value (for example ``inf``) cannot be validly imputed and must
+    fail loudly rather than silently propagating into predictions.
+
+    This is a backstop for direct/programmatic ``predict`` callers that pass raw
+    feature arrays. The standard ``export_feature_vector`` pipeline deliberately
+    maps non-finite values to NaN (treated as missing), so they are mean-imputed
+    rather than reaching this guard.
+    """
+    non_finite_columns = (~np.isfinite(features)).any(axis=0)
+    if not non_finite_columns.any():
+        return
+    offending_names = [
+        feature_names[int(column_index)]
+        for column_index in np.flatnonzero(non_finite_columns)
+    ]
+    raise ValueError(
+        "Cannot predict from non-finite feature values that cannot be imputed: "
+        + ", ".join(offending_names)
+    )
 
 
 def _string_tuple(value: object, field_name: str) -> tuple[str, ...]:

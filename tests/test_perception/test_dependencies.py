@@ -35,3 +35,24 @@ def test_require_perception_dependencies_reports_missing_extra(
     assert missing_perception_dependencies() == ("sklearn",)
     with pytest.raises(PerceptionDependencyError, match="uv sync --extra perception"):
         require_perception_dependencies()
+
+
+def test_dependency_error_reports_install_package_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_find_spec(module_name: str) -> importlib.machinery.ModuleSpec | None:
+        if module_name == "sklearn":
+            return None
+        return importlib.machinery.ModuleSpec(module_name, loader=None)
+
+    monkeypatch.setattr(dependencies, "find_spec", fake_find_spec)
+
+    with pytest.raises(PerceptionDependencyError) as exc_info:
+        require_perception_dependencies()
+
+    message = str(exc_info.value)
+    # The import module name differs from the install/distribution name; the
+    # user-facing error must name the package they can actually install.
+    assert "scikit-learn" in message
+    assert "sklearn" not in message
+    assert "uv sync --extra perception" in message

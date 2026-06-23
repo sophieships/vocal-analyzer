@@ -112,6 +112,10 @@ def _coerce_feature_value(value: object) -> float:
         return nan
     if value is None:
         return nan
+    # bool is an int subclass; acoustic features are numeric, so reject booleans
+    # rather than silently coercing them to 0.0/1.0.
+    if isinstance(value, bool):
+        raise ValueError(f"Unsupported feature value {value!r}")
     if isinstance(value, (int, float)):
         return _feature_value(value)
     raise ValueError(f"Unsupported feature value {value!r}")
