@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import (
     FEATURE_NAMES,
     FEATURE_SCHEMA_VERSION,
     FeatureVector,
+    _coerce_feature_value,
     export_feature_vector,
 )
 
@@ -97,3 +100,23 @@ def test_feature_vector_does_not_export_suppressed_raw_h1_h2() -> None:
 
     raw_h1_h2_index = FEATURE_NAMES.index("voice_raw_h1_h2_db")
     assert np.isnan(vector.as_array()[raw_h1_h2_index])
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_coerce_feature_value_rejects_booleans(value: bool) -> None:
+    # Booleans are subclasses of int but feature vectors are acoustic numeric
+    # values, so they must be rejected rather than coerced to 0.0/1.0.
+    with pytest.raises(ValueError, match="Unsupported feature value"):
+        _coerce_feature_value(value)
+
+
+def test_coerce_feature_value_preserves_int_and_float() -> None:
+    assert _coerce_feature_value(3) == 3.0
+    assert _coerce_feature_value(2.5) == 2.5
+    assert _coerce_feature_value(-7) == -7.0
+
+
+def test_coerce_feature_value_keeps_explicit_missing_as_nan() -> None:
+    assert math.isnan(_coerce_feature_value(None))
+    assert math.isnan(_coerce_feature_value("nan"))
+    assert math.isnan(_coerce_feature_value("NaN"))
