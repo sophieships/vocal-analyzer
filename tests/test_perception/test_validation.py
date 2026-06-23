@@ -9,6 +9,8 @@ from vocal_analyzer.perception.validation import (
     RATER_GROUP_CIS,
     RATER_GROUP_TRANS_NONBINARY,
     VALIDATION_SCHEMA_VERSION,
+    RegressionScore,
+    TargetRegressionMetrics,
     cross_validate_ridge,
     cross_validate_ridge_by_rater_group,
     grouped_k_fold_indices,
@@ -17,6 +19,18 @@ from vocal_analyzer.perception.validation import (
     normalize_rater_group,
     score_predictions,
 )
+
+
+def _metric(target_name: str, r2: float, mae: float) -> TargetRegressionMetrics:
+    return TargetRegressionMetrics(
+        target_name=target_name,
+        r2=r2,
+        mae=mae,
+        r2_ci_low=float("nan"),
+        r2_ci_high=float("nan"),
+        mae_ci_low=mae,
+        mae_ci_high=mae,
+    )
 
 
 def test_grouped_k_fold_indices_prevent_speaker_leakage() -> None:
@@ -197,3 +211,72 @@ def test_cross_validate_ridge_by_rater_group_skips_undersized_group() -> None:
     assert report.skipped_groups[0].reason == "insufficient_speaker_groups_for_requested_splits"
     assert report.skipped_groups[0].n_samples == 2
     assert report.skipped_groups[0].n_speaker_groups == 2
+
+
+def test_score_predictions_constant_target_reports_unavailable_r2() -> None:
+    # A constant target has zero variance, so R2 is undefined and represented
+    # as NaN per target rather than silently coerced to a number.
+    score = score_predictions(
+        [[5.0], [5.0], [5.0], [5.0]],
+        [[5.1], [4.9], [5.2], [4.8]],
+        target_names=("severity",),
+        bootstrap_iterations=50,
+        random_seed=0,
+    )
+
+    metric = score.target_metrics[0]
+    assert np.isnan(metric.r2)
+    # Bootstrap resamples of a constant target are also undefined, so the R2 CI
+    # is NaN while the MAE CI remains finite.
+    assert np.isnan(metric.r2_ci_low)
+    assert np.isnan(metric.r2_ci_high)
+    assert np.isfinite(metric.mae_ci_low)
+    assert np.isfinite(metric.mae_ci_high)
+
+
+def test_score_predictions_all_nan_r2_bootstrap_yields_nan_ci() -> None:
+    # Every bootstrap resample of a constant target produces a NaN R2, so the
+    # percentile CI collapses to NaN instead of being computed from no samples.
+    score = score_predictions(
+        [[2.0], [2.0], [2.0]],
+        [[2.0], [2.5], [1.5]],
+        target_names=("roughness",),
+        bootstrap_iterations=100,
+        random_seed=11,
+    )
+
+    metric = score.target_metrics[0]
+    assert np.isnan(metric.r2_ci_low)
+    assert np.isnan(metric.r2_ci_high)
+
+
+def test_regression_score_macro_aggregates_over_valid_targets() -> None:
+    # Macro aggregation ignores an unavailable (NaN) target R2 and averages the
+    # remaining valid scores.
+    score = RegressionScore(
+        target_metrics=(
+            _metric("a", r2=0.8, mae=0.5),
+            _metric("b", r2=float("nan"), mae=0.7),
+        ),
+        n_samples=10,
+    )
+
+    assert score.macro_r2 == pytest.approx(0.8)
+    assert score.macro_mae == pytest.approx(0.6)
+
+
+def test_regression_score_macro_r2_fails_when_no_valid_target_scores() -> None:
+    # With every target R2 unavailable, a macro score would be computed from no
+    # valid target scores, which must fail loudly rather than silently report.
+    score = RegressionScore(
+        target_metrics=(
+            _metric("a", r2=float("nan"), mae=0.5),
+            _metric("b", r2=float("nan"), mae=0.7),
+        ),
+        n_samples=10,
+    )
+
+    with pytest.raises(ValueError, match="no valid target R2 scores"):
+        _ = score.macro_r2
+    with pytest.raises(ValueError, match="no valid target R2 scores"):
+        score.to_dict()
