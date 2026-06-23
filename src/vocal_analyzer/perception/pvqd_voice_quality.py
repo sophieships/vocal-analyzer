@@ -37,6 +37,15 @@ PVQD_VALIDATION_BOUNDARY = (
 )
 
 
+class PVQDArtifactError(Exception):
+    """A committed PVQD artifact exists but is corrupt or schema-drifted.
+
+    Distinct from a benign missing artifact (``FileNotFoundError`` /
+    ``None``): an artifact that is present but malformed is an environment
+    defect that callers should surface, not silently degrade to "no model".
+    """
+
+
 @dataclass(frozen=True)
 class PVQDVoiceQualityArtifact:
     """Blessed runtime model artifact with validation uncertainty metadata."""
@@ -127,18 +136,40 @@ def load_pvqd_voice_quality_artifact(
 
 @lru_cache(maxsize=1)
 def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | None:
+    """Load the packaged PVQD artifact.
+
+    Returns ``None`` only when no artifact is installed (a benign,
+    expected state). A present-but-corrupt artifact is an environment
+    defect and is re-raised as :class:`PVQDArtifactError` so callers can
+    distinguish "model not installed" from "artifact invalid" rather than
+    silently degrading both to "no model".
+    """
+    artifact = files("vocal_analyzer.perception").joinpath(
+        PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
+    )
     try:
-        artifact = files("vocal_analyzer.perception").joinpath(
-            PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
-        )
-        payload = cast(dict[str, object], json.loads(artifact.read_text()))
-        return PVQDVoiceQualityArtifact.from_dict(payload)
+        raw_text = artifact.read_text()
     except FileNotFoundError:
         logger.info("No blessed PVQD voice-quality perception artifact is installed.")
         return None
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
-        logger.exception("Failed to load blessed PVQD voice-quality perception artifact.")
-        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        # The artifact is present but cannot be read (permissions, not a file,
+        # non-UTF-8 bytes). That is an environment defect like a corrupt
+        # artifact, not a benign missing one, so surface it through the same
+        # PVQDArtifactError channel rather than letting it escape uncaught and
+        # be mislabeled as a domain prediction failure downstream.
+        raise PVQDArtifactError(
+            "Blessed PVQD voice-quality perception artifact is present but "
+            "unreadable."
+        ) from exc
+    try:
+        payload = cast(dict[str, object], json.loads(raw_text))
+        return PVQDVoiceQualityArtifact.from_dict(payload)
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+        raise PVQDArtifactError(
+            "Blessed PVQD voice-quality perception artifact is corrupt or "
+            "schema-drifted."
+        ) from exc
 
 
 def predict_pvqd_voice_quality(

@@ -279,6 +279,12 @@
     "uncertainty_mae": 11.515055656940756,
     "validation_boundary": "PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical diagnosis, or treatment outcome validation."
   },
+  "correction_failure": {
+    "file_ids": [],
+    "n_correction_failed": 0,
+    "n_total": 296,
+    "policy": "retained_in_training_and_flagged"
+  },
   "cross_validation": {
     "alpha": 1.0,
     "groups": [

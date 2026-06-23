@@ -77,7 +77,10 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
-from vocal_analyzer.perception.pvqd_voice_quality import predict_pvqd_voice_quality
+from vocal_analyzer.perception.pvqd_voice_quality import (
+    PVQDArtifactError,
+    predict_pvqd_voice_quality,
+)
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
@@ -893,14 +896,67 @@ def analyze_workspace(
         ),
         voiced_times=voiced_info.voiced_times,
     )
-    if config.enable_voice_quality_perception:
-        try:
-            result.voice_quality_perception = predict_pvqd_voice_quality(result)
-        except Exception:
-            logger.exception(
-                "PVQD voice-quality perception failed; continuing without it."
-            )
+    _attach_voice_quality_perception(result, config, audio_info.file_path)
     return result
+
+
+def _attach_voice_quality_perception(
+    result: AnalysisResult,
+    config: AnalysisConfig,
+    file_path: str,
+) -> None:
+    """Attach the PVQD perception prediction, or a structured unavailable signal.
+
+    Runtime perception failures must never crash analysis, but degrading every
+    failure to ``voice_quality_perception=None`` hides *why* it is missing from
+    UI/API clients. This records a ``metric_evidence["voice_quality_perception"]``
+    reason code so clients can distinguish a disabled model, a missing artifact,
+    a corrupt/schema-drifted artifact, and a runtime prediction failure. The
+    successful path leaves no evidence entry: the prediction itself carries its
+    metadata, and an absent entry means "available".
+    """
+    if not config.enable_voice_quality_perception:
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+            confidence="unavailable",
+            reasons=("perception_disabled",),
+        )
+        return
+    try:
+        prediction = predict_pvqd_voice_quality(result)
+    except PVQDArtifactError:
+        # Present-but-corrupt artifact: an environment defect, not a benign
+        # missing model. Surface it distinctly from a domain prediction failure.
+        logger.exception(
+            "PVQD voice-quality perception artifact is invalid for %s; "
+            "continuing without it.",
+            file_path,
+        )
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+            confidence="unavailable",
+            reasons=("perception_artifact_invalid",),
+        )
+        return
+    except Exception:
+        # Domain prediction failure (e.g. feature schema mismatch, model
+        # arithmetic). Isolated so analysis still returns, but flagged.
+        logger.exception(
+            "PVQD voice-quality perception prediction failed for %s; "
+            "continuing without it.",
+            file_path,
+        )
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+            confidence="unavailable",
+            reasons=("perception_prediction_failed",),
+        )
+        return
+    if prediction is None:
+        # No artifact is installed — a benign, expected configuration.
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+            confidence="unavailable",
+            reasons=("perception_artifact_missing",),
+        )
+        return
+    result.voice_quality_perception = prediction
 
 
 def analyze_sound(
