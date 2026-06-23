@@ -280,3 +280,18 @@ def test_regression_score_macro_r2_fails_when_no_valid_target_scores() -> None:
         _ = score.macro_r2
     with pytest.raises(ValueError, match="no valid target R2 scores"):
         score.to_dict()
+
+
+def test_regression_score_macro_mae_fails_when_no_valid_target_scores() -> None:
+    # The shared aggregator is parameterized by metric label, so the MAE failure
+    # path must report MAE (not R2) when no valid MAE scores are available.
+    score = RegressionScore(
+        target_metrics=(
+            _metric("a", r2=0.5, mae=float("nan")),
+            _metric("b", r2=0.7, mae=float("nan")),
+        ),
+        n_samples=10,
+    )
+
+    with pytest.raises(ValueError, match="no valid target MAE scores"):
+        _ = score.macro_mae

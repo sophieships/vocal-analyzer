@@ -120,3 +120,17 @@ def test_coerce_feature_value_keeps_explicit_missing_as_nan() -> None:
     assert math.isnan(_coerce_feature_value(None))
     assert math.isnan(_coerce_feature_value("nan"))
     assert math.isnan(_coerce_feature_value("NaN"))
+
+
+def test_feature_vector_from_dict_rejects_boolean_value() -> None:
+    # Issue #284 names from_dict specifically: a boolean anywhere in the
+    # serialized values must be rejected end-to-end, not coerced to 0.0/1.0.
+    payload = {
+        "schema_version": FEATURE_SCHEMA_VERSION,
+        "names": list(FEATURE_NAMES),
+        "values": [0.0] * len(FEATURE_NAMES),
+    }
+    payload["values"][3] = True
+
+    with pytest.raises(ValueError, match="Unsupported feature value"):
+        FeatureVector.from_dict(payload)

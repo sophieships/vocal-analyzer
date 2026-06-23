@@ -149,3 +149,13 @@ def test_ridge_model_predict_rejects_all_invalid_feature_row() -> None:
 
     with pytest.raises(ValueError, match=r"non-finite.*x0.*x1"):
         model.predict(np.asarray([np.inf, -np.inf]))
+
+
+def test_ridge_model_predict_rejects_inf_in_one_row_of_a_batch() -> None:
+    model = _fitted_ridge_model()
+    # A multi-row batch where only the second row holds a non-finite value: the
+    # column-wise guard must still reject the whole batch and name the feature.
+    batch = np.asarray([[1.0, 2.0], [np.inf, 3.0]])
+
+    with pytest.raises(ValueError, match=r"non-finite.*x0"):
+        model.predict(batch)

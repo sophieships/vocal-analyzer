@@ -239,6 +239,11 @@ def _reject_non_finite_features(
     Missing values (NaN) are mean-imputed before this check, so any remaining
     non-finite value (for example ``inf``) cannot be validly imputed and must
     fail loudly rather than silently propagating into predictions.
+
+    This is a backstop for direct/programmatic ``predict`` callers that pass raw
+    feature arrays. The standard ``export_feature_vector`` pipeline deliberately
+    maps non-finite values to NaN (treated as missing), so they are mean-imputed
+    rather than reaching this guard.
     """
     non_finite_columns = (~np.isfinite(features)).any(axis=0)
     if not non_finite_columns.any():
