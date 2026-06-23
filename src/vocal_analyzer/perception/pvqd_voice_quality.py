@@ -152,6 +152,16 @@ def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | No
     except FileNotFoundError:
         logger.info("No blessed PVQD voice-quality perception artifact is installed.")
         return None
+    except (OSError, UnicodeDecodeError) as exc:
+        # The artifact is present but cannot be read (permissions, not a file,
+        # non-UTF-8 bytes). That is an environment defect like a corrupt
+        # artifact, not a benign missing one, so surface it through the same
+        # PVQDArtifactError channel rather than letting it escape uncaught and
+        # be mislabeled as a domain prediction failure downstream.
+        raise PVQDArtifactError(
+            "Blessed PVQD voice-quality perception artifact is present but "
+            "unreadable."
+        ) from exc
     try:
         payload = cast(dict[str, object], json.loads(raw_text))
         return PVQDVoiceQualityArtifact.from_dict(payload)
