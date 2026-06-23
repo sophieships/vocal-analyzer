@@ -96,6 +96,20 @@ def test_blessed_report_stays_inside_production_gates() -> None:
     assert report["gates"]["passed"] is True
 
 
+def test_blessed_report_carries_correction_failure_provenance() -> None:
+    # #280: the shipped validation report must state how voice-quality
+    # correction-failed samples were handled. The blessed v1 run had zero
+    # correction failures, but the provenance block must be present and explicit
+    # so a re-bless that introduces failures cannot do so silently.
+    correction_failure = _report()["correction_failure"]
+
+    assert correction_failure["policy"] == "retained_in_training_and_flagged"
+    assert correction_failure["n_total"] == _report()["file_count"]
+    assert correction_failure["n_correction_failed"] == len(
+        correction_failure["file_ids"]
+    )
+
+
 def test_committed_runtime_artifact_matches_report_held_out_mae() -> None:
     # The packaged runtime artifact's uncertainty/target MAE are derived from the
     # report's held-out scores; pin that they stayed in lockstep at bless time.
@@ -177,6 +191,19 @@ def _duplicate_entry_id(payload: dict) -> None:
     payload["entries"][1] = deepcopy(payload["entries"][0])
 
 
+def _entry_not_an_object(payload: dict) -> None:
+    payload["entries"][0] = "not an object"
+
+
+def _entry_empty_tags(payload: dict) -> None:
+    payload["entries"][0]["tags"] = []
+
+
+def _entry_id_mismatch(payload: dict) -> None:
+    # entry_id no longer derives from rating_file_id -> consistency check fails.
+    payload["entries"][0]["entry_id"] = "pvqd-not-the-rating-id-enss"
+
+
 @pytest.mark.parametrize(
     "mutator, match",
     [
@@ -191,6 +218,9 @@ def _duplicate_entry_id(payload: dict) -> None:
         (_drop_rater_aggregation, "requires rater aggregation"),
         (_entries_not_a_list, "entries must be a list"),
         (_duplicate_entry_id, "duplicate entry IDs"),
+        (_entry_not_an_object, "entry must be an object"),
+        (_entry_empty_tags, "tags must be a non-empty list"),
+        (_entry_id_mismatch, "does not match rating_file_id"),
     ],
 )
 def test_load_rated_manifest_rejects_corrupt_provenance(
