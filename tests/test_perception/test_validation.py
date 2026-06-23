@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+import vocal_analyzer.perception.validation as validation_module
 from vocal_analyzer.perception.validation import (
     RATER_GROUP_CIS,
     RATER_GROUP_TRANS_NONBINARY,
@@ -101,6 +102,116 @@ def test_cross_validate_ridge_recovers_known_grouped_synthetic_regression() -> N
     assert report.score.n_samples == speaker_ids.size
     assert report.score.macro_r2 > 0.999
     assert report.score.macro_mae < 1e-5
+
+
+def _synthetic_grouped_regression(
+    n_speakers: int = 12,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    speaker_ids = np.repeat([f"speaker-{idx:02d}" for idx in range(n_speakers)], 2)
+    x0 = np.arange(speaker_ids.size, dtype=np.float64)
+    x1 = np.sin(x0 / 4.0)
+    features = np.column_stack([x0, x1])
+    targets = np.column_stack([
+        3.0 + 1.5 * x0 - 0.25 * x1,
+        -4.0 + 0.1 * x0 + 2.0 * x1,
+    ])
+    return features, targets, speaker_ids
+
+
+def test_cross_validate_ridge_predicts_every_held_out_row_once() -> None:
+    # The honest grouped fold generator covers every row exactly once, so the
+    # coverage guard is a no-op and scoring proceeds on fully-filled predictions.
+    features, targets, speaker_ids = _synthetic_grouped_regression()
+
+    report = cross_validate_ridge(
+        features,
+        targets,
+        groups=speaker_ids,
+        feature_names=("x0", "x1"),
+        target_names=("severity", "roughness"),
+        n_splits=4,
+        alpha=1e-9,
+        bootstrap_iterations=10,
+        random_seed=3,
+    )
+
+    assert report.score.n_samples == speaker_ids.size
+
+
+def test_cross_validate_ridge_raises_when_a_fold_skips_a_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Regression guard: a fold generator that drops a held-out row leaves that
+    # preallocated prediction uninitialized. Coverage tracking must raise before
+    # scoring rather than silently scoring garbage memory.
+    features, targets, speaker_ids = _synthetic_grouped_regression()
+
+    def fold_generator_skipping_last_row(*args: object, **kwargs: object):
+        honest_folds = grouped_k_fold_indices(*args, **kwargs)
+        skipped_row = features.shape[0] - 1
+        trimmed_folds = []
+        for train_indices, test_indices in honest_folds:
+            trimmed_folds.append((
+                train_indices,
+                test_indices[test_indices != skipped_row].astype(np.int64),
+            ))
+        return tuple(trimmed_folds)
+
+    monkeypatch.setattr(
+        validation_module,
+        "grouped_k_fold_indices",
+        fold_generator_skipping_last_row,
+    )
+
+    with pytest.raises(ValueError, match="predict every held-out row exactly once"):
+        cross_validate_ridge(
+            features,
+            targets,
+            groups=speaker_ids,
+            feature_names=("x0", "x1"),
+            target_names=("severity", "roughness"),
+            n_splits=4,
+            alpha=1e-9,
+            bootstrap_iterations=10,
+            random_seed=3,
+        )
+
+
+def test_cross_validate_ridge_raises_when_a_fold_repredicts_a_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The complementary failure: a fold generator that places a row in two
+    # held-out folds overwrites an already-scored prediction. Coverage tracking
+    # flags rows predicted more than once.
+    features, targets, speaker_ids = _synthetic_grouped_regression()
+
+    def fold_generator_duplicating_first_row(*args: object, **kwargs: object):
+        honest_folds = list(grouped_k_fold_indices(*args, **kwargs))
+        _, first_test = honest_folds[0]
+        honest_folds[1] = (
+            honest_folds[1][0],
+            np.append(honest_folds[1][1], first_test[0]).astype(np.int64),
+        )
+        return tuple(honest_folds)
+
+    monkeypatch.setattr(
+        validation_module,
+        "grouped_k_fold_indices",
+        fold_generator_duplicating_first_row,
+    )
+
+    with pytest.raises(ValueError, match="predicted more than once"):
+        cross_validate_ridge(
+            features,
+            targets,
+            groups=speaker_ids,
+            feature_names=("x0", "x1"),
+            target_names=("severity", "roughness"),
+            n_splits=4,
+            alpha=1e-9,
+            bootstrap_iterations=10,
+            random_seed=3,
+        )
 
 
 def test_held_out_ridge_score_uses_grouped_holdout() -> None:

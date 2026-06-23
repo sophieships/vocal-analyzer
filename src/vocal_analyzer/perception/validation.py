@@ -288,6 +288,12 @@ def cross_validate_ridge(
     group_array = _as_group_array(groups)
     _validate_row_counts(x, y, group_array)
     predictions = np.empty_like(y, dtype=np.float64)
+    # ``predictions`` is preallocated with uninitialized memory, so every
+    # held-out row must be written exactly once before scoring. A grouped fold
+    # generator that skipped (or double-counted) a row would otherwise leak
+    # garbage values into the scored predictions; track per-row coverage and
+    # fail loudly rather than silently scoring uninitialized rows.
+    prediction_counts = np.zeros(y.shape[0], dtype=np.int64)
     folds = grouped_k_fold_indices(
         group_array,
         n_splits=n_splits,
@@ -302,6 +308,8 @@ def cross_validate_ridge(
             alpha=alpha,
         )
         predictions[test_indices] = model.predict(x[test_indices])
+        prediction_counts[test_indices] += 1
+    _assert_full_prediction_coverage(prediction_counts)
     score = score_predictions(
         y,
         predictions,
@@ -524,6 +532,25 @@ def _as_target_matrix(values: npt.ArrayLike) -> FloatArray:
     if array.ndim != 2:
         raise ValueError("targets must be a 2D array")
     return array
+
+
+def _assert_full_prediction_coverage(prediction_counts: IndexArray) -> None:
+    """Require every held-out row to be predicted exactly once.
+
+    Predictions are preallocated with uninitialized memory and filled per
+    fold, so a fold generator that skips a row (count 0) or covers it in more
+    than one held-out fold (count > 1) would silently score garbage or
+    overwritten values. Both cases must raise before scoring.
+    """
+    if np.all(prediction_counts == 1):
+        return
+    unpredicted = np.flatnonzero(prediction_counts == 0)
+    repredicted = np.flatnonzero(prediction_counts > 1)
+    raise ValueError(
+        "Cross-validation folds must predict every held-out row exactly once; "
+        f"rows never predicted: {unpredicted.tolist()}; "
+        f"rows predicted more than once: {repredicted.tolist()}"
+    )
 
 
 def _validate_row_counts(
