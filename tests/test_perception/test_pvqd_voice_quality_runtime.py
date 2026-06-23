@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
+import vocal_analyzer.perception.pvqd_voice_quality as pvqd_module
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import FEATURE_NAMES
 from vocal_analyzer.perception.models import RidgeModel
@@ -14,12 +16,29 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
     PVQD_VOICE_QUALITY_MODEL_NAME,
     PVQD_VOICE_QUALITY_MODEL_VERSION,
     PVQD_VOICE_QUALITY_TARGET_NAMES,
+    PVQDArtifactError,
     PVQDVoiceQualityArtifact,
+    _load_default_pvqd_voice_quality_artifact,
     load_pvqd_voice_quality_artifact,
     predict_pvqd_voice_quality,
 )
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
+
+
+class _FakeResource:
+    """Minimal importlib.resources Traversable stand-in for one resource file."""
+
+    def __init__(self, text: str | None) -> None:
+        self._text = text
+
+    def joinpath(self, _name: str) -> _FakeResource:
+        return self
+
+    def read_text(self, *args: object, **kwargs: object) -> str:
+        if self._text is None:
+            raise FileNotFoundError("artifact not installed")
+        return self._text
 
 
 def _artifact_payload() -> dict[str, object]:
@@ -73,6 +92,55 @@ def test_predict_pvqd_voice_quality_uses_blessed_model_metadata() -> None:
     assert prediction.uncertainty_mae == 6.5
     assert prediction.model_name == PVQD_VOICE_QUALITY_MODEL_NAME
     assert prediction.model_version == PVQD_VOICE_QUALITY_MODEL_VERSION
+
+
+def _patch_default_artifact_resource(
+    monkeypatch: pytest.MonkeyPatch, text: str | None
+) -> None:
+    monkeypatch.setattr(pvqd_module, "files", lambda _package: _FakeResource(text))
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+
+
+def test_load_default_artifact_returns_none_when_not_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A missing artifact is benign: FileNotFoundError degrades to None so the
+    # analyzer can treat "model not installed" as an expected configuration.
+    _patch_default_artifact_resource(monkeypatch, None)
+    try:
+        assert _load_default_pvqd_voice_quality_artifact() is None
+    finally:
+        _load_default_pvqd_voice_quality_artifact.cache_clear()
+
+
+def test_load_default_artifact_raises_on_corrupt_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A present-but-unparsable artifact is an environment defect, not a missing
+    # model, so it is wrapped and re-raised rather than silently degraded.
+    _patch_default_artifact_resource(monkeypatch, "{not valid json")
+    try:
+        with pytest.raises(PVQDArtifactError, match="corrupt or schema-drifted"):
+            _load_default_pvqd_voice_quality_artifact()
+    finally:
+        _load_default_pvqd_voice_quality_artifact.cache_clear()
+
+
+def test_load_default_artifact_raises_on_schema_drift(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Parses as JSON but fails artifact invariants (drifted model_name): also an
+    # environment defect surfaced as PVQDArtifactError, with the original
+    # ValueError preserved as the cause for debugging.
+    payload = _artifact_payload()
+    payload["model_name"] = "not-the-pvqd-model"
+    _patch_default_artifact_resource(monkeypatch, json.dumps(payload))
+    try:
+        with pytest.raises(PVQDArtifactError) as excinfo:
+            _load_default_pvqd_voice_quality_artifact()
+    finally:
+        _load_default_pvqd_voice_quality_artifact.cache_clear()
+    assert isinstance(excinfo.value.__cause__, ValueError)
 
 
 def test_predict_pvqd_voice_quality_clips_to_cape_v_scale() -> None:
