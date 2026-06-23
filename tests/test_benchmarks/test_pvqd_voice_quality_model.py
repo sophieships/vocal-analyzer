@@ -22,7 +22,9 @@ from vocal_analyzer.perception.features import FEATURE_NAMES
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 
 
-def _analysis_payload(file_id: str) -> dict[str, object]:
+def _analysis_payload(
+    file_id: str, *, correction_failed: bool = False
+) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
     offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
@@ -30,10 +32,18 @@ def _analysis_payload(file_id: str) -> dict[str, object]:
     pitch["median"] = 168.0 + offset
     pitch["min"] = 130.0 + offset
     pitch["max"] = 210.0 + offset
+    if correction_failed:
+        voice_quality = cast(dict[str, object], payload["voice_quality"])
+        voice_quality["correction_failed"] = True
     return payload
 
 
-def _row(file_id: str, *, wav_file_id: str | None = None) -> BenchmarkResultRow:
+def _row(
+    file_id: str,
+    *,
+    wav_file_id: str | None = None,
+    correction_failed: bool = False,
+) -> BenchmarkResultRow:
     source_file_id = wav_file_id or file_id
     return cast(
         BenchmarkResultRow,
@@ -64,7 +74,7 @@ def _row(file_id: str, *, wav_file_id: str | None = None) -> BenchmarkResultRow:
                     "rating_file_id": file_id,
                 },
             },
-            "result": _analysis_payload(file_id),
+            "result": _analysis_payload(file_id, correction_failed=correction_failed),
             "classifications": {},
             "summary": "summary",
             "insight_count": 1,
@@ -110,6 +120,71 @@ def test_build_feature_target_table_prefers_rating_file_id_alias() -> None:
     )
 
     assert table.file_ids == ("ST1001",)
+
+
+def test_build_feature_target_table_carries_correction_failed_provenance() -> None:
+    rows = (
+        _row("BL01", correction_failed=True),
+        _row("BL02", correction_failed=False),
+    )
+    targets = (_target("BL01", 10.0), _target("BL02", 20.0))
+
+    table = build_feature_target_table(rows, targets)
+
+    assert table.file_ids == ("BL01", "BL02")
+    assert table.correction_failed == (True, False)
+
+
+def test_train_pvqd_voice_quality_model_surfaces_correction_failed_samples() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(
+        # Mark the first two files as having failed voice-quality correction.
+        _row(file_id, correction_failed=index < 2)
+        for index, file_id in enumerate(file_ids)
+    )
+    targets = tuple(
+        _target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids)
+    )
+
+    report = train_pvqd_voice_quality_model(
+        rows,
+        targets,
+        n_splits=3,
+        bootstrap_iterations=5,
+        random_seed=7,
+    )
+    summary = report.correction_failure_summary()
+    payload = report.to_dict()
+
+    assert report.correction_failed_file_ids == ("BL01", "BL02")
+    assert summary == {
+        "policy": "retained_in_training_and_flagged",
+        "n_correction_failed": 2,
+        "n_total": 6,
+        "file_ids": ["BL01", "BL02"],
+    }
+    # The validation report (the committed JSON) must mention how
+    # correction-failed samples were handled.
+    assert payload["correction_failure"] == summary
+
+
+def test_train_pvqd_voice_quality_model_reports_no_correction_failures_when_clean() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(_row(file_id) for file_id in file_ids)
+    targets = tuple(
+        _target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids)
+    )
+
+    report = train_pvqd_voice_quality_model(
+        rows,
+        targets,
+        n_splits=3,
+        bootstrap_iterations=5,
+        random_seed=7,
+    )
+
+    assert report.correction_failed_file_ids == ()
+    assert report.correction_failure_summary()["n_correction_failed"] == 0
 
 
 def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:

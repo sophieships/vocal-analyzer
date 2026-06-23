@@ -52,19 +52,31 @@ DEFAULT_REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v1_report.j
 
 @dataclass(frozen=True)
 class PVQDFeatureTargetTable:
-    """Aligned acoustic features and CAPE-V voice-quality targets."""
+    """Aligned acoustic features and CAPE-V voice-quality targets.
+
+    ``correction_failed`` carries the per-sample H1*-H2*/H1*-A3* correction
+    provenance from each ``VoiceQualityResult`` so training/reporting can audit
+    whether a corrected voice-quality feature came from a successful correction
+    or a failed/fallback path. It is sample metadata, not a model feature: the
+    flag stratifies the validation report rather than entering the feature
+    vector, so a corrected-but-fallback value is still modeled while remaining
+    visible as a caveat.
+    """
 
     file_ids: tuple[str, ...]
     feature_names: tuple[str, ...]
     target_names: tuple[str, ...]
     features: npt.NDArray[np.float64]
     targets: npt.NDArray[np.float64]
+    correction_failed: tuple[bool, ...]
 
     def __post_init__(self) -> None:
         if self.features.shape != (len(self.file_ids), len(self.feature_names)):
             raise ValueError("features shape must match file_ids and feature_names")
         if self.targets.shape != (len(self.file_ids), len(self.target_names)):
             raise ValueError("targets shape must match file_ids and target_names")
+        if len(self.correction_failed) != len(self.file_ids):
+            raise ValueError("correction_failed length must match file_ids")
 
 
 @dataclass(frozen=True)
@@ -77,11 +89,28 @@ class PVQDVoiceQualityModelReport:
     held_out: RegressionScore
     file_count: int
     target_names: tuple[str, ...]
+    correction_failed_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
     model_version: str = PVQD_VOICE_QUALITY_MODEL_VERSION
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
     evidence_status: str = "externally_validated"
     validation_boundary: str = PVQD_VALIDATION_BOUNDARY
+
+    def correction_failure_summary(self) -> dict[str, object]:
+        """Report how voice-quality correction-failed samples were handled.
+
+        The corrected H1*-H2*/H1*-A3* features for these files came from a
+        failed or fallback correction path. They are kept in the training set
+        (not dropped or down-weighted) but are surfaced here so a re-bless
+        review can audit whether failed-correction provenance is biasing the
+        blessed model. See ``PVQDFeatureTargetTable.correction_failed``.
+        """
+        return {
+            "policy": "retained_in_training_and_flagged",
+            "n_correction_failed": len(self.correction_failed_file_ids),
+            "n_total": self.file_count,
+            "file_ids": list(self.correction_failed_file_ids),
+        }
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -93,6 +122,7 @@ class PVQDVoiceQualityModelReport:
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
             "target_names": list(self.target_names),
+            "correction_failure": self.correction_failure_summary(),
             "model": self.model.to_dict(),
             "cross_validation": self.cross_validation.to_dict(),
             "held_out": self.held_out.to_dict(),
@@ -128,6 +158,7 @@ def build_feature_target_table(
     features: list[npt.NDArray[np.float64]] = []
     target_values: list[tuple[float, float, float, float]] = []
     file_ids: list[str] = []
+    correction_failed: list[bool] = []
     missing_targets: list[str] = []
     for row in rows:
         file_id = _pvqd_file_id_from_row(row)
@@ -144,6 +175,10 @@ def build_feature_target_table(
             target.strain,
         ))
         file_ids.append(file_id)
+        correction_failed.append(
+            analysis.voice_quality is not None
+            and analysis.voice_quality.correction_failed
+        )
     if missing_targets:
         raise ValueError(
             "Missing PVQD CAPE-V targets for benchmark row(s): "
@@ -157,6 +192,7 @@ def build_feature_target_table(
         target_names=PVQD_VOICE_QUALITY_TARGET_NAMES,
         features=np.vstack(features).astype(np.float64),
         targets=np.asarray(target_values, dtype=np.float64),
+        correction_failed=tuple(correction_failed),
     )
 
 
@@ -205,6 +241,11 @@ def train_pvqd_voice_quality_model(
         bootstrap_iterations=bootstrap_iterations,
         random_seed=random_seed,
     )
+    correction_failed_file_ids = tuple(
+        file_id
+        for file_id, failed in zip(table.file_ids, table.correction_failed, strict=True)
+        if failed
+    )
     return PVQDVoiceQualityModelReport(
         schema_version=PVQD_PERCEPTION_MODEL_SCHEMA_VERSION,
         model=model,
@@ -212,6 +253,7 @@ def train_pvqd_voice_quality_model(
         held_out=held_out,
         file_count=len(table.file_ids),
         target_names=table.target_names,
+        correction_failed_file_ids=correction_failed_file_ids,
     )
 
 
