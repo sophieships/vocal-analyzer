@@ -43,9 +43,7 @@ from vocal_analyzer.web import api
 from vocal_analyzer.web.app import create_app
 
 WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.web.api.run_workspace_analysis"
-WEB_EXTRACT_TIMELINE = (
-    "vocal_analyzer.web.api.extract_timeline_from_prepared_workspace"
-)
+WEB_EXTRACT_TIMELINE = "vocal_analyzer.web.api.extract_timeline_from_prepared_workspace"
 
 
 class _FakeAnalysisResult:
@@ -185,30 +183,50 @@ class _FakeAnalysisResult:
         """Return self after attaching synthetic per-vowel segments + summaries."""
         self._result.formants.per_vowel = PerVowelFormantAnalysis(
             aggregate=FormantAggregate(
-                f1_median=515.0, f2_median=1675.0, f3_median=2825.0,
+                f1_median=515.0,
+                f2_median=1675.0,
+                f3_median=2825.0,
             ),
             vowel_segments=[
                 VowelSegment(
-                    start_time=0.1, end_time=0.2, duration=0.1,
-                    f1=515.0, f2=1675.0, f3=2825.0,
-                    stability_score=0.9, vowel_class="open",
+                    start_time=0.1,
+                    end_time=0.2,
+                    duration=0.1,
+                    f1=515.0,
+                    f2=1675.0,
+                    f3=2825.0,
+                    stability_score=0.9,
+                    vowel_class="open",
                 ),
                 VowelSegment(
-                    start_time=0.3, end_time=0.4, duration=0.1,
-                    f1=330.0, f2=2100.0, f3=2800.0,
-                    stability_score=0.8, vowel_class="close-front",
+                    start_time=0.3,
+                    end_time=0.4,
+                    duration=0.1,
+                    f1=330.0,
+                    f2=2100.0,
+                    f3=2800.0,
+                    stability_score=0.8,
+                    vowel_class="close-front",
                 ),
             ],
             vowel_summaries=[
                 VowelClassSummary(
-                    vowel_class="open", count=1,
-                    f1_median=515.0, f2_median=1675.0, f3_median=2825.0,
-                    f1_std=0.0, f2_std=0.0,
+                    vowel_class="open",
+                    count=1,
+                    f1_median=515.0,
+                    f2_median=1675.0,
+                    f3_median=2825.0,
+                    f1_std=0.0,
+                    f2_std=0.0,
                 ),
                 VowelClassSummary(
-                    vowel_class="close-front", count=1,
-                    f1_median=330.0, f2_median=2100.0, f3_median=2800.0,
-                    f1_std=0.0, f2_std=0.0,
+                    vowel_class="close-front",
+                    count=1,
+                    f1_median=330.0,
+                    f2_median=2100.0,
+                    f3_median=2800.0,
+                    f1_std=0.0,
+                    f2_std=0.0,
                 ),
             ],
         )
@@ -433,11 +451,7 @@ def _seed_job(
         phase=status,
         message=status.capitalize(),
         result=result,
-        error=(
-            {"code": "job_not_complete", "message": error}
-            if error is not None
-            else None
-        ),
+        error=({"code": "job_not_complete", "message": error} if error is not None else None),
         label=filename if status == "done" else None,
         created_at=created_at,
         updated_at=created_at,
@@ -469,18 +483,10 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -551,21 +557,15 @@ def test_upload_forwards_explicit_model_to_transcription(client):
         return transcript
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=_FakeAnalysisResult(),
             )
         )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -622,21 +622,15 @@ def test_upload_uses_configured_default_when_model_omitted(client):
                 return_value=UserConfig(whisper_model="small", whisper_backend="mlx"),
             )
         )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=_FakeAnalysisResult(),
             )
         )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -703,9 +697,7 @@ def test_evidence_status_endpoint_returns_catalog(client):
     }
     by_key = {row["key"]: row for row in payload["metrics"]}
     assert by_key["f0"]["tier"] == "externally anchored"
-    assert by_key["voice_quality_perception"]["tier"] == (
-        "externally validated perception"
-    )
+    assert by_key["voice_quality_perception"]["tier"] == ("externally validated perception")
     assert by_key["speaker_similarity"]["tier"] == "experimental"
     anchored = payload["tiers"]["externally anchored"]["description"]
     assert "Selected acoustic pitch/formant checks" in anchored
@@ -918,9 +910,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -933,9 +923,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -962,9 +950,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -977,9 +963,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -1035,9 +1019,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -1050,9 +1032,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -1073,7 +1053,8 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
 
 def test_speaker_references_endpoint_empty(client, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments", lambda: [],
+        "vocal_analyzer.web.api.list_enrollments",
+        lambda: [],
     )
 
     resp = client.get("/api/v1/speaker-references")
@@ -1196,9 +1177,7 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
     assert not any(api._upload_dir.iterdir())
 
 
-def test_create_reference_rejects_oversized_files_after_handle_closes(
-    client, monkeypatch
-):
+def test_create_reference_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Reference cleanup should mirror job uploads and close before unlinking."""
     monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
     monkeypatch.setattr(api, "list_enrollments", lambda: [])
@@ -1444,9 +1423,7 @@ def test_sessions_report_missing_audio_sidecar(client):
     Path(job.audio_path).unlink()
 
     item = next(
-        i
-        for i in client.get("/api/v1/sessions").json()["items"]
-        if i["id"] == "session-noaudio"
+        i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "session-noaudio"
     )
     assert item["has_audio"] is False
 
@@ -1467,9 +1444,7 @@ def test_sessions_endpoint_extracts_headline_metrics(client):
     }
     _seed_job("s-head", status="done", filename="h.wav", result=result)
 
-    item = next(
-        i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "s-head"
-    )
+    item = next(i for i in client.get("/api/v1/sessions").json()["items"] if i["id"] == "s-head")
     assert item["headlines"] == {
         "f0": 138.0,
         "formant_dispersion": 1142.0,
@@ -1482,9 +1457,7 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
     """The no-target profile must emit null bands, not a guessed feminine band."""
     from vocal_analyzer.cli.config import UserConfig
 
-    monkeypatch.setattr(
-        api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only")
-    )
+    monkeypatch.setattr(api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only"))
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"] == {
         "pitch": None,
@@ -1503,9 +1476,7 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     monkeypatch.setattr(
         api,
         "load_preferences",
-        lambda: Preferences(
-            target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}
-        ),
+        lambda: Preferences(target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}),
     )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"]["pitch"] == {"low": 150.0, "high": 190.0}
@@ -1526,9 +1497,7 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     monkeypatch.setattr(
         api,
         "load_preferences",
-        lambda: Preferences(
-            target_overrides={"expressiveness": TargetOverride(low=2.5, high=5.0)}
-        ),
+        lambda: Preferences(target_overrides={"expressiveness": TargetOverride(low=2.5, high=5.0)}),
     )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"]["expressiveness"] == {"low": 2.5, "high": 5.0}
@@ -1755,18 +1724,13 @@ def test_upload_happy_path_returns_completed_result(client):
         "reasons": [],
     }
     assert payload["metric_evidence"]["resonance"]["confidence"] == "low"
-    assert (
-        "high_f0_burg_instability"
-        in payload["metric_evidence"]["resonance"]["reasons"]
-    )
+    assert "high_f0_burg_instability" in payload["metric_evidence"]["resonance"]["reasons"]
     # Evidence status is a separate acoustic-boundary payload, distinct
     # from per-recording measurement confidence.
     assert payload["evidence_status"]["schema_version"] == "metric-evidence-status-v1"
     assert "do not claim perceived gender" in payload["evidence_status"]["validation_boundary"]
     assert payload["evidence_status"]["counts"]["externally anchored"] >= 4
-    evidence_by_key = {
-        row["key"]: row for row in payload["evidence_status"]["metrics"]
-    }
+    evidence_by_key = {row["key"]: row for row in payload["evidence_status"]["metrics"]}
     assert evidence_by_key["f0"]["tier"] == "externally anchored"
     assert evidence_by_key["formant_dispersion"]["tier"] == "continuity-tested"
     # Vowel chart SVGs are populated only when per-vowel data exists; this
@@ -1801,15 +1765,9 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
     fake_result = _FakeAnalysisResult().with_per_vowel_data()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
         )
@@ -1848,9 +1806,7 @@ def test_upload_preserves_null_gated_timeline_formant_spans(client):
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=timeline)
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=timeline))
         resp = _upload(client)
 
     assert resp.status_code == 200
@@ -1984,9 +1940,7 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
         phone_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
         vowel_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
         word_segments=[WordSegment(text="sip", start=0.1, end=0.4)],
-        phone_segments=[
-            PhoneSegment(label="S", start=0.1, end=0.2, word_text="sip")
-        ],
+        phone_segments=[PhoneSegment(label="S", start=0.1, end=0.2, word_text="sip")],
         vowel_segments=[
             AlignedVowelSegment(
                 label="IH",
@@ -2112,21 +2066,15 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     broken_result._result.voiced_times = None  # simulate rehydrated result
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=broken_result,
             )
         )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         # Transcription succeeds; the landmine is independent and must
         # still surface with its distinct message.
         stub_transcript = SimpleNamespace(
@@ -2170,9 +2118,9 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     # but the landmine still surfaces with a distinct log record so
     # operators can grep for it.
     transcribe_mock.assert_called_once()
-    assert any(
-        "Rehydration landmine hit" in record.message for record in caplog.records
-    ), "expected distinct 'Rehydration landmine hit' error log"
+    assert any("Rehydration landmine hit" in record.message for record in caplog.records), (
+        "expected distinct 'Rehydration landmine hit' error log"
+    )
 
 
 def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
@@ -2188,9 +2136,7 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
-                side_effect=ImportError(
-                    "No module named 'ctranslate2'", name="ctranslate2"
-                ),
+                side_effect=ImportError("No module named 'ctranslate2'", name="ctranslate2"),
             )
         )
         resp = _upload(client)
@@ -2219,9 +2165,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
-                side_effect=ImportError(
-                    "No module named 'faster_whisper'", name="faster_whisper"
-                ),
+                side_effect=ImportError("No module named 'faster_whisper'", name="faster_whisper"),
             )
         )
         resp = _upload(client, sibilant_method="word_gated")
@@ -2252,8 +2196,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
                 side_effect=ImportError(
-                    "cannot import name 'WordSegment' from "
-                    "'vocal_analyzer.models.timeline'",
+                    "cannot import name 'WordSegment' from 'vocal_analyzer.models.timeline'",
                     name="vocal_analyzer.models.timeline",
                 ),
             )
@@ -2274,8 +2217,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
     assert payload["transcript_status"]["state"] == "error"
     assert "uv sync" not in payload["transcript_status"]["message"]
     assert payload["transcript_status"]["message"] == (
-        "Transcription failed, so these results do not include "
-        "transcript data."
+        "Transcription failed, so these results do not include transcript data."
     )
 
 
@@ -2567,9 +2509,9 @@ def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
 @pytest.mark.parametrize(
     ("heartbeat_offset", "expected_status"),
     [
-        (-1, "error"),       # strictly older than cutoff → stale
-        (0, "error"),        # exactly at cutoff → stale (`<=` boundary)
-        (+1, "analyzing"),   # strictly newer than cutoff → fresh
+        (-1, "error"),  # strictly older than cutoff → stale
+        (0, "error"),  # exactly at cutoff → stale (`<=` boundary)
+        (+1, "analyzing"),  # strictly newer than cutoff → fresh
     ],
 )
 def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
@@ -2626,9 +2568,7 @@ def _upload_with_analysis(client):
     """Upload a file through the full mocked analysis pipeline, return job_id."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -2872,9 +2812,7 @@ def test_rerun_session_creates_new_session(client):
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -2984,7 +2922,8 @@ def test_delete_session_wraps_corrupt_result(client):
 
 
 def test_delete_session_removes_history_row_even_when_rmtree_fails(
-    client, monkeypatch,
+    client,
+    monkeypatch,
 ):
     """If filesystem cleanup fails, the history row must still go away.
 
@@ -3173,26 +3112,18 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     from vocal_analyzer.models.results import F0TiltCoherence
 
     fake_result = _FakeAnalysisResult()
-    fake_result._result.f0_tilt_coherence = F0TiltCoherence(
-        score=0.82, classification="matched"
-    )
+    fake_result._result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
                 return_value=fake_result,
             )
         )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3212,9 +3143,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     # Raw analysis payload carries the coherence record
     assert blob["analysis"]["f0_tilt_coherence"]["classification"] == "matched"
     # Tile is present in the metric_displays array
-    coherence_tiles = [
-        m for m in blob["metrics"] if m.get("key") == "f0_tilt_coherence"
-    ]
+    coherence_tiles = [m for m in blob["metrics"] if m.get("key") == "f0_tilt_coherence"]
     assert len(coherence_tiles) == 1
     assert coherence_tiles[0]["formatted_value"] == "matched (0.82)"
 
@@ -3228,18 +3157,10 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3270,18 +3191,10 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3311,18 +3224,10 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3391,18 +3296,10 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3457,9 +3354,7 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
     fake_result = _FakeAnalysisResult().with_voice_quality_and_ltas()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
@@ -3480,9 +3375,7 @@ def test_upload_payload_carries_perturbation_fields_in_voice_quality(client):
     fake_result = _FakeAnalysisResult().with_voice_quality_and_perturbation()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
@@ -3502,9 +3395,7 @@ def test_upload_payload_carries_sibilant_fields(client):
     fake_result = _FakeAnalysisResult().with_sibilants()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
@@ -3544,9 +3435,7 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
     fake_result = _FakeAnalysisResult().with_word_gated_sibilants()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client, sibilant_method="word_gated")
 
     job_id = resp.json()["job_id"]
@@ -3596,9 +3485,7 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3659,9 +3546,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
                 return_value=workspace,
             )
         )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(
             patch(
                 WEB_EXTRACT_TIMELINE,
@@ -3698,9 +3583,7 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
     fake_result = _FakeAnalysisResult()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
@@ -3761,8 +3644,7 @@ def test_upload_surfaces_segment_formants_failure_distinct_status(client):
     assert payload["transcript_status"] == {
         "state": "error",
         "message": (
-            "Segment-level formants failed, so these results do not "
-            "include transcript data."
+            "Segment-level formants failed, so these results do not include transcript data."
         ),
     }
     # Primary analysis still landed.
@@ -3785,9 +3667,7 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
 
     def fake_analyze_sound(sound, *, config, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
-        captured["segments_text"] = [
-            seg.text for seg in (transcript_segments or [])
-        ]
+        captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
         return _FakeAnalysisResult().with_word_gated_sibilants()
 
     stub_transcript = SimpleNamespace(
@@ -3804,18 +3684,10 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
     )
 
     with ExitStack() as stack:
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.load_audio", return_value=object())
-        )
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound)
-        )
-        stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="ok")
-        )
+        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3845,9 +3717,7 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     fake_result = _FakeAnalysisResult().with_voice_quality_no_ltas()
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(
-            patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-        )
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
@@ -3859,22 +3729,14 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     assert "spectral_slope_db_per_oct" not in voice_quality_payload
 
     metric_keys = {m["key"] for m in payload["metrics"]}
-    assert metric_keys.isdisjoint(
-        {"alpha_ratio", "hammarberg_index", "spectral_slope"}
-    )
+    assert metric_keys.isdisjoint({"alpha_ratio", "hammarberg_index", "spectral_slope"})
 
-    assert (
-        "ltas_unavailable"
-        in payload["metric_evidence"]["voice_quality"]["reasons"]
-    )
+    assert "ltas_unavailable" in payload["metric_evidence"]["voice_quality"]["reasons"]
     # The coherence evidence inherits voice_quality reasons via
     # _build_metric_evidence's union; the web payload exposes the same
     # token under f0_tilt_coherence so a downstream UI can show that
     # the coherence summary was computed without LTAS context.
-    assert (
-        "ltas_unavailable"
-        in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
-    )
+    assert "ltas_unavailable" in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
 
 
 def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
@@ -3897,9 +3759,7 @@ def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
     from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
-    )
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 145, "high": 175, "anchor": 160}}},
@@ -3911,16 +3771,12 @@ def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
 
 def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
-    )
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
     )
-    resp = client.patch(
-        "/api/v1/preferences", json={"target_overrides": {"pitch": None}}
-    )
+    resp = client.patch("/api/v1/preferences", json={"target_overrides": {"pitch": None}})
     assert resp.status_code == 200
     assert "pitch" not in resp.json()["target_overrides"]
 
@@ -3943,9 +3799,7 @@ def test_patch_preferences_rejects_unknown_display_value(client, tmp_path, monke
         "vocal_analyzer.web.preferences.get_preferences_path",
         lambda: tmp_path / "preferences.json",
     )
-    resp = client.patch(
-        "/api/v1/preferences", json={"display": {"resonance_unit": "furlongs"}}
-    )
+    resp = client.patch("/api/v1/preferences", json={"display": {"resonance_unit": "furlongs"}})
     # Literal rejection happens at the Pydantic boundary (validation_failed).
     assert resp.status_code == 422
     assert resp.json()["code"] == "validation_failed"
@@ -3996,9 +3850,7 @@ def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
     from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path", lambda: path
-    )
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
         "/api/v1/preferences",
         json={"display": {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}},
@@ -4190,9 +4042,7 @@ def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
     """A job that is not waiting on a save decision must not be re-submitted
     through this endpoint — that would race the worker already running it."""
     submitted = []
-    monkeypatch.setattr(
-        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
     for job_id, status in (("q-1", "queued"), ("d-1", "done")):
         _seed_job(job_id, status=status)
 
@@ -4302,15 +4152,11 @@ def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, mo
     )
     base = {"duration_seconds": 10.0, "percent_in_target": 50.0}
 
-    at_cap = client.post(
-        "/api/v1/practice-records", json={**base, "record_id": "x" * 64}
-    )
+    at_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 64})
     assert at_cap.status_code == 201
     assert at_cap.json()["id"] == "x" * 64
 
-    over_cap = client.post(
-        "/api/v1/practice-records", json={**base, "record_id": "x" * 65}
-    )
+    over_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 65})
     assert over_cap.status_code == 422
 
 
@@ -4382,9 +4228,7 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
     got there first), nothing is submitted — the executor fires exactly once
     per held job no matter how the race lands."""
     submitted = []
-    monkeypatch.setattr(
-        api._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
-    )
+    monkeypatch.setattr(api._executor, "submit", lambda fn, *a, **k: submitted.append(a[0]))
     _seed_job("held-race", status="held")
     real_transition = api._get_job_store().transition
 

@@ -61,7 +61,7 @@ class MonoRingBuffer:
             return
 
         if len(mono) >= self.capacity_samples:
-            tail = mono[-self.capacity_samples:]
+            tail = mono[-self.capacity_samples :]
             self._buffer[:] = tail
             self._write_pos = 0
             self._size = self.capacity_samples
@@ -69,7 +69,7 @@ class MonoRingBuffer:
             return
 
         first = min(len(mono), self.capacity_samples - self._write_pos)
-        self._buffer[self._write_pos:self._write_pos + first] = mono[:first]
+        self._buffer[self._write_pos : self._write_pos + first] = mono[:first]
         remaining = len(mono) - first
         if remaining:
             self._buffer[:remaining] = mono[first:]
@@ -117,9 +117,9 @@ class MonoRingBuffer:
             return np.array([], dtype=np.float32)
         start = (self._write_pos - sample_count) % self.capacity_samples
         if start + sample_count <= self.capacity_samples:
-            return self._buffer[start:start + sample_count].copy()
+            return self._buffer[start : start + sample_count].copy()
         first = self.capacity_samples - start
-        return np.concatenate((self._buffer[start:], self._buffer[:sample_count - first])).copy()
+        return np.concatenate((self._buffer[start:], self._buffer[: sample_count - first])).copy()
 
     def _absolute_slice(
         self,
@@ -132,11 +132,9 @@ class MonoRingBuffer:
         offset = start_index - earliest_index
         start = (earliest_pos + offset) % self.capacity_samples
         if start + sample_count <= self.capacity_samples:
-            return self._buffer[start:start + sample_count].copy()
+            return self._buffer[start : start + sample_count].copy()
         first = self.capacity_samples - start
-        return np.concatenate(
-            (self._buffer[start:], self._buffer[:sample_count - first])
-        ).copy()
+        return np.concatenate((self._buffer[start:], self._buffer[: sample_count - first])).copy()
 
 
 class FrameScheduler:

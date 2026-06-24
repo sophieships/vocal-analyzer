@@ -83,9 +83,7 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
             target_low=_opt_float(record.get("target_low")),
             target_high=_opt_float(record.get("target_high")),
-            session_id=(
-                None if record.get("session_id") is None else str(record["session_id"])
-            ),
+            session_id=(None if record.get("session_id") is None else str(record["session_id"])),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)

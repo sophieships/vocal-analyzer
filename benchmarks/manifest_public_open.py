@@ -12,12 +12,8 @@ PUBLIC_OPEN_ARCHIVE_KEYS = frozenset(
     if spec.commercial_use is True and spec.redistribution in {"free", "attribution"}
 )
 
-ARCHIVES = {
-    key: spec for key, spec in PUBLIC_ARCHIVES.items() if key in PUBLIC_OPEN_ARCHIVE_KEYS
-}
-ENTRIES = tuple(
-    entry for entry in PUBLIC_ENTRIES if entry.archive_key in PUBLIC_OPEN_ARCHIVE_KEYS
-)
+ARCHIVES = {key: spec for key, spec in PUBLIC_ARCHIVES.items() if key in PUBLIC_OPEN_ARCHIVE_KEYS}
+ENTRIES = tuple(entry for entry in PUBLIC_ENTRIES if entry.archive_key in PUBLIC_OPEN_ARCHIVE_KEYS)
 
 PUBLIC_OPEN_MANIFEST = SuiteManifest(
     name="public-open",

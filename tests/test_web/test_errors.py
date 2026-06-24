@@ -274,7 +274,8 @@ def test_validation_handler_serializes_when_custom_validator_raises():
 
     inner = FastAPI()
     inner.add_exception_handler(
-        RequestValidationError, _validation_exception_handler,
+        RequestValidationError,
+        _validation_exception_handler,
     )
 
     @inner.post("/echo")

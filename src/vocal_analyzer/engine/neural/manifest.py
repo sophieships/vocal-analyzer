@@ -55,9 +55,7 @@ class NeuralModelManifest:
             raise ValueError("manifest.filename must be non-empty")
         normalized = self.sha256.lower()
         if len(normalized) != _SHA256_HEX_LENGTH:
-            raise ValueError(
-                f"manifest.sha256 must be a {_SHA256_HEX_LENGTH}-character hex digest"
-            )
+            raise ValueError(f"manifest.sha256 must be a {_SHA256_HEX_LENGTH}-character hex digest")
         if any(ch not in "0123456789abcdef" for ch in normalized):
             raise ValueError("manifest.sha256 must be lowercase hex digits")
         object.__setattr__(self, "sha256", normalized)

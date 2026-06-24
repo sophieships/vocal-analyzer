@@ -72,18 +72,11 @@ def test_subset_choices_include_robustness() -> None:
 
 
 def test_latest_blessed_baseline_reads_registry() -> None:
-    assert (
-        suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.5-clean-provenance"
-    )
+    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
     assert suites.latest_blessed_baseline("pvqd-pilot") == "pvqd-rated-v0.1"
+    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v18-clean-provenance"
     assert (
-        suites.latest_blessed_baseline("public-seed")
-        == "public-seed-v18-clean-provenance"
-    )
-    assert (
-        suites.latest_blessed_baseline("sustained-vowel")
-        == "sustained-vowel-v15-clean-provenance"
+        suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v15-clean-provenance"
     )
 
 
@@ -150,10 +143,7 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         boundary = str(entry.reference_source["validation_boundary"])
         assert "External acoustic pitch reference only" in boundary
         assert "not a perceptual validation claim" in boundary
-    assert (
-        suites.latest_blessed_baseline("gold-standard")
-        == "gold-standard-v0.5-clean-provenance"
-    )
+    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
 
 
 def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
@@ -184,9 +174,7 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
         assert entry.reference_source["kind"] == "review_pinned_sustained_vowel_formants"
         assert entry.reference_source["license_spdx"] == "CC-BY-4.0"
         assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
-        assert entry.reference_source["source_baseline"] == (
-            "sustained-vowel-v15-clean-provenance"
-        )
+        assert entry.reference_source["source_baseline"] == ("sustained-vowel-v15-clean-provenance")
         assert entry.reference_source["source_git_sha"]
         assert entry.reference_source["source_git_dirty"] is False
         assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
@@ -203,9 +191,7 @@ def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
 def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> None:
     manifest = suites.get_suite_manifest("gold-standard")
     archive = manifest.archive("synthetic_formants")
-    formant_entries = [
-        entry for entry in manifest.entries if entry.dataset == "synthetic_formants"
-    ]
+    formant_entries = [entry for entry in manifest.entries if entry.dataset == "synthetic_formants"]
     voice_quality_entries = [
         entry for entry in manifest.entries if entry.dataset == "synthetic_voice_quality"
     ]
@@ -217,9 +203,7 @@ def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> N
     assert len(formant_entries) == 12
     assert len(voice_quality_entries) == 3
     assert {entry.bucket for entry in formant_entries} == {"synthetic_formant_anchor"}
-    assert {entry.bucket for entry in voice_quality_entries} == {
-        "synthetic_voice_quality_anchor"
-    }
+    assert {entry.bucket for entry in voice_quality_entries} == {"synthetic_voice_quality_anchor"}
     assert {entry.relation_role for entry in voice_quality_entries} == {
         "clean",
         "breathy",
@@ -243,10 +227,7 @@ def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> N
     for entry in voice_quality_entries:
         assert {"gold_standard", "voice_quality_anchor", "synthetic"} <= set(entry.tags)
         assert entry.reference_source is not None
-        assert (
-            entry.reference_source["kind"]
-            == "project_generated_synthetic_voice_quality"
-        )
+        assert entry.reference_source["kind"] == "project_generated_synthetic_voice_quality"
         assert "not perceptual" in str(entry.reference_source["validation_boundary"])
         assert entry.comparator_metadata is not None
         assert entry.comparator_metadata["comparator"] == "voice_quality_offline"
@@ -280,9 +261,7 @@ def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
     assert manifest.entries[-1].reference_source["rating_file_id"] == "ST2004"
 
     for entry in manifest.entries:
-        assert {"pvqd", "natural_speech", "human_rated", "connected_speech"} <= set(
-            entry.tags
-        )
+        assert {"pvqd", "natural_speech", "human_rated", "connected_speech"} <= set(entry.tags)
         assert entry.license_note == "PVQD CC-BY-4.0; attribution required"
         assert entry.reference_source is not None
         assert entry.reference_source["kind"] == "mendeley_public_file"
@@ -307,8 +286,7 @@ def test_public_open_contains_only_permissive_archives() -> None:
     assert {entry.archive_key for entry in manifest.entries} <= set(manifest.archives)
     assert all(spec.commercial_use is True for spec in manifest.archives.values())
     assert all(
-        spec.redistribution in {"free", "attribution"}
-        for spec in manifest.archives.values()
+        spec.redistribution in {"free", "attribution"} for spec in manifest.archives.values()
     )
 
 

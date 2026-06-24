@@ -22,9 +22,7 @@ from vocal_analyzer.perception.features import FEATURE_NAMES
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 
 
-def _analysis_payload(
-    file_id: str, *, correction_failed: bool = False
-) -> dict[str, object]:
+def _analysis_payload(file_id: str, *, correction_failed: bool = False) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
     offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
@@ -142,9 +140,7 @@ def test_train_pvqd_voice_quality_model_surfaces_correction_failed_samples() -> 
         _row(file_id, correction_failed=index < 2)
         for index, file_id in enumerate(file_ids)
     )
-    targets = tuple(
-        _target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids)
-    )
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
 
     report = train_pvqd_voice_quality_model(
         rows,
@@ -171,9 +167,7 @@ def test_train_pvqd_voice_quality_model_surfaces_correction_failed_samples() -> 
 def test_train_pvqd_voice_quality_model_reports_no_correction_failures_when_clean() -> None:
     file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
     rows = tuple(_row(file_id) for file_id in file_ids)
-    targets = tuple(
-        _target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids)
-    )
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
 
     report = train_pvqd_voice_quality_model(
         rows,

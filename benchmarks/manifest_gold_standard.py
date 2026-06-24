@@ -370,9 +370,7 @@ def _synthetic_voice_quality_entry(
     )
 
 
-PITCH_ENTRIES: tuple[CorpusEntry, ...] = tuple(
-    _pitch_entry(anchor) for anchor in PITCH_ANCHORS
-)
+PITCH_ENTRIES: tuple[CorpusEntry, ...] = tuple(_pitch_entry(anchor) for anchor in PITCH_ANCHORS)
 FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
     _formant_entry(anchor) for anchor in spaa_vowels.FORMANT_ANCHORS
 )
@@ -380,8 +378,7 @@ SYNTHETIC_FORMANT_ENTRIES: tuple[CorpusEntry, ...] = tuple(
     _synthetic_formant_entry(anchor) for anchor in synthetic_formants.FORMANT_ANCHORS
 )
 SYNTHETIC_VOICE_QUALITY_ENTRIES: tuple[CorpusEntry, ...] = tuple(
-    _synthetic_voice_quality_entry(anchor)
-    for anchor in synthetic_formants.VOICE_QUALITY_ANCHORS
+    _synthetic_voice_quality_entry(anchor) for anchor in synthetic_formants.VOICE_QUALITY_ANCHORS
 )
 ENTRIES: tuple[CorpusEntry, ...] = (
     *PITCH_ENTRIES,

@@ -238,7 +238,8 @@ class _EmptyOnceSubscriber:
 
 def _running(job_id: str) -> Job:
     return Job.new(id=job_id, input={}, filename="voice.wav").with_updates(
-        status="analyzing", phase="analyzing",
+        status="analyzing",
+        phase="analyzing",
     )
 
 
@@ -297,7 +298,8 @@ def test_job_vanishes_after_snapshot_lookup(client, monkeypatch):
     """If the job disappears between the 404 check and the snapshot read,
     the stream emits a single error frame instead of crashing."""
     present = Job.new(id="ghost", input={}, filename="voice.wav").with_updates(
-        status="analyzing", phase="analyzing",
+        status="analyzing",
+        phase="analyzing",
     )
 
     class _VanishingStore:

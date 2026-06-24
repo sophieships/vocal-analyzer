@@ -255,21 +255,19 @@ def measure_web_pipeline(
 
         if transcript is not None and result.voiced_times is not None:
             vowel_formants, elapsed = _timed_call(
-                lambda workspace=workspace,
-                transcript=transcript,
-                voiced_times=result.voiced_times,
-                selected_formant_ceiling=selected_formant_ceiling,
-                pitch_median_hz=result.pitch.median: extract_segment_formants(
-                    workspace.sound,
-                    transcript.segments,
-                    voiced_times,
-                    max_formant=selected_formant_ceiling,
-                    pitch_median_hz=pitch_median_hz,
-                    formant_obj=(
-                        workspace.formant_analysis.formant
-                        if workspace.formant_analysis is not None
-                        else None
-                    ),
+                lambda workspace=workspace, transcript=transcript, voiced_times=result.voiced_times, selected_formant_ceiling=selected_formant_ceiling, pitch_median_hz=result.pitch.median: (  # noqa: E501
+                    extract_segment_formants(
+                        workspace.sound,
+                        transcript.segments,
+                        voiced_times,
+                        max_formant=selected_formant_ceiling,
+                        pitch_median_hz=pitch_median_hz,
+                        formant_obj=(
+                            workspace.formant_analysis.formant
+                            if workspace.formant_analysis is not None
+                            else None
+                        ),
+                    )
                 )
             )
             transcript.vowel_formants = vowel_formants
@@ -577,13 +575,15 @@ def measure_scaling(
 
         both_ms = round((t1 - t0) * 1000, 1)
         whole_ms = round((t3 - t2) * 1000, 1)
-        rows.append({
-            "duration_s": round(actual_dur, 1),
-            "both_ms": both_ms,
-            "whole_ms": whole_ms,
-            "segments": segments,
-            "ms_per_s": round(both_ms / actual_dur, 1) if actual_dur > 0 else 0.0,
-        })
+        rows.append(
+            {
+                "duration_s": round(actual_dur, 1),
+                "both_ms": both_ms,
+                "whole_ms": whole_ms,
+                "segments": segments,
+                "ms_per_s": round(both_ms / actual_dur, 1) if actual_dur > 0 else 0.0,
+            }
+        )
 
     return rows
 

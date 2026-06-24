@@ -121,9 +121,7 @@ def test_metric_evidence_from_dict_unknown_confidence_degrades(caplog):
 
 
 def test_metric_evidence_from_dict_malformed_reasons_degrade():
-    restored = MetricEvidence.from_dict(
-        {"confidence": "high", "reasons": "not-a-list"}
-    )
+    restored = MetricEvidence.from_dict({"confidence": "high", "reasons": "not-a-list"})
     assert restored.reasons == ()
 
 
@@ -208,9 +206,7 @@ def test_voice_quality_perception_result_rejects_nonfinite_values() -> None:
         ("total_duration_s", -0.1),
     ],
 )
-def test_sibilant_result_rejects_invalid_metrics(
-    field_name: str, bad_value: float
-) -> None:
+def test_sibilant_result_rejects_invalid_metrics(field_name: str, bad_value: float) -> None:
     kwargs = {
         "center_of_gravity_hz": 7200.0,
         "spread_hz": 900.0,
@@ -436,9 +432,7 @@ def test_speaker_similarity_result_from_dict_malformed_payload_degrades(
     with caplog.at_level(logging.WARNING, logger="vocal_analyzer.models.results"):
         assert SpeakerSimilarityResult.from_dict(payload) is None
 
-    assert (
-        "Ignoring malformed SpeakerSimilarityResult payload" in caplog.text
-    )
+    assert "Ignoring malformed SpeakerSimilarityResult payload" in caplog.text
 
 
 def test_analysis_result_round_trip_with_speaker_similarity() -> None:
@@ -567,36 +561,28 @@ def test_f0_tilt_coherence_rejects_unknown_classification():
 
 def test_f0_tilt_coherence_from_dict_drops_malformed_score(caplog):
     with caplog.at_level(logging.WARNING):
-        restored = F0TiltCoherence.from_dict(
-            {"score": "not-a-number", "classification": "matched"}
-        )
+        restored = F0TiltCoherence.from_dict({"score": "not-a-number", "classification": "matched"})
     assert restored is None
     assert "malformed F0TiltCoherence score" in caplog.text
 
 
 def test_f0_tilt_coherence_from_dict_drops_out_of_range_score(caplog):
     with caplog.at_level(logging.WARNING):
-        restored = F0TiltCoherence.from_dict(
-            {"score": 1.5, "classification": "matched"}
-        )
+        restored = F0TiltCoherence.from_dict({"score": 1.5, "classification": "matched"})
     assert restored is None
     assert "out of range" in caplog.text
 
 
 def test_f0_tilt_coherence_from_dict_drops_unknown_classification(caplog):
     with caplog.at_level(logging.WARNING):
-        restored = F0TiltCoherence.from_dict(
-            {"score": 0.8, "classification": "wibble"}
-        )
+        restored = F0TiltCoherence.from_dict({"score": 0.8, "classification": "wibble"})
     assert restored is None
     assert "unrecognised F0TiltCoherence classification" in caplog.text
 
 
 def test_analysis_result_round_trips_f0_tilt_coherence():
     original = _make_result()
-    original.f0_tilt_coherence = F0TiltCoherence(
-        score=0.82, classification="matched"
-    )
+    original.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
     data = original.to_dict()
     assert data["f0_tilt_coherence"]["score"] == 0.82
     restored = AnalysisResult.from_dict(data)
@@ -676,9 +662,7 @@ def test_per_vowel_evidence_rejects_negative_counts():
 
 
 def test_per_vowel_evidence_from_dict_defaults_language_model():
-    restored = PerVowelEvidence.from_dict(
-        {"segment_count": 3, "vowel_class_count": 2}
-    )
+    restored = PerVowelEvidence.from_dict({"segment_count": 3, "vowel_class_count": 2})
     assert restored.language_model == "english_heuristic"
     assert restored.mean_stability is None
 
@@ -1045,9 +1029,7 @@ def test_voice_quality_round_trip_with_correction_failed_flag() -> None:
 
 
 def test_voice_quality_correction_failed_defaults_false_when_omitted() -> None:
-    restored = VoiceQualityResult.from_dict(
-        {"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"}
-    )
+    restored = VoiceQualityResult.from_dict({"raw_h1_h2_db": 4.8, "preferred_metric": "raw_h1_h2"})
 
     assert restored.correction_failed is False
 
@@ -1056,9 +1038,7 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.WARNING):
-        result = VoiceQualityResult.from_dict(
-            {"raw_h1_h2_db": 4.8, "preferred_metric": "bogus"}
-        )
+        result = VoiceQualityResult.from_dict({"raw_h1_h2_db": 4.8, "preferred_metric": "bogus"})
 
     assert result.preferred_metric is None
     assert result.raw_h1_h2_db == 4.8
@@ -1075,7 +1055,9 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
     ],
 )
 def test_voice_quality_from_dict_downgrades_preferred_metric_when_backing_nan(
-    metric: str, field_name: str, caplog: pytest.LogCaptureFixture,
+    metric: str,
+    field_name: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     payload = {field_name: float("nan"), "preferred_metric": metric}
     with caplog.at_level(logging.WARNING):
@@ -1116,21 +1098,30 @@ def test_analysis_result_derived_legacy_alias_from_voice_quality_when_missing() 
 
 
 def test_voice_quality_preferred_value_uses_expected_fallback_order() -> None:
-    assert VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=2.7,
-    ).preferred_value() == 2.7
-    assert VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=None,
-    ).preferred_value() == 3.9
-    assert VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=None,
-        h1_a3_db=None,
-    ).preferred_value() == 4.8
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+        ).preferred_value()
+        == 2.7
+    )
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=None,
+        ).preferred_value()
+        == 3.9
+    )
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=None,
+            h1_a3_db=None,
+        ).preferred_value()
+        == 4.8
+    )
     assert VoiceQualityResult().preferred_value() is None
 
 
@@ -1186,9 +1177,7 @@ def test_voice_quality_preferred_value_dispatches_on_explicit_preferred_metric()
     ],
 )
 @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
-def test_voice_quality_result_rejects_non_finite_metric(
-    field_name: str, bad_value: float
-) -> None:
+def test_voice_quality_result_rejects_non_finite_metric(field_name: str, bad_value: float) -> None:
     with pytest.raises(ValueError, match="must be finite"):
         VoiceQualityResult(**{field_name: bad_value})
 
@@ -1233,19 +1222,25 @@ def test_voice_quality_round_trip_with_residual_h1_db() -> None:
 
 def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
     # Residual H1* at the top of the fallback chain
-    assert VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=2.7,
-        residual_h1_db=1.3,
-    ).preferred_value() == 1.3
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+            residual_h1_db=1.3,
+        ).preferred_value()
+        == 1.3
+    )
     # When residual is None, falls through to h1_a3
-    assert VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=2.7,
-        residual_h1_db=None,
-    ).preferred_value() == 2.7
+    assert (
+        VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+            residual_h1_db=None,
+        ).preferred_value()
+        == 2.7
+    )
 
 
 def test_voice_quality_preferred_value_dispatches_on_residual_h1() -> None:
@@ -1397,9 +1392,7 @@ def test_voice_quality_round_trip_with_ltas_measures() -> None:
 def test_voice_quality_to_dict_omits_ltas_fields_when_none() -> None:
     """Match cpps_db convention: optional fields are absent from to_dict
     output entirely when None, rather than serialising as null."""
-    payload = VoiceQualityResult(
-        raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2"
-    ).to_dict()
+    payload = VoiceQualityResult(raw_h1_h2_db=4.8, preferred_metric="raw_h1_h2").to_dict()
 
     assert "alpha_ratio_db" not in payload
     assert "hammarberg_index_db" not in payload
@@ -1508,10 +1501,7 @@ def test_analysis_result_from_dict_suppresses_legacy_spectral_tilt_above_high_f0
     # Post-init nulls the legacy field under suppression, matching the
     # analyzer-side behavior.
     assert result.spectral_tilt is None
-    assert any(
-        "exceeds the high-F0 suppression threshold" in rec.message
-        for rec in caplog.records
-    )
+    assert any("exceeds the high-F0 suppression threshold" in rec.message for rec in caplog.records)
 
 
 def _legacy_spectral_tilt_payload(median: object) -> dict:
@@ -1600,9 +1590,7 @@ def test_voice_quality_from_dict_degrades_when_suppressed_with_preferred_metric(
     assert vq.raw_h1_h2_db == 4.8
     assert vq.raw_h1_h2_suppressed_at_high_f0 is True
     assert vq.preferred_metric is None
-    assert any(
-        "suppression wins" in rec.message for rec in caplog.records
-    )
+    assert any("suppression wins" in rec.message for rec in caplog.records)
 
 
 def test_analysis_result_from_dict_tolerates_corrupt_voice_quality_payload(
@@ -2073,27 +2061,33 @@ def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:
 
 def test_formant_result_primary_source_reports_selected_mode() -> None:
     assert FormantResult().primary_source() == "unavailable"
-    assert FormantResult(
-        whole_recording=WholeRecordingFormantAnalysis(
-            f1_median=550.0,
-            f2_median=1650.0,
-            f3_median=2800.0,
-            num_voiced_frames=100,
-            f4_median=3600.0,
-            formant_ceiling_hz=5250.0,
-            formant_dispersion_hz=1125.0,
-            vtl_cm=15.56,
-        )
-    ).primary_source() == "whole-recording"
-    assert FormantResult(
-        per_vowel=PerVowelFormantAnalysis(
-            aggregate=FormantAggregate(
-                f1_median=510.0,
-                f2_median=1680.0,
-                f3_median=None,
-            ),
-        )
-    ).primary_source() == "per-vowel"
+    assert (
+        FormantResult(
+            whole_recording=WholeRecordingFormantAnalysis(
+                f1_median=550.0,
+                f2_median=1650.0,
+                f3_median=2800.0,
+                num_voiced_frames=100,
+                f4_median=3600.0,
+                formant_ceiling_hz=5250.0,
+                formant_dispersion_hz=1125.0,
+                vtl_cm=15.56,
+            )
+        ).primary_source()
+        == "whole-recording"
+    )
+    assert (
+        FormantResult(
+            per_vowel=PerVowelFormantAnalysis(
+                aggregate=FormantAggregate(
+                    f1_median=510.0,
+                    f2_median=1680.0,
+                    f3_median=None,
+                ),
+            )
+        ).primary_source()
+        == "per-vowel"
+    )
 
 
 def test_formant_result_round_trip_preserves_optional_whole_recording_metadata() -> None:
@@ -2210,7 +2204,6 @@ def test_vowel_segment_from_dict_rejects_invalid_vowel_class():
                 "vowel_class": "banana",
             }
         )
-
 
 
 def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():

@@ -63,12 +63,18 @@ def test_records_load_newest_first(tmp_path: Path) -> None:
 def test_malformed_entries_are_dropped(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     path.write_text(
-        json.dumps([
-            {"id": "ok", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5,
-             "percent_in_target": 40},
-            {"id": "bad-missing-fields"},  # dropped
-            "not-a-dict",  # dropped
-        ]),
+        json.dumps(
+            [
+                {
+                    "id": "ok",
+                    "timestamp": "2026-06-01T00:00:00+00:00",
+                    "duration_seconds": 5,
+                    "percent_in_target": 40,
+                },
+                {"id": "bad-missing-fields"},  # dropped
+                "not-a-dict",  # dropped
+            ]
+        ),
         encoding="utf-8",
     )
     loaded = load_practice_records(path)
@@ -87,10 +93,17 @@ def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
     # dropped wholesale.
     path = tmp_path / "practice.json"
     path.write_text(
-        json.dumps([
-            {"id": "ok", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5,
-             "percent_in_target": 40, "median_pitch_hz": "oops"},
-        ]),
+        json.dumps(
+            [
+                {
+                    "id": "ok",
+                    "timestamp": "2026-06-01T00:00:00+00:00",
+                    "duration_seconds": 5,
+                    "percent_in_target": 40,
+                    "median_pitch_hz": "oops",
+                },
+            ]
+        ),
         encoding="utf-8",
     )
     loaded = load_practice_records(path)
@@ -128,8 +141,12 @@ def test_record_rejects_unpaired_target_band() -> None:
 def test_record_rejects_inverted_target_band() -> None:
     with pytest.raises(ValueError, match="greater"):
         PracticeRecord(
-            id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0,
-            target_low=200.0, target_high=150.0,
+            id="x",
+            timestamp="t",
+            duration_seconds=1.0,
+            percent_in_target=2.0,
+            target_low=200.0,
+            target_high=150.0,
         )
 
 
@@ -137,25 +154,44 @@ def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
     # An inverted band is corrupt; load drops it (via _coerce) but keeps the rest.
     path = tmp_path / "practice.json"
     path.write_text(
-        json.dumps([
-            {"id": "good", "timestamp": "2026-06-02T00:00:00+00:00", "duration_seconds": 5,
-             "percent_in_target": 40, "target_low": 145, "target_high": 175},
-            {"id": "inverted", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 5,
-             "percent_in_target": 40, "target_low": 200, "target_high": 150},
-        ]),
+        json.dumps(
+            [
+                {
+                    "id": "good",
+                    "timestamp": "2026-06-02T00:00:00+00:00",
+                    "duration_seconds": 5,
+                    "percent_in_target": 40,
+                    "target_low": 145,
+                    "target_high": 175,
+                },
+                {
+                    "id": "inverted",
+                    "timestamp": "2026-06-01T00:00:00+00:00",
+                    "duration_seconds": 5,
+                    "percent_in_target": 40,
+                    "target_low": 200,
+                    "target_high": 150,
+                },
+            ]
+        ),
         encoding="utf-8",
     )
     assert [r.id for r in load_practice_records(path)] == ["good"]
 
 
 def test_practice_record_to_dict_shape() -> None:
-    rec = PracticeRecord(
-        id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0
-    )
+    rec = PracticeRecord(id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0)
     d = rec.to_dict()
     assert set(d) == {
-        "id", "timestamp", "duration_seconds", "percent_in_target", "exercise",
-        "median_pitch_hz", "median_dispersion_hz", "target_low", "target_high",
+        "id",
+        "timestamp",
+        "duration_seconds",
+        "percent_in_target",
+        "exercise",
+        "median_pitch_hz",
+        "median_dispersion_hz",
+        "target_low",
+        "target_high",
         "session_id",
     }
 
@@ -233,13 +269,21 @@ def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
     losing the analysis link is exactly the regression #341 guards against."""
     path = tmp_path / "practice.json"
     append_practice_record(
-        duration_seconds=30.0, percent_in_target=70.0, session_id="sess-1",
-        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+        duration_seconds=30.0,
+        percent_in_target=70.0,
+        session_id="sess-1",
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="recap-abc",
+        path=path,
     )
 
     kept = append_practice_record(
-        duration_seconds=30.0, percent_in_target=70.0, session_id=None,
-        timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+        duration_seconds=30.0,
+        percent_in_target=70.0,
+        session_id=None,
+        timestamp="2026-06-11T00:05:00+00:00",
+        record_id="recap-abc",
+        path=path,
     )
 
     assert kept.session_id == "sess-1"
@@ -255,23 +299,32 @@ def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, ca
 
     path = tmp_path / "practice.json"
     append_practice_record(
-        duration_seconds=30.0, percent_in_target=70.0,
-        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-abc", path=path,
+        duration_seconds=30.0,
+        percent_in_target=70.0,
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="recap-abc",
+        path=path,
     )
 
     # Identical payload, different (server-stamped) timestamp: an honest retry.
     with caplog.at_level(logging.WARNING):
         append_practice_record(
-            duration_seconds=30.0, percent_in_target=70.0,
-            timestamp="2026-06-11T00:05:00+00:00", record_id="recap-abc", path=path,
+            duration_seconds=30.0,
+            percent_in_target=70.0,
+            timestamp="2026-06-11T00:05:00+00:00",
+            record_id="recap-abc",
+            path=path,
         )
     assert "different payload" not in caplog.text
 
     # Same id, genuinely different summary: a collision/misuse — logged.
     with caplog.at_level(logging.WARNING):
         append_practice_record(
-            duration_seconds=999.0, percent_in_target=10.0,
-            timestamp="2026-06-11T00:06:00+00:00", record_id="recap-abc", path=path,
+            duration_seconds=999.0,
+            percent_in_target=10.0,
+            timestamp="2026-06-11T00:06:00+00:00",
+            record_id="recap-abc",
+            path=path,
         )
     assert "recap-abc" in caplog.text
     assert "different payload" in caplog.text
@@ -287,12 +340,18 @@ def test_empty_record_id_mints_a_server_id_and_does_not_dedupe(tmp_path: Path) -
     keeps the dedupe key and the stored id from diverging."""
     path = tmp_path / "practice.json"
     a = append_practice_record(
-        duration_seconds=10.0, percent_in_target=50.0,
-        timestamp="2026-06-11T00:00:00+00:00", record_id="", path=path,
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="",
+        path=path,
     )
     b = append_practice_record(
-        duration_seconds=10.0, percent_in_target=50.0,
-        timestamp="2026-06-11T00:01:00+00:00", record_id="", path=path,
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00",
+        record_id="",
+        path=path,
     )
 
     assert a.id and b.id and a.id != ""  # a real minted id, not the empty string
@@ -304,12 +363,18 @@ def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
     """Dedupe keys on the id only — two genuinely different recaps coexist."""
     path = tmp_path / "practice.json"
     append_practice_record(
-        duration_seconds=10.0, percent_in_target=50.0,
-        timestamp="2026-06-11T00:00:00+00:00", record_id="recap-a", path=path,
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00",
+        record_id="recap-a",
+        path=path,
     )
     append_practice_record(
-        duration_seconds=20.0, percent_in_target=60.0,
-        timestamp="2026-06-11T00:01:00+00:00", record_id="recap-b", path=path,
+        duration_seconds=20.0,
+        percent_in_target=60.0,
+        timestamp="2026-06-11T00:01:00+00:00",
+        record_id="recap-b",
+        path=path,
     )
 
     assert {r.id for r in load_practice_records(path)} == {"recap-a", "recap-b"}
@@ -320,12 +385,16 @@ def test_omitted_record_id_still_mints_a_fresh_id_each_call(tmp_path: Path) -> N
     dedupe path is opt-in and must not collapse independent server-minted ids."""
     path = tmp_path / "practice.json"
     a = append_practice_record(
-        duration_seconds=10.0, percent_in_target=50.0,
-        timestamp="2026-06-11T00:00:00+00:00", path=path,
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-11T00:00:00+00:00",
+        path=path,
     )
     b = append_practice_record(
-        duration_seconds=10.0, percent_in_target=50.0,
-        timestamp="2026-06-11T00:01:00+00:00", path=path,
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-11T00:01:00+00:00",
+        path=path,
     )
 
     assert a.id != b.id
@@ -335,12 +404,16 @@ def test_omitted_record_id_still_mints_a_fresh_id_each_call(tmp_path: Path) -> N
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     keep = append_practice_record(
-        duration_seconds=30.0, percent_in_target=50.0,
-        timestamp="2026-06-09T10:00:00+00:00", path=path,
+        duration_seconds=30.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-09T10:00:00+00:00",
+        path=path,
     )
     gone = append_practice_record(
-        duration_seconds=40.0, percent_in_target=60.0,
-        timestamp="2026-06-10T10:00:00+00:00", path=path,
+        duration_seconds=40.0,
+        percent_in_target=60.0,
+        timestamp="2026-06-10T10:00:00+00:00",
+        path=path,
     )
 
     assert delete_practice_record(gone.id, path=path) is True
@@ -352,8 +425,10 @@ def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
 def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     append_practice_record(
-        duration_seconds=30.0, percent_in_target=50.0,
-        timestamp="2026-06-09T10:00:00+00:00", path=path,
+        duration_seconds=30.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-09T10:00:00+00:00",
+        path=path,
     )
 
     assert delete_practice_record("nope", path=path) is False
@@ -364,9 +439,7 @@ def test_delete_with_no_file_reports_false(tmp_path: Path) -> None:
     assert delete_practice_record("anything", path=tmp_path / "none.json") is False
 
 
-def test_delete_warns_when_the_rewrite_drops_malformed_entries(
-    tmp_path: Path, caplog
-) -> None:
+def test_delete_warns_when_the_rewrite_drops_malformed_entries(tmp_path: Path, caplog) -> None:
     """Deleting one record rewrites the file from the tolerant-load view —
     the first destructive path through that pattern must say when it is
     about to make a malformed entry's disappearance permanent."""
@@ -374,8 +447,10 @@ def test_delete_warns_when_the_rewrite_drops_malformed_entries(
 
     path = tmp_path / "practice.json"
     rec = append_practice_record(
-        duration_seconds=30.0, percent_in_target=50.0,
-        timestamp="2026-06-09T10:00:00+00:00", path=path,
+        duration_seconds=30.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-09T10:00:00+00:00",
+        path=path,
     )
     data = json.loads(path.read_text())
     data.append({"id": "broken", "timestamp": "2026-06-10T10:00:00+00:00"})

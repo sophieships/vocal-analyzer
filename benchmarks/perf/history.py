@@ -176,13 +176,15 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
             severity = "fail"
         elif change > WARN_THRESHOLD:
             severity = "warn"
-        findings.append({
-            "metric": f"{mode}_median_ms",
-            "before": before,
-            "after": after,
-            "change_pct": round(change * 100, 1),
-            "severity": severity,
-        })
+        findings.append(
+            {
+                "metric": f"{mode}_median_ms",
+                "before": before,
+                "after": after,
+                "change_pct": round(change * 100, 1),
+                "severity": severity,
+            }
+        )
 
     # Compare memory.
     mem_a = _mapping_field(run_a, "memory", context=dir_a.name)
@@ -196,18 +198,18 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
             severity = "fail"
         elif change > WARN_THRESHOLD:
             severity = "warn"
-        findings.append({
-            "metric": "peak_rss_mb",
-            "before": rss_before,
-            "after": rss_after,
-            "change_pct": round(change * 100, 1),
-            "severity": severity,
-        })
+        findings.append(
+            {
+                "metric": "peak_rss_mb",
+                "before": rss_before,
+                "after": rss_after,
+                "change_pct": round(change * 100, 1),
+                "severity": severity,
+            }
+        )
 
     if not findings:
-        raise ValueError(
-            f"No comparable metrics found between {dir_a.name} and {dir_b.name}."
-        )
+        raise ValueError(f"No comparable metrics found between {dir_a.name} and {dir_b.name}.")
 
     has_regression = any(f["severity"] in ("warn", "fail") for f in findings)
 
@@ -255,9 +257,7 @@ def render_comparison(result: dict[str, object]) -> str:
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit", type=int, default=10, help="Number of recent runs to show."
-    )
+    parser.add_argument("--limit", type=int, default=10, help="Number of recent runs to show.")
     parser.add_argument(
         "--compare",
         nargs=2,

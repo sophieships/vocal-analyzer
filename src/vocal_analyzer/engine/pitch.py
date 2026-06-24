@@ -75,7 +75,10 @@ def _adaptive_pitch_bounds(sound: parselmouth.Sound) -> tuple[float, float]:
         logger.warning(
             "Adaptive pitch: computed floor %.1f Hz >= ceiling %.1f Hz "
             "(Q1=%.1f, Q3=%.1f), using defaults.",
-            floor, ceiling, q1, q3,
+            floor,
+            ceiling,
+            q1,
+            q3,
         )
         return (_DEFAULT_FLOOR, _DEFAULT_CEILING)
 
@@ -105,9 +108,7 @@ def extract_pitch_frame_track(
     )
     return PitchFrameTrack(
         frequencies_hz=pitch.selected_array["frequency"],
-        times_s=np.array([
-            pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)
-        ]),
+        times_s=np.array([pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)]),
         effective_floor_hz=effective_floor,
         effective_ceiling_hz=effective_ceiling,
     )
@@ -176,17 +177,13 @@ def summarize_pitch_frame_track(
     # "habitual lower limit" (Leyns et al. 2024), p95 the habitual
     # upper, and IQR summarises the speaker's typical range without
     # being dominated by the occasional creak or falsetto frame.
-    p5, p25, p75, p95 = (
-        float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95])
-    )
+    p5, p25, p75, p95 = (float(v) for v in np.percentile(voiced_values, [5, 25, 75, 95]))
     iqr_hz = p75 - p25
     pitch_mean = float(np.mean(voiced_values))
     pitch_std = float(np.std(voiced_values))
     # Pitch Dynamism Quotient (PDQ = SD / mean). Treated as descriptive
     # only; null when mean is not a positive value.
-    pitch_dynamism_quotient = (
-        pitch_std / pitch_mean if pitch_mean > 0 else None
-    )
+    pitch_dynamism_quotient = pitch_std / pitch_mean if pitch_mean > 0 else None
 
     result = PitchResult(
         mean=round(pitch_mean, 1),
@@ -205,9 +202,7 @@ def summarize_pitch_frame_track(
         p95_hz=round(p95, 1),
         iqr_hz=round(iqr_hz, 1),
         pitch_dynamism_quotient=(
-            round(pitch_dynamism_quotient, 3)
-            if pitch_dynamism_quotient is not None
-            else None
+            round(pitch_dynamism_quotient, 3) if pitch_dynamism_quotient is not None else None
         ),
     )
 

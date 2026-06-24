@@ -76,9 +76,7 @@ def _make_result(
     per_vowel = None
     if include_per_vowel:
         per_vowel = PerVowelFormantAnalysis(
-            aggregate=FormantAggregate(
-                f1_median=520.0, f2_median=1650.0, f3_median=2825.0
-            ),
+            aggregate=FormantAggregate(f1_median=520.0, f2_median=1650.0, f3_median=2825.0),
             vowel_summaries=[],
             evidence=per_vowel_evidence,
         )
@@ -103,11 +101,7 @@ def _make_result(
             p25_hz=(pitch_min + 10.0) if include_percentile_stats else None,
             p75_hz=(pitch_max - 10.0) if include_percentile_stats else None,
             p95_hz=pitch_max if include_percentile_stats else None,
-            iqr_hz=(
-                (pitch_max - 10.0) - (pitch_min + 10.0)
-                if include_percentile_stats
-                else None
-            ),
+            iqr_hz=((pitch_max - 10.0) - (pitch_min + 10.0) if include_percentile_stats else None),
             pitch_dynamism_quotient=(
                 30.0 / pitch_median if include_percentile_stats and pitch_median > 0 else None
             ),
@@ -177,16 +171,12 @@ def test_per_vowel_coverage_omits_narrow_flag_when_enough_classes():
         per_vowel_evidence=evidence,
         duration_seconds=6.0,
     )
-    coverage = next(
-        m for m in build_metric_displays(result) if m.key == "per_vowel_coverage"
-    )
+    coverage = next(m for m in build_metric_displays(result) if m.key == "per_vowel_coverage")
     assert "narrow_coverage" not in coverage.extras
 
 
 def test_f0_display_omits_extras_when_pitch_evidence_is_high():
-    result = _make_result(
-        metric_evidence={"pitch": MetricEvidence(confidence="high")}
-    )
+    result = _make_result(metric_evidence={"pitch": MetricEvidence(confidence="high")})
     displays = build_metric_displays(result)
     f0 = next(m for m in displays if m.key == "f0")
     assert f0.extras == {}
@@ -253,9 +243,7 @@ def test_evidence_status_catalog_exposes_tiers_and_boundary():
     }
     by_key = {row["key"]: row for row in catalog["metrics"]}
     assert by_key["f0"]["tier"] == "externally anchored"
-    assert by_key["voice_quality_perception"]["tier"] == (
-        "externally validated perception"
-    )
+    assert by_key["voice_quality_perception"]["tier"] == ("externally validated perception")
     assert by_key["speaker_similarity"]["tier"] == "experimental"
 
 
@@ -319,9 +307,7 @@ def test_dispersion_skipped_when_dispersion_value_missing():
 
 def test_secondary_metrics_include_expected_keys():
     result = _make_result()
-    secondary = metrics_by_category(
-        build_metric_displays(result), MetricCategory.SECONDARY
-    )
+    secondary = metrics_by_category(build_metric_displays(result), MetricCategory.SECONDARY)
     keys = {m.key for m in secondary}
     assert keys == {
         "pitch_expressiveness",
@@ -388,9 +374,7 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
     assert display.label == "Voice-quality perception (PVQD)"
     assert "not a perceived-gender score" in display.tooltip
     assert payload["extras"]["model_evidence_status"] == "externally_validated"
-    assert payload["extras"]["evidence_status"]["tier"] == (
-        "externally validated perception"
-    )
+    assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
     assert "not perceived gender" in payload["extras"]["validation_boundary"]
 
 
@@ -495,9 +479,7 @@ def test_ltas_tiles_appear_as_secondary_when_present():
         ("spectral_slope_db_per_oct", "spectral_slope"),
     ],
 )
-def test_ltas_tiles_independently_omitted_when_field_missing(
-    present_field: str, expected_key: str
-):
+def test_ltas_tiles_independently_omitted_when_field_missing(present_field: str, expected_key: str):
     """Each LTAS tile is independently gated on its backing field; the
     other two tiles vanish when their fields are None. Covers the
     slope-only case that occurs at low sample rates where alpha and
@@ -534,9 +516,7 @@ def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
     result = _make_result(
         voice_quality=vq,
         metric_evidence={
-            "voice_quality": MetricEvidence(
-                confidence="low", reasons=("high_f0_suppression",)
-            )
+            "voice_quality": MetricEvidence(confidence="low", reasons=("high_f0_suppression",))
         },
     )
     alpha = next(m for m in build_metric_displays(result) if m.key == "alpha_ratio")
@@ -615,9 +595,7 @@ def test_sibilant_cog_appears_as_secondary_when_present() -> None:
             total_duration_s=0.32,
         ),
         metric_evidence={
-            "sibilants": MetricEvidence(
-                confidence="moderate", reasons=["heuristic_detector"]
-            )
+            "sibilants": MetricEvidence(confidence="moderate", reasons=["heuristic_detector"])
         },
     )
 
@@ -665,9 +643,7 @@ def test_sibilant_displays_omitted_when_absent() -> None:
 
 def test_detail_metrics_include_raw_formants():
     result = _make_result()
-    detail = metrics_by_category(
-        build_metric_displays(result), MetricCategory.DETAIL
-    )
+    detail = metrics_by_category(build_metric_displays(result), MetricCategory.DETAIL)
     keys = {m.key for m in detail}
     assert {"f1_median", "f2_median", "f3_median", "f4_median"} <= keys
     assert "duration_seconds" in keys
@@ -676,9 +652,7 @@ def test_detail_metrics_include_raw_formants():
 
 def test_detail_metrics_skip_formants_when_whole_recording_missing():
     result = _make_result(include_whole=False, include_per_vowel=True)
-    detail = metrics_by_category(
-        build_metric_displays(result), MetricCategory.DETAIL
-    )
+    detail = metrics_by_category(build_metric_displays(result), MetricCategory.DETAIL)
     keys = {m.key for m in detail}
     assert "f1_median" not in keys
     assert "duration_seconds" in keys  # still present
@@ -688,9 +662,7 @@ def test_warnings_appear_as_warning_category_entries():
     result = _make_result(
         measurement_warnings=["Low sample rate detected.", "High F0 source coupling."]
     )
-    warnings = metrics_by_category(
-        build_metric_displays(result), MetricCategory.WARNING
-    )
+    warnings = metrics_by_category(build_metric_displays(result), MetricCategory.WARNING)
     assert len(warnings) == 2
     assert warnings[0].formatted_value == "Low sample rate detected."
     assert warnings[1].formatted_value == "High F0 source coupling."
@@ -700,20 +672,24 @@ def test_metric_display_to_dict_round_trip_keys():
     result = _make_result()
     displays = build_metric_displays(result)
     serialized = [metric_display_to_dict(m) for m in displays]
-    assert all(set(d.keys()) == {
-        "key",
-        "label",
-        "short_label",
-        "category",
-        "family",
-        "is_family_default",
-        "value",
-        "unit",
-        "formatted_value",
-        "classification",
-        "tooltip",
-        "extras",
-    } for d in serialized)
+    assert all(
+        set(d.keys())
+        == {
+            "key",
+            "label",
+            "short_label",
+            "category",
+            "family",
+            "is_family_default",
+            "value",
+            "unit",
+            "formatted_value",
+            "classification",
+            "tooltip",
+            "extras",
+        }
+        for d in serialized
+    )
     # Category and family serialized as strings for JSON transport
     assert all(isinstance(d["category"], str) for d in serialized)
     assert all(isinstance(d["family"], str) for d in serialized)
@@ -740,16 +716,16 @@ def test_f0_distribution_absent_for_legacy_payload_without_percentiles():
     keys = {m.key for m in build_metric_displays(result)}
     assert "f0_distribution" not in keys
     # pitch_range stays in the secondary tile grid on legacy payloads
-    secondary = metrics_by_category(
-        build_metric_displays(result), MetricCategory.SECONDARY
-    )
+    secondary = metrics_by_category(build_metric_displays(result), MetricCategory.SECONDARY)
     secondary_keys = {m.key for m in secondary}
     assert "pitch_range" in secondary_keys
 
 
 def test_f0_distribution_appears_when_percentile_stats_are_populated():
     result = _make_result(
-        pitch_median=170.0, pitch_min=140.0, pitch_max=210.0,
+        pitch_median=170.0,
+        pitch_min=140.0,
+        pitch_max=210.0,
         include_percentile_stats=True,
     )
     displays = build_metric_displays(result)
@@ -864,9 +840,7 @@ def test_explicit_goal_profile_param_overrides_result_profile():
     result = _make_result(pitch_median=200.0)
     assert result.goal_profile == "feminine_reference"
     displays = build_metric_displays(result, goal_profile=CUSTOM_TRACKING_ONLY)
-    classes = {
-        d.key: d.classification for d in displays if d.key in {"f0", "formant_dispersion"}
-    }
+    classes = {d.key: d.classification for d in displays if d.key in {"f0", "formant_dispersion"}}
     assert classes["f0"] == ""
     assert classes["formant_dispersion"] == ""
 
@@ -886,13 +860,9 @@ def test_coherence_tile_renders_classification_and_score() -> None:
     from vocal_analyzer.models.results import F0TiltCoherence
 
     result = _make_result()
-    result.f0_tilt_coherence = F0TiltCoherence(
-        score=0.82, classification="matched"
-    )
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
     displays = build_metric_displays(result)
-    coherence_display = next(
-        (d for d in displays if d.key == "f0_tilt_coherence"), None
-    )
+    coherence_display = next((d for d in displays if d.key == "f0_tilt_coherence"), None)
     assert coherence_display is not None
     assert coherence_display.category.value == "coherence"
     assert coherence_display.classification == "matched"
@@ -903,9 +873,7 @@ def test_coherence_tile_extras_carry_evidence_when_degraded() -> None:
     from vocal_analyzer.models.results import F0TiltCoherence, MetricEvidence
 
     result = _make_result()
-    result.f0_tilt_coherence = F0TiltCoherence(
-        score=0.5, classification="neutral"
-    )
+    result.f0_tilt_coherence = F0TiltCoherence(score=0.5, classification="neutral")
     result.metric_evidence["f0_tilt_coherence"] = MetricEvidence(
         confidence="low", reasons=["low_snr"]
     )
@@ -924,9 +892,7 @@ def test_coherence_tile_renders_under_tracking_only_profile() -> None:
     result.goal_profile = "custom_tracking_only"
     result.f0_tilt_coherence = F0TiltCoherence(score=0.8, classification="matched")
     displays = build_metric_displays(result, goal_profile=CUSTOM_TRACKING_ONLY)
-    coherence_display = next(
-        (d for d in displays if d.key == "f0_tilt_coherence"), None
-    )
+    coherence_display = next((d for d in displays if d.key == "f0_tilt_coherence"), None)
     assert coherence_display is not None
     assert coherence_display.classification == "matched"
 
@@ -979,18 +945,12 @@ def test_speaker_similarity_extras_expose_reference_and_models() -> None:
             reference_model_version="LM-2025-03",
         ),
     )
-    tile = next(
-        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
-    )
+    tile = next(d for d in build_metric_displays(result) if d.key == "speaker_similarity")
 
     assert tile.extras["reference_name"] == "alice_target"
-    assert tile.extras["embedding_model_name"] == (
-        "wespeaker_voxceleb_resnet34"
-    )
+    assert tile.extras["embedding_model_name"] == ("wespeaker_voxceleb_resnet34")
     assert tile.extras["embedding_model_version"] == "LM"
-    assert tile.extras["reference_model_name"] == (
-        "wespeaker_voxceleb_resnet34"
-    )
+    assert tile.extras["reference_model_name"] == ("wespeaker_voxceleb_resnet34")
     assert tile.extras["reference_model_version"] == "LM-2025-03"
 
 
@@ -1003,9 +963,7 @@ def test_speaker_similarity_extras_flow_evidence_through() -> None:
         speaker_similarity=_speaker_similarity(),
         metric_evidence={"speaker_similarity": evidence},
     )
-    tile = next(
-        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
-    )
+    tile = next(d for d in build_metric_displays(result) if d.key == "speaker_similarity")
 
     assert tile.extras["confidence"] == "moderate"
     assert tile.extras["confidence_reasons"] == ["descriptive_cue"]
@@ -1013,9 +971,7 @@ def test_speaker_similarity_extras_flow_evidence_through() -> None:
 
 def test_speaker_similarity_tile_round_trips_through_dict() -> None:
     result = _make_result(speaker_similarity=_speaker_similarity())
-    tile = next(
-        d for d in build_metric_displays(result) if d.key == "speaker_similarity"
-    )
+    tile = next(d for d in build_metric_displays(result) if d.key == "speaker_similarity")
 
     data = metric_display_to_dict(tile)
 
@@ -1075,9 +1031,7 @@ def test_metric_display_derives_family_from_key():
 
 def test_metric_display_to_dict_carries_family_fields():
     result = _make_result()
-    dispersion = next(
-        m for m in build_metric_displays(result) if m.key == "formant_dispersion"
-    )
+    dispersion = next(m for m in build_metric_displays(result) if m.key == "formant_dispersion")
     payload = metric_display_to_dict(dispersion)
     assert payload["family"] == "Resonance"
     assert payload["is_family_default"] is True

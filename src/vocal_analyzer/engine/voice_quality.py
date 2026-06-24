@@ -62,14 +62,13 @@ def _formant_correction_db(
         or bandwidth <= 0
     ):
         logger.debug(
-            "Formant correction skipped: invalid inputs "
-            "(formant_freq=%s, bandwidth=%s).",
+            "Formant correction skipped: invalid inputs (formant_freq=%s, bandwidth=%s).",
             formant_freq,
             bandwidth,
         )
         return 0.0
     damping = bandwidth / (2.0 * pi)
-    numerator = damping ** 2
+    numerator = damping**2
     denominator = ((harmonic_freq - formant_freq) ** 2) + numerator
     if denominator <= 0:
         logger.debug(
@@ -110,9 +109,7 @@ def _extract_median_bandwidths(
         values = [
             bandwidth
             for time in voiced_times
-            if isfinite(
-                bandwidth := formant_obj.get_bandwidth_at_time(formant_index, float(time))
-            )
+            if isfinite(bandwidth := formant_obj.get_bandwidth_at_time(formant_index, float(time)))
             and bandwidth > 0
         ]
         if not values:
@@ -136,9 +133,7 @@ def _extract_median_formants(
         values = [
             frequency
             for time in voiced_times
-            if isfinite(
-                frequency := formant_obj.get_value_at_time(formant_index, float(time))
-            )
+            if isfinite(frequency := formant_obj.get_value_at_time(formant_index, float(time)))
             and frequency > 0
         ]
         if not values:
@@ -217,9 +212,7 @@ def _peak_amplitude_db_from_fft(
     Numpy equivalent of ``_peak_amplitude_db`` that operates on pre-computed
     FFT outputs rather than a ``parselmouth.Spectrum``.
     """
-    mask = (freqs >= target_hz - search_radius_hz) & (
-        freqs <= target_hz + search_radius_hz
-    )
+    mask = (freqs >= target_hz - search_radius_hz) & (freqs <= target_hz + search_radius_hz)
     if not np.any(mask):
         return None
     peak = float(np.max(magnitudes[mask]))
@@ -248,10 +241,13 @@ def _extract_per_frame_h1_star_and_rms(
     sr = sound.sampling_frequency
     t_start = sound.xmin
 
-    half_dur = min(
-        _MAX_FRAME_DURATION_S,
-        max(_MIN_FRAME_DURATION_S, _FRAME_PERIODS / pitch_median_hz),
-    ) / 2.0
+    half_dur = (
+        min(
+            _MAX_FRAME_DURATION_S,
+            max(_MIN_FRAME_DURATION_S, _FRAME_PERIODS / pitch_median_hz),
+        )
+        / 2.0
+    )
 
     search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
 
@@ -269,7 +265,7 @@ def _extract_per_frame_h1_star_and_rms(
         window = np.hanning(len(frame))
         windowed = frame * window
 
-        rms = float(np.sqrt(np.mean(windowed ** 2)))
+        rms = float(np.sqrt(np.mean(windowed**2)))
         if rms <= _MIN_AMPLITUDE:
             continue
         rms_db = 20.0 * log10(rms)
@@ -279,10 +275,15 @@ def _extract_per_frame_h1_star_and_rms(
         freqs = np.fft.rfftfreq(len(windowed), d=1.0 / sr)
 
         raw_h1_db = _peak_amplitude_db_from_fft(
-            magnitudes, freqs, pitch_median_hz, search_radius_hz,
+            magnitudes,
+            freqs,
+            pitch_median_hz,
+            search_radius_hz,
         )
         h1_star_db = _correct_harmonic_amplitude(
-            raw_h1_db, pitch_median_hz, formants_and_bandwidths,
+            raw_h1_db,
+            pitch_median_hz,
+            formants_and_bandwidths,
         )
 
         if h1_star_db is not None and isfinite(h1_star_db) and isfinite(rms_db):
@@ -389,7 +390,12 @@ def extract_cpps(
     """
     try:
         cepstrogram = praat.call(
-            sound, "To PowerCepstrogram", _CPPS_PITCH_FLOOR_HZ, 0.002, 5000.0, 50,
+            sound,
+            "To PowerCepstrogram",
+            _CPPS_PITCH_FLOOR_HZ,
+            0.002,
+            5000.0,
+            50,
         )
         cpps_db: float = praat.call(
             cepstrogram,
@@ -931,9 +937,7 @@ def _ltas_spectral_slope(ltas: parselmouth.Data, nyquist_hz: float) -> float | N
     dropped_bins = 0
     for bin_index in range(1, n_bins + 1):
         try:
-            freq_hz = float(
-                praat.call(ltas, "Get frequency from bin number", bin_index)
-            )
+            freq_hz = float(praat.call(ltas, "Get frequency from bin number", bin_index))
         except parselmouth.PraatError:
             continue
         if not isfinite(freq_hz):

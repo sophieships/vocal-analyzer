@@ -141,7 +141,7 @@ def test_practice_band_text_starts_neutral_until_targets_load() -> None:
 
     # loadTarget fills the pitch readout: the real band, or "Not targeted" for
     # a tracking-only profile (the else branch keeps the loading "—" unambiguous).
-    assert 'ui.targetText.textContent = Math.round(t.low)' in source
+    assert "ui.targetText.textContent = Math.round(t.low)" in source
     assert 'ui.targetText.textContent = "Not targeted"' in source
 
 

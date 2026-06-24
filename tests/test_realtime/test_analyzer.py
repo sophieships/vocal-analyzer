@@ -345,9 +345,7 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(analyzer_module, "estimate_live_resonance", fail)
 
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.040)
-    analyzer = StreamingAnalyzer(
-        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
-    )
+    analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)))
 
     packets = analyzer.accept_samples(
         fixture.samples,

@@ -22,9 +22,7 @@ def _patch_config_path(monkeypatch: pytest.MonkeyPatch, config_path: Path) -> No
     )
 
 
-def test_config_show_reads_persisted_value(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_show_reads_persisted_value(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`vocal-analyzer config show` should print the current whisper model."""
     config_path = tmp_path / "config.toml"
     save_config(UserConfig(whisper_model="small"), config_path)
@@ -51,9 +49,7 @@ def test_config_show_on_missing_file_shows_default(
     assert DEFAULT_MODEL in result.output
 
 
-def test_config_set_persists_valid_model(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_set_persists_valid_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`config set whisper-model <value>` should write the TOML file."""
     config_path = tmp_path / "config.toml"
     _patch_config_path(monkeypatch, config_path)
@@ -93,9 +89,7 @@ def test_config_set_overwrites_existing_value(
     assert load_config(config_path).whisper_model == "base"
 
 
-def test_config_set_persists_valid_backend(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_set_persists_valid_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "config.toml"
     _patch_config_path(monkeypatch, config_path)
 
@@ -118,9 +112,7 @@ def test_config_set_rejects_unsupported_backend(
     assert not config_path.exists()
 
 
-def test_config_show_includes_goal_profile(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_config_show_includes_goal_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "config.toml"
     save_config(UserConfig(goal_profile="masculine_reference"), config_path)
     _patch_config_path(monkeypatch, config_path)

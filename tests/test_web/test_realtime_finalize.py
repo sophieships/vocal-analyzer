@@ -193,6 +193,7 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
 
 def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
     """A cap reached before there is analyzable audio is reported as a timeout."""
+
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=0.05, **kwargs)
 
@@ -223,6 +224,7 @@ def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
 
 def test_realtime_cap_non_too_short_error_is_not_a_timeout(monkeypatch) -> None:
     """A non-too-short finalize error on a cap stays an invalid-recording error."""
+
     def boom(*_args, **_kwargs):
         raise ValueError("corrupt recording state")
 

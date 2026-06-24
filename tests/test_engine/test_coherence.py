@@ -38,9 +38,7 @@ def _voice_quality(corrected: float | None = 5.0, raw: float | None = 5.0) -> Vo
 
 
 def test_returns_none_when_voice_quality_missing():
-    assert (
-        compute_f0_tilt_coherence(_pitch(), None, FEMININE_REFERENCE) is None
-    )
+    assert compute_f0_tilt_coherence(_pitch(), None, FEMININE_REFERENCE) is None
 
 
 def test_returns_none_when_both_tilt_fields_missing():
@@ -60,9 +58,7 @@ def test_raw_fallback_matches_corrected_only_input():
     raw_only = VoiceQualityResult(raw_h1_h2_db=5.0, corrected_h1_h2_db=None)
     corrected_only = VoiceQualityResult(raw_h1_h2_db=None, corrected_h1_h2_db=5.0)
     raw_score = compute_f0_tilt_coherence(_pitch(), raw_only, FEMININE_REFERENCE).score
-    corrected_score = compute_f0_tilt_coherence(
-        _pitch(), corrected_only, FEMININE_REFERENCE
-    ).score
+    corrected_score = compute_f0_tilt_coherence(_pitch(), corrected_only, FEMININE_REFERENCE).score
     assert raw_score == pytest.approx(corrected_score)
 
 
@@ -73,9 +69,7 @@ def test_corrected_wins_over_raw_when_both_present():
     equal_score = compute_f0_tilt_coherence(
         _pitch(), both_equal_corrected, FEMININE_REFERENCE
     ).score
-    differs_score = compute_f0_tilt_coherence(
-        _pitch(), corrected_differs, FEMININE_REFERENCE
-    ).score
+    differs_score = compute_f0_tilt_coherence(_pitch(), corrected_differs, FEMININE_REFERENCE).score
     assert equal_score != pytest.approx(differs_score)
 
 
@@ -226,7 +220,4 @@ def test_returns_none_when_profile_missing_tilt_band():
     class _NoTiltProfile:
         metric_targets: ClassVar[dict] = {"pitch": _FixedRanges()}
 
-    assert (
-        compute_f0_tilt_coherence(_pitch(), _voice_quality(), _NoTiltProfile())
-        is None
-    )
+    assert compute_f0_tilt_coherence(_pitch(), _voice_quality(), _NoTiltProfile()) is None

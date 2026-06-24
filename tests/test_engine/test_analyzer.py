@@ -154,9 +154,7 @@ def test_analyze_workspace_flags_missing_voice_quality_perception_artifact(
     workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
 
     # ``predict_pvqd_voice_quality`` returns None when no artifact is installed.
-    monkeypatch.setattr(
-        analyzer_module, "predict_pvqd_voice_quality", lambda _result: None
-    )
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", lambda _result: None)
 
     result = analyze_workspace(workspace, config=config)
 
@@ -177,9 +175,7 @@ def test_analyze_workspace_flags_invalid_voice_quality_perception_artifact(
     def raise_artifact_error(_result):
         raise PVQDArtifactError("corrupt artifact")
 
-    monkeypatch.setattr(
-        analyzer_module, "predict_pvqd_voice_quality", raise_artifact_error
-    )
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", raise_artifact_error)
 
     with caplog.at_level("ERROR"):
         result = analyze_workspace(workspace, config=config)
@@ -226,9 +222,7 @@ def test_analyze_workspace_omits_perception_evidence_on_success(
         model_name="pvqd-voice-quality",
         model_version="pvqd-perception-v1",
     )
-    monkeypatch.setattr(
-        analyzer_module, "predict_pvqd_voice_quality", lambda _result: expected
-    )
+    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", lambda _result: expected)
 
     result = analyze_workspace(workspace, config=config)
 
@@ -315,9 +309,7 @@ def test_analyze_workspace_empty_aligned_phones_falls_back_to_word_gated(
     )
 
     assert result.sibilants is None
-    assert result.metric_evidence["sibilants"].reasons == (
-        "no_sibilant_words_in_transcript",
-    )
+    assert result.metric_evidence["sibilants"].reasons == ("no_sibilant_words_in_transcript",)
 
 
 def test_analyze_workspace_nonempty_aligned_phones_take_precedence(
@@ -334,9 +326,7 @@ def test_analyze_workspace_nonempty_aligned_phones_take_precedence(
     )
 
     assert result.sibilants is None
-    assert result.metric_evidence["sibilants"].reasons == (
-        "no_sibilant_phones_in_alignment",
-    )
+    assert result.metric_evidence["sibilants"].reasons == ("no_sibilant_phones_in_alignment",)
 
 
 @pytest.mark.parametrize("method", ["off", "cosine"])
@@ -352,9 +342,7 @@ def test_analysis_config_defaults_speaker_similarity_to_off() -> None:
 
 
 def test_analysis_config_rejects_unknown_speaker_similarity_method() -> None:
-    with pytest.raises(
-        ValueError, match="speaker_similarity_method must be one of"
-    ):
+    with pytest.raises(ValueError, match="speaker_similarity_method must be one of"):
         AnalysisConfig(speaker_similarity_method="on")
 
 
@@ -417,10 +405,16 @@ def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
 
 def test_build_measurement_warnings_high_f0_boundary() -> None:
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=44_100,
+        pitch_median_hz=200.0,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+        sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.1, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=44_100,
+        pitch_median_hz=200.1,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+        sample_rate_hz=44_100,
     )
 
     assert not any("High F0" in w for w in at_boundary)
@@ -429,10 +423,16 @@ def test_build_measurement_warnings_high_f0_boundary() -> None:
 
 def test_build_measurement_warnings_voice_quality_boundary() -> None:
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=175.0, f1_median_hz=400.0, has_voice_quality=True, sample_rate_hz=44_100,
+        pitch_median_hz=175.0,
+        f1_median_hz=400.0,
+        has_voice_quality=True,
+        sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=175.1, f1_median_hz=400.0, has_voice_quality=True, sample_rate_hz=44_100,
+        pitch_median_hz=175.1,
+        f1_median_hz=400.0,
+        has_voice_quality=True,
+        sample_rate_hz=44_100,
     )
 
     assert not any("above 175 Hz" in w for w in at_boundary)
@@ -442,10 +442,16 @@ def test_build_measurement_warnings_voice_quality_boundary() -> None:
 def test_build_measurement_warnings_source_filter_coupling_boundary() -> None:
     # threshold is F0 > 0.8 * F1; with F1=250, boundary is 200.0
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.0, f1_median_hz=250.0, has_voice_quality=False, sample_rate_hz=44_100,
+        pitch_median_hz=200.0,
+        f1_median_hz=250.0,
+        has_voice_quality=False,
+        sample_rate_hz=44_100,
     )
     above_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=200.1, f1_median_hz=250.0, has_voice_quality=False, sample_rate_hz=44_100,
+        pitch_median_hz=200.1,
+        f1_median_hz=250.0,
+        has_voice_quality=False,
+        sample_rate_hz=44_100,
     )
 
     assert not any("source-filter coupling" in w for w in at_boundary)
@@ -454,10 +460,16 @@ def test_build_measurement_warnings_source_filter_coupling_boundary() -> None:
 
 def test_build_measurement_warnings_low_sample_rate_boundary() -> None:
     at_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=150.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=16_000,
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+        sample_rate_hz=16_000,
     )
     below_boundary = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=150.0, f1_median_hz=400.0, has_voice_quality=False, sample_rate_hz=15_999,
+        pitch_median_hz=150.0,
+        f1_median_hz=400.0,
+        has_voice_quality=False,
+        sample_rate_hz=15_999,
     )
 
     assert not any("16 kHz" in w for w in at_boundary)
@@ -691,7 +703,9 @@ def test_analyze_sound_word_gated_dispatches_when_transcript_present(
         )
 
     monkeypatch.setattr(
-        analyzer_module, "extract_sibilant_moments_word_gated", fake_word_gated,
+        analyzer_module,
+        "extract_sibilant_moments_word_gated",
+        fake_word_gated,
     )
 
     segments = [
@@ -719,11 +733,14 @@ def test_analyze_sound_word_gated_without_transcript_is_unavailable(
         raise AssertionError("word-gated extractor should not run without transcript")
 
     monkeypatch.setattr(
-        analyzer_module, "extract_sibilant_moments_word_gated", should_not_run,
+        analyzer_module,
+        "extract_sibilant_moments_word_gated",
+        should_not_run,
     )
 
     result = analyze_sound(
-        sine_200hz, config=AnalysisConfig(sibilant_method="word_gated"),
+        sine_200hz,
+        config=AnalysisConfig(sibilant_method="word_gated"),
     )
 
     assert result.sibilants is None
@@ -1061,7 +1078,8 @@ def test_analyze_sound_adds_expected_measurement_warnings(
         analyzer_module,
         "prepare_formant_analysis",
         lambda *_args, **_kwargs: SimpleNamespace(
-            formant=object(), formant_ceiling_hz=5500.0,
+            formant=object(),
+            formant_ceiling_hz=5500.0,
         ),
     )
     monkeypatch.setattr(
@@ -1131,7 +1149,8 @@ def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
         analyzer_module,
         "prepare_formant_analysis",
         lambda *_args, **_kwargs: SimpleNamespace(
-            formant=object(), formant_ceiling_hz=5500.0,
+            formant=object(),
+            formant_ceiling_hz=5500.0,
         ),
     )
     monkeypatch.setattr(
@@ -1200,7 +1219,8 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
         analyzer_module,
         "prepare_formant_analysis",
         lambda *_args, **_kwargs: SimpleNamespace(
-            formant=object(), formant_ceiling_hz=5500.0,
+            formant=object(),
+            formant_ceiling_hz=5500.0,
         ),
     )
     monkeypatch.setattr(
@@ -1277,7 +1297,8 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
         analyzer_module,
         "prepare_formant_analysis",
         lambda *_args, **_kwargs: SimpleNamespace(
-            formant=object(), formant_ceiling_hz=5500.0,
+            formant=object(),
+            formant_ceiling_hz=5500.0,
         ),
     )
     monkeypatch.setattr(
@@ -1313,9 +1334,7 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
-    snr_warnings = [
-        w for w in result.measurement_warnings if "noisy" in w.lower()
-    ]
+    snr_warnings = [w for w in result.measurement_warnings if "noisy" in w.lower()]
     assert len(snr_warnings) == 1
     snr_warning = snr_warnings[0]
     assert "18 dB" in snr_warning or "19 dB" in snr_warning
@@ -1410,9 +1429,7 @@ def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
 ) -> None:
     """If extract_ltas_measures fails, voice_quality keeps the LTAS fields
     as None and the rest of the result is unaffected."""
-    monkeypatch.setattr(
-        analyzer_module, "extract_ltas_measures", lambda *_args, **_kwargs: None
-    )
+    monkeypatch.setattr(analyzer_module, "extract_ltas_measures", lambda *_args, **_kwargs: None)
     result = analyze_sound(sine_200hz, file_path="test.wav")
     assert result.voice_quality is not None
     assert result.voice_quality.alpha_ratio_db is None
@@ -1446,10 +1463,7 @@ def test_analyze_sound_marks_perturbation_unavailable_when_helper_returns_none(
     assert result.voice_quality is not None
     assert result.voice_quality.jitter_local_percent is None
     assert result.voice_quality.shimmer_local_percent is None
-    assert (
-        "perturbation_unavailable"
-        in result.metric_evidence["voice_quality"].reasons
-    )
+    assert "perturbation_unavailable" in result.metric_evidence["voice_quality"].reasons
 
 
 def test_analyze_sound_omits_perturbation_reason_when_partial_value_exists(
@@ -1471,10 +1485,7 @@ def test_analyze_sound_omits_perturbation_reason_when_partial_value_exists(
     assert result.voice_quality is not None
     assert result.voice_quality.jitter_local_percent == 0.42
     assert result.voice_quality.shimmer_local_percent is None
-    assert (
-        "perturbation_unavailable"
-        not in result.metric_evidence["voice_quality"].reasons
-    )
+    assert "perturbation_unavailable" not in result.metric_evidence["voice_quality"].reasons
 
 
 def test_metric_evidence_includes_f0_tilt_coherence_high_when_inputs_clean() -> None:
@@ -1580,16 +1591,12 @@ def test_metric_evidence_does_not_emit_ltas_unavailable_when_voice_quality_missi
     populated branch — when voice_quality is None, the reason must not
     appear (the structural guard at the call site enforces this; lock
     the contract here so a refactor can't move the append outside)."""
-    evidence = _evidence(
-        has_voice_quality=False, voice_quality_ltas_unavailable=True
-    )
+    evidence = _evidence(has_voice_quality=False, voice_quality_ltas_unavailable=True)
     assert "ltas_unavailable" not in evidence["voice_quality"].reasons
 
 
 def test_metric_evidence_skips_perturbation_reason_when_vq_missing() -> None:
-    evidence = _evidence(
-        has_voice_quality=False, voice_quality_perturbation_unavailable=True
-    )
+    evidence = _evidence(has_voice_quality=False, voice_quality_perturbation_unavailable=True)
     assert "perturbation_unavailable" not in evidence["voice_quality"].reasons
 
 
@@ -1615,10 +1622,7 @@ def test_analyze_sound_omits_ltas_unavailable_when_partial_ltas_populated(
     result = analyze_sound(sine_200hz, file_path="test.wav")
     assert result.voice_quality is not None
     assert result.voice_quality.spectral_slope_db_per_oct == -7.3
-    assert (
-        "ltas_unavailable"
-        not in result.metric_evidence["voice_quality"].reasons
-    )
+    assert "ltas_unavailable" not in result.metric_evidence["voice_quality"].reasons
 
 
 def test_analyze_sound_propagates_spectral_tilt(
@@ -1706,9 +1710,7 @@ def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
         raise AssertionError("extract_corrected_voice_quality must not be called below 16 kHz")
 
     monkeypatch.setattr(analyzer_module, "extract_formants", _fail_formant)
-    monkeypatch.setattr(
-        analyzer_module, "extract_corrected_voice_quality", _fail_voice_quality
-    )
+    monkeypatch.setattr(analyzer_module, "extract_corrected_voice_quality", _fail_voice_quality)
 
     result = analyze_sound(sine_200hz, file_path="lowfs.wav")
 
@@ -1718,14 +1720,11 @@ def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
     assert result.voice_quality is None
     assert result.spectral_tilt is None
     assert result.pitch.median > 0  # pitch still computed
-    assert any(
-        "below 16 kHz" in w for w in result.measurement_warnings
-    )
+    assert any("below 16 kHz" in w for w in result.measurement_warnings)
     # The generic "Voice-quality extraction was unsuccessful" message must
     # not double-fire when the actual reason is the sample-rate gate.
     assert not any(
-        "Voice-quality extraction was unsuccessful" in w
-        for w in result.measurement_warnings
+        "Voice-quality extraction was unsuccessful" in w for w in result.measurement_warnings
     )
 
 
@@ -1925,7 +1924,9 @@ def _wire_similarity_stubs(
     from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
 
     monkeypatch.setattr(
-        analyzer_module.neural, "is_available", lambda: runtime_available,
+        analyzer_module.neural,
+        "is_available",
+        lambda: runtime_available,
     )
 
     class _FakeModelPath:
@@ -1942,6 +1943,7 @@ def _wire_similarity_stubs(
     )
 
     if enrollment_raises is not None:
+
         def raise_enrollment(_name: str):
             raise enrollment_raises
 
@@ -1955,15 +1957,23 @@ def _wire_similarity_stubs(
         )
 
     if embedding_raises is not None:
+
         def raise_emb(*_a, **_kw):
             raise embedding_raises
 
         monkeypatch.setattr(
-            analyzer_module, "compute_speaker_embedding", raise_emb,
+            analyzer_module,
+            "compute_speaker_embedding",
+            raise_emb,
         )
     else:
-        vec = embedding if embedding is not None else np.array(
-            [0.6, 0.8] + [0.0] * 254, dtype=np.float32,
+        vec = (
+            embedding
+            if embedding is not None
+            else np.array(
+                [0.6, 0.8] + [0.0] * 254,
+                dtype=np.float32,
+            )
         )
         monkeypatch.setattr(
             analyzer_module,
@@ -1983,7 +1993,9 @@ def test_analyze_sound_off_skips_speaker_similarity(
         raise AssertionError("speaker-similarity pipeline must not run")
 
     monkeypatch.setattr(
-        analyzer_module, "compute_speaker_embedding", should_not_call,
+        analyzer_module,
+        "compute_speaker_embedding",
+        should_not_call,
     )
 
     result = analyze_sound(sine_200hz)
@@ -2007,9 +2019,7 @@ def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
     assert result.speaker_similarity.reference_name == "my_target"
     # (0.6, 0.8, 0, ...) dotted with itself normalised = 1.0
     assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
-    assert result.speaker_similarity.embedding_model_name == (
-        "wespeaker_voxceleb_resnet34"
-    )
+    assert result.speaker_similarity.embedding_model_name == ("wespeaker_voxceleb_resnet34")
     assert result.speaker_similarity.embedding_model_version == "LM"
 
 
@@ -2063,7 +2073,8 @@ def test_analyze_sound_skips_similarity_when_enrollment_missing(
     from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
 
     _wire_similarity_stubs(
-        monkeypatch, enrollment_raises=EnrollmentNotFoundError("no such name"),
+        monkeypatch,
+        enrollment_raises=EnrollmentNotFoundError("no such name"),
     )
     config = AnalysisConfig(
         speaker_similarity_method="cosine",
@@ -2084,7 +2095,8 @@ def test_analyze_sound_skips_similarity_on_model_mismatch(
     _wire_similarity_stubs(
         monkeypatch,
         enrollment=_fake_enrollment(
-            model_name="other_model", model_version="v1",
+            model_name="other_model",
+            model_version="v1",
         ),
     )
     config = AnalysisConfig(
@@ -2209,7 +2221,9 @@ def test_evidence_reason_sample_rate_below_16khz(
 
     _wire_similarity_stubs(monkeypatch)
     monkeypatch.setattr(
-        analyzer_module, "compute_speaker_embedding", should_not_call,
+        analyzer_module,
+        "compute_speaker_embedding",
+        should_not_call,
     )
     config = AnalysisConfig(
         speaker_similarity_method="cosine",
@@ -2495,6 +2509,4 @@ def test_evidence_speaker_similarity_defaults_to_disabled_when_no_reason() -> No
     evidence = _evidence(has_speaker_similarity=False)
 
     assert evidence["speaker_similarity"].confidence == "unavailable"
-    assert evidence["speaker_similarity"].reasons == (
-        "speaker_similarity_disabled",
-    )
+    assert evidence["speaker_similarity"].reasons == ("speaker_similarity_disabled",)

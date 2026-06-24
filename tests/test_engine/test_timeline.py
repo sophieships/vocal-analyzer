@@ -110,9 +110,7 @@ def test_timeline_data_round_trip():
         waveform_samples=[0.1, 0.5, -0.3],
         waveform_sample_rate=100.0,
         word_segments=[WordSegment(text="hello", start=0.1, end=0.5)],
-        phone_segments=[
-            PhoneSegment(label="HH", start=0.1, end=0.2, word_text="hello")
-        ],
+        phone_segments=[PhoneSegment(label="HH", start=0.1, end=0.2, word_text="hello")],
         vowel_segments=[
             AlignedVowelSegment(
                 label="EH",
@@ -191,15 +189,9 @@ def test_alignment_data_rejects_available_empty_layer():
             backend_name="transcript",
             requested_backend="transcript",
             language="en",
-            word_status=SegmentLayerStatus(
-                state="available", reason="transcript_segments"
-            ),
-            phone_status=SegmentLayerStatus(
-                state="unavailable", reason="phone_model_unavailable"
-            ),
-            vowel_status=SegmentLayerStatus(
-                state="unavailable", reason="phone_model_unavailable"
-            ),
+            word_status=SegmentLayerStatus(state="available", reason="transcript_segments"),
+            phone_status=SegmentLayerStatus(state="unavailable", reason="phone_model_unavailable"),
+            vowel_status=SegmentLayerStatus(state="unavailable", reason="phone_model_unavailable"),
         )
 
 
@@ -338,12 +330,10 @@ def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
     assert all(f1 is None and f2 is None and f3 is None for _, f1, f2, f3 in middle_formants)
 
     leading_pitch = [
-        f0 for time_s, f0 in result.pitch_contour
-        if 0.2 <= time_s <= 0.8 and f0 is not None
+        f0 for time_s, f0 in result.pitch_contour if 0.2 <= time_s <= 0.8 and f0 is not None
     ]
     trailing_pitch = [
-        f0 for time_s, f0 in result.pitch_contour
-        if 2.2 <= time_s <= 2.8 and f0 is not None
+        f0 for time_s, f0 in result.pitch_contour if 2.2 <= time_s <= 2.8 and f0 is not None
     ]
     assert leading_pitch
     assert trailing_pitch
@@ -352,8 +342,7 @@ def test_extract_timeline_gates_formants_to_voiced_regions() -> None:
     # regression where the voicing detector leaks into silence would be
     # invisible to the formant-only assertions above.
     middle_pitch = [
-        f0 for time_s, f0 in result.pitch_contour
-        if 1.05 <= time_s <= 1.95 and f0 is not None
+        f0 for time_s, f0 in result.pitch_contour if 1.05 <= time_s <= 1.95 and f0 is not None
     ]
     assert not middle_pitch
 
@@ -423,8 +412,5 @@ def test_extract_timeline_handles_fully_silent_audio() -> None:
     # should still populate without raising, and every formant row
     # should be gated to None.
     assert result.formant_tracks
-    assert all(
-        f1 is None and f2 is None and f3 is None
-        for _, f1, f2, f3 in result.formant_tracks
-    )
+    assert all(f1 is None and f2 is None and f3 is None for _, f1, f2, f3 in result.formant_tracks)
     assert all(f0 is None for _, f0 in result.pitch_contour)

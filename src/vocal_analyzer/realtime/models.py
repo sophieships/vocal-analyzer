@@ -179,9 +179,7 @@ def _reject_unknown_keys(
 ) -> None:
     unknown = sorted(set(data) - allowed_keys)
     if unknown:
-        raise ValueError(
-            f"{dto_name} contains unsupported keys: " + ", ".join(unknown)
-        )
+        raise ValueError(f"{dto_name} contains unsupported keys: " + ", ".join(unknown))
 
 
 def _require_wire_key(dto_name: str, data: Mapping[str, Any], key: str) -> None:
@@ -382,9 +380,7 @@ class RealtimeConfig:
             and self.exercise.metric == "formant_dispersion_hz"
             and "resonance" not in enabled_metrics
         ):
-            raise ValueError(
-                "resonance exercises require 'resonance' in enabled_metrics"
-            )
+            raise ValueError("resonance exercises require 'resonance' in enabled_metrics")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1134,33 +1130,16 @@ class RealtimePacket:
             schema_version=_require_string("RealtimePacket", data, "schema_version"),
             packet_index=_require_int("RealtimePacket", data, "packet_index"),
             timestamp_s=_require_number("RealtimePacket", data, "timestamp_s"),
-            input=RealtimeInputMetrics.from_dict(
-                _require_mapping("RealtimePacket", data, "input")
-            ),
-            frame=RealtimeFrameMetrics.from_dict(
-                _require_mapping("RealtimePacket", data, "frame")
-            ),
-            rolling=(
-                RealtimeRollingMetrics.from_dict(rolling)
-                if rolling is not None else None
-            ),
+            input=RealtimeInputMetrics.from_dict(_require_mapping("RealtimePacket", data, "input")),
+            frame=RealtimeFrameMetrics.from_dict(_require_mapping("RealtimePacket", data, "frame")),
+            rolling=(RealtimeRollingMetrics.from_dict(rolling) if rolling is not None else None),
             sibilants=(
-                RealtimeSibilantEstimate.from_dict(sibilants)
-                if sibilants is not None else None
+                RealtimeSibilantEstimate.from_dict(sibilants) if sibilants is not None else None
             ),
-            quality=(
-                RealtimeQualityEstimate.from_dict(quality)
-                if quality is not None else None
-            ),
+            quality=(RealtimeQualityEstimate.from_dict(quality) if quality is not None else None),
             resonance=(
-                RealtimeResonanceEstimate.from_dict(resonance)
-                if resonance is not None else None
+                RealtimeResonanceEstimate.from_dict(resonance) if resonance is not None else None
             ),
-            exercise=(
-                ExerciseFrameScore.from_dict(exercise)
-                if exercise is not None else None
-            ),
-            status=RealtimeStatus.from_dict(
-                _require_mapping("RealtimePacket", data, "status")
-            ),
+            exercise=(ExerciseFrameScore.from_dict(exercise) if exercise is not None else None),
+            status=RealtimeStatus.from_dict(_require_mapping("RealtimePacket", data, "status")),
         )

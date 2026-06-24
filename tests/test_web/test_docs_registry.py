@@ -36,8 +36,7 @@ def _analyze_synthetic() -> list[str]:
 def test_every_metric_has_a_docs_pointer() -> None:
     emitted_keys = _analyze_synthetic()
     missing = [
-        key for key in emitted_keys
-        if not key.startswith("warning_") and key not in METRIC_DOCS
+        key for key in emitted_keys if not key.startswith("warning_") and key not in METRIC_DOCS
     ]
     assert not missing, (
         "Metric registry emitted keys with no docs pointer: "

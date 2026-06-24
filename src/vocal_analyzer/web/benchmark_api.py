@@ -221,16 +221,20 @@ def _find_latest_baseline(suite: str) -> dict[str, dict[str, Any]] | None:
     if not PUBLIC_BASELINES_DIR.exists():
         return None
     suite_norm = _normalize_suite(suite)
+
     def _baseline_version(d: Path) -> int:
-        suffix = d.name[len(suite_norm) + 2:]  # strip "{suite}-v"
+        suffix = d.name[len(suite_norm) + 2 :]  # strip "{suite}-v"
         try:
             return int(suffix)
         except ValueError:
             return -1
 
     candidates = sorted(
-        (d for d in PUBLIC_BASELINES_DIR.iterdir()
-         if d.is_dir() and d.name.startswith(suite_norm + "-v")),
+        (
+            d
+            for d in PUBLIC_BASELINES_DIR.iterdir()
+            if d.is_dir() and d.name.startswith(suite_norm + "-v")
+        ),
         key=_baseline_version,
     )
     if not candidates:
@@ -271,11 +275,17 @@ def _compute_metric_status(
 
 
 _KEY_METRICS = [
-    "pitch.median", "pitch.mean", "pitch.std_dev",
-    "formants.f1_median", "formants.f2_median",
-    "formants.formant_dispersion_hz", "formants.vtl_cm",
-    "harmonicity.mean_hnr_db", "voice_quality.cpps_db",
-    "voice_quality.jitter_local_percent", "voice_quality.shimmer_local_percent",
+    "pitch.median",
+    "pitch.mean",
+    "pitch.std_dev",
+    "formants.f1_median",
+    "formants.f2_median",
+    "formants.formant_dispersion_hz",
+    "formants.vtl_cm",
+    "harmonicity.mean_hnr_db",
+    "voice_quality.cpps_db",
+    "voice_quality.jitter_local_percent",
+    "voice_quality.shimmer_local_percent",
 ]
 
 
@@ -348,16 +358,18 @@ def get_run_results(
                 **_compute_metric_status(actual, expected, key),
             }
 
-        rows.append({
-            "entry_id": eid,
-            "dataset": row.get("dataset"),
-            "bucket": row.get("bucket"),
-            "speaker_id": row.get("speaker_id"),
-            "classifications": row.get("classifications", {}),
-            "summary": row.get("summary", ""),
-            "metrics": metrics,
-            "metric_details": metric_details,
-        })
+        rows.append(
+            {
+                "entry_id": eid,
+                "dataset": row.get("dataset"),
+                "bucket": row.get("bucket"),
+                "speaker_id": row.get("speaker_id"),
+                "classifications": row.get("classifications", {}),
+                "summary": row.get("summary", ""),
+                "metrics": metrics,
+                "metric_details": metric_details,
+            }
+        )
 
     failures_raw = _read_run_json(run_id, "failures.json")
     failures_corrupt = failures_raw is _CORRUPT
@@ -436,12 +448,14 @@ def get_compare(
             )
 
         git = metadata.get("git", {}) if isinstance(metadata.get("git"), dict) else {}
-        runs_meta.append({
-            "run_id": rid,
-            "short_sha": git.get("short_sha", ""),
-            "branch": git.get("branch", ""),
-            "timestamp": metadata.get("timestamp", ""),
-        })
+        runs_meta.append(
+            {
+                "run_id": rid,
+                "short_sha": git.get("short_sha", ""),
+                "branch": git.get("branch", ""),
+                "timestamp": metadata.get("timestamp", ""),
+            }
+        )
 
         results = _read_run_json(rid, "results.json")
         if results is _CORRUPT:
@@ -469,16 +483,15 @@ def get_compare(
             if len(all_entries[eid]) < len(runs_meta):
                 all_entries[eid].append(None)
 
-    entries_out = [
-        {"entry_id": eid, "values": vals}
-        for eid, vals in sorted(all_entries.items())
-    ]
+    entries_out = [{"entry_id": eid, "values": vals} for eid, vals in sorted(all_entries.items())]
 
-    return JSONResponse({
-        "metric": metric,
-        "runs": runs_meta,
-        "entries": entries_out,
-    })
+    return JSONResponse(
+        {
+            "metric": metric,
+            "runs": runs_meta,
+            "entries": entries_out,
+        }
+    )
 
 
 @benchmark_router.get("/perf/runs/{run_id}")

@@ -142,7 +142,8 @@ class Job:
         found = data.get("schema_version")
         if found != SCHEMA_VERSION:
             raise UnsupportedSchemaVersionError(
-                found=str(found), expected=SCHEMA_VERSION,
+                found=str(found),
+                expected=SCHEMA_VERSION,
             )
         return cls(
             id=str(data["id"]),
@@ -322,9 +323,7 @@ class JobStore:
         job, or None when the job is missing or not in ``from_status``.
         """
         with self._transaction() as conn:
-            row = conn.execute(
-                "SELECT status FROM jobs WHERE id = ?", (job_id,)
-            ).fetchone()
+            row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if row is None or row["status"] != from_status:
                 return None
             current = self.get(job_id)
@@ -375,7 +374,8 @@ class JobStore:
         found = result_payload.pop("schema_version", None)
         if found != SCHEMA_VERSION:
             raise UnsupportedSchemaVersionError(
-                found=str(found), expected=SCHEMA_VERSION,
+                found=str(found),
+                expected=SCHEMA_VERSION,
             )
         return job.with_updates(result=result_payload, updated_at=job.updated_at)
 
@@ -406,15 +406,19 @@ class JobStore:
             clauses.append("(created_at, id) < (?, ?)")
             params.extend([created_at, job_id])
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        rows = self._connect().execute(
-            f"""
+        rows = (
+            self._connect()
+            .execute(
+                f"""
             SELECT id, created_at FROM jobs
             {where}
             ORDER BY created_at DESC, id DESC
             LIMIT ?
             """,
-            [*params, limit + 1],
-        ).fetchall()
+                [*params, limit + 1],
+            )
+            .fetchall()
+        )
         jobs: list[Job] = []
         for row in rows[:limit]:
             try:

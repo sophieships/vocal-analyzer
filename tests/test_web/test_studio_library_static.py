@@ -42,7 +42,7 @@ def test_library_rows_read_like_home_recordings() -> None:
     assert '"realtime-session.wav" ? "Live session"' in source
     assert '"median " + Math.round(f0) + " Hz"' in source
     assert '"aria-pressed"' in source
-    assert "classList.toggle(\"on\", on)" in source
+    assert 'classList.toggle("on", on)' in source
 
 
 def test_library_rows_carry_a_delete_affordance() -> None:

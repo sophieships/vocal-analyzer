@@ -74,9 +74,7 @@ def derive_exercise_target_profile(
             observed_high = MAX_PITCH_TARGET_HZ
         observed_low = _clamp(observed_low, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
         observed_high = _clamp(observed_high, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
-    resonance_anchor = (
-        float(median(dispersions)) if dispersions else DEFAULT_RESONANCE_ANCHOR_HZ
-    )
+    resonance_anchor = float(median(dispersions)) if dispersions else DEFAULT_RESONANCE_ANCHOR_HZ
     return ExerciseTargetProfile(
         pitch_anchor_hz=round(anchor, 2),
         pitch_low_hz=round(max(60.0, observed_low), 2),

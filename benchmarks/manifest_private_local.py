@@ -39,9 +39,7 @@ def load_manifest(path: Path | None = None) -> SuiteManifest:
             f"Private-local manifest {manifest_file} must define an 'archives' object."
         )
     if not isinstance(entries_payload, list):
-        raise ValueError(
-            f"Private-local manifest {manifest_file} must define an 'entries' list."
-        )
+        raise ValueError(f"Private-local manifest {manifest_file} must define an 'entries' list.")
 
     archives = {
         key: ArchiveSpec(**value)

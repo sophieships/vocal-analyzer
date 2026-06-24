@@ -145,8 +145,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
         "the error state — the regression from PR #89 second review."
     )
     assert "unsupported codec" in result["message"], (
-        "Expected the MediaError.message detail to be preserved in the "
-        "rejection."
+        "Expected the MediaError.message detail to be preserved in the rejection."
     )
     assert "timed out" not in result["message"], (
         "Error message must not contain 'timed out' — that's the fallback "

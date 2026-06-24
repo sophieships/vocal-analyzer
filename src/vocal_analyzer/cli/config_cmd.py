@@ -60,9 +60,7 @@ def set_whisper_model(
 
     config_path = get_config_path()
     update_whisper_model(value, config_path)
-    console.print(
-        f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}"
-    )
+    console.print(f"[green]Saved[/green] whisper_model = [bold]{value}[/bold] to {config_path}")
 
 
 @set_app.command("whisper-backend")
@@ -82,9 +80,7 @@ def set_whisper_backend(
 
     config_path = get_config_path()
     update_whisper_backend(value, config_path)
-    console.print(
-        f"[green]Saved[/green] whisper_backend = [bold]{value}[/bold] to {config_path}"
-    )
+    console.print(f"[green]Saved[/green] whisper_backend = [bold]{value}[/bold] to {config_path}")
 
 
 @set_app.command("goal-profile")
@@ -103,6 +99,4 @@ def set_goal_profile(
 
     config_path = get_config_path()
     update_goal_profile(value, config_path)
-    console.print(
-        f"[green]Saved[/green] goal_profile = [bold]{value}[/bold] to {config_path}"
-    )
+    console.print(f"[green]Saved[/green] goal_profile = [bold]{value}[/bold] to {config_path}")

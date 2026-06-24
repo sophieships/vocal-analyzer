@@ -58,11 +58,13 @@ def _install_fake_onnxruntime(
 
     class FakeInferenceSession:
         def __init__(self, path, sess_options=None, providers=None):
-            calls.append({
-                "path": path,
-                "sess_options": sess_options,
-                "providers": providers,
-            })
+            calls.append(
+                {
+                    "path": path,
+                    "sess_options": sess_options,
+                    "providers": providers,
+                }
+            )
             self._input_name = input_name
 
         def get_inputs(self):
@@ -104,7 +106,7 @@ def test_compute_speaker_embedding_happy_path(tmp_path, monkeypatch):
     # Two calls: construction + run. Verify the run payload.
     run_call = calls[1]
     assert run_call["output_names"] is None
-    (key, arr), = run_call["inputs"].items()
+    ((key, arr),) = run_call["inputs"].items()
     assert key == "feats"
     assert arr.dtype == np.float32
     # batch x T x 80: T depends on audio length but 80 mels is pinned
@@ -113,24 +115,28 @@ def test_compute_speaker_embedding_happy_path(tmp_path, monkeypatch):
 
 
 def test_compute_speaker_embedding_uses_session_declared_input_name(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"fake-onnx")
     manifest = _manifest_for(model_path)
     raw = np.ones(256, dtype=np.float32)
     calls = _install_fake_onnxruntime(
-        monkeypatch, embedding=raw, input_name="feature",
+        monkeypatch,
+        embedding=raw,
+        input_name="feature",
     )
 
     compute_speaker_embedding(_make_sound(), manifest, model_path)
 
-    (key, _), = calls[1]["inputs"].items()
+    ((key, _),) = calls[1]["inputs"].items()
     assert key == "feature"
 
 
 def test_compute_speaker_embedding_downsamples_high_rate_audio(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"fake-onnx")
@@ -148,7 +154,8 @@ def test_compute_speaker_embedding_downsamples_high_rate_audio(
 
 
 def test_compute_speaker_embedding_raises_when_onnxruntime_missing(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"fake-onnx")
@@ -160,14 +167,19 @@ def test_compute_speaker_embedding_raises_when_onnxruntime_missing(
 
 
 def test_compute_speaker_embedding_raises_on_missing_model_file(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     missing = tmp_path / "missing.onnx"
     manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="missing.onnx",
+        name="x",
+        version="v1",
+        sha256="0" * 64,
+        filename="missing.onnx",
     )
     _install_fake_onnxruntime(
-        monkeypatch, embedding=np.ones(256, dtype=np.float32),
+        monkeypatch,
+        embedding=np.ones(256, dtype=np.float32),
     )
 
     with pytest.raises(FileNotFoundError):
@@ -175,15 +187,20 @@ def test_compute_speaker_embedding_raises_on_missing_model_file(
 
 
 def test_compute_speaker_embedding_raises_on_sha_mismatch(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"actual bytes")
     bogus_manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="m.onnx",
+        name="x",
+        version="v1",
+        sha256="0" * 64,
+        filename="m.onnx",
     )
     _install_fake_onnxruntime(
-        monkeypatch, embedding=np.ones(256, dtype=np.float32),
+        monkeypatch,
+        embedding=np.ones(256, dtype=np.float32),
     )
 
     with pytest.raises(ModelIntegrityError):
@@ -191,18 +208,21 @@ def test_compute_speaker_embedding_raises_on_sha_mismatch(
 
 
 def test_compute_speaker_embedding_rejects_too_short_audio(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"fake-onnx")
     manifest = _manifest_for(model_path)
     _install_fake_onnxruntime(
-        monkeypatch, embedding=np.ones(256, dtype=np.float32),
+        monkeypatch,
+        embedding=np.ones(256, dtype=np.float32),
     )
 
     # Under 25 ms at 16 kHz (400 samples) yields zero fbank frames.
     tiny = parselmouth.Sound(
-        np.zeros(100, dtype=np.float64), sampling_frequency=16_000,
+        np.zeros(100, dtype=np.float64),
+        sampling_frequency=16_000,
     )
     # Pin the concrete subclass so the analyzer's per-gate dispatch
     # cannot silently regress to the pre-split single-ValueError bucket.
@@ -211,13 +231,15 @@ def test_compute_speaker_embedding_rejects_too_short_audio(
 
 
 def test_compute_speaker_embedding_rejects_zero_norm_output(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     model_path = tmp_path / "m.onnx"
     model_path.write_bytes(b"fake-onnx")
     manifest = _manifest_for(model_path)
     _install_fake_onnxruntime(
-        monkeypatch, embedding=np.zeros(256, dtype=np.float32),
+        monkeypatch,
+        embedding=np.zeros(256, dtype=np.float32),
     )
 
     with pytest.raises(EmbeddingUnusableError, match="non-positive L2 norm"):
@@ -225,7 +247,8 @@ def test_compute_speaker_embedding_rejects_zero_norm_output(
 
 
 def test_compute_speaker_embedding_wraps_session_errors_as_inference_failed(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     # onnxruntime can raise arbitrary subclasses of Exception mid-run
     # (provider crashes, malformed tensors, etc.). The wrapper must
@@ -243,6 +266,7 @@ def test_compute_speaker_embedding_wraps_session_errors_as_inference_failed(
         def get_inputs(self):
             class _In:
                 name = "feats"
+
             return [_In()]
 
         def run(self, _outputs, _inputs):

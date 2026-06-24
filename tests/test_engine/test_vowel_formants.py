@@ -68,9 +68,7 @@ def test_extract_segment_formants_out_of_bounds():
     """Segments outside audio range should be skipped (no frames)."""
     sound = _make_sound(duration=2.0)
     segments = [TranscriptSegment(text="beyond", start=10.0, end=11.0)]
-    results = extract_segment_formants(
-        sound, segments, _dense_voiced_times(duration=2.0)
-    )
+    results = extract_segment_formants(sound, segments, _dense_voiced_times(duration=2.0))
     # Formant extraction beyond audio bounds yields NaN -> no frames -> skipped
     assert len(results) == 0
 

@@ -78,8 +78,9 @@ def _make_result(
                     f1_std=0.0,
                     f2_std=0.0,
                 )
-                for vowel_class, f1_value, f2_value, f3_value
-                in vowel_summary_templates[:vowel_summary_count]
+                for vowel_class, f1_value, f2_value, f3_value in vowel_summary_templates[
+                    :vowel_summary_count
+                ]
             ],
         )
 
@@ -91,9 +92,14 @@ def _make_result(
             file_path="/tmp/test.wav",
         ),
         pitch=PitchResult(
-            mean=pitch_median, median=pitch_median, min=pitch_median - 30,
-            max=pitch_median + 30, std_dev=std_dev, range=60.0,
-            percentage_voiced=0.85, std_dev_semitones=std_dev_semitones,
+            mean=pitch_median,
+            median=pitch_median,
+            min=pitch_median - 30,
+            max=pitch_median + 30,
+            std_dev=std_dev,
+            range=60.0,
+            percentage_voiced=0.85,
+            std_dev_semitones=std_dev_semitones,
         ),
         formants=FormantResult(
             whole_recording=whole_recording,
@@ -136,8 +142,14 @@ def test_summary_mentions_dual_mode_when_per_vowel_available():
 def test_summary_low_voicing_warning():
     result = _make_result()
     result.pitch = PitchResult(
-        mean=170.0, median=170.0, min=140.0, max=200.0,
-        std_dev=30.0, range=60.0, percentage_voiced=0.3, std_dev_semitones=3.2,
+        mean=170.0,
+        median=170.0,
+        min=140.0,
+        max=200.0,
+        std_dev=30.0,
+        range=60.0,
+        percentage_voiced=0.3,
+        std_dev_semitones=3.2,
     )
     summary = generate_summary(result)
     assert "30%" in summary
@@ -168,9 +180,7 @@ def test_summary_reports_degraded_resonance_and_voice_quality() -> None:
             confidence="low",
             reasons=["high_f0_burg_instability", "low_snr"],
         ),
-        "voice_quality": MetricEvidence(
-            confidence="low", reasons=["low_snr"]
-        ),
+        "voice_quality": MetricEvidence(confidence="low", reasons=["low_snr"]),
     }
     summary = generate_summary(result)
     assert "measurement confidence" in summary.lower()
@@ -202,25 +212,19 @@ def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
 
 
 def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
-    result = _make_result(
-        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=3.0
-    )
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=3.0)
     summary = generate_summary(result)
     assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
 
 
 def test_summary_multi_vowel_hint_suppressed_just_below_three_seconds() -> None:
-    result = _make_result(
-        include_vowel_summary=True, vowel_summary_count=2, duration_seconds=2.999
-    )
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=2.999)
     summary = generate_summary(result)
     assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
 def test_summary_multi_vowel_hint_suppressed_when_three_vowel_classes() -> None:
-    result = _make_result(
-        include_vowel_summary=True, vowel_summary_count=3, duration_seconds=5.0
-    )
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=3, duration_seconds=5.0)
     summary = generate_summary(result)
     assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
@@ -317,9 +321,7 @@ def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
 
 
 def test_summary_multi_vowel_hint_neutral_for_sustained_vowels() -> None:
-    result = _make_result(
-        include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0
-    )
+    result = _make_result(include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0)
     summary = generate_summary(result)
     assert "deliberate sustained vowel" in summary.lower()
     assert "still reflect what was spoken" in summary.lower()
@@ -385,15 +387,24 @@ def test_summary_reports_unavailable_voice_quality_even_with_spectral_tilt():
             file_path="/tmp/test.wav",
         ),
         pitch=PitchResult(
-            mean=170.0, median=170.0, min=140.0,
-            max=200.0, std_dev=30.0, range=60.0,
-            percentage_voiced=0.85, std_dev_semitones=3.2,
+            mean=170.0,
+            median=170.0,
+            min=140.0,
+            max=200.0,
+            std_dev=30.0,
+            range=60.0,
+            percentage_voiced=0.85,
+            std_dev_semitones=3.2,
         ),
         formants=FormantResult(
             whole_recording=WholeRecordingFormantAnalysis(
-                f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
-                num_voiced_frames=100, f4_median=3900.0,
-                formant_dispersion_hz=1133.3, vtl_cm=15.44,
+                f1_median=500.0,
+                f2_median=1600.0,
+                f3_median=2800.0,
+                num_voiced_frames=100,
+                f4_median=3900.0,
+                formant_dispersion_hz=1133.3,
+                vtl_cm=15.44,
             ),
             per_vowel=None,
         ),
@@ -558,9 +569,7 @@ def test_summary_uses_reference_band_language_for_androgynous_pitch():
 
 
 def test_summary_uses_reference_band_language_without_whole_recording():
-    result = _make_result(
-        pitch_median=210.0, include_whole=False, include_per_vowel=False
-    )
+    result = _make_result(pitch_median=210.0, include_whole=False, include_per_vowel=False)
     summary = generate_summary(result)
     lowered = summary.lower()
     for phrase in _FORBIDDEN_OVERCLAIMING_PHRASES:

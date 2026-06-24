@@ -170,16 +170,13 @@ class AlignmentData:
             phone_status=SegmentLayerStatus.from_dict(data["phone_status"]),
             vowel_status=SegmentLayerStatus.from_dict(data["vowel_status"]),
             word_segments=[
-                WordSegment.from_dict(segment)
-                for segment in data.get("word_segments", [])
+                WordSegment.from_dict(segment) for segment in data.get("word_segments", [])
             ],
             phone_segments=[
-                PhoneSegment.from_dict(segment)
-                for segment in data.get("phone_segments", [])
+                PhoneSegment.from_dict(segment) for segment in data.get("phone_segments", [])
             ],
             vowel_segments=[
-                AlignedVowelSegment.from_dict(segment)
-                for segment in data.get("vowel_segments", [])
+                AlignedVowelSegment.from_dict(segment) for segment in data.get("vowel_segments", [])
             ],
         )
 
@@ -228,15 +225,9 @@ class TimelineData:
     def to_dict(self) -> dict:
         return {
             "duration": self.duration,
-            "pitch_contour": [
-                [t, f0] for t, f0 in self.pitch_contour
-            ],
-            "formant_tracks": [
-                [t, f1, f2, f3] for t, f1, f2, f3 in self.formant_tracks
-            ],
-            "intensity_contour": [
-                [t, db] for t, db in self.intensity_contour
-            ],
+            "pitch_contour": [[t, f0] for t, f0 in self.pitch_contour],
+            "formant_tracks": [[t, f1, f2, f3] for t, f1, f2, f3 in self.formant_tracks],
+            "intensity_contour": [[t, db] for t, db in self.intensity_contour],
             "waveform_samples": self.waveform_samples,
             "waveform_sample_rate": self.waveform_sample_rate,
             "word_segments": [w.to_dict() for w in self.word_segments],
@@ -249,18 +240,13 @@ class TimelineData:
         return cls(
             duration=data["duration"],
             pitch_contour=[(t, f0) for t, f0 in data["pitch_contour"]],
-            formant_tracks=[
-                (t, f1, f2, f3) for t, f1, f2, f3 in data["formant_tracks"]
-            ],
+            formant_tracks=[(t, f1, f2, f3) for t, f1, f2, f3 in data["formant_tracks"]],
             intensity_contour=[(t, db) for t, db in data["intensity_contour"]],
             waveform_samples=data["waveform_samples"],
             waveform_sample_rate=data["waveform_sample_rate"],
             word_segments=[WordSegment.from_dict(w) for w in data.get("word_segments", [])],
-            phone_segments=[
-                PhoneSegment.from_dict(p) for p in data.get("phone_segments", [])
-            ],
+            phone_segments=[PhoneSegment.from_dict(p) for p in data.get("phone_segments", [])],
             vowel_segments=[
-                AlignedVowelSegment.from_dict(v)
-                for v in data.get("vowel_segments", [])
+                AlignedVowelSegment.from_dict(v) for v in data.get("vowel_segments", [])
             ],
         )

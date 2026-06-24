@@ -189,14 +189,22 @@ def test_extract_formants_populates_per_vowel_evidence(
         "summarize_by_vowel_class",
         lambda _segments: [
             VowelClassSummary(
-                vowel_class="open", count=1,
-                f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
-                f1_std=0.0, f2_std=0.0,
+                vowel_class="open",
+                count=1,
+                f1_median=500.0,
+                f2_median=1600.0,
+                f3_median=2800.0,
+                f1_std=0.0,
+                f2_std=0.0,
             ),
             VowelClassSummary(
-                vowel_class="close-front", count=1,
-                f1_median=330.0, f2_median=2200.0, f3_median=2900.0,
-                f1_std=0.0, f2_std=0.0,
+                vowel_class="close-front",
+                count=1,
+                f1_median=330.0,
+                f2_median=2200.0,
+                f3_median=2900.0,
+                f1_std=0.0,
+                f2_std=0.0,
             ),
         ],
     )
@@ -290,9 +298,7 @@ def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest
         lambda *_args, **_kwargs: [],
     )
 
-    extract_formants(
-        _FakeSound(), voiced_info=voiced_info, mode="both", optimize_ceiling=False
-    )
+    extract_formants(_FakeSound(), voiced_info=voiced_info, mode="both", optimize_ceiling=False)
 
     assert call_count == 1
 
@@ -441,9 +447,7 @@ def test_corridor_ceiling_is_deterministic(sine_200hz: parselmouth.Sound):
 
 def test_corridor_disabled_gives_old_3tier_result(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
-    result = extract_formants(
-        sine_200hz, voiced_info=voiced_info, optimize_ceiling=False
-    )
+    result = extract_formants(sine_200hz, voiced_info=voiced_info, optimize_ceiling=False)
     assert result.formant_ceiling_hz == 5500.0
 
 
@@ -689,8 +693,7 @@ def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
 
     assert analysis.formant_ceiling_hz == 5250.0
     assert (
-        "Skipping corridor ceiling optimization: need at least 2 voiced time points"
-        in caplog.text
+        "Skipping corridor ceiling optimization: need at least 2 voiced time points" in caplog.text
     )
 
 

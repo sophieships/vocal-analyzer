@@ -201,9 +201,7 @@ def _summarize_values(
         iqr_f0_hz=round(p75 - p25, 1),
         std_dev_semitones=round(_std_dev_semitones(values), 2),
         pitch_dynamism_quotient=(
-            round(pitch_dynamism_quotient, 3)
-            if pitch_dynamism_quotient is not None
-            else None
+            round(pitch_dynamism_quotient, 3) if pitch_dynamism_quotient is not None else None
         ),
         percentage_voiced=percentage_voiced,
     )

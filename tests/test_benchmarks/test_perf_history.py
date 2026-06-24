@@ -43,9 +43,7 @@ class TestReadHistory:
             perf_history.main()
 
     def test_empty_when_no_file(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(
-            "benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl"
-        )
+        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl")
         assert read_history() == []
 
     def test_round_trip(self, tmp_path, monkeypatch):
@@ -78,9 +76,7 @@ class TestReadHistory:
 
 class TestRenderHistory:
     def test_empty_message(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(
-            "benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl"
-        )
+        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl")
         output = render_history()
         assert "No performance benchmark history" in output
 

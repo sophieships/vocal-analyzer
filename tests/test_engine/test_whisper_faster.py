@@ -99,13 +99,9 @@ def test_transcribe_extracts_word_segments():
     assert result.segments[1].text == "world"
     assert result.model_name == "base"
     assert result.vowel_formants == []
-    mock_module.WhisperModel.assert_called_once_with(
-        "base", device="cpu", compute_type="int8"
-    )
+    mock_module.WhisperModel.assert_called_once_with("base", device="cpu", compute_type="int8")
     mock_model = mock_module.WhisperModel.return_value
-    mock_model.transcribe.assert_called_once_with(
-        "test.wav", word_timestamps=True, beam_size=1
-    )
+    mock_model.transcribe.assert_called_once_with("test.wav", word_timestamps=True, beam_size=1)
 
 
 def test_transcribe_handles_empty_generator():
@@ -241,9 +237,7 @@ def test_transcribe_reuses_cached_model_for_same_key():
 
     assert first.full_text == "hello"
     assert second.full_text == "hello"
-    mock_module.WhisperModel.assert_called_once_with(
-        "tiny", device="cpu", compute_type="int8"
-    )
+    mock_module.WhisperModel.assert_called_once_with("tiny", device="cpu", compute_type="int8")
     mock_model = mock_module.WhisperModel.return_value
     assert mock_model.transcribe.call_count == 2
 
@@ -265,12 +259,8 @@ def test_transcribe_constructs_different_model_names_separately():
         transcribe_faster_whisper(Path("base.wav"), "base")
 
     assert mock_module.WhisperModel.call_count == 2
-    mock_module.WhisperModel.assert_any_call(
-        "tiny", device="cpu", compute_type="int8"
-    )
-    mock_module.WhisperModel.assert_any_call(
-        "base", device="cpu", compute_type="int8"
-    )
+    mock_module.WhisperModel.assert_any_call("tiny", device="cpu", compute_type="int8")
+    mock_module.WhisperModel.assert_any_call("base", device="cpu", compute_type="int8")
 
 
 def test_transcribe_evicts_previous_model_when_model_name_changes():

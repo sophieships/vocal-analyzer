@@ -93,13 +93,28 @@ SAMPLE_RESULTS = [
         "metadata": {},
         "result": {
             "audio_info": {"duration_seconds": 3.5, "sample_rate": 44100},
-            "pitch": {"mean": 120.5, "median": 118.2, "min": 85.0, "max": 200.0,
-                      "std_dev": 15.3, "range": 115.0, "percentage_voiced": 0.72},
-            "formants": {"f1_median": 450.0, "f2_median": 1500.0, "f3_median": 2500.0,
-                         "f4_median": 3500.0, "formant_ceiling_hz": 5500.0,
-                         "formant_dispersion_hz": 1050.0, "vtl_cm": 16.2,
-                         "whole_recording": {}, "per_vowel": {"aggregate": {
-                             "f1_median": 440.0, "f2_median": 1480.0, "f3_median": 2490.0}}},
+            "pitch": {
+                "mean": 120.5,
+                "median": 118.2,
+                "min": 85.0,
+                "max": 200.0,
+                "std_dev": 15.3,
+                "range": 115.0,
+                "percentage_voiced": 0.72,
+            },
+            "formants": {
+                "f1_median": 450.0,
+                "f2_median": 1500.0,
+                "f3_median": 2500.0,
+                "f4_median": 3500.0,
+                "formant_ceiling_hz": 5500.0,
+                "formant_dispersion_hz": 1050.0,
+                "vtl_cm": 16.2,
+                "whole_recording": {},
+                "per_vowel": {
+                    "aggregate": {"f1_median": 440.0, "f2_median": 1480.0, "f3_median": 2490.0}
+                },
+            },
             "harmonicity": {"mean_hnr_db": 12.5},
             "intensity": {"mean_db": 65.0},
             "timestamp": "2026-04-07T00:42:56Z",
@@ -135,13 +150,28 @@ SAMPLE_RESULTS_2 = [
         "metadata": {},
         "result": {
             "audio_info": {"duration_seconds": 3.5, "sample_rate": 44100},
-            "pitch": {"mean": 121.0, "median": 119.0, "min": 86.0, "max": 201.0,
-                      "std_dev": 15.5, "range": 115.0, "percentage_voiced": 0.73},
-            "formants": {"f1_median": 451.0, "f2_median": 1501.0, "f3_median": 2501.0,
-                         "f4_median": 3501.0, "formant_ceiling_hz": 5500.0,
-                         "formant_dispersion_hz": 1051.0, "vtl_cm": 16.3,
-                         "whole_recording": {}, "per_vowel": {"aggregate": {
-                             "f1_median": 441.0, "f2_median": 1481.0, "f3_median": 2491.0}}},
+            "pitch": {
+                "mean": 121.0,
+                "median": 119.0,
+                "min": 86.0,
+                "max": 201.0,
+                "std_dev": 15.5,
+                "range": 115.0,
+                "percentage_voiced": 0.73,
+            },
+            "formants": {
+                "f1_median": 451.0,
+                "f2_median": 1501.0,
+                "f3_median": 2501.0,
+                "f4_median": 3501.0,
+                "formant_ceiling_hz": 5500.0,
+                "formant_dispersion_hz": 1051.0,
+                "vtl_cm": 16.3,
+                "whole_recording": {},
+                "per_vowel": {
+                    "aggregate": {"f1_median": 441.0, "f2_median": 1481.0, "f3_median": 2491.0}
+                },
+            },
             "harmonicity": {"mean_hnr_db": 12.6},
             "intensity": {"mean_db": 65.1},
             "timestamp": "2026-04-08T12:00:00Z",
@@ -161,13 +191,28 @@ SAMPLE_RESULTS_2 = [
         "metadata": {},
         "result": {
             "audio_info": {"duration_seconds": 2.0, "sample_rate": 44100},
-            "pitch": {"mean": 130.0, "median": 128.0, "min": 90.0, "max": 170.0,
-                      "std_dev": 10.0, "range": 80.0, "percentage_voiced": 0.8},
-            "formants": {"f1_median": 400.0, "f2_median": 1400.0, "f3_median": 2400.0,
-                         "f4_median": 3400.0, "formant_ceiling_hz": 5500.0,
-                         "formant_dispersion_hz": 1000.0, "vtl_cm": 17.0,
-                         "whole_recording": {}, "per_vowel": {"aggregate": {
-                             "f1_median": 400.0, "f2_median": 1400.0, "f3_median": 2400.0}}},
+            "pitch": {
+                "mean": 130.0,
+                "median": 128.0,
+                "min": 90.0,
+                "max": 170.0,
+                "std_dev": 10.0,
+                "range": 80.0,
+                "percentage_voiced": 0.8,
+            },
+            "formants": {
+                "f1_median": 400.0,
+                "f2_median": 1400.0,
+                "f3_median": 2400.0,
+                "f4_median": 3400.0,
+                "formant_ceiling_hz": 5500.0,
+                "formant_dispersion_hz": 1000.0,
+                "vtl_cm": 17.0,
+                "whole_recording": {},
+                "per_vowel": {
+                    "aggregate": {"f1_median": 400.0, "f2_median": 1400.0, "f3_median": 2400.0}
+                },
+            },
             "harmonicity": {"mean_hnr_db": 11.0},
             "intensity": {"mean_db": 60.0},
             "timestamp": "2026-04-08T12:00:00Z",
@@ -185,16 +230,12 @@ def benchmark_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     history_dir = tmp_path / "history"
     history_dir.mkdir()
     history_file = history_dir / "history.jsonl"
-    history_file.write_text(
-        "\n".join(json.dumps(r) for r in SAMPLE_HISTORY) + "\n"
-    )
+    history_file.write_text("\n".join(json.dumps(r) for r in SAMPLE_HISTORY) + "\n")
 
     perf_dir = tmp_path / "perf"
     perf_dir.mkdir()
     perf_history_file = perf_dir / "history.jsonl"
-    perf_history_file.write_text(
-        "\n".join(json.dumps(r) for r in SAMPLE_PERF_HISTORY) + "\n"
-    )
+    perf_history_file.write_text("\n".join(json.dumps(r) for r in SAMPLE_PERF_HISTORY) + "\n")
     perf_runs = perf_dir / "runs"
     perf_runs.mkdir()
     perf_run = perf_runs / "20260402T022159Z-64b1b25"
@@ -212,11 +253,15 @@ def benchmark_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     run2 = runs_dir / RUN_ID_2
     run2.mkdir()
-    (run2 / "metadata.json").write_text(json.dumps({
-        **SAMPLE_METADATA,
-        "timestamp": "2026-04-08T12:00:00+00:00",
-        "git": {"sha": "aaa", "short_sha": "aaa1111", "branch": "main", "dirty": False},
-    }))
+    (run2 / "metadata.json").write_text(
+        json.dumps(
+            {
+                **SAMPLE_METADATA,
+                "timestamp": "2026-04-08T12:00:00+00:00",
+                "git": {"sha": "aaa", "short_sha": "aaa1111", "branch": "main", "dirty": False},
+            }
+        )
+    )
     (run2 / "results.json").write_text(json.dumps(SAMPLE_RESULTS_2))
 
     monkeypatch.setattr("benchmarks.history.HISTORY_FILE", history_file)
@@ -299,9 +344,7 @@ class TestHistoryEndpoint:
         data = resp.json()
         assert "artifact_dir" not in data["records"][0]
 
-    def test_empty_history(
-        self, benchmark_tree: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_empty_history(self, benchmark_tree: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         empty_file = benchmark_tree / "empty.jsonl"
         empty_file.write_text("")
         monkeypatch.setattr("benchmarks.history.HISTORY_FILE", empty_file)
@@ -352,13 +395,9 @@ class TestRunDetailEndpoint:
         resp = client.get("/api/v1/benchmarks/runs/20260407T004256Z-cb5372d/../../../etc/passwd")
         assert resp.status_code in (404, 422)
 
-    def test_comparison_not_run(
-        self, benchmark_tree: Path, client: TestClient
-    ) -> None:
+    def test_comparison_not_run(self, benchmark_tree: Path, client: TestClient) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
-        (run_dir / "comparison.json").write_text(
-            json.dumps({"status": "not_run", "summary": ""})
-        )
+        (run_dir / "comparison.json").write_text(json.dumps({"status": "not_run", "summary": ""}))
         resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}")
         data = resp.json()
         assert data["comparison"] is None
@@ -376,9 +415,7 @@ class TestRunResultsEndpoint:
         assert row["metrics"]["pitch.median"] == 118.2
 
     def test_entry_filter(self, client: TestClient) -> None:
-        resp = client.get(
-            f"/api/v1/benchmarks/runs/{RUN_ID}/results?entry_id=nonexistent"
-        )
+        resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results?entry_id=nonexistent")
         data = resp.json()
         assert len(data["results"]) == 0
 
@@ -392,9 +429,7 @@ class TestRunResultsEndpoint:
 
 class TestCompareEndpoint:
     def test_compare_single_run(self, client: TestClient) -> None:
-        resp = client.get(
-            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
-        )
+        resp = client.get(f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}")
         assert resp.status_code == 200
         data = resp.json()
         assert data["metric"] == "pitch.median"
@@ -403,9 +438,7 @@ class TestCompareEndpoint:
         assert data["entries"][0]["values"] == [118.2]
 
     def test_invalid_metric(self, client: TestClient) -> None:
-        resp = client.get(
-            f"/api/v1/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}"
-        )
+        resp = client.get(f"/api/v1/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}")
         assert resp.status_code == 422
 
     def test_too_many_runs(self, client: TestClient) -> None:
@@ -414,9 +447,7 @@ class TestCompareEndpoint:
         assert resp.status_code == 422
 
     def test_invalid_run_id(self, client: TestClient) -> None:
-        resp = client.get(
-            "/api/v1/benchmarks/compare?metric=pitch.median&run_ids=bad-id"
-        )
+        resp = client.get("/api/v1/benchmarks/compare?metric=pitch.median&run_ids=bad-id")
         assert resp.status_code == 422
 
     def test_compare_two_runs(self, client: TestClient) -> None:
@@ -444,38 +475,27 @@ class TestCompareEndpoint:
 
     def test_compare_run_not_found(self, client: TestClient) -> None:
         resp = client.get(
-            "/api/v1/benchmarks/compare?metric=pitch.median"
-            "&run_ids=20260101T000000Z-0000000"
+            "/api/v1/benchmarks/compare?metric=pitch.median&run_ids=20260101T000000Z-0000000"
         )
         assert resp.status_code == 404
 
-    def test_compare_corrupt_metadata(
-        self, benchmark_tree: Path, client: TestClient
-    ) -> None:
+    def test_compare_corrupt_metadata(self, benchmark_tree: Path, client: TestClient) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "metadata.json").write_text("{bad json")
-        resp = client.get(
-            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
-        )
+        resp = client.get(f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}")
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
 
-    def test_compare_corrupt_results(
-        self, benchmark_tree: Path, client: TestClient
-    ) -> None:
+    def test_compare_corrupt_results(self, benchmark_tree: Path, client: TestClient) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{bad json")
-        resp = client.get(
-            f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}"
-        )
+        resp = client.get(f"/api/v1/benchmarks/compare?metric=pitch.median&run_ids={RUN_ID}")
         assert resp.status_code == 500
         assert "Corrupt" in resp.json()["error"]
 
 
 class TestCorruptArtifacts:
-    def test_corrupt_json_returns_500(
-        self, benchmark_tree: Path, client: TestClient
-    ) -> None:
+    def test_corrupt_json_returns_500(self, benchmark_tree: Path, client: TestClient) -> None:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "results.json").write_text("{invalid json")
         resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
@@ -533,9 +553,7 @@ class TestPerfRunDetailEndpoint:
         resp = client.get("/api/v1/benchmarks/perf/runs/invalid")
         assert resp.status_code == 422
 
-    def test_corrupt_results(
-        self, benchmark_tree: Path, client: TestClient
-    ) -> None:
+    def test_corrupt_results(self, benchmark_tree: Path, client: TestClient) -> None:
         perf_run_dir = benchmark_tree / "perf" / "runs" / "20260402T022159Z-64b1b25"
         (perf_run_dir / "results.json").write_text("{bad json")
         resp = client.get("/api/v1/benchmarks/perf/runs/20260402T022159Z-64b1b25")

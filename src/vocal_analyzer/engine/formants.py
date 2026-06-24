@@ -268,9 +268,7 @@ def extract_per_vowel_formants(
         vowel_class_count=len(summaries),
         mean_stability=mean_stability,
         language_model=(
-            "aligned_vowel_segments"
-            if aligned_vowel_segments
-            else "english_heuristic"
+            "aligned_vowel_segments" if aligned_vowel_segments else "english_heuristic"
         ),
     )
     return PerVowelFormantAnalysis(

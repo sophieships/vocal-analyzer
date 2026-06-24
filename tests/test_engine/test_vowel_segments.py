@@ -50,12 +50,20 @@ def test_classify_mid_front_vowel():
 
 
 def _seg(
-    start: float, end: float, vowel_class: str = "open", stability: float = 0.8,
+    start: float,
+    end: float,
+    vowel_class: str = "open",
+    stability: float = 0.8,
 ) -> VowelSegment:
     return VowelSegment(
-        start_time=start, end_time=end, duration=end - start,
-        f1=500.0, f2=1500.0, f3=2800.0,
-        stability_score=stability, vowel_class=vowel_class,
+        start_time=start,
+        end_time=end,
+        duration=end - start,
+        f1=500.0,
+        f2=1500.0,
+        f3=2800.0,
+        stability_score=stability,
+        vowel_class=vowel_class,
     )
 
 
@@ -120,10 +128,12 @@ def test_merge_adjacent_segments_does_not_count_gap_in_duration():
 
 def test_weighted_formants_basic():
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
-                      stability_score=1.0, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
-                      stability_score=1.0, vowel_class="open"),
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0, stability_score=1.0, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=1.0, vowel_class="open"
+        ),
     ]
     f1, f2, f3 = compute_weighted_formants(segments)
     assert f1 == 500.0
@@ -134,10 +144,12 @@ def test_weighted_formants_basic():
 def test_weighted_formants_stability_bias():
     """Higher stability should shift the weighted result."""
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
-                      stability_score=0.1, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
-                      stability_score=0.9, vowel_class="open"),
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0, stability_score=0.1, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=0.9, vowel_class="open"
+        ),
     ]
     f1, f2, _f3 = compute_weighted_formants(segments)
     assert f1 > 500.0
@@ -152,10 +164,12 @@ def test_weighted_formants_zero_stability_falls_back_to_median(
     caplog: pytest.LogCaptureFixture,
 ):
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
-                      stability_score=0.0, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0,
-                      stability_score=0.0, vowel_class="open"),
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0, stability_score=0.0, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=3000.0, stability_score=0.0, vowel_class="open"
+        ),
     ]
     with caplog.at_level(logging.WARNING):
         f1, f2, f3 = compute_weighted_formants(segments)
@@ -168,10 +182,12 @@ def test_weighted_formants_zero_stability_falls_back_to_median(
 
 def test_weighted_formants_with_no_positive_f3_returns_none_for_f3():
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=None,
-                      stability_score=1.0, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=None,
-                      stability_score=1.0, vowel_class="open"),
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=None, stability_score=1.0, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2, 0.3, 0.1, f1=600.0, f2=1800.0, f3=None, stability_score=1.0, vowel_class="open"
+        ),
     ]
 
     f1, f2, f3 = compute_weighted_formants(segments)
@@ -186,12 +202,22 @@ def test_weighted_formants_with_no_positive_f3_returns_none_for_f3():
 
 def test_summarize_by_vowel_class():
     segments = [
-        VowelSegment(0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0,
-                      stability_score=0.8, vowel_class="open"),
-        VowelSegment(0.2, 0.3, 0.1, f1=420.0, f2=1620.0, f3=2820.0,
-                      stability_score=0.9, vowel_class="open"),
-        VowelSegment(0.4, 0.5, 0.1, f1=300.0, f2=2400.0, f3=3100.0,
-                      stability_score=0.7, vowel_class="close-front"),
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0, stability_score=0.8, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2, 0.3, 0.1, f1=420.0, f2=1620.0, f3=2820.0, stability_score=0.9, vowel_class="open"
+        ),
+        VowelSegment(
+            0.4,
+            0.5,
+            0.1,
+            f1=300.0,
+            f2=2400.0,
+            f3=3100.0,
+            stability_score=0.7,
+            vowel_class="close-front",
+        ),
     ]
     summaries = summarize_by_vowel_class(segments)
     assert len(summaries) == 2
@@ -202,6 +228,7 @@ def test_summarize_by_vowel_class():
 
     front_summary = next(s for s in summaries if s.vowel_class == "close-front")
     assert front_summary.count == 1
+
 
 def test_summarize_empty():
     assert summarize_by_vowel_class([]) == []
@@ -228,7 +255,12 @@ def test_detect_segments_sine_wave(sine_200hz: parselmouth.Sound):
         assert seg.duration >= 0.03
         assert 0.0 <= seg.stability_score <= 1.0
         assert seg.vowel_class in {
-            "close-front", "mid-front", "open", "mid-back", "close-back", "mid-central",
+            "close-front",
+            "mid-front",
+            "open",
+            "mid-back",
+            "close-back",
+            "mid-central",
         }
 
 
@@ -254,12 +286,8 @@ def test_measure_aligned_vowel_segments_trims_transition_edges() -> None:
     formant = _SequenceFormant(
         {
             1: [450.0] * 4 + [540.0 + 5.0 * i for i in range(12)] + [450.0] * 4,
-            2: [1450.0] * 4
-            + [1600.0 + 10.0 * i for i in range(12)]
-            + [1450.0] * 4,
-            3: [2600.0] * 4
-            + [2800.0 + 10.0 * i for i in range(12)]
-            + [2600.0] * 4,
+            2: [1450.0] * 4 + [1600.0 + 10.0 * i for i in range(12)] + [1450.0] * 4,
+            3: [2600.0] * 4 + [2800.0 + 10.0 * i for i in range(12)] + [2600.0] * 4,
         }
     )
 
@@ -297,26 +325,32 @@ def test_measure_aligned_vowel_segments_falls_back_to_formant_class() -> None:
 def test_measure_aligned_vowel_segments_rejects_short_or_unvoiced_segments() -> None:
     formant = _SequenceFormant({1: [500.0] * 20, 2: [1600.0] * 20, 3: [2800.0] * 20})
 
-    assert measure_aligned_vowel_segments(
-        [AlignedVowelSegment(label="AA", start=0.1, end=0.11)],
-        VoicedFrameInfo(
-            voiced_times=np.arange(0.1, 0.2, 0.005),
-            voiced_mask=np.array([True] * 20),
-            total_frames=20,
-        ),
-        formant,  # type: ignore[arg-type]
-        sound_duration=1.0,
-    ) == []
-    assert measure_aligned_vowel_segments(
-        [AlignedVowelSegment(label="AA", start=0.1, end=0.2)],
-        VoicedFrameInfo(
-            voiced_times=np.array([]),
-            voiced_mask=np.array([]),
-            total_frames=0,
-        ),
-        formant,  # type: ignore[arg-type]
-        sound_duration=1.0,
-    ) == []
+    assert (
+        measure_aligned_vowel_segments(
+            [AlignedVowelSegment(label="AA", start=0.1, end=0.11)],
+            VoicedFrameInfo(
+                voiced_times=np.arange(0.1, 0.2, 0.005),
+                voiced_mask=np.array([True] * 20),
+                total_frames=20,
+            ),
+            formant,  # type: ignore[arg-type]
+            sound_duration=1.0,
+        )
+        == []
+    )
+    assert (
+        measure_aligned_vowel_segments(
+            [AlignedVowelSegment(label="AA", start=0.1, end=0.2)],
+            VoicedFrameInfo(
+                voiced_times=np.array([]),
+                voiced_mask=np.array([]),
+                total_frames=0,
+            ),
+            formant,  # type: ignore[arg-type]
+            sound_duration=1.0,
+        )
+        == []
+    )
 
 
 def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
@@ -334,12 +368,15 @@ def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
         }
     )
 
-    assert measure_aligned_vowel_segments(
-        aligned,
-        voiced_info,
-        formant,  # type: ignore[arg-type]
-        sound_duration=1.0,
-    ) == []
+    assert (
+        measure_aligned_vowel_segments(
+            aligned,
+            voiced_info,
+            formant,  # type: ignore[arg-type]
+            sound_duration=1.0,
+        )
+        == []
+    )
 
 
 # --- Data model serialization ---
@@ -347,9 +384,14 @@ def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
 
 def test_vowel_segment_round_trip():
     seg = VowelSegment(
-        start_time=0.1, end_time=0.2, duration=0.1,
-        f1=500.0, f2=1600.0, f3=2800.0,
-        stability_score=0.85, vowel_class="open",
+        start_time=0.1,
+        end_time=0.2,
+        duration=0.1,
+        f1=500.0,
+        f2=1600.0,
+        f3=2800.0,
+        stability_score=0.85,
+        vowel_class="open",
     )
     restored = VowelSegment.from_dict(seg.to_dict())
     assert restored.start_time == seg.start_time
@@ -367,14 +409,23 @@ def test_formant_result_with_segments_round_trip():
     )
 
     seg = VowelSegment(
-        start_time=0.1, end_time=0.2, duration=0.1,
-        f1=500.0, f2=1600.0, f3=2800.0,
-        stability_score=0.85, vowel_class="open",
+        start_time=0.1,
+        end_time=0.2,
+        duration=0.1,
+        f1=500.0,
+        f2=1600.0,
+        f3=2800.0,
+        stability_score=0.85,
+        vowel_class="open",
     )
     summary = VowelClassSummary(
-        vowel_class="open", count=1,
-        f1_median=500.0, f2_median=1600.0, f3_median=2800.0,
-        f1_std=10.0, f2_std=15.0,
+        vowel_class="open",
+        count=1,
+        f1_median=500.0,
+        f2_median=1600.0,
+        f3_median=2800.0,
+        f1_std=10.0,
+        f2_std=15.0,
     )
     result = FormantResult(
         whole_recording=WholeRecordingFormantAnalysis(

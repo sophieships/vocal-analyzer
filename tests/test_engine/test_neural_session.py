@@ -60,9 +60,7 @@ def test_load_raises_without_onnxruntime(monkeypatch, tmp_path):
 
 def test_load_raises_on_missing_file(monkeypatch, tmp_path):
     path = tmp_path / "missing.onnx"
-    manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="missing.onnx"
-    )
+    manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="missing.onnx")
     _install_stub_onnxruntime(monkeypatch)
 
     with pytest.raises(FileNotFoundError):
@@ -72,9 +70,7 @@ def test_load_raises_on_missing_file(monkeypatch, tmp_path):
 def test_load_raises_on_sha_mismatch(monkeypatch, tmp_path):
     path = tmp_path / "m.onnx"
     path.write_bytes(b"real payload")
-    manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="m.onnx"
-    )
+    manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="m.onnx")
     _install_stub_onnxruntime(monkeypatch)
 
     with pytest.raises(ModelIntegrityError):
@@ -114,9 +110,7 @@ def test_missing_runtime_wins_over_missing_file(monkeypatch, tmp_path):
     # the file. Swapping this order would send them chasing a download
     # they still can't use.
     missing_path = tmp_path / "missing.onnx"
-    manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="missing.onnx"
-    )
+    manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="missing.onnx")
     monkeypatch.setitem(sys.modules, "onnxruntime", None)
 
     with pytest.raises(neural.OnnxRuntimeNotAvailableError):
@@ -128,9 +122,7 @@ def test_missing_runtime_wins_over_sha_mismatch(monkeypatch, tmp_path):
     # model they can't load anyway without the extra.
     path = tmp_path / "m.onnx"
     path.write_bytes(b"whatever payload")
-    manifest = NeuralModelManifest(
-        name="x", version="v1", sha256="0" * 64, filename="m.onnx"
-    )
+    manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="m.onnx")
     monkeypatch.setitem(sys.modules, "onnxruntime", None)
 
     with pytest.raises(neural.OnnxRuntimeNotAvailableError):

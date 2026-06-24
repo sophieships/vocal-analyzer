@@ -16,8 +16,7 @@ ARCHIVES: dict[str, ArchiveSpec] = {
         format="zip",
         expected_digest="b525a01d4b479cea91407ec63426524eb39423ae81338b2ba5f3c306e3a63e81",
         note=(
-            "SpAA-LAB sustained-vowel recordings from Zenodo "
-            "(5 vowels x male/female, CC-BY 4.0)."
+            "SpAA-LAB sustained-vowel recordings from Zenodo (5 vowels x male/female, CC-BY 4.0)."
         ),
     ),
 }

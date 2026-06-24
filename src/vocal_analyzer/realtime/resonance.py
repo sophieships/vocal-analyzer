@@ -57,7 +57,7 @@ def estimate_live_resonance(
 
     formant_rows: list[tuple[float, float, float]] = []
     for start in range(0, len(mono) - frame_size + 1, hop_size):
-        frame = mono[start:start + frame_size]
+        frame = mono[start : start + frame_size]
         pitch = estimate_f0(frame, sample_rate_hz=sample_rate_hz, min_rms=min_rms)
         if not pitch.voiced or pitch.confidence < 0.30:
             continue
@@ -122,20 +122,20 @@ def _estimate_frame_formants(
 
 
 def _lpc_coefficients(samples: np.ndarray, order: int) -> np.ndarray | None:
-    autocorr = np.correlate(samples, samples, mode="full")[len(samples) - 1:len(samples) + order]
+    autocorr = np.correlate(samples, samples, mode="full")[len(samples) - 1 : len(samples) + order]
     if len(autocorr) <= order or autocorr[0] <= 0:
         return None
     error = float(autocorr[0])
     coeffs = np.zeros(order + 1, dtype=np.float64)
     coeffs[0] = 1.0
     for index in range(1, order + 1):
-        acc = float(autocorr[index] + np.dot(coeffs[1:index], autocorr[index - 1:0:-1]))
+        acc = float(autocorr[index] + np.dot(coeffs[1:index], autocorr[index - 1 : 0 : -1]))
         reflection = -acc / error
         if not isfinite(reflection) or abs(reflection) >= 1.0:
             return None
         previous = coeffs.copy()
         coeffs[index] = reflection
-        coeffs[1:index] = previous[1:index] + reflection * previous[index - 1:0:-1]
+        coeffs[1:index] = previous[1:index] + reflection * previous[index - 1 : 0 : -1]
         error *= 1.0 - (reflection * reflection)
         if error <= 1e-12 or not isfinite(error):
             return None

@@ -149,15 +149,13 @@ def _run_dir(tmp_path: Path, *, suite: str = "gold-standard", comparison: bool =
                         "jitter_local_percent": 0.42,
                         "shimmer_local_percent": 3.25,
                     },
-                    "metric_evidence": {
-                        "voice_quality": {"confidence": "high", "reasons": []}
-                    },
+                    "metric_evidence": {"voice_quality": {"confidence": "high", "reasons": []}},
                     "timestamp": "2026-05-07T10:00:00+00:00",
                 },
                 "classifications": {},
                 "summary": "summary",
                 "insight_count": 3,
-            }
+            },
         ],
     )
     _write_json(run_dir / "failures.json", [])
@@ -212,9 +210,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["evidence_tiers"]["formants.whole_recording.f1_median"] == "externally anchored"
     assert report["evidence_tiers"]["pitch.median"] == "continuity-tested"
     assert report["pitch_reference_aggregate"]["fine_pitch_mae_hz"]["n"] == 1
-    assert (
-        report["pitch_reference_aggregate"]["gross_pitch_error_rate"]["mean"] == 0.02
-    )
+    assert report["pitch_reference_aggregate"]["gross_pitch_error_rate"]["mean"] == 0.02
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"
     assert "not claim perceptual" in report["validation_boundary"]
     assert "pathology" in report["validation_boundary"]
@@ -235,42 +231,28 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
         aggregate["metrics"]["formants.f1_median"]["limits_of_agreement"]["status"]
         == "insufficient_n"
     )
-    assert (
-        aggregate["metrics"]["formants.f1_median"]["limits_of_agreement"]["minimum_n"]
-        == 10
-    )
+    assert aggregate["metrics"]["formants.f1_median"]["limits_of_agreement"]["minimum_n"] == 10
     assert report["voice_quality_aggregate"]["row_count"] == 1
+    assert report["voice_quality_aggregate"]["metrics"]["voice_quality.cpps_db"]["mean"] == 23.35
     assert (
-        report["voice_quality_aggregate"]["metrics"]["voice_quality.cpps_db"]["mean"]
-        == 23.35
-    )
-    assert (
-        report["voice_quality_aggregate"]["metrics"]["voice_quality.h1_a3_db"][
-            "missing_rate"
-        ]
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.h1_a3_db"]["missing_rate"]
         == 0.0
     )
     assert (
-        report["voice_quality_aggregate"]["metrics"][
-            "voice_quality.hammarberg_index_db"
-        ]["mean"]
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.hammarberg_index_db"]["mean"]
         == 5.5
     )
     assert (
-        report["voice_quality_aggregate"]["metrics"][
-            "voice_quality.spectral_slope_db_per_oct"
-        ]["evidence_tier"]
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.spectral_slope_db_per_oct"][
+            "evidence_tier"
+        ]
         == "descriptive only"
     )
     assert (
-        report["voice_quality_aggregate"]["metrics"][
-            "voice_quality.jitter_local_percent"
-        ]["mean"]
+        report["voice_quality_aggregate"]["metrics"]["voice_quality.jitter_local_percent"]["mean"]
         == 0.42
     )
-    comparator = report["voice_quality_aggregate"]["comparator_agreement"][
-        "voice_quality_offline"
-    ]
+    comparator = report["voice_quality_aggregate"]["comparator_agreement"]["voice_quality_offline"]
     assert comparator["row_count"] == 1
     assert comparator["status_counts"] == {"ok": 1}
     assert comparator["metrics"]["voice_quality.cpps_db"]["bias"] == 0.04
@@ -281,9 +263,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
     assert report["warning_expectation_summary"]["checked_rows"] == 1
     assert report["warning_expectation_summary"]["passing_rows"] == 1
-    assert report["warning_expectation_summary"]["expected_reason_counts"] == {
-        "low_snr": 1
-    }
+    assert report["warning_expectation_summary"]["expected_reason_counts"] == {"low_snr": 1}
 
 
 def test_build_validation_report_supports_robustness_subset_schema(tmp_path: Path) -> None:

@@ -101,7 +101,9 @@ class AnalysisSettings(BaseDTO):
     whisper_backend: str | None = Field(default=None, validation_alias="backend")
 
     @field_validator(
-        "adaptive_pitch", "optimize_formant_ceiling", mode="before",
+        "adaptive_pitch",
+        "optimize_formant_ceiling",
+        mode="before",
     )
     @classmethod
     def _parse_bool(cls, raw: object) -> object:
@@ -128,8 +130,7 @@ class AnalysisSettings(BaseDTO):
     def _validate_sibilant_method(cls, value: str | None) -> str | None:
         if value is not None and value not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(
-                "sibilant_method must be one of: "
-                + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS),
+                "sibilant_method must be one of: " + ", ".join(VALID_SIBILANT_ANALYSIS_METHODS),
             )
         return value
 
@@ -146,7 +147,8 @@ class AnalysisSettings(BaseDTO):
     @field_validator("speaker_similarity_method")
     @classmethod
     def _validate_speaker_similarity_method(
-        cls, value: str | None,
+        cls,
+        value: str | None,
     ) -> str | None:
         if value is not None and value not in VALID_SPEAKER_SIMILARITY_METHODS:
             raise ValueError(
@@ -181,8 +183,7 @@ class AnalysisSettings(BaseDTO):
             return None
         if value not in SUPPORTED_MODELS:
             raise ValueError(
-                f"Unsupported whisper model {value!r}. "
-                f"Choose from: {', '.join(SUPPORTED_MODELS)}",
+                f"Unsupported whisper model {value!r}. Choose from: {', '.join(SUPPORTED_MODELS)}",
             )
         return value
 
@@ -211,7 +212,9 @@ class AnalysisSettings(BaseDTO):
         return self
 
     def to_analysis_config(
-        self, *, default_goal_profile: str,
+        self,
+        *,
+        default_goal_profile: str,
     ) -> AnalysisConfig:
         """Merge these settings into a fully-formed ``AnalysisConfig``.
 

@@ -633,11 +633,7 @@ def _mp3_transcode_with_bitrate(
 ) -> None:
     ffmpeg = _require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    codec_options = (
-        ["-qscale:a", "4"]
-        if bitrate_kbps is None
-        else ["-b:a", f"{bitrate_kbps}k"]
-    )
+    codec_options = ["-qscale:a", "4"] if bitrate_kbps is None else ["-b:a", f"{bitrate_kbps}k"]
     result = subprocess.run(
         [
             ffmpeg,
@@ -656,8 +652,7 @@ def _mp3_transcode_with_bitrate(
     )
     if result.returncode != 0:
         raise RuntimeError(
-            f"ffmpeg mp3 transcode failed (exit {result.returncode}): "
-            f"{result.stderr.strip()}"
+            f"ffmpeg mp3 transcode failed (exit {result.returncode}): {result.stderr.strip()}"
         )
 
 
@@ -681,8 +676,7 @@ def _mulaw_transcode(input_path: Path, output_path: Path) -> None:
     )
     if result.returncode != 0:
         raise RuntimeError(
-            f"ffmpeg mu-law transcode failed (exit {result.returncode}): "
-            f"{result.stderr.strip()}"
+            f"ffmpeg mu-law transcode failed (exit {result.returncode}): {result.stderr.strip()}"
         )
 
 
@@ -706,8 +700,7 @@ def _pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
     )
     if result.returncode != 0:
         raise RuntimeError(
-            f"ffmpeg pitch shift failed (exit {result.returncode}): "
-            f"{result.stderr.strip()}"
+            f"ffmpeg pitch shift failed (exit {result.returncode}): {result.stderr.strip()}"
         )
 
 
@@ -822,10 +815,7 @@ def _room_response_variant(
     impulse[0] = 1.0 - wet_mix
     impulse += wet_mix * tail
     wet = np.vstack(
-        [
-            np.convolve(channel, impulse, mode="full")[: channel.shape[0]]
-            for channel in samples
-        ]
+        [np.convolve(channel, impulse, mode="full")[: channel.shape[0]] for channel in samples]
     )
     peak = float(np.max(np.abs(wet)))
     if peak > 0.98:

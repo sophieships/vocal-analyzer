@@ -107,13 +107,11 @@ def _run_harness() -> str:
         # Surface partial output instead of a bare TimeoutExpired traceback.
         stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else ""
         raise AssertionError(
-            "jsdom harness timed out after 60s.\n--- partial stderr ---\n"
-            f"{stderr}"
+            f"jsdom harness timed out after 60s.\n--- partial stderr ---\n{stderr}"
         ) from exc
     if proc.returncode != 0:
         raise AssertionError(
-            "jsdom harness exited non-zero (rc="
-            f"{proc.returncode}).\n--- stderr ---\n{proc.stderr}"
+            f"jsdom harness exited non-zero (rc={proc.returncode}).\n--- stderr ---\n{proc.stderr}"
         )
     if proc.stderr.strip():
         # The harness routes jsdom errors to stderr; surfacing them as a

@@ -131,8 +131,7 @@ def transcribe(
         # one-line error and exit code 1, not a multi-screen Python
         # traceback. The exception type is included for debuggability.
         console.print(
-            f"[red]Error:[/red] Transcription failed unexpectedly "
-            f"({type(e).__name__}): {e}"
+            f"[red]Error:[/red] Transcription failed unexpectedly ({type(e).__name__}): {e}"
         )
         raise typer.Exit(1) from None
 
@@ -181,9 +180,7 @@ def _render_transcription(transcript: TranscriptResult) -> None:
 
     if total > 0:
         console.print("[bold]Resonance Summary[/bold]")
-        console.print(
-            f"  Measured vowel-formant windows: {total}"
-        )
+        console.print(f"  Measured vowel-formant windows: {total}")
         console.print()
         console.print(
             "[dim]Tip: Treat these per-word F1/F2/F3 values as descriptive resonance "

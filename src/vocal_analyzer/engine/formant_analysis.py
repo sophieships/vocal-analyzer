@@ -27,9 +27,7 @@ class PreparedFormantAnalysis:
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
-            raise ValueError(
-                f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}"
-            )
+            raise ValueError(f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}")
 
 
 @dataclass(frozen=True)
@@ -53,16 +51,13 @@ def _score_formant_track(
     total_cost = 0.0
 
     for formant_index in (1, 2, 3):
-        values = np.array([
-            formant.get_value_at_time(formant_index, t)
-            for t in voiced_times
-        ])
+        values = np.array([formant.get_value_at_time(formant_index, t) for t in voiced_times])
         nan_mask = np.isnan(values)
         total_cost += float(np.sum(nan_mask)) * FORMANT_TRACK_NAN_PENALTY
         valid = values[~nan_mask]
         if len(valid) > 1:
             diffs = np.diff(valid)
-            total_cost += float(np.sum(diffs ** 2))
+            total_cost += float(np.sum(diffs**2))
 
     return total_cost
 

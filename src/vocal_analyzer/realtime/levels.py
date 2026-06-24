@@ -102,7 +102,5 @@ class NoiseFloorTracker:
         if self._noise_rms is None:
             self._noise_rms = metrics.rms
         else:
-            self._noise_rms = ((1.0 - self.alpha) * self._noise_rms) + (
-                self.alpha * metrics.rms
-            )
+            self._noise_rms = ((1.0 - self.alpha) * self._noise_rms) + (self.alpha * metrics.rms)
         return self.noise_floor_dbfs

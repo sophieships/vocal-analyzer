@@ -12,9 +12,7 @@ import pytest
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.validation import ptdb_tug
 
-EXPECTED_PITCH_FIXTURE = (
-    Path(__file__).parents[1] / "fixtures" / "ptdb_tug_expected_pitch.fixture"
-)
+EXPECTED_PITCH_FIXTURE = Path(__file__).parents[1] / "fixtures" / "ptdb_tug_expected_pitch.fixture"
 
 
 class _Response:
@@ -137,10 +135,7 @@ def test_manifest_expected_values_match_committed_reference_fixture() -> None:
         assert entry.reference_source is not None
         assert entry.reference_source["reference_url"] == expected["reference_url"]
         assert entry.reference_source["reference_sha256"] == expected["reference_sha256"]
-        assert (
-            entry.reference_source["reference_size_bytes"]
-            == expected["reference_size_bytes"]
-        )
+        assert entry.reference_source["reference_size_bytes"] == expected["reference_size_bytes"]
 
 
 def test_materialize_entry_downloads_mic_and_reference_sidecar(
@@ -184,9 +179,7 @@ def test_materialize_entry_downloads_mic_and_reference_sidecar(
         ptdb_tug.reference_url("F01", "sa1"),
     ]
     assert provenance["audio"]["sha256"] == hashlib.sha256(audio_payload).hexdigest()
-    assert provenance["reference"]["sha256"] == hashlib.sha256(
-        reference_payload
-    ).hexdigest()
+    assert provenance["reference"]["sha256"] == hashlib.sha256(reference_payload).hexdigest()
     assert provenance["license_spdx"] == "ODbL-1.0"
 
 

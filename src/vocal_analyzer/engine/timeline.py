@@ -140,9 +140,7 @@ def extract_timeline_from_workspace(workspace: AnalysisWorkspace) -> TimelineDat
         pitch_frame_track=workspace.pitch_frame_track,
         voiced_times=workspace.voiced_info.voiced_times,
         formant_obj=(
-            workspace.formant_analysis.formant
-            if workspace.formant_analysis is not None
-            else None
+            workspace.formant_analysis.formant if workspace.formant_analysis is not None else None
         ),
     )
 

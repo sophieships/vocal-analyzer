@@ -51,8 +51,7 @@ def measure_realtime_websocket_loopback(
     samples = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=duration_s)
     packet_samples = max(1, round(packet_duration_s * sample_rate_hz))
     chunks = [
-        samples[start:start + packet_samples]
-        for start in range(0, len(samples), packet_samples)
+        samples[start : start + packet_samples] for start in range(0, len(samples), packet_samples)
     ]
     config = RealtimeConfig(
         sample_rate_hz=sample_rate_hz,
@@ -129,9 +128,7 @@ def measure_realtime_websocket_loopback(
         "cadence": {
             "budget_ms": budget_ms,
             "over_budget_packets": over_budget_packets,
-            "fell_behind": bool(
-                over_budget_packets or max_queue_depth or dropped_packets
-            ),
+            "fell_behind": bool(over_budget_packets or max_queue_depth or dropped_packets),
         },
         "finalization": {
             "enabled": finalize,
@@ -160,9 +157,7 @@ def _isolated_realtime_jobs(*, enabled: bool):
     original_submit = web_api._executor.submit
     with tempfile.TemporaryDirectory(prefix="vocal-analyzer-realtime-bench-") as temp_dir:
         web_api._job_store = JobStore(Path(temp_dir) / "jobs")
-        web_api._executor.submit = lambda *_args, **_kwargs: SimpleNamespace(
-            result=lambda: None
-        )
+        web_api._executor.submit = lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None)
         try:
             yield
         finally:
@@ -180,9 +175,7 @@ def _receive_until(
     while True:
         remaining_s = deadline - time.monotonic()
         if remaining_s <= 0:
-            raise TimeoutError(
-                f"Timed out waiting for realtime WebSocket message {message_type!r}"
-            )
+            raise TimeoutError(f"Timed out waiting for realtime WebSocket message {message_type!r}")
         message = _receive_json_with_timeout(websocket, timeout_s=remaining_s)
         if message.get("type") == "error":
             raise RuntimeError(f"Realtime WebSocket error: {message}")

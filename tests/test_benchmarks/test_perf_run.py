@@ -355,9 +355,7 @@ class TestTransactionalArtifacts:
         assert recorded_history == []
         assert (run_dir.parent / ".staging").exists() is False
 
-    def test_write_artifacts_clears_stale_staging_dir_before_reuse(
-        self, tmp_path, monkeypatch
-    ):
+    def test_write_artifacts_clears_stale_staging_dir_before_reuse(self, tmp_path, monkeypatch):
         run_dir = tmp_path / "runs" / "20260402T000000Z-abc1234"
         staging_dir = run_dir.parent / ".staging" / run_dir.name
         recorded_history: list[dict[str, object]] = []

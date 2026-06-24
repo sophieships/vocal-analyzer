@@ -72,9 +72,7 @@ def test_list_enrollments_sorts_most_recent_first(tmp_path: Path) -> None:
     assert [e.name for e in listed] == ["b", "c", "a"]
 
 
-def test_list_enrollments_skips_malformed(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_list_enrollments_skips_malformed(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     _save_default(tmp_path, name="valid")
     (tmp_path / "broken.json").write_text("{not json")
 
@@ -120,28 +118,32 @@ def test_enrollment_from_dict_round_trip() -> None:
 
 def test_enrollment_from_dict_rejects_empty_embedding() -> None:
     with pytest.raises(ValueError, match="non-empty list"):
-        Enrollment.from_dict({
-            "name": "x",
-            "embedding": [],
-            "embedding_model_name": "m",
-            "embedding_model_version": "v",
-            "source_path": "/p",
-            "source_sha256": "sha",
-            "created_at": "2026-04-18T12:00:00+00:00",
-        })
+        Enrollment.from_dict(
+            {
+                "name": "x",
+                "embedding": [],
+                "embedding_model_name": "m",
+                "embedding_model_version": "v",
+                "source_path": "/p",
+                "source_sha256": "sha",
+                "created_at": "2026-04-18T12:00:00+00:00",
+            }
+        )
 
 
 def test_enrollment_from_dict_rejects_non_finite_embedding() -> None:
     with pytest.raises(ValueError, match="finite floats"):
-        Enrollment.from_dict({
-            "name": "x",
-            "embedding": [1.0, float("nan"), 3.0],
-            "embedding_model_name": "m",
-            "embedding_model_version": "v",
-            "source_path": "/p",
-            "source_sha256": "sha",
-            "created_at": "2026-04-18T12:00:00+00:00",
-        })
+        Enrollment.from_dict(
+            {
+                "name": "x",
+                "embedding": [1.0, float("nan"), 3.0],
+                "embedding_model_name": "m",
+                "embedding_model_version": "v",
+                "source_path": "/p",
+                "source_sha256": "sha",
+                "created_at": "2026-04-18T12:00:00+00:00",
+            }
+        )
 
 
 def test_enrollment_direct_construction_rejects_empty_name() -> None:
@@ -257,7 +259,8 @@ def test_list_enrollments_respects_custom_directory(tmp_path: Path) -> None:
 
 
 def test_list_enrollments_skips_non_dict_json(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     # A hand-edited enrollment file containing top-level JSON null,
     # list, or scalar raises TypeError inside Enrollment.from_dict.
@@ -275,7 +278,8 @@ def test_list_enrollments_skips_non_dict_json(
 
 
 def test_save_enrollment_cleans_up_tmp_on_os_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Force os.replace to fail after the tmp file has been written. The
     # tmp must not survive the failed save, or later runs see stale files.

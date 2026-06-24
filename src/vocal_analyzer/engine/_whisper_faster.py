@@ -77,8 +77,7 @@ def _require_faster_whisper() -> _FasterWhisperModule:
         return cast(_FasterWhisperModule, importlib.import_module("faster_whisper"))
     except ImportError as e:
         raise WhisperNotAvailableError(
-            "faster-whisper is not installed. Install it with:\n"
-            "  uv sync --extra transcribe"
+            "faster-whisper is not installed. Install it with:\n  uv sync --extra transcribe"
         ) from e
 
 

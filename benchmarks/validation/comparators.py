@@ -20,11 +20,11 @@ from typing import Final, Literal, TypedDict
 logger = logging.getLogger(__name__)
 
 ComparatorName = Literal["pyin", "voice_quality_offline"]
-DEFAULT_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = (
-    Path(__file__).with_name("frozen_voice_quality_offline_fixture_v1.csv")
+DEFAULT_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = Path(__file__).with_name(
+    "frozen_voice_quality_offline_fixture_v1.csv"
 )
-OPENSMILE_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = (
-    Path(__file__).with_name("frozen_voice_quality_offline_fixture_v2_opensmile.csv")
+OPENSMILE_VOICE_QUALITY_REFERENCE_CSV: Final[Path] = Path(__file__).with_name(
+    "frozen_voice_quality_offline_fixture_v2_opensmile.csv"
 )
 DEFAULT_VOICE_QUALITY_REFERENCE_CSVS: Final[tuple[Path, ...]] = (
     OPENSMILE_VOICE_QUALITY_REFERENCE_CSV,
@@ -160,9 +160,7 @@ def voice_quality_offline_reference(
     CPPS remains on the v1 fixture while jitter/shimmer come from openSMILE.
     """
     csv_paths = (
-        (reference_csv,)
-        if reference_csv is not None
-        else DEFAULT_VOICE_QUALITY_REFERENCE_CSVS
+        (reference_csv,) if reference_csv is not None else DEFAULT_VOICE_QUALITY_REFERENCE_CSVS
     )
     if reference_csv is not None and not reference_csv.exists():
         return _skipped("voice_quality_offline", "reference_file_missing")

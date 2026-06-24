@@ -118,8 +118,7 @@ def render_vowel_space_svg(
         short_label = str(vc_data.get("label", vc_name))
         short_label = short_label.split("(")[0].strip()
         ref_marks.append(
-            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="12" '
-            f'fill="{color}" opacity="0.12"/>'
+            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="12" fill="{color}" opacity="0.12"/>'
         )
         ref_labels.append(
             f'<text x="{rx:.1f}" y="{ry - 14:.1f}" '
@@ -149,10 +148,14 @@ def render_vowel_space_svg(
         f'viewBox="0 0 {size} {size}" width="100%" '
         f'style="max-width:{size}px" '
         f'aria-label="Vowel space scatter chart">\n'
-        + "\n".join(grid) + "\n"
-        + "\n".join(ref_marks) + "\n"
-        + "\n".join(dots) + "\n"
-        + "\n".join(ref_labels) + "\n</svg>"
+        + "\n".join(grid)
+        + "\n"
+        + "\n".join(ref_marks)
+        + "\n"
+        + "\n".join(dots)
+        + "\n"
+        + "\n".join(ref_labels)
+        + "\n</svg>"
     )
 
 
@@ -220,9 +223,7 @@ def render_vowel_bars_svg(
             f'font-family="Menlo,Consolas,monospace">'
             f"{vs.f2_median:.0f}</text>"
         )
-        label = VOWEL_CLASSES.get(
-            vs.vowel_class, {}
-        ).get("label", vs.vowel_class)
+        label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
         short = label.split("(")[0].strip() if "(" in label else label
         bars.append(
             f'<text x="{bx + bar_w / 2:.1f}" '
@@ -238,6 +239,8 @@ def render_vowel_bars_svg(
         f'viewBox="0 0 {width} {height}" width="100%" '
         f'style="max-width:{width}px" '
         f'aria-label="Per-vowel F2 bar chart">\n'
-        + "\n".join(y_ticks) + "\n"
-        + "\n".join(bars) + "\n</svg>"
+        + "\n".join(y_ticks)
+        + "\n"
+        + "\n".join(bars)
+        + "\n</svg>"
     )

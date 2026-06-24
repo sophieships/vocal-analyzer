@@ -299,8 +299,7 @@ def parse_demographics_workbook(path: Path) -> tuple[PVQDDemographicRecord, ...]
     ]
     if len(records) != PVQD_DEMOGRAPHICS_ROW_COUNT:
         raise ValueError(
-            f"PVQD demographics expected {PVQD_DEMOGRAPHICS_ROW_COUNT} rows, "
-            f"got {len(records)}"
+            f"PVQD demographics expected {PVQD_DEMOGRAPHICS_ROW_COUNT} rows, got {len(records)}"
         )
     return tuple(records)
 
@@ -325,17 +324,18 @@ def voice_quality_targets(
             raise ValueError(
                 f"PVQD file {file_id} is missing CAPE-V target(s): {', '.join(missing)}"
             )
-        targets.append(PVQDVoiceQualityTargets(
-            file_id=file_id,
-            severity=values["severity"],
-            roughness=values["roughness"],
-            breathiness=values["breathiness"],
-            strain=values["strain"],
-        ))
+        targets.append(
+            PVQDVoiceQualityTargets(
+                file_id=file_id,
+                severity=values["severity"],
+                roughness=values["roughness"],
+                breathiness=values["breathiness"],
+                strain=values["strain"],
+            )
+        )
     if len(targets) != PVQD_RATED_FILE_COUNT:
         raise ValueError(
-            f"PVQD voice-quality targets expected {PVQD_RATED_FILE_COUNT} files, "
-            f"got {len(targets)}"
+            f"PVQD voice-quality targets expected {PVQD_RATED_FILE_COUNT} files, got {len(targets)}"
         )
     return tuple(targets)
 
@@ -366,13 +366,11 @@ def rated_natural_speech_anchors(
         anchors.append(_natural_speech_anchor_from_payload(target.file_id, file_payload))
     if missing:
         raise FileNotFoundError(
-            "Could not find rated PVQD WAV file id(s) in Mendeley payload: "
-            + ", ".join(missing)
+            "Could not find rated PVQD WAV file id(s) in Mendeley payload: " + ", ".join(missing)
         )
     if len(anchors) != PVQD_RATED_FILE_COUNT:
         raise ValueError(
-            f"PVQD rated anchors expected {PVQD_RATED_FILE_COUNT} files, "
-            f"got {len(anchors)}"
+            f"PVQD rated anchors expected {PVQD_RATED_FILE_COUNT} files, got {len(anchors)}"
         )
     return tuple(anchors)
 
@@ -410,8 +408,7 @@ def load_rated_natural_speech_anchors(
     anchors = tuple(_anchor_from_manifest_entry(entry) for entry in entries)
     if len(anchors) != PVQD_RATED_FILE_COUNT:
         raise ValueError(
-            f"PVQD rated manifest expected {PVQD_RATED_FILE_COUNT} entries, "
-            f"got {len(anchors)}"
+            f"PVQD rated manifest expected {PVQD_RATED_FILE_COUNT} entries, got {len(anchors)}"
         )
     entry_ids = [anchor.entry_id for anchor in anchors]
     if len(set(entry_ids)) != len(entry_ids):
@@ -451,10 +448,7 @@ def _validated_dataset_files(payload: object) -> list[dict[str, object]]:
     validated: list[dict[str, object]] = []
     for index, item in enumerate(files):
         if not isinstance(item, dict):
-            raise ValueError(
-                "Malformed PVQD Mendeley payload: "
-                f"files[{index}] must be an object"
-            )
+            raise ValueError(f"Malformed PVQD Mendeley payload: files[{index}] must be an object")
         validated.append(item)
     return validated
 
@@ -487,8 +481,7 @@ def _validate_workbook_metadata(
         )
     if file_payload.get("status") not in {None, "COMPLETED"}:
         raise ValueError(
-            f"PVQD workbook {workbook.filename!r} is not completed: "
-            f"{file_payload.get('status')}"
+            f"PVQD workbook {workbook.filename!r} is not completed: {file_payload.get('status')}"
         )
 
 
@@ -509,9 +502,7 @@ def _natural_speech_anchor_from_payload(
             f"got {file_payload.get('filename')!r}"
         )
     if file_payload.get("status") not in {None, "COMPLETED"}:
-        raise ValueError(
-            f"PVQD WAV {filename!r} is not completed: {file_payload.get('status')}"
-        )
+        raise ValueError(f"PVQD WAV {filename!r} is not completed: {file_payload.get('status')}")
     mendeley_file_id = file_payload.get("id")
     if not isinstance(mendeley_file_id, str) or not mendeley_file_id:
         raise ValueError(f"PVQD WAV {filename!r} is missing a Mendeley file id")
@@ -560,9 +551,7 @@ def _anchor_from_manifest_entry(entry: object) -> PVQDNaturalSpeechAnchor:
 
 
 def _rated_file_id_from_filename(filename: str) -> str:
-    compact = "".join(
-        character for character in Path(filename).stem.upper() if character.isalnum()
-    )
+    compact = "".join(character for character in Path(filename).stem.upper() if character.isalnum())
     if compact.endswith("ENSS"):
         compact = compact.removesuffix("ENSS")
     return compact
@@ -615,8 +604,7 @@ def _download_workbook(
                 }
         except Exception as exc:
             raise RuntimeError(
-                f"Failed to download PVQD workbook {workbook.filename!r} "
-                f"from {download_url}: {exc}"
+                f"Failed to download PVQD workbook {workbook.filename!r} from {download_url}: {exc}"
             ) from exc
         _verify_file_identity(temporary_path, workbook)
         temporary_path.replace(destination)
@@ -712,8 +700,7 @@ def _require_headers(
     missing = [name for name in required if name not in header]
     if missing:
         raise ValueError(
-            f"PVQD sheet {sheet_name!r} missing required column(s): "
-            + ", ".join(missing)
+            f"PVQD sheet {sheet_name!r} missing required column(s): " + ", ".join(missing)
         )
 
 
@@ -757,9 +744,7 @@ def _required_positive_int(value: object, field_name: str) -> int:
 def _characteristic_key(scale: PVQDRatingScale, value: str) -> str:
     prefix = _CHARACTERISTIC_PREFIXES[scale]
     if not value.startswith(prefix):
-        raise ValueError(
-            f"PVQD {scale} characteristic {value!r} does not start with {prefix!r}"
-        )
+        raise ValueError(f"PVQD {scale} characteristic {value!r} does not start with {prefix!r}")
     return value.removeprefix(prefix).strip().lower().replace(" ", "_")
 
 
@@ -770,9 +755,7 @@ def _rating_record_from_row(
 ) -> PVQDRatingRecord:
     rater_start = header["standard deviation"] + 1
     rater_values = tuple(
-        _required_float(value, "rater value")
-        for value in row[rater_start:]
-        if value is not None
+        _required_float(value, "rater value") for value in row[rater_start:] if value is not None
     )
     return PVQDRatingRecord(
         file_id=_required_str(_cell(row, header["file"]), "file id"),

@@ -75,9 +75,7 @@ def _row_cells(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip("|").split("|")]
 
 
-def _classification_flip_row(
-    markdown: str, entry_id: str, metric_name: str
-) -> str | None:
+def _classification_flip_row(markdown: str, entry_id: str, metric_name: str) -> str | None:
     needle_prefix = f"| `{entry_id}` | `{metric_name}` |"
     for line in markdown.splitlines():
         if line.startswith(needle_prefix):
@@ -112,9 +110,7 @@ def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
     full_row = _row("entry-1", pitch_mean=120.0)
     sparse_row = _row("entry-1", result={"pitch": {"median": 118.0}})  # no "mean" key
 
-    output = baseline_delta.render_delta(
-        [full_row], [sparse_row], from_name="v1", to_name="v2"
-    )
+    output = baseline_delta.render_delta([full_row], [sparse_row], from_name="v1", to_name="v2")
 
     assert _metric_row(output, "pitch.mean") is None
 
@@ -122,9 +118,7 @@ def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
 def test_render_delta_returns_empty_shift_for_identical_bundles() -> None:
     rows = [_row("entry-1"), _row("entry-2")]
 
-    output = baseline_delta.render_delta(
-        rows, list(rows), from_name="a", to_name="b"
-    )
+    output = baseline_delta.render_delta(rows, list(rows), from_name="a", to_name="b")
 
     assert "Entries in common: 2" in output
     assert "_None._" in output  # classification flips section
@@ -151,14 +145,10 @@ def test_render_delta_is_deterministic() -> None:
         _row("entry-3", pitch_mean=131.0),
     ]
 
-    first = baseline_delta.render_delta(
-        from_rows, to_rows, from_name="v1", to_name="v2"
-    )
+    first = baseline_delta.render_delta(from_rows, to_rows, from_name="v1", to_name="v2")
     random.Random(1234).shuffle(from_rows)
     random.Random(5678).shuffle(to_rows)
-    second = baseline_delta.render_delta(
-        from_rows, to_rows, from_name="v1", to_name="v2"
-    )
+    second = baseline_delta.render_delta(from_rows, to_rows, from_name="v1", to_name="v2")
 
     assert first == second
 
@@ -167,9 +157,7 @@ def test_render_delta_reports_metric_shift_and_classification_flip() -> None:
     from_rows = [_row("entry-1", pitch_mean=120.0, pitch_label="androgynous")]
     to_rows = [_row("entry-1", pitch_mean=140.0, pitch_label="feminine")]
 
-    output = baseline_delta.render_delta(
-        from_rows, to_rows, from_name="v1", to_name="v2"
-    )
+    output = baseline_delta.render_delta(from_rows, to_rows, from_name="v1", to_name="v2")
 
     pitch_mean_row = _metric_row(output, "pitch.mean")
     assert pitch_mean_row is not None
@@ -190,9 +178,7 @@ def test_render_delta_lists_entry_set_differences() -> None:
     from_rows = [_row("entry-1"), _row("entry-only-before")]
     to_rows = [_row("entry-1"), _row("entry-only-after")]
 
-    output = baseline_delta.render_delta(
-        from_rows, to_rows, from_name="v1", to_name="v2"
-    )
+    output = baseline_delta.render_delta(from_rows, to_rows, from_name="v1", to_name="v2")
 
     assert "Removed from `v2`:" in output
     assert "`entry-only-before`" in output
@@ -222,9 +208,7 @@ def test_cli_writes_markdown_to_out_path(
     _write_blessed_baseline(baselines_root, "public-seed-v2", [_row("entry-1", pitch_mean=135.0)])
 
     out = tmp_path / "delta.md"
-    exit_code = baseline_delta.main(
-        ["public-seed-v1", "public-seed-v2", "--out", str(out)]
-    )
+    exit_code = baseline_delta.main(["public-seed-v1", "public-seed-v2", "--out", str(out)])
 
     assert exit_code == 0
     markdown = out.read_text()

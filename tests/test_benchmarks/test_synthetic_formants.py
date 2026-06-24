@@ -16,9 +16,7 @@ def test_synthetic_formant_anchor_count_crosses_f0_and_profile_stressors() -> No
 
     assert len(anchors) == 12
     assert {anchor.profile for anchor in anchors} == {"male_like", "female_like"}
-    assert {"low_f0", "mid_f0", "high_f0"} <= {
-        tag for anchor in anchors for tag in anchor.tags
-    }
+    assert {"low_f0", "mid_f0", "high_f0"} <= {tag for anchor in anchors for tag in anchor.tags}
     assert {anchor.vowel for anchor in anchors} == {"a", "i"}
     assert all(anchor.f1_hz > 0 and anchor.f2_hz > anchor.f1_hz for anchor in anchors)
 
@@ -38,9 +36,7 @@ def test_synthetic_materializer_writes_wav_and_provenance(tmp_path: Path) -> Non
     )
 
     sound = parselmouth.Sound(str(destination))
-    provenance = json.loads(
-        synthetic_formants.provenance_path(destination).read_text()
-    )
+    provenance = json.loads(synthetic_formants.provenance_path(destination).read_text())
 
     assert sound.duration == 1.2
     assert sound.sampling_frequency == 44_100
@@ -83,9 +79,9 @@ def test_synthetic_materializer_honors_force(tmp_path: Path) -> None:
         entry,
         destination,
     )
-    first_digest = json.loads(
-        synthetic_formants.provenance_path(destination).read_text()
-    )["audio"]["sha256"]
+    first_digest = json.loads(synthetic_formants.provenance_path(destination).read_text())["audio"][
+        "sha256"
+    ]
     destination.write_bytes(b"stale")
 
     synthetic_formants.materialize_entry(
@@ -101,9 +97,9 @@ def test_synthetic_materializer_honors_force(tmp_path: Path) -> None:
         destination,
         force=True,
     )
-    refreshed_digest = json.loads(
-        synthetic_formants.provenance_path(destination).read_text()
-    )["audio"]["sha256"]
+    refreshed_digest = json.loads(synthetic_formants.provenance_path(destination).read_text())[
+        "audio"
+    ]["sha256"]
     assert destination.read_bytes() != b"stale"
     assert refreshed_digest == first_digest
 
@@ -135,9 +131,7 @@ def test_synthetic_voice_quality_materializer_adds_seeded_noise(tmp_path: Path) 
 
     clean_sound = parselmouth.Sound(str(clean_path))
     rough_sound = parselmouth.Sound(str(rough_path))
-    rough_provenance = json.loads(
-        synthetic_formants.provenance_path(rough_path).read_text()
-    )
+    rough_provenance = json.loads(synthetic_formants.provenance_path(rough_path).read_text())
 
     assert clean_sound.duration == rough_sound.duration
     assert clean_sound.values.tolist() != rough_sound.values.tolist()

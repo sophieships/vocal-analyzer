@@ -45,8 +45,7 @@ def test_analyzer_import_does_not_require_onnxruntime():
 
 def test_neural_package_import_does_not_require_onnxruntime():
     result = _run_without_onnxruntime(
-        "from vocal_analyzer.engine import neural; "
-        "print(neural.is_available())"
+        "from vocal_analyzer.engine import neural; print(neural.is_available())"
     )
 
     assert result.returncode == 0, result.stderr

@@ -56,10 +56,7 @@ class ExerciseDefinitionView(BaseDTO):
             metric=exercise.metric,
             duration_s=exercise.duration_s,
             tolerance=exercise.tolerance,
-            targets=tuple(
-                ExerciseTargetPointView.from_domain(point)
-                for point in exercise.targets
-            ),
+            targets=tuple(ExerciseTargetPointView.from_domain(point) for point in exercise.targets),
             summary=exercise.summary,
         )
 
@@ -78,8 +75,5 @@ class ExerciseLibraryView(BaseDTO):
     ) -> ExerciseLibraryView:
         return cls(
             profile=ExerciseTargetProfileView.from_domain(profile),
-            items=tuple(
-                ExerciseDefinitionView.from_domain(exercise)
-                for exercise in exercises
-            ),
+            items=tuple(ExerciseDefinitionView.from_domain(exercise) for exercise in exercises),
         )

@@ -189,15 +189,11 @@ def test_resolve_none_overrides_argument_is_accepted() -> None:
 
 def test_resolve_show_classification_off_empties_classify_metrics() -> None:
     """Gender coding off mirrors CUSTOM_TRACKING_ONLY, but keeps target bands."""
-    resolved = resolve_effective_profile(
-        FEMININE_REFERENCE, {}, show_classification=False
-    )
+    resolved = resolve_effective_profile(FEMININE_REFERENCE, {}, show_classification=False)
     assert resolved.classify_metrics == frozenset()
     # Target labels + bands are retained so meters/timeline still know the band.
     assert dict(resolved.target_labels) == dict(FEMININE_REFERENCE.target_labels)
-    assert resolved.metric_targets[PITCH_METRIC] is FEMININE_REFERENCE.metric_targets[
-        PITCH_METRIC
-    ]
+    assert resolved.metric_targets[PITCH_METRIC] is FEMININE_REFERENCE.metric_targets[PITCH_METRIC]
 
 
 def test_resolve_override_reshapes_target_band() -> None:
