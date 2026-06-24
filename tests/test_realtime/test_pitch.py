@@ -6,7 +6,11 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, sine_wave
-from vocal_analyzer.realtime.pitch import PITCH_PREVIEW_SOURCE, estimate_f0
+from vocal_analyzer.realtime.pitch import (
+    PITCH_PREVIEW_SOURCE,
+    _clamp_confidence,
+    estimate_f0,
+)
 
 
 @pytest.mark.parametrize("frequency_hz", [100.0, 180.0, 240.0])
@@ -95,6 +99,37 @@ def test_rejects_invalid_input() -> None:
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=np.nan)
     with pytest.raises(ValueError, match="min_rms"):
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, min_rms=-1.0)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (1.7, 1.0),  # above the [0, 1] confidence range clamps down to 1.0
+        (-0.4, 0.0),  # below the range clamps up to 0.0
+        (0.0, 0.0),  # exact lower bound is preserved
+        (1.0, 1.0),  # exact upper bound is preserved
+        (0.42, 0.42),  # an in-range value passes through unchanged
+        (float("nan"), 0.0),  # non-finite confidence reads as no confidence
+        (float("inf"), 0.0),
+        (float("-inf"), 0.0),
+    ],
+)
+def test_confidence_clamp_keeps_values_in_unit_range(
+    raw: float,
+    expected: float,
+) -> None:
+    assert _clamp_confidence(raw) == pytest.approx(expected)
+
+
+def test_estimator_confidence_never_escapes_unit_range() -> None:
+    """The public estimate always reports a clamped [0, 1] confidence."""
+    for fixture in (
+        sine_wave(sample_rate_hz=16_000, duration_s=0.080),
+        silence(sample_rate_hz=16_000, duration_s=0.080),
+        deterministic_noise(sample_rate_hz=16_000, duration_s=0.080),
+    ):
+        estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+        assert 0.0 <= estimate.confidence <= 1.0
 
 
 def test_pitch_runtime_records_p50_p95_under_budget() -> None:

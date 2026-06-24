@@ -311,6 +311,16 @@ def _optional_non_negative(name: str, value: Any) -> float | None:
     return _validate_non_negative(name, value)
 
 
+def _require_nested(name: str, value: Any, expected: type) -> None:
+    if not isinstance(value, expected):
+        raise ValueError(f"{name} must be a {expected.__name__}")
+
+
+def _optional_nested(name: str, value: Any, expected: type) -> None:
+    if value is not None and not isinstance(value, expected):
+        raise ValueError(f"{name} must be a {expected.__name__} or None")
+
+
 @dataclass(frozen=True)
 class RealtimeConfig:
     """Client-selected realtime analysis settings.
@@ -1064,6 +1074,17 @@ class RealtimePacket:
             "timestamp_s",
             _validate_non_negative("timestamp_s", self.timestamp_s),
         )
+        # Guard producer-built packets: a malformed nested object would
+        # otherwise survive construction and only blow up opaquely in
+        # ``to_dict()`` when the analyzer/session tries to emit the packet.
+        _require_nested("input", self.input, RealtimeInputMetrics)
+        _require_nested("frame", self.frame, RealtimeFrameMetrics)
+        _require_nested("status", self.status, RealtimeStatus)
+        _optional_nested("rolling", self.rolling, RealtimeRollingMetrics)
+        _optional_nested("sibilants", self.sibilants, RealtimeSibilantEstimate)
+        _optional_nested("quality", self.quality, RealtimeQualityEstimate)
+        _optional_nested("resonance", self.resonance, RealtimeResonanceEstimate)
+        _optional_nested("exercise", self.exercise, ExerciseFrameScore)
 
     def to_dict(self) -> dict[str, Any]:
         return {

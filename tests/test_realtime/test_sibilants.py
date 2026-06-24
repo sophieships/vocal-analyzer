@@ -44,6 +44,27 @@ def _candidate(start: float, *, end: float | None = None) -> SibilantCandidateFr
     )
 
 
+def _accumulator_with_segments(segment_count: int) -> StreamingSibilantAccumulator:
+    """Feed ``segment_count`` distinct sibilant segments into a fresh accumulator.
+
+    Each segment is a run of hop-spaced candidate frames long enough to clear
+    ``MIN_SEGMENT_DURATION_S``; consecutive segments are separated by a gap
+    wider than ``MAX_SEGMENT_GAP_S`` so they do not merge. The window is large
+    enough that nothing expires before ``metrics()`` is read.
+    """
+    accumulator = StreamingSibilantAccumulator(
+        sample_rate_hz=44_100,
+        window_duration_s=10.0,
+    )
+    start = 0.0
+    for _ in range(segment_count):
+        for _ in range(6):
+            accumulator.add_candidate(_candidate(start))
+            start = round(start + HOP_DURATION_S, 6)
+        start = round(start + 0.05, 6)  # break the segment with a wide gap
+    return accumulator
+
+
 def _stream_fricative_metrics():
     fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.3, amplitude=0.4)
     sample_rate_hz = fixture.sample_rate_hz
@@ -114,6 +135,33 @@ def test_segment_boundaries_are_stable_across_packet_splits() -> None:
     assert split_packet.metrics() == one_packet.metrics()
     assert split_packet.metrics().segment_count == 1
     assert split_packet.metrics().total_duration_s == pytest.approx(0.055)
+
+
+@pytest.mark.parametrize(
+    ("segment_count", "expected_confidence"),
+    [(1, "low"), (2, "low"), (3, "moderate"), (4, "moderate")],
+)
+def test_confidence_promotes_to_moderate_at_three_segments(
+    segment_count: int,
+    expected_confidence: str,
+) -> None:
+    """Pin the documented segment_count >= 3 -> "moderate" boundary."""
+    metrics = _accumulator_with_segments(segment_count).metrics()
+
+    assert metrics.segment_count == segment_count
+    assert metrics.confidence == expected_confidence
+    assert metrics.reasons == ("trailing_window",)
+
+
+def test_fresh_accumulator_reports_warming_up_unavailable_reason() -> None:
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=44_100)
+
+    metrics = accumulator.metrics()
+
+    assert metrics.confidence == "unavailable"
+    assert metrics.reasons == ("warming_up",)
+    assert metrics.segment_count == 0
+    assert metrics.total_duration_s == 0.0
 
 
 def test_no_candidate_window_returns_unavailable_reason() -> None:
