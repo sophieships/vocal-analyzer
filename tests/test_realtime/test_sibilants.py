@@ -116,6 +116,17 @@ def test_segment_boundaries_are_stable_across_packet_splits() -> None:
     assert split_packet.metrics().total_duration_s == pytest.approx(0.055)
 
 
+def test_fresh_accumulator_reports_warming_up_unavailable_reason() -> None:
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=44_100)
+
+    metrics = accumulator.metrics()
+
+    assert metrics.confidence == "unavailable"
+    assert metrics.reasons == ("warming_up",)
+    assert metrics.segment_count == 0
+    assert metrics.total_duration_s == 0.0
+
+
 def test_no_candidate_window_returns_unavailable_reason() -> None:
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=44_100)
 

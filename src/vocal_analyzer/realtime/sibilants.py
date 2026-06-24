@@ -83,6 +83,11 @@ class StreamingSibilantAccumulator:
         result = aggregate_sibilant_segments(segments, method="energy")
         if result is None:
             return _unavailable("insufficient_signal")
+        # One or two sibilant segments in the trailing window are anecdotal —
+        # a single /s/ or a transient noise burst — so the rolling preview stays
+        # "low". Three or more corroborating segments make a stable spectral
+        # aggregate, which is the point this heuristic preview earns "moderate".
+        # This only labels confidence; it never gates a segment out.
         return RealtimeSibilantEstimate(
             confidence="moderate" if result.segment_count >= 3 else "low",
             reasons=("trailing_window",),
