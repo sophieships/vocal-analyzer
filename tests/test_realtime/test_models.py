@@ -734,3 +734,111 @@ def test_input_metrics_reject_invalid_probability() -> None:
             peak=0.9,
             clipping_fraction=1.5,
         )
+
+
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [
+        ("input", {"not": "a dto"}),
+        ("frame", "frame"),
+        ("status", 7),
+    ],
+)
+def test_packet_rejects_malformed_required_nested_dtos(field: str, bad_value) -> None:
+    packet = _make_packet()
+    kwargs = {
+        "packet_index": packet.packet_index,
+        "timestamp_s": packet.timestamp_s,
+        "input": packet.input,
+        "frame": packet.frame,
+        "status": packet.status,
+    }
+    kwargs[field] = bad_value
+
+    with pytest.raises(ValueError, match=field):
+        RealtimePacket(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["rolling", "sibilants", "quality", "resonance", "exercise"],
+)
+def test_packet_rejects_malformed_optional_nested_dtos(field: str) -> None:
+    packet = _make_packet()
+
+    with pytest.raises(ValueError, match=field):
+        RealtimePacket(
+            packet_index=packet.packet_index,
+            timestamp_s=packet.timestamp_s,
+            input=packet.input,
+            frame=packet.frame,
+            **{field: {"not": "a dto"}},
+        )
+
+
+def test_packet_accepts_all_none_optional_subpackets_warm_up_shape() -> None:
+    """Warm-up packets carry only input/frame; every optional subpacket is None."""
+    packet = RealtimePacket(
+        packet_index=0,
+        timestamp_s=0.0,
+        input=_make_packet().input,
+        frame=_make_packet().frame,
+    )
+
+    data = packet.to_dict()
+
+    assert data["rolling"] is None
+    assert data["sibilants"] is None
+    assert data["quality"] is None
+    assert data["resonance"] is None
+    assert data["exercise"] is None
+    assert data["status"] == RealtimeStatus().to_dict()
+    assert json.loads(json.dumps(data)) == data
+    assert RealtimePacket.from_dict(data) == packet
+
+
+def test_config_accepts_empty_enabled_metrics() -> None:
+    """``enabled_metrics=()`` is valid for transport/recorder-only sessions."""
+    config = RealtimeConfig(enabled_metrics=())
+
+    data = config.to_dict()
+
+    assert data["enabled_metrics"] == []
+    assert json.loads(json.dumps(data)) == data
+    assert RealtimeConfig.from_dict(data) == config
+
+
+@pytest.mark.parametrize("sample_rate_hz", [8_000, 192_000])
+def test_config_accepts_exact_sample_rate_bounds(sample_rate_hz: int) -> None:
+    config = RealtimeConfig(sample_rate_hz=sample_rate_hz)
+
+    assert config.sample_rate_hz == sample_rate_hz
+
+
+@pytest.mark.parametrize("sample_rate_hz", [7_999, 192_001])
+def test_config_rejects_sample_rates_just_outside_bounds(sample_rate_hz: int) -> None:
+    with pytest.raises(ValueError, match="sample_rate_hz"):
+        RealtimeConfig(sample_rate_hz=sample_rate_hz)
+
+
+def test_config_rejects_equal_pitch_floor_and_ceiling() -> None:
+    with pytest.raises(ValueError, match="pitch_floor_hz"):
+        RealtimeConfig(pitch_floor_hz=200.0, pitch_ceiling_hz=200.0)
+
+
+def test_config_accepts_packet_duration_equal_to_rolling_window() -> None:
+    config = RealtimeConfig(packet_duration_s=1.5, rolling_window_s=1.5)
+
+    assert config.packet_duration_s == pytest.approx(1.5)
+    assert config.rolling_window_s == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("window_duration_s", [0.0, -1.0])
+def test_rolling_metrics_reject_non_positive_window_duration(
+    window_duration_s: float,
+) -> None:
+    with pytest.raises(ValueError, match="window_duration_s"):
+        RealtimeRollingMetrics(
+            window_duration_s=window_duration_s,
+            confidence="low",
+        )

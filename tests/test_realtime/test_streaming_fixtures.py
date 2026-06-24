@@ -119,6 +119,41 @@ def test_chunk_20ms_uses_exact_sample_counts(
     np.testing.assert_array_equal(np.concatenate(chunks), fixture.samples)
 
 
+def test_chunk_20ms_emits_partial_final_chunk_for_non_multiple_duration() -> None:
+    # 0.05 s at 16 kHz is 800 samples — two full 320-sample chunks plus a
+    # 160-sample remainder, the partial-frame case the live path must tolerate.
+    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.05)
+    chunks = chunk_20ms(fixture.samples, fixture.sample_rate_hz)
+
+    assert [len(chunk) for chunk in chunks] == [320, 320, 160]
+    np.testing.assert_array_equal(np.concatenate(chunks), fixture.samples)
+
+
+@pytest.mark.parametrize("sample_count", [801, 999, 1001])
+def test_fricative_fixture_preserves_odd_sample_counts(sample_count: int) -> None:
+    sample_rate_hz = 16_000
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=sample_count / sample_rate_hz,
+    )
+
+    assert len(fixture.samples) == sample_count
+    assert len(fixture.samples) % 2 == 1
+    assert np.all(np.isfinite(fixture.samples))
+    assert fixture.samples.dtype == np.float32
+
+
+def test_fricative_fixture_with_odd_samples_still_emphasizes_high_band() -> None:
+    fixture = fricative_like_noise(sample_rate_hz=16_000, duration_s=4_801 / 16_000)
+    spectrum = np.square(np.abs(np.fft.rfft(fixture.samples)))
+    freqs = np.fft.rfftfreq(len(fixture.samples), d=1.0 / fixture.sample_rate_hz)
+    high = np.sum(spectrum[(freqs >= 4_000.0) & (freqs <= 7_800.0)])
+    low = np.sum(spectrum[(freqs >= 100.0) & (freqs < 3_000.0)])
+
+    assert len(fixture.samples) % 2 == 1
+    assert high > 100 * low
+
+
 def test_awkward_chunks_split_non_20ms_boundaries() -> None:
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.13)
     chunks = awkward_chunks(fixture.samples, fixture.sample_rate_hz)
