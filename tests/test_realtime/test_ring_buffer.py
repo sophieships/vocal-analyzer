@@ -29,6 +29,53 @@ def test_ring_buffer_keeps_tail_when_single_append_overflows() -> None:
     assert buffer.total_samples_written == 12
 
 
+def test_ring_buffer_stays_chronological_across_many_wraps() -> None:
+    # Capacity 7, fed 4 samples at a time: the write cursor laps the physical
+    # buffer several times, so this exercises repeated wrap-around beyond the
+    # single-overflow and latest-sample cases above.
+    buffer = MonoRingBuffer(sample_rate_hz=7, max_duration_s=1.0)
+    assert buffer.capacity_samples == 7
+
+    written = 0
+    for index in range(6):  # 24 samples total: laps the 7-sample buffer 3x
+        buffer.append(
+            np.arange(written, written + 4, dtype=np.float32),
+            timestamp_s=index * (4 / 7),
+        )
+        written += 4
+
+    assert buffer.total_samples_written == 24
+    assert buffer.size == 7
+    np.testing.assert_array_equal(
+        buffer.latest_samples(7),
+        np.arange(17, 24, dtype=np.float32),
+    )
+    np.testing.assert_array_equal(
+        buffer.window_ending_at(buffer.total_samples_written, 1.0),
+        np.arange(17, 24, dtype=np.float32),
+    )
+
+
+def test_ring_buffer_latest_window_spans_seam_after_many_wraps() -> None:
+    # Capacity 5, fed 3 at a time so the live region straddles the physical
+    # wrap seam (the concatenate branch of latest_samples) after several laps.
+    buffer = MonoRingBuffer(sample_rate_hz=5, max_duration_s=1.0)
+    assert buffer.capacity_samples == 5
+
+    written = 0
+    for index in range(7):  # 21 samples: laps the 5-sample buffer 4x
+        buffer.append(
+            np.arange(written, written + 3, dtype=np.float32),
+            timestamp_s=index * (3 / 5),
+        )
+        written += 3
+
+    np.testing.assert_array_equal(
+        buffer.latest_samples(4),
+        np.arange(17, 21, dtype=np.float32),
+    )
+
+
 def test_ring_buffer_returns_window_ending_at_absolute_sample() -> None:
     buffer = MonoRingBuffer(sample_rate_hz=10, max_duration_s=1.0)
 
