@@ -194,9 +194,7 @@ def _run_build_summary_capturing_error(payload_literal: str) -> str:
     )
     payload = json.loads(completed.stdout.strip())
     if "error" not in payload:
-        pytest.fail(
-            f"buildSummary did not throw; got success payload {payload}"
-        )
+        pytest.fail(f"buildSummary did not throw; got success payload {payload}")
     return payload["error"]
 
 
@@ -474,25 +472,19 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     )
     tile = json.loads(completed.stdout.strip())
 
-    chip = next(
-        c for c in tile["children"]
-        if c["className"].startswith("metric-tile-confidence")
-    )
+    chip = next(c for c in tile["children"] if c["className"].startswith("metric-tile-confidence"))
     assert "metric-tile-confidence-high" in chip["className"]
     assert chip["text"] == "high"
     assert chip["attributes"]["aria-label"] == "Confidence: high"
 
     evidence_chip = next(
-        c for c in tile["children"]
-        if c["className"].startswith("metric-tile-evidence")
+        c for c in tile["children"] if c["className"].startswith("metric-tile-evidence")
     )
     assert "metric-tile-evidence-experimental" in evidence_chip["className"]
     assert evidence_chip["text"] == "Experimental"
     assert evidence_chip["attributes"]["aria-label"] == "Evidence status: Experimental"
 
-    method_footer = next(
-        c for c in tile["children"] if c["className"] == "metric-tile-method"
-    )
+    method_footer = next(c for c in tile["children"] if c["className"] == "metric-tile-method")
     assert method_footer["text"] == "Method: word-gated"
 
 
@@ -657,7 +649,10 @@ def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
     )
 
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True,
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
     )
     output = json.loads(completed.stdout.strip())
 
@@ -1023,7 +1018,10 @@ def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> Non
     )
 
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True,
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
     )
     output = json.loads(completed.stdout.strip())
     tiles = output["tiles"]

@@ -87,7 +87,7 @@ def test_static_index_shows_header_logo() -> None:
     # The brand mark is the inline waveform glyph stroked with the live amber
     # token — the favicon <img> bakes in a dark rounded background that read
     # as a black box on the light theme's paper.
-    assert 'M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22' in source
+    assert "M2 12c2.2 0 2.2-7 4.4-7s2.2 14 4.4 14 2.2-11 4.4-11 1.6 4 2.4 4H22" in source
     assert 'stroke="var(--amber-ink)"' in source
     assert '<img src="favicon.svg"' not in source
     assert "Vocal&nbsp;Analyzer" in source
@@ -226,8 +226,7 @@ def test_static_index_preloads_critical_fonts() -> None:
 
     for font in _PRELOADED_FONTS:
         assert (
-            f'<link rel="preload" as="font" type="font/woff2" crossorigin '
-            f'href="fonts/{font}">'
+            f'<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/{font}">'
         ) in source, f"missing font preload: {font}"
 
 

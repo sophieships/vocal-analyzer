@@ -80,10 +80,12 @@ def test_cross_validate_ridge_recovers_known_grouped_synthetic_regression() -> N
     x0 = np.arange(speaker_ids.size, dtype=np.float64)
     x1 = np.sin(x0 / 4.0)
     features = np.column_stack([x0, x1])
-    targets = np.column_stack([
-        3.0 + 1.5 * x0 - 0.25 * x1,
-        -4.0 + 0.1 * x0 + 2.0 * x1,
-    ])
+    targets = np.column_stack(
+        [
+            3.0 + 1.5 * x0 - 0.25 * x1,
+            -4.0 + 0.1 * x0 + 2.0 * x1,
+        ]
+    )
 
     report = cross_validate_ridge(
         features,
@@ -111,10 +113,12 @@ def _synthetic_grouped_regression(
     x0 = np.arange(speaker_ids.size, dtype=np.float64)
     x1 = np.sin(x0 / 4.0)
     features = np.column_stack([x0, x1])
-    targets = np.column_stack([
-        3.0 + 1.5 * x0 - 0.25 * x1,
-        -4.0 + 0.1 * x0 + 2.0 * x1,
-    ])
+    targets = np.column_stack(
+        [
+            3.0 + 1.5 * x0 - 0.25 * x1,
+            -4.0 + 0.1 * x0 + 2.0 * x1,
+        ]
+    )
     return features, targets, speaker_ids
 
 
@@ -151,10 +155,12 @@ def test_cross_validate_ridge_raises_when_a_fold_skips_a_row(
         skipped_row = features.shape[0] - 1
         trimmed_folds = []
         for train_indices, test_indices in honest_folds:
-            trimmed_folds.append((
-                train_indices,
-                test_indices[test_indices != skipped_row].astype(np.int64),
-            ))
+            trimmed_folds.append(
+                (
+                    train_indices,
+                    test_indices[test_indices != skipped_row].astype(np.int64),
+                )
+            )
         return tuple(trimmed_folds)
 
     monkeypatch.setattr(
@@ -316,9 +322,7 @@ def test_cross_validate_ridge_by_rater_group_skips_undersized_group() -> None:
         random_seed=1,
     )
 
-    assert [group.rater_group for group in report.skipped_groups] == [
-        RATER_GROUP_TRANS_NONBINARY
-    ]
+    assert [group.rater_group for group in report.skipped_groups] == [RATER_GROUP_TRANS_NONBINARY]
     assert report.skipped_groups[0].reason == "insufficient_speaker_groups_for_requested_splits"
     assert report.skipped_groups[0].n_samples == 2
     assert report.skipped_groups[0].n_speaker_groups == 2

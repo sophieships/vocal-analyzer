@@ -91,7 +91,7 @@ def estimate_f0(
     if autocorr[0] <= 0 or not isfinite(float(autocorr[0])):
         return PitchEstimate(None, 0.0, False, window_duration_s)
     normalized = autocorr / autocorr[0]
-    search = normalized[min_lag:max_lag + 1]
+    search = normalized[min_lag : max_lag + 1]
     if len(search) == 0:
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
@@ -100,15 +100,11 @@ def estimate_f0(
     lag_estimate = float(lag_index)
     if 1 <= lag_index < len(normalized) - 1:
         denominator = (
-            normalized[lag_index - 1]
-            - (2.0 * normalized[lag_index])
-            + normalized[lag_index + 1]
+            normalized[lag_index - 1] - (2.0 * normalized[lag_index]) + normalized[lag_index + 1]
         )
         if abs(float(denominator)) > 1e-12:
             lag_estimate += float(
-                0.5
-                * (normalized[lag_index - 1] - normalized[lag_index + 1])
-                / denominator
+                0.5 * (normalized[lag_index - 1] - normalized[lag_index + 1]) / denominator
             )
 
     if confidence < min_confidence:

@@ -166,9 +166,7 @@ def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path
     assert not sound_created
 
     # With force: should reprocess
-    normalize.normalize_entry(
-        manifest, manifest.entries[0], tmp_path / "raw.wav", force=True
-    )
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav", force=True)
     assert sound_created
 
 

@@ -45,7 +45,7 @@ def measure_realtime_stream(
             )
         )
         for start in range(0, len(samples), packet_samples):
-            chunk = samples[start:start + packet_samples]
+            chunk = samples[start : start + packet_samples]
             timestamp_s = start / sample_rate_hz
             packets = analyzer.accept_samples(
                 chunk,

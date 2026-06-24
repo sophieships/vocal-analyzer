@@ -320,14 +320,7 @@ def test_materialize_manifest_uses_ptdb_tug_http_adapter(
 ) -> None:
     manifest = _ptdb_manifest()
     entry = manifest.entries[0]
-    raw_path = (
-        tmp_path
-        / "corpus"
-        / manifest.name
-        / "raw"
-        / entry.dataset
-        / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: list[tuple[str, str]] = []
 
     monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
@@ -362,14 +355,7 @@ def test_materialize_manifest_uses_synthetic_formant_adapter(
 ) -> None:
     manifest = _synthetic_manifest()
     entry = manifest.entries[0]
-    raw_path = (
-        tmp_path
-        / "corpus"
-        / manifest.name
-        / "raw"
-        / entry.dataset
-        / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: list[tuple[str, str]] = []
 
     monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
@@ -416,9 +402,7 @@ def test_materialize_entry_uses_batch_tar_helper(
     manifest = _manifest(archive_format=archive_format)
     entry = manifest.entries[0]
     archive_path = tmp_path / f"archive.{archive_format.replace('.', '-')}"
-    raw_path = (
-        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: dict[str, object] = {}
 
     def fake_download_archive(_spec: ArchiveSpec, *, force: bool = False) -> Path:
@@ -462,9 +446,7 @@ def test_materialize_entry_uses_batch_zip_helper(
     manifest = _manifest()
     entry = manifest.entries[0]
     archive_path = tmp_path / "archive.zip"
-    raw_path = (
-        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: dict[str, object] = {}
 
     def fake_download_archive(_spec: ArchiveSpec, *, force: bool = False) -> Path:
@@ -641,9 +623,7 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
 
     resolved = download._copy_hf_rows_entries(spec, manifest, [entry])
-    raw_path = (
-        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     provenance_path = raw_path.with_suffix(".wav.provenance.json")
 
     assert resolved == {entry.entry_id: str(raw_path)}
@@ -812,9 +792,7 @@ def test_hf_rows_download_succeeds_when_provenance_sidecar_write_fails(
     with caplog.at_level(logging.WARNING):
         resolved = download._copy_hf_rows_entries(spec, manifest, [entry])
 
-    raw_path = (
-        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     provenance_path = raw_path.with_suffix(".wav.provenance.json")
 
     assert resolved == {entry.entry_id: str(raw_path)}
@@ -872,9 +850,7 @@ def test_mendeley_dataset_download_writes_audio_and_provenance_sidecar(
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
 
     resolved = download._copy_mendeley_entries(spec, manifest, [entry])
-    raw_path = (
-        tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
-    )
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     provenance_path = raw_path.with_suffix(".wav.provenance.json")
 
     assert resolved == {entry.entry_id: str(raw_path)}

@@ -6,9 +6,7 @@ from dataclasses import replace
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
-CMU_ARCTIC_TLS_MIRROR = (
-    "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices"
-)
+CMU_ARCTIC_TLS_MIRROR = "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices"
 
 ARCHIVES: dict[str, ArchiveSpec] = {
     "cmu_bdl": ArchiveSpec(
@@ -216,10 +214,7 @@ ARCHIVE_LICENSES: dict[str, dict[str, object]] = {
     },
 }
 
-ARCHIVES = {
-    key: replace(spec, **ARCHIVE_LICENSES[key])
-    for key, spec in ARCHIVES.items()
-}
+ARCHIVES = {key: replace(spec, **ARCHIVE_LICENSES[key]) for key, spec in ARCHIVES.items()}
 
 
 def _entry(

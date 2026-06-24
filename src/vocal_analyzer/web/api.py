@@ -559,9 +559,7 @@ def _update_job(job_id: str, **fields: Any) -> bool:
     if "error" in fields:
         error = fields["error"]
         store_fields["error"] = (
-            {"code": CODE_JOB_NOT_COMPLETE, "message": error}
-            if isinstance(error, str)
-            else error
+            {"code": CODE_JOB_NOT_COMPLETE, "message": error} if isinstance(error, str) else error
         )
 
     try:
@@ -628,9 +626,7 @@ def _watchdog_check(now: float | None = None) -> None:
     Holding the lock across the write is cheap — the work is a dict
     mutation.
     """
-    current_time = (
-        datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
-    )
+    current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
     cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
     try:
         active, _ = _get_job_store().list(
@@ -667,9 +663,7 @@ def _watchdog_check(now: float | None = None) -> None:
                         WATCHDOG_TIMEOUT_SECONDS,
                     )
             except OSError:
-                logger.exception(
-                    "Watchdog: failed to delete stale held job %s.", job.id
-                )
+                logger.exception("Watchdog: failed to delete stale held job %s.", job.id)
             continue
         if _update_job(
             job.id,
@@ -964,8 +958,7 @@ def _run_analysis(
                 transcript_status = {
                     "state": "error",
                     "message": (
-                        "Transcription failed, so these results do not "
-                        "include transcript data."
+                        "Transcription failed, so these results do not include transcript data."
                     ),
                 }
         except Exception:
@@ -973,8 +966,7 @@ def _run_analysis(
             transcript_status = {
                 "state": "error",
                 "message": (
-                    "Transcription failed, so these results do not "
-                    "include transcript data."
+                    "Transcription failed, so these results do not include transcript data."
                 ),
             }
 
@@ -985,14 +977,13 @@ def _run_analysis(
         ):
             return
         workspace = prepare_analysis_workspace(
-            sound, config=config,
+            sound,
+            config=config,
         )
         result = run_workspace_analysis(
             workspace,
             config=config,
-            transcript_segments=(
-                transcript.segments if transcript is not None else None
-            ),
+            transcript_segments=(transcript.segments if transcript is not None else None),
         )
         analysis_payload = result.to_dict()
         selected_formant_ceiling = result.formants.formant_ceiling_hz
@@ -1055,8 +1046,7 @@ def _run_analysis(
                     transcript_data = transcript.to_dict()
                 except Exception:
                     logger.exception(
-                        "Segment-formant extraction failed during web analysis "
-                        "for job %s.",
+                        "Segment-formant extraction failed during web analysis for job %s.",
                         job_id,
                     )
                     transcript_status = {
@@ -1071,9 +1061,7 @@ def _run_analysis(
         # Route through the resolved profile so saved target-band overrides and
         # the gender-coding toggle take effect (behavior-preserving by default).
         effective_profile = _effective_profile_for_result(result)
-        metric_displays = build_metric_displays(
-            result, goal_profile=effective_profile
-        )
+        metric_displays = build_metric_displays(result, goal_profile=effective_profile)
         metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
         summary = generate_summary(result)
 
@@ -1083,10 +1071,7 @@ def _run_analysis(
         vowel_bars_svg = render_vowel_bars_svg(result) or None
 
         # Build ranges info for the frontend
-        ranges_data = {
-            name: _serialize_range(rng)
-            for name, rng in FRONTEND_RANGES.items()
-        }
+        ranges_data = {name: _serialize_range(rng) for name, rng in FRONTEND_RANGES.items()}
 
         web_result_blob = {
             "analysis": analysis_payload,
@@ -1096,8 +1081,7 @@ def _run_analysis(
             "transcript_status": transcript_status,
             "metrics": metric_payloads,
             "metric_evidence": {
-                name: evidence.to_dict()
-                for name, evidence in result.metric_evidence.items()
+                name: evidence.to_dict() for name, evidence in result.metric_evidence.items()
             },
             "evidence_status": build_evidence_status(metric_displays),
             "summary": summary,
@@ -1139,9 +1123,7 @@ async def get_docs_links() -> JSONResponse:
     page. The map is small (~30 entries), static per server boot, and
     safe to cache client-side for a session.
     """
-    return JSONResponse(
-        {key: f"/docs/{ref}" for key, ref in METRIC_DOCS.items()}
-    )
+    return JSONResponse({key: f"/docs/{ref}" for key, ref in METRIC_DOCS.items()})
 
 
 @router.get("/evidence-status")
@@ -1534,8 +1516,7 @@ async def list_references() -> JSONResponse:
     """List enrolled speaker references."""
     payload = ReferenceList(
         references=tuple(
-            ReferenceView.from_enrollment(enrollment)
-            for enrollment in list_enrollments()
+            ReferenceView.from_enrollment(enrollment) for enrollment in list_enrollments()
         ),
     )
     return JSONResponse(payload.model_dump(mode="json"))
@@ -1665,10 +1646,7 @@ async def get_profiles() -> JSONResponse:
             # profile-agnostic (no gendered reference range): reference
             # profiles all share the same typical-speech default span.
             "target_bands": {
-                **{
-                    metric: _target_band(profile, metric)
-                    for metric in profile.target_labels
-                },
+                **{metric: _target_band(profile, metric) for metric in profile.target_labels},
                 **(
                     {EXPRESSIVENESS_METRIC: dict(_EXPRESSIVENESS_DEFAULT_BAND)}
                     if profile.target_labels
@@ -1678,10 +1656,12 @@ async def get_profiles() -> JSONResponse:
         }
         for profile in BUILTIN_PROFILES.values()
     ]
-    return JSONResponse({
-        "profiles": profiles,
-        "default_profile": DEFAULT_PROFILE_KEY,
-    })
+    return JSONResponse(
+        {
+            "profiles": profiles,
+            "default_profile": DEFAULT_PROFILE_KEY,
+        }
+    )
 
 
 @router.get("/jobs/{job_id}")
@@ -1776,9 +1756,7 @@ async def job_events(job_id: str):
                     "error",
                     {
                         "code": CODE_JOB_NOT_COMPLETE,
-                        "message": (
-                            (latest.error or {}).get("message") or "Analysis failed"
-                        ),
+                        "message": ((latest.error or {}).get("message") or "Analysis failed"),
                     },
                 )
                 return
@@ -1803,8 +1781,7 @@ async def job_events(job_id: str):
                             {
                                 "code": CODE_JOB_NOT_COMPLETE,
                                 "message": (
-                                    (latest.error or {}).get("message")
-                                    or "Analysis failed"
+                                    (latest.error or {}).get("message") or "Analysis failed"
                                 ),
                             },
                         )
@@ -1899,8 +1876,7 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "Saved sessions use an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "Saved sessions use an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
@@ -1918,27 +1894,31 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
     items = []
     for job in jobs:
         headlines, duration = _session_headlines(job.result)
-        items.append({
-            "id": job.id,
-            "label": job.label,
-            "timestamp": job.created_at,
-            "filename": job.filename,
-            "duration_seconds": duration,
-            "headlines": headlines,
-            "has_audio": _job_has_audio(job),
-        })
+        items.append(
+            {
+                "id": job.id,
+                "label": job.label,
+                "timestamp": job.created_at,
+                "filename": job.filename,
+                "duration_seconds": duration,
+                "headlines": headlines,
+                "has_audio": _job_has_audio(job),
+            }
+        )
     # Current target bands (resolved profile) so Home's standing strip + trend
     # chart can shade the band without a second round trip. Cheap to compute.
     profile = _current_effective_profile()
-    return JSONResponse({
-        "items": items,
-        "next_cursor": next_cursor,
-        "targets": {
-            "pitch": _target_band(profile, PITCH_METRIC),
-            "resonance": _target_band(profile, RESONANCE_METRIC),
-            "expressiveness": _expressiveness_band(profile),
-        },
-    })
+    return JSONResponse(
+        {
+            "items": items,
+            "next_cursor": next_cursor,
+            "targets": {
+                "pitch": _target_band(profile, PITCH_METRIC),
+                "resonance": _target_band(profile, RESONANCE_METRIC),
+                "expressiveness": _expressiveness_band(profile),
+            },
+        }
+    )
 
 
 def _result_with_live_metrics(
@@ -1965,9 +1945,7 @@ def _result_with_live_metrics(
     try:
         result = AnalysisResult.from_dict(analysis_payload)
         effective_profile = _effective_profile_for_result(result)
-        metric_displays = build_metric_displays(
-            result, goal_profile=effective_profile
-        )
+        metric_displays = build_metric_displays(result, goal_profile=effective_profile)
         refreshed = dict(stored)
         refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
         refreshed["evidence_status"] = build_evidence_status(metric_displays)
@@ -2003,8 +1981,7 @@ async def get_session(session_id: str) -> JSONResponse:
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "This session uses an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
@@ -2028,14 +2005,16 @@ async def get_session(session_id: str) -> JSONResponse:
             ),
         )
 
-    return JSONResponse({
-        "id": job.id,
-        "label": job.label,
-        "timestamp": job.created_at,
-        "filename": job.filename,
-        "result": _result_with_live_metrics(job.result, job.id),
-        "has_audio": _job_has_audio(job),
-    })
+    return JSONResponse(
+        {
+            "id": job.id,
+            "label": job.label,
+            "timestamp": job.created_at,
+            "filename": job.filename,
+            "result": _result_with_live_metrics(job.result, job.id),
+            "has_audio": _job_has_audio(job),
+        }
+    )
 
 
 def _job_has_audio(job: Job) -> bool:
@@ -2064,8 +2043,7 @@ def _session_audio_response(session_id: str) -> Response:
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "This session uses an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
@@ -2182,8 +2160,7 @@ async def rerun_session(
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "This session uses an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
@@ -2283,8 +2260,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "This job uses an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "This job uses an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
@@ -2401,8 +2377,7 @@ async def delete_session(session_id: str):
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
-                    "This session uses an unsupported storage format. "
-                    "Run vocal-analyzer migrate."
+                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
                 ),
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},

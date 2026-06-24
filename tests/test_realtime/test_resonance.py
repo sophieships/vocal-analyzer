@@ -39,10 +39,13 @@ def test_live_resonance_rejects_too_short_unvoiced_and_noisy_windows() -> None:
         short.samples,
         sample_rate_hz=short.sample_rate_hz,
     ).reasons == ("warming_up",)
-    assert estimate_live_resonance(
-        silent.samples,
-        sample_rate_hz=silent.sample_rate_hz,
-    ).confidence == "unavailable"
+    assert (
+        estimate_live_resonance(
+            silent.samples,
+            sample_rate_hz=silent.sample_rate_hz,
+        ).confidence
+        == "unavailable"
+    )
     assert estimate_live_resonance(
         noisy.samples,
         sample_rate_hz=noisy.sample_rate_hz,

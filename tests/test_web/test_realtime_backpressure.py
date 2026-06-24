@@ -295,9 +295,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
             settings=SimpleNamespace(),  # type: ignore[arg-type]
             final_audio_submitted=True,
         )
-        task = asyncio.ensure_future(
-            realtime_api._drain_disconnect_cleanup(connection, None)
-        )
+        task = asyncio.ensure_future(realtime_api._drain_disconnect_cleanup(connection, None))
         await asyncio.sleep(0.05)  # let the task park at the patched await
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

@@ -47,23 +47,23 @@ def history(
     sessions = _list_sessions(storage, limit=limit)
 
     if not sessions:
-        console.print(
-            "[dim]No sessions yet. Run 'vocal-analyzer analyze <file>' first.[/dim]"
-        )
+        console.print("[dim]No sessions yet. Run 'vocal-analyzer analyze <file>' first.[/dim]")
         raise typer.Exit()
 
     rows: list[HistoryRow] = []
     for s in sessions:
         result = _analysis_from_job(s)
         date_str = s.created_at[:10]  # ISO date portion
-        rows.append({
-            "date": date_str,
-            "label": s.label or s.filename or "—",
-            "pitch_median": result.pitch.median,
-            "formant_dispersion_hz": result.formants.formant_dispersion_hz,
-            "spectral_tilt": result.spectral_tilt,
-            "hnr": result.harmonicity.mean_hnr_db,
-        })
+        rows.append(
+            {
+                "date": date_str,
+                "label": s.label or s.filename or "—",
+                "pitch_median": result.pitch.median,
+                "formant_dispersion_hz": result.formants.formant_dispersion_hz,
+                "spectral_tilt": result.spectral_tilt,
+                "hnr": result.harmonicity.mean_hnr_db,
+            }
+        )
 
     render_history(rows)
 
@@ -98,9 +98,7 @@ def compare(
             if path.exists():
                 resolved.append((arg, analyze_file(path)))
                 continue
-            console.print(
-                f"[red]Not found:[/red] {arg} (not a session ID or file path)"
-            )
+            console.print(f"[red]Not found:[/red] {arg} (not a session ID or file path)")
             raise typer.Exit(1)
 
         (label_a, result_a), (label_b, result_b) = resolved

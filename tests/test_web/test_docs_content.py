@@ -153,9 +153,7 @@ def test_layout_consumes_app_design_tokens(built_site: dict[str, str]) -> None:
     """
     html = built_site["index"]
     for token in ["--bg", "--card", "--text", "--accent", "--border"]:
-        assert token in html, (
-            f"Docs layout should declare the shared design token {token!r}."
-        )
+        assert token in html, f"Docs layout should declare the shared design token {token!r}."
     # Palatino body + Menlo mono match the app chrome.
     assert "Palatino" in html
     assert "Menlo" in html
@@ -192,9 +190,7 @@ def test_layout_collapses_sidebar_at_narrow_widths(built_site: dict[str, str]) -
 def _assert_page_renders(built_site: dict[str, str], slug: str, phrase: str) -> None:
     assert slug in built_site, f"Expected {slug!r} in built site."
     html = built_site[slug]
-    assert phrase in html, (
-        f"Expected phrase {phrase!r} in rendered {slug!r} page."
-    )
+    assert phrase in html, f"Expected phrase {phrase!r} in rendered {slug!r} page."
 
 
 def test_index_page(built_site: dict[str, str]) -> None:
@@ -222,9 +218,7 @@ def test_further_reading_page(built_site: dict[str, str]) -> None:
     _assert_page_renders(built_site, "further-reading", "voice teacher")
     # References section must be non-empty and cite a representative set.
     for cite in ["Leung", "Gelfer", "Pisanski", "Iseli", "Dacakis"]:
-        assert cite in html, (
-            f"Further reading should compile {cite!r} in the reference list."
-        )
+        assert cite in html, f"Further reading should compile {cite!r} in the reference list."
 
 
 def test_glossary_page(built_site: dict[str, str]) -> None:
@@ -245,9 +239,7 @@ def test_faq_page(built_site: dict[str, str]) -> None:
         "realistic target",
         "across sessions",
     ]:
-        assert phrase.lower() in html.lower(), (
-            f"FAQ should cover the {phrase!r} entry."
-        )
+        assert phrase.lower() in html.lower(), f"FAQ should cover the {phrase!r} entry."
 
 
 def test_troubleshooting_page(built_site: dict[str, str]) -> None:
@@ -279,9 +271,7 @@ def test_methodology_page_enumerates_warning_reason_codes(built_site: dict[str, 
         "heuristic_detector",
         "descriptive_cue",
     ]:
-        assert reason in html, (
-            f"Methodology page must enumerate reason code {reason!r}."
-        )
+        assert reason in html, f"Methodology page must enumerate reason code {reason!r}."
     # Named thresholds must match the actual Python constants so a
     # code change invalidates the docs value.
     from vocal_analyzer.engine.analyzer import (
@@ -386,9 +376,7 @@ def test_voice_quality_reference_page(built_site: dict[str, str]) -> None:
 
     assert f"{HIGH_F0_SUPPRESSION_HZ:.0f}" in html
     for phrase in ["CPPS", "alpha ratio", "Hammarberg", "spectral slope"]:
-        assert phrase.lower() in html.lower(), (
-            f"Voice-quality page should cover {phrase!r}."
-        )
+        assert phrase.lower() in html.lower(), f"Voice-quality page should cover {phrase!r}."
 
 
 def test_formants_reference_page_matches_band_constants(built_site: dict[str, str]) -> None:
@@ -403,9 +391,7 @@ def test_formants_reference_page_matches_band_constants(built_site: dict[str, st
         FORMANT_DISPERSION_RANGES.feminine.low,
         FORMANT_DISPERSION_RANGES.feminine.high,
     ):
-        assert f"{value:g}" in html, (
-            f"Formants page should render dispersion band value {value!r}."
-        )
+        assert f"{value:g}" in html, f"Formants page should render dispersion band value {value!r}."
     for phrase in ["Reby", "Fitch", "Hillenbrand", "Pisanski", "Burg"]:
         assert phrase in html, f"Formants page should reference {phrase!r}."
     # Whole-recording continuity note is load-bearing for the whole docs site.
@@ -425,15 +411,11 @@ def test_pitch_reference_page_matches_band_constants(built_site: dict[str, str])
         PITCH_RANGES.feminine.low,
         PITCH_RANGES.feminine.high,
     ):
-        assert f"{value:g}" in html, (
-            f"Pitch page should render band value {value!r} verbatim."
-        )
+        assert f"{value:g}" in html, f"Pitch page should render band value {value!r} verbatim."
     # The page must cite the primary F0-calibration studies and name
     # the adaptive-pitch algorithm explicitly.
     for phrase in ["Leung", "Gelfer", "Davies", "Holmberg", "De Looze", "two-pass"]:
-        assert phrase in html, (
-            f"Pitch page should reference {phrase!r}."
-        )
+        assert phrase in html, f"Pitch page should reference {phrase!r}."
 
 
 def test_voice_and_gender_perception_page(built_site: dict[str, str]) -> None:
@@ -461,11 +443,7 @@ def test_interpreting_your_first_result_page(built_site: dict[str, str]) -> None
         "measurement warning",
         "References",
     ]:
-        assert phrase in html, (
-            f"Narrative walkthrough missing expected phrase: {phrase!r}"
-        )
+        assert phrase in html, f"Narrative walkthrough missing expected phrase: {phrase!r}"
     # Forward links into reference pages resolve to real pages.
     for slug in ["pitch", "formants", "voice-quality", "hnr", "sibilants", "coherence"]:
-        assert f"/docs/{slug}" in html, (
-            f"Narrative walkthrough missing forward link: /docs/{slug}"
-        )
+        assert f"/docs/{slug}" in html, f"Narrative walkthrough missing forward link: /docs/{slug}"

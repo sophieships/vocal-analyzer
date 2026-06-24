@@ -469,8 +469,7 @@ def test_compare_to_baseline_checks_expected_values(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert any(
-        finding["kind"] == "gold_standard_deviation"
-        and finding["metric"] == "pitch.median"
+        finding["kind"] == "gold_standard_deviation" and finding["metric"] == "pitch.median"
         for finding in result["failures"]
     )
 
@@ -549,10 +548,7 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
         suite_name="gold-standard",
     )
 
-    assert not any(
-        finding["kind"] == "gold_standard_deviation"
-        for finding in result["failures"]
-    )
+    assert not any(finding["kind"] == "gold_standard_deviation" for finding in result["failures"])
 
 
 def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
@@ -563,9 +559,7 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
     baseline = compare.baseline_dir("gold-standard-v0", "gold-standard")
     baseline.mkdir(parents=True)
     anchor = next(
-        entry
-        for entry in GOLD_STANDARD_MANIFEST.entries
-        if entry.bucket == "external_pitch_anchor"
+        entry for entry in GOLD_STANDARD_MANIFEST.entries if entry.bucket == "external_pitch_anchor"
     )
     baseline_row = _row(anchor.entry_id)
     current_row = _row(anchor.entry_id)
@@ -677,8 +671,7 @@ def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None
     assert any(
         finding["kind"] == "relation"
         and finding["severity"] == "warn"
-        and "breathy synthetic vowel should keep CPPS above rough variant"
-        in finding["message"]
+        and "breathy synthetic vowel should keep CPPS above rough variant" in finding["message"]
         for finding in findings
     )
 
@@ -783,9 +776,7 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True  # comparator_delta is a warning, not a failure
-    matching = [
-        finding for finding in result["warnings"] if finding["kind"] == "comparator_delta"
-    ]
+    matching = [finding for finding in result["warnings"] if finding["kind"] == "comparator_delta"]
     assert len(matching) == 1
     assert matching[0]["comparator"] == "pyin"
     assert matching[0]["metric"] == "pitch.median"
@@ -818,9 +809,7 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
     assert result["info"] == [
         {
             "entry_id": "entry-1",
@@ -863,12 +852,8 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert result["passed"] is True, label
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    ), label
-    assert any(
-        finding["kind"] == "comparator_skipped" for finding in result.get("info", [])
-    ), label
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"]), label
+    assert any(finding["kind"] == "comparator_skipped" for finding in result.get("info", [])), label
 
 
 def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
@@ -897,9 +882,7 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
 
 @pytest.mark.parametrize(
@@ -939,9 +922,7 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
     skipped = [finding for finding in result["info"] if finding["kind"] == "comparator_skipped"]
     assert skipped
     assert skipped[0]["comparator"] == "pyin"
@@ -974,9 +955,7 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
 
 def test_expected_warning_findings_fire_on_missing_reason(
@@ -1242,9 +1221,7 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
 
 def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
@@ -1282,9 +1259,7 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
-    assert not any(
-        finding["kind"] == "comparator_delta" for finding in result["warnings"]
-    )
+    assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
 
 def test_compare_to_baseline_logs_missing_comparator_status(
@@ -1929,15 +1904,29 @@ def test_normalized_payload_strips_vowel_segment_data() -> None:
     """Vowel segment detail should not appear in stability comparison payloads."""
     row = _row("entry-1", include_per_vowel=True)
     row["result"]["formants"]["per_vowel"]["vowel_segments"] = [
-        {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
-         "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
-         "stability_score": 0.85, "vowel_class": "open"},
+        {
+            "start_time": 0.1,
+            "end_time": 0.2,
+            "duration": 0.1,
+            "f1": 500.0,
+            "f2": 1600.0,
+            "f3": 2800.0,
+            "stability_score": 0.85,
+            "vowel_class": "open",
+        },
     ]
     row["result"]["formants"]["per_vowel"]["vowel_summaries"] = [
         # Legacy normalized payloads may still carry the removed `classification` field.
-        {"vowel_class": "open", "count": 1,
-         "f1_median": 500.0, "f2_median": 1600.0, "f3_median": 2800.0,
-         "f1_std": 10.0, "f2_std": 15.0, "classification": "androgynous"},
+        {
+            "vowel_class": "open",
+            "count": 1,
+            "f1_median": 500.0,
+            "f2_median": 1600.0,
+            "f3_median": 2800.0,
+            "f1_std": 10.0,
+            "f2_std": 15.0,
+            "classification": "androgynous",
+        },
     ]
     normalized = compare._normalized_result_payload(row)
     assert "vowel_segments" not in normalized["result"]["formants"]["per_vowel"]
@@ -2056,9 +2045,16 @@ def test_exact_rows_match_despite_different_segment_data() -> None:
     first = _row("entry-1", include_per_vowel=True)
     second = _row("entry-1", include_per_vowel=True)
     second["result"]["formants"]["per_vowel"]["vowel_segments"] = [
-        {"start_time": 0.1, "end_time": 0.2, "duration": 0.1,
-         "f1": 500.0, "f2": 1600.0, "f3": 2800.0,
-         "stability_score": 0.85, "vowel_class": "open"},
+        {
+            "start_time": 0.1,
+            "end_time": 0.2,
+            "duration": 0.1,
+            "f1": 500.0,
+            "f2": 1600.0,
+            "f3": 2800.0,
+            "stability_score": 0.85,
+            "vowel_class": "open",
+        },
     ]
     assert compare.compare_exact_rows([first], [second]) == []
 

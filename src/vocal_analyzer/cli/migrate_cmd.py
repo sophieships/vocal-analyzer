@@ -166,9 +166,7 @@ def migrate_storage(
                         audio_path=str(audio) if audio else None,
                         filename=Path(row.get("file_path") or "").name or None,
                         label=(
-                            row.get("label")
-                            or Path(row.get("file_path") or "").name
-                            or session_id
+                            row.get("label") or Path(row.get("file_path") or "").name or session_id
                         ),
                     ).with_updates(
                         status="done",

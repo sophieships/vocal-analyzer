@@ -120,7 +120,11 @@ def detect_vowel_segments(
         if not is_voiced(nucleus_time):
             continue
         segment = _expand_and_validate_segment(
-            nucleus_time, intensity, formant, is_voiced, sound,
+            nucleus_time,
+            intensity,
+            formant,
+            is_voiced,
+            sound,
         )
         if segment is not None:
             segments.append(segment)
@@ -454,15 +458,17 @@ def summarize_by_vowel_class(
         f2_med = round(float(np.median(f2_values)), 1)
         f3_med = round(float(np.median(f3_values)), 1) if len(f3_values) > 0 else None
 
-        summaries.append(VowelClassSummary(
-            vowel_class=cls_name,
-            count=len(segs),
-            f1_median=f1_med,
-            f2_median=f2_med,
-            f3_median=f3_med,
-            f1_std=round(float(np.std(f1_values)), 1),
-            f2_std=round(float(np.std(f2_values)), 1),
-        ))
+        summaries.append(
+            VowelClassSummary(
+                vowel_class=cls_name,
+                count=len(segs),
+                f1_median=f1_med,
+                f2_median=f2_med,
+                f3_median=f3_med,
+                f1_std=round(float(np.std(f1_values)), 1),
+                f2_std=round(float(np.std(f2_values)), 1),
+            )
+        )
 
     return summaries
 
@@ -500,18 +506,25 @@ def compute_weighted_formants(
         )
 
     f1_weighted = round(
-        float(sum(s.f1 * w for s, w in zip(segments, weights, strict=True)) / total_weight), 1,
+        float(sum(s.f1 * w for s, w in zip(segments, weights, strict=True)) / total_weight),
+        1,
     )
     f2_weighted = round(
-        float(sum(s.f2 * w for s, w in zip(segments, weights, strict=True)) / total_weight), 1,
+        float(sum(s.f2 * w for s, w in zip(segments, weights, strict=True)) / total_weight),
+        1,
     )
 
     f3_pairs = [(s, w) for s, w in zip(segments, weights, strict=True) if s.f3 is not None]
     if f3_pairs:
         f3_total_w = sum(w for _, w in f3_pairs)
-        f3_weighted = round(
-            float(sum(s.f3 * w for s, w in f3_pairs) / f3_total_w), 1,
-        ) if f3_total_w > 0 else None
+        f3_weighted = (
+            round(
+                float(sum(s.f3 * w for s, w in f3_pairs) / f3_total_w),
+                1,
+            )
+            if f3_total_w > 0
+            else None
+        )
     else:
         f3_weighted = None
 

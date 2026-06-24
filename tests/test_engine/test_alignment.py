@@ -587,9 +587,7 @@ item [1]:
 
     result = backend.align(AlignmentRequest(audio_path=audio, transcript=_transcript()))
 
-    assert result.word_segments == (
-        TranscriptSegment(text="direct", start=0.2, end=0.3),
-    )
+    assert result.word_segments == (TranscriptSegment(text="direct", start=0.2, end=0.3),)
 
 
 def test_mfa_backend_textgrid_lookup_uses_literal_stem(

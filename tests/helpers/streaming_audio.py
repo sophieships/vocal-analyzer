@@ -107,8 +107,7 @@ def vowel_like_harmonic(
     while harmonic * f0_hz < nyquist:
         frequency = harmonic * f0_hz
         envelope = max(
-            np.exp(-0.5 * ((frequency - formant) / bandwidth_hz) ** 2)
-            for formant in formants_hz
+            np.exp(-0.5 * ((frequency - formant) / bandwidth_hz) ** 2) for formant in formants_hz
         )
         samples += (envelope / harmonic) * np.sin(2.0 * np.pi * frequency * t)
         harmonic += 1

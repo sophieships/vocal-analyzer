@@ -33,9 +33,7 @@ class _FakeResource:
     ``read_text`` to model a present-but-unreadable artifact.
     """
 
-    def __init__(
-        self, text: str | None, read_error: Exception | None = None
-    ) -> None:
+    def __init__(self, text: str | None, read_error: Exception | None = None) -> None:
         self._text = text
         self._read_error = read_error
 
@@ -67,9 +65,7 @@ def _artifact_payload() -> dict[str, object]:
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
         "uncertainty_mae": 6.5,
-        "target_mae": {
-            target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES
-        },
+        "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
     }
 

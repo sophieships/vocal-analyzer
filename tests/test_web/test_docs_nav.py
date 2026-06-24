@@ -40,14 +40,8 @@ def test_nav_yaml_parses() -> None:
 
 def test_every_nav_entry_resolves_to_file() -> None:
     nav = _load_nav()
-    missing = [
-        slug
-        for slug in _nav_slugs(nav)
-        if not (EN_ROOT / f"{slug}.md").is_file()
-    ]
-    assert not missing, (
-        f"Nav references slugs without matching docs/user/en/*.md files: {missing}"
-    )
+    missing = [slug for slug in _nav_slugs(nav) if not (EN_ROOT / f"{slug}.md").is_file()]
+    assert not missing, f"Nav references slugs without matching docs/user/en/*.md files: {missing}"
 
 
 def test_every_markdown_file_is_referenced_in_nav() -> None:

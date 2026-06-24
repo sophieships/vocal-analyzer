@@ -44,8 +44,10 @@ class BlockType:
     allowed_fields: tuple[str, ...] = ()
 
     def legal_fields(self) -> frozenset[str]:
-        return frozenset(self.allowed_fields) if self.allowed_fields else frozenset(
-            known_metric_keys()
+        return (
+            frozenset(self.allowed_fields)
+            if self.allowed_fields
+            else frozenset(known_metric_keys())
         )
 
 
@@ -177,8 +179,7 @@ def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
     errors: list[str] = []
     if len(blocks) > catalog.max_blocks:
         errors.append(
-            f"Surface {surface!r} allows at most {catalog.max_blocks} blocks, "
-            f"got {len(blocks)}."
+            f"Surface {surface!r} allows at most {catalog.max_blocks} blocks, got {len(blocks)}."
         )
 
     seen_ids: set[str] = set()
@@ -195,21 +196,15 @@ def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
 
         type_counts[block.type] = type_counts.get(block.type, 0) + 1
         if block_type.singleton and type_counts[block.type] > 1:
-            errors.append(
-                f"Block type {block.type!r} may appear at most once on {surface!r}."
-            )
+            errors.append(f"Block type {block.type!r} may appear at most once on {surface!r}.")
 
         if block.fields and not block_type.accepts_fields:
-            errors.append(
-                f"Block type {block.type!r} on {surface!r} does not accept fields."
-            )
+            errors.append(f"Block type {block.type!r} on {surface!r} does not accept fields.")
             continue
         legal = block_type.legal_fields()
         for field in block.fields:
             if field not in legal:
-                errors.append(
-                    f"Field {field!r} is not legal in {block.type!r} on {surface!r}."
-                )
+                errors.append(f"Field {field!r} is not legal in {block.type!r} on {surface!r}.")
 
     return errors
 

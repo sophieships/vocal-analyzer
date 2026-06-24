@@ -57,8 +57,7 @@ class RidgeModel:
             raise ValueError("target_names must not be empty")
         if self.coefficients.shape != (len(self.target_names), len(self.feature_names)):
             raise ValueError(
-                "coefficients shape must be "
-                f"({len(self.target_names)}, {len(self.feature_names)})"
+                f"coefficients shape must be ({len(self.target_names)}, {len(self.feature_names)})"
             )
         if self.intercepts.shape != (len(self.target_names),):
             raise ValueError("intercepts length must match target_names")
@@ -101,10 +100,12 @@ class RidgeModel:
             raise ValueError("targets must be finite")
         imputation_values = _column_nan_means(x, feature_names)
         x_imputed = _impute_nan_features(x, imputation_values)
-        x_augmented = np.column_stack([
-            np.ones(x_imputed.shape[0], dtype=np.float64),
-            x_imputed,
-        ])
+        x_augmented = np.column_stack(
+            [
+                np.ones(x_imputed.shape[0], dtype=np.float64),
+                x_imputed,
+            ]
+        )
         regularization = np.eye(x_augmented.shape[1], dtype=np.float64) * alpha
         regularization[0, 0] = 0.0
         beta = np.linalg.solve(
@@ -162,9 +163,7 @@ class RidgeModel:
                 FloatArray,
                 np.asarray(data.get("intercepts"), dtype=np.float64),
             ),
-            imputation_values=np.asarray(
-                data.get("imputation_values"), dtype=np.float64
-            ),
+            imputation_values=np.asarray(data.get("imputation_values"), dtype=np.float64),
             alpha=float(raw_alpha),
             schema_version=str(data.get("schema_version", MODEL_SCHEMA_VERSION)),
         )
@@ -213,8 +212,7 @@ def _column_nan_means(
     all_nan_columns = np.isnan(features).all(axis=0)
     if all_nan_columns.any():
         missing_names = [
-            feature_names[int(column_index)]
-            for column_index in np.flatnonzero(all_nan_columns)
+            feature_names[int(column_index)] for column_index in np.flatnonzero(all_nan_columns)
         ]
         raise ValueError(
             "Cannot impute all-NaN feature columns from training-set means: "
@@ -249,8 +247,7 @@ def _reject_non_finite_features(
     if not non_finite_columns.any():
         return
     offending_names = [
-        feature_names[int(column_index)]
-        for column_index in np.flatnonzero(non_finite_columns)
+        feature_names[int(column_index)] for column_index in np.flatnonzero(non_finite_columns)
     ]
     raise ValueError(
         "Cannot predict from non-finite feature values that cannot be imputed: "

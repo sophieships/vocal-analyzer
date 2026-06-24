@@ -54,6 +54,7 @@ def _make_result(
 
 # ── preferred_metric dispatch ───────────────────────────────────────────
 
+
 @pytest.mark.parametrize(
     ("vq", "expected_label", "expected_value"),
     [
@@ -68,9 +69,7 @@ def _make_result(
             "2.7 dB",
         ),
         (
-            VoiceQualityResult(
-                corrected_h1_h2_db=3.9, preferred_metric="corrected_h1_h2"
-            ),
+            VoiceQualityResult(corrected_h1_h2_db=3.9, preferred_metric="corrected_h1_h2"),
             "corrected H1*-H2*",
             "3.9 dB",
         ),
@@ -154,6 +153,7 @@ def test_legacy_fallback_uses_raw_h1_h2_when_nothing_else_present() -> None:
 
 # ── high-F0 suppression ────────────────────────────────────────────────
 
+
 def test_suppressed_high_f0_with_raw_value_emits_retained_note() -> None:
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.8,
@@ -181,6 +181,7 @@ def test_suppressed_high_f0_without_raw_value_emits_bare_retained_note() -> None
 
 # ── correction_failed note ─────────────────────────────────────────────
 
+
 def test_correction_failed_on_happy_path_appends_note_only() -> None:
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.2,
@@ -193,9 +194,7 @@ def test_correction_failed_on_happy_path_appends_note_only() -> None:
 
     assert label == "raw H1-H2"
     assert value == "4.2 dB"
-    assert note == (
-        "Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback."
-    )
+    assert note == ("Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback.")
 
 
 def test_correction_failed_combined_with_suppression_concatenates_notes() -> None:
@@ -221,6 +220,7 @@ def test_correction_failed_combined_with_suppression_concatenates_notes() -> Non
 
 # ── voice_quality=None branches ────────────────────────────────────────
 
+
 def test_none_voice_quality_with_legacy_spectral_tilt_falls_back() -> None:
     result = _make_result(voice_quality=None, spectral_tilt=4.8)
 
@@ -232,9 +232,7 @@ def test_none_voice_quality_with_legacy_spectral_tilt_falls_back() -> None:
 
 
 def test_none_voice_quality_at_low_sample_rate_labels_skipped() -> None:
-    result = _make_result(
-        voice_quality=None, spectral_tilt=None, sample_rate=12_000
-    )
+    result = _make_result(voice_quality=None, spectral_tilt=None, sample_rate=12_000)
 
     label, value, note = voice_quality_render_parts(result)
 
@@ -244,9 +242,7 @@ def test_none_voice_quality_at_low_sample_rate_labels_skipped() -> None:
 
 
 def test_none_voice_quality_at_normal_sample_rate_labels_unavailable() -> None:
-    result = _make_result(
-        voice_quality=None, spectral_tilt=None, sample_rate=44_100
-    )
+    result = _make_result(voice_quality=None, spectral_tilt=None, sample_rate=44_100)
 
     label, value, note = voice_quality_render_parts(result)
 
@@ -257,9 +253,7 @@ def test_none_voice_quality_at_normal_sample_rate_labels_unavailable() -> None:
 
 def test_low_sample_rate_boundary_exactly_16khz_uses_normal_fallthrough() -> None:
     """16 kHz is the minimum acceptable sample rate; only below should be 'skipped'."""
-    result = _make_result(
-        voice_quality=None, spectral_tilt=None, sample_rate=16_000
-    )
+    result = _make_result(voice_quality=None, spectral_tilt=None, sample_rate=16_000)
 
     _, value, _ = voice_quality_render_parts(result)
 

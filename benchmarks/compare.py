@@ -305,14 +305,11 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
         if metadata_path.exists():
             metadata = cast(object, _read_json(metadata_path))
             if not isinstance(metadata, dict):
-                raise ValueError(
-                    f"Run metadata at {metadata_path} must contain a JSON object."
-                )
+                raise ValueError(f"Run metadata at {metadata_path} must contain a JSON object.")
             metadata_suite = metadata.get("suite")
             if not isinstance(metadata_suite, str) or not metadata_suite:
                 raise ValueError(
-                    f"Run metadata at {metadata_path} is missing a valid string "
-                    "'suite' field."
+                    f"Run metadata at {metadata_path} is missing a valid string 'suite' field."
                 )
             if metadata_suite != suite_name:
                 raise ValueError(
@@ -391,9 +388,7 @@ def _get_metric(row: BenchmarkResultRow, path: str) -> float:
     for part in path.split("."):
         if not isinstance(value, Mapping) or part not in value:
             entry_id = row.get("entry_id", "<unknown-entry>")
-            raise ValueError(
-                f"Metric lookup failed for entry '{entry_id}' at '{path}'"
-            )
+            raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
         value = value[part]
     if value is None:
         entry_id = row.get("entry_id", "<unknown-entry>")
@@ -753,8 +748,7 @@ def compare_to_baseline(
         )
     if not current_rows and not run_failures:
         raise ValueError(
-            f"Run directory '{run_dir}' has no result rows — "
-            f"cannot compare an empty run."
+            f"Run directory '{run_dir}' has no result rows — cannot compare an empty run."
         )
 
     baseline_index = {row["entry_id"]: row for row in baseline_rows}
@@ -912,9 +906,7 @@ def relation_checks(
     rows: list[BenchmarkResultRow],
 ) -> list[RelationFinding | RelationSkippedFinding]:
     """Evaluate grouped directional checks on one benchmark run."""
-    grouped: dict[str, dict[str, list[BenchmarkResultRow]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
+    grouped: dict[str, dict[str, list[BenchmarkResultRow]]] = defaultdict(lambda: defaultdict(list))
     for row in rows:
         relation_group = row["metadata"].get("relation_group")
         relation_role = row["metadata"].get("relation_role")
@@ -983,9 +975,7 @@ def relation_checks(
                     findings.append(finding)
         elif group.startswith("synthetic-vq-"):
             duplicate_roles = [
-                role
-                for role in ("clean", "breathy", "rough")
-                if len(items.get(role, [])) > 1
+                role for role in ("clean", "breathy", "rough") if len(items.get(role, [])) > 1
             ]
             if duplicate_roles:
                 findings.append(
@@ -1063,8 +1053,13 @@ def relation_checks(
             i_row = items.get("i", [None])[0]
             o_row = items.get("o", [None])[0]
             u_row = items.get("u", [None])[0]
-            if a_row and i_row and (
-                _get_metric(a_row, "formants.f1_median") <= _get_metric(i_row, "formants.f1_median")
+            if (
+                a_row
+                and i_row
+                and (
+                    _get_metric(a_row, "formants.f1_median")
+                    <= _get_metric(i_row, "formants.f1_median")
+                )
             ):
                 findings.append(
                     relation_finding(
@@ -1073,8 +1068,13 @@ def relation_checks(
                         message="sustained /a/ should keep a higher F1 than sustained /i/",
                     )
                 )
-            if a_row and u_row and (
-                _get_metric(a_row, "formants.f1_median") <= _get_metric(u_row, "formants.f1_median")
+            if (
+                a_row
+                and u_row
+                and (
+                    _get_metric(a_row, "formants.f1_median")
+                    <= _get_metric(u_row, "formants.f1_median")
+                )
             ):
                 findings.append(
                     relation_finding(
@@ -1083,8 +1083,13 @@ def relation_checks(
                         message="sustained /a/ should keep a higher F1 than sustained /u/",
                     )
                 )
-            if i_row and o_row and (
-                _get_metric(i_row, "formants.f2_median") <= _get_metric(o_row, "formants.f2_median")
+            if (
+                i_row
+                and o_row
+                and (
+                    _get_metric(i_row, "formants.f2_median")
+                    <= _get_metric(o_row, "formants.f2_median")
+                )
             ):
                 findings.append(
                     relation_finding(
@@ -1093,8 +1098,13 @@ def relation_checks(
                         message="front vowel /i/ should keep a higher F2 than back vowel /o/",
                     )
                 )
-            if e_row and u_row and (
-                _get_metric(e_row, "formants.f2_median") <= _get_metric(u_row, "formants.f2_median")
+            if (
+                e_row
+                and u_row
+                and (
+                    _get_metric(e_row, "formants.f2_median")
+                    <= _get_metric(u_row, "formants.f2_median")
+                )
             ):
                 findings.append(
                     relation_finding(
@@ -1213,9 +1223,13 @@ def main() -> None:
                     baseline_version=result["baseline_name"],
                     git=metadata["git"],
                     environment=metadata["environment"],
-                    pass_count=result["total_files"] - len(
-                        {f["entry_id"] for f in result["failures"]
-                     if f["kind"] not in ("relation", "relation_skipped")}
+                    pass_count=result["total_files"]
+                    - len(
+                        {
+                            f["entry_id"]
+                            for f in result["failures"]
+                            if f["kind"] not in ("relation", "relation_skipped")
+                        }
                     ),
                     warn_count=result["summary"]["warning_count"],
                     fail_count=result["summary"]["failure_count"],

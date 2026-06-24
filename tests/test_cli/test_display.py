@@ -90,7 +90,9 @@ def _make_result(
                         stability_score=0.9,
                         vowel_class="open",
                     ),
-                ] if include_vowel_summary else [],
+                ]
+                if include_vowel_summary
+                else [],
                 vowel_summaries=[
                     VowelClassSummary(
                         vowel_class="open",
@@ -101,7 +103,9 @@ def _make_result(
                         f1_std=0.0,
                         f2_std=0.0,
                     ),
-                ] if include_vowel_summary else [],
+                ]
+                if include_vowel_summary
+                else [],
             ),
         ),
         harmonicity=HarmonicityResult(mean_hnr_db=hnr),
@@ -397,9 +401,7 @@ def test_render_analysis_annotates_primary_metric_with_low_confidence():
     result = _make_result()
     result.metric_evidence = {
         "pitch": MetricEvidence(confidence="high"),
-        "resonance": MetricEvidence(
-            confidence="low", reasons=["high_f0_burg_instability"]
-        ),
+        "resonance": MetricEvidence(confidence="low", reasons=["high_f0_burg_instability"]),
     }
     metrics = build_metric_displays(result)
     summary = generate_summary(result)

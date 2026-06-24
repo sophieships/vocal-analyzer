@@ -147,18 +147,14 @@ class AnalysisConfig:
             )
         if self.speaker_reference_name is not None:
             if not self.speaker_reference_name:
-                raise ValueError(
-                    "speaker_reference_name must be a non-empty string or None"
-                )
+                raise ValueError("speaker_reference_name must be a non-empty string or None")
             # Reject unsanitisable names at config time so a typo on the
             # CLI fails before the pipeline starts rather than crashing
             # mid-analysis inside load_enrollment.
             try:
                 sanitize_name(self.speaker_reference_name)
             except ValueError as exc:
-                raise ValueError(
-                    f"speaker_reference_name invalid: {exc}"
-                ) from exc
+                raise ValueError(f"speaker_reference_name invalid: {exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -228,10 +224,7 @@ def _build_measurement_warnings(
     # to bias each one — pitch most robust, whole-recording formants and
     # the resonance proxy cautionary, voice quality and HNR the most
     # biased. Per #74 this is informational only, never gates any metric.
-    if (
-        estimated_snr_db is not None
-        and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
-    ):
+    if estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB:
         warnings.append(
             f"Recording appears noisy (SNR ≈ {estimated_snr_db:.0f} dB). "
             "Pitch usually remains the most robust metric. Whole-recording "
@@ -345,9 +338,7 @@ def _build_metric_evidence(
         :func:`_try_compute_speaker_similarity` for the gate order.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
-    low_snr = (
-        estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
-    )
+    low_snr = estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
     clipped = clipping_fraction >= CLIPPING_WARNING_FRACTION
 
     pitch_evidence = MetricEvidence(confidence="high")
@@ -365,11 +356,7 @@ def _build_metric_evidence(
         if pitch_median_hz > 200.0:
             resonance_confidence = _downgrade(resonance_confidence)
             resonance_reasons.append("high_f0_burg_instability")
-        if (
-            f1_median_hz is not None
-            and f1_median_hz > 0
-            and pitch_median_hz > (0.8 * f1_median_hz)
-        ):
+        if f1_median_hz is not None and f1_median_hz > 0 and pitch_median_hz > (0.8 * f1_median_hz):
             resonance_confidence = _downgrade(resonance_confidence)
             resonance_reasons.append("source_filter_coupling")
         if low_snr:
@@ -453,19 +440,13 @@ def _build_metric_evidence(
     ):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("transcript_unavailable")
-    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
-        "no_sibilant_words"
-    ):
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == ("no_sibilant_words"):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_words_in_transcript")
-    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
-        "no_frames_detected"
-    ):
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == ("no_frames_detected"):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_frames_in_words")
-    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
-        "no_sibilant_phones"
-    ):
+    elif sibilant_method == "word_gated" and sibilant_word_gated_reason == ("no_sibilant_phones"):
         sibilant_confidence = "unavailable"
         sibilant_reasons.append("no_sibilant_phones_in_alignment")
     elif sibilant_method == "word_gated" and sibilant_word_gated_reason == (
@@ -480,9 +461,7 @@ def _build_metric_evidence(
         if sibilant_method == "word_gated":
             sibilant_confidence = "high"
             sibilant_reasons.append(
-                "phone_gated"
-                if sibilant_result_method == "phone_gated"
-                else "word_gated"
+                "phone_gated" if sibilant_result_method == "phone_gated" else "word_gated"
             )
         else:
             sibilant_confidence = "moderate"
@@ -572,7 +551,9 @@ def _try_compute_speaker_similarity(
 
     manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
     model_path = resolve_model_path(
-        manifest.name, manifest.version, manifest.filename,
+        manifest.name,
+        manifest.version,
+        manifest.filename,
     )
     if not model_path.exists():
         return None, "model_not_downloaded"
@@ -589,7 +570,8 @@ def _try_compute_speaker_similarity(
         # name. TypeError covers e.g. Enrollment.from_dict({}["embedding"])
         # when the JSON parsed to a list rather than a dict.
         logger.exception(
-            "Failed to load enrollment %r", config.speaker_reference_name,
+            "Failed to load enrollment %r",
+            config.speaker_reference_name,
         )
         return None, "enrollment_malformed"
 
@@ -601,7 +583,9 @@ def _try_compute_speaker_similarity(
 
     try:
         embedding, model_name, model_version = compute_speaker_embedding(
-            sound, manifest, model_path,
+            sound,
+            manifest,
+            model_path,
         )
     except neural.OnnxRuntimeNotAvailableError:
         return None, "onnxruntime_not_available"
@@ -619,7 +603,8 @@ def _try_compute_speaker_similarity(
 
     try:
         score = cosine_similarity(
-            np.asarray(enrollment.embedding, dtype=np.float32), embedding,
+            np.asarray(enrollment.embedding, dtype=np.float32),
+            embedding,
         )
     except ValueError:
         # Reached when the enrollment's embedding dim doesn't match the
@@ -629,8 +614,7 @@ def _try_compute_speaker_similarity(
         # analyze_sound with an uncaught ValueError, since the gate chain
         # exists precisely so every failure surfaces as a reason code.
         logger.exception(
-            "cosine_similarity failed for reference %r "
-            "(enrolled dim=%d, live dim=%d)",
+            "cosine_similarity failed for reference %r (enrolled dim=%d, live dim=%d)",
             enrollment.name,
             len(enrollment.embedding),
             embedding.shape[0],
@@ -801,7 +785,9 @@ def analyze_workspace(
         elif config.sibilant_method == "word_gated":
             if aligned_phone_segments:
                 outcome = extract_sibilant_moments_phone_gated(
-                    sound, voiced_info, aligned_phone_segments,
+                    sound,
+                    voiced_info,
+                    aligned_phone_segments,
                 )
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason
@@ -809,12 +795,16 @@ def analyze_workspace(
                 sibilant_word_gated_reason = "transcript_unavailable"
             else:
                 outcome = extract_sibilant_moments_word_gated(
-                    sound, voiced_info, transcript_segments,
+                    sound,
+                    voiced_info,
+                    transcript_segments,
                 )
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason
     speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
-        sound, audio_info.sample_rate, config,
+        sound,
+        audio_info.sample_rate,
+        config,
     )
     effective_pitch_floor = workspace.effective_pitch_floor_hz
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
@@ -838,9 +828,7 @@ def analyze_workspace(
         estimated_snr_db=audio_info.estimated_snr_db,
         clipping_fraction=clipping_fraction,
         has_voice_quality=voice_quality is not None,
-        has_formant_dispersion=(
-            formant_result.formant_dispersion_hz is not None
-        ),
+        has_formant_dispersion=(formant_result.formant_dispersion_hz is not None),
         voice_quality_correction_failed=(
             voice_quality is not None and voice_quality.correction_failed
         ),
@@ -857,9 +845,7 @@ def analyze_workspace(
         ),
         sibilant_method=config.sibilant_method,
         has_sibilants=sibilants is not None,
-        sibilant_segment_count=(
-            sibilants.segment_count if sibilants is not None else None
-        ),
+        sibilant_segment_count=(sibilants.segment_count if sibilants is not None else None),
         sibilant_result_method=sibilants.method if sibilants is not None else None,
         sibilant_word_gated_reason=sibilant_word_gated_reason,
         coherence=f0_tilt_coherence,
@@ -867,13 +853,9 @@ def analyze_workspace(
         speaker_similarity_reason=speaker_similarity_reason,
     )
     if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        measurement_warnings.append(
-            "Voice-quality extraction was unsuccessful for this recording."
-        )
+        measurement_warnings.append("Voice-quality extraction was unsuccessful for this recording.")
     if intensity_result.mean_db is None:
-        measurement_warnings.append(
-            "Intensity measurement was unsuccessful for this recording."
-        )
+        measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
 
     result = AnalysisResult(
         audio_info=audio_info,
@@ -890,8 +872,7 @@ def analyze_workspace(
         f0_tilt_coherence=f0_tilt_coherence,
         spectral_tilt=(
             voice_quality.raw_h1_h2_db
-            if voice_quality is not None
-            and not voice_quality.raw_h1_h2_suppressed_at_high_f0
+            if voice_quality is not None and not voice_quality.raw_h1_h2_suppressed_at_high_f0
             else None
         ),
         voiced_times=voiced_info.voiced_times,
@@ -927,8 +908,7 @@ def _attach_voice_quality_perception(
         # Present-but-corrupt artifact: an environment defect, not a benign
         # missing model. Surface it distinctly from a domain prediction failure.
         logger.exception(
-            "PVQD voice-quality perception artifact is invalid for %s; "
-            "continuing without it.",
+            "PVQD voice-quality perception artifact is invalid for %s; continuing without it.",
             file_path,
         )
         result.metric_evidence["voice_quality_perception"] = MetricEvidence(
@@ -940,8 +920,7 @@ def _attach_voice_quality_perception(
         # Domain prediction failure (e.g. feature schema mismatch, model
         # arithmetic). Isolated so analysis still returns, but flagged.
         logger.exception(
-            "PVQD voice-quality perception prediction failed for %s; "
-            "continuing without it.",
+            "PVQD voice-quality perception prediction failed for %s; continuing without it.",
             file_path,
         )
         result.metric_evidence["voice_quality_perception"] = MetricEvidence(

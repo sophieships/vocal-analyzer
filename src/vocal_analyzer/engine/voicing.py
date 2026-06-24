@@ -39,9 +39,7 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
             "models/results.py) — recompute it from the audio."
         )
     if voiced_times.ndim != 1:
-        raise ValueError(
-            f"voiced_times must be 1-D; got ndim={voiced_times.ndim}"
-        )
+        raise ValueError(f"voiced_times must be 1-D; got ndim={voiced_times.ndim}")
     # Finiteness must be checked before the sort check: np.diff on NaN
     # yields NaN, and `NaN >= 0` is False, so an unfinite array would
     # trip the sort guard with a confusing "unsorted" error instead of
@@ -74,8 +72,7 @@ def is_near_voiced_time(
     """
     if voiced_times is None:
         raise TypeError(
-            "voiced_times must be an ndarray; pass np.array([]) to indicate "
-            "'no voiced frames'."
+            "voiced_times must be an ndarray; pass np.array([]) to indicate 'no voiced frames'."
         )
     if len(voiced_times) == 0:
         return False

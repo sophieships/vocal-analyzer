@@ -65,9 +65,7 @@ class PVQDVoiceQualityArtifact:
         if self.schema_version != PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION:
             raise ValueError(f"Unsupported PVQD artifact schema {self.schema_version!r}")
         if self.feature_schema_version != FEATURE_SCHEMA_VERSION:
-            raise ValueError(
-                f"Unsupported feature schema {self.feature_schema_version!r}"
-            )
+            raise ValueError(f"Unsupported feature schema {self.feature_schema_version!r}")
         if self.model_name != PVQD_VOICE_QUALITY_MODEL_NAME:
             raise ValueError("PVQD voice-quality artifact has unexpected model_name")
         if self.model_version != PVQD_VOICE_QUALITY_MODEL_VERSION:
@@ -113,13 +111,9 @@ class PVQDVoiceQualityArtifact:
                     PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION,
                 )
             ),
-            feature_schema_version=str(
-                data.get("feature_schema_version", FEATURE_SCHEMA_VERSION)
-            ),
+            feature_schema_version=str(data.get("feature_schema_version", FEATURE_SCHEMA_VERSION)),
             evidence_status=str(data.get("evidence_status", "externally_validated")),
-            validation_boundary=str(
-                data.get("validation_boundary", PVQD_VALIDATION_BOUNDARY)
-            ),
+            validation_boundary=str(data.get("validation_boundary", PVQD_VALIDATION_BOUNDARY)),
         )
 
 
@@ -144,9 +138,7 @@ def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | No
     distinguish "model not installed" from "artifact invalid" rather than
     silently degrading both to "no model".
     """
-    artifact = files("vocal_analyzer.perception").joinpath(
-        PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE
-    )
+    artifact = files("vocal_analyzer.perception").joinpath(PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE)
     try:
         raw_text = artifact.read_text()
     except FileNotFoundError:
@@ -159,16 +151,14 @@ def _load_default_pvqd_voice_quality_artifact() -> PVQDVoiceQualityArtifact | No
         # PVQDArtifactError channel rather than letting it escape uncaught and
         # be mislabeled as a domain prediction failure downstream.
         raise PVQDArtifactError(
-            "Blessed PVQD voice-quality perception artifact is present but "
-            "unreadable."
+            "Blessed PVQD voice-quality perception artifact is present but unreadable."
         ) from exc
     try:
         payload = cast(dict[str, object], json.loads(raw_text))
         return PVQDVoiceQualityArtifact.from_dict(payload)
     except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         raise PVQDArtifactError(
-            "Blessed PVQD voice-quality perception artifact is corrupt or "
-            "schema-drifted."
+            "Blessed PVQD voice-quality perception artifact is corrupt or schema-drifted."
         ) from exc
 
 

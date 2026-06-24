@@ -298,9 +298,7 @@ def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     """The collapse helper should write '1' to localStorage when collapsing."""
     source = APP_JS_PATH.read_text()
 
-    storage_key_match = re.search(
-        r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source
-    )
+    storage_key_match = re.search(r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source)
     assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in app.js"
     assert storage_key_match.group(1) == "vocal-analyzer.sidebar.collapsed"
 
@@ -328,9 +326,7 @@ def test_export_session_json_handles_non_json_error_response() -> None:
 
     assert result["fetches"] == [{"url": "/api/v1/sessions/session-1", "method": "GET"}]
     assert result["downloadCount"] == 0
-    assert result["statusMessages"] == [
-        "Failed to export session JSON: Export request failed."
-    ]
+    assert result["statusMessages"] == ["Failed to export session JSON: Export request failed."]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
@@ -351,7 +347,7 @@ def test_download_session_audio_reports_failed_response_without_anchor() -> None
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == [
         "Downloading session audio...",
-        "Failed to download session audio: Audio artifact missing."
+        "Failed to download session audio: Audio artifact missing.",
     ]
 
 
@@ -433,9 +429,7 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     assert result["mainContentHidden"] is False
     assert result["timelineHidden"] is False
     assert result["historyRefreshCalls"] == 1
-    assert result["statusMessages"] == [
-        "Failed to load audio: Audio loading timed out."
-    ]
+    assert result["statusMessages"] == ["Failed to load audio: Audio loading timed out."]
 
 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
@@ -657,9 +651,7 @@ def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
 
 
-def _run_load_audio_scenario(
-    session: bool, has_audio: bool | None = None
-) -> dict[str, object]:
+def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> dict[str, object]:
     """Run the real loadJob/loadSession with a spy audio loader.
 
     Returns the URL it loads plus the setTransportAudio calls. Guards the
@@ -893,9 +885,7 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     """
     source = APP_JS_PATH.read_text()
     set_play_icon = _extract_function_source(source, "function setPlayIcon(playing)")
-    set_transport = _extract_function_source(
-        source, "function setTransportAudio(available, note)"
-    )
+    set_transport = _extract_function_source(source, "function setTransportAudio(available, note)")
     update_scrub = _extract_function_source(source, "function updateScrub()")
     update_time = _extract_function_source(source, "function updateTimeDisplay()")
     format_time = _extract_function_source(source, "function formatTime(s)")
@@ -1039,4 +1029,3 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["integerKhz"] == "48 kHz"
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
-

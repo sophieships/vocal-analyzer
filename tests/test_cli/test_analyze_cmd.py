@@ -31,9 +31,7 @@ def _stub_analyze_ok(monkeypatch, result=None):
     Returns the AnalysisResult the stub yields so tests can assert on it.
     """
     analysis = result if result is not None else make_analysis_result()
-    monkeypatch.setattr(
-        analyze_cmd, "analyze_file", lambda _path, config=None: analysis
-    )
+    monkeypatch.setattr(analyze_cmd, "analyze_file", lambda _path, config=None: analysis)
     return analysis
 
 
@@ -169,7 +167,8 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     monkeypatch.setattr(analyze_cmd, "analyze_sound", should_not_run)
 
     result = runner.invoke(
-        app, ["analyze", "test.wav", "--sibilant-method", "word_gated"],
+        app,
+        ["analyze", "test.wav", "--sibilant-method", "word_gated"],
     )
 
     assert result.exit_code != 0
@@ -210,7 +209,8 @@ def test_analyze_command_speaker_reference_implies_cosine(monkeypatch) -> None:
     monkeypatch.setattr(analyze_cmd, "analyze_file", capture)
 
     runner.invoke(
-        app, ["analyze", "test.wav", "--speaker-reference", "my_target"],
+        app,
+        ["analyze", "test.wav", "--speaker-reference", "my_target"],
     )
 
     assert captured["method"] == "cosine"
@@ -331,9 +331,7 @@ def test_analyze_command_flag_overrides_persisted_user_config(monkeypatch) -> No
         lambda: UserConfig(goal_profile="masculine_reference"),
     )
 
-    runner.invoke(
-        app, ["analyze", "test.wav", "--goal-profile", "androgynous_reference"]
-    )
+    runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "androgynous_reference"])
     assert captured["goal_profile"] == "androgynous_reference"
 
 
@@ -432,14 +430,13 @@ def test_analyze_format_terminal_is_default(tmp_path, monkeypatch) -> None:
 
 def test_analyze_output_rejected_without_md_or_html(monkeypatch) -> None:
     """--output is only valid with --format md or html; otherwise exit 1."""
+
     def should_not_run(_path, config=None):
         raise AssertionError("analyze_file must not run when --output is rejected")
 
     monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
 
-    result = runner.invoke(
-        app, ["analyze", "test.wav", "--output", "out.md", "--format", "json"]
-    )
+    result = runner.invoke(app, ["analyze", "test.wav", "--output", "out.md", "--format", "json"])
 
     assert result.exit_code == 1
     assert "--output is only supported with --format md or html" in result.output
@@ -461,6 +458,7 @@ def test_analyze_output_allowed_with_md(tmp_path, monkeypatch) -> None:
 
 def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:
     """AudioLoadError surfaces its message and exits 1 with no traceback."""
+
     def raise_load_error(_path, config=None):
         raise AudioLoadError("Could not read codec.")
 
@@ -475,6 +473,7 @@ def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:
 
 def test_analyze_audio_too_short_error_exits_cleanly(monkeypatch) -> None:
     """AudioTooShortError surfaces its message and exits 1."""
+
     def raise_too_short(_path, config=None):
         raise AudioTooShortError("Recording is too short to analyze.")
 
@@ -489,6 +488,7 @@ def test_analyze_audio_too_short_error_exits_cleanly(monkeypatch) -> None:
 
 def test_analyze_unusable_audio_error_exits_cleanly(monkeypatch) -> None:
     """UnusableAudioError surfaces its message and exits 1."""
+
     def raise_unusable(_path, config=None):
         raise UnusableAudioError("Recording contains no voiced audio.")
 
@@ -634,9 +634,7 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     monkeypatch.setattr(analyze_cmd, "analyze_file", should_not_run)
     monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
 
-    result = runner.invoke(
-        app, ["analyze", "test.wav", "--sibilant-method", "word_gated"]
-    )
+    result = runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "word_gated"])
 
     assert result.exit_code == 1
     output = result.output.replace("\n", " ")

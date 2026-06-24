@@ -244,7 +244,7 @@ def detect_sibilant_candidate_frames(
 
     frame_views: list[SibilantFrameSpectralView] = []
     for start in range(0, len(samples) - frame_size + 1, hop_size):
-        frame = samples[start:start + frame_size]
+        frame = samples[start : start + frame_size]
         view = build_sibilant_frame_view(
             frame,
             sample_rate_hz,
@@ -331,20 +331,11 @@ def aggregate_sibilant_segments(
         return None
 
     center_of_gravity_hz = float(
-        np.median([
-            _segment_median(segment, "center_of_gravity_hz")
-            for segment in segments
-        ])
+        np.median([_segment_median(segment, "center_of_gravity_hz") for segment in segments])
     )
-    spread_hz = float(
-        np.median([_segment_median(segment, "spread_hz") for segment in segments])
-    )
-    skewness = float(
-        np.median([_segment_median(segment, "skewness") for segment in segments])
-    )
-    kurtosis = float(
-        np.median([_segment_median(segment, "kurtosis") for segment in segments])
-    )
+    spread_hz = float(np.median([_segment_median(segment, "spread_hz") for segment in segments]))
+    skewness = float(np.median([_segment_median(segment, "skewness") for segment in segments]))
+    kurtosis = float(np.median([_segment_median(segment, "kurtosis") for segment in segments]))
     total_duration_s = float(sum(segment.duration for segment in segments))
     if not all(
         isfinite(v)
@@ -436,7 +427,8 @@ def extract_sibilant_moments_word_gated(
 
     candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
-        frame for frame in candidates
+        frame
+        for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
     segments = form_sibilant_segments(in_window)
@@ -470,7 +462,8 @@ def extract_sibilant_moments_phone_gated(
 
     candidates = detect_sibilant_candidate_frames(sound, voiced_info)
     in_window = [
-        frame for frame in candidates
+        frame
+        for frame in candidates
         if any(start <= frame.center_time <= end for start, end in windows)
     ]
     segments = form_sibilant_segments(in_window)

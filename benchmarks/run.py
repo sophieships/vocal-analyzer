@@ -87,9 +87,7 @@ def _classifications(result: AnalysisPayload) -> dict[str, str]:
         if isinstance(whole, Mapping):
             dispersion = _metric_value(whole, "formant_dispersion_hz")
     if dispersion is not None:
-        classifications["formant_dispersion"] = FORMANT_DISPERSION_RANGES.classify(
-            dispersion
-        )
+        classifications["formant_dispersion"] = FORMANT_DISPERSION_RANGES.classify(dispersion)
     return classifications
 
 
@@ -151,9 +149,7 @@ def _build_failure_row(
     path: Path,
     error: Exception,
 ) -> BenchmarkFailureRow:
-    traceback_text = "".join(
-        traceback.format_exception(type(error), error, error.__traceback__)
-    )
+    traceback_text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
     return {
         "entry_id": entry_id,
         "dataset": dataset,

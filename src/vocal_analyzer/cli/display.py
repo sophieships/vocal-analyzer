@@ -214,9 +214,7 @@ def render_analysis(
             if isinstance(confidence, str) and confidence != "high"
             else ""
         )
-        console.print(
-            f"  {coherence_metric.label}: {coherence_metric.formatted_value}{suffix}"
-        )
+        console.print(f"  {coherence_metric.label}: {coherence_metric.formatted_value}{suffix}")
         console.print()
 
     if result.pitch.std_dev_semitones is not None:
@@ -227,11 +225,7 @@ def render_analysis(
         console.print()
 
     if result.pitch.p5_hz is not None and result.pitch.p95_hz is not None:
-        iqr_part = (
-            f" (IQR {result.pitch.iqr_hz:.0f} Hz)"
-            if result.pitch.iqr_hz is not None
-            else ""
-        )
+        iqr_part = f" (IQR {result.pitch.iqr_hz:.0f} Hz)" if result.pitch.iqr_hz is not None else ""
         console.print(
             "[bold]F0 Distribution[/bold] "
             f"{result.pitch.p5_hz:.0f} / "
@@ -274,28 +268,18 @@ def render_analysis(
     if result.voice_quality is not None:
         ltas_parts: list[str] = []
         if result.voice_quality.alpha_ratio_db is not None:
-            ltas_parts.append(
-                f"alpha {result.voice_quality.alpha_ratio_db:.1f} dB"
-            )
+            ltas_parts.append(f"alpha {result.voice_quality.alpha_ratio_db:.1f} dB")
         if result.voice_quality.hammarberg_index_db is not None:
-            ltas_parts.append(
-                f"Hammarberg {result.voice_quality.hammarberg_index_db:.1f} dB"
-            )
+            ltas_parts.append(f"Hammarberg {result.voice_quality.hammarberg_index_db:.1f} dB")
         if result.voice_quality.spectral_slope_db_per_oct is not None:
-            ltas_parts.append(
-                f"slope {result.voice_quality.spectral_slope_db_per_oct:.1f} dB/oct"
-            )
+            ltas_parts.append(f"slope {result.voice_quality.spectral_slope_db_per_oct:.1f} dB/oct")
         if ltas_parts:
             console.print("  LTAS: " + " | ".join(ltas_parts))
         perturbation_parts: list[str] = []
         if result.voice_quality.jitter_local_percent is not None:
-            perturbation_parts.append(
-                f"jitter {result.voice_quality.jitter_local_percent:.3f}%"
-            )
+            perturbation_parts.append(f"jitter {result.voice_quality.jitter_local_percent:.3f}%")
         if result.voice_quality.shimmer_local_percent is not None:
-            perturbation_parts.append(
-                f"shimmer {result.voice_quality.shimmer_local_percent:.3f}%"
-            )
+            perturbation_parts.append(f"shimmer {result.voice_quality.shimmer_local_percent:.3f}%")
         if perturbation_parts:
             console.print("  Perturbation: " + " | ".join(perturbation_parts))
     console.print()
@@ -394,6 +378,7 @@ def render_comparison(
     result_b: AnalysisResult,
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
+
     def _format_change(delta: float, unit: str) -> str:
         if delta > 0:
             return f"[dim]▲ +{delta:.1f} {unit}[/dim]"
@@ -416,10 +401,12 @@ def render_comparison(
         return None, None, None
 
     console.print()
-    console.print(Panel(
-        f"[bold]Comparing[/bold]: {label_a} vs {label_b}",
-        border_style="bright_cyan",
-    ))
+    console.print(
+        Panel(
+            f"[bold]Comparing[/bold]: {label_a} vs {label_b}",
+            border_style="bright_cyan",
+        )
+    )
 
     table = Table(show_header=True, header_style="bold", expand=True)
     table.add_column("Metric", width=28)
@@ -488,9 +475,7 @@ def render_comparison(
             if higher_is_more_feminine is None:
                 arrow = _format_change(delta, unit)
             else:
-                is_progress = (
-                    delta > 0 if higher_is_more_feminine else delta < 0
-                )
+                is_progress = delta > 0 if higher_is_more_feminine else delta < 0
                 if is_progress:
                     if delta > 0:
                         arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
@@ -718,10 +703,7 @@ def render_markdown(
             else []
         ),
         *(
-            [
-                "- **Local jitter:** "
-                f"{result.voice_quality.jitter_local_percent:.3f}%"
-            ]
+            [f"- **Local jitter:** {result.voice_quality.jitter_local_percent:.3f}%"]
             if (
                 result.voice_quality is not None
                 and result.voice_quality.jitter_local_percent is not None
@@ -729,10 +711,7 @@ def render_markdown(
             else []
         ),
         *(
-            [
-                "- **Local shimmer:** "
-                f"{result.voice_quality.shimmer_local_percent:.3f}%"
-            ]
+            [f"- **Local shimmer:** {result.voice_quality.shimmer_local_percent:.3f}%"]
             if (
                 result.voice_quality is not None
                 and result.voice_quality.shimmer_local_percent is not None
@@ -764,10 +743,7 @@ def render_markdown(
             "### Speaker Similarity (Descriptive Cue)",
             f"- **Cosine similarity:** {ss.cosine_similarity:.3f}",
             f"- **Reference:** `{ss.reference_name}`",
-            (
-                f"- **Model:** {ss.embedding_model_name}"
-                f"@{ss.embedding_model_version}"
-            ),
+            (f"- **Model:** {ss.embedding_model_name}@{ss.embedding_model_version}"),
             "- _Descriptive tracking cue against your own enrolled reference. "
             "Not speaker verification, not a judgement, and not a substitute "
             "for acoustic measures._",

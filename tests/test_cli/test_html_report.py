@@ -57,26 +57,44 @@ def _make_result(
     if include_vowel_data:
         vowel_segments = [
             VowelSegment(
-                start_time=0.1, end_time=0.2, duration=0.1,
-                f1=515.0, f2=1675.0, f3=per_vowel_f3,
-                stability_score=0.9, vowel_class="open",
+                start_time=0.1,
+                end_time=0.2,
+                duration=0.1,
+                f1=515.0,
+                f2=1675.0,
+                f3=per_vowel_f3,
+                stability_score=0.9,
+                vowel_class="open",
             ),
             VowelSegment(
-                start_time=0.3, end_time=0.4, duration=0.1,
-                f1=330.0, f2=2100.0, f3=2800.0,
-                stability_score=0.85, vowel_class="close-front",
+                start_time=0.3,
+                end_time=0.4,
+                duration=0.1,
+                f1=330.0,
+                f2=2100.0,
+                f3=2800.0,
+                stability_score=0.85,
+                vowel_class="close-front",
             ),
         ]
         vowel_summaries = [
             VowelClassSummary(
-                vowel_class="open", count=1,
-                f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
-                f1_std=0.0, f2_std=0.0,
+                vowel_class="open",
+                count=1,
+                f1_median=515.0,
+                f2_median=1675.0,
+                f3_median=per_vowel_f3,
+                f1_std=0.0,
+                f2_std=0.0,
             ),
             VowelClassSummary(
-                vowel_class="close-front", count=1,
-                f1_median=330.0, f2_median=2100.0, f3_median=2800.0,
-                f1_std=0.0, f2_std=0.0,
+                vowel_class="close-front",
+                count=1,
+                f1_median=330.0,
+                f2_median=2100.0,
+                f3_median=2800.0,
+                f1_std=0.0,
+                f2_std=0.0,
             ),
         ]
 
@@ -89,7 +107,10 @@ def _make_result(
             recording_date="2026-03-28T18:00:00+00:00",
         ),
         pitch=PitchResult(
-            mean=170.0, median=170.0, min=140.0, max=200.0,
+            mean=170.0,
+            median=170.0,
+            min=140.0,
+            max=200.0,
             std_dev=30.0,
             range=60.0,
             percentage_voiced=0.85,
@@ -97,8 +118,10 @@ def _make_result(
         ),
         formants=FormantResult(
             whole_recording=WholeRecordingFormantAnalysis(
-                f1_median=500.0, f2_median=1600.0,
-                f3_median=2800.0, num_voiced_frames=100,
+                f1_median=500.0,
+                f2_median=1600.0,
+                f3_median=2800.0,
+                num_voiced_frames=100,
                 f4_median=3900.0,
                 formant_dispersion_hz=1133.3,
                 vtl_cm=15.44,
@@ -106,7 +129,9 @@ def _make_result(
             per_vowel=(
                 PerVowelFormantAnalysis(
                     aggregate=FormantAggregate(
-                        f1_median=515.0, f2_median=1675.0, f3_median=per_vowel_f3,
+                        f1_median=515.0,
+                        f2_median=1675.0,
+                        f3_median=per_vowel_f3,
                     ),
                     vowel_segments=vowel_segments,
                     vowel_summaries=vowel_summaries,
@@ -147,9 +172,7 @@ def _render(**kwargs) -> str:
 def test_html_renders_confidence_badge_when_primary_metric_is_low() -> None:
     result = _make_result()
     result.metric_evidence = {
-        "resonance": MetricEvidence(
-            confidence="low", reasons=["high_f0_burg_instability"]
-        ),
+        "resonance": MetricEvidence(confidence="low", reasons=["high_f0_burg_instability"]),
     }
     metrics = build_metric_displays(result)
     summary = generate_summary(result)
@@ -171,6 +194,7 @@ def test_html_omits_confidence_badge_when_all_metrics_high() -> None:
 
 
 # ── Structure tests ─────────────────────────────────────────────────────
+
 
 def test_html_is_well_formed():
     html = _render()
@@ -225,6 +249,7 @@ def test_html_contains_no_external_urls():
 
 # ── Content tests ───────────────────────────────────────────────────────
 
+
 def test_html_contains_both_dates():
     html = _render()
     assert "2026-03-28" in html  # recording date
@@ -247,7 +272,7 @@ def test_html_contains_metric_values():
     assert "1600.0" in html  # F2 median
     assert "1133.3" in html  # formant dispersion
     assert "2.7" in html  # preferred voice-quality metric
-    assert "22.0" in html   # HNR
+    assert "22.0" in html  # HNR
 
 
 def test_html_header_includes_default_goal_profile():
@@ -526,6 +551,7 @@ def test_html_legacy_pitch_expressiveness_fallback():
 
 # ── Visualization tests ─────────────────────────────────────────────────
 
+
 def test_html_contains_gauge_svgs():
     html = _render()
     assert html.count('<div class="gauge-card">') >= 2
@@ -538,6 +564,7 @@ def test_html_contains_spectrum_bars():
 
 
 # ── SVG helper unit tests ──────────────────────────────────────────────
+
 
 def test_svg_spectrum_bar_contains_zones():
     svg = _svg_spectrum_bar(170.0, PITCH_RANGES)
@@ -653,10 +680,9 @@ def test_svg_vowel_bars_empty_without_summaries():
 
 # ── Path derivation ─────────────────────────────────────────────────────
 
+
 def test_derive_html_path():
-    assert _derive_html_path(Path("/foo/bar.wav")) == Path(
-        "/foo/bar_analysis.html"
-    )
+    assert _derive_html_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.html")
 
 
 def test_derive_html_path_preserves_directory():

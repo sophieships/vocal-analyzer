@@ -12,13 +12,15 @@ TARGET_NAMES = ("severity",)
 
 
 def test_ridge_model_recovers_known_synthetic_regression() -> None:
-    features = np.asarray([
-        [0.0, 0.0],
-        [1.0, 0.0],
-        [0.0, 2.0],
-        [2.0, 1.0],
-        [3.0, 4.0],
-    ])
+    features = np.asarray(
+        [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 2.0],
+            [2.0, 1.0],
+            [3.0, 4.0],
+        ]
+    )
     targets = 1.0 + 2.0 * features[:, 0] - 0.5 * features[:, 1]
 
     model = RidgeModel.train(
@@ -40,12 +42,14 @@ def test_ridge_model_recovers_known_synthetic_regression() -> None:
 
 
 def test_ridge_model_imputes_missing_features_from_training_means() -> None:
-    features = np.asarray([
-        [0.0, 1.0],
-        [2.0, np.nan],
-        [4.0, 5.0],
-        [6.0, 7.0],
-    ])
+    features = np.asarray(
+        [
+            [0.0, 1.0],
+            [2.0, np.nan],
+            [4.0, 5.0],
+            [6.0, 7.0],
+        ]
+    )
     targets = np.asarray([1.0, 2.0, 3.0, 4.0])
 
     model = RidgeModel.train(
@@ -63,16 +67,20 @@ def test_ridge_model_imputes_missing_features_from_training_means() -> None:
 
 
 def test_ridge_model_round_trip_preserves_predictions() -> None:
-    features = np.asarray([
-        [0.0, 0.0],
-        [1.0, 0.0],
-        [0.0, 1.0],
-        [1.0, 1.0],
-    ])
-    targets = np.column_stack([
-        1.0 + features[:, 0],
-        -2.0 + features[:, 1],
-    ])
+    features = np.asarray(
+        [
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [1.0, 1.0],
+        ]
+    )
+    targets = np.column_stack(
+        [
+            1.0 + features[:, 0],
+            -2.0 + features[:, 1],
+        ]
+    )
     model = RidgeModel.train(
         features,
         targets,
@@ -112,12 +120,14 @@ def test_ridge_model_rejects_all_nan_feature_column() -> None:
 
 
 def _fitted_ridge_model() -> RidgeModel:
-    features = np.asarray([
-        [0.0, 1.0],
-        [2.0, 3.0],
-        [4.0, 5.0],
-        [6.0, 7.0],
-    ])
+    features = np.asarray(
+        [
+            [0.0, 1.0],
+            [2.0, 3.0],
+            [4.0, 5.0],
+            [6.0, 7.0],
+        ]
+    )
     targets = np.asarray([1.0, 2.0, 3.0, 4.0])
     return RidgeModel.train(
         features,

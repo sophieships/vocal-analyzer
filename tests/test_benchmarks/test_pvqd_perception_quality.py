@@ -31,9 +31,7 @@ from benchmarks.validation import pvqd
 from vocal_analyzer.perception.pvqd_voice_quality import PVQDVoiceQualityArtifact
 
 REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v1_report.json")
-ARTIFACT_PATH = Path(
-    "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
-)
+ARTIFACT_PATH = Path("src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json")
 
 # Blessed v1 held-out values, transcribed from the committed report. The pins
 # below assert the committed artifacts still reproduce these exactly (to a tight
@@ -72,15 +70,12 @@ def test_blessed_report_held_out_macro_metrics_match_v1() -> None:
 
 def test_blessed_report_per_target_mae_match_v1() -> None:
     metrics = {
-        metric["target_name"]: metric["mae"]
-        for metric in _report()["held_out"]["target_metrics"]
+        metric["target_name"]: metric["mae"] for metric in _report()["held_out"]["target_metrics"]
     }
 
     assert set(metrics) == set(BLESSED_V1_HELD_OUT_TARGET_MAE)
     for target_name, expected_mae in BLESSED_V1_HELD_OUT_TARGET_MAE.items():
-        assert metrics[target_name] == pytest.approx(
-            expected_mae, abs=REGRESSION_TOLERANCE
-        )
+        assert metrics[target_name] == pytest.approx(expected_mae, abs=REGRESSION_TOLERANCE)
 
 
 def test_blessed_report_stays_inside_production_gates() -> None:
@@ -105,9 +100,7 @@ def test_blessed_report_carries_correction_failure_provenance() -> None:
 
     assert correction_failure["policy"] == "retained_in_training_and_flagged"
     assert correction_failure["n_total"] == _report()["file_count"]
-    assert correction_failure["n_correction_failed"] == len(
-        correction_failure["file_ids"]
-    )
+    assert correction_failure["n_correction_failed"] == len(correction_failure["file_ids"])
 
 
 def test_committed_runtime_artifact_matches_report_held_out_mae() -> None:
@@ -120,13 +113,10 @@ def test_committed_runtime_artifact_matches_report_held_out_mae() -> None:
         held_out["macro_mae"], abs=REGRESSION_TOLERANCE
     )
     report_target_mae = {
-        metric["target_name"]: metric["mae"]
-        for metric in held_out["target_metrics"]
+        metric["target_name"]: metric["mae"] for metric in held_out["target_metrics"]
     }
     for target_name, mae in artifact["target_mae"].items():
-        assert mae == pytest.approx(
-            report_target_mae[target_name], abs=REGRESSION_TOLERANCE
-        )
+        assert mae == pytest.approx(report_target_mae[target_name], abs=REGRESSION_TOLERANCE)
 
 
 def test_committed_runtime_artifact_loads_and_is_blessable() -> None:

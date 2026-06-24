@@ -300,8 +300,7 @@ def _validate_sound(sound: parselmouth.Sound, entry_id: str) -> None:
         raise ValueError(f"Synthetic fixture {entry_id} generated empty audio")
     if sound.sampling_frequency <= 0:
         raise ValueError(
-            f"Synthetic fixture {entry_id} generated invalid sample rate "
-            f"{sound.sampling_frequency}"
+            f"Synthetic fixture {entry_id} generated invalid sample rate {sound.sampling_frequency}"
         )
     if not np.all(np.isfinite(samples)):
         raise ValueError(f"Synthetic fixture {entry_id} generated non-finite samples")
@@ -310,17 +309,11 @@ def _validate_sound(sound: parselmouth.Sound, entry_id: str) -> None:
 
 
 def _formant_anchor_by_source_name() -> dict[str, SyntheticFormantAnchor]:
-    return {
-        f"{anchor.entry_id}.wav": anchor
-        for anchor in FORMANT_ANCHORS
-    }
+    return {f"{anchor.entry_id}.wav": anchor for anchor in FORMANT_ANCHORS}
 
 
 def _voice_quality_anchor_by_source_name() -> dict[str, SyntheticVoiceQualityAnchor]:
-    return {
-        f"{anchor.entry_id}.wav": anchor
-        for anchor in VOICE_QUALITY_ANCHORS
-    }
+    return {f"{anchor.entry_id}.wav": anchor for anchor in VOICE_QUALITY_ANCHORS}
 
 
 def _hash_file(path: Path) -> str:

@@ -24,24 +24,17 @@ WEB_MODULES = [
 ]
 
 # Every CODE_* name exported from web.errors is a known-good slug.
-KNOWN_CODE_NAMES = {
-    name for name in dir(errors) if name.startswith("CODE_")
-}
+KNOWN_CODE_NAMES = {name for name in dir(errors) if name.startswith("CODE_")}
 
 
 def _api_error_call_sites(tree: ast.AST) -> list[ast.Call]:
-    """Collect every ``ApiError(...)`` call site in a parsed module.
-    """
+    """Collect every ``ApiError(...)`` call site in a parsed module."""
     sites: list[ast.Call] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        if (
-            (isinstance(node.func, ast.Name) and node.func.id == "ApiError")
-            or (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr == "ApiError"
-            )
+        if (isinstance(node.func, ast.Name) and node.func.id == "ApiError") or (
+            isinstance(node.func, ast.Attribute) and node.func.attr == "ApiError"
         ):
             sites.append(node)
     return sites
@@ -83,7 +76,8 @@ def test_every_apierror_uses_known_code_constant() -> None:
                         f"known CODE_* constant from web.errors",
                     )
             elif isinstance(code_arg, ast.Constant) and isinstance(
-                code_arg.value, str,
+                code_arg.value,
+                str,
             ):
                 failures.append(
                     f"{location}: ApiError(code={code_arg.value!r}) uses an "

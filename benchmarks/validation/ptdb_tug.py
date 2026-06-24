@@ -77,19 +77,13 @@ def reference_source_name(speaker_id: str, utterance_id: str) -> str:
 def audio_url(speaker_id: str, utterance_id: str) -> str:
     """Return the official per-file microphone WAV URL."""
     filename = urllib.parse.quote(audio_source_name(speaker_id, utterance_id))
-    return (
-        f"{PTDB_TUG_BASE_URL}/{speaker_partition(speaker_id)}/MIC/"
-        f"{speaker_id}/{filename}"
-    )
+    return f"{PTDB_TUG_BASE_URL}/{speaker_partition(speaker_id)}/MIC/{speaker_id}/{filename}"
 
 
 def reference_url(speaker_id: str, utterance_id: str) -> str:
     """Return the official per-file laryngograph-derived REF F0 URL."""
     filename = urllib.parse.quote(reference_source_name(speaker_id, utterance_id))
-    return (
-        f"{PTDB_TUG_BASE_URL}/{speaker_partition(speaker_id)}/REF/"
-        f"{speaker_id}/{filename}"
-    )
+    return f"{PTDB_TUG_BASE_URL}/{speaker_partition(speaker_id)}/REF/{speaker_id}/{filename}"
 
 
 def utterance_from_source_name(source_name: str, speaker_id: str) -> str:
@@ -272,14 +266,16 @@ def pitch_reference_metrics(
         ),
     }
     if not mutually_voiced.any():
-        metrics.update({
-            "gross_pitch_error_rate": 1.0,
-            "fine_pitch_bias_hz": 0.0,
-            "fine_pitch_abs_bias_hz": 0.0,
-            "fine_pitch_mae_hz": 0.0,
-            "fine_pitch_rmse_hz": 0.0,
-            "octave_error_rate": 0.0,
-        })
+        metrics.update(
+            {
+                "gross_pitch_error_rate": 1.0,
+                "fine_pitch_bias_hz": 0.0,
+                "fine_pitch_abs_bias_hz": 0.0,
+                "fine_pitch_mae_hz": 0.0,
+                "fine_pitch_rmse_hz": 0.0,
+                "octave_error_rate": 0.0,
+            }
+        )
         return metrics
 
     error = estimated[mutually_voiced] - reference[mutually_voiced]
@@ -300,12 +296,14 @@ def pitch_reference_metrics(
             6,
         )
     else:
-        metrics.update({
-            "fine_pitch_bias_hz": 0.0,
-            "fine_pitch_abs_bias_hz": 0.0,
-            "fine_pitch_mae_hz": 0.0,
-            "fine_pitch_rmse_hz": 0.0,
-        })
+        metrics.update(
+            {
+                "fine_pitch_bias_hz": 0.0,
+                "fine_pitch_abs_bias_hz": 0.0,
+                "fine_pitch_mae_hz": 0.0,
+                "fine_pitch_rmse_hz": 0.0,
+            }
+        )
     return metrics
 
 

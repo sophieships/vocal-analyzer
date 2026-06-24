@@ -108,8 +108,7 @@ def _audit_metadata(path: Path, *, suite_name: str) -> None:
         raise BaselineAuditError(f"{path} must contain a JSON object.")
     if metadata.get("suite") != suite_name:
         raise BaselineAuditError(
-            f"{path} suite {metadata.get('suite')!r} does not match registry key "
-            f"{suite_name!r}."
+            f"{path} suite {metadata.get('suite')!r} does not match registry key {suite_name!r}."
         )
     if metadata.get("subset") != "all":
         raise BaselineAuditError(f"{path} must be an all-subset baseline bundle.")
@@ -137,9 +136,7 @@ def _audit_results(path: Path) -> None:
         raise BaselineAuditError(f"{path} must contain a non-empty JSON array.")
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping) or not isinstance(row.get("entry_id"), str):
-            raise BaselineAuditError(
-                f"{path} row {index} must contain a string entry_id."
-            )
+            raise BaselineAuditError(f"{path} row {index} must contain a string entry_id.")
 
 
 def _audit_failures(path: Path) -> None:
@@ -230,8 +227,7 @@ def audit_registry_baselines(
         baseline_name = registry.get(suite_name)
         if baseline_name is None:
             raise BaselineAuditError(
-                f"Baseline registry {registry_path} is missing required suite "
-                f"{suite_name!r}."
+                f"Baseline registry {registry_path} is missing required suite {suite_name!r}."
             )
         bundle_dir = baseline_root / baseline_name
         if not bundle_dir.is_dir():

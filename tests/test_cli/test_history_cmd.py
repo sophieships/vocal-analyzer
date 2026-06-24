@@ -327,9 +327,7 @@ def test_compare_mixed_session_and_file_path(tmp_path, monkeypatch) -> None:
     """One arg resolves as a session, the other as a file path."""
     _widen_console(monkeypatch)
     store = _seeded_store(tmp_path, monkeypatch, labels=["saved session"])
-    session_id = store.list(
-        kind="analyze", status="done", label_set=True, limit=10
-    )[0][0].id
+    session_id = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0].id
 
     audio = tmp_path / "fresh.wav"
     audio.write_bytes(b"RIFF")
@@ -400,21 +398,15 @@ def test_compare_guard_needs_two_sessions(tmp_path, monkeypatch) -> None:
     assert "Need at least 2 sessions to compare" in result.output
 
 
-def test_compare_falls_back_to_created_at_label_when_unlabelled(
-    tmp_path, monkeypatch
-) -> None:
+def test_compare_falls_back_to_created_at_label_when_unlabelled(tmp_path, monkeypatch) -> None:
     """When a compared session has no label, its created-at date is the label."""
     _widen_console(monkeypatch)
     store = JobStore(root=tmp_path / "history")
     # Two labelled sessions are needed for list() (it filters label_set), but
     # we blank the label on the on-disk job so the command's
     # ``session.label or session.created_at[:10]`` fallback is exercised.
-    _seed_session(
-        store, label="kept", created_at="2026-02-02T09:00:00+00:00"
-    )
-    _seed_session(
-        store, label="kept2", created_at="2026-02-01T09:00:00+00:00"
-    )
+    _seed_session(store, label="kept", created_at="2026-02-02T09:00:00+00:00")
+    _seed_session(store, label="kept2", created_at="2026-02-01T09:00:00+00:00")
     monkeypatch.setattr(history_cmd, "JobStore", lambda: store)
 
     # Drop labels on the returned Job objects to hit the date fallback.

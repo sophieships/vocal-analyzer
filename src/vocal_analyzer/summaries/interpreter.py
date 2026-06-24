@@ -43,10 +43,7 @@ _REASON_DISPLAY: dict[str, str] = {
 
 def _render_reasons(reasons: list[str]) -> str:
     """Render reason token codes as a comma-separated display string."""
-    return ", ".join(
-        _REASON_DISPLAY.get(reason, reason.replace("_", " "))
-        for reason in reasons
-    )
+    return ", ".join(_REASON_DISPLAY.get(reason, reason.replace("_", " ")) for reason in reasons)
 
 
 def _confidence_suffix(evidence: MetricEvidence | None) -> str:
@@ -88,10 +85,7 @@ def _reference_band_phrase(label: str) -> str:
 
 def _pitch_reference_sentence(median_hz: float, label: str) -> str:
     """Describe where a median F0 falls within its reference band."""
-    return (
-        f"Your median F0 ({median_hz:.0f} Hz) falls within "
-        f"{_reference_band_phrase(label)}."
-    )
+    return f"Your median F0 ({median_hz:.0f} Hz) falls within {_reference_band_phrase(label)}."
 
 
 def _tracking_only_lead(result: AnalysisResult) -> str:
@@ -109,12 +103,10 @@ def _tracking_only_lead(result: AnalysisResult) -> str:
     sentences = [f"Your median F0 is {median:.0f} Hz."]
     if dispersion is not None:
         sentences.append(
-            "Your whole-recording resonance proxy (formant dispersion) is "
-            f"{dispersion:.0f} Hz."
+            f"Your whole-recording resonance proxy (formant dispersion) is {dispersion:.0f} Hz."
         )
     sentences.append(
-        "The tracking-only profile is active, so values are shown without a "
-        "reference-band overlay."
+        "The tracking-only profile is active, so values are shown without a reference-band overlay."
     )
     return " ".join(sentences)
 
@@ -144,15 +136,12 @@ def _voice_quality_value(result: AnalysisResult) -> float | None:
 
 def _voice_quality_is_suppressed(result: AnalysisResult) -> bool:
     return bool(
-        result.voice_quality is not None
-        and result.voice_quality.raw_h1_h2_suppressed_at_high_f0
+        result.voice_quality is not None and result.voice_quality.raw_h1_h2_suppressed_at_high_f0
     )
 
 
 def _voice_quality_correction_failed(result: AnalysisResult) -> bool:
-    return bool(
-        result.voice_quality is not None and result.voice_quality.correction_failed
-    )
+    return bool(result.voice_quality is not None and result.voice_quality.correction_failed)
 
 
 def _voice_quality_summary_note(result: AnalysisResult) -> str:
@@ -174,9 +163,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
         return (
             "Voice-quality detail is limited for this result because median F0 is "
             f"above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz and no corrected measure was "
-            "available to feature here."
-            + raw_note
-            + correction_failed_note
+            "available to feature here." + raw_note + correction_failed_note
         )
     correction_failed_note = (
         " Note: the corrected H1-H2 / H1-A3 pipeline failed for this recording, "
@@ -196,8 +183,7 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
             "H1/H2-based measure could be extracted."
         )
     note = (
-        f"Voice quality is described with {_voice_quality_metric_label(result)} at "
-        f"{value:.1f} dB."
+        f"Voice quality is described with {_voice_quality_metric_label(result)} at {value:.1f} dB."
     )
     if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
         note += (
@@ -316,20 +302,15 @@ def generate_summary(result: AnalysisResult) -> str:
         pitch_class = pitch_bands.classify(result.pitch.median)
         whole = result.formants.whole_recording
         per_vowel = result.formants.per_vowel
-        dispersion_value = (
-            whole.formant_dispersion_hz if whole is not None else None
-        )
+        dispersion_value = whole.formant_dispersion_hz if whole is not None else None
         resonance_bands = profile.metric_targets[RESONANCE_METRIC]
         dispersion_class = (
             resonance_bands.classify(dispersion_value)
-            if dispersion_value is not None
-            and RESONANCE_METRIC in profile.classify_metrics
+            if dispersion_value is not None and RESONANCE_METRIC in profile.classify_metrics
             else None
         )
         parts.append(
-            _classification_aware_lead(
-                result, pitch_class, dispersion_class, whole, per_vowel
-            )
+            _classification_aware_lead(result, pitch_class, dispersion_class, whole, per_vowel)
         )
 
     parts.append(f"\n\n{_voice_quality_summary_note(result)}")
@@ -353,10 +334,7 @@ def generate_summary(result: AnalysisResult) -> str:
         parts.append("\n\nMeasurement confidence: " + "; ".join(lines) + ".")
 
     if result.measurement_warnings:
-        parts.append(
-            "\n\nMeasurement cautions: "
-            + " ".join(result.measurement_warnings)
-        )
+        parts.append("\n\nMeasurement cautions: " + " ".join(result.measurement_warnings))
 
     # Voicing quality note
     if result.pitch.percentage_voiced < 0.5:

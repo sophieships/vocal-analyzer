@@ -85,7 +85,7 @@ def test_streaming_sibilants_track_batch_sibilants_on_fricative_fixture() -> Non
     views = []
     for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
         view = build_sibilant_frame_view(
-            fixture.samples[start:start + frame_size].astype(np.float64),
+            fixture.samples[start : start + frame_size].astype(np.float64),
             float(fixture.sample_rate_hz),
             start_time_s=start / fixture.sample_rate_hz,
         )

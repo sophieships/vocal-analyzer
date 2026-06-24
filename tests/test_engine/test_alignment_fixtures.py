@@ -67,9 +67,7 @@ def test_aligned_layers_fixture_marks_only_s_z_as_sibilant_phones() -> None:
     alignment = _fixture_alignment()
 
     sibilant_labels = [
-        segment.label
-        for segment in alignment.phone_segments
-        if _is_sibilant_phone(segment.label)
+        segment.label for segment in alignment.phone_segments if _is_sibilant_phone(segment.label)
     ]
 
     assert sibilant_labels == ["S", "Z"]

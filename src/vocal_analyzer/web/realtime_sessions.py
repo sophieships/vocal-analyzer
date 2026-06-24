@@ -85,12 +85,8 @@ class RealtimeSession:
         self._analyzer = analyzer_factory(config)
         self._max_duration_s = max_duration_s
         self._on_close = on_close
-        self._input_queue: queue.Queue[_PcmChunk | None] = queue.Queue(
-            maxsize=max_queue_chunks
-        )
-        self._output_queue: queue.Queue[RealtimePacket] = queue.Queue(
-            maxsize=max_output_packets
-        )
+        self._input_queue: queue.Queue[_PcmChunk | None] = queue.Queue(maxsize=max_queue_chunks)
+        self._output_queue: queue.Queue[RealtimePacket] = queue.Queue(maxsize=max_output_packets)
         self._lock = Lock()
         self._closed = False
         self._close_notified = False
@@ -148,9 +144,7 @@ class RealtimeSession:
             timestamp_s = self._received_samples / self.config.sample_rate_hz
             next_sample_count = self._received_samples + len(mono)
             if next_sample_count / self.config.sample_rate_hz > self._max_duration_s:
-                raise RealtimeSessionDurationExceededError(
-                    "realtime session duration exceeded"
-                )
+                raise RealtimeSessionDurationExceededError("realtime session duration exceeded")
             self._received_samples = next_sample_count
             self._put_input_chunk_unlocked(_PcmChunk(samples=mono, timestamp_s=timestamp_s))
             return self._stats_unlocked()
@@ -372,9 +366,7 @@ class RealtimeSessionManager:
     def create_session(self, config: RealtimeConfig, **kwargs) -> RealtimeSession:
         with self._lock:
             if self._active_sessions >= self._max_active_sessions:
-                raise ActiveRealtimeSessionLimitError(
-                    "too many active realtime sessions"
-                )
+                raise ActiveRealtimeSessionLimitError("too many active realtime sessions")
             self._active_sessions += 1
         released = False
 
@@ -393,9 +385,7 @@ class RealtimeSessionManager:
             raise
 
 
-def decode_pcm_frame(
-    frame: bytes, *, channel_count: int
-) -> tuple[np.ndarray, np.ndarray]:
+def decode_pcm_frame(frame: bytes, *, channel_count: int) -> tuple[np.ndarray, np.ndarray]:
     """Decode interleaved little-endian float32 PCM once.
 
     Returns ``(interleaved, mono)``: the interleaved array preserves the source

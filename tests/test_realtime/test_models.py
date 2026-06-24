@@ -604,14 +604,16 @@ def test_optional_metric_validation_names_the_field() -> None:
     with pytest.raises(ValueError, match="f1_median_hz"):
         RealtimeResonanceEstimate(confidence="low", f1_median_hz=float("inf"))
     with pytest.raises(ValueError, match="f1_median_hz"):
-        RealtimeResonanceEstimate.from_dict({
-            "confidence": "low",
-            "reasons": [],
-            "f1_median_hz": "not-a-number",
-            "f2_median_hz": None,
-            "f3_median_hz": None,
-            "formant_dispersion_hz": None,
-        })
+        RealtimeResonanceEstimate.from_dict(
+            {
+                "confidence": "low",
+                "reasons": [],
+                "f1_median_hz": "not-a-number",
+                "f2_median_hz": None,
+                "f3_median_hz": None,
+                "formant_dispersion_hz": None,
+            }
+        )
 
 
 @pytest.mark.parametrize(

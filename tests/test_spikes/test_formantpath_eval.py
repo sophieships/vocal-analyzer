@@ -73,7 +73,11 @@ def test_json_report_schema(sine_wav: Path, tmp_path: Path) -> None:
     summary = compute_summary([result], failed_count=0, suite="test")
     rows = [_serialize_comparison(result)]
     sr = SuiteResult(
-        suite="test", entry_count=1, rows=rows, failures=[], summary=summary,
+        suite="test",
+        entry_count=1,
+        rows=rows,
+        failures=[],
+        summary=summary,
     )
 
     json_path = tmp_path / "results.json"
@@ -107,7 +111,11 @@ def test_markdown_report_sections(sine_wav: Path, tmp_path: Path) -> None:
     summary = compute_summary([result], failed_count=0, suite="test")
     rows = [_serialize_comparison(result)]
     sr = SuiteResult(
-        suite="test", entry_count=1, rows=rows, failures=[], summary=summary,
+        suite="test",
+        entry_count=1,
+        rows=rows,
+        failures=[],
+        summary=summary,
     )
 
     md_path = tmp_path / "summary.md"
@@ -132,7 +140,8 @@ def test_extract_medians_returns_four_values() -> None:
     _, voiced_info = extract_pitch(sound)
 
     f1, f2, f3, f4 = extract_medians_at_voiced_times(
-        formant, voiced_info.voiced_times,
+        formant,
+        voiced_info.voiced_times,
     )
     assert isinstance(f1, (float, type(None)))
     assert isinstance(f2, (float, type(None)))

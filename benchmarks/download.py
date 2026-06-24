@@ -271,9 +271,9 @@ def _fetch_json(url: str) -> object:
         return json.loads(body)
     except json.JSONDecodeError as exc:
         preview = body[:200].decode("utf-8", errors="replace")
-        raise RuntimeError(
-            f"Invalid JSON from {url} (preview: {preview!r}): {exc}"
-        ) from exc
+        raise RuntimeError(f"Invalid JSON from {url} (preview: {preview!r}): {exc}") from exc
+
+
 def _hf_rows_context(
     spec: ArchiveSpec,
     *,
@@ -418,8 +418,7 @@ def _validated_hf_row(
             offset=offset,
             row_idx=row_idx,
             detail=(
-                "row.audio must be a non-empty list so we can fetch the clip bytes; "
-                f"got {audio!r}"
+                f"row.audio must be a non-empty list so we can fetch the clip bytes; got {audio!r}"
             ),
         )
     first_audio = audio[0]
@@ -439,10 +438,7 @@ def _validated_hf_row(
             spec,
             offset=offset,
             row_idx=row_idx,
-            detail=(
-                "row.audio[0].src must be a non-empty string download URL; "
-                f"got {audio_src!r}"
-            ),
+            detail=(f"row.audio[0].src must be a non-empty string download URL; got {audio_src!r}"),
         )
     parsed_audio_src = urllib.parse.urlparse(audio_src)
     if parsed_audio_src.scheme not in {"http", "https"}:
@@ -547,10 +543,7 @@ def _copy_hf_rows_entries(
     *,
     batch_size: int = 100,
 ) -> dict[str, str]:
-    remaining = {
-        entry.entry_id: (entry, _raw_entry_path(manifest, entry))
-        for entry in entries
-    }
+    remaining = {entry.entry_id: (entry, _raw_entry_path(manifest, entry)) for entry in entries}
     resolved: dict[str, str] = {}
     offset = 0
     previous_page_marker: tuple[tuple[int, str], ...] | None = None

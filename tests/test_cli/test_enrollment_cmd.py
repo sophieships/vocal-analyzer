@@ -22,9 +22,7 @@ def enrollment_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Redirect enrollment storage into a tmp directory for this test."""
     import vocal_analyzer.storage.enrollments as enrollments_module
 
-    monkeypatch.setattr(
-        enrollments_module, "enrollment_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(enrollments_module, "enrollment_dir", lambda: tmp_path)
     return tmp_path
 
 
@@ -112,8 +110,10 @@ def test_enroll_reference_hashes_source_in_chunks(
         [
             "enroll-reference",
             str(audio),
-            "--name", "large",
-            "--model-path", str(model),
+            "--name",
+            "large",
+            "--model-path",
+            str(model),
         ],
     )
 
@@ -257,7 +257,9 @@ def test_enroll_reference_surfaces_sha_mismatch(
         raise ModelIntegrityError("sha256 mismatch")
 
     monkeypatch.setattr(
-        enrollment_cmd, "compute_speaker_embedding", raise_integrity,
+        enrollment_cmd,
+        "compute_speaker_embedding",
+        raise_integrity,
     )
 
     result = runner.invoke(

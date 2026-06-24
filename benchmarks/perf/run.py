@@ -173,19 +173,21 @@ def _render_summary_md(
             f"| {m.get('min_ms')}ms | {m.get('max_ms')}ms "
             f"| {m.get('std_ms')}ms |"
         )
-    lines.extend([
-        "",
-        "## Memory",
-        "",
-        f"- Peak RSS: {memory.get('peak_rss_mb')} MB",
-        f"- Analysis allocations: {memory.get('analysis_peak_mb')} MB",
-        f"- Audio array: {memory.get('audio_array_mb')} MB",
-        "",
-        "## Scaling",
-        "",
-        "| Duration | both (ms) | whole (ms) | ms/s | Segments |",
-        "|----------|-----------|------------|------|----------|",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Memory",
+            "",
+            f"- Peak RSS: {memory.get('peak_rss_mb')} MB",
+            f"- Analysis allocations: {memory.get('analysis_peak_mb')} MB",
+            f"- Audio array: {memory.get('audio_array_mb')} MB",
+            "",
+            "## Scaling",
+            "",
+            "| Duration | both (ms) | whole (ms) | ms/s | Segments |",
+            "|----------|-----------|------------|------|----------|",
+        ]
+    )
     for row in scaling:
         lines.append(
             f"| {row['duration_s']}s | {row['both_ms']} "
@@ -195,50 +197,54 @@ def _render_summary_md(
     lines.extend(["", f"Scaling: **{marker}**", ""])
     if realtime:
         cadence = realtime.get("cadence", {})
-        over_budget = (
-            cadence.get("over_budget_packets") if isinstance(cadence, dict) else None
+        over_budget = cadence.get("over_budget_packets") if isinstance(cadence, dict) else None
+        lines.extend(
+            [
+                "## Realtime Engine",
+                "",
+                f"- Status: {realtime.get('status')}",
+                f"- p50/p95/p99: {realtime.get('p50_ms')}ms / "
+                f"{realtime.get('p95_ms')}ms / {realtime.get('p99_ms')}ms",
+                f"- Packets: {realtime.get('packet_count')}",
+                f"- Over-budget packets: {over_budget}",
+                "",
+            ]
         )
-        lines.extend([
-            "## Realtime Engine",
-            "",
-            f"- Status: {realtime.get('status')}",
-            f"- p50/p95/p99: {realtime.get('p50_ms')}ms / "
-            f"{realtime.get('p95_ms')}ms / {realtime.get('p99_ms')}ms",
-            f"- Packets: {realtime.get('packet_count')}",
-            f"- Over-budget packets: {over_budget}",
-            "",
-        ])
     if realtime_websocket:
         cadence = realtime_websocket.get("cadence", {})
         queue = realtime_websocket.get("queue_depth", {})
         finalization = realtime_websocket.get("finalization", {})
-        lines.extend([
-            "## Realtime WebSocket Loopback",
-            "",
-            f"- Status: {realtime_websocket.get('status')}",
-            f"- p50/p95/p99: {realtime_websocket.get('p50_ms')}ms / "
-            f"{realtime_websocket.get('p95_ms')}ms / "
-            f"{realtime_websocket.get('p99_ms')}ms",
-            f"- Packets: {realtime_websocket.get('packet_count')}",
-            f"- Max queue depth: {queue.get('max') if isinstance(queue, dict) else None}",
-            f"- Dropped packets: "
-            f"{queue.get('dropped_packets') if isinstance(queue, dict) else None}",
-            f"- Over-budget packets: "
-            f"{cadence.get('over_budget_packets') if isinstance(cadence, dict) else None}",
-            f"- Fell behind cadence: "
-            f"{cadence.get('fell_behind') if isinstance(cadence, dict) else None}",
-            f"- Finalization p50/p95: "
-            f"{finalization.get('p50_ms') if isinstance(finalization, dict) else None}ms / "
-            f"{finalization.get('p95_ms') if isinstance(finalization, dict) else None}ms",
-            "",
-        ])
+        lines.extend(
+            [
+                "## Realtime WebSocket Loopback",
+                "",
+                f"- Status: {realtime_websocket.get('status')}",
+                f"- p50/p95/p99: {realtime_websocket.get('p50_ms')}ms / "
+                f"{realtime_websocket.get('p95_ms')}ms / "
+                f"{realtime_websocket.get('p99_ms')}ms",
+                f"- Packets: {realtime_websocket.get('packet_count')}",
+                f"- Max queue depth: {queue.get('max') if isinstance(queue, dict) else None}",
+                f"- Dropped packets: "
+                f"{queue.get('dropped_packets') if isinstance(queue, dict) else None}",
+                f"- Over-budget packets: "
+                f"{cadence.get('over_budget_packets') if isinstance(cadence, dict) else None}",
+                f"- Fell behind cadence: "
+                f"{cadence.get('fell_behind') if isinstance(cadence, dict) else None}",
+                f"- Finalization p50/p95: "
+                f"{finalization.get('p50_ms') if isinstance(finalization, dict) else None}ms / "
+                f"{finalization.get('p95_ms') if isinstance(finalization, dict) else None}ms",
+                "",
+            ]
+        )
     if web_pipeline:
-        lines.extend([
-            "## Web-equivalent Pipeline",
-            "",
-            "| Phase | Status | Median | Min | Max |",
-            "|-------|--------|--------|-----|-----|",
-        ])
+        lines.extend(
+            [
+                "## Web-equivalent Pipeline",
+                "",
+                "| Phase | Status | Median | Min | Max |",
+                "|-------|--------|--------|-----|-----|",
+            ]
+        )
         phases = web_pipeline.get("phases", {})
         if isinstance(phases, dict):
             for name, payload in phases.items():
@@ -251,12 +257,14 @@ def _render_summary_md(
                 )
         lines.append("")
     if cli:
-        lines.extend([
-            "## CLI Subprocesses",
-            "",
-            "| Command | Status | Median | Min | Max |",
-            "|---------|--------|--------|-----|-----|",
-        ])
+        lines.extend(
+            [
+                "## CLI Subprocesses",
+                "",
+                "| Command | Status | Median | Min | Max |",
+                "|---------|--------|--------|-----|-----|",
+            ]
+        )
         for name in ("analyze", "transcribe"):
             payload = cli.get(name, {})
             if not isinstance(payload, dict):
@@ -306,8 +314,10 @@ def _print_summary(
         f"({env.get('platform', '?')}, Python {env.get('python_version', '?')})"
     )
     print()
-    print(f"Imports: parselmouth {imports['parselmouth_ms']}ms, "
-          f"vocal_analyzer {imports['vocal_analyzer_ms']}ms")
+    print(
+        f"Imports: parselmouth {imports['parselmouth_ms']}ms, "
+        f"vocal_analyzer {imports['vocal_analyzer_ms']}ms"
+    )
     print()
     print(f"{'Mode':<12} {'Median':>8} {'Min':>8} {'Max':>8} {'Std':>8}")
     for mode_name in ("whole", "per_vowel", "both"):
@@ -444,9 +454,7 @@ def _write_artifacts(
         _append_history(history_record)
         os.rename(staging_dir, run_dir)
     except OSError as exc:
-        raise ValueError(
-            f"Failed to write benchmark artifacts under {run_dir}: {exc}"
-        ) from exc
+        raise ValueError(f"Failed to write benchmark artifacts under {run_dir}: {exc}") from exc
     finally:
         cleanup_staging_dir(staging_dir)
 
@@ -529,8 +537,10 @@ def main() -> None:
         raise SystemExit(str(exc)) from exc
     file_info = measure_file_info(sound)
 
-    print(f"  {file_info['duration_s']}s, {file_info['channels']}ch, "
-          f"{file_info['sample_rate']} Hz, {file_info['array_mb']} MB")
+    print(
+        f"  {file_info['duration_s']}s, {file_info['channels']}ch, "
+        f"{file_info['sample_rate']} Hz, {file_info['array_mb']} MB"
+    )
 
     print("Measuring imports...")
     try:

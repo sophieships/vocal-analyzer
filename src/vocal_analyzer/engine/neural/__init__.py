@@ -22,10 +22,7 @@ class OnnxRuntimeNotAvailableError(RuntimeError):
     """Raised when onnxruntime is not installed but a neural path was invoked."""
 
 
-_INSTALL_HINT = (
-    "onnxruntime is not installed. Install it with:\n"
-    "  uv sync --extra neural"
-)
+_INSTALL_HINT = "onnxruntime is not installed. Install it with:\n  uv sync --extra neural"
 
 
 def is_available() -> bool:

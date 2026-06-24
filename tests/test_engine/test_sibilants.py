@@ -159,11 +159,13 @@ def test_detect_candidate_frames_drops_frames_below_peak_db() -> None:
 
 
 def test_form_sibilant_segments_merges_contiguous_frames() -> None:
-    segments = form_sibilant_segments([
-        _candidate(0.000),
-        _candidate(0.010),
-        _candidate(0.020),
-    ])
+    segments = form_sibilant_segments(
+        [
+            _candidate(0.000),
+            _candidate(0.010),
+            _candidate(0.020),
+        ]
+    )
 
     assert len(segments) == 1
     assert segments[0].start_time == 0.0
@@ -171,24 +173,28 @@ def test_form_sibilant_segments_merges_contiguous_frames() -> None:
 
 
 def test_form_sibilant_segments_fills_small_gap() -> None:
-    segments = form_sibilant_segments([
-        _candidate(0.000),
-        _candidate(0.010),
-        _candidate(0.045),
-    ])
+    segments = form_sibilant_segments(
+        [
+            _candidate(0.000),
+            _candidate(0.010),
+            _candidate(0.045),
+        ]
+    )
 
     assert len(segments) == 1
 
 
 def test_form_sibilant_segments_splits_large_gap() -> None:
-    segments = form_sibilant_segments([
-        _candidate(0.000),
-        _candidate(0.010),
-        _candidate(0.020),
-        _candidate(0.100),
-        _candidate(0.110),
-        _candidate(0.120),
-    ])
+    segments = form_sibilant_segments(
+        [
+            _candidate(0.000),
+            _candidate(0.010),
+            _candidate(0.020),
+            _candidate(0.100),
+            _candidate(0.110),
+            _candidate(0.120),
+        ]
+    )
 
     assert len(segments) == 2
     assert [segment.start_time for segment in segments] == [0.0, 0.1]
@@ -210,19 +216,23 @@ def test_form_sibilant_segments_rejects_duration_just_below_threshold() -> None:
 
 
 def test_form_sibilant_segments_merges_gap_exactly_at_threshold() -> None:
-    segments = form_sibilant_segments([
-        _candidate(0.000, end=0.025),
-        _candidate(0.035, end=0.060),
-    ])
+    segments = form_sibilant_segments(
+        [
+            _candidate(0.000, end=0.025),
+            _candidate(0.035, end=0.060),
+        ]
+    )
 
     assert len(segments) == 1
 
 
 def test_form_sibilant_segments_splits_gap_just_above_threshold() -> None:
-    segments = form_sibilant_segments([
-        _candidate(0.000, end=0.050),
-        _candidate(0.061, end=0.110),
-    ])
+    segments = form_sibilant_segments(
+        [
+            _candidate(0.000, end=0.050),
+            _candidate(0.061, end=0.110),
+        ]
+    )
 
     assert len(segments) == 2
 

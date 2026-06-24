@@ -60,13 +60,14 @@ def enroll_from_audio(
     """Compute and persist a speaker reference enrollment from an audio file."""
     manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
     resolved_model_path = model_path or resolve_model_path(
-        manifest.name, manifest.version, manifest.filename,
+        manifest.name,
+        manifest.version,
+        manifest.filename,
     )
 
     if not neural.is_available():
         raise NeuralUnavailableError(
-            "onnxruntime is not installed. Install the neural extra with: "
-            "uv sync --extra neural"
+            "onnxruntime is not installed. Install the neural extra with: uv sync --extra neural"
         )
     if not resolved_model_path.exists():
         raise EnrollmentModelMissingError(
@@ -76,7 +77,9 @@ def enroll_from_audio(
 
     sound = load_audio(audio_file)
     embedding, model_name, model_version = compute_speaker_embedding(
-        sound, manifest, resolved_model_path,
+        sound,
+        manifest,
+        resolved_model_path,
     )
     save_enrollment(
         name=name,
@@ -141,10 +144,7 @@ def enroll_reference(
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1) from exc
 
-    console.print(
-        f"[green]Enrolled[/green] reference "
-        f"[bold]{name}[/bold] -> {enrollment.name}"
-    )
+    console.print(f"[green]Enrolled[/green] reference [bold]{name}[/bold] -> {enrollment.name}")
     console.print(
         "This is a descriptive tracking cue against your own reference, "
         "not a judgement or verification."

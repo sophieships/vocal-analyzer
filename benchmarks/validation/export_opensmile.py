@@ -47,8 +47,7 @@ def _opensmile_version() -> str:
 
 def tool_version_label() -> str:
     return (
-        f"opensmile-python {_opensmile_version()}; "
-        "FeatureSet=eGeMAPSv02; FeatureLevel=Functionals"
+        f"opensmile-python {_opensmile_version()}; FeatureSet=eGeMAPSv02; FeatureLevel=Functionals"
     )
 
 
@@ -148,8 +147,7 @@ def _load_opensmile() -> Any:
         import opensmile
     except ImportError as exc:
         raise RuntimeError(
-            "opensmile is not installed. Install it with: "
-            "uv sync --extra validation-comparators"
+            "opensmile is not installed. Install it with: uv sync --extra validation-comparators"
         ) from exc
     return opensmile
 
@@ -168,10 +166,7 @@ def export_audio_file(entry_id: str, audio_path: Path) -> list[dict[str, str]]:
     frame = smile.process_file(str(audio_path))
     if frame.empty:
         return []
-    features = {
-        str(column): value
-        for column, value in frame.iloc[0].to_dict().items()
-    }
+    features = {str(column): value for column, value in frame.iloc[0].to_dict().items()}
     return rows_from_features(entry_id, features)
 
 
@@ -229,8 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help=(
-            "Benchmark entry_id to export. Defaults to the suite's "
-            "synthetic_voice_quality rows."
+            "Benchmark entry_id to export. Defaults to the suite's synthetic_voice_quality rows."
         ),
     )
     parser.add_argument("--output", type=Path, required=True)

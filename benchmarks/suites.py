@@ -92,9 +92,7 @@ def latest_blessed_baseline(suite_name: str) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str) or not value:
-        raise ValueError(
-            f"Baseline registry {REGISTRY_PATH} value for {suite!r} must be a string."
-        )
+        raise ValueError(f"Baseline registry {REGISTRY_PATH} value for {suite!r} must be a string.")
     return value
 
 
@@ -160,26 +158,19 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         raise ValueError(f"Unsupported benchmark subset: {subset}")
     if suite_name != "public-seed":
         raise ValueError(
-            f"Subset '{subset}' is only defined for the public-seed suite, "
-            f"not '{suite_name}'."
+            f"Subset '{subset}' is only defined for the public-seed suite, not '{suite_name}'."
         )
 
     entry_ids = {entry.entry_id for entry in manifest.entries}
     requested_public_entries = (
-        {
-            entry_id
-            for entry_id in PUBLIC_SMOKE_ENTRY_IDS
-            if not entry_id.startswith("control-")
-        }
+        {entry_id for entry_id in PUBLIC_SMOKE_ENTRY_IDS if not entry_id.startswith("control-")}
         if subset == "smoke"
         else set(PUBLIC_ROBUSTNESS_ENTRY_IDS)
     )
     missing_entries = requested_public_entries - entry_ids
     if missing_entries:
         missing = ", ".join(sorted(missing_entries))
-        raise ValueError(
-            f"Subset '{subset}' references missing public-seed entries: {missing}"
-        )
+        raise ValueError(f"Subset '{subset}' references missing public-seed entries: {missing}")
 
     filtered_entries = tuple(
         entry for entry in manifest.entries if entry.entry_id in requested_public_entries

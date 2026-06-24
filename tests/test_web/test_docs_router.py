@@ -105,12 +105,10 @@ def test_docs_router_registered_before_static(app) -> None:
     """Ordering matters: StaticFiles(html=True) at ``/`` would shadow /docs."""
     routes = app.router.routes
     docs_positions = [
-        i for i, route in enumerate(routes)
-        if getattr(route, "path", "").startswith("/docs")
+        i for i, route in enumerate(routes) if getattr(route, "path", "").startswith("/docs")
     ]
     static_positions = [
-        i for i, route in enumerate(routes)
-        if getattr(route, "name", None) == "static"
+        i for i, route in enumerate(routes) if getattr(route, "name", None) == "static"
     ]
     assert docs_positions, "Expected at least one /docs route to be registered."
     assert static_positions, "Expected the root static mount to be registered."
@@ -137,12 +135,7 @@ def test_build_docs_round_trip(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (src / "alpha.md").write_text(
-        "---\n"
-        "title: Alpha\n"
-        "slug: alpha\n"
-        "category: reference\n"
-        "---\n"
-        "# Alpha\n",
+        "---\ntitle: Alpha\nslug: alpha\ncategory: reference\n---\n# Alpha\n",
         encoding="utf-8",
     )
 

@@ -739,9 +739,7 @@ class ArchiveSpec:
         if not self.url:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a URL")
         if self.format not in VALID_ARCHIVE_FORMATS:
-            raise ValueError(
-                f"ArchiveSpec '{self.key}' uses unsupported format '{self.format}'"
-            )
+            raise ValueError(f"ArchiveSpec '{self.key}' uses unsupported format '{self.format}'")
         if not self.digest_algorithm:
             raise ValueError(f"ArchiveSpec '{self.key}' must define a digest algorithm")
         if self.expected_digest == "":
@@ -753,8 +751,7 @@ class ArchiveSpec:
             "by_request",
         }:
             raise ValueError(
-                f"ArchiveSpec '{self.key}' uses unsupported redistribution "
-                f"'{self.redistribution}'"
+                f"ArchiveSpec '{self.key}' uses unsupported redistribution '{self.redistribution}'"
             )
 
 
@@ -797,18 +794,14 @@ class CorpusEntry:
                 raise ValueError(f"CorpusEntry.{field_name} must be non-empty")
         object.__setattr__(self, "tags", tuple(self.tags))
         if any(not isinstance(tag, str) or not tag for tag in self.tags):
-            raise ValueError(
-                f"CorpusEntry '{self.entry_id}' tags must be non-empty strings"
-            )
+            raise ValueError(f"CorpusEntry '{self.entry_id}' tags must be non-empty strings")
         if (self.relation_group is None) != (self.relation_role is None):
             raise ValueError(
                 f"CorpusEntry '{self.entry_id}' must define relation_group "
                 "and relation_role together"
             )
         if self.stage is not None and self.stage not in {"pre", "mid", "post"}:
-            raise ValueError(
-                f"CorpusEntry '{self.entry_id}' uses unsupported stage '{self.stage}'"
-            )
+            raise ValueError(f"CorpusEntry '{self.entry_id}' uses unsupported stage '{self.stage}'")
         for field_name in (
             "recording_conditions",
             "expected_values",
@@ -821,9 +814,7 @@ class CorpusEntry:
                     f"CorpusEntry '{self.entry_id}' field {field_name} must be an object"
                 )
         object.__setattr__(self, "expected_warnings", frozenset(self.expected_warnings))
-        if any(
-            not isinstance(warning, str) or not warning for warning in self.expected_warnings
-        ):
+        if any(not isinstance(warning, str) or not warning for warning in self.expected_warnings):
             raise ValueError(
                 f"CorpusEntry '{self.entry_id}' expected_warnings must be non-empty strings"
             )

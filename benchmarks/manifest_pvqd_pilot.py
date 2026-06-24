@@ -72,7 +72,6 @@ PVQD_PILOT_MANIFEST = SuiteManifest(
     version="pvqd-rated-v0.1",
     archives=ARCHIVES,
     entries=tuple(
-        _natural_speech_entry(anchor)
-        for anchor in pvqd.load_rated_natural_speech_anchors()
+        _natural_speech_entry(anchor) for anchor in pvqd.load_rated_natural_speech_anchors()
     ),
 )

@@ -155,8 +155,7 @@ class PVQDVoiceQualityModelReport:
             "file_count": self.file_count,
             "uncertainty_mae": self.held_out.macro_mae,
             "target_mae": {
-                metric.target_name: metric.mae
-                for metric in self.held_out.target_metrics
+                metric.target_name: metric.mae for metric in self.held_out.target_metrics
             },
             "model": self.model.to_dict(),
         }
@@ -181,16 +180,17 @@ def build_feature_target_table(
             continue
         analysis = AnalysisResult.from_dict(cast(dict, row["result"]))
         features.append(export_feature_vector(analysis).as_array())
-        target_values.append((
-            target.severity,
-            target.roughness,
-            target.breathiness,
-            target.strain,
-        ))
+        target_values.append(
+            (
+                target.severity,
+                target.roughness,
+                target.breathiness,
+                target.strain,
+            )
+        )
         file_ids.append(file_id)
         correction_failed.append(
-            analysis.voice_quality is not None
-            and analysis.voice_quality.correction_failed
+            analysis.voice_quality is not None and analysis.voice_quality.correction_failed
         )
     if missing_targets:
         raise ValueError(
@@ -298,10 +298,7 @@ def perception_gate_summary(
         "max_macro_mae": max_macro_mae,
         "macro_mae": report.held_out.macro_mae,
         "max_target_mae": max_target_mae,
-        "target_mae": {
-            metric.target_name: metric.mae
-            for metric in report.held_out.target_metrics
-        },
+        "target_mae": {metric.target_name: metric.mae for metric in report.held_out.target_metrics},
         "target_failures": target_failures,
     }
 

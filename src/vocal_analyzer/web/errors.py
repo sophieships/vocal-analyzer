@@ -42,7 +42,7 @@ def format_pydantic_message(
         if err.get("type") == "value_error" and msg.startswith(
             _PYDANTIC_VALUE_ERROR_PREFIX,
         ):
-            msg = msg[len(_PYDANTIC_VALUE_ERROR_PREFIX):]
+            msg = msg[len(_PYDANTIC_VALUE_ERROR_PREFIX) :]
         parts.append(f"{loc}: {msg}" if loc else msg)
     return "; ".join(parts)
 
@@ -60,14 +60,11 @@ def scrub_pydantic_errors(
     """
     out: list[dict[str, Any]] = []
     for err in errors:
-        scrubbed: dict[str, Any] = {
-            k: v for k, v in err.items() if k != "ctx"
-        }
+        scrubbed: dict[str, Any] = {k: v for k, v in err.items() if k != "ctx"}
         ctx = err.get("ctx")
         if isinstance(ctx, dict):
             scrubbed["ctx"] = {
-                k: str(v) if isinstance(v, BaseException) else v
-                for k, v in ctx.items()
+                k: str(v) if isinstance(v, BaseException) else v for k, v in ctx.items()
             }
         out.append(scrubbed)
     return out

@@ -153,9 +153,7 @@ def render_delta(
         lines.append("| entry_id | metric | from | to |")
         lines.append("|---|---|---|---|")
         for entry_id, metric_name, before_label, after_label in flips:
-            lines.append(
-                f"| `{entry_id}` | `{metric_name}` | {before_label} | {after_label} |"
-            )
+            lines.append(f"| `{entry_id}` | `{metric_name}` | {before_label} | {after_label} |")
     else:
         lines.append("_None._")
     lines.append("")

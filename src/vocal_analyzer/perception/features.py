@@ -136,16 +136,13 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
     per_aggregate = per_vowel.aggregate if per_vowel is not None else None
     raw_h1_h2 = (
         voice_quality.raw_h1_h2_db
-        if voice_quality is not None
-        and not voice_quality.raw_h1_h2_suppressed_at_high_f0
+        if voice_quality is not None and not voice_quality.raw_h1_h2_suppressed_at_high_f0
         else None
     )
     alpha = voice_quality.alpha_ratio_db if voice_quality is not None else None
     hammarberg = voice_quality.hammarberg_index_db if voice_quality is not None else None
     alpha_minus_hammarberg = (
-        alpha - hammarberg
-        if alpha is not None and hammarberg is not None
-        else None
+        alpha - hammarberg if alpha is not None and hammarberg is not None else None
     )
     values = (
         result.pitch.mean,

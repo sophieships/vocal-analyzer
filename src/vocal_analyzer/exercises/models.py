@@ -263,11 +263,7 @@ class ExerciseFrameScore:
                 if data.get("observed_value") is not None
                 else None
             ),
-            error=(
-                _finite("error", data["error"])
-                if data.get("error") is not None
-                else None
-            ),
+            error=(_finite("error", data["error"]) if data.get("error") is not None else None),
             within_target=_boolean("within_target", data["within_target"]),
             score=_finite("score", data["score"]),
             reasons=_reason_tuple(tuple(str(reason) for reason in raw_reasons)),

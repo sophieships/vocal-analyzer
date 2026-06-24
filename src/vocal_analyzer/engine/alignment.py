@@ -326,9 +326,7 @@ def build_alignment_data(
     phone_segments = list(alignment_result.phone_segments)
     vowel_segments = list(alignment_result.vowel_segments)
     layer_unavailable_reason = (
-        "alignment_backend_unavailable"
-        if word_reason == "transcript_backend_fallback"
-        else None
+        "alignment_backend_unavailable" if word_reason == "transcript_backend_fallback" else None
     )
     layer_unavailable_message = (
         "Requested alignment backend is not wired for phone/vowel layers yet; "
@@ -373,9 +371,7 @@ def get_alignment_backend(
         return TranscriptSegmentAlignmentBackend()
     if backend == "mfa":
         if mfa_config is None:
-            raise AlignmentUnavailableError(
-                "MFA alignment requires MontrealForcedAlignerConfig."
-            )
+            raise AlignmentUnavailableError("MFA alignment requires MontrealForcedAlignerConfig.")
         return MontrealForcedAlignerBackend(mfa_config)
     assert_never(backend)
 
@@ -446,9 +442,7 @@ def parse_mfa_textgrid_words(
     try:
         text = textgrid_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise AlignmentBackendError(
-            f"Failed to read MFA TextGrid {textgrid_path}."
-        ) from exc
+        raise AlignmentBackendError(f"Failed to read MFA TextGrid {textgrid_path}.") from exc
     tier_names_normalized = {name.lower() for name in tier_names}
     for tier_match in _TIER_RE.finditer(text):
         tier = tier_match.group(1)
@@ -495,9 +489,7 @@ def _transcript_text_for_mfa(transcript: TranscriptResult) -> str:
         return text
     text = " ".join(segment.text for segment in transcript.segments).strip()
     if not text:
-        raise AlignmentUnavailableError(
-            "MFA alignment requires non-empty transcript text."
-        )
+        raise AlignmentUnavailableError("MFA alignment requires non-empty transcript text.")
     return text
 
 
@@ -506,18 +498,12 @@ def _find_textgrid(output_dir: Path, stem: str) -> Path:
     if preferred.exists():
         return preferred
     expected_name = f"{stem}.TextGrid"
-    matches = sorted(
-        path for path in output_dir.rglob("*.TextGrid") if path.name == expected_name
-    )
+    matches = sorted(path for path in output_dir.rglob("*.TextGrid") if path.name == expected_name)
     if not matches:
-        raise AlignmentBackendError(
-            f"MFA did not produce a TextGrid for {stem!r} in {output_dir}."
-        )
+        raise AlignmentBackendError(f"MFA did not produce a TextGrid for {stem!r} in {output_dir}.")
     if len(matches) > 1:
         paths = ", ".join(str(path) for path in matches)
-        raise AlignmentBackendError(
-            f"MFA produced multiple TextGrids for {stem!r}: {paths}"
-        )
+        raise AlignmentBackendError(f"MFA produced multiple TextGrids for {stem!r}: {paths}")
     return matches[0]
 
 

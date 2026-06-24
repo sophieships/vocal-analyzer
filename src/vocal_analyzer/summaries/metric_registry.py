@@ -123,9 +123,7 @@ _FAMILY_DEFAULT_KEYS: Final[dict[MetricFamily, str]] = {
 # and OTHER never declares a default. Catches a taxonomy typo at startup rather
 # than silently making is_family_default always False for a family.
 assert all(key in _METRIC_FAMILIES for key in _FAMILY_DEFAULT_KEYS.values())
-assert all(
-    _METRIC_FAMILIES[key] is family for family, key in _FAMILY_DEFAULT_KEYS.items()
-)
+assert all(_METRIC_FAMILIES[key] is family for family, key in _FAMILY_DEFAULT_KEYS.items())
 assert MetricFamily.OTHER not in _FAMILY_DEFAULT_KEYS
 
 
@@ -251,9 +249,7 @@ class MetricDisplay:
     def __post_init__(self) -> None:
         object.__setattr__(self, "family", metric_family(self.key))
         object.__setattr__(self, "is_family_default", is_family_default(self.key))
-        object.__setattr__(
-            self, "short_label", metric_short_label(self.key, fallback=self.label)
-        )
+        object.__setattr__(self, "short_label", metric_short_label(self.key, fallback=self.label))
 
 
 EVIDENCE_STATUS_SCHEMA_VERSION: Final = "metric-evidence-status-v1"
@@ -273,8 +269,7 @@ EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
     "continuity-tested": {
         "label": "Continuity-tested",
         "description": (
-            "Tracked against blessed benchmark baselines to catch regression "
-            "drift over time."
+            "Tracked against blessed benchmark baselines to catch regression drift over time."
         ),
     },
     "descriptive only": {
@@ -368,11 +363,13 @@ def build_evidence_status(displays: list[MetricDisplay]) -> dict[str, object]:
             continue
         tier = status["tier"]
         counts[tier] += 1
-        metrics.append({
-            "key": display.key,
-            "label": display.label,
-            **status,
-        })
+        metrics.append(
+            {
+                "key": display.key,
+                "label": display.label,
+                **status,
+            }
+        )
     return {
         "schema_version": EVIDENCE_STATUS_SCHEMA_VERSION,
         "validation_boundary": EVIDENCE_VALIDATION_BOUNDARY,
@@ -520,8 +517,7 @@ _TOOLTIPS: dict[str, str] = {
     "f3_median": "Median third-formant frequency across voiced frames.",
     "f4_median": "Median fourth-formant frequency across voiced frames.",
     "formant_ceiling_hz": (
-        "Upper frequency limit used for formant tracking. Adapted to the "
-        "speaker when possible."
+        "Upper frequency limit used for formant tracking. Adapted to the speaker when possible."
     ),
     "num_voiced_frames": (
         "Number of analysis frames with detected voicing used for the "
@@ -587,6 +583,7 @@ def _voice_quality_value(result: AnalysisResult) -> float | None:
 # Renderers pull confidence state off ``MetricDisplay.extras`` rather than
 # chasing the raw ``result.metric_evidence`` dict, so all display-facing
 # surfaces (web payload, CLI badges, HTML report) see the same view.
+
 
 def _evidence_extras(
     evidence: MetricEvidence | None,
@@ -685,9 +682,7 @@ def build_metric_displays(
                 formatted_value=f"{coherence.classification} ({coherence.score:.2f})",
                 classification=coherence.classification,
                 tooltip=_TOOLTIPS["f0_tilt_coherence"],
-                extras=_evidence_extras(
-                    result.metric_evidence.get("f0_tilt_coherence")
-                ),
+                extras=_evidence_extras(result.metric_evidence.get("f0_tilt_coherence")),
             )
         )
 
@@ -710,15 +705,9 @@ def build_metric_displays(
     # spread cue when it's available; raw pitch_range is kept as a
     # secondary detail and moved to DETAIL when the percentile fields
     # are present.
-    has_percentile_stats = (
-        result.pitch.p5_hz is not None and result.pitch.p95_hz is not None
-    )
+    has_percentile_stats = result.pitch.p5_hz is not None and result.pitch.p95_hz is not None
     if has_percentile_stats:
-        iqr_part = (
-            f" (IQR {result.pitch.iqr_hz:.0f} Hz)"
-            if result.pitch.iqr_hz is not None
-            else ""
-        )
+        iqr_part = f" (IQR {result.pitch.iqr_hz:.0f} Hz)" if result.pitch.iqr_hz is not None else ""
         # Structured percentiles ride along in extras so compact surfaces
         # (the Studio bay cell) can lay the numbers out without re-parsing
         # the formatted string.
@@ -750,11 +739,7 @@ def build_metric_displays(
         MetricDisplay(
             key="pitch_range",
             label="Pitch Range",
-            category=(
-                MetricCategory.DETAIL
-                if has_percentile_stats
-                else MetricCategory.SECONDARY
-            ),
+            category=(MetricCategory.DETAIL if has_percentile_stats else MetricCategory.SECONDARY),
             value=result.pitch.range,
             unit="Hz",
             formatted_value=f"{result.pitch.min:.0f}-{result.pitch.max:.0f} Hz",
@@ -849,8 +834,7 @@ def build_metric_displays(
                 # newcomer (UX review U3). The 0-100 listener-scale context and
                 # "not a gender score" framing render in the Studio cell note.
                 formatted_value=(
-                    f"{perception.severity:.1f} "
-                    f"±{perception.uncertainty_mae:.1f} / 100"
+                    f"{perception.severity:.1f} ±{perception.uncertainty_mae:.1f} / 100"
                 ),
                 tooltip=_TOOLTIPS["voice_quality_perception"],
                 extras={
@@ -887,10 +871,7 @@ def build_metric_displays(
     # voice_quality confidence reasons (high_f0_suppression,
     # correction_failed) describe H1-H2 / CPPS extraction quality and are
     # not informative about LTAS-band readability. Mirrors the CPPS tile.
-    if (
-        result.voice_quality is not None
-        and result.voice_quality.alpha_ratio_db is not None
-    ):
+    if result.voice_quality is not None and result.voice_quality.alpha_ratio_db is not None:
         displays.append(
             MetricDisplay(
                 key="alpha_ratio",
@@ -903,10 +884,7 @@ def build_metric_displays(
             )
         )
 
-    if (
-        result.voice_quality is not None
-        and result.voice_quality.hammarberg_index_db is not None
-    ):
+    if result.voice_quality is not None and result.voice_quality.hammarberg_index_db is not None:
         displays.append(
             MetricDisplay(
                 key="hammarberg_index",
@@ -936,10 +914,7 @@ def build_metric_displays(
             )
         )
 
-    if (
-        result.voice_quality is not None
-        and result.voice_quality.jitter_local_percent is not None
-    ):
+    if result.voice_quality is not None and result.voice_quality.jitter_local_percent is not None:
         jitter = result.voice_quality.jitter_local_percent
         displays.append(
             MetricDisplay(
@@ -953,10 +928,7 @@ def build_metric_displays(
             )
         )
 
-    if (
-        result.voice_quality is not None
-        and result.voice_quality.shimmer_local_percent is not None
-    ):
+    if result.voice_quality is not None and result.voice_quality.shimmer_local_percent is not None:
         shimmer = result.voice_quality.shimmer_local_percent
         displays.append(
             MetricDisplay(
@@ -1033,9 +1005,7 @@ def build_metric_displays(
             "reference_model_name": ss.reference_model_name,
             "reference_model_version": ss.reference_model_version,
         }
-        ss_extras.update(
-            _evidence_extras(result.metric_evidence.get("speaker_similarity"))
-        )
+        ss_extras.update(_evidence_extras(result.metric_evidence.get("speaker_similarity")))
         displays.append(
             MetricDisplay(
                 key="speaker_similarity",
@@ -1125,9 +1095,7 @@ def build_metric_displays(
     if per_vowel is not None and per_vowel.evidence is not None:
         ev = per_vowel.evidence
         stability_part = (
-            f", stability {ev.mean_stability:.2f}"
-            if ev.mean_stability is not None
-            else ""
+            f", stability {ev.mean_stability:.2f}" if ev.mean_stability is not None else ""
         )
         pv_extras: dict[str, object] = {
             "segment_count": ev.segment_count,
@@ -1136,10 +1104,7 @@ def build_metric_displays(
         }
         if ev.mean_stability is not None:
             pv_extras["mean_stability"] = ev.mean_stability
-        if (
-            ev.vowel_class_count < 3
-            and result.audio_info.duration_seconds >= 3.0
-        ):
+        if ev.vowel_class_count < 3 and result.audio_info.duration_seconds >= 3.0:
             pv_extras["narrow_coverage"] = True
         displays.append(
             MetricDisplay(

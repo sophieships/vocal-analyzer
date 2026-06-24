@@ -66,9 +66,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
             assert message["type"] == "packet"
 
 
-def test_realtime_stop_with_hold_finalizes_audio_without_submitting(
-    tmp_path, monkeypatch
-) -> None:
+def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, monkeypatch) -> None:
     """A start message carrying finalize {mode: hold, label} makes stop write
     the durable WAV and create the job in the 'held' status — analysis is
     deliberately NOT submitted (that is the Save decision) and the session
@@ -79,9 +77,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(
     store = JobStore(tmp_path / "jobstore")
     monkeypatch.setattr(api, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(
-        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
 
     fixture = sine_wave(
         frequency_hz=180.0,
@@ -138,9 +134,7 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
     store = JobStore(tmp_path / "jobstore")
     monkeypatch.setattr(api, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(
-        api._executor, "submit", lambda *a, **k: submitted.append("analysis")
-    )
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
 
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=1.5)
     config = RealtimeConfig(
@@ -184,9 +178,7 @@ def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
 
         assert message["type"] == "error"
         assert message["error"]["code"] == "validation_failed"
-        assert message["error"]["message"] == (
-            "sample_rate_hz must be between 8000 and 192000"
-        )
+        assert message["error"]["message"] == ("sample_rate_hz must be between 8000 and 192000")
         with pytest.raises(WebSocketDisconnect):
             websocket.receive_json()
 

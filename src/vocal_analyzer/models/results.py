@@ -281,9 +281,7 @@ class WholeRecordingFormantAnalysis:
             num_voiced_frames=data["num_voiced_frames"],
             f4_median=_deserialize_optional_positive(data.get("f4_median")),
             formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
-            formant_dispersion_hz=_deserialize_optional_positive(
-                data.get("formant_dispersion_hz")
-            ),
+            formant_dispersion_hz=_deserialize_optional_positive(data.get("formant_dispersion_hz")),
             vtl_cm=_deserialize_optional_positive(data.get("vtl_cm")),
         )
 
@@ -384,12 +382,9 @@ class PerVowelFormantAnalysis:
             evidence = None
         return cls(
             aggregate=FormantAggregate.from_dict(data["aggregate"]),
-            vowel_segments=[
-                VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])
-            ],
+            vowel_segments=[VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])],
             vowel_summaries=[
-                VowelClassSummary.from_dict(s)
-                for s in data.get("vowel_summaries", [])
+                VowelClassSummary.from_dict(s) for s in data.get("vowel_summaries", [])
             ],
             evidence=evidence,
         )
@@ -569,11 +564,7 @@ class FormantResult:
 
     @property
     def formant_dispersion_hz(self) -> float | None:
-        return (
-            self.whole_recording.formant_dispersion_hz
-            if self.whole_recording
-            else None
-        )
+        return self.whole_recording.formant_dispersion_hz if self.whole_recording else None
 
     @property
     def vtl_cm(self) -> float | None:
@@ -604,11 +595,13 @@ class FormantResult:
         result: dict[str, object] = {"available_modes": self.available_modes}
         aggregate = self.primary_aggregate()
         if aggregate is not None:
-            result.update({
-                "f1_median": aggregate.f1_median,
-                "f2_median": aggregate.f2_median,
-                "f3_median": aggregate.f3_median,
-            })
+            result.update(
+                {
+                    "f1_median": aggregate.f1_median,
+                    "f2_median": aggregate.f2_median,
+                    "f3_median": aggregate.f3_median,
+                }
+            )
         if self.f4_median is not None:
             result["f4_median"] = self.f4_median
         if self.formant_ceiling_hz is not None:
@@ -666,19 +659,15 @@ class FormantResult:
         if per_payload is not None:
             # Modern nested payload with an explicit per-vowel section.
             per_vowel = PerVowelFormantAnalysis.from_dict(per_payload)
-        elif (
-            flat_aggregate is not None
-            and (data.get("vowel_segments") or data.get("vowel_summaries"))
+        elif flat_aggregate is not None and (
+            data.get("vowel_segments") or data.get("vowel_summaries")
         ):
             # Transitional compatibility payload with top-level aggregate + vowel detail.
             per_vowel = PerVowelFormantAnalysis(
                 aggregate=flat_aggregate,
-                vowel_segments=[
-                    VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])
-                ],
+                vowel_segments=[VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])],
                 vowel_summaries=[
-                    VowelClassSummary.from_dict(s)
-                    for s in data.get("vowel_summaries", [])
+                    VowelClassSummary.from_dict(s) for s in data.get("vowel_summaries", [])
                 ],
             )
         else:
@@ -777,21 +766,13 @@ class VoiceQualityResult:
             "corrected_h1_h2": self.corrected_h1_h2_db,
             "raw_h1_h2": self.raw_h1_h2_db,
         }
-        if (
-            self.preferred_metric is not None
-            and _metric_field_map[self.preferred_metric] is None
-        ):
+        if self.preferred_metric is not None and _metric_field_map[self.preferred_metric] is None:
             raise ValueError(
-                f"preferred_metric is {self.preferred_metric!r} "
-                f"but that field is None"
+                f"preferred_metric is {self.preferred_metric!r} but that field is None"
             )
-        if (
-            self.raw_h1_h2_suppressed_at_high_f0
-            and self.preferred_metric is not None
-        ):
+        if self.raw_h1_h2_suppressed_at_high_f0 and self.preferred_metric is not None:
             raise ValueError(
-                "preferred_metric must be None when raw H1-H2 is suppressed "
-                "at high F0"
+                "preferred_metric must be None when raw H1-H2 is suppressed at high F0"
             )
 
     def preferred_value(self) -> float | None:
@@ -869,28 +850,18 @@ class VoiceQualityResult:
         preferred_metric = cast(PreferredMetricName | None, raw_preferred)
 
         raw_h1_h2_db = _deserialize_optional_finite(data.get("raw_h1_h2_db"))
-        corrected_h1_h2_db = _deserialize_optional_finite(
-            data.get("corrected_h1_h2_db")
-        )
+        corrected_h1_h2_db = _deserialize_optional_finite(data.get("corrected_h1_h2_db"))
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
         residual_h1_db = _deserialize_optional_finite(data.get("residual_h1_db"))
         cpps_db = _deserialize_optional_finite(data.get("cpps_db"))
-        jitter_local_percent = _deserialize_optional_finite(
-            data.get("jitter_local_percent")
-        )
-        shimmer_local_percent = _deserialize_optional_finite(
-            data.get("shimmer_local_percent")
-        )
+        jitter_local_percent = _deserialize_optional_finite(data.get("jitter_local_percent"))
+        shimmer_local_percent = _deserialize_optional_finite(data.get("shimmer_local_percent"))
         alpha_ratio_db = _deserialize_optional_finite(data.get("alpha_ratio_db"))
-        hammarberg_index_db = _deserialize_optional_finite(
-            data.get("hammarberg_index_db")
-        )
+        hammarberg_index_db = _deserialize_optional_finite(data.get("hammarberg_index_db"))
         spectral_slope_db_per_oct = _deserialize_optional_finite(
             data.get("spectral_slope_db_per_oct")
         )
-        raw_h1_h2_suppressed_at_high_f0 = bool(
-            data.get("raw_h1_h2_suppressed_at_high_f0", False)
-        )
+        raw_h1_h2_suppressed_at_high_f0 = bool(data.get("raw_h1_h2_suppressed_at_high_f0", False))
         correction_failed = bool(data.get("correction_failed", False))
 
         if preferred_metric is not None:
@@ -973,13 +944,10 @@ class SibilantResult:
             if not isfinite(value):
                 raise ValueError(f"{name} must be finite, got {value!r}")
         if self.segment_count <= 0:
-            raise ValueError(
-                f"segment_count must be positive, got {self.segment_count!r}"
-            )
+            raise ValueError(f"segment_count must be positive, got {self.segment_count!r}")
         if self.method not in VALID_SIBILANT_METHODS:
             raise ValueError(
-                "method must be one of "
-                + ", ".join(repr(m) for m in VALID_SIBILANT_METHODS)
+                "method must be one of " + ", ".join(repr(m) for m in VALID_SIBILANT_METHODS)
             )
 
     def to_dict(self) -> dict:
@@ -1001,8 +969,7 @@ class SibilantResult:
             method = data.get("method", "energy")
             if method not in VALID_SIBILANT_METHODS:
                 logger.warning(
-                    "Ignoring unrecognised SibilantResult method %r; "
-                    "dropping record.",
+                    "Ignoring unrecognised SibilantResult method %r; dropping record.",
                     method,
                 )
                 return None
@@ -1086,8 +1053,7 @@ class VoiceQualityPerceptionResult:
             )
         except (KeyError, TypeError, ValueError):
             logger.warning(
-                "Ignoring malformed VoiceQualityPerceptionResult payload; "
-                "dropping record.",
+                "Ignoring malformed VoiceQualityPerceptionResult payload; dropping record.",
                 exc_info=True,
             )
             return None
@@ -1123,8 +1089,7 @@ class MetricEvidence:
     def __post_init__(self) -> None:
         if self.confidence not in VALID_CONFIDENCE_LEVELS:
             raise ValueError(
-                "confidence must be one of "
-                + ", ".join(repr(c) for c in VALID_CONFIDENCE_LEVELS)
+                "confidence must be one of " + ", ".join(repr(c) for c in VALID_CONFIDENCE_LEVELS)
             )
         if not isinstance(self.reasons, tuple):
             object.__setattr__(self, "reasons", tuple(self.reasons))
@@ -1137,8 +1102,7 @@ class MetricEvidence:
         raw_confidence = data.get("confidence")
         if raw_confidence not in VALID_CONFIDENCE_LEVELS:
             logger.warning(
-                "Ignoring unrecognised MetricEvidence confidence %r; "
-                "treating as 'unavailable'.",
+                "Ignoring unrecognised MetricEvidence confidence %r; treating as 'unavailable'.",
                 raw_confidence,
             )
             raw_confidence = "unavailable"
@@ -1150,9 +1114,7 @@ class MetricEvidence:
                 type(raw_reasons).__name__,
             )
             raw_reasons = []
-        reasons = tuple(
-            str(r) for r in raw_reasons if isinstance(r, (str, int, float))
-        )
+        reasons = tuple(str(r) for r in raw_reasons if isinstance(r, (str, int, float)))
         return cls(confidence=confidence, reasons=reasons)
 
 
@@ -1180,9 +1142,7 @@ class F0TiltCoherence:
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.score <= 1.0:
-            raise ValueError(
-                f"score must be between 0.0 and 1.0, got {self.score!r}"
-            )
+            raise ValueError(f"score must be between 0.0 and 1.0, got {self.score!r}")
         if self.classification not in VALID_F0_TILT_COHERENCE_CLASSES:
             raise ValueError(
                 "classification must be one of "
@@ -1227,8 +1187,7 @@ class F0TiltCoherence:
         raw_classification = data.get("classification")
         if raw_classification not in VALID_F0_TILT_COHERENCE_CLASSES:
             logger.warning(
-                "Ignoring unrecognised F0TiltCoherence classification %r; "
-                "dropping record.",
+                "Ignoring unrecognised F0TiltCoherence classification %r; dropping record.",
                 raw_classification,
             )
             return None
@@ -1261,13 +1220,10 @@ class SpeakerSimilarityResult:
 
     def __post_init__(self) -> None:
         if not isfinite(self.cosine_similarity):
-            raise ValueError(
-                f"cosine_similarity must be finite, got {self.cosine_similarity!r}"
-            )
+            raise ValueError(f"cosine_similarity must be finite, got {self.cosine_similarity!r}")
         if not -1.0 <= self.cosine_similarity <= 1.0:
             raise ValueError(
-                "cosine_similarity must be between -1.0 and 1.0, got "
-                f"{self.cosine_similarity!r}"
+                f"cosine_similarity must be between -1.0 and 1.0, got {self.cosine_similarity!r}"
             )
         string_fields = {
             "reference_name": self.reference_name,
@@ -1346,9 +1302,7 @@ class AnalysisResult:
     # valid on the live analyzer output; do not depend on it surviving a
     # round trip through storage.
     voiced_times: np.ndarray | None = field(default=None, repr=False, compare=False)
-    timestamp: str = field(
-        default_factory=lambda: datetime.now(UTC).isoformat()
-    )
+    timestamp: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def __post_init__(self) -> None:
         if self.spectral_tilt is not None and not isfinite(self.spectral_tilt):
@@ -1397,8 +1351,7 @@ class AnalysisResult:
             result["measurement_warnings"] = list(self.measurement_warnings)
         if self.metric_evidence:
             result["metric_evidence"] = {
-                name: evidence.to_dict()
-                for name, evidence in self.metric_evidence.items()
+                name: evidence.to_dict() for name, evidence in self.metric_evidence.items()
             }
         if self.goal_profile != DEFAULT_PROFILE_KEY:
             result["goal_profile"] = self.goal_profile
@@ -1411,9 +1364,7 @@ class AnalysisResult:
     @classmethod
     def from_dict(cls, data: dict) -> AnalysisResult:
         voice_quality_payload = data.get("voice_quality")
-        if voice_quality_payload is not None and not isinstance(
-            voice_quality_payload, dict
-        ):
+        if voice_quality_payload is not None and not isinstance(voice_quality_payload, dict):
             logger.warning(
                 "voice_quality payload is %s, not dict; ignoring.",
                 type(voice_quality_payload).__name__,
@@ -1446,9 +1397,8 @@ class AnalysisResult:
             else None
         )
         voice_quality_perception_payload = data.get("voice_quality_perception")
-        if (
-            voice_quality_perception_payload is not None
-            and not isinstance(voice_quality_perception_payload, dict)
+        if voice_quality_perception_payload is not None and not isinstance(
+            voice_quality_perception_payload, dict
         ):
             logger.warning(
                 "voice_quality_perception payload is %s, not dict; ignoring.",
@@ -1460,9 +1410,8 @@ class AnalysisResult:
             else None
         )
         speaker_similarity_payload = data.get("speaker_similarity")
-        if (
-            speaker_similarity_payload is not None
-            and not isinstance(speaker_similarity_payload, dict)
+        if speaker_similarity_payload is not None and not isinstance(
+            speaker_similarity_payload, dict
         ):
             logger.warning(
                 "speaker_similarity payload is %s, not dict; ignoring.",
@@ -1485,9 +1434,7 @@ class AnalysisResult:
             from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 
             pitch_payload = data.get("pitch") or {}
-            legacy_median = pitch_payload.get("median") if isinstance(
-                pitch_payload, dict
-            ) else None
+            legacy_median = pitch_payload.get("median") if isinstance(pitch_payload, dict) else None
             if (
                 isinstance(legacy_median, (int, float))
                 and isfinite(float(legacy_median))

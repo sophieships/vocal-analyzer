@@ -96,9 +96,7 @@ def transcribe_mlx_whisper(
     segments: list[TranscriptSegment] = []
     for segment in segments_payload:
         if not isinstance(segment, Mapping):
-            raise TranscriptionPayloadError(
-                "mlx-whisper segment payload is not a mapping."
-            )
+            raise TranscriptionPayloadError("mlx-whisper segment payload is not a mapping.")
         words_payload = segment.get("words")
         if not isinstance(words_payload, list):
             raise TranscriptionPayloadError(
@@ -108,9 +106,7 @@ def transcribe_mlx_whisper(
             )
         for word in words_payload:
             if not isinstance(word, Mapping):
-                raise TranscriptionPayloadError(
-                    "mlx-whisper word payload is not a mapping."
-                )
+                raise TranscriptionPayloadError("mlx-whisper word payload is not a mapping.")
             text = str(_require_word_value(word, "word")).strip()
             try:
                 start = float(_require_word_value(word, "start"))

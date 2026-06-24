@@ -71,8 +71,7 @@ def resolve_whisper_backend(
     """
     if backend not in SUPPORTED_BACKENDS:
         raise ValueError(
-            f"Unsupported Whisper backend '{backend}'. "
-            f"Choose from: {', '.join(SUPPORTED_BACKENDS)}"
+            f"Unsupported Whisper backend '{backend}'. Choose from: {', '.join(SUPPORTED_BACKENDS)}"
         )
 
     if backend == "auto":

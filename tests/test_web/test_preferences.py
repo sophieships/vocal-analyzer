@@ -140,9 +140,7 @@ def test_load_strips_retired_recent_practice_block_any_version() -> None:
 def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
     """A saved Home holding only the retired block falls back to the default
     layout (empty parsed layouts are dropped, and reconcile fills defaults)."""
-    prefs = preferences_from_dict(
-        {"layout": {"home": [{"id": "p", "type": "recent_practice"}]}}
-    )
+    prefs = preferences_from_dict({"layout": {"home": [{"id": "p", "type": "recent_practice"}]}})
 
     assert "home" not in prefs.layout
 
@@ -235,9 +233,7 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
 
 def test_persist_patch_is_lock_guarded_read_modify_write(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
-    save_preferences(
-        Preferences(display=DisplayPrefs(resonance_unit="vtl_cm")), path
-    )
+    save_preferences(Preferences(display=DisplayPrefs(resonance_unit="vtl_cm")), path)
 
     updated = persist_preferences_patch(
         target_overrides={"pitch": TargetOverride(low=145.0, high=175.0)}, path=path

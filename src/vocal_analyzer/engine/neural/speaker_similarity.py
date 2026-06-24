@@ -35,14 +35,10 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     b = np.asarray(b, dtype=np.float64)
     if a.ndim != 1 or b.ndim != 1:
         raise ValueError(
-            f"cosine_similarity requires 1-D vectors, got shapes {a.shape} and "
-            f"{b.shape}"
+            f"cosine_similarity requires 1-D vectors, got shapes {a.shape} and {b.shape}"
         )
     if a.shape != b.shape:
-        raise ValueError(
-            f"cosine_similarity requires matching shapes, got {a.shape} and "
-            f"{b.shape}"
-        )
+        raise ValueError(f"cosine_similarity requires matching shapes, got {a.shape} and {b.shape}")
     if not np.all(np.isfinite(a)) or not np.all(np.isfinite(b)):
         raise ValueError("cosine_similarity inputs must be finite")
     norm_a = float(np.linalg.norm(a))

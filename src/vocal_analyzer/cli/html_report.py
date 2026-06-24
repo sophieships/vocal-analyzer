@@ -61,8 +61,6 @@ def _esc(text: str) -> str:
     return html.escape(str(text))
 
 
-
-
 # ── CSS ─────────────────────────────────────────────────────────────────
 
 _CSS = f"""\
@@ -317,6 +315,7 @@ dd {{
 
 # ── SVG helpers ─────────────────────────────────────────────────────────
 
+
 def _svg_gauge(
     value: float,
     ranges: MetricRanges,
@@ -343,10 +342,7 @@ def _svg_gauge(
         x1, y1 = _arc_point(a_start)
         x2, y2 = _arc_point(a_end)
         large = 1 if abs(a_start - a_end) > 180 else 0
-        return (
-            f"M {x1:.1f} {y1:.1f} "
-            f"A {r:.1f} {r:.1f} 0 {large} 1 {x2:.1f} {y2:.1f}"
-        )
+        return f"M {x1:.1f} {y1:.1f} A {r:.1f} {r:.1f} 0 {large} 1 {x2:.1f} {y2:.1f}"
 
     zones = [
         (ranges.masculine, HTML_COLORS["masculine"]),
@@ -384,13 +380,8 @@ def _svg_gauge(
         f'stroke="{needle_color}" stroke-width="2.5" '
         f'stroke-linecap="round"/>'
     )
-    paths.append(
-        f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="4" '
-        f'fill="{needle_color}"/>'
-    )
-    paths.append(
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="{TEXT_DIM}"/>'
-    )
+    paths.append(f'<circle cx="{nx:.1f}" cy="{ny:.1f}" r="4" fill="{needle_color}"/>')
+    paths.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="{TEXT_DIM}"/>')
 
     classification = ranges.classify(value)
     cls_color = HTML_COLORS[classification]
@@ -398,9 +389,7 @@ def _svg_gauge(
     return (
         f'<svg viewBox="0 0 {size} {size}" width="100%" '
         f'style="max-width:{size}px" '
-        f'aria-label="{label}: {value:.1f} {unit}">\n'
-        + "\n".join(paths)
-        + f"\n</svg>\n"
+        f'aria-label="{label}: {value:.1f} {unit}">\n' + "\n".join(paths) + f"\n</svg>\n"
         f'<div class="gauge-value" style="color:{cls_color}">'
         f"{value:.1f} {unit}</div>\n"
         f'<div class="gauge-class" style="color:{cls_color}">'
@@ -462,8 +451,7 @@ def _svg_spectrum_bar(
         f'style="max-width:{width}px" '
         f'preserveAspectRatio="xMidYMid meet" '
         f'aria-label="{ranges.metric_name}: '
-        f'{value:.1f} {ranges.unit}">\n'
-        + "\n".join(rects) + "\n" + diamond + "\n</svg>"
+        f'{value:.1f} {ranges.unit}">\n' + "\n".join(rects) + "\n" + diamond + "\n</svg>"
     )
 
 
@@ -488,13 +476,9 @@ def _svg_radar(
     grid_lines = []
     for frac in (0.25, 0.5, 0.75, 1.0):
         ring_r = frac * r_max
-        pts = " ".join(
-            f"{_point(i, ring_r)[0]:.1f},{_point(i, ring_r)[1]:.1f}"
-            for i in range(n)
-        )
+        pts = " ".join(f"{_point(i, ring_r)[0]:.1f},{_point(i, ring_r)[1]:.1f}" for i in range(n))
         grid_lines.append(
-            f'<polygon points="{pts}" fill="none" '
-            f'stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
+            f'<polygon points="{pts}" fill="none" stroke="{BORDER_SUBTLE}" stroke-width="0.5"/>'
         )
     for i in range(n):
         x, y = _point(i, r_max)
@@ -506,13 +490,10 @@ def _svg_radar(
 
     # Androgynous zone fill
     andro_pts = " ".join(
-        f"{_point(i, 0.5 * r_max)[0]:.1f},"
-        f"{_point(i, 0.5 * r_max)[1]:.1f}"
-        for i in range(n)
+        f"{_point(i, 0.5 * r_max)[0]:.1f},{_point(i, 0.5 * r_max)[1]:.1f}" for i in range(n)
     )
     grid_lines.append(
-        f'<polygon points="{andro_pts}" '
-        f'fill="{HTML_COLORS["androgynous"]}" opacity="0.04"/>'
+        f'<polygon points="{andro_pts}" fill="{HTML_COLORS["androgynous"]}" opacity="0.04"/>'
     )
 
     # Data polygon
@@ -562,9 +543,14 @@ def _svg_radar(
         f'<svg viewBox="0 0 {size} {size}" width="100%" '
         f'style="max-width:{size}px" '
         f'aria-label="Voice profile radar chart">\n'
-        + "\n".join(grid_lines) + "\n" + data_polygon + "\n"
-        + "\n".join(dots) + "\n"
-        + "\n".join(labels) + "\n</svg>"
+        + "\n".join(grid_lines)
+        + "\n"
+        + data_polygon
+        + "\n"
+        + "\n".join(dots)
+        + "\n"
+        + "\n".join(labels)
+        + "\n</svg>"
     )
 
 
@@ -576,11 +562,12 @@ def _svg_radar(
 
 # ── Section builders ────────────────────────────────────────────────────
 
+
 def _html_head(title: str) -> str:
     return (
         "<!DOCTYPE html>\n"
         f'<html lang="en">\n<head>\n'
-        f"<meta charset=\"utf-8\">\n"
+        f'<meta charset="utf-8">\n'
         f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{_esc(title)}</title>\n"
         f"<style>\n{_CSS}\n</style>\n"
@@ -663,7 +650,7 @@ def _html_coherence(metrics: list[MetricDisplay]) -> str:
         return ""
     badge = _confidence_badge_html(coherence)
     return (
-        '<h2>Coherence</h2>\n'
+        "<h2>Coherence</h2>\n"
         '<div class="card">\n'
         f"  <h3>{_esc(coherence.label)}{badge}</h3>\n"
         f'  <p style="margin:0">{_esc(coherence.formatted_value)}</p>\n'
@@ -710,9 +697,7 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
         f"</div>"
     )
     return (
-        '<h2>Spectrum</h2>\n'
-        '<div class="card">\n'
-        + "\n".join(rows) + "\n" + legend + "\n</div>\n"
+        '<h2>Spectrum</h2>\n<div class="card">\n' + "\n".join(rows) + "\n" + legend + "\n</div>\n"
     )
 
 
@@ -729,11 +714,7 @@ def _html_radar(metrics: list[MetricDisplay]) -> str:
                 break
     if not radar_metrics:
         return ""
-    return (
-        '<div class="card">\n<h3>Voice Profile</h3>\n'
-        + _svg_radar(radar_metrics)
-        + "\n</div>\n"
-    )
+    return '<div class="card">\n<h3>Voice Profile</h3>\n' + _svg_radar(radar_metrics) + "\n</div>\n"
 
 
 def _html_vowel_space(result: AnalysisResult) -> str:
@@ -745,16 +726,15 @@ def _html_vowel_space(result: AnalysisResult) -> str:
         color = VOWEL_DOT_COLORS.get(vc_name, TEXT_DIM)
         label = str(vc_data.get("label", vc_name))
         legend_items.append(
-            f'<span><span class="legend-dot" '
-            f'style="background:{color}"></span>'
-            f"{_esc(label)}</span>"
+            f'<span><span class="legend-dot" style="background:{color}"></span>{_esc(label)}</span>'
         )
     return (
         '<div class="card">\n'
-        '<h3>Vowel Space (F1 \u00d7 F2)</h3>\n'
+        "<h3>Vowel Space (F1 \u00d7 F2)</h3>\n"
         + svg
         + '\n<div class="legend">'
-        + " ".join(legend_items) + "</div>\n</div>\n"
+        + " ".join(legend_items)
+        + "</div>\n</div>\n"
     )
 
 
@@ -762,10 +742,8 @@ def _html_vowel_bars(result: AnalysisResult) -> str:
     if not result.formants.vowel_summaries:
         return ""
     return (
-        '<h2>Per-Vowel Resonance</h2>\n'
-        '<div class="card vowel-bars-wrap">\n'
-        + render_vowel_bars_svg(result)
-        + "\n</div>\n"
+        "<h2>Per-Vowel Resonance</h2>\n"
+        '<div class="card vowel-bars-wrap">\n' + render_vowel_bars_svg(result) + "\n</div>\n"
     )
 
 
@@ -776,13 +754,8 @@ def _html_vowel_table(result: AnalysisResult) -> str:
         return ""
     rows = []
     for vs in summaries:
-        label = VOWEL_CLASSES.get(
-            vs.vowel_class, {}
-        ).get("label", vs.vowel_class)
-        f3_str = (
-            f"{vs.f3_median:.0f} Hz"
-            if vs.f3_median is not None else "n/a"
-        )
+        label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+        f3_str = f"{vs.f3_median:.0f} Hz" if vs.f3_median is not None else "n/a"
         rows.append(
             f"<tr><td>{_esc(str(label))}</td>"
             f'<td class="num">{vs.count}</td>'
@@ -831,8 +804,7 @@ def _html_detailed(result: AnalysisResult) -> str:
         parts.append(f"<dt>F2 median</dt><dd>{wr.f2_median:.1f} Hz</dd>\n")
         parts.append(f"<dt>F3 median</dt><dd>{wr.f3_median:.1f} Hz</dd>\n")
         parts.append(
-            "<dt>Formant dispersion</dt><dd>"
-            f"{_format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
+            f"<dt>Formant dispersion</dt><dd>{_format_optional_hz(wr.formant_dispersion_hz)}</dd>\n"
         )
         parts.append(
             "<dt>Estimated VTL</dt><dd>"
@@ -856,18 +828,12 @@ def _html_detailed(result: AnalysisResult) -> str:
         voice_quality_value,
         voice_quality_note,
     ) = voice_quality_render_parts(result)
-    parts.append(
-        f"<dt>{_esc(voice_quality_label)}</dt><dd>{_esc(voice_quality_value)}</dd>\n"
-    )
+    parts.append(f"<dt>{_esc(voice_quality_label)}</dt><dd>{_esc(voice_quality_value)}</dd>\n")
     if voice_quality_note is not None:
         parts.append(f"<dt>Voice-quality note</dt><dd>{_esc(voice_quality_note)}</dd>\n")
-    parts.append(
-        f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n"
-    )
+    parts.append(f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n")
     if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
-        parts.append(
-            f"<dt>CPPS</dt><dd>{result.voice_quality.cpps_db:.1f} dB</dd>\n"
-        )
+        parts.append(f"<dt>CPPS</dt><dd>{result.voice_quality.cpps_db:.1f} dB</dd>\n")
     if result.voice_quality is not None:
         if result.voice_quality.alpha_ratio_db is not None:
             parts.append(
@@ -886,8 +852,7 @@ def _html_detailed(result: AnalysisResult) -> str:
             )
         if result.voice_quality.jitter_local_percent is not None:
             parts.append(
-                "<dt>Local jitter</dt><dd>"
-                f"{result.voice_quality.jitter_local_percent:.3f}%</dd>\n"
+                f"<dt>Local jitter</dt><dd>{result.voice_quality.jitter_local_percent:.3f}%</dd>\n"
             )
         if result.voice_quality.shimmer_local_percent is not None:
             parts.append(
@@ -900,18 +865,11 @@ def _html_detailed(result: AnalysisResult) -> str:
         sibilants = result.sibilants
         parts.append("<h3>Sibilant-Like Fricatives</h3>\n<dl>\n")
         parts.append(
-            "<dt>Center of gravity</dt><dd>"
-            f"{sibilants.center_of_gravity_hz:.0f} Hz</dd>\n"
+            f"<dt>Center of gravity</dt><dd>{sibilants.center_of_gravity_hz:.0f} Hz</dd>\n"
         )
-        parts.append(
-            f"<dt>Spread</dt><dd>{sibilants.spread_hz:.0f} Hz</dd>\n"
-        )
-        parts.append(
-            f"<dt>Skewness</dt><dd>{sibilants.skewness:.3f}</dd>\n"
-        )
-        parts.append(
-            f"<dt>Kurtosis</dt><dd>{sibilants.kurtosis:.3f}</dd>\n"
-        )
+        parts.append(f"<dt>Spread</dt><dd>{sibilants.spread_hz:.0f} Hz</dd>\n")
+        parts.append(f"<dt>Skewness</dt><dd>{sibilants.skewness:.3f}</dd>\n")
+        parts.append(f"<dt>Kurtosis</dt><dd>{sibilants.kurtosis:.3f}</dd>\n")
         parts.append(
             "<dt>Coverage</dt><dd>"
             f"{sibilants.segment_count} segment"
@@ -922,17 +880,10 @@ def _html_detailed(result: AnalysisResult) -> str:
 
     if result.speaker_similarity is not None:
         ss = result.speaker_similarity
-        parts.append(
-            "<h3>Speaker Similarity <small>(descriptive cue)</small></h3>\n"
-        )
+        parts.append("<h3>Speaker Similarity <small>(descriptive cue)</small></h3>\n")
         parts.append("<dl>\n")
-        parts.append(
-            "<dt>Cosine similarity</dt>"
-            f"<dd>{ss.cosine_similarity:.3f}</dd>\n"
-        )
-        parts.append(
-            f"<dt>Reference</dt><dd><code>{_esc(ss.reference_name)}</code></dd>\n"
-        )
+        parts.append(f"<dt>Cosine similarity</dt><dd>{ss.cosine_similarity:.3f}</dd>\n")
+        parts.append(f"<dt>Reference</dt><dd><code>{_esc(ss.reference_name)}</code></dd>\n")
         parts.append(
             "<dt>Embedding model</dt>"
             f"<dd>{_esc(ss.embedding_model_name)}"
@@ -966,12 +917,7 @@ def _html_summary_panel(summary: str) -> str:
     The summary paragraph is still data-oriented (it describes pitch /
     resonance / voice-quality findings) and stays visible.
     """
-    return (
-        '<div class="summary-panel">\n'
-        "<h3>Summary</h3>\n"
-        f"<p>{_esc(summary)}</p>\n"
-        "</div>\n"
-    )
+    return f'<div class="summary-panel">\n<h3>Summary</h3>\n<p>{_esc(summary)}</p>\n</div>\n'
 
 
 def _html_footer() -> str:
@@ -979,6 +925,7 @@ def _html_footer() -> str:
 
 
 # ── Public API ──────────────────────────────────────────────────────────
+
 
 def render_html(
     result: AnalysisResult,
@@ -1024,9 +971,7 @@ def render_html(
     radar = _html_radar(metrics)
     vowel_space = _html_vowel_space(result) if has_vowel_data else ""
     if radar and vowel_space:
-        sections.append(
-            f'<div class="viz-row">\n{radar}\n{vowel_space}\n</div>\n'
-        )
+        sections.append(f'<div class="viz-row">\n{radar}\n{vowel_space}\n</div>\n')
     elif radar:
         sections.append(radar)
 

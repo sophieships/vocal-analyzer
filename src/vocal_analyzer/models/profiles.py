@@ -96,11 +96,13 @@ class VoiceGoalProfile:
             )
 
 
-_BANDS: Mapping[str, MetricRanges] = MappingProxyType({
-    PITCH_METRIC: PITCH_RANGES,
-    RESONANCE_METRIC: FORMANT_DISPERSION_RANGES,
-    SPECTRAL_TILT_METRIC: SPECTRAL_TILT_RANGES,
-})
+_BANDS: Mapping[str, MetricRanges] = MappingProxyType(
+    {
+        PITCH_METRIC: PITCH_RANGES,
+        RESONANCE_METRIC: FORMANT_DISPERSION_RANGES,
+        SPECTRAL_TILT_METRIC: SPECTRAL_TILT_RANGES,
+    }
+)
 
 _REFERENCE_METRICS: frozenset[str] = frozenset({PITCH_METRIC, RESONANCE_METRIC})
 
@@ -113,38 +115,40 @@ FEMININE_REFERENCE = VoiceGoalProfile(
         "Default profile; preserves the historical interpretation."
     ),
     metric_targets=_BANDS,
-    target_labels=MappingProxyType({
-        PITCH_METRIC: "feminine",
-        RESONANCE_METRIC: "feminine",
-    }),
+    target_labels=MappingProxyType(
+        {
+            PITCH_METRIC: "feminine",
+            RESONANCE_METRIC: "feminine",
+        }
+    ),
     classify_metrics=_REFERENCE_METRICS,
 )
 
 MASCULINE_REFERENCE = VoiceGoalProfile(
     key="masculine_reference",
     display_name="Masculine reference",
-    description=(
-        "Overlay the masculine reference band on pitch and resonance."
-    ),
+    description=("Overlay the masculine reference band on pitch and resonance."),
     metric_targets=_BANDS,
-    target_labels=MappingProxyType({
-        PITCH_METRIC: "masculine",
-        RESONANCE_METRIC: "masculine",
-    }),
+    target_labels=MappingProxyType(
+        {
+            PITCH_METRIC: "masculine",
+            RESONANCE_METRIC: "masculine",
+        }
+    ),
     classify_metrics=_REFERENCE_METRICS,
 )
 
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",
-    description=(
-        "Overlay the androgynous reference band on pitch and resonance."
-    ),
+    description=("Overlay the androgynous reference band on pitch and resonance."),
     metric_targets=_BANDS,
-    target_labels=MappingProxyType({
-        PITCH_METRIC: "androgynous",
-        RESONANCE_METRIC: "androgynous",
-    }),
+    target_labels=MappingProxyType(
+        {
+            PITCH_METRIC: "androgynous",
+            RESONANCE_METRIC: "androgynous",
+        }
+    ),
     classify_metrics=_REFERENCE_METRICS,
 )
 
@@ -162,12 +166,14 @@ CUSTOM_TRACKING_ONLY = VoiceGoalProfile(
 )
 
 
-BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType({
-    FEMININE_REFERENCE.key: FEMININE_REFERENCE,
-    MASCULINE_REFERENCE.key: MASCULINE_REFERENCE,
-    ANDROGYNOUS_REFERENCE.key: ANDROGYNOUS_REFERENCE,
-    CUSTOM_TRACKING_ONLY.key: CUSTOM_TRACKING_ONLY,
-})
+BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType(
+    {
+        FEMININE_REFERENCE.key: FEMININE_REFERENCE,
+        MASCULINE_REFERENCE.key: MASCULINE_REFERENCE,
+        ANDROGYNOUS_REFERENCE.key: ANDROGYNOUS_REFERENCE,
+        CUSTOM_TRACKING_ONLY.key: CUSTOM_TRACKING_ONLY,
+    }
+)
 
 DEFAULT_PROFILE_KEY = FEMININE_REFERENCE.key
 
@@ -182,9 +188,7 @@ def validate_profile_key(key: str) -> str:
     """
     if key not in BUILTIN_PROFILES:
         valid = ", ".join(sorted(BUILTIN_PROFILES))
-        raise ValueError(
-            f"Unknown voice goal profile {key!r}. Valid profiles: {valid}."
-        )
+        raise ValueError(f"Unknown voice goal profile {key!r}. Valid profiles: {valid}.")
     return key
 
 
@@ -263,7 +267,8 @@ def resolve_effective_profile(
             continue  # degenerate band — keep the base, let Settings validate
         reshaped = replace(existing, low=new_low, high=new_high)
         new_targets[metric_key] = replace(
-            base_ranges, **{band_name: reshaped}  # type: ignore[arg-type]
+            base_ranges,
+            **{band_name: reshaped},  # type: ignore[arg-type]
         )
 
     classify = base.classify_metrics if show_classification else frozenset()

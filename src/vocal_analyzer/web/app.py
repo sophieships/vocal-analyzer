@@ -76,7 +76,8 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(title="Vocal Analyzer", version=__version__)
     app.add_exception_handler(
-        RequestValidationError, _validation_exception_handler,
+        RequestValidationError,
+        _validation_exception_handler,
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")

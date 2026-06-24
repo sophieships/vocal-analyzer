@@ -33,9 +33,7 @@ from platformdirs import user_data_dir
 logger = logging.getLogger(__name__)
 
 _MAX_NAME_LENGTH: Final[int] = 64
-_ALLOWED_NAME_CHARS: Final[frozenset[str]] = frozenset(
-    "abcdefghijklmnopqrstuvwxyz0123456789-_"
-)
+_ALLOWED_NAME_CHARS: Final[frozenset[str]] = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-_")
 _ENROLLMENT_SUBDIR: Final[str] = "enrollments"
 
 
@@ -128,8 +126,7 @@ def sanitize_name(name: str) -> str:
         raise ValueError("enrollment name must not be empty")
     if len(lowered) > _MAX_NAME_LENGTH:
         raise ValueError(
-            f"enrollment name must be {_MAX_NAME_LENGTH} characters or fewer, "
-            f"got {len(lowered)}"
+            f"enrollment name must be {_MAX_NAME_LENGTH} characters or fewer, got {len(lowered)}"
         )
     if lowered.startswith("."):
         raise ValueError("enrollment name must not start with a dot")
@@ -196,9 +193,7 @@ def load_enrollment(
     """Read an enrollment by name, raising if it does not exist."""
     path = _enrollment_path(name, directory=directory)
     if not path.exists():
-        raise EnrollmentNotFoundError(
-            f"no enrollment named {name!r} at {path}"
-        )
+        raise EnrollmentNotFoundError(f"no enrollment named {name!r} at {path}")
     data = json.loads(path.read_text())
     return Enrollment.from_dict(data)
 
@@ -233,7 +228,9 @@ def list_enrollments(directory: Path | None = None) -> list[Enrollment]:
             enrollments.append(Enrollment.from_dict(data))
         except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
             logger.warning(
-                "Skipping malformed enrollment file %s", path, exc_info=True,
+                "Skipping malformed enrollment file %s",
+                path,
+                exc_info=True,
             )
     enrollments.sort(key=lambda e: (e.created_at, e.name), reverse=True)
     return enrollments

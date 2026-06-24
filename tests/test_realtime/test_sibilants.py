@@ -72,7 +72,7 @@ def _stream_fricative_metrics():
     hop_size = round(HOP_DURATION_S * sample_rate_hz)
     views = []
     for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
-        frame = fixture.samples[start:start + frame_size]
+        frame = fixture.samples[start : start + frame_size]
         view = build_sibilant_frame_view(
             frame.astype(np.float64),
             float(sample_rate_hz),

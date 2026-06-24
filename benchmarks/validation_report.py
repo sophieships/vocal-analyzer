@@ -294,9 +294,7 @@ def _expected_value_aggregate(
         missing_count = int(payload["missing_count"])
         metric_payload: dict[str, object] = {
             **payload,
-            "missing_rate": round(missing_count / expected_count, 6)
-            if expected_count
-            else 0.0,
+            "missing_rate": round(missing_count / expected_count, 6) if expected_count else 0.0,
         }
         if differences:
             mean_difference = sum(differences) / len(differences)
@@ -353,11 +351,7 @@ def _voice_quality_aggregate(
     metrics: dict[str, dict[str, float | int]] = {}
     evidence_tiers = _evidence_tiers(rows)
     for path in VOICE_QUALITY_METRIC_PATHS:
-        values = [
-            value
-            for row in voice_rows
-            if (value := _numeric_metric(row, path)) is not None
-        ]
+        values = [value for row in voice_rows if (value := _numeric_metric(row, path)) is not None]
         missing_count = len(voice_rows) - len(values)
         payload: dict[str, float | int | str] = {
             "n": len(values),
@@ -517,9 +511,7 @@ def _voice_quality_comparator_agreement(
             missing_count = int(metric_payload["missing_count"])
             rendered_metric: dict[str, object] = {
                 **metric_payload,
-                "missing_rate": round(missing_count / expected_count, 6)
-                if expected_count
-                else 0.0,
+                "missing_rate": round(missing_count / expected_count, 6) if expected_count else 0.0,
             }
             if differences:
                 rendered_metric.update(
@@ -527,10 +519,7 @@ def _voice_quality_comparator_agreement(
                         "bias": round(sum(differences) / len(differences), 6),
                         "mae": round(sum(absolute_errors) / len(absolute_errors), 6),
                         "rmse": round(
-                            sqrt(
-                                sum(value * value for value in differences)
-                                / len(differences)
-                            ),
+                            sqrt(sum(value * value for value in differences) / len(differences)),
                             6,
                         ),
                         "max_abs_error": round(max(absolute_errors), 6),
@@ -694,17 +683,13 @@ def _metric_missing_rates_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[s
         metric_payloads[metric_path] = {
             "checked_count": checked_count,
             "missing_count": missing_count,
-            "missing_rate": round(missing_count / checked_count, 6)
-            if checked_count
-            else 0.0,
+            "missing_rate": round(missing_count / checked_count, 6) if checked_count else 0.0,
         }
     return {
         "overall": {
             "checked_count": total_checks,
             "missing_count": total_missing,
-            "missing_rate": round(total_missing / total_checks, 6)
-            if total_checks
-            else 0.0,
+            "missing_rate": round(total_missing / total_checks, 6) if total_checks else 0.0,
         },
         "metrics": metric_payloads,
     }
@@ -729,9 +714,7 @@ def _confidence_downgrade_for_rows(rows: Sequence[BenchmarkResultRow]) -> dict[s
     return {
         "evidence_count": evidence_count,
         "downgraded_count": downgraded_count,
-        "downgrade_rate": round(downgraded_count / evidence_count, 6)
-        if evidence_count
-        else 0.0,
+        "downgrade_rate": round(downgraded_count / evidence_count, 6) if evidence_count else 0.0,
         "confidence_counts": dict(sorted(confidence_counts.items())),
         "reason_counts": dict(sorted(reason_counts.items())),
     }

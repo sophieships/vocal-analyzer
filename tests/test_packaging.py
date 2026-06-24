@@ -65,8 +65,7 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
     assert not prefix_offenders, f"excluded-prefix paths leaked into wheel: {prefix_offenders}"
 
     audio_offenders = [
-        n for n in names
-        if n.startswith("benchmarks/") and Path(n).suffix.lower() in AUDIO_SUFFIXES
+        n for n in names if n.startswith("benchmarks/") and Path(n).suffix.lower() in AUDIO_SUFFIXES
     ]
     assert not audio_offenders, f"audio payloads leaked into wheel: {audio_offenders}"
 

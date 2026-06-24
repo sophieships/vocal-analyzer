@@ -57,9 +57,7 @@ def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) ->
     assert summary.jobs_indexed == 1
     assert json.loads(history_path.read_text())[0]["schema_version"] == SESSION_SCHEMA_VERSION
     assert (
-        json.loads((sessions_root / "session-1" / "web_result.json").read_text())[
-            "schema_version"
-        ]
+        json.loads((sessions_root / "session-1" / "web_result.json").read_text())["schema_version"]
         == WEB_SCHEMA_VERSION
     )
     job = JobStore(tmp_path).get("session-1")
@@ -101,8 +99,9 @@ def test_migrate_storage_reports_corrupt_history(tmp_path: Path) -> None:
 def test_rebuild_index_preserves_existing_job_blobs(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     store.create(
-        Job.new(id="post-migration", filename="voice.wav", label="voice.wav")
-        .with_updates(status="done", phase="done", result={"analysis": {"pitch": {}}})
+        Job.new(id="post-migration", filename="voice.wav", label="voice.wav").with_updates(
+            status="done", phase="done", result={"analysis": {"pitch": {}}}
+        )
     )
     (tmp_path / "history.json").write_text("[]")
 

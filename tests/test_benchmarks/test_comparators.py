@@ -246,12 +246,8 @@ def test_voice_quality_offline_reference_loads_frozen_values() -> None:
     assert result["comparator"] == "voice_quality_offline"
     assert result["status"] == "ok"
     assert result["values"]["voice_quality.cpps_db"] == pytest.approx(18.44)
-    assert result["values"]["voice_quality.jitter_local_percent"] == pytest.approx(
-        0.0116202144
-    )
-    assert result["values"]["voice_quality.shimmer_local_percent"] == pytest.approx(
-        1.04955885
-    )
+    assert result["values"]["voice_quality.jitter_local_percent"] == pytest.approx(0.0116202144)
+    assert result["values"]["voice_quality.shimmer_local_percent"] == pytest.approx(1.04955885)
 
 
 def test_opensmile_rows_from_features_converts_units() -> None:
@@ -336,8 +332,7 @@ def test_voice_quality_offline_reference_rejects_malformed_csv(tmp_path: Path) -
 def test_voice_quality_offline_reference_handles_short_rows(tmp_path: Path) -> None:
     reference_csv = tmp_path / "refs.csv"
     reference_csv.write_text(
-        "entry_id,comparator,metric_path,value\n"
-        "entry,voice_quality_offline,voice_quality.cpps_db\n"
+        "entry_id,comparator,metric_path,value\nentry,voice_quality_offline,voice_quality.cpps_db\n"
     )
 
     result = comparators.voice_quality_offline_reference("entry", reference_csv)

@@ -218,10 +218,12 @@ def grouped_k_fold_indices(
         test_groups = set(fold_groups)
         test_indices = np.flatnonzero([group in test_groups for group in group_array])
         train_indices = np.flatnonzero([group not in test_groups for group in group_array])
-        folds.append((
-            train_indices.astype(np.int64),
-            test_indices.astype(np.int64),
-        ))
+        folds.append(
+            (
+                train_indices.astype(np.int64),
+                test_indices.astype(np.int64),
+            )
+        )
     return tuple(folds)
 
 
@@ -258,15 +260,17 @@ def score_predictions(
             bootstrap_iterations=bootstrap_iterations,
             rng=rng,
         )
-        metrics.append(TargetRegressionMetrics(
-            target_name=target_name,
-            r2=r2,
-            mae=mae,
-            r2_ci_low=r2_ci[0],
-            r2_ci_high=r2_ci[1],
-            mae_ci_low=mae_ci[0],
-            mae_ci_high=mae_ci[1],
-        ))
+        metrics.append(
+            TargetRegressionMetrics(
+                target_name=target_name,
+                r2=r2,
+                mae=mae,
+                r2_ci_low=r2_ci[0],
+                r2_ci_high=r2_ci[1],
+                mae_ci_low=mae_ci[0],
+                mae_ci_high=mae_ci[1],
+            )
+        )
     return RegressionScore(target_metrics=tuple(metrics), n_samples=truth.shape[0])
 
 

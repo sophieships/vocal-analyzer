@@ -47,8 +47,7 @@ def serve(
     app = create_app()
 
     console.print(
-        f"[bold]Vocal Analyzer[/bold] web interface starting at "
-        f"[cyan]http://{host}:{port}[/cyan]"
+        f"[bold]Vocal Analyzer[/bold] web interface starting at [cyan]http://{host}:{port}[/cyan]"
     )
 
     if not no_open:

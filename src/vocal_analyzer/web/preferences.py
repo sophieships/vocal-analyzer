@@ -73,14 +73,8 @@ class TargetOverride:
             if not isinstance(value, int | float):
                 raise ValueError(f"TargetOverride.{name} must be a number, got {value!r}.")
             if not math.isfinite(value):
-                raise ValueError(
-                    f"TargetOverride.{name} must be a finite number, got {value!r}."
-                )
-        if (
-            self.low is not None
-            and self.high is not None
-            and not self.low < self.high
-        ):
+                raise ValueError(f"TargetOverride.{name} must be a finite number, got {value!r}.")
+        if self.low is not None and self.high is not None and not self.low < self.high:
             raise ValueError(
                 f"TargetOverride requires low < high, got low={self.low}, high={self.high}."
             )
@@ -131,8 +125,7 @@ class DisplayPrefs:
     def __post_init__(self) -> None:
         if self.resonance_unit not in RESONANCE_UNITS:
             raise ValueError(
-                f"resonance_unit must be one of {RESONANCE_UNITS}, "
-                f"got {self.resonance_unit!r}."
+                f"resonance_unit must be one of {RESONANCE_UNITS}, got {self.resonance_unit!r}."
             )
         if self.default_timeline_zoom not in TIMELINE_ZOOMS:
             raise ValueError(
@@ -178,8 +171,7 @@ class Preferences:
         return {
             "schema_version": self.schema_version,
             "target_overrides": {
-                metric: override.to_dict()
-                for metric, override in self.target_overrides.items()
+                metric: override.to_dict() for metric, override in self.target_overrides.items()
             },
             "layout": {
                 surface: [block.to_dict() for block in blocks]
@@ -251,9 +243,7 @@ def _parse_display(raw: object) -> DisplayPrefs:
     try:
         return DisplayPrefs(
             resonance_unit=raw.get("resonance_unit", DEFAULT_RESONANCE_UNIT),
-            default_timeline_zoom=raw.get(
-                "default_timeline_zoom", DEFAULT_TIMELINE_ZOOM
-            ),
+            default_timeline_zoom=raw.get("default_timeline_zoom", DEFAULT_TIMELINE_ZOOM),
         )
     except (ValueError, TypeError) as exc:
         logger.warning("Ignoring invalid display prefs (%s); using defaults.", exc)
@@ -304,9 +294,7 @@ def _strip_retired_home_blocks(data: dict[str, object]) -> None:
     ]
     if len(kept) == len(home):
         return
-    logger.info(
-        "Stripping %d retired block(s) from the saved home layout.", len(home) - len(kept)
-    )
+    logger.info("Stripping %d retired block(s) from the saved home layout.", len(home) - len(kept))
     # Replace the layout dict rather than writing into it — _migrate gets a
     # shallow copy, so the nested dicts still belong to the caller's document.
     new_layout = dict(layout)
@@ -334,9 +322,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
         with prefs_path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, json.JSONDecodeError) as exc:
-        logger.warning(
-            "Failed to read preferences file %s (%s); using defaults.", prefs_path, exc
-        )
+        logger.warning("Failed to read preferences file %s (%s); using defaults.", prefs_path, exc)
         return Preferences()
     if not isinstance(data, dict):
         logger.warning("Preferences file %s is not an object; using defaults.", prefs_path)

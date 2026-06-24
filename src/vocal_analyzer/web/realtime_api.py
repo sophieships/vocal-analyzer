@@ -108,9 +108,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                     # finalizes the audio it already captured instead of dropping
                     # it; whichever cap fires, the recording is kept only when it
                     # is long enough to analyze (otherwise discarded as a timeout).
-                    reason = (
-                        "duration_cap" if exc.kind == "duration" else "idle_timeout"
-                    )
+                    reason = "duration_cap" if exc.kind == "duration" else "idle_timeout"
                     await _finalize_and_send_stop(
                         websocket,
                         connection,
@@ -171,9 +169,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         frame,
                         channel_count=connection.session.config.channel_count,
                     )
-                    await asyncio.to_thread(
-                        connection.recorder.append_samples, interleaved
-                    )
+                    await asyncio.to_thread(connection.recorder.append_samples, interleaved)
                     connection.session.enqueue_samples(mono)
                 except RealtimeSessionDurationExceededError as exc:
                     # Cap reached mid-stream: finalize what we captured rather
@@ -368,11 +364,7 @@ def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
         }
     if not isinstance(raw_config, Mapping):
         raise ValueError("config must be an object")
-    config_payload = {
-        key: value
-        for key, value in raw_config.items()
-        if key not in _PROFILE_KEYS
-    }
+    config_payload = {key: value for key, value in raw_config.items() if key not in _PROFILE_KEYS}
     config_payload.setdefault("schema_version", REALTIME_CONFIG_SCHEMA)
     return RealtimeConfig.from_dict(config_payload)
 
@@ -536,9 +528,7 @@ async def _receive_realtime_message(
 ) -> dict[str, Any]:
     remaining_wall_s = wall_deadline_s - time.monotonic()
     if remaining_wall_s <= 0:
-        raise _RealtimeReceiveTimeoutError(
-            "Realtime session duration exceeded.", kind="duration"
-        )
+        raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.", kind="duration")
     timeout_s = min(REALTIME_IDLE_TIMEOUT_S, remaining_wall_s)
     if sender_task is None:
         try:

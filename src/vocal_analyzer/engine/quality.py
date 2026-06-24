@@ -144,10 +144,7 @@ def estimate_snr_db(
     voiced_energies = frame_energies[voiced_flags]
     unvoiced_energies = frame_energies[~voiced_flags]
 
-    if (
-        voiced_energies.size < _MIN_FRAMES_PER_POOL
-        or unvoiced_energies.size < _MIN_FRAMES_PER_POOL
-    ):
+    if voiced_energies.size < _MIN_FRAMES_PER_POOL or unvoiced_energies.size < _MIN_FRAMES_PER_POOL:
         return None
 
     mean_voiced = float(np.mean(voiced_energies))
