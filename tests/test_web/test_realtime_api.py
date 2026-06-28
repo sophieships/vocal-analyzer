@@ -163,6 +163,129 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
         assert submitted == ["analysis"]
 
 
+def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -> None:
+    """A hold-mode session that hits the absolute (wall) cap — without an
+    explicit stop — must still create a *held* job, exactly like explicit stop.
+
+    This pins ``hold_final_audio``'s promise that *every* finalize path (explicit
+    stop AND the idle/duration caps) holds the take. Only explicit stop was
+    covered before. If this regressed, a practice take that hit a cap would be
+    auto-analyzed and persisted as a ``queued`` job without the user's Save, and
+    the client's Discard DELETE would 404 because the job is queued, not held.
+    """
+    # Lower the wall cap so the receive loop trips the absolute-duration cap
+    # shortly after connect; keep the idle cap high so the fired cap is
+    # unambiguously the duration cap (timeout_s = min(idle, wall_remaining)).
+    store, submitted, message = _run_held_session_until_cap_finalizes(
+        tmp_path,
+        monkeypatch,
+        idle_timeout_s=5.0,
+        wall_timeout_s=0.2,
+    )
+
+    # The cap-triggered finalize held the take and labelled the stopped frame
+    # with the cap reason, just like explicit stop holds it.
+    assert message["held"] is True
+    assert message["reason"] == "duration_cap"
+
+    job = store.get(message["job_id"])
+    assert job is not None
+    assert job.status == "held"
+    assert job.label == "Pitch glide"
+    assert job.audio_path is not None
+    assert Path(job.audio_path).exists()
+    assert submitted == []  # a held take is never auto-analyzed by a cap
+
+
+def test_realtime_idle_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -> None:
+    """The idle cap is a distinct trigger path from the wall cap, but it too must
+    hold a hold-mode take (symmetry with ``..._duration_cap_with_hold...``).
+
+    Guards against a regression that special-cased only one cap's finalize/hold
+    handling. The wall cap is kept high so the fired cap is unambiguously idle.
+    """
+    # Lower the idle cap and keep the wall cap high so the receive loop times out
+    # on idle (not duration); the fired cap is unambiguously the idle cap.
+    store, submitted, message = _run_held_session_until_cap_finalizes(
+        tmp_path,
+        monkeypatch,
+        idle_timeout_s=0.2,
+        wall_timeout_s=5.0,
+    )
+
+    assert message["held"] is True
+    assert message["reason"] == "idle_timeout"
+
+    job = store.get(message["job_id"])
+    assert job is not None
+    assert job.status == "held"
+    assert job.label == "Pitch glide"
+    assert job.audio_path is not None
+    assert Path(job.audio_path).exists()
+    assert submitted == []  # a held take is never auto-analyzed by a cap
+
+
+def _run_held_session_until_cap_finalizes(
+    tmp_path,
+    monkeypatch,
+    *,
+    idle_timeout_s: float,
+    wall_timeout_s: float,
+) -> tuple[object, list[str], dict]:
+    """Start a hold-mode session, send one long-enough audio frame, then stop
+    sending so the receive loop trips a cap and finalizes via
+    ``_finalize_and_send_stop`` — no explicit ``stop`` control is sent.
+
+    Returns the ``(JobStore, submitted, stopped_message)`` so the caller can
+    assert the held-job outcome and which cap reason fired.
+    """
+    from vocal_analyzer.storage.jobs import JobStore
+    from vocal_analyzer.web import api, realtime_api
+
+    store = JobStore(tmp_path / "jobstore")
+    monkeypatch.setattr(api, "_job_store", store)
+    submitted: list[str] = []
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", idle_timeout_s)
+    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", wall_timeout_s)
+
+    fixture = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=1.5,  # past MIN_DURATION_SECONDS so finalize keeps the take
+    )
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": config.to_dict(),
+                "finalize": {"mode": "hold", "label": "Pitch glide"},
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        while True:
+            message = websocket.receive_json()
+            if message["type"] == "stopped":
+                break
+            assert message["type"] == "packet"
+
+        # The held take stays out of the session list until the user Saves it.
+        sessions = client.get("/api/v1/sessions").json()
+        assert all(item["id"] != message["job_id"] for item in sessions["items"])
+
+    return store, submitted, message
+
+
 def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
     with (
         TestClient(create_app()) as client,
