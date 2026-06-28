@@ -32,6 +32,7 @@ from vocal_analyzer.engine.transcription import (
     WhisperModelName,
 )
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
+from vocal_analyzer.storage.atomic import atomic_write_text
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +185,9 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
         f'goal_profile = "{config.goal_profile}"\n'
         f"show_classification = {str(config.show_classification).lower()}\n"
     )
-    config_path.write_text(body, encoding="utf-8")
+    # Crash-safe: a kill or full disk mid-save leaves the previous config.toml
+    # readable rather than a truncated, unparsable file.
+    atomic_write_text(config_path, body)
     return config_path
 
 
