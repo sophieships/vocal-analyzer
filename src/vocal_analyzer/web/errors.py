@@ -16,6 +16,7 @@ The ``error`` field duplicates ``message`` for clients that read
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,7 +26,7 @@ _PYDANTIC_VALUE_ERROR_PREFIX = "Value error, "
 
 
 def format_pydantic_message(
-    errors: list[dict[str, Any]],
+    errors: Sequence[Mapping[str, Any]],
 ) -> str:
     """Render a Pydantic error list as a one-line human-readable message.
 
@@ -48,7 +49,7 @@ def format_pydantic_message(
 
 
 def scrub_pydantic_errors(
-    errors: list[dict[str, Any]],
+    errors: Sequence[Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
     """Strip non-JSON-serializable fields from a Pydantic error list.
 

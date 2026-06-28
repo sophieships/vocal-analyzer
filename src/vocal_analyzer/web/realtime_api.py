@@ -8,7 +8,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
@@ -525,7 +525,7 @@ async def _receive_realtime_message(
     *,
     sender_task: asyncio.Task[None] | None = None,
     wall_deadline_s: float,
-) -> dict[str, Any]:
+) -> MutableMapping[str, Any]:
     remaining_wall_s = wall_deadline_s - time.monotonic()
     if remaining_wall_s <= 0:
         raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.", kind="duration")

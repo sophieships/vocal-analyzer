@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import html
 
-from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
+from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
 from vocal_analyzer.models.results import AnalysisResult
 
 VOWEL_DOT_COLORS: dict[str, str] = {
@@ -223,7 +223,7 @@ def render_vowel_bars_svg(
             f'font-family="Menlo,Consolas,monospace">'
             f"{vs.f2_median:.0f}</text>"
         )
-        label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+        label = vowel_class_label(vs.vowel_class)
         short = label.split("(")[0].strip() if "(" in label else label
         bars.append(
             f'<text x="{bx + bar_w / 2:.1f}" '

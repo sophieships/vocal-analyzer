@@ -76,8 +76,8 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
         return PracticeRecord(
             id=str(record["id"]),
             timestamp=str(record["timestamp"]),
-            duration_seconds=float(record["duration_seconds"]),
-            percent_in_target=float(record["percent_in_target"]),
+            duration_seconds=_req_float(record["duration_seconds"]),
+            percent_in_target=_req_float(record["percent_in_target"]),
             exercise=(None if record.get("exercise") is None else str(record["exercise"])),
             median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
@@ -97,6 +97,12 @@ def _opt_float(value: object) -> float | None:
         return float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
+
+
+def _req_float(value: object) -> float:
+    """Coerce a required raw field to float; non-numeric input raises, and the
+    caller's ``except`` drops the malformed record."""
+    return float(value)  # type: ignore[arg-type]
 
 
 # Client-supplied payload fields. Excludes ``id`` (identical by construction on

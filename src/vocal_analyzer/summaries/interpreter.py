@@ -15,6 +15,8 @@ and Markdown report.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
@@ -41,7 +43,7 @@ _REASON_DISPLAY: dict[str, str] = {
 }
 
 
-def _render_reasons(reasons: list[str]) -> str:
+def _render_reasons(reasons: Sequence[str]) -> str:
     """Render reason token codes as a comma-separated display string."""
     return ", ".join(_REASON_DISPLAY.get(reason, reason.replace("_", " ")) for reason in reasons)
 

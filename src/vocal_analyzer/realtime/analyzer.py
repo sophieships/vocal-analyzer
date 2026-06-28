@@ -79,7 +79,7 @@ class StreamingAnalyzer:
         # periodic enough to pass the autocorrelation confidence gate, so the
         # pitch and resonance estimators also require at least this much
         # signal before a frame may read as voiced.
-        self._min_voiced_rms = max(1e-4, 10.0 ** (self.config.min_level_dbfs / 20.0))
+        self._min_voiced_rms: float = max(1e-4, 10.0 ** (self.config.min_level_dbfs / 20.0))
         # Rolling per-packet RMS history backing the adaptive gate.
         self._noise_rms: deque[float] = deque(
             maxlen=max(1, round(NOISE_FLOOR_WINDOW_S / self.config.packet_duration_s))
@@ -173,8 +173,8 @@ class StreamingAnalyzer:
         """
         if not self._noise_rms:
             return self._min_voiced_rms
-        margin = 10.0 ** (NOISE_FLOOR_MARGIN_DB / 20.0)
-        ceiling = 10.0 ** (ADAPTIVE_GATE_CEILING_DBFS / 20.0)
+        margin: float = 10.0 ** (NOISE_FLOOR_MARGIN_DB / 20.0)
+        ceiling: float = 10.0 ** (ADAPTIVE_GATE_CEILING_DBFS / 20.0)
         adaptive = min(min(self._noise_rms) * margin, ceiling)
         # The ceiling bounds only the adaptive term: a configured absolute
         # floor above -30 dBFS still wins, by explicit user choice.
@@ -194,7 +194,7 @@ class StreamingAnalyzer:
     def _frame_metrics(
         self,
         timestamp_s: float,
-        levels,
+        levels: LevelMetrics,
         pitch: PitchEstimate | None,
     ) -> RealtimeFrameMetrics:
         if pitch is None:

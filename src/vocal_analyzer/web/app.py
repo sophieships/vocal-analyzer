@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
+from os import PathLike
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.types import Scope
 
 from vocal_analyzer import __version__
 from vocal_analyzer.web.api import reconcile_abandoned_jobs, router
@@ -35,8 +39,14 @@ class RevalidatingStaticFiles(StaticFiles):
     pays nothing for always being current.
     """
 
-    def file_response(self, *args: object, **kwargs: object) -> object:
-        response = super().file_response(*args, **kwargs)
+    def file_response(
+        self,
+        full_path: str | PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
         response.headers["Cache-Control"] = "no-cache"
         return response
 
@@ -44,7 +54,7 @@ class RevalidatingStaticFiles(StaticFiles):
 async def _validation_exception_handler(
     request: Request,
     exc: RequestValidationError,
-) -> object:
+) -> Response:
     """Render FastAPI-driven 422s with the structured error envelope.
 
     Without this override, validation failures from things like
@@ -77,7 +87,10 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Vocal Analyzer", version=__version__)
     app.add_exception_handler(
         RequestValidationError,
-        _validation_exception_handler,
+        # Starlette types the handler's exc param as the base ``Exception``;
+        # ours narrows to ``RequestValidationError`` (the registered type), which
+        # is correct at runtime but not assignable to the stub's signature.
+        _validation_exception_handler,  # type: ignore[arg-type]
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")

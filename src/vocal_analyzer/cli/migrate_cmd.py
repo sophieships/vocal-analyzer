@@ -187,10 +187,10 @@ def migrate_storage(
                 if job_id in indexed_ids:
                     continue
                 try:
-                    job = store.get(job_id)
-                    if job is None:
+                    stored_job = store.get(job_id)
+                    if stored_job is None:
                         continue
-                    store.create(job)
+                    store.create(stored_job)
                     indexed_ids.add(job_id)
                     jobs_indexed += 1
                 except Exception as exc:

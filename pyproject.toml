@@ -64,6 +64,8 @@ exclude = [
 "benchmarks/perception/pvqd_voice_quality_v1_report.json" = "benchmarks/perception/pvqd_voice_quality_v1_report.json"
 "benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
+# PEP 561 marker so downstream consumers type-check against our annotations.
+"src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -106,11 +108,9 @@ module = [
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = [
-    "vocal_analyzer.engine.*",
-    "vocal_analyzer.models.*",
-    "vocal_analyzer.perception.*",
-]
+# Strict typing across the whole package. ``make typecheck`` runs
+# ``mypy src/vocal_analyzer``; every module is annotated and green.
+module = ["vocal_analyzer.*"]
 disallow_untyped_defs = true
 warn_return_any = true
 

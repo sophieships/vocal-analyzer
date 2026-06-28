@@ -12,7 +12,7 @@ sent an empty input, please use the default").
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
@@ -21,6 +21,8 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
     VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
+    SibilantAnalysisMethod,
+    SpeakerSimilarityMethod,
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
@@ -247,13 +249,17 @@ class AnalysisSettings(BaseDTO):
         if self.optimize_formant_ceiling is not None:
             config.optimize_formant_ceiling = self.optimize_formant_ceiling
         if self.sibilant_method is not None:
-            config.sibilant_method = self.sibilant_method
+            # The field_validator above guarantees membership in
+            # VALID_SIBILANT_ANALYSIS_METHODS, so this str -> Literal cast is safe.
+            config.sibilant_method = cast("SibilantAnalysisMethod", self.sibilant_method)
 
         if self.speaker_reference is not None:
             config.speaker_reference_name = self.speaker_reference
 
         if self.speaker_similarity_method is not None:
-            config.speaker_similarity_method = self.speaker_similarity_method
+            config.speaker_similarity_method = cast(
+                "SpeakerSimilarityMethod", self.speaker_similarity_method
+            )
         elif config.speaker_reference_name is not None:
             config.speaker_similarity_method = "cosine"
 

@@ -11,7 +11,7 @@ import queue
 import shutil
 import tempfile
 import uuid
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
@@ -79,7 +79,7 @@ from vocal_analyzer.models.timeline import (
     SegmentLayerStatus,
     TimelineData,
 )
-from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -330,8 +330,8 @@ def run_workspace_analysis(
     workspace: AnalysisWorkspace,
     *,
     config: AnalysisConfig,
-    transcript_segments=None,
-):
+    transcript_segments: list[TranscriptSegment] | None = None,
+) -> AnalysisResult:
     """Analyze an already-prepared acoustic workspace."""
     return _analyze_workspace(
         workspace,
@@ -340,7 +340,7 @@ def run_workspace_analysis(
     )
 
 
-def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace):
+def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace) -> TimelineData:
     """Extract timeline data from a prepared workspace."""
     return _extract_timeline_from_workspace(workspace)
 
@@ -372,22 +372,27 @@ def _settings_from_form(
     handler can convert it into a ``CODE_VALIDATION_FAILED`` envelope
     without leaking pydantic internals into the wire format.
     """
+    # These come straight off the HTML form as raw strings; AnalysisSettings'
+    # ``mode="before"`` field validators coerce them (e.g. "true" -> bool,
+    # the model/backend aliases -> whisper_* fields). model_validate is the
+    # type-clean entry point for that loosely-typed input.
+    raw: dict[str, object | None] = {
+        "pitch_floor": pitch_floor,
+        "pitch_ceiling": pitch_ceiling,
+        "formant_mode": formant_mode,
+        "adaptive_pitch": adaptive_pitch,
+        "optimize_formant_ceiling": optimize_formant_ceiling,
+        "model": model,
+        "backend": backend,
+        "goal_profile": goal_profile,
+        "sibilant_method": sibilant_method,
+        "alignment_backend": alignment_backend,
+        "alignment_language": alignment_language,
+        "speaker_similarity_method": speaker_similarity_method,
+        "speaker_reference": speaker_reference,
+    }
     try:
-        return AnalysisSettings(
-            pitch_floor=pitch_floor,
-            pitch_ceiling=pitch_ceiling,
-            formant_mode=formant_mode,
-            adaptive_pitch=adaptive_pitch,
-            optimize_formant_ceiling=optimize_formant_ceiling,
-            model=model,
-            backend=backend,
-            goal_profile=goal_profile,
-            sibilant_method=sibilant_method,
-            alignment_backend=alignment_backend,
-            alignment_language=alignment_language,
-            speaker_similarity_method=speaker_similarity_method,
-            speaker_reference=speaker_reference,
-        )
+        return AnalysisSettings.model_validate(raw)
     except ValidationError as exc:
         raise ValueError(_format_validation_error(exc)) from exc
 
@@ -1604,7 +1609,7 @@ async def create_reference(
 
 
 @router.delete("/references/{name}")
-async def delete_reference(name: str):
+async def delete_reference(name: str) -> Response:
     """Delete a speaker reference enrollment."""
     try:
         normalized_name = sanitize_name(name)
@@ -1712,7 +1717,7 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 
 
 @router.get("/jobs/{job_id}/events")
-async def job_events(job_id: str):
+async def job_events(job_id: str) -> Response:
     """Stream job progress events to the dashboard via Server-Sent Events."""
     _expire_jobs()
     try:
@@ -1737,7 +1742,7 @@ async def job_events(job_id: str):
             ),
         )
 
-    def _iter_events():
+    def _iter_events() -> Iterator[str]:
         subscriber = _event_bus.subscribe(job_id)
         try:
             latest = _get_job_store().get(job_id)
@@ -1807,7 +1812,7 @@ async def job_events(job_id: str):
 
 
 @router.get("/jobs/{job_id}/audio")
-async def get_audio(job_id: str):
+async def get_audio(job_id: str) -> Response:
     """Serve the uploaded audio file back for playback."""
     from fastapi.responses import FileResponse
 
@@ -2089,13 +2094,13 @@ def _session_audio_response(session_id: str) -> Response:
 
 
 @router.get("/sessions/{session_id}/audio")
-async def get_session_audio(session_id: str):
+async def get_session_audio(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     return _session_audio_response(session_id)
 
 
 @router.head("/sessions/{session_id}/audio")
-async def head_session_audio(session_id: str):
+async def head_session_audio(session_id: str) -> Response:
     """Check whether persisted session audio is available for download."""
     return _session_audio_response(session_id)
 
@@ -2368,7 +2373,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
 
 @router.delete("/sessions/{session_id}")
-async def delete_session(session_id: str):
+async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     try:
         session = _get_job_store().get(session_id)

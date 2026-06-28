@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
-from typing import TypedDict
+from collections.abc import Callable, Mapping
+from typing import TypedDict, cast
 
 import numpy as np
 import parselmouth
@@ -56,6 +56,21 @@ VOWEL_CLASSES: dict[VowelClassName, _VowelClassSpec] = {
     "close-back": {"f1_center": 380, "f2_center": 950, "label": "close-back (oo, uh)"},
     "mid-central": {"f1_center": 580, "f2_center": 1400, "label": "mid-central (uh, er)"},
 }
+
+
+def vowel_class_label(vowel_class: str) -> str:
+    """Return the human-readable label for a vowel class, or the code itself.
+
+    Accepts a plain ``str`` (the value carried on summaries/segments) and falls
+    back to the raw code for any class not in :data:`VOWEL_CLASSES`, so renderers
+    never need to know the ``VowelClassName`` literal set.
+    """
+    # VOWEL_CLASSES is keyed by the VowelClassName literal; viewing it as a
+    # str-keyed mapping lets a plain-str lookup type-check without narrowing.
+    specs = cast("Mapping[str, _VowelClassSpec]", VOWEL_CLASSES)
+    spec = specs.get(vowel_class)
+    return spec["label"] if spec is not None else vowel_class
+
 
 MIN_SEGMENT_DURATION = 0.03  # 30ms — short vowels can be this brief
 MIN_STABLE_FRAMES = 3
