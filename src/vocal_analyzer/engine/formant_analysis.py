@@ -85,7 +85,12 @@ def _select_formant_analysis_corridor(
                 exc_info=True,
             )
             continue
-        except Exception:
+        except ValueError:
+            # A numeric/domain ``ValueError`` from scoring (e.g. degenerate
+            # arrays). Skip this candidate ceiling and try the next. Anything
+            # broader (``KeyboardInterrupt``, ``MemoryError``, ``RuntimeError``,
+            # …) is an unexpected failure and must propagate rather than be
+            # swallowed as a benign "candidate skipped".
             logger.warning(
                 "Corridor candidate %.0f Hz failed during scoring.",
                 float(ceiling),
