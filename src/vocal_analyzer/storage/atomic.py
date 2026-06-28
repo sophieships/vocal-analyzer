@@ -1,0 +1,103 @@
+"""Crash-safe, cross-platform helpers for persisting small user-data files.
+
+The two public helpers here are the single home for two patterns that were
+previously duplicated (or missing) across the codebase:
+
+- :func:`atomic_write_text` — write a whole file so a crash or full disk
+  mid-write can never leave a truncated/unparsable file in place. Callers in
+  ``cli/config.py`` and ``web/preferences.py`` route their saves through it; the
+  same tmp-file + ``os.replace`` pattern was already open-coded in
+  ``storage/jobs.py`` and ``storage/enrollments.py``.
+- :func:`locked_file` — a process-local and OS-level advisory lock for the
+  read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
+  a Windows (``msvcrt``) implementation so concurrent writers are serialised on
+  every platform rather than silently last-write-wins off POSIX.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from threading import Lock
+
+# One process-local lock guards every ``locked_file`` hold in this interpreter;
+# the OS-level file lock guards against other processes. The file lock alone is
+# not enough in-process: POSIX ``flock`` is per-open-file-description and does
+# not block a second thread in the same process that opens the lock file again.
+_PROCESS_LOCK = Lock()
+
+
+def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None:
+    """Write ``body`` to ``path`` atomically.
+
+    Writes to a sibling temp file in the *same directory* (so ``os.replace`` is a
+    same-filesystem rename, which is atomic), flushes and ``fsync``s it, then
+    replaces ``path`` in one step. A crash or full disk before the replace leaves
+    the previous ``path`` untouched; the temp file is removed on any failure.
+
+    The temp file lives beside the target (``<name>.tmp``) rather than in a
+    system temp dir precisely so the final rename stays on one filesystem.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        # Open with a real fd so the data is fsync'd before the rename. fdopen
+        # takes ownership of the fd, so the ``with`` closes it exactly once.
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        with os.fdopen(fd, "w", encoding=encoding) as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        # A truncated temp file (or a failed replace) must not linger as a stale
+        # ``<name>.tmp`` next to the real file.
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+@contextmanager
+def locked_file(path: Path) -> Iterator[None]:
+    """Hold a process-local and OS-level exclusive lock for ``path``.
+
+    Serialises read-modify-write cycles on a small user-data file both within
+    this process (a module-level :class:`threading.Lock`) and across processes
+    (an advisory lock on a sibling ``<name>.lock`` file). The OS lock uses
+    ``fcntl.flock`` on POSIX and ``msvcrt.locking`` on Windows, so concurrent
+    writers are serialised on both rather than racing to last-write-wins off
+    POSIX.
+    """
+    lock_path = path.with_name(path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with _PROCESS_LOCK, lock_path.open("w") as lock_file_handle:
+        fileno = lock_file_handle.fileno()
+        if os.name == "nt":
+            import msvcrt
+
+            # Lock one byte; the lock file is otherwise unused as storage. A
+            # zero-length file cannot be locked, so ensure at least one byte.
+            lock_file_handle.write("\0")
+            lock_file_handle.flush()
+            lock_file_handle.seek(0)
+            # ``msvcrt`` only resolves on Windows; mypy on the POSIX CI host
+            # cannot see its attributes, so these are ignored there.
+            msvcrt.locking(fileno, msvcrt.LK_LOCK, 1)  # type: ignore[attr-defined]
+            try:
+                yield
+            finally:
+                lock_file_handle.seek(0)
+                msvcrt.locking(fileno, msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+        elif os.name == "posix":
+            import fcntl
+
+            fcntl.flock(fileno, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fileno, fcntl.LOCK_UN)
+        else:  # pragma: no cover - exotic platform without flock/msvcrt
+            # No OS-level file lock available; the process-local lock still
+            # serialises threads in this interpreter.
+            yield
