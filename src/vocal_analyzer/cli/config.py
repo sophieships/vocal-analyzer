@@ -13,13 +13,9 @@ or malformed file by returning defaults and logging a warning.
 from __future__ import annotations
 
 import logging
-import os
 import tomllib
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
-from threading import Lock
 
 from platformdirs import user_config_dir
 
@@ -32,13 +28,12 @@ from vocal_analyzer.engine.transcription import (
     WhisperModelName,
 )
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
-from vocal_analyzer.storage.atomic import atomic_write_text
+from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
 
 logger = logging.getLogger(__name__)
 
 CONFIG_APP_NAME = "vocal-analyzer"
 CONFIG_FILENAME = "config.toml"
-_CONFIG_WRITE_LOCK = Lock()
 
 
 @dataclass(frozen=True)
@@ -191,25 +186,6 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     return config_path
 
 
-@contextmanager
-def _locked_config_file(config_path: Path) -> Iterator[None]:
-    """Process-local and OS-level lock for config read-modify-write cycles."""
-    lock_path = config_path.with_suffix(config_path.suffix + ".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with _CONFIG_WRITE_LOCK, lock_path.open("w") as lock_file:
-        if os.name == "posix":
-            import fcntl
-
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if os.name == "posix":
-                import fcntl
-
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-
-
 def persist_config_update(
     *,
     whisper_model: str | None = None,
@@ -220,7 +196,7 @@ def persist_config_update(
 ) -> UserConfig:
     """Persist a partial config update through the shared validation path."""
     config_path = path or get_config_path()
-    with _locked_config_file(config_path):
+    with locked_file(config_path):
         current = load_config(config_path)
         new_config = replace(
             current,
