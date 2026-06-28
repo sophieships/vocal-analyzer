@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import wave
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
-from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
@@ -181,6 +182,169 @@ def test_realtime_session_graceful_close_does_not_drop_full_queue() -> None:
         release.set()
         assert closed.wait(timeout=2.0)
         assert session.stats().dropped_packets == 0
+    finally:
+        release.set()
+        session.close()
+
+
+def _one_packet_template() -> RealtimePacket:
+    """A real RealtimePacket captured from the live analyzer, reused as a stand-in.
+
+    ``_packet_with_status`` rebuilds the outgoing packet from this template's
+    fields, so emitting the same frozen object every frame is safe.
+    """
+    cfg = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+    packets = StreamingAnalyzer(cfg).accept_samples(
+        sine_wave(sample_rate_hz=16_000, duration_s=0.5).samples.astype(np.float32),
+        sample_rate_hz=16_000,
+        timestamp_s=0.0,
+    )
+    assert packets
+    return packets[0]
+
+
+class _OnePacketPerChunkAnalyzer:
+    """Emits exactly one packet per consumed chunk so both drop paths race.
+
+    With one output packet per input chunk, the worker's output-queue eviction
+    (``_put_output_packet``) runs on the *worker* thread at the same time the
+    producer's input-queue eviction (``_put_input_chunk_unlocked``) runs on the
+    *producer* thread — two threads mutating ``_dropped_packets`` concurrently.
+    That is the exact race the single locking rule must keep exact. ``calls``
+    (consumed chunks) is tracked under its own lock for safe reading.
+    """
+
+    def __init__(self, _config: RealtimeConfig, template: RealtimePacket) -> None:
+        self._lock = threading.Lock()
+        self._template = template
+        self.calls = 0
+
+    def accept_samples(self, *_args, **_kwargs) -> list[RealtimePacket]:
+        with self._lock:
+            self.calls += 1
+        return [self._template]
+
+
+def test_realtime_session_queue_eviction_under_contention_conserves_counts() -> None:
+    """Under two-thread drop contention, every packet is accounted for exactly once.
+
+    A producer thread hammers the input path far faster than the worker drains
+    it (forcing input-queue evictions on the producer thread), while the worker
+    emits one packet per consumed chunk into a small output queue that nothing
+    drains during the run (forcing output-queue evictions on the worker thread).
+    Both threads therefore mutate ``_dropped_packets`` concurrently — the exact
+    race the single locking rule guards.
+
+    Because each consumed chunk yields exactly one output packet, the totals
+    conserve across both drop paths at quiesce::
+
+        dropped_packets + delivered == submitted
+
+    where ``delivered`` is the output packets still queued at the end. A lock-free
+    increment racing the worker would make this drift (see ``RealtimeSession``'s
+    docstring). Deterministic: bounded thread join and bounded close timeout, no
+    sleeps used as synchronization.
+    """
+    template = _one_packet_template()
+    analyzer = _OnePacketPerChunkAnalyzer(RealtimeConfig(sample_rate_hz=16_000), template)
+
+    session = RealtimeSession(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)),
+        analyzer_factory=lambda _config: analyzer,
+        max_queue_chunks=2,  # tiny input queue: the producer overflows it
+        max_output_packets=2,  # tiny output queue: the worker overflows it too
+    )
+
+    submitted = 2_000
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.040).samples.astype(np.float32)
+    errors: list[BaseException] = []
+
+    def produce() -> None:
+        try:
+            for _ in range(submitted):
+                session.enqueue_samples(frame)
+        except BaseException as exc:  # pragma: no cover - surfaced via errors
+            errors.append(exc)
+
+    producer = Thread(target=produce, name="contention-producer", daemon=True)
+    try:
+        producer.start()
+        # Bounded join: the producer only enqueues (it evicts rather than blocks),
+        # so this returns well within the timeout.
+        producer.join(timeout=10.0)
+        assert not producer.is_alive(), "producer did not finish enqueuing"
+        assert not errors, f"producer raised: {errors!r}"
+
+        # Graceful close drains every still-queued chunk through the worker
+        # before the sentinel, then joins the worker — the deterministic quiesce
+        # point. discard=False so remaining chunks are consumed, not cleared.
+        session.close(discard=False, timeout_s=10.0)
+
+        # The worker captures any exception into ``error`` and dies. If a drop
+        # path ever mutates the counters off-lock, ``_record_drops`` raises
+        # AssertionError on the worker thread and lands here — so this directly
+        # pins the locking rule, not just the count arithmetic.
+        assert session.error is None, f"worker raised: {session.error!r}"
+
+        # Delivered = output packets still queued (we never drained during the run).
+        delivered = len(session.drain_packets())
+        stats = session.stats()
+
+        # The conservation invariant across BOTH drop paths: every submitted
+        # chunk became exactly one packet that was either delivered or dropped
+        # (as a stale input chunk or an evicted output packet) — never lost,
+        # never double-counted.
+        assert stats.dropped_packets + delivered == submitted
+        # Both racing drop paths actually fired: the producer outruns the worker
+        # (input evictions) and the undrained output queue overflows (output
+        # evictions). If neither fired the test would not exercise the race.
+        assert stats.dropped_packets > 0
+        assert delivered > 0
+    finally:
+        session.close()
+
+
+def test_realtime_session_discard_close_clears_queue_under_the_lock() -> None:
+    """A discard=True close routes its queue-clear drops through ``_record_drops``.
+
+    ``_clear_input_unlocked`` is the fourth drop site unified by the locking rule
+    and runs only on the ``discard=True`` close path (not exercised by the
+    contention test, which closes gracefully). A blocked analyzer keeps chunks
+    queued so close() must clear and count them; this asserts they are counted
+    under the lock (``session.error is None`` — a lock-free clear would raise in
+    ``_record_drops``) and conserved (``dropped == submitted``, nothing delivered).
+    """
+    started = Event()
+    release = Event()
+
+    def factory(config: RealtimeConfig) -> _BlockingAnalyzer:
+        return _BlockingAnalyzer(config, started=started, release=release)
+
+    session = RealtimeSession(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)),
+        analyzer_factory=factory,
+        max_queue_chunks=4,
+    )
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.040).samples.astype(np.float32)
+    try:
+        # First chunk is pulled by the worker and blocks inside accept_samples;
+        # the next three fill the queue and stay there until close clears them.
+        session.enqueue_samples(frame)
+        assert started.wait(timeout=1.0)
+        submitted_queued = 3
+        for _ in range(submitted_queued):
+            session.enqueue_samples(frame)
+
+        release.set()  # let the blocked worker finish its one in-flight chunk
+        session.close(discard=True, timeout_s=2.0)
+
+        assert session.error is None, f"worker raised: {session.error!r}"
+        stats = session.stats()
+        # The three queued chunks were cleared as drops; nothing was delivered
+        # (the one in-flight chunk produced no packets — _BlockingAnalyzer's
+        # inner analyzer needs more than a single 40ms frame to cross a boundary).
+        assert stats.dropped_packets == submitted_queued
+        assert stats.dropped_samples == submitted_queued * len(frame)
     finally:
         release.set()
         session.close()
