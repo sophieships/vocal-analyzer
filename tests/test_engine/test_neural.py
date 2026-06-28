@@ -55,6 +55,38 @@ def test_is_available_returns_false_on_non_import_error(monkeypatch):
     assert neural.is_available() is False
 
 
+def test_is_available_returns_false_on_broken_wheel_os_error(monkeypatch):
+    # A broken/incompatible wheel whose shared library cannot be loaded
+    # surfaces as ``OSError`` (e.g. a missing ``libcudart``) at import.
+    # ``is_available`` treats that as "not available" rather than crashing.
+    real_import = builtins.__import__
+
+    def _broken_wheel_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise OSError("libcudart.so: cannot open shared object file")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _broken_wheel_import)
+    assert neural.is_available() is False
+
+
+def test_is_available_propagates_unexpected_exception(monkeypatch):
+    # ``is_available`` only flattens the *expected* import failure modes
+    # (ImportError/OSError/RuntimeError) to False. An unexpected exception
+    # type — likely a bug in the probe rather than a benign "missing
+    # onnxruntime" — must propagate rather than be masked as "unavailable".
+    real_import = builtins.__import__
+
+    def _unexpected_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise ValueError("unexpected probe failure")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _unexpected_import)
+    with pytest.raises(ValueError, match="unexpected probe failure"):
+        neural.is_available()
+
+
 def test_is_available_lets_keyboard_interrupt_propagate(monkeypatch):
     # ``is_available`` must catch any ``Exception`` subclass to preserve
     # its "never raises" contract, but ``BaseException`` subclasses like
