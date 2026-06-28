@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import queue
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from threading import Lock, Thread, current_thread
+from threading import Lock, Thread, current_thread, get_ident
 from typing import Final, NamedTuple
 
 import numpy as np
@@ -25,6 +27,8 @@ DEFAULT_MAX_OUTPUT_PACKETS: Final[int] = 128
 DEFAULT_MAX_SESSION_DURATION_S: Final[float] = 10 * 60.0
 DEFAULT_IDLE_TIMEOUT_S: Final[float] = 30.0
 DEFAULT_MAX_ACTIVE_SESSIONS: Final[int] = 2
+
+logger = logging.getLogger(__name__)
 
 AnalyzerFactory = Callable[[RealtimeConfig], StreamingAnalyzer]
 
@@ -74,18 +78,19 @@ class RealtimeSession:
     One rule governs all shared mutable counters (``_dropped_packets``,
     ``_dropped_samples``, ``_in_flight``, ``_received_samples``,
     ``_analysis_latency_ms``, ``_error``, ``_closed``): **every read and
-    write happens while ``self._lock`` is held.** All drop-counter mutations
-    in particular funnel through ``_record_drops`` (input *and* output
-    paths), which asserts the lock is currently held — so the two put paths
-    can never diverge into the lock-free / locked asymmetry that previously
-    existed (the input path mutated the counters lock-free while the output
-    path took the lock).
+    write happens while ``self._lock`` is held.** Every acquisition goes
+    through ``_guarded_lock`` (a context manager that records the owning
+    thread), and all drop-counter mutations funnel through ``_record_drops``
+    (input *and* output paths), which asserts the *current* thread owns the
+    lock — so the two put paths can never diverge into the lock-free / locked
+    asymmetry that previously existed (the input path mutated the counters
+    lock-free while the output path took the lock).
 
     Helpers suffixed ``_unlocked`` (``_put_input_chunk_unlocked``,
     ``_clear_input_unlocked``, ``_stats_unlocked``) require the *caller* to
-    already hold ``self._lock``; helpers that are entered without the lock
-    (``_put_output_packet`` from the worker, ``_enqueue_sentinel_lossy``
-    from ``close``) acquire it themselves. The bounded ``queue.Queue``
+    already hold the lock (via ``_guarded_lock``); helpers entered without it
+    (``_put_output_packet`` from the worker, ``_enqueue_sentinel_lossy`` from
+    ``close``) take it themselves. The bounded ``queue.Queue``
     objects are internally synchronised and are deliberately not guarded by
     ``self._lock``; only the counters around them are.
 
@@ -117,6 +122,12 @@ class RealtimeSession:
         self._input_queue: queue.Queue[_PcmChunk | None] = queue.Queue(maxsize=max_queue_chunks)
         self._output_queue: queue.Queue[RealtimePacket] = queue.Queue(maxsize=max_output_packets)
         self._lock = Lock()
+        # Thread identity currently holding ``self._lock`` via ``_guarded_lock``
+        # (``None`` when free). Lets ``_record_drops`` assert that *this* thread
+        # holds the lock — a plain ``Lock`` has no owner concept, so a bare
+        # non-blocking-acquire probe could not tell "this thread holds it" from
+        # "another thread holds it".
+        self._lock_owner_ident: int | None = None
         self._closed = False
         self._close_notified = False
         self._in_flight = 0
@@ -134,12 +145,12 @@ class RealtimeSession:
 
     @property
     def closed(self) -> bool:
-        with self._lock:
+        with self._guarded_lock():
             return self._closed
 
     @property
     def error(self) -> BaseException | None:
-        with self._lock:
+        with self._guarded_lock():
             return self._error
 
     @property
@@ -147,7 +158,7 @@ class RealtimeSession:
         return not self._output_queue.empty()
 
     def stats(self) -> RealtimeSessionStats:
-        with self._lock:
+        with self._guarded_lock():
             return self._stats_unlocked()
 
     def enqueue_pcm(self, frame: bytes) -> RealtimeSessionStats:
@@ -167,7 +178,7 @@ class RealtimeSession:
         mono = np.asarray(samples, dtype=np.float32)
         if mono.ndim != 1:
             raise ValueError("samples must be a mono 1-D array")
-        with self._lock:
+        with self._guarded_lock():
             if self._closed:
                 raise RealtimeSessionClosedError("realtime session is closed")
             timestamp_s = self._received_samples / self.config.sample_rate_hz
@@ -192,7 +203,7 @@ class RealtimeSession:
         """Wait until queued work and in-flight analysis have drained."""
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            with self._lock:
+            with self._guarded_lock():
                 if self._input_queue.empty() and self._in_flight == 0:
                     return True
             time.sleep(0.005)
@@ -205,7 +216,7 @@ class RealtimeSession:
         seeing the sentinel, which is useful for a graceful user stop. Disconnect
         and discard paths use the default to shed buffered audio immediately.
         """
-        with self._lock:
+        with self._guarded_lock():
             if self._closed:
                 should_notify = False
             else:
@@ -223,7 +234,7 @@ class RealtimeSession:
         if self._worker is not current_thread():
             self._worker.join(timeout=timeout_s)
         if discard:
-            with self._lock:
+            with self._guarded_lock():
                 self._clear_input_unlocked()
             self._clear_output()
 
@@ -233,7 +244,7 @@ class RealtimeSession:
             if item is None:
                 self._input_queue.task_done()
                 return
-            with self._lock:
+            with self._guarded_lock():
                 self._in_flight += 1
             try:
                 packets = self._analyzer.accept_samples(
@@ -244,16 +255,21 @@ class RealtimeSession:
                 for packet in packets:
                     self._put_output_packet(self._packet_with_status(packet))
             except BaseException as exc:
-                with self._lock:
+                # Capture for the transport thread to surface to the client, but
+                # also log here: if the client has already disconnected, that is
+                # the only record of why the worker stopped — including a
+                # ``_record_drops`` locking-contract AssertionError.
+                logger.exception("Realtime analysis worker stopped on an unhandled error.")
+                with self._guarded_lock():
                     self._error = exc
                 return
             finally:
-                with self._lock:
+                with self._guarded_lock():
                     self._in_flight = max(0, self._in_flight - 1)
                 self._input_queue.task_done()
 
     def _packet_with_status(self, packet: RealtimePacket) -> RealtimePacket:
-        with self._lock:
+        with self._guarded_lock():
             self._analysis_latency_ms = packet.status.analysis_latency_ms
             status = RealtimeStatus(
                 analysis_latency_ms=packet.status.analysis_latency_ms,
@@ -280,21 +296,35 @@ class RealtimeSession:
             schema_version=packet.schema_version,
         )
 
+    @contextmanager
+    def _guarded_lock(self) -> Iterator[None]:
+        """Acquire ``self._lock`` and record the owning thread for the hold.
+
+        Every acquisition of ``self._lock`` goes through here so ``_record_drops``
+        can verify the *current* thread holds it (a plain ``Lock`` has no owner
+        identity). Acquisitions never nest on one thread (``Lock`` is
+        non-reentrant), so a single owner slot is sufficient.
+        """
+        with self._lock:
+            self._lock_owner_ident = get_ident()
+            try:
+                yield
+            finally:
+                self._lock_owner_ident = None
+
     def _record_drops(self, *, packets: int = 0, samples: int = 0) -> None:
         """Add to the drop counters; the single mutation point for both paths.
 
         The one locking rule (see the class docstring): drop counters are only
-        ever mutated while ``self._lock`` is held. This asserts that invariant
-        cheaply so the lock-free input path and the locked output path can never
-        drift apart again. A successful non-blocking acquire means the lock was
-        *not* held when we reached here — a contract violation — so we release
-        it immediately and fail loudly rather than racing the worker thread.
+        ever mutated while the current thread holds ``self._lock``. Assert it so
+        the lock-free input path and the locked output path can never drift apart
+        again — if a future caller mutates the counters off-lock (racing the
+        worker thread), this fails loudly instead.
         """
-        if self._lock.acquire(blocking=False):
-            self._lock.release()
+        if self._lock_owner_ident != get_ident():
             raise AssertionError(
-                "_record_drops must be called while self._lock is held "
-                "(drop counters mutate only under the session lock)"
+                "_record_drops must be called while the current thread holds "
+                "self._lock (drop counters mutate only under the session lock)"
             )
         self._dropped_packets += packets
         self._dropped_samples += samples
@@ -322,7 +352,7 @@ class RealtimeSession:
             pass
         with contextlib.suppress(queue.Empty):
             self._output_queue.get_nowait()
-        with self._lock:
+        with self._guarded_lock():
             self._record_drops(packets=1)
         self._output_queue.put_nowait(packet)
 
@@ -344,7 +374,7 @@ class RealtimeSession:
                     continue
                 if isinstance(stale, _PcmChunk):
                     self._input_queue.task_done()
-                    with self._lock:
+                    with self._guarded_lock():
                         self._record_drops(packets=1, samples=len(stale.samples))
                 elif stale is None:
                     self._input_queue.task_done()
@@ -380,7 +410,7 @@ class RealtimeSession:
         callback = self._on_close
         if callback is None:
             return
-        with self._lock:
+        with self._guarded_lock():
             if self._close_notified:
                 return
             self._close_notified = True
