@@ -55,7 +55,23 @@ NOISE_FLOOR_MIN_RMS = 1e-5
 
 
 class StreamingAnalyzer:
-    """Coordinate realtime preview modules over incoming mono PCM samples."""
+    """Coordinate realtime preview modules over incoming mono PCM samples.
+
+    Threading contract: **not thread-safe; single-owner-thread.** This object
+    carries mutable streaming state (the ring buffer, frame scheduler, rolling
+    pitch/sibilant accumulators, and noise-floor history) with no internal
+    locking, so exactly one thread may call ``accept_samples`` over the life of
+    an instance. Concurrent calls would corrupt that state and are a programming
+    error, not a supported mode.
+
+    In the web integration this contract is satisfied by the per-session worker
+    thread in ``vocal_analyzer.web.realtime_sessions``: each
+    ``RealtimeSession`` constructs one ``StreamingAnalyzer`` and only its single
+    ``_worker_loop`` thread ever touches it (``self._analyzer.accept_samples``).
+    The transport thread communicates with the worker exclusively through the
+    bounded queues — it never calls into the analyzer directly. See
+    ``RealtimeSession``'s class docstring for the matching lock discipline.
+    """
 
     def __init__(self, config: RealtimeConfig | None = None) -> None:
         self.config = RealtimeConfig() if config is None else config
