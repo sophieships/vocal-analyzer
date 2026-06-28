@@ -29,6 +29,8 @@ from types import MappingProxyType
 
 from platformdirs import user_config_dir
 
+from vocal_analyzer.storage.atomic import atomic_write_text
+
 logger = logging.getLogger(__name__)
 
 CONFIG_APP_NAME = "vocal-analyzer"
@@ -333,9 +335,11 @@ def load_preferences(path: Path | None = None) -> Preferences:
 def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
     """Persist preferences as pretty JSON, creating parent dirs as needed."""
     prefs_path = path or get_preferences_path()
-    prefs_path.parent.mkdir(parents=True, exist_ok=True)
-    prefs_path.write_text(
-        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    # Crash-safe: a kill or full disk mid-save leaves the previous
+    # preferences.json readable rather than a truncated, unparsable file.
+    atomic_write_text(
+        prefs_path,
+        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n",
     )
     return prefs_path
 
