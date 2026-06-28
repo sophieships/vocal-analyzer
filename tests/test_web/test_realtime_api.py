@@ -163,6 +163,80 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
         assert submitted == ["analysis"]
 
 
+def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -> None:
+    """A hold-mode session that hits the absolute (wall) cap — without an
+    explicit stop — must still create a *held* job, exactly like explicit stop.
+
+    This pins ``hold_final_audio``'s promise that *every* finalize path (explicit
+    stop AND the idle/duration caps) holds the take. Only explicit stop was
+    covered before. If this regressed, a practice take that hit a cap would be
+    auto-analyzed and persisted as a ``queued`` job without the user's Save, and
+    the client's Discard DELETE would 404 because the job is queued, not held.
+    """
+    from vocal_analyzer.storage.jobs import JobStore
+    from vocal_analyzer.web import api, realtime_api
+
+    store = JobStore(tmp_path / "jobstore")
+    monkeypatch.setattr(api, "_job_store", store)
+    submitted: list[str] = []
+    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    # Lower the wall cap so the receive loop trips the absolute-duration cap on
+    # the receive that follows the audio frame; keep the idle cap high so the
+    # fired cap is unambiguously the duration cap.
+    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
+    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.2)
+
+    fixture = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=1.5,  # past MIN_DURATION_SECONDS so finalize keeps the take
+    )
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json(
+            {
+                "type": "start",
+                "config": config.to_dict(),
+                "finalize": {"mode": "hold", "label": "Pitch glide"},
+            }
+        )
+        assert websocket.receive_json()["type"] == "started"
+
+        # Send the audio, then stop sending: the next server-side receive trips
+        # the wall cap and finalizes via _finalize_and_send_stop — no explicit
+        # stop control is sent.
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        while True:
+            message = websocket.receive_json()
+            if message["type"] == "stopped":
+                break
+            assert message["type"] == "packet"
+
+    # The cap-triggered finalize held the take and labelled the stopped frame
+    # with the cap reason, just like explicit stop holds it.
+    assert message["held"] is True
+    assert message["reason"] == "duration_cap"
+
+    job = store.get(message["job_id"])
+    assert job is not None
+    assert job.status == "held"
+    assert job.label == "Pitch glide"
+    assert job.audio_path is not None
+    assert Path(job.audio_path).exists()
+    assert submitted == []  # a held take is never auto-analyzed by a cap
+
+    # The held take stays out of the session list until the user Saves it.
+    sessions = client.get("/api/v1/sessions").json()
+    assert all(item["id"] != message["job_id"] for item in sessions["items"])
+
+
 def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
     with (
         TestClient(create_app()) as client,
