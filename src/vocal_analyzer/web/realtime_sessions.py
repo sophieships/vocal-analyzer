@@ -363,7 +363,7 @@ class RealtimeSessionManager:
         with self._lock:
             return self._active_sessions
 
-    def create_session(self, config: RealtimeConfig, **kwargs) -> RealtimeSession:
+    def create_session(self, config: RealtimeConfig, **kwargs: object) -> RealtimeSession:
         with self._lock:
             if self._active_sessions >= self._max_active_sessions:
                 raise ActiveRealtimeSessionLimitError("too many active realtime sessions")
