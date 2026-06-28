@@ -63,7 +63,36 @@ class RealtimeSessionStats:
 
 
 class RealtimeSession:
-    """Own the worker thread and bounded queues for one WebSocket connection."""
+    """Own the worker thread and bounded queues for one WebSocket connection.
+
+    Threading / locking discipline
+    ------------------------------
+    Two threads touch this object: the transport thread (the WebSocket
+    handler, via ``enqueue_samples``/``drain_packets``/``close``) and the
+    single analysis worker thread (``_worker_loop``).
+
+    One rule governs all shared mutable counters (``_dropped_packets``,
+    ``_dropped_samples``, ``_in_flight``, ``_received_samples``,
+    ``_analysis_latency_ms``, ``_error``, ``_closed``): **every read and
+    write happens while ``self._lock`` is held.** All drop-counter mutations
+    in particular funnel through ``_record_drops`` (input *and* output
+    paths), which asserts the lock is currently held — so the two put paths
+    can never diverge into the lock-free / locked asymmetry that previously
+    existed (the input path mutated the counters lock-free while the output
+    path took the lock).
+
+    Helpers suffixed ``_unlocked`` (``_put_input_chunk_unlocked``,
+    ``_clear_input_unlocked``, ``_stats_unlocked``) require the *caller* to
+    already hold ``self._lock``; helpers that are entered without the lock
+    (``_put_output_packet`` from the worker, ``_enqueue_sentinel_lossy``
+    from ``close``) acquire it themselves. The bounded ``queue.Queue``
+    objects are internally synchronised and are deliberately not guarded by
+    ``self._lock``; only the counters around them are.
+
+    The wrapped :class:`StreamingAnalyzer` is NOT thread-safe and is owned
+    by the worker thread alone — only ``_worker_loop`` calls
+    ``self._analyzer`` (see ``StreamingAnalyzer``'s single-owner contract).
+    """
 
     def __init__(
         self,
@@ -251,6 +280,25 @@ class RealtimeSession:
             schema_version=packet.schema_version,
         )
 
+    def _record_drops(self, *, packets: int = 0, samples: int = 0) -> None:
+        """Add to the drop counters; the single mutation point for both paths.
+
+        The one locking rule (see the class docstring): drop counters are only
+        ever mutated while ``self._lock`` is held. This asserts that invariant
+        cheaply so the lock-free input path and the locked output path can never
+        drift apart again. A successful non-blocking acquire means the lock was
+        *not* held when we reached here — a contract violation — so we release
+        it immediately and fail loudly rather than racing the worker thread.
+        """
+        if self._lock.acquire(blocking=False):
+            self._lock.release()
+            raise AssertionError(
+                "_record_drops must be called while self._lock is held "
+                "(drop counters mutate only under the session lock)"
+            )
+        self._dropped_packets += packets
+        self._dropped_samples += samples
+
     def _put_input_chunk_unlocked(self, chunk: _PcmChunk) -> None:
         try:
             self._input_queue.put_nowait(chunk)
@@ -263,8 +311,7 @@ class RealtimeSession:
             stale = None
         if isinstance(stale, _PcmChunk):
             self._input_queue.task_done()
-            self._dropped_packets += 1
-            self._dropped_samples += len(stale.samples)
+            self._record_drops(packets=1, samples=len(stale.samples))
         self._input_queue.put_nowait(chunk)
 
     def _put_output_packet(self, packet: RealtimePacket) -> None:
@@ -276,7 +323,7 @@ class RealtimeSession:
         with contextlib.suppress(queue.Empty):
             self._output_queue.get_nowait()
         with self._lock:
-            self._dropped_packets += 1
+            self._record_drops(packets=1)
         self._output_queue.put_nowait(packet)
 
     def _enqueue_sentinel_gracefully(self, *, timeout_s: float) -> None:
@@ -298,8 +345,7 @@ class RealtimeSession:
                 if isinstance(stale, _PcmChunk):
                     self._input_queue.task_done()
                     with self._lock:
-                        self._dropped_packets += 1
-                        self._dropped_samples += len(stale.samples)
+                        self._record_drops(packets=1, samples=len(stale.samples))
                 elif stale is None:
                     self._input_queue.task_done()
 
@@ -310,8 +356,7 @@ class RealtimeSession:
             except queue.Empty:
                 return
             if isinstance(item, _PcmChunk):
-                self._dropped_packets += 1
-                self._dropped_samples += len(item.samples)
+                self._record_drops(packets=1, samples=len(item.samples))
             self._input_queue.task_done()
 
     def _clear_output(self) -> None:
