@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import wave
 from pathlib import Path
@@ -183,6 +184,89 @@ def test_realtime_session_graceful_close_does_not_drop_full_queue() -> None:
         assert session.stats().dropped_packets == 0
     finally:
         release.set()
+        session.close()
+
+
+class _CountingAnalyzer:
+    """Records how many input chunks the worker consumes and emits no packets.
+
+    Each ``accept_samples`` call corresponds to exactly one input chunk the
+    worker pulled off the queue. Returning ``[]`` means ``_put_output_packet``
+    never runs, so ``dropped_packets`` reflects *only* input-path drops — making
+    the conservation invariant exact. ``calls`` is incremented under its own
+    lock so the producer thread can read it safely.
+    """
+
+    def __init__(self, _config: RealtimeConfig) -> None:
+        self._lock = threading.Lock()
+        self.calls = 0
+
+    def accept_samples(self, *_args, **_kwargs) -> list:
+        with self._lock:
+            self.calls += 1
+        return []
+
+
+def test_realtime_session_queue_eviction_under_contention_conserves_counts() -> None:
+    """Under producer/worker contention, no input chunk is lost or double-counted.
+
+    One producer thread hammers the input path far faster than the worker drains
+    it, forcing queue-eviction drops, while the worker concurrently consumes
+    chunks. At quiesce every submitted chunk must be accounted for exactly once:
+    ``dropped_packets + consumed == submitted``. This pins the single locking
+    rule for the drop counters (see ``RealtimeSession``'s docstring) — a lock-free
+    increment racing the worker would make the totals drift.
+
+    Deterministic: bounded thread joins and a bounded close timeout, no sleeps
+    used as synchronization.
+    """
+    analyzer = _CountingAnalyzer(RealtimeConfig(sample_rate_hz=16_000))
+
+    session = RealtimeSession(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)),
+        analyzer_factory=lambda _config: analyzer,
+        max_queue_chunks=2,  # tiny queue so the producer overflows it repeatedly
+        max_output_packets=256,  # large enough that output never drops
+    )
+
+    submitted = 2_000
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.040).samples.astype(np.float32)
+    errors: list[BaseException] = []
+
+    def produce() -> None:
+        try:
+            for _ in range(submitted):
+                session.enqueue_samples(frame)
+        except BaseException as exc:  # pragma: no cover - surfaced via errors
+            errors.append(exc)
+
+    producer = Thread(target=produce, name="contention-producer", daemon=True)
+    try:
+        producer.start()
+        # Bounded join: the producer only enqueues (never blocks indefinitely),
+        # so this returns well within the timeout.
+        producer.join(timeout=10.0)
+        assert not producer.is_alive(), "producer did not finish enqueuing"
+        assert not errors, f"producer raised: {errors!r}"
+
+        # Graceful close drains every still-queued chunk through the worker
+        # before the sentinel, then joins the worker — the deterministic quiesce
+        # point. discard=False so remaining chunks are consumed, not cleared.
+        session.close(discard=False, timeout_s=10.0)
+
+        stats = session.stats()
+        consumed = analyzer.calls
+        # The conservation invariant: every submitted chunk was either consumed
+        # by the worker or evicted as a drop — exactly once, never both, never
+        # neither.
+        assert stats.dropped_packets + consumed == submitted
+        # Contention actually happened (the worker is far slower than the
+        # producer here), so some evictions occurred — otherwise the test would
+        # not exercise the racing drop path it claims to.
+        assert stats.dropped_packets > 0
+        # dropped_samples accrues in lockstep with input-chunk drops.
+        assert stats.dropped_samples == stats.dropped_packets * len(frame)
+    finally:
         session.close()
 
 
