@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
+from typing import cast
 
 from platformdirs import user_config_dir
 
@@ -219,19 +220,23 @@ def persist_config_update(
     config_path = path or get_config_path()
     with _locked_config_file(config_path):
         current = load_config(config_path)
-        new_config = replace(
-            current,
-            **{
-                key: value
-                for key, value in {
-                    "whisper_model": whisper_model,
-                    "whisper_backend": whisper_backend,
-                    "goal_profile": goal_profile,
-                    "show_classification": show_classification,
-                }.items()
-                if value is not None
-            },
-        )
+        # Apply only the provided (non-None) fields, keeping each ``replace``
+        # call's keyword typed so the dataclass field types are preserved
+        # (a dynamic ``**dict`` spread would erase them to ``str | bool``).
+        new_config = current
+        if whisper_model is not None:
+            # ``UserConfig.__post_init__`` (run by ``replace``) validates the
+            # value against SUPPORTED_MODELS, so the cast from the caller's
+            # free-form ``str`` to the Literal field type is enforced at runtime.
+            new_config = replace(new_config, whisper_model=cast("WhisperModelName", whisper_model))
+        if whisper_backend is not None:
+            new_config = replace(
+                new_config, whisper_backend=cast("WhisperBackendName", whisper_backend)
+            )
+        if goal_profile is not None:
+            new_config = replace(new_config, goal_profile=goal_profile)
+        if show_classification is not None:
+            new_config = replace(new_config, show_classification=show_classification)
         save_config(new_config, config_path)
         return new_config
 

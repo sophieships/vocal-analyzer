@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
-from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
+from vocal_analyzer.engine.vowel_segments import vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -172,7 +172,11 @@ def render_analysis(
             # Use parentheses rather than square brackets so the
             # label is not interpreted as Rich markup.
             label = f"{label} ({confidence} confidence)"
-        if metric.classification and ranges is not None:
+        bar: str | Text
+        classification: str | Text
+        # ``metric.value`` is non-None here: rows with a None value were skipped
+        # when ``primary_rows`` was built above.
+        if metric.classification and ranges is not None and metric.value is not None:
             bar = _render_range_bar(metric.value, ranges)
             classification = _format_classification(metric.classification)
         else:
@@ -341,7 +345,7 @@ def render_analysis(
         vowel_table.add_column("F3", width=10, justify="right")
 
         for vs in result.formants.vowel_summaries:
-            vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            vowel_label = vowel_class_label(vs.vowel_class)
 
             vowel_table.add_row(
                 vowel_label,
@@ -666,7 +670,7 @@ def render_markdown(
             "|-------------|------:|---:|---:|---:|",
         ]
         for vs in result.formants.vowel_summaries:
-            vowel_label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+            vowel_label = vowel_class_label(vs.vowel_class)
             f3_str = _format_optional_hz(vs.f3_median, precision=0)
             lines.append(
                 f"| {vowel_label} | {vs.count} "

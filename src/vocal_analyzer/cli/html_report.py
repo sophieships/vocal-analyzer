@@ -12,7 +12,7 @@ import math
 from datetime import datetime
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
-from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES
+from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
     ALL_RANGES,
@@ -754,7 +754,7 @@ def _html_vowel_table(result: AnalysisResult) -> str:
         return ""
     rows = []
     for vs in summaries:
-        label = VOWEL_CLASSES.get(vs.vowel_class, {}).get("label", vs.vowel_class)
+        label = vowel_class_label(vs.vowel_class)
         f3_str = f"{vs.f3_median:.0f} Hz" if vs.f3_median is not None else "n/a"
         rows.append(
             f"<tr><td>{_esc(str(label))}</td>"

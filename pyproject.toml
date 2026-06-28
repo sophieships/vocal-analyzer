@@ -113,6 +113,8 @@ module = [
     "vocal_analyzer.realtime.*",
     "vocal_analyzer.storage.*",
     "vocal_analyzer.summaries.*",
+    "vocal_analyzer.cli.*",
+    "vocal_analyzer.visualizations.*",
 ]
 disallow_untyped_defs = true
 warn_return_any = true
