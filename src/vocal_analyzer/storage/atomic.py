@@ -16,6 +16,7 @@ previously duplicated (or missing) across the codebase:
 
 from __future__ import annotations
 
+import contextlib
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -43,18 +44,28 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     try:
-        # Open with a real fd so the data is fsync'd before the rename. fdopen
-        # takes ownership of the fd, so the ``with`` closes it exactly once.
+        # Open with a real fd so the data is fsync'd before the rename.
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        with os.fdopen(fd, "w", encoding=encoding) as handle:
+        try:
+            # fdopen takes ownership of fd; the ``with`` then closes it exactly
+            # once. If fdopen itself raises, ownership never transfers, so close
+            # the raw fd here to avoid a leak.
+            handle = os.fdopen(fd, "w", encoding=encoding)
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
             handle.write(body)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp, path)
     except BaseException:
         # A truncated temp file (or a failed replace) must not linger as a stale
-        # ``<name>.tmp`` next to the real file.
-        tmp.unlink(missing_ok=True)
+        # ``<name>.tmp``. Suppress any error from the cleanup so it can never
+        # replace the real failure (e.g. a disk-full OSError from fsync) as the
+        # surfaced exception.
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
         raise
 
 
@@ -73,7 +84,7 @@ def locked_file(path: Path) -> Iterator[None]:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with _PROCESS_LOCK, lock_path.open("w") as lock_file_handle:
         fileno = lock_file_handle.fileno()
-        if os.name == "nt":
+        if os.name == "nt":  # pragma: no cover - exercised only on Windows runners
             import msvcrt
 
             # Lock one byte; the lock file is otherwise unused as storage. A
