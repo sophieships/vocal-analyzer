@@ -214,6 +214,11 @@ def test_analyze_workspace_flags_disabled_voice_quality_perception(
     evidence = result.metric_evidence["voice_quality_perception"]
     assert evidence.confidence == "unavailable"
     assert evidence.reasons == ("perception_disabled",)
+    # Perception being disabled is a benign configuration, not a runtime
+    # failure, so it must NOT raise a user-facing measurement warning.
+    assert (
+        analyzer_module.VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
+    )
 
 
 def test_analyze_workspace_omits_perception_evidence_on_success(

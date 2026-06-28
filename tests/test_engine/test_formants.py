@@ -643,6 +643,81 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
         )
 
 
+def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # ``_score_formant_track`` calls ``Formant.get_value_at_time``, which can
+    # raise ``parselmouth.PraatError``. A Praat failure *during scoring* (not
+    # just during Burg analysis) is still a per-candidate problem: the candidate
+    # is skipped and a later valid candidate can still win, rather than the
+    # whole corridor search aborting.
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+    call = {"n": 0}
+
+    def fake_score(_formant, _voiced_times) -> float:
+        call["n"] += 1
+        if call["n"] == 1:
+            raise parselmouth.PraatError("scoring blew up in Praat")
+        # Later candidates succeed with descending cost so the second wins.
+        return float(10 - call["n"])
+
+    monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
+
+    selection = _select_formant_analysis_corridor(
+        _FakeSound(),
+        np.array([0.1, 0.2]),
+        max_number_of_formants=7,
+    )
+
+    # The first candidate's Praat scoring failure was survived; a later
+    # candidate still produced a winning selection.
+    assert selection is not None
+    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[-1])
+
+
+def test_select_formant_analysis_corridor_recovers_after_value_error(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # A ``ValueError`` on one candidate is skipped, and a later finite-scoring
+    # candidate still wins — proving the loop recovers rather than merely not
+    # aborting. Guards against a regression that drops the winning candidate
+    # after any per-candidate scoring failure.
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+    class _FakeSound:
+        def to_formant_burg(self, **_kwargs):
+            return _FakeFormant()
+
+    call = {"n": 0}
+
+    def fake_score(_formant, _voiced_times) -> float:
+        call["n"] += 1
+        if call["n"] == 1:
+            raise ValueError("degenerate scoring array")
+        return float(call["n"])  # ascending cost: the first survivor wins
+
+    monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
+
+    selection = _select_formant_analysis_corridor(
+        _FakeSound(),
+        np.array([0.1, 0.2]),
+        max_number_of_formants=7,
+    )
+
+    assert selection is not None
+    # The second candidate (first to score) is the lowest-cost survivor.
+    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[1])
+
+
 def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
     class _FakeSound:
         def to_formant_burg(self, **_kwargs):
