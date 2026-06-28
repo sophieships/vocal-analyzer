@@ -53,6 +53,35 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
     assert loaded.display.default_timeline_zoom == "full"
 
 
+def test_save_preferences_interrupted_leaves_previous_file_readable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash mid-save must not corrupt preferences.json — the previous loads.
+
+    save_preferences now routes through atomic_write_text, so a failure before
+    the os.replace leaves the original file intact (the half-written data went
+    only to the temp file, which is cleaned up).
+    """
+    import os
+
+    path = tmp_path / "preferences.json"
+    save_preferences(Preferences(display=DisplayPrefs(resonance_unit="vtl_cm")), path)
+
+    def boom_replace(_src: object, _dst: object) -> None:
+        raise OSError("simulated crash before rename")
+
+    monkeypatch.setattr(os, "replace", boom_replace)
+
+    with pytest.raises(OSError, match="simulated crash before rename"):
+        save_preferences(Preferences(display=DisplayPrefs(resonance_unit="dispersion_hz")), path)
+
+    monkeypatch.undo()  # restore os.replace so load_preferences can read normally
+    # The previous preferences are still parseable and carry the pre-crash value.
+    assert load_preferences(path).display.resonance_unit == "vtl_cm"
+    assert not (tmp_path / "preferences.json.tmp").exists()
+
+
 def test_layout_block_fields_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     prefs = Preferences(

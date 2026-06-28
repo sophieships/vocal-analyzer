@@ -43,6 +43,35 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
     assert load_config(config_path).whisper_backend == DEFAULT_BACKEND
 
 
+def test_save_config_interrupted_leaves_previous_config_readable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crash mid-save must not corrupt config.toml — the previous value loads.
+
+    save_config now routes through atomic_write_text, so a failure before the
+    os.replace leaves the original file intact (the half-written data went only
+    to the temp file, which is cleaned up).
+    """
+    import os
+
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(whisper_model="small"), config_path)
+
+    def boom_replace(_src: object, _dst: object) -> None:
+        raise OSError("simulated crash before rename")
+
+    monkeypatch.setattr(os, "replace", boom_replace)
+
+    with pytest.raises(OSError, match="simulated crash before rename"):
+        save_config(UserConfig(whisper_model="medium"), config_path)
+
+    monkeypatch.undo()  # restore os.replace so load_config can read normally
+    # The previous config is still parseable and carries the pre-crash value.
+    assert load_config(config_path).whisper_model == "small"
+    assert not (tmp_path / "config.toml.tmp").exists()
+
+
 def test_load_config_malformed_file_falls_back(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
