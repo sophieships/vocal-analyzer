@@ -229,14 +229,19 @@ def analyze(
         md_content = render_markdown(result, summary, label=label, metrics=metrics)
         out_path = output or _derive_md_path(audio_file)
         out_path.write_text(md_content, encoding="utf-8")
-        console.print(f"[green]Analysis saved to:[/green] {out_path}")
+        # soft_wrap: never hard-wrap the path mid-token — a wrapped path is
+        # not copy-pasteable, and the injected newline is terminal-width- and
+        # tmp-path-length-dependent, which makes output assertions flaky on CI.
+        console.print(f"[green]Analysis saved to:[/green] {out_path}", soft_wrap=True)
     elif output_format == "html":
         metrics = build_metric_displays(result)
         summary = generate_summary(result)
         html_content = render_html(result, summary, label=label, metrics=metrics)
         out_path = output or _derive_html_path(audio_file)
         out_path.write_text(html_content, encoding="utf-8")
-        console.print(f"[green]HTML report saved to:[/green] {out_path}")
+        # soft_wrap: see the Markdown branch above — keep the saved path on one
+        # logical line so it stays copy-pasteable and assertions stay stable.
+        console.print(f"[green]HTML report saved to:[/green] {out_path}", soft_wrap=True)
     else:
         metrics = build_metric_displays(result)
         summary = generate_summary(result)

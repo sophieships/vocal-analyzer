@@ -396,6 +396,32 @@ def test_analyze_format_html_derives_path_and_writes(tmp_path, monkeypatch) -> N
     assert "take_analysis.html" in result.output.replace("\n", " ")
 
 
+def test_analyze_saved_path_not_hardwrapped_on_narrow_console(tmp_path, monkeypatch) -> None:
+    """The saved-file confirmation keeps the full path on one logical line.
+
+    Regression: Rich hard-wrapped a long path mid-token (e.g.
+    ``take_analysis.htm\\nl``), so the post-save assertions failed
+    intermittently on CI's deep tmp paths at the default width of 80. A narrow
+    console here guarantees the path *would* wrap without ``soft_wrap=True``, so
+    asserting the whole path is one contiguous run locks the fix in place.
+    """
+    from rich.console import Console
+
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(analyze_cmd, "console", Console(width=40))
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"RIFF")
+
+    result = runner.invoke(app, ["analyze", str(audio), "--format", "html"])
+
+    assert result.exit_code == 0
+    derived = tmp_path / "take_analysis.html"
+    # Full path present as one contiguous substring — no newline split anywhere
+    # in it. This fails if Rich hard-wraps the path at width 40.
+    assert str(derived) in result.output
+
+
 def test_analyze_format_md_honors_explicit_output(tmp_path, monkeypatch) -> None:
     """--output overrides the derived path for md format."""
     _stub_analyze_ok(monkeypatch)
