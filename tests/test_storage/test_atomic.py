@@ -1,0 +1,204 @@
+"""Tests for the crash-safe atomic write + cross-platform lock helpers."""
+
+from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
+
+import pytest
+
+from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+
+
+def test_atomic_write_text_creates_file_and_leaves_no_tmp(tmp_path: Path) -> None:
+    target = tmp_path / "config.toml"
+
+    atomic_write_text(target, "hello = 1\n")
+
+    assert target.read_text(encoding="utf-8") == "hello = 1\n"
+    # The temp file used during the write is renamed away, never left behind.
+    assert not (tmp_path / "config.toml.tmp").exists()
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_atomic_write_text_replaces_existing_content(tmp_path: Path) -> None:
+    target = tmp_path / "prefs.json"
+    target.write_text('{"old": true}\n', encoding="utf-8")
+
+    atomic_write_text(target, '{"new": true}\n')
+
+    assert target.read_text(encoding="utf-8") == '{"new": true}\n'
+    assert not (tmp_path / "prefs.json.tmp").exists()
+
+
+def test_atomic_write_text_creates_parent_directories(tmp_path: Path) -> None:
+    target = tmp_path / "nested" / "deep" / "config.toml"
+
+    atomic_write_text(target, "a = 1\n")
+
+    assert target.read_text(encoding="utf-8") == "a = 1\n"
+
+
+def test_atomic_write_text_keeps_original_when_replace_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Simulate a crash/error at the replace step (the os.replace call). The
+    # original file must survive intact, and no stale .tmp may linger.
+    target = tmp_path / "config.toml"
+    original = 'whisper_model = "small"\n'
+    target.write_text(original, encoding="utf-8")
+
+    def boom_replace(_src: object, _dst: object) -> None:
+        raise OSError("simulated crash before rename")
+
+    monkeypatch.setattr(os, "replace", boom_replace)
+
+    with pytest.raises(OSError, match="simulated crash before rename"):
+        atomic_write_text(target, 'whisper_model = "large"\n')
+
+    # The previous config is still fully readable — the half-written data went
+    # only to the temp file, which was cleaned up.
+    assert target.read_text(encoding="utf-8") == original
+    assert not (tmp_path / "config.toml.tmp").exists()
+
+
+def test_atomic_write_text_preserves_original_error_when_cleanup_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # If the tmp-file cleanup in the failure path itself raises (e.g. a
+    # PermissionError on Windows), the ORIGINAL failure — here a disk-full
+    # OSError from os.replace — must still be the surfaced exception, not the
+    # cleanup error that masks the real cause.
+    target = tmp_path / "config.toml"
+    target.write_text('whisper_model = "small"\n', encoding="utf-8")
+
+    def boom_replace(_src: object, _dst: object) -> None:
+        raise OSError("no space left on device")
+
+    def boom_unlink(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("tmp file locked by another handle")
+
+    monkeypatch.setattr(os, "replace", boom_replace)
+    monkeypatch.setattr(Path, "unlink", boom_unlink)
+
+    with pytest.raises(OSError, match="no space left on device"):
+        atomic_write_text(target, 'whisper_model = "medium"\n')
+
+
+def test_atomic_write_text_honors_encoding_and_non_ascii(tmp_path: Path) -> None:
+    # The encoding argument must be plumbed through; round-trip non-ASCII
+    # content (an IPA vowel symbol relevant to this project's domain).
+    target = tmp_path / "config.toml"
+    body = 'note = "ɛ open-mid front"\n'
+
+    atomic_write_text(target, body, encoding="utf-8")
+
+    assert target.read_text(encoding="utf-8") == body
+    # Bytes were written as UTF-8 (its default), not some other codec.
+    assert "ɛ".encode() in target.read_bytes()
+
+
+def test_atomic_write_text_writes_empty_body(tmp_path: Path) -> None:
+    target = tmp_path / "config.toml"
+    target.write_text("old = 1\n", encoding="utf-8")
+
+    atomic_write_text(target, "")
+
+    assert target.read_text(encoding="utf-8") == ""
+    assert not (tmp_path / "config.toml.tmp").exists()
+
+
+def test_atomic_write_text_cleans_tmp_when_write_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A failure while writing the body (e.g. disk full) must also leave the
+    # original intact and remove the partial temp file.
+    target = tmp_path / "prefs.json"
+    original = '{"keep": true}\n'
+    target.write_text(original, encoding="utf-8")
+
+    real_fsync = os.fsync
+
+    def boom_fsync(fd: int) -> None:
+        real_fsync(fd)
+        raise OSError("simulated disk-full on flush")
+
+    monkeypatch.setattr(os, "fsync", boom_fsync)
+
+    with pytest.raises(OSError, match="simulated disk-full on flush"):
+        atomic_write_text(target, '{"partial": true}\n')
+
+    assert target.read_text(encoding="utf-8") == original
+    assert not (tmp_path / "prefs.json.tmp").exists()
+
+
+def test_locked_file_yields_and_releases_on_this_platform(tmp_path: Path) -> None:
+    target = tmp_path / "config.toml"
+
+    # The lock yields, runs the body, and releases — re-acquiring the same lock
+    # immediately afterwards proves it was released (a still-held exclusive lock
+    # would deadlock the process-local lock on re-entry).
+    with locked_file(target):
+        target.write_text("first = 1\n", encoding="utf-8")
+    assert (tmp_path / "config.toml.lock").exists()
+
+    with locked_file(target):
+        target.write_text("second = 2\n", encoding="utf-8")
+
+    assert target.read_text(encoding="utf-8") == "second = 2\n"
+
+
+def test_locked_file_creates_parent_directories(tmp_path: Path) -> None:
+    target = tmp_path / "nested" / "config.toml"
+
+    with locked_file(target):
+        pass
+
+    assert (tmp_path / "nested" / "config.toml.lock").exists()
+
+
+def test_locked_file_is_mutually_exclusive_across_threads(tmp_path: Path) -> None:
+    """A second thread cannot enter ``locked_file`` for the same path until the
+    first releases — the helper's whole purpose. Deterministic: events with
+    bounded waits, no sleeps as synchronization, no failure leaves the lock held.
+
+    Guards against a refactor that dropped the lock entirely (which the
+    yields-and-releases test would NOT catch, since it never contends).
+    """
+    target = tmp_path / "config.toml"
+    main_holds = threading.Event()
+    second_entered = threading.Event()
+    release_main = threading.Event()
+    order: list[str] = []
+
+    def contender() -> None:
+        # Wait until the main thread is provably inside the lock, then try to
+        # enter. If the lock is exclusive this blocks until release_main is set.
+        assert main_holds.wait(timeout=2.0)
+        with locked_file(target):
+            order.append("second-entered")
+            second_entered.set()
+
+    thread = threading.Thread(target=contender, name="lock-contender", daemon=True)
+    try:
+        thread.start()
+        with locked_file(target):
+            order.append("main-entered")
+            main_holds.set()
+            # While we hold the lock, the contender must NOT have entered.
+            assert not second_entered.wait(timeout=0.2), "lock was not exclusive"
+            order.append("main-still-holding")
+            release_main.set()
+        # After release, the contender promptly acquires and finishes.
+        assert second_entered.wait(timeout=2.0)
+    finally:
+        release_main.set()
+        thread.join(timeout=2.0)
+        assert not thread.is_alive()
+
+    # The contender entered strictly after the main thread had finished holding.
+    assert order == ["main-entered", "main-still-holding", "second-entered"]

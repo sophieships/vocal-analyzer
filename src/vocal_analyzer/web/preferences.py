@@ -19,22 +19,20 @@ from __future__ import annotations
 import json
 import logging
 import math
-import os
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from threading import Lock
 from types import MappingProxyType
 
 from platformdirs import user_config_dir
+
+from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
 
 logger = logging.getLogger(__name__)
 
 CONFIG_APP_NAME = "vocal-analyzer"
 PREFERENCES_FILENAME = "preferences.json"
 SCHEMA_VERSION = 2
-_PREFERENCES_WRITE_LOCK = Lock()
 
 # Display-preference vocabularies. Kept here (not in the DTO) so the store is
 # self-validating regardless of which entry point writes it.
@@ -333,9 +331,11 @@ def load_preferences(path: Path | None = None) -> Preferences:
 def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
     """Persist preferences as pretty JSON, creating parent dirs as needed."""
     prefs_path = path or get_preferences_path()
-    prefs_path.parent.mkdir(parents=True, exist_ok=True)
-    prefs_path.write_text(
-        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    # Crash-safe: a kill or full disk mid-save leaves the previous
+    # preferences.json readable rather than a truncated, unparsable file.
+    atomic_write_text(
+        prefs_path,
+        json.dumps(prefs.to_dict(), indent=2, sort_keys=True) + "\n",
     )
     return prefs_path
 
@@ -378,25 +378,6 @@ def apply_patch(
     )
 
 
-@contextmanager
-def _locked_preferences_file(prefs_path: Path) -> Iterator[None]:
-    """Process-local and OS-level lock for preferences read-modify-write."""
-    lock_path = prefs_path.with_suffix(prefs_path.suffix + ".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with _PREFERENCES_WRITE_LOCK, lock_path.open("w") as lock_file:
-        if os.name == "posix":
-            import fcntl
-
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if os.name == "posix":
-                import fcntl
-
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-
-
 def persist_preferences_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
@@ -406,7 +387,7 @@ def persist_preferences_patch(
 ) -> Preferences:
     """Lock-guarded read → merge → save of a partial preferences update."""
     prefs_path = path or get_preferences_path()
-    with _locked_preferences_file(prefs_path):
+    with locked_file(prefs_path):
         current = load_preferences(prefs_path)
         updated = apply_patch(
             current,

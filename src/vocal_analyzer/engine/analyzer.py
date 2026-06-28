@@ -95,6 +95,17 @@ logger = logging.getLogger(__name__)
 # helper imports this constant to keep its "skipped" placeholder copy in sync
 # with what the analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
+
+# Stable, user-facing warning appended to ``measurement_warnings`` whenever the
+# PVQD voice-quality perception step fails at runtime (a corrupt/unreadable
+# artifact or a domain prediction failure). The detailed reason code still lives
+# in ``metric_evidence["voice_quality_perception"]``; this string makes the
+# failure visible to CLI/web surfaces that render ``measurement_warnings`` so it
+# is no longer a silent gap. Benign cases (no artifact installed, perception
+# disabled) intentionally do NOT add this warning.
+VOICE_QUALITY_PERCEPTION_FAILED_WARNING: Final[str] = (
+    "Voice-quality perception was unsuccessful for this recording."
+)
 SibilantAnalysisMethod: TypeAlias = Literal["off", "energy", "word_gated"]
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
@@ -915,6 +926,7 @@ def _attach_voice_quality_perception(
             confidence="unavailable",
             reasons=("perception_artifact_invalid",),
         )
+        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
         return
     except Exception:
         # Domain prediction failure (e.g. feature schema mismatch, model
@@ -927,6 +939,7 @@ def _attach_voice_quality_perception(
             confidence="unavailable",
             reasons=("perception_prediction_failed",),
         )
+        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
         return
     if prediction is None:
         # No artifact is installed — a benign, expected configuration.

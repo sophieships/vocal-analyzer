@@ -79,13 +79,25 @@ def _select_formant_analysis_corridor(
             )
             score = _score_formant_track(formant, voiced_times)
         except parselmouth.PraatError:
+            # A Praat failure in either ``to_formant_burg`` (analysis) or
+            # ``get_value_at_time`` inside scoring: a per-candidate problem.
+            # Skip this ceiling and try the next.
             logger.debug(
                 "Corridor candidate %.0f Hz failed during Burg analysis.",
                 float(ceiling),
                 exc_info=True,
             )
             continue
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
+            # The numeric/domain failure modes scoring can legitimately raise
+            # (degenerate arrays, overflow). Matches the project's Praat numeric
+            # extraction convention (see ``voice_quality.py`` CPPS handling).
+            # Skip this candidate ceiling and try the next. Anything broader —
+            # a bare ``RuntimeError`` (``PraatError`` is a ``RuntimeError``
+            # subclass and is caught above), ``MemoryError``,
+            # ``KeyboardInterrupt`` — is an unexpected failure and must
+            # propagate rather than be swallowed as a benign "candidate
+            # skipped".
             logger.warning(
                 "Corridor candidate %.0f Hz failed during scoring.",
                 float(ceiling),
