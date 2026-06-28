@@ -28,21 +28,29 @@ _INSTALL_HINT = "onnxruntime is not installed. Install it with:\n  uv sync --ext
 def is_available() -> bool:
     """Return True when onnxruntime imports and initialises cleanly.
 
-    Contract: this function never raises any ``Exception``. A clean
-    import returns ``True``; any exception (missing package, failed
-    GPU-provider init, broken wheel) returns ``False``.
-    ``BaseException`` subclasses like ``KeyboardInterrupt`` and
-    ``SystemExit`` still propagate so a user can Ctrl-C out of a
-    hung import. Callers that want an actionable install hint for
-    the missing-package case should call :func:`_require_onnxruntime`,
-    which narrows to ``ImportError`` and re-raises
-    :class:`OnnxRuntimeNotAvailableError` — other failure modes
-    (GPU-init crashes, broken wheels) are not translated and
-    propagate as-is.
+    Contract: a clean import returns ``True``; the *expected* import
+    failure modes of onnxruntime return ``False`` instead of raising:
+
+    * ``ImportError`` — the package (or a C-extension dependency) is
+      not installed.
+    * ``OSError`` — a broken/incompatible wheel whose shared library
+      cannot be loaded (e.g. a missing ``libcudart`` surfaces as
+      ``OSError``).
+    * ``RuntimeError`` — a GPU/execution-provider init failure raised
+      at import time.
+
+    Anything else (a programming error in our import probe, a
+    ``ValueError``, etc.) is unexpected and propagates rather than
+    being silently flattened to ``False``. ``BaseException`` subclasses
+    like ``KeyboardInterrupt`` and ``SystemExit`` also still propagate
+    so a user can Ctrl-C out of a hung import. Callers that want an
+    actionable install hint for the missing-package case should call
+    :func:`_require_onnxruntime`, which narrows to ``ImportError`` and
+    re-raises :class:`OnnxRuntimeNotAvailableError`.
     """
     try:
         __import__("onnxruntime")
-    except Exception:
+    except (ImportError, OSError, RuntimeError):
         return False
     return True
 
