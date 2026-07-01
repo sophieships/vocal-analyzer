@@ -27,20 +27,25 @@ import numpy as np
 import parselmouth
 from parselmouth import praat
 
+# Per-frame H1*/residual and the LTAS band-stat helpers were relocated to
+# ``voice_quality_spectra``; they are re-imported here so the public (and
+# test-facing) surface of ``voice_quality`` is unchanged. ``voice_quality``
+# owns the low-level harmonic-correction/FFT-peak primitives that the per-frame
+# H1* helper needs; only that helper reaches back, and it imports them lazily
+# (see that module) to keep this dependency edge one-directional at import time.
+# ``_ltas_spectral_slope`` stays in this module (below) because its
+# ``_MIN_SLOPE_BINS`` floor is monkeypatched here by the test suite.
+from vocal_analyzer.engine.voice_quality_spectra import (
+    _compute_residual_h1_star,
+    _extract_per_frame_h1_star_and_rms,
+    _ltas_band_max,
+    _ltas_band_mean,
+)
 from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
 _SEARCH_RADIUS_RATIO = 0.25
-# Minimum voiced frames required for a non-degenerate OLS regression when
-# computing residual H1*.  Below this count the residuals are dominated by
-# noise and the metric is not reported.
-_MIN_FRAMES_FOR_RESIDUAL: Final[int] = 10
-# Per-frame analysis window expressed in pitch periods, clamped to a
-# physically reasonable duration range.
-_FRAME_PERIODS = 5
-_MIN_FRAME_DURATION_S = 0.025
-_MAX_FRAME_DURATION_S = 0.050
 # Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
 # information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
 # preferred. When no corrected metric is available, raw H1-H2 is suppressed.
@@ -221,137 +226,6 @@ def _peak_amplitude_db_from_fft(
     return 20.0 * log10(peak)
 
 
-def _extract_per_frame_h1_star_and_rms(
-    sound: parselmouth.Sound,
-    pitch_median_hz: float,
-    voiced_times: np.ndarray,
-    formants_and_bandwidths: list[tuple[float | None, float | None]],
-) -> tuple[np.ndarray, np.ndarray]:
-    """Return per-frame corrected H1* and RMS energy (dB) arrays over voiced frames.
-
-    Each voiced time gets a Hanning-windowed FFT frame.  H1 amplitude is
-    measured at *pitch_median_hz* and corrected with the supplied (median)
-    formant/bandwidth pairs via ``_correct_harmonic_amplitude``.  RMS energy
-    is computed in dB (``20 * log10(rms)``).
-
-    Frames where either H1* or RMS is non-finite are excluded, so the two
-    returned arrays are always the same length and contain only finite values.
-    """
-    samples = sound.values[0]
-    sr = sound.sampling_frequency
-    t_start = sound.xmin
-
-    half_dur = (
-        min(
-            _MAX_FRAME_DURATION_S,
-            max(_MIN_FRAME_DURATION_S, _FRAME_PERIODS / pitch_median_hz),
-        )
-        / 2.0
-    )
-
-    search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
-
-    h1_star_list: list[float] = []
-    rms_db_list: list[float] = []
-
-    for t in voiced_times:
-        t_f = float(t)
-        start_idx = max(0, int((t_f - half_dur - t_start) * sr))
-        end_idx = min(len(samples), int((t_f + half_dur - t_start) * sr))
-        frame = samples[start_idx:end_idx]
-        if len(frame) < 4:
-            continue
-
-        window = np.hanning(len(frame))
-        windowed = frame * window
-
-        rms = float(np.sqrt(np.mean(windowed**2)))
-        if rms <= _MIN_AMPLITUDE:
-            continue
-        rms_db = 20.0 * log10(rms)
-
-        fft_vals = np.fft.rfft(windowed)
-        magnitudes = np.abs(fft_vals)
-        freqs = np.fft.rfftfreq(len(windowed), d=1.0 / sr)
-
-        raw_h1_db = _peak_amplitude_db_from_fft(
-            magnitudes,
-            freqs,
-            pitch_median_hz,
-            search_radius_hz,
-        )
-        h1_star_db = _correct_harmonic_amplitude(
-            raw_h1_db,
-            pitch_median_hz,
-            formants_and_bandwidths,
-        )
-
-        if h1_star_db is not None and isfinite(h1_star_db) and isfinite(rms_db):
-            h1_star_list.append(h1_star_db)
-            rms_db_list.append(rms_db)
-
-    return np.array(h1_star_list), np.array(rms_db_list)
-
-
-def _compute_residual_h1_star(
-    h1_star_values: np.ndarray,
-    rms_db_values: np.ndarray,
-) -> float | None:
-    """Regress H1* on RMS energy and return the median residual.
-
-    Implements the residual H1* measure from Chai & Garellek (2022): ordinary
-    least-squares regression of per-frame corrected H1* on per-frame RMS
-    energy, with the median of the residuals as the speaker-level summary.
-    Removing the energy-dependent component yields a voice-quality indicator
-    that is more robust than H1*-H2* for high-pitched voices.
-
-    Returns ``None`` when there are too few frames (< ``_MIN_FRAMES_FOR_RESIDUAL``),
-    when the regression is degenerate (rank-deficient design matrix or
-    near-zero variance in RMS), or when the SVD solver fails to converge.
-    """
-    if len(h1_star_values) < _MIN_FRAMES_FOR_RESIDUAL:
-        logger.debug(
-            "Residual H1* unavailable: only %d frames (need %d).",
-            len(h1_star_values),
-            _MIN_FRAMES_FOR_RESIDUAL,
-        )
-        return None
-    if np.std(rms_db_values) < 1e-6:
-        logger.debug(
-            "Residual H1* unavailable: near-zero RMS variance (%.2e).",
-            float(np.std(rms_db_values)),
-        )
-        return None
-
-    design = np.column_stack([np.ones(len(rms_db_values)), rms_db_values])
-    try:
-        result = np.linalg.lstsq(design, h1_star_values, rcond=None)
-    except np.linalg.LinAlgError:
-        logger.warning(
-            "Residual H1* regression did not converge (LinAlgError).",
-            exc_info=True,
-        )
-        return None
-    coefficients = result[0]
-    rank = result[2]
-    if rank < 2:
-        logger.debug(
-            "Residual H1* unavailable: rank-deficient design matrix (rank=%d).",
-            rank,
-        )
-        return None
-
-    residuals = h1_star_values - design @ coefficients
-    med = float(np.median(residuals))
-    if not isfinite(med):
-        logger.warning(
-            "Residual H1* regression produced non-finite median (%.3f).",
-            med,
-        )
-        return None
-    return round(med, 2)
-
-
 # ── CPPS (smoothed cepstral peak prominence) ─────────────────────────
 #
 # Praat's "Get CPPS" parameters (Hillenbrand & Houde 1996, smoothed
@@ -481,6 +355,213 @@ def extract_spectral_tilt(
         return None
 
 
+def _extract_raw_h1_h2(
+    sound: parselmouth.Sound,
+    *,
+    pitch_median_hz: float,
+    second_harmonic_hz: float,
+) -> tuple[parselmouth.Spectrum, float, float | None, float | None, float | None]:
+    """Measure raw H1, H2 and their difference from the whole-recording spectrum.
+
+    Returns ``(spectrum, search_radius_hz, raw_h1_db, raw_h2_db, raw_h1_h2_db)``.
+    Propagates ``parselmouth.PraatError`` when the spectrum cannot be computed.
+    """
+    spectrum = sound.to_spectrum()
+    search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
+    raw_h1_amplitude_db = _peak_amplitude_db(
+        spectrum,
+        pitch_median_hz,
+        search_radius_hz=search_radius_hz,
+        harmonic_label="H1",
+    )
+    raw_h2_amplitude_db = _peak_amplitude_db(
+        spectrum,
+        second_harmonic_hz,
+        search_radius_hz=search_radius_hz,
+        harmonic_label="H2",
+    )
+    raw_h1_h2_db = (
+        round(raw_h1_amplitude_db - raw_h2_amplitude_db, 2)
+        if raw_h1_amplitude_db is not None and raw_h2_amplitude_db is not None
+        else None
+    )
+    return spectrum, search_radius_hz, raw_h1_amplitude_db, raw_h2_amplitude_db, raw_h1_h2_db
+
+
+def _compute_h1_a3(
+    spectrum: parselmouth.Spectrum,
+    *,
+    corrected_h1_amplitude_db: float | None,
+    formant_medians: tuple[float | None, float | None, float | None],
+    bandwidth_medians: tuple[float | None, float | None, float | None],
+    pitch_median_hz: float,
+    nyquist_hz: float,
+    search_radius_hz: float,
+) -> float | None:
+    """Return corrected H1-A3 (dB), or None when A3 is out of band or unmeasurable."""
+    f1_median, f2_median, f3_median = formant_medians
+    b1_median, b2_median, b3_median = bandwidth_medians
+    h1_a3_db = None
+    if corrected_h1_amplitude_db is not None and f3_median is not None:
+        a3_harmonic_number = max(1, round(f3_median / pitch_median_hz))
+        a3_harmonic_hz = a3_harmonic_number * pitch_median_hz
+        if a3_harmonic_hz < nyquist_hz:
+            a3_raw_amplitude_db = _peak_amplitude_db(
+                spectrum,
+                a3_harmonic_hz,
+                search_radius_hz=search_radius_hz,
+                harmonic_label=f"H{a3_harmonic_number}/A3",
+            )
+            corrected_a3_amplitude_db = _correct_harmonic_amplitude(
+                a3_raw_amplitude_db,
+                a3_harmonic_hz,
+                [
+                    (f1_median, b1_median),
+                    (f2_median, b2_median),
+                    (f3_median, b3_median),
+                ],
+            )
+            if corrected_a3_amplitude_db is not None:
+                h1_a3_db = round(
+                    corrected_h1_amplitude_db - corrected_a3_amplitude_db,
+                    2,
+                )
+    return h1_a3_db
+
+
+def _compute_corrected_h1_h2_and_h1_a3(
+    spectrum: parselmouth.Spectrum,
+    formant: parselmouth.Formant,
+    voiced_times: np.ndarray,
+    *,
+    pitch_median_hz: float,
+    second_harmonic_hz: float,
+    nyquist_hz: float,
+    search_radius_hz: float,
+    raw_h1_amplitude_db: float | None,
+    raw_h2_amplitude_db: float | None,
+) -> tuple[list[tuple[float | None, float | None]], float | None, float | None]:
+    """Apply Iseli-Alwan formant correction to H1/H2 (and derive H1-A3).
+
+    Returns ``(formant_pairs, corrected_h1_h2_db, h1_a3_db)`` where
+    ``formant_pairs`` is the median F1/F2 (frequency, bandwidth) list that the
+    residual-H1* stage reuses. Propagates ``parselmouth.PraatError`` from the
+    underlying Praat formant/spectrum calls.
+    """
+    f1_median, f2_median, f3_median = _extract_median_formants(formant, voiced_times)
+    b1_median, b2_median, b3_median = _extract_median_bandwidths(formant, voiced_times)
+    formant_pairs = [(f1_median, b1_median), (f2_median, b2_median)]
+
+    corrected_h1_amplitude_db = _correct_harmonic_amplitude(
+        raw_h1_amplitude_db,
+        pitch_median_hz,
+        formant_pairs,
+    )
+    corrected_h2_amplitude_db = _correct_harmonic_amplitude(
+        raw_h2_amplitude_db,
+        second_harmonic_hz,
+        formant_pairs,
+    )
+    corrected_h1_h2_db = (
+        round(corrected_h1_amplitude_db - corrected_h2_amplitude_db, 2)
+        if corrected_h1_amplitude_db is not None and corrected_h2_amplitude_db is not None
+        else None
+    )
+
+    h1_a3_db = _compute_h1_a3(
+        spectrum,
+        corrected_h1_amplitude_db=corrected_h1_amplitude_db,
+        formant_medians=(f1_median, f2_median, f3_median),
+        bandwidth_medians=(b1_median, b2_median, b3_median),
+        pitch_median_hz=pitch_median_hz,
+        nyquist_hz=nyquist_hz,
+        search_radius_hz=search_radius_hz,
+    )
+    return formant_pairs, corrected_h1_h2_db, h1_a3_db
+
+
+def _extract_residual_h1(
+    sound: parselmouth.Sound,
+    voiced_times: np.ndarray,
+    formant_pairs: list[tuple[float | None, float | None]],
+    *,
+    pitch_median_hz: float,
+) -> float | None:
+    """Return the residual H1* speaker summary (Chai & Garellek 2022) or None."""
+    h1_star_frames, rms_frames = _extract_per_frame_h1_star_and_rms(
+        sound,
+        pitch_median_hz,
+        voiced_times,
+        formant_pairs,
+    )
+    return _compute_residual_h1_star(h1_star_frames, rms_frames)
+
+
+def _raw_only_result(
+    raw_h1_h2_db: float | None,
+    *,
+    pitch_median_hz: float,
+    correction_failed: bool,
+) -> VoiceQualityResult | None:
+    """Build a raw-H1-H2-only result (or None) when correction is unavailable.
+
+    Used both for the fast path (no formant / no voiced frames) and for the
+    Praat-error fallback, which additionally flags ``correction_failed``.
+    """
+    if raw_h1_h2_db is None:
+        return None
+    if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
+        return VoiceQualityResult(
+            raw_h1_h2_db=raw_h1_h2_db,
+            raw_h1_h2_suppressed_at_high_f0=True,
+            correction_failed=correction_failed,
+        )
+    return VoiceQualityResult(
+        raw_h1_h2_db=raw_h1_h2_db,
+        preferred_metric="raw_h1_h2",
+        correction_failed=correction_failed,
+    )
+
+
+def _assemble_corrected_result(
+    *,
+    raw_h1_h2_db: float | None,
+    corrected_h1_h2_db: float | None,
+    h1_a3_db: float | None,
+    residual_h1_db: float | None,
+    pitch_median_hz: float,
+) -> VoiceQualityResult | None:
+    """Pick the preferred metric and assemble the full VoiceQualityResult.
+
+    Preference ladder: ``residual_h1`` -> ``h1_a3`` -> ``corrected_h1_h2`` ->
+    ``raw_h1_h2`` (the last only at or below the high-F0 suppression threshold).
+    """
+    preferred_metric: PreferredMetricName | None = None
+    if residual_h1_db is not None:
+        preferred_metric = "residual_h1"
+    elif h1_a3_db is not None:
+        preferred_metric = "h1_a3"
+    elif corrected_h1_h2_db is not None:
+        preferred_metric = "corrected_h1_h2"
+    elif raw_h1_h2_db is not None and pitch_median_hz <= HIGH_F0_SUPPRESSION_HZ:
+        preferred_metric = "raw_h1_h2"
+
+    if preferred_metric is None and raw_h1_h2_db is None:
+        return None
+    return VoiceQualityResult(
+        raw_h1_h2_db=raw_h1_h2_db,
+        corrected_h1_h2_db=corrected_h1_h2_db,
+        h1_a3_db=h1_a3_db,
+        residual_h1_db=residual_h1_db,
+        preferred_metric=preferred_metric,
+        raw_h1_h2_suppressed_at_high_f0=(
+            raw_h1_h2_db is not None
+            and preferred_metric is None
+            and pitch_median_hz > HIGH_F0_SUPPRESSION_HZ
+        ),
+    )
+
+
 def extract_corrected_voice_quality(
     sound: parselmouth.Sound,
     *,
@@ -488,7 +569,13 @@ def extract_corrected_voice_quality(
     formant: parselmouth.Formant | None,
     voiced_times: np.ndarray,
 ) -> VoiceQualityResult | None:
-    """Extract voice-quality measures (raw and, where possible, corrected) from one spectrum."""
+    """Extract voice-quality measures (raw and, where possible, corrected) from one spectrum.
+
+    Composes the per-stage helpers: raw H1-H2 extraction -> formant correction
+    (H1-H2, H1-A3) -> residual H1* -> preferred-metric assembly. A Praat failure
+    at the correction stage falls back to a raw-H1-H2-only result flagged
+    ``correction_failed``.
+    """
     if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
         logger.debug(
             "Voice quality unavailable: invalid median pitch %.3f Hz.",
@@ -507,24 +594,16 @@ def extract_corrected_voice_quality(
         return None
 
     try:
-        spectrum = sound.to_spectrum()
-        search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
-        raw_h1_amplitude_db = _peak_amplitude_db(
+        (
             spectrum,
-            pitch_median_hz,
-            search_radius_hz=search_radius_hz,
-            harmonic_label="H1",
-        )
-        raw_h2_amplitude_db = _peak_amplitude_db(
-            spectrum,
-            second_harmonic_hz,
-            search_radius_hz=search_radius_hz,
-            harmonic_label="H2",
-        )
-        raw_h1_h2_db = (
-            round(raw_h1_amplitude_db - raw_h2_amplitude_db, 2)
-            if raw_h1_amplitude_db is not None and raw_h2_amplitude_db is not None
-            else None
+            search_radius_hz,
+            raw_h1_amplitude_db,
+            raw_h2_amplitude_db,
+            raw_h1_h2_db,
+        ) = _extract_raw_h1_h2(
+            sound,
+            pitch_median_hz=pitch_median_hz,
+            second_harmonic_hz=second_harmonic_hz,
         )
     except parselmouth.PraatError:
         logger.warning(
@@ -534,114 +613,47 @@ def extract_corrected_voice_quality(
         return None
 
     if formant is None or len(voiced_times) == 0:
-        if raw_h1_h2_db is None:
-            return None
-        if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
-            return VoiceQualityResult(
-                raw_h1_h2_db=raw_h1_h2_db,
-                raw_h1_h2_suppressed_at_high_f0=True,
-            )
-        return VoiceQualityResult(
-            raw_h1_h2_db=raw_h1_h2_db,
-            preferred_metric="raw_h1_h2",
+        return _raw_only_result(
+            raw_h1_h2_db,
+            pitch_median_hz=pitch_median_hz,
+            correction_failed=False,
         )
 
     try:
-        f1_median, f2_median, f3_median = _extract_median_formants(formant, voiced_times)
-        b1_median, b2_median, b3_median = _extract_median_bandwidths(formant, voiced_times)
-
-        corrected_h1_amplitude_db = _correct_harmonic_amplitude(
-            raw_h1_amplitude_db,
-            pitch_median_hz,
-            [(f1_median, b1_median), (f2_median, b2_median)],
-        )
-        corrected_h2_amplitude_db = _correct_harmonic_amplitude(
-            raw_h2_amplitude_db,
-            second_harmonic_hz,
-            [(f1_median, b1_median), (f2_median, b2_median)],
-        )
-        corrected_h1_h2_db = (
-            round(corrected_h1_amplitude_db - corrected_h2_amplitude_db, 2)
-            if corrected_h1_amplitude_db is not None and corrected_h2_amplitude_db is not None
-            else None
-        )
-
-        h1_a3_db = None
-        if corrected_h1_amplitude_db is not None and f3_median is not None:
-            a3_harmonic_number = max(1, round(f3_median / pitch_median_hz))
-            a3_harmonic_hz = a3_harmonic_number * pitch_median_hz
-            if a3_harmonic_hz < nyquist_hz:
-                a3_raw_amplitude_db = _peak_amplitude_db(
-                    spectrum,
-                    a3_harmonic_hz,
-                    search_radius_hz=search_radius_hz,
-                    harmonic_label=f"H{a3_harmonic_number}/A3",
-                )
-                corrected_a3_amplitude_db = _correct_harmonic_amplitude(
-                    a3_raw_amplitude_db,
-                    a3_harmonic_hz,
-                    [
-                        (f1_median, b1_median),
-                        (f2_median, b2_median),
-                        (f3_median, b3_median),
-                    ],
-                )
-                if corrected_a3_amplitude_db is not None:
-                    h1_a3_db = round(
-                        corrected_h1_amplitude_db - corrected_a3_amplitude_db,
-                        2,
-                    )
-
-        h1_star_frames, rms_frames = _extract_per_frame_h1_star_and_rms(
-            sound,
-            pitch_median_hz,
+        formant_pairs, corrected_h1_h2_db, h1_a3_db = _compute_corrected_h1_h2_and_h1_a3(
+            spectrum,
+            formant,
             voiced_times,
-            [(f1_median, b1_median), (f2_median, b2_median)],
+            pitch_median_hz=pitch_median_hz,
+            second_harmonic_hz=second_harmonic_hz,
+            nyquist_hz=nyquist_hz,
+            search_radius_hz=search_radius_hz,
+            raw_h1_amplitude_db=raw_h1_amplitude_db,
+            raw_h2_amplitude_db=raw_h2_amplitude_db,
         )
-        residual_h1_db = _compute_residual_h1_star(h1_star_frames, rms_frames)
-
-        preferred_metric: PreferredMetricName | None = None
-        if residual_h1_db is not None:
-            preferred_metric = "residual_h1"
-        elif h1_a3_db is not None:
-            preferred_metric = "h1_a3"
-        elif corrected_h1_h2_db is not None:
-            preferred_metric = "corrected_h1_h2"
-        elif raw_h1_h2_db is not None and pitch_median_hz <= HIGH_F0_SUPPRESSION_HZ:
-            preferred_metric = "raw_h1_h2"
-
-        if preferred_metric is None and raw_h1_h2_db is None:
-            return None
-        return VoiceQualityResult(
+        residual_h1_db = _extract_residual_h1(
+            sound,
+            voiced_times,
+            formant_pairs,
+            pitch_median_hz=pitch_median_hz,
+        )
+        return _assemble_corrected_result(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
             residual_h1_db=residual_h1_db,
-            preferred_metric=preferred_metric,
-            raw_h1_h2_suppressed_at_high_f0=(
-                raw_h1_h2_db is not None
-                and preferred_metric is None
-                and pitch_median_hz > HIGH_F0_SUPPRESSION_HZ
-            ),
+            pitch_median_hz=pitch_median_hz,
         )
     except parselmouth.PraatError:
         logger.warning(
             "Voice quality: correction failed; returning raw H1-H2 only.",
             exc_info=True,
         )
-        if raw_h1_h2_db is not None:
-            if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
-                return VoiceQualityResult(
-                    raw_h1_h2_db=raw_h1_h2_db,
-                    raw_h1_h2_suppressed_at_high_f0=True,
-                    correction_failed=True,
-                )
-            return VoiceQualityResult(
-                raw_h1_h2_db=raw_h1_h2_db,
-                preferred_metric="raw_h1_h2",
-                correction_failed=True,
-            )
-        return None
+        return _raw_only_result(
+            raw_h1_h2_db,
+            pitch_median_hz=pitch_median_hz,
+            correction_failed=True,
+        )
 
 
 # ── LTAS-derived measures ─────────────────────────────────────────────
@@ -861,64 +873,6 @@ def _praat_fraction_to_percent(
 # bins fail to read — a sparse sample biases the regression and the
 # value is no longer representative of the spectrum.
 _MAX_SLOPE_BIN_DROP_RATIO: Final[float] = 0.2
-
-
-def _ltas_band_mean(
-    ltas: parselmouth.Data,
-    band_hz: tuple[float, float],
-    nyquist_hz: float,
-) -> float | None:
-    low, high = band_hz
-    if high > nyquist_hz:
-        return None
-    try:
-        value = praat.call(ltas, "Get mean", low, high, "energy")
-    except parselmouth.PraatError:
-        logger.warning(
-            "LTAS band mean failed for [%g, %g] Hz.",
-            low,
-            high,
-            exc_info=True,
-        )
-        return None
-    if value is None or not isfinite(value):
-        logger.debug(
-            "LTAS band mean returned non-finite value %r for [%g, %g] Hz.",
-            value,
-            low,
-            high,
-        )
-        return None
-    return float(value)
-
-
-def _ltas_band_max(
-    ltas: parselmouth.Data,
-    band_hz: tuple[float, float],
-    nyquist_hz: float,
-) -> float | None:
-    low, high = band_hz
-    if high > nyquist_hz:
-        return None
-    try:
-        value = praat.call(ltas, "Get maximum", low, high, "Parabolic")
-    except parselmouth.PraatError:
-        logger.warning(
-            "LTAS band maximum failed for [%g, %g] Hz.",
-            low,
-            high,
-            exc_info=True,
-        )
-        return None
-    if value is None or not isfinite(value):
-        logger.debug(
-            "LTAS band max returned non-finite value %r for [%g, %g] Hz.",
-            value,
-            low,
-            high,
-        )
-        return None
-    return float(value)
 
 
 def _ltas_spectral_slope(ltas: parselmouth.Data, nyquist_hz: float) -> float | None:
