@@ -177,11 +177,39 @@ def test_failed_rebuild_restores_all_db_files_and_reports_restoration(
 
     # The failure is surfaced...
     assert any("cannot open db" in error for error in summary.errors)
-    # ...and so is the fact that the originals were restored, naming the sidecars.
-    assert any(
-        "restored" in error and "jobs.db-wal" in error and "jobs.db-shm" in error
-        for error in summary.errors
+    # ...and so is the fact that the originals were restored, naming each file
+    # (the main jobs.db and both sidecars) exactly.
+    restoration_messages = [error for error in summary.errors if "restored" in error]
+    assert len(restoration_messages) == 1
+    message = restoration_messages[0]
+    named = set(message[message.index("(") + 1 : message.rindex(")")].split(", "))
+    assert named == set(original_bytes)
+
+
+def test_failed_rebuild_without_backup_reports_failure_without_claiming_restore(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text("[]")
+    # No pre-existing jobs.db files, so there is nothing to back up or restore.
+
+    def _fail_store(_root):
+        raise OSError("cannot open db")
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _fail_store)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
     )
+
+    # The failure is still reported even though nothing was backed up...
+    assert any("cannot open db" in error for error in summary.errors)
+    # ...but the summary must not claim it restored files that never existed.
+    assert not any("restored" in error for error in summary.errors)
 
 
 def test_migrate_command_is_registered() -> None:
