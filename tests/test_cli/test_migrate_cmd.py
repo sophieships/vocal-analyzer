@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli import migrate_cmd
@@ -144,10 +143,6 @@ def test_rebuild_index_restores_db_when_store_init_fails(
     assert not (tmp_path / "jobs.db.bak").exists()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="rebuild failure restores the files but does not yet report the restoration",
-)
 def test_failed_rebuild_restores_all_db_files_and_reports_restoration(
     tmp_path: Path,
     monkeypatch,
