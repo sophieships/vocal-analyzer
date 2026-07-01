@@ -30,11 +30,11 @@ from parselmouth import praat
 # Per-frame H1*/residual and the LTAS band-stat helpers were relocated to
 # ``voice_quality_spectra``; they are re-imported here so the public (and
 # test-facing) surface of ``voice_quality`` is unchanged. ``voice_quality``
-# owns the low-level harmonic-correction/FFT-peak primitives those helpers use,
-# which ``voice_quality_spectra`` imports back lazily (see that module) to keep
-# this dependency edge one-directional at import time. ``_ltas_spectral_slope``
-# stays in this module (below) because its ``_MIN_SLOPE_BINS`` floor is
-# monkeypatched here by the test suite.
+# owns the low-level harmonic-correction/FFT-peak primitives that the per-frame
+# H1* helper needs; only that helper reaches back, and it imports them lazily
+# (see that module) to keep this dependency edge one-directional at import time.
+# ``_ltas_spectral_slope`` stays in this module (below) because its
+# ``_MIN_SLOPE_BINS`` floor is monkeypatched here by the test suite.
 from vocal_analyzer.engine.voice_quality_spectra import (
     _compute_residual_h1_star,
     _extract_per_frame_h1_star_and_rms,
