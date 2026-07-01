@@ -85,18 +85,37 @@ def compare(
         # Each argument is a session ID *or* a file path (per the help
         # text). Resolve each: try it as a session first, then fall back to
         # analyzing it as an audio file on disk, and only error if neither.
+        # Both resolution steps can fail on malformed input — a resolved
+        # session with no stored analysis result, or an unusable audio file —
+        # so mirror the ``analyze`` command's clean handling (red one-line
+        # message + exit 1) instead of letting a raw traceback escape.
         from vocal_analyzer.engine.analyzer import analyze_file
+        from vocal_analyzer.engine.audio import (
+            AudioLoadError,
+            AudioTooShortError,
+            UnusableAudioError,
+        )
 
         resolved: list[tuple[str, AnalysisResult]] = []
         for arg in session_ids[:2]:
             session = _get_session(storage, arg)
             if session is not None:
                 label = session.label or session.created_at[:10]
-                resolved.append((label, _analysis_from_job(session)))
+                try:
+                    analysis = _analysis_from_job(session)
+                except ValueError as exc:
+                    console.print(f"[red]Error:[/red] {exc}")
+                    raise typer.Exit(1) from None
+                resolved.append((label, analysis))
                 continue
             path = Path(arg)
             if path.exists():
-                resolved.append((arg, analyze_file(path)))
+                try:
+                    analysis = analyze_file(path)
+                except (AudioLoadError, AudioTooShortError, UnusableAudioError) as exc:
+                    console.print(f"[red]Error:[/red] {exc}")
+                    raise typer.Exit(1) from None
+                resolved.append((arg, analysis))
                 continue
             console.print(f"[red]Not found:[/red] {arg} (not a session ID or file path)")
             raise typer.Exit(1)
