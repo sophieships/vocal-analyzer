@@ -21,6 +21,11 @@ from tests.test_cli.test_display import _make_result as make_analysis_result
 from vocal_analyzer.cli import display as display_module
 from vocal_analyzer.cli import history_cmd
 from vocal_analyzer.cli.app import app
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+)
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.storage.jobs import Job, JobStore
 
@@ -344,6 +349,71 @@ def test_compare_mixed_session_and_file_path(tmp_path, monkeypatch) -> None:
     output = result.output.replace("\n", " ")
     assert "saved session" in output  # session label
     assert "fresh.wav" in output  # file-path label
+
+
+def test_compare_session_without_analysis_result_errors_cleanly(tmp_path, monkeypatch) -> None:
+    """A resolved session with no stored analysis result exits 1 cleanly.
+
+    The two-argument path extracts each session's analysis via
+    ``_analysis_from_job``, which raises ``ValueError`` when a ``done`` job
+    carries no ``analysis`` payload. That must surface as a red one-line
+    message + exit 1 — never a raw traceback (which under CliRunner shows up
+    as an uncaught ``result.exception`` rather than a printed error line).
+    """
+    store = JobStore(root=tmp_path / "history")
+    # A done job resolvable by exact id but missing its analysis result.
+    resultless = Job.new(input={}, label="broken", filename="take.wav").with_updates(
+        status="done", phase="done", result=None
+    )
+    store.create(resultless)
+    monkeypatch.setattr(history_cmd, "JobStore", lambda: store)
+
+    # Second arg is irrelevant: the first arg errors before it is reached.
+    result = runner.invoke(app, ["compare", resultless.id, resultless.id])
+
+    assert result.exit_code == 1
+    assert "has no analysis result" in result.output
+    assert "Traceback" not in result.output
+    # A clean typer.Exit leaves no uncaught application exception behind.
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AudioLoadError("Could not load audio file."),
+        AudioTooShortError("Recording is too short to analyze."),
+        UnusableAudioError("Recording contains no voiced audio and cannot be analyzed."),
+    ],
+    ids=["load", "too_short", "unusable"],
+)
+def test_compare_file_path_unusable_audio_errors_cleanly(tmp_path, monkeypatch, error) -> None:
+    """A file-path argument that is unusable audio exits 1 with a clean message.
+
+    Every audio-load failure ``analyze_file`` can raise must surface as the
+    same red one-line message + exit 1 the ``analyze`` command uses, never a
+    raw traceback.
+    """
+    _seeded_store(tmp_path, monkeypatch)  # empty store: the arg won't resolve as an id
+
+    bad = tmp_path / "unusable.wav"
+    bad.write_bytes(b"RIFF")
+    other = tmp_path / "ok.wav"
+    other.write_bytes(b"RIFF")
+
+    from vocal_analyzer.engine import analyzer as analyzer_module
+
+    def raise_error(path, config=None):
+        raise error
+
+    monkeypatch.setattr(analyzer_module, "analyze_file", raise_error)
+
+    result = runner.invoke(app, ["compare", str(bad), str(other)])
+
+    assert result.exit_code == 1
+    assert str(error) in result.output
+    assert "Traceback" not in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
 
 
 def test_compare_last_n_fallback_renders_oldest_to_newest(tmp_path, monkeypatch) -> None:
