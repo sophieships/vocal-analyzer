@@ -142,10 +142,15 @@ def migrate_storage(
             _unlink_job_db_files(root)
             store = JobStore(root)
         except Exception as exc:
+            errors.append(f"jobs.db: {exc}")
             if backups:
+                restored = ", ".join(original.name for original, _backup in backups)
                 _restore_job_db_files(backups)
                 backups = []
-            errors.append(f"jobs.db: {exc}")
+                errors.append(
+                    "jobs.db: restored original database files from backup "
+                    f"after the rebuild failed ({restored})"
+                )
             store = None
         indexed_ids: set[str] = set()
         if store is not None:
