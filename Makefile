@@ -58,6 +58,16 @@ sync: ## Install all extras (web, transcribe, neural)
 dev-serve: ## Run the web UI locally (needs `make sync` first)
 	uv run vocal-analyzer serve
 
+## Personal server — run natively at login, reach it from your other devices
+
+.PHONY: service-install
+service-install: ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
+	scripts/install_service.sh
+
+.PHONY: service-uninstall
+service-uninstall: ## Stop + remove the launchd user service
+	scripts/install_service.sh --uninstall
+
 ## Front-end assets (Tailwind CSS bundle — committed; runtime stays buildless)
 
 .PHONY: web-install
