@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import struct
 from pathlib import Path
@@ -79,6 +80,37 @@ def test_static_index_references_icon_family() -> None:
     assert '<link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">' in source
     assert '<link rel="apple-touch-icon" href="apple-touch-icon.png">' in source
     assert '<meta name="theme-color" content="#0F1117">' in source
+
+
+def test_manifest_is_served_as_static_asset() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/manifest.json")
+
+    assert response.status_code == 200
+    manifest = response.json()
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "/"
+    # Must stay in lockstep with the index.html theme-color meta.
+    assert manifest["theme_color"] == "#0F1117"
+
+
+def test_manifest_icons_exist_and_match_declared_sizes() -> None:
+    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
+
+    assert manifest["icons"], "the manifest must declare install icons"
+    for icon in manifest["icons"]:
+        data = (STATIC_DIR / icon["src"]).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{icon['src']} is not a PNG"
+        # IHDR width/height: two big-endian u32s right after the 8-byte
+        # signature and 8-byte chunk header.
+        width, height = struct.unpack_from(">II", data, 16)
+        assert f"{width}x{height}" == icon["sizes"]
+
+
+def test_static_index_references_manifest() -> None:
+    source = (STATIC_DIR / "index.html").read_text()
+
+    assert '<link rel="manifest" href="manifest.json">' in source
 
 
 def test_static_index_shows_header_logo() -> None:
