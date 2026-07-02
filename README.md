@@ -107,6 +107,14 @@ After `make sync`:
 make dev-serve
 ```
 
+### Personal server (run at login, use from your phone)
+
+`make service-install` keeps the server running natively as a login
+service, and `make tailnet-on` exposes it to your private Tailscale
+network over HTTPS — the web UI then installs on a phone straight from
+Safari. See [docs/deploy/remote-access.md](docs/deploy/remote-access.md)
+for setup, the security model, and privacy notes.
+
 ## User documentation
 
 The web UI serves a full, offline-first docs site at `/docs/` — after
