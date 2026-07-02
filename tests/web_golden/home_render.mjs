@@ -42,7 +42,12 @@ const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 // External URLs the harness stubs with an empty body (matched by
 // String.prototype.includes). Anything else rejects so a new CDN
 // dependency cannot be silently swallowed — same contract as render.mjs.
-const STUBBED_EXTERNAL_URLS = ["cdn.jsdelivr.net/npm/chart.js"];
+// The app currently has zero CDN dependencies (Chart.js is vendored).
+const STUBBED_EXTERNAL_URLS = [];
+
+// Local scripts stubbed with an empty body — same contract as render.mjs:
+// the vendored Chart.js bundle would overwrite the beforeParse Chart stub.
+const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
@@ -58,6 +63,9 @@ class HarnessResourceLoader extends ResourceLoader {
           ),
         );
       }
+      return Promise.resolve(Buffer.from(""));
+    }
+    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
       return Promise.resolve(Buffer.from(""));
     }
     if (url.endsWith(".css")) {
