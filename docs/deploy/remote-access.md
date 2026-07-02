@@ -81,6 +81,8 @@ installs standalone with its own icon — no App Store, no signing.
 - The Mac must be awake to serve. On a desktop: System Settings → Energy →
   prevent automatic sleeping (or `sudo pmset -a sleep 0`). A sleeping
   laptop means "wake the Mac first".
+- `~/Library/Logs/vocal-analyzer/serve.log` grows unbounded for an
+  always-on service; prune it occasionally (or add a `newsyslog.d` rule).
 - The realtime practice gauge streams ~1.5 Mbps of PCM upstream from the
   phone. On Wi-Fi (even via Tailscale) this is imperceptible; on cellular
   it depends on your uplink, and the gauge's rolling-median design
