@@ -40,9 +40,19 @@ dns_name() {
 case "${1:-}" in
     on)
         require_connected
-        "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT" > /dev/null
-        echo "Serving to your tailnet: https://$(dns_name)"
-        echo "(HTTPS only, tailnet-only — this is not public internet exposure.)"
+        # Keep tailscale's own output visible — it reports the mapping and
+        # cert-provisioning notes.
+        "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT"
+        # A blank URL framed as success is worse than an error: fail loudly
+        # if the DNS name can't be read (MagicDNS off, JSON shape change).
+        if ! url="$(dns_name)" || [ -z "$url" ]; then
+            echo "serve accepted the config but the tailnet DNS name is unavailable (MagicDNS enabled?)." >&2
+            echo "Check: $TAILSCALE serve status" >&2
+            exit 1
+        fi
+        echo "Serving to your tailnet: https://$url"
+        echo "(HTTPS only, tailnet-only — not public internet exposure. First run may take"
+        echo " a few seconds while the Let's Encrypt certificate provisions.)"
         ;;
     off)
         "$TAILSCALE" serve --https=443 off
