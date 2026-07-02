@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,16 +13,29 @@ from platformdirs import user_data_dir
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.jobs import Job, JobStore, UnsupportedSchemaVersionError
 
 WEB_SCHEMA_VERSION = "2"
 DEFAULT_DATA_DIR = Path(user_data_dir("vocal-analyzer"))
 DEFAULT_FILE = DEFAULT_DATA_DIR / "history.json"
 DEFAULT_SESSIONS_ROOT = DEFAULT_DATA_DIR / "sessions"
 
+# Exceptions expected while indexing individual history rows / job blobs.
+# Anything else is a code bug and escapes to the rollback guard in
+# migrate_storage instead of being mislabeled as a data problem.
+_INDEXING_ERRORS = (
+    OSError,
+    TypeError,
+    ValueError,
+    sqlite3.Error,
+    UnsupportedSchemaVersionError,
+)
+
 
 @dataclass(frozen=True)
 class MigrationSummary:
+    """Counts of what actually persisted; ``jobs_indexed`` is 0 after a rollback."""
+
     history_upgraded: int = 0
     web_results_upgraded: int = 0
     jobs_indexed: int = 0
@@ -54,11 +69,38 @@ def _backup_job_db_files(root: Path) -> list[tuple[Path, Path]]:
     return backups
 
 
-def _restore_job_db_files(backups: list[tuple[Path, Path]]) -> None:
-    _unlink_job_db_files(backups[0][0].parent)
+def _restore_job_db_files(backups: list[tuple[Path, Path]]) -> list[str]:
+    """Put backed-up jobs.db files back in place.
+
+    A mid-loop ``OSError`` must not abort the restore: every file gets its
+    own attempt, and failures are returned as messages so the caller can
+    surface them (the affected ``.bak`` file stays on disk).
+    """
+    failures: list[str] = []
+    root = backups[0][0].parent
+    for suffix in ("", "-wal", "-shm"):
+        path = root / f"jobs.db{suffix}"
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            failures.append(f"{path.name}: {exc}")
     for path, backup in backups:
-        if backup.exists():
+        if not backup.exists():
+            continue
+        try:
             backup.replace(path)
+        except OSError as exc:
+            failures.append(f"{backup.name}: {exc}")
+    return failures
+
+
+def _report_restore_failures(failures: list[str], errors: list[str]) -> None:
+    if failures:
+        errors.append(
+            "jobs.db: some original database files could not be put back; "
+            "their .bak files were left in place for manual recovery "
+            f"({'; '.join(failures)})"
+        )
 
 
 def _drop_job_db_backups(backups: list[tuple[Path, Path]]) -> None:
@@ -84,6 +126,16 @@ def migrate_storage(
     dry_run: bool = False,
     rebuild_index: bool = False,
 ) -> MigrationSummary:
+    """Upgrade stored records in place; optionally rebuild the jobs.db index.
+
+    The index rebuild is all-or-nothing when a jobs.db already exists: any
+    migration error restores the original database files from backup,
+    discards the rebuilt index along with the job blobs created for it, and
+    reports ``jobs_indexed=0`` (nothing from this run persisted). Without a
+    pre-existing database there is nothing to roll back to, so a partially
+    failing rebuild keeps the new store and ``jobs_indexed`` counts exactly
+    the rows that persisted in it.
+    """
     history_upgraded = 0
     web_results_upgraded = 0
     errors: list[str] = []
@@ -138,73 +190,119 @@ def migrate_storage(
     if rebuild_index and not dry_run:
         root = jobs_root or history_path.parent
         backups = _backup_job_db_files(root)
+        created_job_dirs: list[Path] = []
         try:
-            _unlink_job_db_files(root)
-            store = JobStore(root)
-        except Exception as exc:
-            errors.append(f"jobs.db: {exc}")
-            if backups:
-                restored = ", ".join(original.name for original, _backup in backups)
-                _restore_job_db_files(backups)
-                backups = []
-                errors.append(
-                    "jobs.db: restored original database files from backup "
-                    f"after the rebuild failed ({restored})"
-                )
-            store = None
-        indexed_ids: set[str] = set()
-        if store is not None:
-            for row in history_rows:
-                try:
+            store: JobStore | None
+            try:
+                _unlink_job_db_files(root)
+                store = JobStore(root)
+            except (OSError, sqlite3.Error) as exc:
+                errors.append(f"jobs.db: {exc}")
+                store = None
+                if backups:
+                    restored = ", ".join(original.name for original, _backup in backups)
+                    failures = _restore_job_db_files(backups)
+                    backups = []
+                    if not failures:
+                        errors.append(
+                            "jobs.db: restored original database files from backup "
+                            f"after the rebuild failed ({restored})"
+                        )
+                    _report_restore_failures(failures, errors)
+                else:
+                    try:
+                        _unlink_job_db_files(root)
+                    except OSError as cleanup_exc:
+                        errors.append(
+                            "jobs.db: failed to remove partial rebuild artifacts: "
+                            f"{cleanup_exc}"
+                        )
+            if store is not None:
+                indexed_ids: set[str] = set()
+                for row in history_rows:
                     session_id = row.get("id")
                     if not isinstance(session_id, str) or not session_id:
                         continue
-                    result = None
-                    web_result_path = sessions_root / session_id / "web_result.json"
-                    if web_result_path.exists():
-                        result = json.loads(web_result_path.read_text())
-                    audio = _audio_path_for(session_id, root=sessions_root)
-                    timestamp = str(row.get("timestamp") or "")
-                    job = Job.new(
-                        id=session_id,
-                        input={},
-                        audio_path=str(audio) if audio else None,
-                        filename=Path(row.get("file_path") or "").name or None,
-                        label=(
-                            row.get("label") or Path(row.get("file_path") or "").name or session_id
-                        ),
-                    ).with_updates(
-                        status="done",
-                        phase="done",
-                        message="Migrated from saved session",
-                        created_at=timestamp,
-                        updated_at=timestamp,
-                        result=result,
-                    )
-                    store.create(job)
-                    indexed_ids.add(job.id)
-                    jobs_indexed += 1
-                except Exception as exc:
-                    errors.append(f"history row {row.get('id', '<missing>')}: {exc}")
+                    job_dir = store.jobs_dir / session_id
+                    job_dir_existed = job_dir.exists()
+                    try:
+                        result = None
+                        web_result_path = sessions_root / session_id / "web_result.json"
+                        if web_result_path.exists():
+                            result = json.loads(web_result_path.read_text())
+                        audio = _audio_path_for(session_id, root=sessions_root)
+                        timestamp = str(row.get("timestamp") or "")
+                        job = Job.new(
+                            id=session_id,
+                            input={},
+                            audio_path=str(audio) if audio else None,
+                            filename=Path(row.get("file_path") or "").name or None,
+                            label=(
+                                row.get("label")
+                                or Path(row.get("file_path") or "").name
+                                or session_id
+                            ),
+                        ).with_updates(
+                            status="done",
+                            phase="done",
+                            message="Migrated from saved session",
+                            created_at=timestamp,
+                            updated_at=timestamp,
+                            result=result,
+                        )
+                        store.create(job)
+                        indexed_ids.add(job.id)
+                        jobs_indexed += 1
+                        if not job_dir_existed:
+                            created_job_dirs.append(job_dir)
+                    except _INDEXING_ERRORS as exc:
+                        errors.append(f"history row {session_id}: {exc}")
+                        if not job_dir_existed:
+                            # A failed create can leave a partial blob behind;
+                            # drop it so it cannot outlive the index row it
+                            # never got.
+                            shutil.rmtree(job_dir, ignore_errors=True)
 
-            for job_path in sorted((root / "jobs").glob("*/job.json")):
-                job_id = job_path.parent.name
-                if job_id in indexed_ids:
-                    continue
-                try:
-                    stored_job = store.get(job_id)
-                    if stored_job is None:
+                for job_path in sorted((root / "jobs").glob("*/job.json")):
+                    job_id = job_path.parent.name
+                    if job_id in indexed_ids:
                         continue
-                    store.create(stored_job)
-                    indexed_ids.add(job_id)
-                    jobs_indexed += 1
-                except Exception as exc:
-                    errors.append(f"{job_path}: {exc}")
-        if backups:
-            if errors:
+                    try:
+                        stored_job = store.get(job_id)
+                        if stored_job is None:
+                            continue
+                        store.create(stored_job)
+                        indexed_ids.add(job_id)
+                        jobs_indexed += 1
+                    except _INDEXING_ERRORS as exc:
+                        errors.append(f"{job_path}: {exc}")
+        except BaseException:
+            # A bug (or interrupt) escaped the handlers above. Put the
+            # original database back and drop the blobs the discarded pass
+            # created before propagating, so a crash cannot leave a
+            # half-rebuilt store behind.
+            if backups:
                 _restore_job_db_files(backups)
-            else:
-                _drop_job_db_backups(backups)
+            for job_dir in created_job_dirs:
+                shutil.rmtree(job_dir, ignore_errors=True)
+            raise
+        if backups and errors:
+            # All-or-nothing: any migration error keeps the original
+            # database, so the rebuilt index and the job blobs created for
+            # it are discarded and nothing from this run persists.
+            failures = _restore_job_db_files(backups)
+            for job_dir in created_job_dirs:
+                shutil.rmtree(job_dir, ignore_errors=True)
+            jobs_indexed = 0
+            if not failures:
+                errors.append(
+                    "jobs.db: restored the original database from backup because "
+                    "the rebuild hit errors; the rebuilt index was discarded and "
+                    "no jobs were indexed"
+                )
+            _report_restore_failures(failures, errors)
+        elif backups:
+            _drop_job_db_backups(backups)
 
     return MigrationSummary(
         history_upgraded=history_upgraded,
