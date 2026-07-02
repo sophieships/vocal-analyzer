@@ -90,14 +90,26 @@ def test_manifest_is_served_as_static_asset() -> None:
     manifest = response.json()
     assert manifest["display"] == "standalone"
     assert manifest["start_url"] == "/"
-    # Must stay in lockstep with the index.html theme-color meta.
-    assert manifest["theme_color"] == "#0F1117"
+
+
+def test_manifest_theme_colors_match_the_shell_meta() -> None:
+    """Lockstep by equality, not by two copies of the same literal — a
+    rebrand that updates the index meta must not leave the manifest behind."""
+    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
+    source = (STATIC_DIR / "index.html").read_text()
+
+    match = re.search(r'<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">', source)
+    assert match, "index.html must declare a theme-color meta"
+    assert manifest["theme_color"] == match.group(1)
+    assert manifest["background_color"] == match.group(1)
 
 
 def test_manifest_icons_exist_and_match_declared_sizes() -> None:
     manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
 
     assert manifest["icons"], "the manifest must declare install icons"
+    # Launchers that mask icons need at least one maskable-purpose entry.
+    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
     for icon in manifest["icons"]:
         data = (STATIC_DIR / icon["src"]).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{icon['src']} is not a PNG"
