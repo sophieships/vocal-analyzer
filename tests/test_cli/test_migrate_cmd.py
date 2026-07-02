@@ -212,6 +212,173 @@ def test_failed_rebuild_without_backup_reports_failure_without_claiming_restore(
     assert not any("restored" in error for error in summary.errors)
 
 
+def test_indexing_failure_with_backups_rolls_back_and_reports_zero_indexed(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # A store that already has one job — the database the rollback must preserve.
+    original_store = JobStore(tmp_path)
+    original_store.create(
+        Job.new(id="pre-existing", filename="voice.wav", label="voice.wav").with_updates(
+            status="done", phase="done", result={"analysis": {"pitch": {}}}
+        )
+    )
+    history_path = tmp_path / "history.json"
+    history_path.write_text(
+        json.dumps(
+            [
+                {
+                    "schema_version": SESSION_SCHEMA_VERSION,
+                    "id": f"session-{n}",
+                    "timestamp": f"2026-01-0{n}T00:00:00+00:00",
+                    "file_path": f"/tmp/voice-{n}.wav",
+                    "label": f"voice-{n}",
+                }
+                for n in (1, 2)
+            ]
+        )
+    )
+
+    class _FailingCreateStore(JobStore):
+        def create(self, job: Job) -> Job:
+            if job.id == "session-2":
+                # Simulate a partial blob write before the failure hits.
+                (self.jobs_dir / job.id).mkdir(parents=True, exist_ok=True)
+                raise OSError("disk full while writing session-2")
+            return super().create(job)
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _FailingCreateStore)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    # Both the row failure and the rollback are surfaced.
+    assert any("session-2" in error for error in summary.errors)
+    assert any("discarded" in error for error in summary.errors)
+    # The count matches what actually persisted: the rebuilt store was
+    # discarded, so this run indexed nothing.
+    assert summary.jobs_indexed == 0
+    # The restored index contains exactly the original job.
+    restored = JobStore(tmp_path)
+    jobs, _cursor = restored.list()
+    assert [job.id for job in jobs] == ["pre-existing"]
+    # No blobs are orphaned relative to the restored index: the blob written
+    # for session-1 and the partial one for session-2 are both gone, while
+    # the pre-existing blob survives.
+    assert not (tmp_path / "jobs" / "session-1").exists()
+    assert not (tmp_path / "jobs" / "session-2").exists()
+    assert (tmp_path / "jobs" / "pre-existing" / "job.json").exists()
+    # The backups were consumed by the restore.
+    assert not list(tmp_path.glob("jobs.db*.bak"))
+
+
+def test_indexing_failure_without_prior_db_keeps_partial_store_and_count(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text(
+        json.dumps(
+            [
+                {
+                    "schema_version": SESSION_SCHEMA_VERSION,
+                    "id": f"session-{n}",
+                    "timestamp": f"2026-01-0{n}T00:00:00+00:00",
+                    "file_path": f"/tmp/voice-{n}.wav",
+                    "label": f"voice-{n}",
+                }
+                for n in (1, 2)
+            ]
+        )
+    )
+
+    class _FailingCreateStore(JobStore):
+        def create(self, job: Job) -> Job:
+            if job.id == "session-2":
+                raise OSError("disk full while writing session-2")
+            return super().create(job)
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _FailingCreateStore)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert any("session-2" in error for error in summary.errors)
+    # With no pre-existing database there is nothing to roll back to, so the
+    # partial rebuild is kept and the count matches what persisted in it.
+    assert summary.jobs_indexed == 1
+    store = JobStore(tmp_path)
+    assert store.get("session-1") is not None
+    assert store.get("session-2") is None
+
+
+def test_restore_job_db_files_survives_a_mid_loop_failure(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    db_path = tmp_path / "jobs.db"
+    wal_path = tmp_path / "jobs.db-wal"
+    (tmp_path / "jobs.db.bak").write_bytes(b"db-backup")
+    (tmp_path / "jobs.db-wal.bak").write_bytes(b"wal-backup")
+    backups = [
+        (db_path, tmp_path / "jobs.db.bak"),
+        (wal_path, tmp_path / "jobs.db-wal.bak"),
+    ]
+
+    real_replace = Path.replace
+
+    def flaky_replace(self: Path, target: Path) -> Path:
+        if self.name == "jobs.db.bak":
+            raise OSError("permission denied")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", flaky_replace)
+
+    failures = migrate_cmd._restore_job_db_files(backups)
+
+    # The failing file is reported and its backup left in place...
+    assert len(failures) == 1
+    assert "jobs.db.bak" in failures[0]
+    assert (tmp_path / "jobs.db.bak").read_bytes() == b"db-backup"
+    # ...while the rest of the restore still happens.
+    assert wal_path.read_bytes() == b"wal-backup"
+    assert not (tmp_path / "jobs.db-wal.bak").exists()
+
+
+def test_failed_rebuild_without_backup_removes_partial_artifacts(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    history_path = tmp_path / "history.json"
+    history_path.write_text("[]")
+    # No pre-existing jobs.db, so there is no backup to restore from.
+
+    def _fail_store(root: Path) -> JobStore:
+        (root / "jobs.db").write_bytes(b"partial")
+        raise OSError("cannot open db")
+
+    monkeypatch.setattr(migrate_cmd, "JobStore", _fail_store)
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert any("cannot open db" in error for error in summary.errors)
+    # The half-written rebuild artifact does not linger.
+    assert not (tmp_path / "jobs.db").exists()
+
+
 def test_migrate_command_is_registered() -> None:
     result = runner.invoke(app, ["migrate", "--help"])
 
