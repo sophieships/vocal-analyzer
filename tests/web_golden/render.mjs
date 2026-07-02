@@ -27,10 +27,14 @@ const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 // External URLs the harness stubs with an empty body. Each entry is
 // matched against the requested URL with String.prototype.includes.
 // Anything not in this list rejects from the resource loader so a new
-// CDN dependency cannot be silently swallowed.
-const STUBBED_EXTERNAL_URLS = [
-  "cdn.jsdelivr.net/npm/chart.js",
-];
+// CDN dependency cannot be silently swallowed. The app currently has
+// zero CDN dependencies (Chart.js is vendored), so the list is empty.
+const STUBBED_EXTERNAL_URLS = [];
+
+// Local scripts stubbed with an empty body: the vendored Chart.js bundle
+// would otherwise execute for real and overwrite the deterministic
+// window.Chart stub installed in beforeParse. Matched with endsWith.
+const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
@@ -46,8 +50,10 @@ class HarnessResourceLoader extends ResourceLoader {
           ),
         );
       }
-      // Recognized URL: return an empty body. window.Chart is stubbed
-      // in beforeParse, so an empty script body is fine.
+      // Recognized URL: return an empty body.
+      return Promise.resolve(Buffer.from(""));
+    }
+    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
       return Promise.resolve(Buffer.from(""));
     }
     // Stylesheets don't affect the DOM-structure golden, and the production
