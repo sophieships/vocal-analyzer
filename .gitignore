@@ -53,6 +53,8 @@ tmp/
 !pyproject.toml
 # Web DOM-test fixtures are committed JSON scenarios, not analysis output.
 !tests/fixtures/web/**/*.json
+# The PWA manifest is a committed static asset, not analysis output.
+!src/vocal_analyzer/web/static/manifest.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/

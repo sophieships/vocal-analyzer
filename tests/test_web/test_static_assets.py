@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import struct
 from pathlib import Path
@@ -79,6 +80,49 @@ def test_static_index_references_icon_family() -> None:
     assert '<link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">' in source
     assert '<link rel="apple-touch-icon" href="apple-touch-icon.png">' in source
     assert '<meta name="theme-color" content="#0F1117">' in source
+
+
+def test_manifest_is_served_as_static_asset() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/manifest.json")
+
+    assert response.status_code == 200
+    manifest = response.json()
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "/"
+
+
+def test_manifest_theme_colors_match_the_shell_meta() -> None:
+    """Lockstep by equality, not by two copies of the same literal — a
+    rebrand that updates the index meta must not leave the manifest behind."""
+    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
+    source = (STATIC_DIR / "index.html").read_text()
+
+    match = re.search(r'<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">', source)
+    assert match, "index.html must declare a theme-color meta"
+    assert manifest["theme_color"] == match.group(1)
+    assert manifest["background_color"] == match.group(1)
+
+
+def test_manifest_icons_exist_and_match_declared_sizes() -> None:
+    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
+
+    assert manifest["icons"], "the manifest must declare install icons"
+    # Launchers that mask icons need at least one maskable-purpose entry.
+    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
+    for icon in manifest["icons"]:
+        data = (STATIC_DIR / icon["src"]).read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{icon['src']} is not a PNG"
+        # IHDR width/height: two big-endian u32s right after the 8-byte
+        # signature and 8-byte chunk header.
+        width, height = struct.unpack_from(">II", data, 16)
+        assert f"{width}x{height}" == icon["sizes"]
+
+
+def test_static_index_references_manifest() -> None:
+    source = (STATIC_DIR / "index.html").read_text()
+
+    assert '<link rel="manifest" href="manifest.json">' in source
 
 
 def test_static_index_shows_header_logo() -> None:
