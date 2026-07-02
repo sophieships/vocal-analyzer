@@ -6,17 +6,23 @@ Garellek 2022), and the preferred-metric selection that composes them into a
 that module focused on the low-level harmonic-correction/FFT-peak primitives
 it still owns, plus CPPS and whole-recording spectral tilt.
 
-The formant-correction primitives (``_peak_amplitude_db``,
-``_extract_median_formants``, ``_extract_median_bandwidths``,
-``_correct_harmonic_amplitude``) and the residual-H1* per-frame helpers
-(``_extract_per_frame_h1_star_and_rms``, ``_compute_residual_h1_star``) stay
-reachable through :mod:`voice_quality` only; the test suite monkeypatches all
-of them by string target on that module (e.g.
-``"vocal_analyzer.engine.voice_quality._peak_amplitude_db"``). Each function
-below that calls one of them imports it lazily, inside the function body, so
-the monkeypatch is observed at call time regardless of which module actually
-defines the caller -- the same pattern :mod:`voice_quality_spectra` uses for
-its own back-reference.
+This module reaches back to :mod:`voice_quality` for the formant-correction
+primitives (``_peak_amplitude_db``, ``_extract_median_formants``,
+``_extract_median_bandwidths``, ``_correct_harmonic_amplitude``) and the
+residual-H1* per-frame helpers (``_extract_per_frame_h1_star_and_rms``,
+``_compute_residual_h1_star``), each via a lazy, function-body-local import.
+That lazy edge is load-bearing for two reasons. Structurally it avoids an
+import-time cycle: :mod:`voice_quality` eagerly imports this module, so a
+top-level import back would be circular (the same reason
+:mod:`voice_quality_spectra` imports lazily). Additionally, the test suite
+monkeypatches most of these names by string target on :mod:`voice_quality`
+(e.g. ``"vocal_analyzer.engine.voice_quality._peak_amplitude_db"``), so
+resolving them lazily against that module at call time keeps the patch
+observable regardless of which module defines the caller.
+``_compute_residual_h1_star`` is the exception -- the tests import and call
+it directly rather than patching it -- but it is grouped with
+``_extract_per_frame_h1_star_and_rms`` in the same lazy import for
+consistency and to stay patch-safe if that ever changes.
 
 :mod:`voice_quality` imports ``extract_corrected_voice_quality`` from this
 module normally (higher-level -> helpers) and re-imports it at the top to
@@ -49,8 +55,7 @@ def _extract_raw_h1_h2(
     Returns ``(spectrum, search_radius_hz, raw_h1_db, raw_h2_db, raw_h1_h2_db)``.
     Propagates ``parselmouth.PraatError`` when the spectrum cannot be computed.
     """
-    # Imported lazily so the test suite's per-primitive monkeypatches on
-    # ``voice_quality`` (see module docstring) are observed at call time.
+    # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import (
         _MIN_SEARCH_RADIUS_HZ,
         _SEARCH_RADIUS_RATIO,

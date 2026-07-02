@@ -9,11 +9,15 @@ via the cepstral domain (Hillenbrand & Houde 1996; Heman-Ackah et al. 2003).
 It is more robust to recording conditions than H1-H2-based measures (Bridge2AI
 Voice Consortium, Awan et al. 2024).
 
-LTAS and perturbation helpers were relocated to ``voice_quality_perturbation``
-and the correction-stage assembly (formant-corrected H1-H2/H1-A3, residual
-H1*, preferred-metric selection) to ``voice_quality_correction``; both are
-descriptive/derived complements and do not change the H1-H2 / CPPS
-preferred-metric ladder itself.
+The correction-stage assembly (formant-corrected H1-H2/H1-A3, residual H1*,
+preferred-metric selection) was relocated to ``voice_quality_correction`` —
+that *is* the H1-H2 side of the preferred-metric ladder, moved out but
+behaviorally unchanged. The LTAS and perturbation helpers moved to
+``voice_quality_perturbation``; those are descriptive timbre/cycle-to-cycle
+complements that sit outside the ladder. This module keeps the low-level
+harmonic-correction/FFT-peak primitives, CPPS, and whole-recording spectral
+tilt, and re-exports the moved public entry points for a stable import
+surface.
 """
 
 from __future__ import annotations
@@ -32,8 +36,10 @@ from parselmouth import praat
 # primitives, CPPS, and whole-recording spectral tilt (see the module
 # docstring). Both re-imports below are eager (this module is the
 # higher-level side of the edge); each moved module's only reference back to
-# ``voice_quality`` is a lazy, function-body-local import so the test
-# suite's per-primitive monkeypatches on this module are still observed.
+# ``voice_quality`` is a lazy, function-body-local import. That lazy edge is
+# load-bearing for two reasons: structurally it avoids an import-time cycle
+# (this module eagerly imports those modules), and it keeps the test suite's
+# per-primitive monkeypatches on *this* module observable at call time.
 from vocal_analyzer.engine.voice_quality_correction import extract_corrected_voice_quality
 from vocal_analyzer.engine.voice_quality_perturbation import (
     LtasMeasures,
@@ -55,12 +61,16 @@ from vocal_analyzer.engine.voice_quality_spectra import (
     _extract_per_frame_h1_star_and_rms,
 )
 
-# ``voice_quality_correction`` and ``voice_quality_perturbation`` reach back
-# into this module for the primitives they need (see the import comments
-# above), so the names below must stay bound in *this* module's namespace
-# even though nothing here calls them directly any more. ``__all__`` marks
-# them (and the public extraction entry points) as intentional re-exports so
-# ruff doesn't flag them as unused.
+# ``__all__`` declares this module's public/test-facing surface. It lists the
+# locally-defined public entry points (``extract_cpps``,
+# ``extract_spectral_tilt``, ``HIGH_F0_SUPPRESSION_HZ``) alongside the names
+# re-imported above from the split-out modules. Only the re-imported names
+# would otherwise trip ruff's F401 (nothing in this module calls them any
+# more); listing them here marks those imports as intentional re-exports. The
+# two spectra helpers (``_compute_residual_h1_star``,
+# ``_extract_per_frame_h1_star_and_rms``) are included because the test suite
+# imports them directly from ``voice_quality`` and patches the latter here, so
+# they must stay bound as attributes of this module.
 __all__ = [
     "HIGH_F0_SUPPRESSION_HZ",
     "LtasMeasures",

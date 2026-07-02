@@ -2,18 +2,22 @@
 
 Long-Term Average Spectrum (LTAS) alpha ratio / Hammarberg index plus Praat
 jitter/shimmer perturbation measures live here, split out of
-:mod:`voice_quality` to keep that module focused on the H1-H2/CPPS
-preferred-metric extraction pipeline. All measures here are descriptive
-timbre and cycle-to-cycle complements; none participates in the H1-H2 / CPPS
-preferred-metric ladder on ``VoiceQualityResult``.
+:mod:`voice_quality` to keep that module focused on the low-level
+harmonic-correction/FFT-peak primitives, CPPS, and whole-recording spectral
+tilt. All measures here are descriptive timbre and cycle-to-cycle
+complements; none participates in the H1-H2 / CPPS preferred-metric ladder on
+``VoiceQualityResult``.
 
 ``_ltas_spectral_slope`` (and its ``_MIN_SLOPE_BINS`` floor) stays in
-:mod:`voice_quality` because the test suite monkeypatches that floor by
-string target directly on the ``voice_quality`` module object.
-``extract_ltas_measures`` below calls it via a lazy, function-body-local
-import so the monkeypatch is still observed at call time regardless of which
-module the caller lives in -- the same pattern :mod:`voice_quality_spectra`
-uses for its own back-reference to the harmonic-correction primitives.
+:mod:`voice_quality`; ``extract_ltas_measures`` below calls it via a lazy,
+function-body-local import. That lazy edge is load-bearing for two reasons.
+Structurally it avoids an import-time cycle: :mod:`voice_quality` eagerly
+imports this module, so a top-level import back would be circular (the same
+reason :mod:`voice_quality_spectra` imports lazily). Additionally, the test
+suite monkeypatches the ``_MIN_SLOPE_BINS`` floor by string target directly
+on the ``voice_quality`` module object, so resolving ``_ltas_spectral_slope``
+lazily against that module at call time keeps the patch observable regardless
+of which module the caller lives in.
 
 :mod:`voice_quality` imports this module normally (higher-level -> helpers)
 and re-imports the public names below to keep its own import surface
@@ -89,8 +93,7 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     when their target band exceeds Nyquist on a low-sample-rate
     recording or when an inner band/bin call fails.
     """
-    # Imported lazily so the test suite's ``voice_quality._MIN_SLOPE_BINS``
-    # monkeypatch (see module docstring) is observed at call time.
+    # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import _ltas_spectral_slope
 
     nyquist_hz = sound.sampling_frequency / 2.0
