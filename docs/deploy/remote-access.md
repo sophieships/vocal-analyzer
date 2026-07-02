@@ -1,0 +1,115 @@
+# Personal server: run at login, use from your phone
+
+This guide turns one Mac into the always-on analysis server and any other
+device (iPhone included) into a thin client — the same UI, reached over
+your private Tailscale network. Nothing here exposes the server to the
+public internet, and recordings never leave hardware you own.
+
+```
+iPhone / other devices                 Mac (server of record)
+┌─────────────────────┐   tailnet    ┌──────────────────────────────┐
+│ Safari / Home-Screen │◄───HTTPS───►│ tailscale serve (TLS, :443)  │
+│ web app              │     WSS     │  └─► serve on 127.0.0.1:8642 │
+└─────────────────────┘              └──────────────────────────────┘
+```
+
+## Why native (not Docker) for this setup
+
+The launchd service runs the server natively so it starts at login without
+Docker Desktop, and — on Apple Silicon — so transcription can use the
+`mlx-whisper` backend, which the Linux container can never offer.
+
+## 1. Run the server as a login service
+
+```bash
+make sync             # install all extras into .venv
+make service-install  # writes + loads a launchd user agent
+```
+
+The service binds `127.0.0.1:8642` only, restarts on crash, starts at
+login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. After a
+`git pull` or dependency change, run `make sync && make service-install`
+again (the installer is idempotent). Remove it with
+`make service-uninstall`.
+
+## 2. Expose it to your tailnet
+
+Prerequisites: [Tailscale](https://tailscale.com) installed and logged in
+on the Mac and on your phone, MagicDNS + HTTPS certificates enabled in the
+tailnet admin console (both are on by default for new tailnets).
+
+```bash
+make tailnet-on
+# → Serving to your tailnet: https://<machine>.<tailnet>.ts.net
+```
+
+`tailscale serve` terminates TLS with an auto-renewed Let's Encrypt
+certificate and proxies to the loopback server. The HTTPS origin matters:
+microphone capture (`getUserMedia`) requires a secure context, so a plain
+`http://` LAN or Tailscale IP would load the UI but block the mic.
+
+`make tailnet-off` stops the exposure; `scripts/tailnet.sh status` shows
+the current proxy config.
+
+## 3. Install on the phone
+
+Open `https://<machine>.<tailnet>.ts.net` in Safari on the phone (with
+Tailscale connected), then Share → **Add to Home Screen**. The app
+installs standalone with its own icon — no App Store, no signing.
+
+## Security model — read this once
+
+- The server has **no authentication of its own**; the tailnet boundary is
+  the access control. Anyone on your tailnet can read your sessions, so
+  keep the tailnet personal (or restrict access with Tailscale ACLs).
+- Never bind the server to `0.0.0.0` on a LAN. Keep it on loopback and let
+  `tailscale serve` do the exposure.
+- Do **not** use `tailscale funnel` — that is public-internet exposure.
+
+## Privacy notes
+
+- `tailscale serve` requests a public Let's Encrypt certificate, so the
+  machine name (`<machine>.<tailnet>.ts.net`) lands in public Certificate
+  Transparency logs. Pick a machine name you'd be comfortable seeing in a
+  public index; rename in the Tailscale admin console before enabling.
+- Voice recordings and analysis results stay on the Mac
+  (`~/Library/Application Support/vocal-analyzer`) — back that directory
+  up (Time Machine covers it) and note that audio dominates its size.
+
+## Operational notes
+
+- The Mac must be awake to serve. On a desktop: System Settings → Energy →
+  prevent automatic sleeping (or `sudo pmset -a sleep 0`). A sleeping
+  laptop means "wake the Mac first".
+- The realtime practice gauge streams ~1.5 Mbps of PCM upstream from the
+  phone. On Wi-Fi (even via Tailscale) this is imperceptible; on cellular
+  it depends on your uplink, and the gauge's rolling-median design
+  tolerates the extra jitter.
+- Job progress (file analysis) streams over SSE and survives phone
+  lock/reconnect — jobs are durable on the server and the UI re-fetches on
+  reopen.
+
+## Verify the setup
+
+```bash
+curl -s https://<machine>.<tailnet>.ts.net/api/v1/health   # from any tailnet device
+```
+
+Then, from the phone: upload a recording on the Analyze surface (exercises
+the REST + SSE path) and run the Practice gauge for a few minutes (the
+WebSocket path). If the gauge disconnects repeatedly, see the
+troubleshooting note below.
+
+## Troubleshooting
+
+- **Service won't start:** `launchctl print gui/$UID/com.vocal-analyzer.serve`
+  and `tail -50 ~/Library/Logs/vocal-analyzer/serve.log`.
+- **`https://…ts.net` unreachable:** check `tailscale serve status` on the
+  Mac and that the phone's Tailscale is connected; then
+  `tailscale ping <machine>` from the phone's Tailscale app.
+- **Practice gauge drops through the proxy:** there are open reports of
+  WebSocket connections dropping through `tailscale serve` under some
+  configurations. The fallback is to skip the proxy: run uvicorn with TLS
+  directly using certificates from `tailscale cert` and bind to the
+  Tailscale interface. File an issue if you hit this — the `serve` command
+  can grow `--ssl-certfile/--ssl-keyfile` passthrough.
