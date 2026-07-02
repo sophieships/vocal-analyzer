@@ -68,6 +68,14 @@ service-install: ## Install + start the launchd user service (native serve on 12
 service-uninstall: ## Stop + remove the launchd user service
 	scripts/install_service.sh --uninstall
 
+.PHONY: tailnet-on
+tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/deploy/remote-access.md)
+	scripts/tailnet.sh on
+
+.PHONY: tailnet-off
+tailnet-off: ## Stop exposing the server to the tailnet
+	scripts/tailnet.sh off
+
 ## Front-end assets (Tailwind CSS bundle — committed; runtime stays buildless)
 
 .PHONY: web-install
