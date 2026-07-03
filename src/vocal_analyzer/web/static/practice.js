@@ -1026,6 +1026,13 @@
     window.vaJobEvents.watchJob(jobId, {
       onDone: function () {
         ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
+        // The take is now a done session: tell the surfaces that list it.
+        // Without this ping Home kept the practice card unlinked ("no Open
+        // in Studio") until the next hard navigation.
+        if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
+          window.VocalAnalyzerHome.reload();
+        }
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
       },
       onError: function (info) {
         if (info.transient || info.exhausted) return;

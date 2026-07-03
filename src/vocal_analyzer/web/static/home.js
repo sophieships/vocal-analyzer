@@ -1426,5 +1426,12 @@
     window.vaPrefs.subscribe(onPrefsChange);
   }
 
-  window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
+  // reload() refreshes BOTH lists: a practice row's linked/analyzing state is
+  // derived from sessions AND practice records together, so reloading only
+  // sessions could repaint a merged row from half-fresh inputs (the stale
+  // "no Open in Studio" card).
+  window.VocalAnalyzerHome = {
+    activate: activate,
+    reload: function () { return Promise.all([loadSessions(), loadPractice()]); },
+  };
 })();

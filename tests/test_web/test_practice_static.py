@@ -304,6 +304,10 @@ def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
     assert "if (outcome.linked) watchSavedAnalysis(s.heldJobId);" in source
     assert '"Saved — the full analysis is ready. "' in source
     assert '"Saved the summary — the full analysis failed. "' in source
+    # Completion pings the surfaces that list the take — Home's merged card
+    # stayed frozen in the unlinked state (no "Open in Studio") without it.
+    assert "window.VocalAnalyzerHome.reload()" in source
+    assert "window.VocalAnalyzerStudioLibrary.refresh()" in source
     # Native reconnect frames (no payload) are not failures — the shared
     # watcher caps them (pinned in test_job_events_js.py); practice ignores
     # the transient/exhausted reports rather than flipping the note.

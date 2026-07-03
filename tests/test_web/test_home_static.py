@@ -179,3 +179,16 @@ def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
 
     assert 'type: "suggested_focus"' in layout
     assert 'type: "this_month"' in layout
+
+
+def test_home_reload_refreshes_sessions_and_practice_together() -> None:
+    """A merged practice row's linked/analyzing state derives from sessions
+    AND practice records; the public reload hook used to refresh sessions
+    only, so a practice-initiated analysis finishing could repaint the card
+    from half-fresh inputs (the stale 'no Open in Studio' bug)."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    start = source.index("window.VocalAnalyzerHome = {")
+    hook = source[start:]
+    assert "loadSessions()" in hook
+    assert "loadPractice()" in hook
