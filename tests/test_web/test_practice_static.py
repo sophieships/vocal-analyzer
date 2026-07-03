@@ -300,13 +300,14 @@ def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     assert "function watchSavedAnalysis(jobId)" in source
-    assert "new EventSource(api.getJobEvents(jobId))" in source
+    assert "window.vaJobEvents.watchJob(jobId" in source
     assert "if (outcome.linked) watchSavedAnalysis(s.heldJobId);" in source
     assert '"Saved — the full analysis is ready. "' in source
     assert '"Saved the summary — the full analysis failed. "' in source
-    # Native reconnect frames (no payload) are not failures; capped retries.
-    assert "if (!event.data) {" in source
-    assert "reconnects > 10" in source
+    # Native reconnect frames (no payload) are not failures — the shared
+    # watcher caps them (pinned in test_job_events_js.py); practice ignores
+    # the transient/exhausted reports rather than flipping the note.
+    assert "if (info.transient || info.exhausted) return;" in source
 
 
 def test_practice_discard_deletes_the_held_take() -> None:

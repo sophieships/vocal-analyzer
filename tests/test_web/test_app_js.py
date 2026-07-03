@@ -189,8 +189,12 @@ def test_reference_management_panel_is_wired_to_api_client() -> None:
 
 def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     app_js = APP_JS_PATH.read_text()
+    job_events_js = Path("src/vocal_analyzer/web/static/job-events.js").read_text()
 
-    assert "new EventSource(window.apiClient.getJobEvents(jobId))" in app_js
+    # The SSE subscription goes through the shared watcher, which owns the
+    # single EventSource construction.
+    assert "window.vaJobEvents.watchJob(jobId" in app_js
+    assert "new EventSource(api.getJobEvents(jobId))" in job_events_js
     assert "function pollStatus" not in app_js
     assert "POLL_INTERVAL_MS" not in app_js
 
@@ -288,10 +292,17 @@ def test_realtime_handoff_uses_existing_job_event_stream() -> None:
 
 
 def test_eventsource_transport_error_does_not_stop_job() -> None:
+    """Transient (payload-less) SSE errors are reconnect attempts, not job
+    failures. The distinction lives in the shared watcher now (vaJobEvents
+    reports {transient: true}); app.js must keep treating it as a wait."""
     app_js = APP_JS_PATH.read_text()
+    job_events_js = Path("src/vocal_analyzer/web/static/job-events.js").read_text()
 
-    assert "if (!event.data)" in app_js
+    assert "window.vaJobEvents.watchJob(jobId" in app_js
+    assert "if (info.transient)" in app_js
     assert "Connection interrupted. Reconnecting..." in app_js
+    # The payload-less discrimination itself lives in the watcher.
+    assert "if (!event.data)" in job_events_js
 
 
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
