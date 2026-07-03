@@ -221,6 +221,7 @@ def test_static_index_loads_design_system_and_stores() -> None:
     assert '<link rel="stylesheet" href="tokens.css">' in source
     assert '<link rel="stylesheet" href="dist/app.css">' in source
     assert '<script src="prefs.js"></script>' in source
+    assert '<script src="gender-prefs.js"></script>' in source
     assert '<script src="descriptors.js"></script>' in source
 
 
@@ -232,6 +233,7 @@ def test_shell_assets_exist_on_disk() -> None:
         "tokens.css",
         "dist/app.css",
         "prefs.js",
+        "gender-prefs.js",
         "descriptors.js",
         "home-math.js",
         "home.js",
