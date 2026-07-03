@@ -120,6 +120,12 @@ assert.deepStrictEqual(
 assert.strictEqual(dedup[0].sessionId, 's-take', 'linked practice row carries its session id');
 assert.strictEqual(dedup[1].sessionId, 's-upload', 'session rows carry their own id');
 assert.strictEqual(dedup[2].sessionId, null, 'a dangling session_id resolves to null');
+// An unresolved session_id is surfaced as pendingSessionId so the caller can
+// probe the job (still analyzing vs truly dangling) — the stale "just
+// analyzed but no Open in Studio" card came from conflating the two.
+assert.strictEqual(dedup[2].pendingSessionId, 's-deleted', 'unresolved id exposed for probing');
+assert.strictEqual(dedup[0].pendingSessionId, null, 'linked rows have nothing to probe');
+assert.strictEqual(dedup[1].pendingSessionId, undefined, 'session rows carry no pending id');
 
 // monthStats: counts the deduped activity stream, practice time, and the
 // day streak (with one day of grace before today's first practice).

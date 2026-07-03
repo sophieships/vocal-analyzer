@@ -629,7 +629,7 @@
   // position strip. When the take saved a full analysis (sessionId), the row
   // carries the same Open in Studio action as a recording; the bare session
   // row is folded away by mergedActivity so one take never shows twice.
-  function practiceRow(rec, sessionId) {
+  function practiceRow(rec, sessionId, analyzing) {
     var meta = [];
     var when = dateLabel(rec.timestamp);
     if (when) {
@@ -670,6 +670,9 @@
           el("div", { class: "flex items-center gap-2.5", children: [
             el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
             el("span", { class: "pill pill-queued", text: "Practice" }),
+            // The linked full analysis is still running — say so instead of
+            // silently omitting the Open button (which read as a bug).
+            analyzing ? statusPill("analyzing") : null,
           ] }),
           el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
         ] }),
@@ -759,11 +762,19 @@
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
     var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
+    // Practice-linked analyses still running (resolved by the job probe) —
+    // they count as analyzing right alongside this surface's own uploads,
+    // so the header number and the rows can't disagree.
+    function isPendingAnalyzing(entry) {
+      return !!(entry.pendingSessionId
+        && ctx.state.practiceWatch[entry.pendingSessionId] === "analyzing");
+    }
+    var pendingAnalyzing = entries.filter(isPendingAnalyzing).length;
     var total = entries.length;
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
     (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
       rows.push(entry.kind === "practice"
-        ? practiceRow(entry.item, entry.sessionId)
+        ? practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))
         : recordingRow(entry.item));
     });
     var body;
@@ -798,7 +809,7 @@
             el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
-                el("span", { text: ctx.state.inflight.size + " analyzing" }),
+                el("span", { text: (ctx.state.inflight.size + pendingAnalyzing) + " analyzing" }),
                 el("button", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
                   type: "button",
                   role: "switch",
@@ -911,6 +922,11 @@
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
     genderCoding: null,
+    // Practice-linked jobs probed via GET /jobs/{id}: sessionId →
+    // "probing" | "analyzing" | "done" | "gone". Distinguishes "the full
+    // analysis is still running" (render an Analyzing pill + count it) from
+    // a dangling session_id (deleted/failed → plain row, as before).
+    practiceWatch: {},
     // Last row-delete failure, rendered above the recordings list.
     deleteError: null,
     // Transient per-visit expansion of the capped activity stream.
@@ -952,6 +968,54 @@
     return G.ready().then(function () {
       state.genderCoding = G.effective("home");
       render();
+    });
+  }
+
+  // Resolve every unresolved practice session_id in the merged stream: probe
+  // the job once, and if its analysis is still running, mark it analyzing +
+  // follow its SSE to completion (then reload both lists so the row links
+  // up). Anything unknown/failed is marked gone and renders as before. Runs
+  // after each refresh; already-probed ids are skipped.
+  function probePendingAnalyses() {
+    if (!window.vaJobEvents) return;
+    M.mergedActivity(state.sessions, state.practiceRecords).forEach(function (entry) {
+      var id = entry.pendingSessionId;
+      if (!id || state.practiceWatch[id]) return;
+      state.practiceWatch[id] = "probing";
+      fetch(api.getJob(id))
+        .then(function (resp) { return resp.ok ? resp.json() : null; })
+        .then(function (job) {
+          if (!job || job.status === "error") {
+            state.practiceWatch[id] = "gone";
+            render();
+            return;
+          }
+          if (job.status === "done") {
+            // Finished between refreshes — pull the lists so the row links.
+            state.practiceWatch[id] = "done";
+            loadSessions();
+            return;
+          }
+          state.practiceWatch[id] = "analyzing";
+          render();
+          window.vaJobEvents.watchJob(id, {
+            onDone: function () {
+              state.practiceWatch[id] = "done";
+              loadSessions();
+              loadPractice();
+            },
+            onError: function (info) {
+              if (info.transient) return;
+              state.practiceWatch[id] = "gone";
+              render();
+            },
+          });
+        })
+        .catch(function (err) {
+          console.warn("Home: probing practice job " + id + " failed.", err);
+          state.practiceWatch[id] = "gone";
+          render();
+        });
     });
   }
 
@@ -1052,6 +1116,7 @@
       state.practiceRecords.length,
       state.genderCoding,
       state.inflight.size,
+      JSON.stringify(state.practiceWatch),
       JSON.stringify(state.targets),
     ].join("|");
   }
@@ -1068,6 +1133,7 @@
     Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
       state.suppressRender = false;
       if (dataSig() !== before) render();
+      probePendingAnalyses();
     });
   }
 
@@ -1394,6 +1460,7 @@
       revealed = true;
       state.ready = true;
       if (isHomeActive()) render();
+      probePendingAnalyses();
     }
     var prefs = window.vaPrefs && window.vaPrefs.load
       ? window.vaPrefs.load() : Promise.resolve();
@@ -1432,6 +1499,11 @@
   // "no Open in Studio" card).
   window.VocalAnalyzerHome = {
     activate: activate,
-    reload: function () { return Promise.all([loadSessions(), loadPractice()]); },
+    reload: function () {
+      return Promise.all([loadSessions(), loadPractice()]).then(function (loaded) {
+        probePendingAnalyses();
+        return loaded;
+      });
+    },
   };
 })();

@@ -34,7 +34,7 @@ def test_home_recordings_renders_the_merged_activity_stream() -> None:
     source = (STATIC_DIR / "home.js").read_text()
 
     assert "M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords)" in source
-    assert "practiceRow(entry.item, entry.sessionId)" in source
+    assert "practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))" in source
     # Practice rows keep their metadata and read as practice, not recordings.
     assert 'rec.exercise || "Free practice"' in source
     assert 'text: "Practice"' in source
@@ -192,3 +192,24 @@ def test_home_reload_refreshes_sessions_and_practice_together() -> None:
     hook = source[start:]
     assert "loadSessions()" in hook
     assert "loadPractice()" in hook
+
+
+def test_home_counts_and_marks_practice_linked_analyses() -> None:
+    """'N analyzing' used to count only Home-surface uploads, so a
+    practice-initiated analysis showed '0 analyzing' next to a card that was
+    mid-analysis. Unresolved practice session_ids are probed via GET
+    /jobs/{id}: running jobs render an Analyzing pill, join the header count,
+    and are followed to completion; dangling ids render as before."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function probePendingAnalyses()" in source
+    assert "fetch(api.getJob(id))" in source
+    assert 'state.practiceWatch[id] = "analyzing"' in source
+    assert 'state.practiceWatch[id] = "gone"' in source
+    assert "window.vaJobEvents.watchJob(id" in source
+    # The header number includes them.
+    assert '(ctx.state.inflight.size + pendingAnalyzing) + " analyzing"' in source
+    # The card says Analyzing instead of silently omitting the Open button.
+    assert 'analyzing ? statusPill("analyzing") : null' in source
+    # Repaint gate must notice probe-state changes on warm revisits.
+    assert "JSON.stringify(state.practiceWatch)" in source

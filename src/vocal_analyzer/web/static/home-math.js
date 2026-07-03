@@ -128,6 +128,11 @@
         at: Date.parse(rec.timestamp) || 0,
         item: rec,
         sessionId: linked,
+        // A session_id that is not (yet) a done session: an analysis still
+        // running, or a dangling reference (deleted/failed job). The caller
+        // resolves which by probing the job — this merge only knows the id
+        // is unresolved.
+        pendingSessionId: rec.session_id && !linked ? rec.session_id : null,
       });
     });
     (sessions || []).forEach(function (s) {
