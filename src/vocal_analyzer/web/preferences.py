@@ -45,6 +45,13 @@ DEFAULT_TIMELINE_ZOOM = "phrase"  # decision #11: Phrase is the default; Full is
 # authority on legal block ids per surface; this is only the set of valid keys.
 LAYOUT_SURFACES = ("home", "studio", "practice")
 
+# Per-surface gender-coding override: "inherit" follows the global
+# config.toml show_classification default; "on"/"off" pin that surface until
+# the user changes the global default again (Settings resets overrides so a
+# global change visibly applies everywhere).
+GENDER_CODING_MODES = ("inherit", "on", "off")
+DEFAULT_GENDER_CODING = "inherit"
+
 
 @dataclass(frozen=True)
 class TargetOverride:
@@ -139,6 +146,28 @@ class DisplayPrefs:
 
 
 @dataclass(frozen=True)
+class SurfaceDisplayPrefs:
+    """Display overrides scoped to one surface (currently gender coding only).
+
+    Complements the global ``DisplayPrefs``: the global object holds app-wide
+    display choices, this one holds the per-surface exceptions. ``inherit``
+    means "no exception here — follow the global default".
+    """
+
+    gender_coding: str = DEFAULT_GENDER_CODING
+
+    def __post_init__(self) -> None:
+        if self.gender_coding not in GENDER_CODING_MODES:
+            raise ValueError(
+                f"gender_coding must be one of {GENDER_CODING_MODES}, "
+                f"got {self.gender_coding!r}."
+            )
+
+    def to_dict(self) -> dict[str, str]:
+        return {"gender_coding": self.gender_coding}
+
+
+@dataclass(frozen=True)
 class Preferences:
     """The full preferences document."""
 
@@ -150,6 +179,9 @@ class Preferences:
         default_factory=lambda: MappingProxyType({})
     )
     display: DisplayPrefs = field(default_factory=DisplayPrefs)
+    surface_display: Mapping[str, SurfaceDisplayPrefs] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     def __post_init__(self) -> None:
         if not isinstance(self.target_overrides, MappingProxyType):
@@ -164,6 +196,10 @@ class Preferences:
                     {surface: tuple(blocks) for surface, blocks in self.layout.items()}
                 ),
             )
+        if not isinstance(self.surface_display, MappingProxyType):
+            object.__setattr__(
+                self, "surface_display", MappingProxyType(dict(self.surface_display))
+            )
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -176,6 +212,9 @@ class Preferences:
                 for surface, blocks in self.layout.items()
             },
             "display": self.display.to_dict(),
+            "surface_display": {
+                surface: sd.to_dict() for surface, sd in self.surface_display.items()
+            },
         }
 
 
@@ -233,6 +272,23 @@ def _parse_layout(raw: object) -> dict[str, tuple[LayoutBlock, ...]]:
         if parsed:
             layout[surface] = tuple(parsed)
     return layout
+
+
+def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
+    if not isinstance(raw, dict):
+        return {}
+    parsed: dict[str, SurfaceDisplayPrefs] = {}
+    for surface, payload in raw.items():
+        if surface not in LAYOUT_SURFACES or not isinstance(payload, dict):
+            logger.warning("Ignoring surface display prefs for unknown surface %r.", surface)
+            continue
+        try:
+            parsed[surface] = SurfaceDisplayPrefs(
+                gender_coding=payload.get("gender_coding", DEFAULT_GENDER_CODING),
+            )
+        except (ValueError, TypeError) as exc:
+            logger.warning("Ignoring invalid surface display prefs for %r (%s).", surface, exc)
+    return parsed
 
 
 def _parse_display(raw: object) -> DisplayPrefs:
@@ -308,6 +364,7 @@ def preferences_from_dict(data: dict[str, object]) -> Preferences:
         target_overrides=_parse_target_overrides(migrated.get("target_overrides")),
         layout=_parse_layout(migrated.get("layout")),
         display=_parse_display(migrated.get("display")),
+        surface_display=_parse_surface_display(migrated.get("surface_display")),
     )
 
 
@@ -346,6 +403,7 @@ def apply_patch(
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | None = None,
+    surface_display: Mapping[str, SurfaceDisplayPrefs | None] | None = None,
 ) -> Preferences:
     """Return ``current`` with the provided fields merged in (pure function).
 
@@ -353,6 +411,8 @@ def apply_patch(
       clears that override; any other value sets/replaces it.
     - ``layout``: per-surface replace — a provided surface replaces its blocks.
     - ``display``: replaces the display prefs wholesale.
+    - ``surface_display``: per-surface merge — a surface mapped to ``None``
+      clears its overrides (back to inherit); any other value replaces them.
 
     Omitted arguments leave that section untouched, so a PATCH only needs to
     send what changed.
@@ -370,11 +430,20 @@ def apply_patch(
         for surface, blocks in layout.items():
             new_layout[surface] = tuple(blocks)
 
+    new_surface_display = dict(current.surface_display)
+    if surface_display is not None:
+        for surface, sd in surface_display.items():
+            if sd is None:
+                new_surface_display.pop(surface, None)
+            else:
+                new_surface_display[surface] = sd
+
     return Preferences(
         schema_version=SCHEMA_VERSION,
         target_overrides=new_overrides,
         layout=new_layout,
         display=display if display is not None else current.display,
+        surface_display=new_surface_display,
     )
 
 
@@ -383,6 +452,7 @@ def persist_preferences_patch(
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | None = None,
+    surface_display: Mapping[str, SurfaceDisplayPrefs | None] | None = None,
     path: Path | None = None,
 ) -> Preferences:
     """Lock-guarded read → merge → save of a partial preferences update."""
@@ -394,6 +464,7 @@ def persist_preferences_patch(
             target_overrides=target_overrides,
             layout=layout,
             display=display,
+            surface_display=surface_display,
         )
         save_preferences(updated, prefs_path)
         return updated
@@ -403,6 +474,7 @@ __all__ = [
     "DisplayPrefs",
     "LayoutBlock",
     "Preferences",
+    "SurfaceDisplayPrefs",
     "TargetOverride",
     "apply_patch",
     "get_preferences_path",

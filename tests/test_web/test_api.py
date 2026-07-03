@@ -3781,6 +3781,57 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
     assert "pitch" not in resp.json()["target_overrides"]
 
 
+def test_patch_preferences_persists_surface_display_override(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"studio": {"gender_coding": "off"}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["surface_display"]["studio"]["gender_coding"] == "off"
+    assert load_preferences(path).surface_display["studio"].gender_coding == "off"
+
+
+def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"home": {"gender_coding": "on"}}},
+    )
+    resp = client.patch("/api/v1/preferences", json={"surface_display": {"home": None}})
+    assert resp.status_code == 200
+    assert "home" not in resp.json()["surface_display"]
+
+
+def test_patch_preferences_rejects_unknown_surface_display_surface(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"cockpit": {"gender_coding": "on"}}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_rejects_unknown_gender_coding_mode(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"studio": {"gender_coding": "sometimes"}}},
+    )
+    assert resp.status_code == 422
+
+
 def test_patch_preferences_rejects_inverted_band(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.preferences.get_preferences_path",

@@ -139,8 +139,10 @@ from vocal_analyzer.web.practice_records import (
     load_practice_records,
 )
 from vocal_analyzer.web.preferences import (
+    LAYOUT_SURFACES,
     DisplayPrefs,
     LayoutBlock,
+    SurfaceDisplayPrefs,
     TargetOverride,
     load_preferences,
     persist_preferences_patch,
@@ -1402,10 +1404,31 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             )
         )
 
+        surface_display: dict[str, SurfaceDisplayPrefs | None] | None = None
+        if patch.surface_display is not None:
+            # Same surface-key gate as layout: the store would tolerantly drop
+            # an unknown surface on load, but a PATCH must fail loudly.
+            unknown = sorted(set(patch.surface_display) - set(LAYOUT_SURFACES))
+            if unknown:
+                return api_error_response(
+                    ApiError(
+                        code=CODE_PREFERENCES_VALIDATION,
+                        message=f"Unknown surface_display surface(s): {', '.join(unknown)}.",
+                        status=422,
+                    ),
+                )
+            surface_display = {
+                surface: (
+                    None if dto is None else SurfaceDisplayPrefs(gender_coding=dto.gender_coding)
+                )
+                for surface, dto in patch.surface_display.items()
+            }
+
         updated = persist_preferences_patch(
             target_overrides=target_overrides,
             layout=layout,
             display=display,
+            surface_display=surface_display,
         )
     except ValueError as exc:
         return api_error_response(
