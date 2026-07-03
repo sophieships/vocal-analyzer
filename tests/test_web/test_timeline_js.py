@@ -1,9 +1,11 @@
 """Node-driven unit tests for the timeline's pure logic.
 
-Covers the load-bearing new pieces the DOM golden boots but doesn't assert: the
-per-frame formant-dispersion derivation and the downsample-to-buckets used to
-keep long recordings cheap. Instantiates TimelineRenderer with canvas/window
-stubs (no jsdom). Skips without node.
+Covers the load-bearing pieces the DOM golden boots but doesn't assert: the
+per-frame formant-dispersion derivation, the fixed-grid sample caches that
+keep long recordings cheap AND phrase-mode panning flicker-free (panning must
+translate precomputed points, never re-bucket them), and the view/axis/band
+helpers. Instantiates TimelineRenderer with canvas/window stubs (no jsdom),
+loading the real timeline-math.js alongside. Skips without node.
 """
 
 from __future__ import annotations
@@ -15,14 +17,16 @@ from pathlib import Path
 import pytest
 
 TIMELINE_JS = Path("src/vocal_analyzer/web/static/timeline.js")
+TIMELINE_MATH_JS = Path("src/vocal_analyzer/web/static/timeline-math.js")
 
 HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
-const [p] = process.argv.slice(2);
+const [mathPath, p] = process.argv.slice(2);
 
 global.window = { devicePixelRatio: 1, addEventListener: function () {} };
+vm.runInThisContext(fs.readFileSync(mathPath, 'utf8'), { filename: mathPath });
 vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
 const TimelineRenderer = global.window.TimelineRenderer;
 
@@ -45,23 +49,14 @@ const disp = tr._computeDispersion([
 ]);
 assert.deepStrictEqual(disp, [[0.0, 1000], [0.1, 1100], [0.2, null], [0.3, null]]);
 
-// _downsample: median per bucket within [viewStart, viewEnd]; empty -> null.
+// _visibleBuckets: the visible slice of a fixed grid, padded one bucket each
+// side (strokes run off the clipped plot edge), clamped to the grid bounds.
+tr.viewStart = 1.0;
+tr.viewEnd = 2.0;
+assert.deepStrictEqual(tr._visibleBuckets(0.5, 10), { k0: 1, k1: 5 });
 tr.viewStart = 0;
-tr.viewEnd = 4;
-// bucket 0: median(10,20,30)=20; bucket 3: 100
-const series = [[0.5, 10], [0.6, 30], [0.7, 20], [3.5, 100]];
-const out = tr._downsample(series, 4);
-assert.strictEqual(out.length, 4, 'one entry per bucket');
-assert.strictEqual(out[0].v, 20, 'bucket 0 median');
-assert.strictEqual(out[1], null, 'empty bucket -> null');
-assert.strictEqual(out[2], null, 'empty bucket -> null');
-assert.strictEqual(out[3].v, 100, 'bucket 3 median');
-
-// _downsample with a zero-width view must not throw (all-null buckets).
-tr.viewStart = 2;
-tr.viewEnd = 2;
-const zero = tr._downsample([[2, 5]], 3);
-assert.deepStrictEqual(zero, [null, null, null], 'zero-width span -> all null');
+tr.viewEnd = 100;
+assert.deepStrictEqual(tr._visibleBuckets(0.5, 4), { k0: 0, k1: 3 }, 'clamped to grid');
 
 // _updateView: Phrase follows the playhead; Full spans the whole recording.
 tr.duration = 120;
@@ -128,11 +123,7 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
 
-// setData threads targets through (smoothing path needs the math module)
-global.window.vaTimelineMath = {
-  movingMedian: (s) => s || [],
-  bridgeGaps: (s) => s || [],
-};
+// setData threads targets through (the real math module is loaded).
 tr._resize = function () {};
 tr.render = function () {};
 tr.setData(
@@ -143,6 +134,46 @@ tr.setData(
 assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
 tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
 assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
+
+// The anti-flicker invariant: sample grids are built once per mode at load
+// (sized to the plot width), and PANNING NEVER CHANGES THEM — a cursor move
+// slides the view window only. Re-bucketing per frame against the sliding
+// window is what made phrase mode shimmer.
+const canvas2 = {
+  getContext: () => ctxStub,
+  getBoundingClientRect: () => ({ width: 400, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+};
+const tr2 = new TimelineRenderer(canvas2);
+tr2.setData(
+  {
+    duration: 60,
+    pitch_contour: Array.from({ length: 120 }, (_, i) => [i / 2, 150 + (i % 7)]),
+    formant_tracks: [[0, 400, 1500, 2400], [30, 450, 1500, 2500]],
+    waveform_samples: Array.from({ length: 6000 }, (_, i) => Math.sin(i / 7)),
+    waveform_sample_rate: 100,
+  },
+  ranges
+);
+assert.ok(tr2.sampled && tr2.sampled.phrase && tr2.sampled.full, 'per-mode grids at load');
+const buckets = Math.max(2, Math.floor((400 - tr2.plotX0) / 3.5));
+assert.ok(
+  Math.abs(tr2.sampled.phrase.pitch.step - tr2.PHRASE_SECONDS / buckets) < 1e-12,
+  'phrase grid step comes from the phrase span, not the current view'
+);
+assert.ok(Math.abs(tr2.sampled.full.pitch.step - 60 / buckets) < 1e-12, 'full grid spans the file');
+assert.ok(tr2.sampled.phrase.wave.mins.length > 0, 'waveform envelope built');
+const framesBefore = JSON.stringify(tr2.sampled);
+tr2.setCursorTime(20.0);
+const viewAt20 = [tr2.viewStart, tr2.viewEnd];
+tr2.setCursorTime(20.37); // a fraction of a bucket — the old code re-bucketed here
+assert.strictEqual(JSON.stringify(tr2.sampled), framesBefore, 'pan does not re-sample');
+assert.notDeepStrictEqual([tr2.viewStart, tr2.viewEnd], viewAt20, 'pan moves the view');
+// A resize DOES rebuild (the grids are sized to the plot width).
+canvas2.getBoundingClientRect = () => ({ width: 800, height: 0, left: 0, top: 0 });
+tr2._resize();
+assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samples');
 
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
@@ -175,7 +206,7 @@ def test_timeline_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(TIMELINE_JS)],
+        ["node", str(harness), str(TIMELINE_MATH_JS), str(TIMELINE_JS)],
         capture_output=True,
         text=True,
         timeout=60,
