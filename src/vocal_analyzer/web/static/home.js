@@ -970,16 +970,34 @@
     });
   }
 
+  // Live SSE follows keyed by session id, so a follow can be closed when its
+  // practice record leaves the stream (deleted) instead of lingering.
+  var practiceWatchers = {};
+
   // Resolve every unresolved practice session_id in the merged stream: probe
   // the job once, and if its analysis is still running, mark it analyzing +
   // follow its SSE to completion (then reload both lists so the row links
-  // up). Anything unknown/failed is marked gone and renders as before. Runs
-  // after each refresh; already-probed ids are skipped.
+  // up). A job the server doesn't know (or that failed) is marked gone and
+  // renders as before; CONNECTIVITY failures (probe network error, reconnect
+  // cap) clear the bookkeeping instead, so the next refresh retries rather
+  // than freezing the row unlinked forever. Runs after each refresh;
+  // already-resolved ids are skipped.
   function probePendingAnalyses() {
     if (!window.vaJobEvents) return;
+    var pending = {};
     M.mergedActivity(state.sessions, state.practiceRecords).forEach(function (entry) {
-      var id = entry.pendingSessionId;
-      if (!id || state.practiceWatch[id]) return;
+      if (entry.pendingSessionId) pending[entry.pendingSessionId] = true;
+    });
+    // Ids no longer in the stream (record deleted, or the row linked up):
+    // close the follow and drop the bookkeeping.
+    Object.keys(practiceWatchers).forEach(function (id) {
+      if (pending[id]) return;
+      practiceWatchers[id].close();
+      delete practiceWatchers[id];
+      delete state.practiceWatch[id];
+    });
+    Object.keys(pending).forEach(function (id) {
+      if (state.practiceWatch[id]) return;
       state.practiceWatch[id] = "probing";
       fetch(api.getJob(id))
         .then(function (resp) { return resp.ok ? resp.json() : null; })
@@ -997,22 +1015,31 @@
           }
           state.practiceWatch[id] = "analyzing";
           render();
-          window.vaJobEvents.watchJob(id, {
+          var watcher = window.vaJobEvents.watchJob(id, {
             onDone: function () {
+              delete practiceWatchers[id];
               state.practiceWatch[id] = "done";
               loadSessions();
               loadPractice();
             },
             onError: function (info) {
               if (info.transient) return;
-              state.practiceWatch[id] = "gone";
+              delete practiceWatchers[id];
+              if (info.exhausted) {
+                // Lost the stream, but the job may still be running — let
+                // the next refresh probe it again.
+                delete state.practiceWatch[id];
+              } else {
+                state.practiceWatch[id] = "gone";
+              }
               render();
             },
           });
+          if (watcher) practiceWatchers[id] = watcher;
         })
         .catch(function (err) {
-          console.warn("Home: probing practice job " + id + " failed.", err);
-          state.practiceWatch[id] = "gone";
+          console.warn("Home: probing practice job " + id + " failed; will retry.", err);
+          delete state.practiceWatch[id]; // network hiccup — retry next refresh
           render();
         });
     });

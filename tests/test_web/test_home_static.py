@@ -207,6 +207,11 @@ def test_home_counts_and_marks_practice_linked_analyses() -> None:
     assert 'state.practiceWatch[id] = "analyzing"' in source
     assert 'state.practiceWatch[id] = "gone"' in source
     assert "window.vaJobEvents.watchJob(id" in source
+    # Deleted rows close their SSE follow instead of leaking it, and
+    # connectivity failures (probe error / reconnect cap) clear the
+    # bookkeeping so the next refresh retries instead of freezing the row.
+    assert "practiceWatchers[id].close()" in source
+    assert "delete state.practiceWatch[id]" in source
     # The header number includes them.
     assert '(ctx.state.inflight.size + pendingAnalyzing) + " analyzing"' in source
     # The card says Analyzing instead of silently omitting the Open button.
