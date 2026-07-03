@@ -158,7 +158,20 @@
     });
   }
 
+  // The headline metrics every surface leads with — one canonical default
+  // field per family (registry policy: resonance = formant dispersion in Hz,
+  // never a 0-100 score). Mirrors the server's _HEADLINE_METRIC_KEYS
+  // (api.py), which is what GET /sessions serves headlines for. Home's
+  // standing-strip channels and Studio's key numbers both derive from this
+  // list so the surfaces cannot drift onto different metric sets or labels.
+  const HEADLINE_METRICS = [
+    { key: "f0", label: "Median pitch" },
+    { key: "formant_dispersion", label: "Resonance · formant disp." },
+    { key: "pitch_expressiveness", label: "Expressiveness" },
+  ];
+
   root.vaDescriptors = {
+    HEADLINE_METRICS: HEADLINE_METRICS,
     reorder: reorder,
     move: move,
     hide: hide,

@@ -163,20 +163,13 @@
   }
 
   // ── the standing-strip / progress channels (canonical default per family) ──
-  var CHANNELS = [
-    { key: "f0", label: "Median pitch", unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
-    {
-      key: "formant_dispersion",
-      label: "Resonance · formant disp.",
-      unit: "Hz",
-      target: "resonance",
-      min: 950,
-      max: 1350,
-      digits: 0,
-    },
-    {
-      key: "pitch_expressiveness",
-      label: "Expressiveness",
+  // Keys + labels come from the shared headline list (descriptors.js) —
+  // the same set Studio's key numbers and the server's headlines use; only
+  // the per-channel display extras (units, scales, digits) live here.
+  var CHANNEL_DISPLAY = {
+    f0: { unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
+    formant_dispersion: { unit: "Hz", target: "resonance", min: 950, max: 1350, digits: 0 },
+    pitch_expressiveness: {
       unit: "ST",
       target: "expressiveness",
       band: [3, 6], // legacy fallback for payloads without the served band
@@ -184,7 +177,13 @@
       max: 8,
       digits: 1,
     },
-  ];
+  };
+  var CHANNELS = D.HEADLINE_METRICS.map(function (m) {
+    var channel = { key: m.key, label: m.label };
+    var extra = CHANNEL_DISPLAY[m.key] || {};
+    Object.keys(extra).forEach(function (k) { channel[k] = extra[k]; });
+    return channel;
+  });
 
   // The server-resolved band (overrides applied) wins; a channel's static
   // band is only the fallback for payloads that predate it being served.

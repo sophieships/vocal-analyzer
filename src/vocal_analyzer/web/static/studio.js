@@ -62,11 +62,9 @@
   }
 
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
-  var KEY_NUMBERS = [
-    { key: "f0", label: "Median pitch" },
-    { key: "formant_dispersion", label: "Resonance · formant disp." },
-    { key: "pitch_expressiveness", label: "Expressiveness" },
-  ];
+  // The shared headline list (descriptors.js) — same metric set and labels as
+  // Home's standing-strip channels, mirroring the server's headline keys.
+  var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS;
 
   // Big mono value + small unit; Hz rounds to integers (registry decimals
   // carry no meaning at headline size). The classification caption is gone —
