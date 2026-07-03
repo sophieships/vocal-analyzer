@@ -55,42 +55,20 @@
     return n;
   }
 
-  function clock(seconds) {
-    if (seconds == null || isNaN(seconds)) return null;
-    var s = Math.max(0, Math.round(seconds));
-    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-  }
-
-  // "Jun 7" (with the year when it differs) — same date language as Home.
-  function dateLabel(timestamp) {
-    if (!timestamp) return null;
-    var d = new Date(timestamp);
-    if (isNaN(d.getTime())) return null;
-    var opts = { month: "short", day: "numeric" };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-    try {
-      return d.toLocaleDateString(undefined, opts);
-    } catch (_err) {
-      return null;
-    }
-  }
-
-  function displayName(session) {
-    var raw = session.label || session.filename || session.id;
-    // Saved live-mic takes all share the internal "realtime-session.wav"
-    // filename — read as "Live session" (date/median distinguish takes).
-    return raw === "realtime-session.wav" ? "Live session" : raw;
-  }
+  // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
+  // comes from the shared vaRecFormat module — same words as Home's rows.
+  var F = window.vaRecFormat;
 
   function row(session) {
     var meta = [];
-    var when = dateLabel(session.timestamp);
+    var when = F.dateLabel(session.timestamp);
     if (when) meta.push(when);
-    var dur = clock(session.duration_seconds);
+    var dur = F.clock(session.duration_seconds);
     if (dur) meta.push(dur);
     var f0 = session.headlines && session.headlines.f0;
-    if (f0 != null) meta.push("median " + Math.round(f0) + " Hz");
-    var name = displayName(session);
+    var median = F.medianHz(f0);
+    if (median) meta.push(median);
+    var name = F.displayName(session);
     var select = el("button", {
       class: "lib-row-main min-w-0 flex-1",
       attrs: { type: "button", "aria-pressed": session.id === state.activeId ? "true" : "false" },

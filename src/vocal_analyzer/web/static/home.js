@@ -15,8 +15,9 @@
   var D = window.vaDescriptors;
   var api = window.apiClient;
   var M = window.vaHomeMath;
+  var F = window.vaRecFormat;
   var view = document.getElementById("home-view");
-  if (!D || !api || !M || !view) return;
+  if (!D || !api || !M || !F || !view) return;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
   function el(tag, opts) {
@@ -82,11 +83,11 @@
     return Number(value).toFixed(digits == null ? 0 : digits);
   }
 
+  // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
+  // comes from the shared vaRecFormat module so Home and the Studio rail can
+  // never disagree about the same session.
   function clock(seconds) {
-    if (seconds == null || isNaN(seconds)) return "—";
-    var s = Math.round(seconds);
-    var m = Math.floor(s / 60);
-    return m + ":" + String(s % 60).padStart(2, "0");
+    return F.clock(seconds) || "—";
   }
 
   function todayLabel() {
@@ -496,18 +497,7 @@
 
   // "Jun 7" (with the year when it differs) — six identical
   // realtime-session.wav rows were indistinguishable without it (review U9).
-  function dateLabel(timestamp) {
-    if (!timestamp) return null;
-    var d = new Date(timestamp);
-    if (isNaN(d.getTime())) return null;
-    var opts = { month: "short", day: "numeric" };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-    try {
-      return d.toLocaleDateString(undefined, opts);
-    } catch (_err) {
-      return null;
-    }
-  }
+  var dateLabel = F.dateLabel;
 
   function recordingRow(session) {
     var hl = session.headlines || {};
@@ -520,7 +510,7 @@
     meta.push(el("span", { class: "mono", text: clock(session.duration_seconds) }));
     if (hl.f0 != null) {
       meta.push(el("span", { text: "·" }));
-      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(hl.f0, 0) + " Hz" }));
+      meta.push(el("span", { class: "mono text-fog", text: F.medianHz(hl.f0) }));
     }
     var open = el("button", {
       class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
@@ -537,11 +527,10 @@
       },
     });
     var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
-    // Saved live-mic takes all share the internal "realtime-session.wav"
-    // filename — show them as "Live session" (the date/median distinguish
-    // takes); the raw name stays in the hover title.
+    // The raw name stays in the hover title (displayName folds live-mic
+    // takes to "Live session").
     var rawName = session.label || session.filename || session.id;
-    var displayName = rawName === "realtime-session.wav" ? "Live session" : rawName;
+    var displayName = F.displayName(session);
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -654,7 +643,7 @@
     }
     if (rec.median_pitch_hz != null) {
       meta.push(el("span", { text: "·" }));
-      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(rec.median_pitch_hz, 0) + " Hz" }));
+      meta.push(el("span", { class: "mono text-fog", text: F.medianHz(rec.median_pitch_hz) }));
     }
     var pos = rec.median_pitch_hz == null
       ? null

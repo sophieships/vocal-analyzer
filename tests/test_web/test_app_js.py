@@ -994,6 +994,9 @@ def test_transport_meta_built_from_stored_result() -> None:
     still gets a complete line (it used to carry only the duration plus a
     "loaded from history" tag); with nothing available it falls back."""
     source = APP_JS_PATH.read_text()
+    # clockTime/analyzedDateLabel delegate to the shared vaRecFormat module —
+    # load it for real so the harness exercises the same formatter the app does.
+    rec_format = Path("src/vocal_analyzer/web/static/recordings-format.js").read_text()
     helpers = "\n".join(
         [
             _extract_function_source(source, "function clockTime(seconds)"),
@@ -1005,6 +1008,8 @@ def test_transport_meta_built_from_stored_result() -> None:
     )
     script = textwrap.dedent(
         f"""
+        {rec_format}
+        globalThis.window = globalThis;
         {helpers}
         const full = buildTransportMeta({{
           timestamp: '2026-04-11T10:00:00+00:00',

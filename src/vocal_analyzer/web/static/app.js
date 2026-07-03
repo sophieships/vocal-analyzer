@@ -339,10 +339,10 @@
   // the audio sidecar is gone (it used to carry only the duration plus a
   // "loaded from history" tag — no sample rate, no analyzed date).
 
+  // Recording-card formatting comes from the shared vaRecFormat module —
+  // the Studio header must use the same words as Home's rows and the rail.
   function clockTime(seconds) {
-    if (seconds == null || isNaN(seconds)) return null;
-    const s = Math.max(0, Math.round(seconds));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    return window.vaRecFormat.clock(seconds);
   }
 
   function metricValue(result, key) {
@@ -362,16 +362,8 @@
   // "analyzed May 28" (with the year when it differs) — same date language
   // as the library rail.
   function analyzedDateLabel(timestamp) {
-    if (!timestamp) return null;
-    const d = new Date(timestamp);
-    if (isNaN(d.getTime())) return null;
-    const opts = { month: 'short', day: 'numeric' };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-    try {
-      return 'analyzed ' + d.toLocaleDateString(undefined, opts);
-    } catch (_err) {
-      return null;
-    }
+    const when = window.vaRecFormat.dateLabel(timestamp);
+    return when ? 'analyzed ' + when : null;
   }
 
   function buildTransportMeta(payload) {

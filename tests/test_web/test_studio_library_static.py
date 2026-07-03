@@ -39,8 +39,13 @@ def test_library_rows_read_like_home_recordings() -> None:
     aria-pressed toggle."""
     source = (STATIC_DIR / "studio-library.js").read_text()
 
-    assert '"realtime-session.wav" ? "Live session"' in source
-    assert '"median " + Math.round(f0) + " Hz"' in source
+    # Display language comes from the SHARED vaRecFormat module (the literal
+    # guarantee that rail rows and Home rows can't drift apart again).
+    assert "var F = window.vaRecFormat" in source
+    assert "F.displayName(session)" in source
+    assert "F.medianHz(f0)" in source
+    assert "F.dateLabel(session.timestamp)" in source
+    assert "F.clock(session.duration_seconds)" in source
     assert '"aria-pressed"' in source
     assert 'classList.toggle("on", on)' in source
 
