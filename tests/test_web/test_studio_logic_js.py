@@ -50,6 +50,25 @@ assert.strictEqual(L.verdictText([]), GENDER_OFF, 'no metrics => gender off');
 assert.strictEqual(L.genderCodingOn(metrics('feminine', '')), true, 'one class => on');
 assert.strictEqual(L.genderCodingOn(metrics('', '')), false, 'no class => off');
 
+// stripClassifications: pure — annotations gone, inputs untouched, other
+// fields intact. Feeding the result to the consumers must produce exactly
+// the coding-off render (that equivalence is what lets the per-surface
+// toggle gate the whole surface in one place).
+var annotated = [
+  { key: 'f0', classification: 'feminine', value: 210 },
+  { key: 'formant_dispersion', classification: 'androgynous', value: 1100 },
+  { key: 'hnr_db', value: 18 },
+  null,
+];
+var stripped = L.stripClassifications(annotated);
+assert.strictEqual(L.genderCodingOn(stripped), false, 'stripped reads as coding off');
+assert.strictEqual(L.verdictText(stripped), GENDER_OFF, 'stripped verdict is the off line');
+assert.strictEqual(stripped[0].value, 210, 'other fields survive');
+assert.strictEqual('classification' in stripped[0], false, 'annotation removed');
+assert.strictEqual(stripped[2], annotated[2], 'untouched entries pass through by reference');
+assert.strictEqual(annotated[0].classification, 'feminine', 'input not mutated');
+assert.deepStrictEqual(L.stripClassifications(null), [], 'null input => empty');
+
 // familyOf / isLead: server-supplied family wins; otherwise the fallback map
 assert.strictEqual(L.familyOf({ key: 'f0', family: 'Pitch' }), 'Pitch');
 assert.strictEqual(L.familyOf({ key: 'formant_dispersion' }), 'Resonance', 'fallback by key');

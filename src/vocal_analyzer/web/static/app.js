@@ -877,6 +877,10 @@
     timelineContainer.classList.remove('hidden');
     mainContent.classList.remove('hidden');
     emptyState.style.display = 'none';
+    // Studio resolves the effective gender-coding flag synchronously from the
+    // resolver's cache — make sure it's populated (ready() never rejects and
+    // is a no-op after the first load).
+    if (window.vaGenderPrefs) await window.vaGenderPrefs.ready();
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const renderWarnings = [];

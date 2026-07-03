@@ -410,7 +410,26 @@
   }
 
   // ── public entry point ─────────────────────────────────────────────────────
+  // Effective gender coding for this surface: the shared resolver
+  // (per-surface override → global config) when it has an answer; the legacy
+  // payload inference otherwise, so an unreachable /config degrades to the
+  // pre-toggle behavior instead of guessing.
+  function codingOnFor(metrics) {
+    var G = window.vaGenderPrefs;
+    var resolved = G && G.effective ? G.effective("studio") : null;
+    return resolved == null ? L.genderCodingOn(metrics) : resolved;
+  }
+
   function renderStudio(result) {
+    // Resolve BEFORE rendering and strip the classification annotations when
+    // coding is off — every block below then renders through its existing
+    // "no classification = coding off" path (verdict copy, spectrum fold,
+    // pill state) without carrying a flag through each renderer.
+    if (!codingOnFor(result.metrics || [])) {
+      result = Object.assign({}, result, {
+        metrics: L.stripClassifications(result.metrics || []),
+      });
+    }
     renderTop(result);
     renderBays(result);
     if (window.VocalAnalyzerVowelCharts) {
