@@ -25,9 +25,12 @@ def test_gender_switch_persists_on_click() -> None:
     assert "G.setGlobal(next)" in toggle
     assert 'JSON.stringify({ show_classification: next })' in toggle
     assert '"PUT"' in toggle
-    # Optimistic flip reverts (state + baseline) when the write fails.
-    assert "state.showClassification = !next" in toggle
-    assert "rebaselineGender(prevLoaded)" in toggle
+    # A failed write reconciles against GET /config (not a blind revert —
+    # a concurrent Save's config PUT may have persisted a different value),
+    # falling back to the pre-toggle value when the GET also fails.
+    assert "fetch(api.getConfig())" in toggle
+    assert "cfg.show_classification !== false : prevLoaded" in toggle
+    assert "rebaselineGender(saved)" in toggle
     # The old local-only toggle body must not come back.
     assert (
         "state.showClassification = !state.showClassification;\n    syncControls();\n  }"

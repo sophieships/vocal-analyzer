@@ -413,11 +413,20 @@
       setStatus("Gender coding " + (next ? "on" : "off") + " everywhere — saved.");
     }).catch(function (err) {
       console.warn("Gender coding save failed", err);
-      state.showClassification = !next;
-      state.loadedShowClassification = prevLoaded;
-      rebaselineGender(prevLoaded);
-      syncControls();
-      setStatus("Couldn't save gender coding — the switch was reverted.");
+      // Reconcile with the server rather than blindly reverting: a Save
+      // racing this toggle re-sends show_classification in its own config
+      // PUT, so the pre-toggle value may no longer be what's on disk.
+      fetch(api.getConfig())
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (cfg) {
+          var saved = cfg ? cfg.show_classification !== false : prevLoaded;
+          state.showClassification = saved;
+          state.loadedShowClassification = saved;
+          rebaselineGender(saved);
+          syncControls();
+          setStatus("Couldn't save gender coding — the switch shows the saved value.");
+        });
     });
   }
 
