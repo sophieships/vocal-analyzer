@@ -74,8 +74,75 @@
     return out;
   }
 
+  // Resample a series onto a fixed absolute-time grid: bucket k covers
+  // [k*step, (k+1)*step), value = median of the bucket's non-null values,
+  // null = gap (breaks the stroke). The grid is anchored at t=0 — never at
+  // the view window — so a panning view translates precomputed points
+  // instead of re-bucketing them (re-bucketing against a sliding window
+  // made the contours shimmer: every frame moved every bucket boundary).
+  function resampleToGrid(series, stepSeconds) {
+    var s = series || [];
+    if (!(stepSeconds > 0)) return { step: stepSeconds, values: [] };
+    var lists = [];
+    var maxIdx = -1;
+    for (var i = 0; i < s.length; i++) {
+      var v = s[i][1];
+      if (v == null) continue;
+      var idx = Math.floor(s[i][0] / stepSeconds);
+      if (idx < 0) continue;
+      if (!lists[idx]) lists[idx] = [];
+      lists[idx].push(v);
+      if (idx > maxIdx) maxIdx = idx;
+    }
+    var values = new Array(maxIdx + 1).fill(null);
+    for (var k = 0; k <= maxIdx; k++) {
+      var vals = lists[k];
+      if (!vals) continue;
+      vals.sort(function (a, b) { return a - b; });
+      values[k] = vals[Math.floor(vals.length / 2)];
+    }
+    return { step: stepSeconds, values: values };
+  }
+
+  // Min/max amplitude envelope of raw waveform samples on the same fixed
+  // absolute-time grid (bucket k covers [k*step, (k+1)*step)). Plotting one
+  // decimated sample per pixel column aliased badly while panning — the
+  // decimation phase shifted every frame, so the waveform "boiled". The
+  // envelope brackets every sample in the bucket, is stable under panning,
+  // and is the honest amplitude picture. `peak` is the largest |sample|,
+  // for normalizing the draw height.
+  function peakEnvelope(samples, sampleRate, stepSeconds) {
+    var s = samples || [];
+    if (!s.length || !(sampleRate > 0) || !(stepSeconds > 0)) {
+      return { step: stepSeconds, mins: [], maxs: [], peak: 0 };
+    }
+    var perBucket = sampleRate * stepSeconds;
+    var count = Math.ceil(s.length / perBucket);
+    var mins = new Array(count);
+    var maxs = new Array(count);
+    var peak = 0;
+    for (var k = 0; k < count; k++) {
+      var a = Math.floor(k * perBucket);
+      var b = Math.min(s.length, Math.floor((k + 1) * perBucket));
+      if (b <= a) b = a + 1;
+      var mn = s[a];
+      var mx = s[a];
+      for (var i = a + 1; i < b; i++) {
+        if (s[i] < mn) mn = s[i];
+        if (s[i] > mx) mx = s[i];
+      }
+      mins[k] = mn;
+      maxs[k] = mx;
+      var abs = Math.max(Math.abs(mn), Math.abs(mx));
+      if (abs > peak) peak = abs;
+    }
+    return { step: stepSeconds, mins: mins, maxs: maxs, peak: peak };
+  }
+
   root.vaTimelineMath = {
     movingMedian: movingMedian,
     bridgeGaps: bridgeGaps,
+    resampleToGrid: resampleToGrid,
+    peakEnvelope: peakEnvelope,
   };
 })(typeof window !== "undefined" ? window : globalThis);
