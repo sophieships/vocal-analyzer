@@ -209,7 +209,7 @@
       el("p", { class: "kicker mb-2", text: "Display" }),
       settingRow("Gender coding",
         "Show the masculine / androgynous / feminine reference bands and position colouring. "
-        + "Turn off to see raw values and your own target band only. On by default.", ui.gender),
+        + "Turn off to see raw values and your own target band only. Applies immediately.", ui.gender),
       settingRow("Resonance unit",
         "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
         + "default, centimetres when that's more intuitive.", ui.unitSeg),
@@ -383,9 +383,46 @@
     syncControls();
   }
 
+  // The gender switch persists on click (a role="switch" that only applied on
+  // a distant Save read as an instant toggle — flip-and-navigate silently
+  // discarded the change). Optimistic: flip + rebaseline now, revert if the
+  // PUT fails. Other pending edits keep the one-save model.
   function toggleGender() {
-    state.showClassification = !state.showClassification;
+    if (state.saving) return;
+    var next = !state.showClassification;
+    state.showClassification = next;
+    if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
+    var prevLoaded = state.loadedShowClassification;
+    state.loadedShowClassification = next;
+    rebaselineGender(next);
     syncControls();
+    fetch(api.getConfig(), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ show_classification: next }),
+    }).then(function (r) {
+      if (!r.ok) throw new Error("gender coding save failed (" + r.status + ")");
+      setStatus("Gender coding " + (next ? "on" : "off") + " — saved.");
+    }).catch(function (err) {
+      console.warn("Gender coding save failed", err);
+      state.showClassification = !next;
+      state.loadedShowClassification = prevLoaded;
+      rebaselineGender(prevLoaded);
+      syncControls();
+      setStatus("Couldn't save gender coding — the switch was reverted.");
+    });
+  }
+
+  // Surgical baseline update for the self-persisting switch: move only the
+  // saved gender value so flipping it never blesses (or dirties) the other
+  // pending form edits.
+  function rebaselineGender(value) {
+    if (state.baseline === null) return;
+    try {
+      var base = JSON.parse(state.baseline);
+      base.gender = value;
+      state.baseline = JSON.stringify(base);
+    } catch (_err) { /* unparseable baseline — leave it alone */ }
   }
 
   function resetDefaults() {
