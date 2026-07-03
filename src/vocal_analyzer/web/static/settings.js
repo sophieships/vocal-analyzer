@@ -209,7 +209,8 @@
       el("p", { class: "kicker mb-2", text: "Display" }),
       settingRow("Gender coding",
         "Show the masculine / androgynous / feminine reference bands and position colouring. "
-        + "Turn off to see raw values and your own target band only. Applies immediately.", ui.gender),
+        + "Turn off to see raw values and your own target band only. Applies everywhere "
+        + "immediately and clears any per-page gender-coding toggles.", ui.gender),
       settingRow("Resonance unit",
         "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
         + "default, centimetres when that's more intuitive.", ui.unitSeg),
@@ -386,7 +387,9 @@
   // The gender switch persists on click (a role="switch" that only applied on
   // a distant Save read as an instant toggle — flip-and-navigate silently
   // discarded the change). Optimistic: flip + rebaseline now, revert if the
-  // PUT fails. Other pending edits keep the one-save model.
+  // write fails. Other pending edits keep the one-save model. Persisting goes
+  // through vaGenderPrefs.setGlobal, which also resets every page-level
+  // gender-coding exception — the global switch must visibly apply everywhere.
   function toggleGender() {
     if (state.saving) return;
     var next = !state.showClassification;
@@ -396,13 +399,18 @@
     state.loadedShowClassification = next;
     rebaselineGender(next);
     syncControls();
-    fetch(api.getConfig(), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ show_classification: next }),
-    }).then(function (r) {
-      if (!r.ok) throw new Error("gender coding save failed (" + r.status + ")");
-      setStatus("Gender coding " + (next ? "on" : "off") + " — saved.");
+    var G = window.vaGenderPrefs;
+    var write = G && G.setGlobal
+      ? G.setGlobal(next)
+      : fetch(api.getConfig(), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ show_classification: next }),
+        }).then(function (r) {
+          if (!r.ok) throw new Error("gender coding save failed (" + r.status + ")");
+        });
+    write.then(function () {
+      setStatus("Gender coding " + (next ? "on" : "off") + " everywhere — saved.");
     }).catch(function (err) {
       console.warn("Gender coding save failed", err);
       state.showClassification = !next;

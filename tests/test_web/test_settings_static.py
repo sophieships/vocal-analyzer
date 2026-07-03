@@ -20,9 +20,12 @@ def test_gender_switch_persists_on_click() -> None:
 
     start = source.index("function toggleGender")
     toggle = source[start : source.index("function rebaselineGender")]
+    # The write goes through the shared resolver (which also clears the
+    # per-page exceptions), with a bare config PUT as the fallback.
+    assert "G.setGlobal(next)" in toggle
     assert 'JSON.stringify({ show_classification: next })' in toggle
     assert '"PUT"' in toggle
-    # Optimistic flip reverts (state + baseline) when the PUT fails.
+    # Optimistic flip reverts (state + baseline) when the write fails.
     assert "state.showClassification = !next" in toggle
     assert "rebaselineGender(prevLoaded)" in toggle
     # The old local-only toggle body must not come back.

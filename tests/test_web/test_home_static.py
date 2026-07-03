@@ -71,19 +71,24 @@ def test_home_rows_delete_in_place() -> None:
     assert chain.count("loadSessions()") == 2 and chain.count("loadPractice()") == 2
 
 
-def test_home_gender_coding_pill_reads_the_saved_setting() -> None:
-    """The pill used to be a static always-green link — it claimed gender
-    coding was on regardless of Settings. It must load config.toml's
-    show_classification and render the actual state (and stay neutral until
-    the config has loaded, instead of asserting a state it can't know)."""
+def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
+    """The pill is a real switch now: it reads the effective per-surface flag
+    from the shared resolver (override → global config), stays neutral until
+    that resolves, and clicking pins this page's exception — it used to be a
+    link to Settings styled like a toggle."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    assert "fetch(api.getConfig())" in source
-    assert "state.genderCoding = cfg.show_classification !== false" in source
+    assert 'state.genderCoding = G.effective("home")' in source
+    assert 'G.setSurface("home", state.genderCoding ? "off" : "on")' in source
     assert 'ctx.state.genderCoding === false ? " off" : ""' in source
     assert '"Gender coding · " + (ctx.state.genderCoding ? "on" : "off")' in source
+    assert 'on: { click: toggleGenderCoding }' in source
     # Activation must actually refresh it, or a Settings round trip goes stale.
     assert "loadDisplayConfig()" in source
+    # And prefs changes (a toggle here or a Settings global flip) repaint live.
+    assert "window.vaGenderPrefs.subscribe(onPrefsChange)" in source
+    # The old always-navigates link must not come back.
+    assert 'href: "#settings",\n                  title: "Gender coding' not in source
 
 
 def test_home_linked_practice_rows_open_in_studio() -> None:

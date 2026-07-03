@@ -810,11 +810,14 @@
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
                 el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
-                  href: "#settings",
-                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
-                  "aria-label": "Gender coding — explained and changed in Settings",
-                }, children: [
+                el("button", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
+                  type: "button",
+                  role: "switch",
+                  "aria-checked": ctx.state.genderCoding === false ? "false" : "true",
+                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. "
+                    + "Click to turn it on or off for this page; the global default lives in Settings.",
+                  "aria-label": "Gender coding on this page",
+                }, on: { click: toggleGenderCoding }, children: [
                   el("span", { class: "dotx" }),
                   document.createTextNode(
                     // Read the saved setting, don't assert "on" before it loads.
@@ -951,19 +954,26 @@
       .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
   }
 
+  // Effective gender coding for this surface via the shared resolver
+  // (per-surface override → global config default). null (still unknown)
+  // keeps the pill neutral rather than asserting a state it can't know.
   function loadDisplayConfig() {
-    return fetch(api.getConfig())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("config fetch failed (" + resp.status + ")");
-        return resp.json();
-      })
-      .then(function (cfg) {
-        state.genderCoding = cfg.show_classification !== false;
-        render();
-      })
-      .catch(function (err) {
-        console.warn("Home: failed to load display config; pill stays neutral.", err);
-      });
+    var G = window.vaGenderPrefs;
+    if (!G) return Promise.resolve();
+    return G.ready().then(function () {
+      state.genderCoding = G.effective("home");
+      render();
+    });
+  }
+
+  // Pin/flip this page's gender coding. The resolver's optimistic prefs write
+  // notifies the subscription below, which repaints (and reverts on failure).
+  function toggleGenderCoding() {
+    var G = window.vaGenderPrefs;
+    if (!G || state.genderCoding === null) return;
+    G.setSurface("home", state.genderCoding ? "off" : "on").catch(function (err) {
+      console.warn("Home gender-coding toggle failed; reverted.", err);
+    });
   }
 
   function getMain() {
@@ -1439,9 +1449,17 @@
   if (isHomeActive()) activate();
 
   // Re-render when the saved layout (or other prefs) change — e.g. after the
-  // user saves a Customize edit, or Settings updates targets.
-  if (window.vaPrefs && window.vaPrefs.subscribe) {
-    window.vaPrefs.subscribe(function () { if (isHomeActive()) render(); });
+  // user saves a Customize edit, Settings updates targets, or gender coding
+  // flips (here, in Settings, or on another surface). vaGenderPrefs.subscribe
+  // piggybacks on vaPrefs notifications and adds global-config changes.
+  function onPrefsChange() {
+    if (window.vaGenderPrefs) state.genderCoding = window.vaGenderPrefs.effective("home");
+    if (isHomeActive()) render();
+  }
+  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
+    window.vaGenderPrefs.subscribe(onPrefsChange);
+  } else if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(onPrefsChange);
   }
 
   window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
