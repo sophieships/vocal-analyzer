@@ -221,6 +221,9 @@ def test_static_index_loads_design_system_and_stores() -> None:
     assert '<link rel="stylesheet" href="tokens.css">' in source
     assert '<link rel="stylesheet" href="dist/app.css">' in source
     assert '<script src="prefs.js"></script>' in source
+    assert '<script src="gender-prefs.js"></script>' in source
+    assert '<script src="recordings-format.js"></script>' in source
+    assert '<script src="job-events.js"></script>' in source
     assert '<script src="descriptors.js"></script>' in source
 
 
@@ -232,6 +235,9 @@ def test_shell_assets_exist_on_disk() -> None:
         "tokens.css",
         "dist/app.css",
         "prefs.js",
+        "gender-prefs.js",
+        "recordings-format.js",
+        "job-events.js",
         "descriptors.js",
         "home-math.js",
         "home.js",
@@ -356,3 +362,26 @@ def test_canvas_surfaces_repaint_on_theme_change() -> None:
     assert 'new CustomEvent("va-theme-change"' in theme
     assert 'window.addEventListener("va-theme-change"' in timeline
     assert "refreshPalette()" in timeline
+
+
+def test_headline_metric_list_has_one_source() -> None:
+    """descriptors.js HEADLINE_METRICS is the client's canonical headline
+    list; it must mirror the server's _HEADLINE_METRIC_KEYS (what GET
+    /sessions serves headlines for), and Home channels / Studio key numbers
+    must derive from it rather than hardcoding their own sets (three copies
+    used to require coordinated edits or the surfaces disagreed)."""
+    import re
+
+    from vocal_analyzer.web.api import _HEADLINE_METRIC_KEYS
+
+    descriptors = (STATIC_DIR / "descriptors.js").read_text()
+    block = descriptors[descriptors.index("HEADLINE_METRICS = [") :]
+    block = block[: block.index("];")]
+    keys = tuple(re.findall(r'key:\s*"([a-z0-9_]+)"', block))
+    assert keys == _HEADLINE_METRIC_KEYS
+
+    assert "D.HEADLINE_METRICS.map" in (STATIC_DIR / "home.js").read_text()
+    assert (
+        "var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS"
+        in (STATIC_DIR / "studio.js").read_text()
+    )

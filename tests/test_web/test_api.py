@@ -2618,12 +2618,12 @@ def test_get_session_returns_full_blob(client):
     assert "summary" in result
 
 
-def test_get_session_metrics_follow_the_current_gender_coding(client):
-    """Classification is a display decision, not a fact about the recording:
-    turning gender coding off in Settings must reach sessions analyzed while
-    it was on (the blob bakes the analysis-time profile in, so serving it
-    verbatim froze the toggle — the user-reported propagation bug). Config
-    isolation comes from the client fixture."""
+def test_get_session_metrics_carry_classification_regardless_of_global_flag(client):
+    """Classification is a display decision the CLIENT gates per surface
+    (vaGenderPrefs: surface_display override → global default). The web read
+    path therefore always attaches it — a surface pinned "on" needs the data
+    even while the global default is off. Config isolation comes from the
+    client fixture."""
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
@@ -2633,12 +2633,10 @@ def test_get_session_metrics_follow_the_current_gender_coding(client):
     assert client.put("/api/v1/config", json={"show_classification": False}).status_code == 200
 
     after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-    assert all(not m.get("classification") for m in after)
-
-    # And back on — the stored blob is never mutated, only the view.
-    assert client.put("/api/v1/config", json={"show_classification": True}).status_code == 200
-    again = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-    assert any(m.get("classification") for m in again)
+    assert any(m.get("classification") for m in after), (
+        "the payload keeps classification when the global flag is off — "
+        "showing it is the per-surface client decision"
+    )
 
 
 def test_get_session_metrics_follow_saved_target_overrides(client):
@@ -3781,6 +3779,57 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
     assert "pitch" not in resp.json()["target_overrides"]
 
 
+def test_patch_preferences_persists_surface_display_override(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"studio": {"gender_coding": "off"}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["surface_display"]["studio"]["gender_coding"] == "off"
+    assert load_preferences(path).surface_display["studio"].gender_coding == "off"
+
+
+def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"home": {"gender_coding": "on"}}},
+    )
+    resp = client.patch("/api/v1/preferences", json={"surface_display": {"home": None}})
+    assert resp.status_code == 200
+    assert "home" not in resp.json()["surface_display"]
+
+
+def test_patch_preferences_rejects_unknown_surface_display_surface(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"cockpit": {"gender_coding": "on"}}},
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "preferences_validation"
+
+
+def test_patch_preferences_rejects_unknown_gender_coding_mode(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"studio": {"gender_coding": "sometimes"}}},
+    )
+    assert resp.status_code == 422
+
+
 def test_patch_preferences_rejects_inverted_band(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.preferences.get_preferences_path",
@@ -3860,13 +3909,15 @@ def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
     assert load_preferences(path).display.default_timeline_zoom == "full"
 
 
-def test_effective_profile_applies_overrides_and_gender_toggle(monkeypatch):
-    """The display keystone: saved overrides + the gender-coding toggle reach
-    the resolved profile build_metric_displays renders from."""
+def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
+    """The display keystone: saved overrides reach the resolved profile
+    build_metric_displays renders from — and classification stays available
+    even with the global flag off (per-surface display gating lives in the
+    client, not the payload)."""
     from types import SimpleNamespace
 
     from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import RESONANCE_METRIC
+    from vocal_analyzer.models.profiles import RESONANCE_METRIC, get_profile
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(api, "load_config", lambda: UserConfig(show_classification=False))
@@ -3883,8 +3934,8 @@ def test_effective_profile_applies_overrides_and_gender_toggle(monkeypatch):
     # The override reshaped the resonance target band...
     assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
     assert profile.metric_targets[RESONANCE_METRIC].feminine.high == 1400.0
-    # ...and gender coding is off (empty classify set).
-    assert profile.classify_metrics == frozenset()
+    # ...and the classify set survives the global off-flag.
+    assert profile.classify_metrics == get_profile("feminine_reference").classify_metrics
 
 
 def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):

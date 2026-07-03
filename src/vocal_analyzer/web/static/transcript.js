@@ -30,7 +30,7 @@ class SyncTranscript {
     this._words = [];
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
-    this._container.innerHTML = '';
+    this._container.replaceChildren();
 
     // Header row: kicker-style heading, the seek affordance, and a ⓘ that
     // folds the old always-on color legend into an on-demand explainer.
@@ -253,7 +253,7 @@ class SyncTranscript {
     this._words = [];
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
-    this._container.innerHTML = '';
+    this._container.replaceChildren();
     this._container.style.display = 'none';
   }
 

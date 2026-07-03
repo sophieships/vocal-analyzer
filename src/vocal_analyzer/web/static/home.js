@@ -15,8 +15,9 @@
   var D = window.vaDescriptors;
   var api = window.apiClient;
   var M = window.vaHomeMath;
+  var F = window.vaRecFormat;
   var view = document.getElementById("home-view");
-  if (!D || !api || !M || !view) return;
+  if (!D || !api || !M || !F || !view) return;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
   function el(tag, opts) {
@@ -82,11 +83,11 @@
     return Number(value).toFixed(digits == null ? 0 : digits);
   }
 
+  // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
+  // comes from the shared vaRecFormat module so Home and the Studio rail can
+  // never disagree about the same session.
   function clock(seconds) {
-    if (seconds == null || isNaN(seconds)) return "—";
-    var s = Math.round(seconds);
-    var m = Math.floor(s / 60);
-    return m + ":" + String(s % 60).padStart(2, "0");
+    return F.clock(seconds) || "—";
   }
 
   function todayLabel() {
@@ -162,20 +163,13 @@
   }
 
   // ── the standing-strip / progress channels (canonical default per family) ──
-  var CHANNELS = [
-    { key: "f0", label: "Median pitch", unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
-    {
-      key: "formant_dispersion",
-      label: "Resonance · formant disp.",
-      unit: "Hz",
-      target: "resonance",
-      min: 950,
-      max: 1350,
-      digits: 0,
-    },
-    {
-      key: "pitch_expressiveness",
-      label: "Expressiveness",
+  // Keys + labels come from the shared headline list (descriptors.js) —
+  // the same set Studio's key numbers and the server's headlines use; only
+  // the per-channel display extras (units, scales, digits) live here.
+  var CHANNEL_DISPLAY = {
+    f0: { unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
+    formant_dispersion: { unit: "Hz", target: "resonance", min: 950, max: 1350, digits: 0 },
+    pitch_expressiveness: {
       unit: "ST",
       target: "expressiveness",
       band: [3, 6], // legacy fallback for payloads without the served band
@@ -183,7 +177,13 @@
       max: 8,
       digits: 1,
     },
-  ];
+  };
+  var CHANNELS = D.HEADLINE_METRICS.map(function (m) {
+    var channel = { key: m.key, label: m.label };
+    var extra = CHANNEL_DISPLAY[m.key] || {};
+    Object.keys(extra).forEach(function (k) { channel[k] = extra[k]; });
+    return channel;
+  });
 
   // The server-resolved band (overrides applied) wins; a channel's static
   // band is only the fallback for payloads that predate it being served.
@@ -496,18 +496,7 @@
 
   // "Jun 7" (with the year when it differs) — six identical
   // realtime-session.wav rows were indistinguishable without it (review U9).
-  function dateLabel(timestamp) {
-    if (!timestamp) return null;
-    var d = new Date(timestamp);
-    if (isNaN(d.getTime())) return null;
-    var opts = { month: "short", day: "numeric" };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-    try {
-      return d.toLocaleDateString(undefined, opts);
-    } catch (_err) {
-      return null;
-    }
-  }
+  var dateLabel = F.dateLabel;
 
   function recordingRow(session) {
     var hl = session.headlines || {};
@@ -520,7 +509,7 @@
     meta.push(el("span", { class: "mono", text: clock(session.duration_seconds) }));
     if (hl.f0 != null) {
       meta.push(el("span", { text: "·" }));
-      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(hl.f0, 0) + " Hz" }));
+      meta.push(el("span", { class: "mono text-fog", text: F.medianHz(hl.f0) }));
     }
     var open = el("button", {
       class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
@@ -537,11 +526,10 @@
       },
     });
     var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
-    // Saved live-mic takes all share the internal "realtime-session.wav"
-    // filename — show them as "Live session" (the date/median distinguish
-    // takes); the raw name stays in the hover title.
+    // The raw name stays in the hover title (displayName folds live-mic
+    // takes to "Live session").
     var rawName = session.label || session.filename || session.id;
-    var displayName = rawName === "realtime-session.wav" ? "Live session" : rawName;
+    var displayName = F.displayName(session);
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
       children: [
@@ -640,7 +628,7 @@
   // position strip. When the take saved a full analysis (sessionId), the row
   // carries the same Open in Studio action as a recording; the bare session
   // row is folded away by mergedActivity so one take never shows twice.
-  function practiceRow(rec, sessionId) {
+  function practiceRow(rec, sessionId, analyzing) {
     var meta = [];
     var when = dateLabel(rec.timestamp);
     if (when) {
@@ -654,7 +642,7 @@
     }
     if (rec.median_pitch_hz != null) {
       meta.push(el("span", { text: "·" }));
-      meta.push(el("span", { class: "mono text-fog", text: "median " + fmt(rec.median_pitch_hz, 0) + " Hz" }));
+      meta.push(el("span", { class: "mono text-fog", text: F.medianHz(rec.median_pitch_hz) }));
     }
     var pos = rec.median_pitch_hz == null
       ? null
@@ -681,6 +669,9 @@
           el("div", { class: "flex items-center gap-2.5", children: [
             el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
             el("span", { class: "pill pill-queued", text: "Practice" }),
+            // The linked full analysis is still running — say so instead of
+            // silently omitting the Open button (which read as a bug).
+            analyzing ? statusPill("analyzing") : null,
           ] }),
           el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
         ] }),
@@ -770,11 +761,19 @@
     // One time-ordered stream: analysis takes and saved practice interleave
     // by when they happened, distinguished by the row's pill, not by list.
     var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
+    // Practice-linked analyses still running (resolved by the job probe) —
+    // they count as analyzing right alongside this surface's own uploads,
+    // so the header number and the rows can't disagree.
+    function isPendingAnalyzing(entry) {
+      return !!(entry.pendingSessionId
+        && ctx.state.practiceWatch[entry.pendingSessionId] === "analyzing");
+    }
+    var pendingAnalyzing = entries.filter(isPendingAnalyzing).length;
     var total = entries.length;
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
     (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
       rows.push(entry.kind === "practice"
-        ? practiceRow(entry.item, entry.sessionId)
+        ? practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))
         : recordingRow(entry.item));
     });
     var body;
@@ -809,12 +808,15 @@
             el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
               el("p", { class: "kicker", text: "Recordings" }),
               el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
-                el("span", { text: ctx.state.inflight.size + " analyzing" }),
-                el("a", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
-                  href: "#settings",
-                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. Open Settings to turn it on or off.",
-                  "aria-label": "Gender coding — explained and changed in Settings",
-                }, children: [
+                el("span", { text: (ctx.state.inflight.size + pendingAnalyzing) + " analyzing" }),
+                el("button", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
+                  type: "button",
+                  role: "switch",
+                  "aria-checked": ctx.state.genderCoding === false ? "false" : "true",
+                  title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. "
+                    + "Click to turn it on or off for this page; the global default lives in Settings.",
+                  "aria-label": "Gender coding on this page",
+                }, on: { click: toggleGenderCoding }, children: [
                   el("span", { class: "dotx" }),
                   document.createTextNode(
                     // Read the saved setting, don't assert "on" before it loads.
@@ -919,6 +921,11 @@
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
     genderCoding: null,
+    // Practice-linked jobs probed via GET /jobs/{id}: sessionId →
+    // "probing" | "analyzing" | "done" | "gone". Distinguishes "the full
+    // analysis is still running" (render an Analyzing pill + count it) from
+    // a dangling session_id (deleted/failed → plain row, as before).
+    practiceWatch: {},
     // Last row-delete failure, rendered above the recordings list.
     deleteError: null,
     // Transient per-visit expansion of the capped activity stream.
@@ -951,19 +958,101 @@
       .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
   }
 
+  // Effective gender coding for this surface via the shared resolver
+  // (per-surface override → global config default). null (still unknown)
+  // keeps the pill neutral rather than asserting a state it can't know.
   function loadDisplayConfig() {
-    return fetch(api.getConfig())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("config fetch failed (" + resp.status + ")");
-        return resp.json();
-      })
-      .then(function (cfg) {
-        state.genderCoding = cfg.show_classification !== false;
-        render();
-      })
-      .catch(function (err) {
-        console.warn("Home: failed to load display config; pill stays neutral.", err);
-      });
+    var G = window.vaGenderPrefs;
+    if (!G) return Promise.resolve();
+    return G.ready().then(function () {
+      state.genderCoding = G.effective("home");
+      render();
+    });
+  }
+
+  // Live SSE follows keyed by session id, so a follow can be closed when its
+  // practice record leaves the stream (deleted) instead of lingering.
+  var practiceWatchers = {};
+
+  // Resolve every unresolved practice session_id in the merged stream: probe
+  // the job once, and if its analysis is still running, mark it analyzing +
+  // follow its SSE to completion (then reload both lists so the row links
+  // up). A job the server doesn't know (or that failed) is marked gone and
+  // renders as before; CONNECTIVITY failures (probe network error, reconnect
+  // cap) clear the bookkeeping instead, so the next refresh retries rather
+  // than freezing the row unlinked forever. Runs after each refresh;
+  // already-resolved ids are skipped.
+  function probePendingAnalyses() {
+    if (!window.vaJobEvents) return;
+    var pending = {};
+    M.mergedActivity(state.sessions, state.practiceRecords).forEach(function (entry) {
+      if (entry.pendingSessionId) pending[entry.pendingSessionId] = true;
+    });
+    // Ids no longer in the stream (record deleted, or the row linked up):
+    // close the follow and drop the bookkeeping.
+    Object.keys(practiceWatchers).forEach(function (id) {
+      if (pending[id]) return;
+      practiceWatchers[id].close();
+      delete practiceWatchers[id];
+      delete state.practiceWatch[id];
+    });
+    Object.keys(pending).forEach(function (id) {
+      if (state.practiceWatch[id]) return;
+      state.practiceWatch[id] = "probing";
+      fetch(api.getJob(id))
+        .then(function (resp) { return resp.ok ? resp.json() : null; })
+        .then(function (job) {
+          if (!job || job.status === "error") {
+            state.practiceWatch[id] = "gone";
+            render();
+            return;
+          }
+          if (job.status === "done") {
+            // Finished between refreshes — pull the lists so the row links.
+            state.practiceWatch[id] = "done";
+            loadSessions();
+            return;
+          }
+          state.practiceWatch[id] = "analyzing";
+          render();
+          var watcher = window.vaJobEvents.watchJob(id, {
+            onDone: function () {
+              delete practiceWatchers[id];
+              state.practiceWatch[id] = "done";
+              loadSessions();
+              loadPractice();
+            },
+            onError: function (info) {
+              if (info.transient) return;
+              delete practiceWatchers[id];
+              if (info.exhausted) {
+                // Lost the stream, but the job may still be running — let
+                // the next refresh probe it again.
+                delete state.practiceWatch[id];
+              } else {
+                state.practiceWatch[id] = "gone";
+              }
+              render();
+            },
+          });
+          if (watcher) practiceWatchers[id] = watcher;
+        })
+        .catch(function (err) {
+          console.warn("Home: probing practice job " + id + " failed; will retry.", err);
+          delete state.practiceWatch[id]; // network hiccup — retry next refresh
+          render();
+        });
+    });
+  }
+
+  // Pin/flip this page's gender coding. The resolver's optimistic prefs write
+  // notifies the subscription below, which repaints (and reverts on failure).
+  function toggleGenderCoding() {
+    var G = window.vaGenderPrefs;
+    if (!G || state.genderCoding === null) return;
+    G.setSurface("home", state.genderCoding ? "off" : "on").catch(function (err) {
+      console.warn("Home gender-coding toggle failed; reverted.", err);
+    });
   }
 
   function getMain() {
@@ -1053,6 +1142,7 @@
       state.practiceRecords.length,
       state.genderCoding,
       state.inflight.size,
+      JSON.stringify(state.practiceWatch),
       JSON.stringify(state.targets),
     ].join("|");
   }
@@ -1069,6 +1159,7 @@
     Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
       state.suppressRender = false;
       if (dataSig() !== before) render();
+      probePendingAnalyses();
     });
   }
 
@@ -1335,58 +1426,33 @@
     });
   }
 
+  // Follow an upload's analysis through the shared watcher (vaJobEvents):
+  // parse-guarded progress frames + capped native reconnects live there.
   function subscribeJob(jobId, filename) {
-    var source = new EventSource(api.getJobEvents(jobId));
-    var reconnects = 0;
-    function onProgress(event) {
-      var entry = state.inflight.get(jobId);
-      if (!entry) return;
-      try {
-        var data = JSON.parse(event.data);
+    window.vaJobEvents.watchJob(jobId, {
+      onProgress: function (data) {
+        var entry = state.inflight.get(jobId);
+        if (!entry) return;
         if (data && data.progress) entry.progress = data.progress;
         entry.percent = Math.min(95, (entry.percent || 10) + 12);
         state.inflight.set(jobId, entry);
         render();
-      } catch (e) {
-        /* keepalive / non-JSON frame — ignore */
-      }
-    }
-    source.addEventListener("snapshot", onProgress);
-    source.addEventListener("progress", onProgress);
-    source.addEventListener("done", function () {
-      source.close();
-      state.inflight.delete(jobId);
-      // Live-refresh: the finished job now appears as a Ready recording.
-      loadSessions();
-    });
-    source.addEventListener("error", function (event) {
-      if (!event.data) {
-        // Native transient reconnect (no payload). Let the browser retry, but
-        // cap it so a permanently-dead server doesn't leave a zombie connection
-        // and a row stuck on "Analyzing" forever with no signal.
-        reconnects += 1;
-        if (reconnects > 10) {
-          source.close();
-          var stuck = state.inflight.get(jobId) || { filename: filename };
-          stuck.status = "error";
-          stuck.message = "Lost connection to the analyzer — reload to retry.";
-          state.inflight.set(jobId, stuck);
-          render();
-        }
-        return;
-      }
-      reconnects = 0;
-      source.close();
-      var entry = state.inflight.get(jobId) || { filename: filename };
-      entry.status = "error";
-      try {
-        var data = JSON.parse(event.data);
-        entry.message = (data && (data.message || data.error)) || "Analysis failed";
-      } catch (e) {
-        entry.message = "Analysis failed";
-      }
-      state.inflight.set(jobId, entry);
-      render();
+      },
+      onDone: function () {
+        state.inflight.delete(jobId);
+        // Live-refresh: the finished job now appears as a Ready recording.
+        loadSessions();
+      },
+      onError: function (info) {
+        if (info.transient) return; // native retry in flight (watcher caps it)
+        var entry = state.inflight.get(jobId) || { filename: filename };
+        entry.status = "error";
+        entry.message = info.exhausted
+          ? "Lost connection to the analyzer — reload to retry."
+          : info.message || "Analysis failed";
+        state.inflight.set(jobId, entry);
+        render();
+      },
     });
   }
 
@@ -1420,6 +1486,7 @@
       revealed = true;
       state.ready = true;
       if (isHomeActive()) render();
+      probePendingAnalyses();
     }
     var prefs = window.vaPrefs && window.vaPrefs.load
       ? window.vaPrefs.load() : Promise.resolve();
@@ -1439,10 +1506,30 @@
   if (isHomeActive()) activate();
 
   // Re-render when the saved layout (or other prefs) change — e.g. after the
-  // user saves a Customize edit, or Settings updates targets.
-  if (window.vaPrefs && window.vaPrefs.subscribe) {
-    window.vaPrefs.subscribe(function () { if (isHomeActive()) render(); });
+  // user saves a Customize edit, Settings updates targets, or gender coding
+  // flips (here, in Settings, or on another surface). vaGenderPrefs.subscribe
+  // piggybacks on vaPrefs notifications and adds global-config changes.
+  function onPrefsChange() {
+    if (window.vaGenderPrefs) state.genderCoding = window.vaGenderPrefs.effective("home");
+    if (isHomeActive()) render();
+  }
+  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
+    window.vaGenderPrefs.subscribe(onPrefsChange);
+  } else if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(onPrefsChange);
   }
 
-  window.VocalAnalyzerHome = { activate: activate, reload: loadSessions };
+  // reload() refreshes BOTH lists: a practice row's linked/analyzing state is
+  // derived from sessions AND practice records together, so reloading only
+  // sessions could repaint a merged row from half-fresh inputs (the stale
+  // "no Open in Studio" card).
+  window.VocalAnalyzerHome = {
+    activate: activate,
+    reload: function () {
+      return Promise.all([loadSessions(), loadPractice()]).then(function (loaded) {
+        probePendingAnalyses();
+        return loaded;
+      });
+    },
+  };
 })();

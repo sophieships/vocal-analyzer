@@ -339,10 +339,10 @@
   // the audio sidecar is gone (it used to carry only the duration plus a
   // "loaded from history" tag — no sample rate, no analyzed date).
 
+  // Recording-card formatting comes from the shared vaRecFormat module —
+  // the Studio header must use the same words as Home's rows and the rail.
   function clockTime(seconds) {
-    if (seconds == null || isNaN(seconds)) return null;
-    const s = Math.max(0, Math.round(seconds));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    return window.vaRecFormat.clock(seconds);
   }
 
   function metricValue(result, key) {
@@ -362,16 +362,8 @@
   // "analyzed May 28" (with the year when it differs) — same date language
   // as the library rail.
   function analyzedDateLabel(timestamp) {
-    if (!timestamp) return null;
-    const d = new Date(timestamp);
-    if (isNaN(d.getTime())) return null;
-    const opts = { month: 'short', day: 'numeric' };
-    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-    try {
-      return 'analyzed ' + d.toLocaleDateString(undefined, opts);
-    } catch (_err) {
-      return null;
-    }
+    const when = window.vaRecFormat.dateLabel(timestamp);
+    return when ? 'analyzed ' + when : null;
   }
 
   function buildTransportMeta(payload) {
@@ -806,56 +798,58 @@
     showLoading(false);
   }
 
+  // Follow the job's SSE stream through the shared watcher (vaJobEvents):
+  // progress frames are parse-guarded there (a keepalive frame used to throw
+  // in this file's unguarded JSON.parse and freeze the status line), and
+  // native reconnects are capped.
   function subscribeToJob(jobId, eventState) {
     if (!isEventCurrent(jobId, eventState)) return;
-    const source = new EventSource(window.apiClient.getJobEvents(jobId));
-
-    function onProgress(event) {
-      if (!isEventCurrent(jobId, eventState)) {
-        source.close();
-        return;
-      }
-      const data = JSON.parse(event.data);
-      setStatus(data.message || data.phase || 'Analyzing...');
-    }
-
-    source.addEventListener('snapshot', onProgress);
-    source.addEventListener('progress', onProgress);
-    source.addEventListener('done', async () => {
-      source.close();
-      // Live-refresh the library on ANY job completion — including background
-      // jobs the user isn't currently viewing — before the foreground gate
-      // below. Fixes the "no sessions until reload" bug (the gate used to skip
-      // the refresh for non-current jobs).
-      history.refresh();
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
-      if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
-        window.VocalAnalyzerHome.reload();
-      }
-      if (!isEventCurrent(jobId, eventState)) return;
-      stopJobEvents('Analysis done', false);
-      const loaded = await loadResults(jobId);
-      if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
-        realtimeDashboard.markFinalComplete();
-      }
-    });
-    source.addEventListener('error', (event) => {
-      if (!isEventCurrent(jobId, eventState)) return;
-      if (!event.data) {
-        setStatus('Connection interrupted. Reconnecting...');
-        return;
-      }
-      source.close();
-      let message = 'Analysis failed';
-      try {
-        message = readApiError(JSON.parse(event.data), message);
-      } catch (_err) {
-        message = 'Analysis failed';
-      }
-      stopJobEvents(message, true);
-      if (realtimeDashboard && realtimeDashboard.markFinalError) {
-        realtimeDashboard.markFinalError(message);
-      }
+    const watcher = window.vaJobEvents.watchJob(jobId, {
+      onProgress(data) {
+        if (!isEventCurrent(jobId, eventState)) {
+          watcher.close();
+          return;
+        }
+        setStatus(data.message || data.phase || 'Analyzing...');
+      },
+      onDone: async () => {
+        // Live-refresh the library on ANY job completion — including
+        // background jobs the user isn't currently viewing — before the
+        // foreground gate below. Fixes the "no sessions until reload" bug
+        // (the gate used to skip the refresh for non-current jobs).
+        history.refresh();
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+        if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
+          window.VocalAnalyzerHome.reload();
+        }
+        if (!isEventCurrent(jobId, eventState)) return;
+        stopJobEvents('Analysis done', false);
+        const loaded = await loadResults(jobId);
+        if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
+          realtimeDashboard.markFinalComplete();
+        }
+      },
+      onError(info) {
+        if (!isEventCurrent(jobId, eventState)) return;
+        if (info.transient) {
+          setStatus('Connection interrupted. Reconnecting...');
+          return;
+        }
+        let message = info.exhausted
+          ? 'Lost connection to the analyzer — reload to retry.'
+          : info.message || 'Analysis failed';
+        if (info.payload) {
+          try {
+            message = readApiError(info.payload, message);
+          } catch (_err) {
+            /* keep the watcher's message */
+          }
+        }
+        stopJobEvents(message, true);
+        if (realtimeDashboard && realtimeDashboard.markFinalError) {
+          realtimeDashboard.markFinalError(message);
+        }
+      },
     });
   }
 
@@ -877,6 +871,10 @@
     timelineContainer.classList.remove('hidden');
     mainContent.classList.remove('hidden');
     emptyState.style.display = 'none';
+    // Studio resolves the effective gender-coding flag synchronously from the
+    // resolver's cache — make sure it's populated (ready() never rejects and
+    // is a no-op after the first load).
+    if (window.vaGenderPrefs) await window.vaGenderPrefs.ready();
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const renderWarnings = [];

@@ -209,7 +209,8 @@
       el("p", { class: "kicker mb-2", text: "Display" }),
       settingRow("Gender coding",
         "Show the masculine / androgynous / feminine reference bands and position colouring. "
-        + "Turn off to see raw values and your own target band only. On by default.", ui.gender),
+        + "Turn off to see raw values and your own target band only. Applies everywhere "
+        + "immediately and clears any per-page gender-coding toggles.", ui.gender),
       settingRow("Resonance unit",
         "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
         + "default, centimetres when that's more intuitive.", ui.unitSeg),
@@ -383,9 +384,62 @@
     syncControls();
   }
 
+  // The gender switch persists on click (a role="switch" that only applied on
+  // a distant Save read as an instant toggle — flip-and-navigate silently
+  // discarded the change). Optimistic: flip + rebaseline now, revert if the
+  // write fails. Other pending edits keep the one-save model. Persisting goes
+  // through vaGenderPrefs.setGlobal, which also resets every page-level
+  // gender-coding exception — the global switch must visibly apply everywhere.
   function toggleGender() {
-    state.showClassification = !state.showClassification;
+    if (state.saving) return;
+    var next = !state.showClassification;
+    state.showClassification = next;
+    if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
+    var prevLoaded = state.loadedShowClassification;
+    state.loadedShowClassification = next;
+    rebaselineGender(next);
     syncControls();
+    var G = window.vaGenderPrefs;
+    var write = G && G.setGlobal
+      ? G.setGlobal(next)
+      : fetch(api.getConfig(), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ show_classification: next }),
+        }).then(function (r) {
+          if (!r.ok) throw new Error("gender coding save failed (" + r.status + ")");
+        });
+    write.then(function () {
+      setStatus("Gender coding " + (next ? "on" : "off") + " everywhere — saved.");
+    }).catch(function (err) {
+      console.warn("Gender coding save failed", err);
+      // Reconcile with the server rather than blindly reverting: a Save
+      // racing this toggle re-sends show_classification in its own config
+      // PUT, so the pre-toggle value may no longer be what's on disk.
+      fetch(api.getConfig())
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (cfg) {
+          var saved = cfg ? cfg.show_classification !== false : prevLoaded;
+          state.showClassification = saved;
+          state.loadedShowClassification = saved;
+          rebaselineGender(saved);
+          syncControls();
+          setStatus("Couldn't save gender coding — the switch shows the saved value.");
+        });
+    });
+  }
+
+  // Surgical baseline update for the self-persisting switch: move only the
+  // saved gender value so flipping it never blesses (or dirties) the other
+  // pending form edits.
+  function rebaselineGender(value) {
+    if (state.baseline === null) return;
+    try {
+      var base = JSON.parse(state.baseline);
+      base.gender = value;
+      state.baseline = JSON.stringify(base);
+    } catch (_err) { /* unparseable baseline — leave it alone */ }
   }
 
   function resetDefaults() {
@@ -459,15 +513,21 @@
       || state.showClassification !== state.loadedShowClassification
       || state.whisperModel !== state.loadedWhisperModel
       || state.whisperBackend !== state.loadedWhisperBackend;
-    // Persist the validation-prone preferences first (target_overrides can 422),
-    // then PUT /config only when the profile or gender toggle actually changed —
-    // a display-only edit never rewrites config, and the only possible partial
-    // state is "targets saved, profile/gender didn't", which the catch reports
-    // honestly rather than claiming nothing saved.
+    // Persist the validation-prone preferences first (target_overrides can
+    // 422), but ALWAYS continue to the config PUT: config.toml and
+    // preferences.json are independent stores, and a rejected PATCH must not
+    // silently block the profile / gender / whisper write. Each half updates
+    // its own saved-state bookkeeping, so a retry only re-sends what failed.
     var prefsSaved = false;
+    var prefsError = null;
     prefs.patch({ target_overrides: overridesPatch, display: state.display }).then(function (server) {
       prefsSaved = true;
       state.overrides = (server && server.target_overrides) || {};
+    }, function (err) {
+      // prefs.patch here is pessimistic (no optimisticNext), so a rejected
+      // PATCH leaves the cache untouched. Record and move on to config.
+      prefsError = err;
+    }).then(function () {
       if (!configChanged) return null;
       return fetch(api.getConfig(), {
         method: "PUT",
@@ -489,14 +549,20 @@
       state.loadedWhisperModel = state.whisperModel;
       state.loadedWhisperBackend = state.whisperBackend;
       state.saving = false;
+      if (prefsError) {
+        // Config landed; the baseline stays put so the form remains dirty and
+        // a retry re-sends only the preferences half (configChanged is false
+        // now that loaded* moved).
+        console.warn("Settings save failed (preferences)", prefsError);
+        setStatus("Saved your profile and transcription, but not your targets/display — try Save again.");
+        syncSaveButton();
+        return;
+      }
       state.baseline = snapshot();
       syncControls(); // not dirty now → "All changes saved."
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      // prefs.patch here is pessimistic (no optimisticNext), so a rejected PATCH
-      // leaves the cache untouched; config is only written after prefs resolves,
-      // so prefsSaved tells us which half (if any) actually landed.
       setStatus(prefsSaved
         ? "Saved your targets, but the profile/gender didn't — try Save again."
         : "Couldn't save — try again.");
@@ -564,7 +630,15 @@
       state.baseline = snapshot();
       renderBands();
       syncControls();
-    }).catch(function (err) { console.warn("Settings load failed", err); });
+    }).catch(function (err) {
+      // Leaving the pre-load state with a null baseline silently bricked the
+      // form: Save stayed disabled (nothing is "dirty" against no baseline)
+      // while the status claimed "No unsaved changes". Flag the failure so
+      // syncControls shows the reload prompt; the next activate() retries.
+      console.warn("Settings load failed", err);
+      state.configLoadFailed = true;
+      if (state.built) syncControls();
+    });
   }
 
   function activate() {

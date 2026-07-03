@@ -74,6 +74,43 @@ assert.ok(Math.abs(br[1][1] - 150) < 1e-9);
 assert.ok(Math.abs(br[2][1] - 200) < 1e-9);
 assert.ok(Math.abs(br[3][1] - 250) < 1e-9);
 
+// resampleToGrid: buckets are anchored at t=0 (absolute), NOT at any view
+// window — the anti-flicker invariant: a point's bucket never depends on
+// where the view starts.
+const grid = M.resampleToGrid([[0.31, 100], [0.99, 200], [1.01, 300]], 0.1);
+assert.strictEqual(grid.step, 0.1);
+assert.strictEqual(grid.values[3], 100, 't=0.31 lands in bucket 3');
+assert.strictEqual(grid.values[9], 200, 't=0.99 lands in bucket 9');
+assert.strictEqual(grid.values[10], 300, 't=1.01 lands in bucket 10');
+assert.strictEqual(grid.values.length, 11, 'grid ends at the last data bucket');
+assert.strictEqual(grid.values[5], null, 'empty buckets are gaps');
+
+// resampleToGrid: median per bucket, nulls skipped.
+const multi = M.resampleToGrid(
+  [[0.01, 10], [0.02, 90], [0.03, 20], [0.04, null]], 0.1);
+assert.strictEqual(multi.values[0], 20, 'bucket median, nulls skipped');
+
+// resampleToGrid: degenerate inputs.
+assert.deepStrictEqual(M.resampleToGrid([], 0.1).values, []);
+assert.deepStrictEqual(M.resampleToGrid(null, 0.1).values, []);
+assert.deepStrictEqual(M.resampleToGrid([[0, 1]], 0).values, []);
+
+// peakEnvelope: min/max bracket every raw sample in the bucket (the
+// waveform must not alias to whichever single sample a pan frame hits).
+const wave = [0.1, -0.5, 0.3, 0.2, 0.9, -0.1, 0.0, 0.05];
+const env = M.peakEnvelope(wave, 4, 1); // 4 samples per 1s bucket
+assert.strictEqual(env.mins.length, 2);
+assert.strictEqual(env.mins[0], -0.5);
+assert.strictEqual(env.maxs[0], 0.3);
+assert.strictEqual(env.mins[1], -0.1);
+assert.strictEqual(env.maxs[1], 0.9);
+assert.strictEqual(env.peak, 0.9, 'peak is the largest |sample|');
+
+// peakEnvelope: degenerate inputs stay empty and silent.
+assert.deepStrictEqual(M.peakEnvelope([], 4, 1).mins, []);
+assert.strictEqual(M.peakEnvelope([0.5], 0, 1).peak, 0);
+assert.strictEqual(M.peakEnvelope([0.5], 4, 0).peak, 0);
+
 console.log('OK');
 """
 

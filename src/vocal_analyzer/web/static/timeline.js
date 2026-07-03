@@ -11,9 +11,12 @@
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
  * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
  * in the time domain once at load (moving median + short-gap bridging via
- * vaTimelineMath, so phrases read as single strokes), then downsampled to
- * ~one point per SMOOTH.pxPerBucket px per frame, so rendering stays cheap
- * on long recordings (decision #3: canvas downsample/smooth + axis overlay).
+ * vaTimelineMath, so phrases read as single strokes), then resampled once —
+ * per zoom mode, ~one point per SMOOTH.pxPerBucket px — onto fixed
+ * absolute-time grids (_rebuildSampled). Each frame only slices the visible
+ * buckets and translates them, so rendering stays cheap on long recordings
+ * and panning never re-buckets (re-bucketing per frame made phrase mode
+ * flicker; decision #3: canvas downsample/smooth + axis overlay).
  *
  * The dispersion contour is derived in the client from the per-frame formant
  * tracks (mean adjacent-formant spacing ≈ (F3−F1)/2), which tracks the rigorous
@@ -124,6 +127,7 @@ class TimelineRenderer {
     this.ranges = null;
     this.duration = 0;
     this.dispersionSeries = [];
+    this.sampled = null; // per-mode fixed-grid samples (see _rebuildSampled)
 
     this.viewStart = 0;
     this.viewEnd = 0;
@@ -168,8 +172,39 @@ class TimelineRenderer {
     );
     this.cursorTime = 0;
     this._updateView();
-    this._resize();
+    this._resize(); // also rebuilds the fixed-grid samples (needs width)
     this.render();
+  }
+
+  // Precompute everything the per-frame draw needs, per zoom mode, on grids
+  // anchored at t=0. Phrase mode re-renders on every cursor tick; sampling
+  // against the sliding window moved every bucket/column boundary each frame
+  // and the contours + waveform visibly shimmered ("boiled") while panning.
+  // With view-independent grids, a pan is a pure x-translation of fixed
+  // points. Runs at load and on resize only — never per frame.
+  _rebuildSampled() {
+    this.sampled = null;
+    if (!this.data || !(this.width > this.plotX0)) return;
+    var M = window.vaTimelineMath;
+    var plotW = this.width - this.plotX0;
+    var buckets = Math.max(2, Math.floor(plotW / SMOOTH.pxPerBucket));
+    var columns = Math.max(1, Math.floor(plotW));
+    var sampled = {};
+    var modes = { phrase: Math.min(this.PHRASE_SECONDS, this.duration), full: this.duration };
+    for (var mode in modes) {
+      var span = modes[mode];
+      if (!(span > 0)) continue;
+      sampled[mode] = {
+        pitch: M.resampleToGrid(this.pitchSeries || [], span / buckets),
+        disp: M.resampleToGrid(this.dispersionSeries || [], span / buckets),
+        wave: M.peakEnvelope(
+          this.data.waveform_samples || [],
+          this.data.waveform_sample_rate || 0,
+          span / columns
+        ),
+      };
+    }
+    this.sampled = sampled;
   }
 
   setCursorTime(t) {
@@ -221,6 +256,7 @@ class TimelineRenderer {
     this.canvas.height = this.totalHeight * dpr;
     this.canvas.style.height = this.totalHeight + "px";
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._rebuildSampled(); // grid step is sized to the plot width
   }
 
   _timeToX(t) {
@@ -245,16 +281,17 @@ class TimelineRenderer {
     ctx.fillStyle = TL.bg;
     ctx.fillRect(0, 0, w, this.totalHeight);
 
-    this._drawWaveform(ctx, w);
+    var grids = (this.sampled && this.sampled[this.zoomMode]) || null;
+    this._drawWaveform(ctx, w, grids && grids.wave);
     this._drawLane(
-      ctx, w, this.tracks.pitch, this.pitchSeries || [],
+      ctx, w, this.tracks.pitch, grids && grids.pitch,
       this.ranges && this.ranges.pitch,
       TL.pitch,
       this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
       false
     );
     this._drawLane(
-      ctx, w, this.tracks.disp, this.dispersionSeries,
+      ctx, w, this.tracks.disp, grids && grids.disp,
       this.ranges && this.ranges.formant_dispersion,
       TL.disp,
       this._laneBand(
@@ -269,42 +306,14 @@ class TimelineRenderer {
     this._drawCursor(ctx);
   }
 
-  // First index i with series[i][0] >= t (series is time-sorted).
-  _lowerBound(series, t) {
-    var lo = 0, hi = series.length;
-    while (lo < hi) {
-      var mid = (lo + hi) >> 1;
-      if (series[mid][0] < t) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  }
-
-  // Bucket in-view points into ~one per SMOOTH.pxPerBucket px; median per
-  // bucket; null = gap.
-  // Binary-searches the visible window so a long recording only visits the
-  // points on screen each frame (Phrase mode re-renders on every cursor tick).
-  _downsample(series, buckets) {
-    var t0 = this.viewStart, t1 = this.viewEnd, span = t1 - t0;
-    var out = new Array(buckets).fill(null);
-    if (span <= 0 || !series.length) return out;
-    var lists = new Array(buckets).fill(null);
-    for (var i = this._lowerBound(series, t0); i < series.length; i++) {
-      var t = series[i][0];
-      if (t > t1) break;
-      var v = series[i][1];
-      if (v == null) continue;
-      var idx = Math.min(buckets - 1, Math.max(0, Math.floor(((t - t0) / span) * buckets)));
-      if (lists[idx] === null) lists[idx] = [];
-      lists[idx].push(v);
-    }
-    for (var k = 0; k < buckets; k++) {
-      var vals = lists[k];
-      if (!vals) continue;
-      vals.sort(function (a, b) { return a - b; });
-      out[k] = { t: t0 + ((k + 0.5) / buckets) * span, v: vals[Math.floor(vals.length / 2)] };
-    }
-    return out;
+  // The visible bucket range of a fixed grid, padded by one bucket on each
+  // side so strokes run smoothly off the plot edges instead of ending on
+  // the first in-view point (the draw is clipped to the plot area).
+  _visibleBuckets(step, length) {
+    return {
+      k0: Math.max(0, Math.floor(this.viewStart / step) - 1),
+      k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1),
+    };
   }
 
   // Which band a lane shades, and how the in-band annotation names it. The
@@ -322,7 +331,7 @@ class TimelineRenderer {
     return null;
   }
 
-  _drawLane(ctx, w, lane, series, range, color, band, annotate) {
+  _drawLane(ctx, w, lane, grid, range, color, band, annotate) {
     if (!range) return;
     var x0 = this.plotX0;
     var vMin = range.masculine.low, vMax = range.feminine.high;
@@ -389,49 +398,64 @@ class TimelineRenderer {
       );
     }
 
-    // Smoothed downsampled contour.
-    var pts = this._downsample(series, Math.max(2, Math.floor((w - x0) / SMOOTH.pxPerBucket)));
+    // Smoothed contour from the precomputed fixed grid: slice the visible
+    // buckets and translate — never re-bucket per frame (flicker). Clipped
+    // to the plot area because padded off-view points map left of the axis
+    // gutter.
+    if (!grid || !(grid.step > 0) || !grid.values.length) return;
+    var vis = this._visibleBuckets(grid.step, grid.values.length);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, 0, w - x0, this.totalHeight);
+    ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
     var prev = null;
-    for (var p = 0; p < pts.length; p++) {
-      var pt = pts[p];
-      if (!pt) { prev = null; continue; }
-      var x = this._timeToX(pt.t), yy = scaleY(pt.v);
+    for (var k = vis.k0; k <= vis.k1; k++) {
+      var v = grid.values[k];
+      if (v == null) { prev = null; continue; }
+      var x = this._timeToX((k + 0.5) * grid.step), yy = scaleY(v);
       if (!prev) ctx.moveTo(x, yy);
       else ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + x) / 2, (prev.y + yy) / 2);
       prev = { x: x, y: yy };
     }
     ctx.stroke();
+    ctx.restore();
   }
 
-  _drawWaveform(ctx, w) {
+  // Filled min/max envelope from the precomputed fixed grid (one column per
+  // plot pixel). Decimating raw samples against the sliding view made the
+  // waveform boil while panning: the decimation phase shifted every frame,
+  // so each pixel column showed a different raw sample. Envelope columns are
+  // view-independent; panning only translates them.
+  _drawWaveform(ctx, w, env) {
+    if (!env || !(env.step > 0) || !env.mins.length || !env.peak) return;
     var t = this.tracks.waveform;
-    var samples = this.data.waveform_samples || [];
-    var sr = this.data.waveform_sample_rate;
-    if (!samples.length || !sr) return;
     var midY = t.y + t.h / 2;
-    var maxVal = 0;
-    for (var i = 0; i < samples.length; i++) if (Math.abs(samples[i]) > maxVal) maxVal = Math.abs(samples[i]);
-    if (maxVal === 0) return;
-
-    var i0 = Math.max(0, Math.floor(this.viewStart * sr));
-    var i1 = Math.min(samples.length - 1, Math.ceil(this.viewEnd * sr));
-    var step = Math.max(1, Math.floor((i1 - i0) / Math.max(1, w - this.plotX0)));
+    var half = t.h / 2 - 1;
+    var vis = this._visibleBuckets(env.step, env.mins.length);
+    if (vis.k1 < vis.k0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.plotX0, 0, w - this.plotX0, this.totalHeight);
+    ctx.clip();
     ctx.fillStyle = TL.wave;
     ctx.beginPath();
-    ctx.moveTo(this._timeToX(this.viewStart), midY);
-    for (var a = i0; a <= i1; a += step) {
-      ctx.lineTo(this._timeToX(a / sr), midY - (samples[a] / maxVal) * (t.h / 2 - 1));
+    for (var k = vis.k0; k <= vis.k1; k++) {
+      var x = this._timeToX((k + 0.5) * env.step);
+      var yTop = midY - (env.maxs[k] / env.peak) * half;
+      if (k === vis.k0) ctx.moveTo(x, yTop);
+      else ctx.lineTo(x, yTop);
     }
-    for (var b = i1; b >= i0; b -= step) {
-      ctx.lineTo(this._timeToX(b / sr), midY + (samples[b] / maxVal) * (t.h / 2 - 1));
+    for (var b = vis.k1; b >= vis.k0; b--) {
+      ctx.lineTo(this._timeToX((b + 0.5) * env.step), midY - (env.mins[b] / env.peak) * half);
     }
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
 
   _drawWords(ctx, w) {

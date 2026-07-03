@@ -12,6 +12,7 @@ from vocal_analyzer.web.preferences import (
     DisplayPrefs,
     LayoutBlock,
     Preferences,
+    SurfaceDisplayPrefs,
     TargetOverride,
     apply_patch,
     load_preferences,
@@ -29,6 +30,62 @@ def test_default_preferences_are_empty_with_phrase_zoom() -> None:
     assert prefs.display.resonance_unit == "dispersion_hz"
     # Decision #11: Phrase is the default timeline zoom.
     assert prefs.display.default_timeline_zoom == "phrase"
+    # No per-surface exceptions by default: every surface inherits the global
+    # gender-coding setting.
+    assert dict(prefs.surface_display) == {}
+
+
+def test_surface_display_roundtrip(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    prefs = Preferences(
+        surface_display={"studio": SurfaceDisplayPrefs(gender_coding="off")},
+    )
+
+    save_preferences(prefs, path)
+    loaded = load_preferences(path)
+
+    assert loaded.surface_display["studio"].gender_coding == "off"
+    assert "home" not in loaded.surface_display
+
+
+def test_surface_display_rejects_unknown_mode() -> None:
+    with pytest.raises(ValueError, match="gender_coding"):
+        SurfaceDisplayPrefs(gender_coding="sometimes")
+
+
+def test_parse_drops_surface_display_for_unknown_surface() -> None:
+    prefs = preferences_from_dict(
+        {
+            "surface_display": {
+                "studio": {"gender_coding": "on"},
+                "cockpit": {"gender_coding": "off"},
+                "home": {"gender_coding": "upside-down"},
+            }
+        }
+    )
+    assert dict(prefs.surface_display) == {"studio": SurfaceDisplayPrefs(gender_coding="on")}
+
+
+def test_apply_patch_merges_surface_display_per_surface() -> None:
+    current = Preferences(
+        surface_display={
+            "studio": SurfaceDisplayPrefs(gender_coding="off"),
+            "home": SurfaceDisplayPrefs(gender_coding="on"),
+        }
+    )
+
+    patched = apply_patch(
+        current,
+        surface_display={
+            "studio": SurfaceDisplayPrefs(gender_coding="on"),  # replace
+            "home": None,  # clear back to inherit
+        },
+    )
+
+    assert patched.surface_display["studio"].gender_coding == "on"
+    assert "home" not in patched.surface_display
+    # Omitting the section leaves it untouched.
+    assert apply_patch(current).surface_display == current.surface_display
 
 
 def test_load_missing_file_returns_defaults(tmp_path: Path) -> None:

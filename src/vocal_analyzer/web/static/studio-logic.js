@@ -392,6 +392,19 @@
     );
   }
 
+  // Remove classification annotations (pure — inputs untouched) so every
+  // downstream renderer behaves exactly as it does for a coding-off payload:
+  // their "no classification = coding off" semantics predate the per-surface
+  // toggle and stay valid unchanged.
+  function stripClassifications(metrics) {
+    return (metrics || []).map(function (m) {
+      if (!m || m.classification == null) return m;
+      var copy = {};
+      Object.keys(m).forEach(function (k) { if (k !== "classification") copy[k] = m[k]; });
+      return copy;
+    });
+  }
+
   // Evidence info ({cls, label}) for a metric's tier, or null.
   function evidenceInfo(metric) {
     var status = metric.extras && metric.extras.evidence_status;
@@ -419,6 +432,7 @@
     mergedJitterShimmer: mergedJitterShimmer,
     verdictDetail: verdictDetail,
     genderCodingOn: genderCodingOn,
+    stripClassifications: stripClassifications,
     evidenceInfo: evidenceInfo,
   };
 })(typeof window !== "undefined" ? window : globalThis);

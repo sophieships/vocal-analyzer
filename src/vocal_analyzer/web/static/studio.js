@@ -62,11 +62,9 @@
   }
 
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
-  var KEY_NUMBERS = [
-    { key: "f0", label: "Median pitch" },
-    { key: "formant_dispersion", label: "Resonance · formant disp." },
-    { key: "pitch_expressiveness", label: "Expressiveness" },
-  ];
+  // The shared headline list (descriptors.js) — same metric set and labels as
+  // Home's standing-strip channels, mirroring the server's headline keys.
+  var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS;
 
   // Big mono value + small unit; Hz rounds to integers (registry decimals
   // carry no meaning at headline size). The classification caption is gone —
@@ -173,14 +171,24 @@
 
     var keyCells = KEY_NUMBERS.map(function (k) { return keyNumber(L.byKey(metrics, k.key), k.label); });
 
-    // The pill navigates to Settings (it is styled like a toggle but is a
-    // link); say what the jargon means right here instead of only in
-    // Settings (UX review U5), and show the on/off state in its text.
+    // A real switch: clicking pins gender coding on/off for THIS page
+    // (preferences.json surface_display.studio) — it used to be a link to
+    // Settings styled like a toggle. Say what the jargon means right here
+    // instead of only in Settings (UX review U5). The metrics are already
+    // stripped when the effective flag is off, so inference reads the
+    // resolved state.
     var codingOn = L.genderCodingOn(metrics);
-    var pill = el("a", {
+    var pill = el("button", {
       class: "mini-toggle" + (codingOn ? "" : " off"),
-      title: "Gender coding overlays masculine / androgynous / feminine reference ranges. Open Settings to turn it " + (codingOn ? "off" : "on") + ".",
-      attrs: { href: "#settings", "aria-label": "Gender coding is " + (codingOn ? "on" : "off") + " — explained and changed in Settings" },
+      title: "Gender coding overlays masculine / androgynous / feminine reference ranges. "
+        + "Click to turn it " + (codingOn ? "off" : "on") + " for this page; the global default lives in Settings.",
+      attrs: {
+        type: "button",
+        role: "switch",
+        "aria-checked": codingOn ? "true" : "false",
+        "aria-label": "Gender coding on this page",
+      },
+      on: { click: function () { toggleGenderCoding(codingOn); } },
       children: [
         el("span", { class: "dotx" }),
         document.createTextNode("Gender coding · " + (codingOn ? "on" : "off")),
@@ -410,7 +418,52 @@
   }
 
   // ── public entry point ─────────────────────────────────────────────────────
+  // Effective gender coding for this surface: the shared resolver
+  // (per-surface override → global config) when it has an answer; the legacy
+  // payload inference otherwise, so an unreachable /config degrades to the
+  // pre-toggle behavior instead of guessing.
+  function codingOnFor(metrics) {
+    var G = window.vaGenderPrefs;
+    var resolved = G && G.effective ? G.effective("studio") : null;
+    return resolved == null ? L.genderCodingOn(metrics) : resolved;
+  }
+
+  // The last UNSTRIPPED result + its rendered coding state, so the pill (and
+  // a Settings change on another surface) can re-render this take with
+  // classifications restored, not just removed.
+  var lastResult = null;
+  var lastCodingOn = null;
+
+  // Pin/flip this page's gender coding. The optimistic prefs write notifies
+  // the subscription below, which re-renders (and reverts on failure).
+  function toggleGenderCoding(currentlyOn) {
+    var G = window.vaGenderPrefs;
+    if (!G) return;
+    G.setSurface("studio", currentlyOn ? "off" : "on").catch(function (err) {
+      console.warn("Studio gender-coding toggle failed; reverted.", err);
+    });
+  }
+
+  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
+    window.vaGenderPrefs.subscribe(function () {
+      if (!lastResult) return;
+      if (codingOnFor(lastResult.metrics || []) === lastCodingOn) return;
+      renderStudio(lastResult);
+    });
+  }
+
   function renderStudio(result) {
+    lastResult = result;
+    lastCodingOn = codingOnFor(result.metrics || []);
+    // Resolve BEFORE rendering and strip the classification annotations when
+    // coding is off — every block below then renders through its existing
+    // "no classification = coding off" path (verdict copy, spectrum fold,
+    // pill state) without carrying a flag through each renderer.
+    if (!lastCodingOn) {
+      result = Object.assign({}, result, {
+        metrics: L.stripClassifications(result.metrics || []),
+      });
+    }
     renderTop(result);
     renderBays(result);
     if (window.VocalAnalyzerVowelCharts) {
@@ -433,6 +486,8 @@
   }
 
   function clearStudio() {
+    lastResult = null;
+    lastCodingOn = null;
     var top = document.getElementById("studio-top");
     if (top) { clear(top); top.classList.add("hidden"); }
     clear(document.getElementById("studio-bays"));

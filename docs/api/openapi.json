@@ -684,7 +684,7 @@
       },
       "PreferencesPatch": {
         "additionalProperties": false,
-        "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric mapped to ``null`` clears that override.",
+        "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric (or ``surface_display`` surface) mapped to ``null`` clears it.",
         "properties": {
           "display": {
             "anyOf": [
@@ -713,6 +713,27 @@
             ],
             "title": "Layout"
           },
+          "surface_display": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SurfaceDisplayDTO"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface Display"
+          },
           "target_overrides": {
             "anyOf": [
               {
@@ -736,6 +757,23 @@
           }
         },
         "title": "PreferencesPatch",
+        "type": "object"
+      },
+      "SurfaceDisplayDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "gender_coding": {
+            "default": "inherit",
+            "enum": [
+              "inherit",
+              "on",
+              "off"
+            ],
+            "title": "Gender Coding",
+            "type": "string"
+          }
+        },
+        "title": "SurfaceDisplayDTO",
         "type": "object"
       },
       "TargetOverrideDTO": {
