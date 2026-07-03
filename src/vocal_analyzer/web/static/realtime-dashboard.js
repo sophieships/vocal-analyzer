@@ -60,6 +60,7 @@
     let exerciseScores = [];
     let activeExercise = null;
     let exerciseLoadFailed = false;
+    let sessionRunning = false;
 
     function isCurrent(token) {
       return token === sessionToken;
@@ -73,6 +74,7 @@
     }
 
     function setRunning(running) {
+      sessionRunning = running;
       panel.classList.toggle(LIVE_ACTIVE_CLASS, running);
       elements.startBtn.disabled = running;
       elements.stopBtn.disabled = !running;
@@ -94,6 +96,14 @@
       }
     }
 
+    // What the exercise slot says when no score frame is on screen: with an
+    // exercise armed we are waiting on data; with none the label must track
+    // the transport — a running take is a recording, not a "live preview".
+    function exerciseIdleDetail() {
+      if (activeExercise || selectedExercise()) return 'waiting for frames';
+      return sessionRunning ? 'recording' : 'live preview';
+    }
+
     function resetReadouts() {
       latestPacket = null;
       elements.levelFill.style.width = '0%';
@@ -111,9 +121,7 @@
       exerciseScores = [];
       if (elements.exerciseScore) elements.exerciseScore.textContent = '--';
       if (elements.exerciseDetail) {
-        elements.exerciseDetail.textContent = (activeExercise || selectedExercise())
-          ? 'waiting for frames'
-          : 'live preview';
+        elements.exerciseDetail.textContent = exerciseIdleDetail();
       }
       panel.classList.remove(LIVE_WARN_CLASS);
     }
@@ -228,9 +236,7 @@
       if (!elements.exerciseScore || !elements.exerciseDetail) return;
       if (!exercise) {
         elements.exerciseScore.textContent = '--';
-        elements.exerciseDetail.textContent = (activeExercise || selectedExercise())
-          ? 'waiting for frames'
-          : 'live preview';
+        elements.exerciseDetail.textContent = exerciseIdleDetail();
         return;
       }
       exerciseScores.push(exercise);
@@ -282,8 +288,10 @@
         window.VocalAnalyzerApp.beginRealtimePreview();
       }
       activeExercise = selectedExercise();
-      resetReadouts();
+      // Running state first: resetReadouts derives the exercise-slot label
+      // from it, and this take starts now.
       setRunning(true);
+      resetReadouts();
       setStatus('Starting live preview...');
       const token = sessionToken + 1;
       sessionToken = token;
@@ -350,8 +358,10 @@
       sessionToken += 1;
       client = null;
       activeExercise = null;
-      resetReadouts();
+      // Same order as onDiscarded/onError: running state first, then the
+      // readouts (whose idle labels are derived from it).
       setRunning(false);
+      resetReadouts();
       setStatus('Live preview discarded.');
       if (currentClient) currentClient.discard();
     }
