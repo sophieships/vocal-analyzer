@@ -798,56 +798,58 @@
     showLoading(false);
   }
 
+  // Follow the job's SSE stream through the shared watcher (vaJobEvents):
+  // progress frames are parse-guarded there (a keepalive frame used to throw
+  // in this file's unguarded JSON.parse and freeze the status line), and
+  // native reconnects are capped.
   function subscribeToJob(jobId, eventState) {
     if (!isEventCurrent(jobId, eventState)) return;
-    const source = new EventSource(window.apiClient.getJobEvents(jobId));
-
-    function onProgress(event) {
-      if (!isEventCurrent(jobId, eventState)) {
-        source.close();
-        return;
-      }
-      const data = JSON.parse(event.data);
-      setStatus(data.message || data.phase || 'Analyzing...');
-    }
-
-    source.addEventListener('snapshot', onProgress);
-    source.addEventListener('progress', onProgress);
-    source.addEventListener('done', async () => {
-      source.close();
-      // Live-refresh the library on ANY job completion — including background
-      // jobs the user isn't currently viewing — before the foreground gate
-      // below. Fixes the "no sessions until reload" bug (the gate used to skip
-      // the refresh for non-current jobs).
-      history.refresh();
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
-      if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
-        window.VocalAnalyzerHome.reload();
-      }
-      if (!isEventCurrent(jobId, eventState)) return;
-      stopJobEvents('Analysis done', false);
-      const loaded = await loadResults(jobId);
-      if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
-        realtimeDashboard.markFinalComplete();
-      }
-    });
-    source.addEventListener('error', (event) => {
-      if (!isEventCurrent(jobId, eventState)) return;
-      if (!event.data) {
-        setStatus('Connection interrupted. Reconnecting...');
-        return;
-      }
-      source.close();
-      let message = 'Analysis failed';
-      try {
-        message = readApiError(JSON.parse(event.data), message);
-      } catch (_err) {
-        message = 'Analysis failed';
-      }
-      stopJobEvents(message, true);
-      if (realtimeDashboard && realtimeDashboard.markFinalError) {
-        realtimeDashboard.markFinalError(message);
-      }
+    const watcher = window.vaJobEvents.watchJob(jobId, {
+      onProgress(data) {
+        if (!isEventCurrent(jobId, eventState)) {
+          watcher.close();
+          return;
+        }
+        setStatus(data.message || data.phase || 'Analyzing...');
+      },
+      onDone: async () => {
+        // Live-refresh the library on ANY job completion — including
+        // background jobs the user isn't currently viewing — before the
+        // foreground gate below. Fixes the "no sessions until reload" bug
+        // (the gate used to skip the refresh for non-current jobs).
+        history.refresh();
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+        if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
+          window.VocalAnalyzerHome.reload();
+        }
+        if (!isEventCurrent(jobId, eventState)) return;
+        stopJobEvents('Analysis done', false);
+        const loaded = await loadResults(jobId);
+        if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
+          realtimeDashboard.markFinalComplete();
+        }
+      },
+      onError(info) {
+        if (!isEventCurrent(jobId, eventState)) return;
+        if (info.transient) {
+          setStatus('Connection interrupted. Reconnecting...');
+          return;
+        }
+        let message = info.exhausted
+          ? 'Lost connection to the analyzer — reload to retry.'
+          : info.message || 'Analysis failed';
+        if (info.payload) {
+          try {
+            message = readApiError(info.payload, message);
+          } catch (_err) {
+            /* keep the watcher's message */
+          }
+        }
+        stopJobEvents(message, true);
+        if (realtimeDashboard && realtimeDashboard.markFinalError) {
+          realtimeDashboard.markFinalError(message);
+        }
+      },
     });
   }
 

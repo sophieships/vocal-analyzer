@@ -1334,58 +1334,33 @@
     });
   }
 
+  // Follow an upload's analysis through the shared watcher (vaJobEvents):
+  // parse-guarded progress frames + capped native reconnects live there.
   function subscribeJob(jobId, filename) {
-    var source = new EventSource(api.getJobEvents(jobId));
-    var reconnects = 0;
-    function onProgress(event) {
-      var entry = state.inflight.get(jobId);
-      if (!entry) return;
-      try {
-        var data = JSON.parse(event.data);
+    window.vaJobEvents.watchJob(jobId, {
+      onProgress: function (data) {
+        var entry = state.inflight.get(jobId);
+        if (!entry) return;
         if (data && data.progress) entry.progress = data.progress;
         entry.percent = Math.min(95, (entry.percent || 10) + 12);
         state.inflight.set(jobId, entry);
         render();
-      } catch (e) {
-        /* keepalive / non-JSON frame — ignore */
-      }
-    }
-    source.addEventListener("snapshot", onProgress);
-    source.addEventListener("progress", onProgress);
-    source.addEventListener("done", function () {
-      source.close();
-      state.inflight.delete(jobId);
-      // Live-refresh: the finished job now appears as a Ready recording.
-      loadSessions();
-    });
-    source.addEventListener("error", function (event) {
-      if (!event.data) {
-        // Native transient reconnect (no payload). Let the browser retry, but
-        // cap it so a permanently-dead server doesn't leave a zombie connection
-        // and a row stuck on "Analyzing" forever with no signal.
-        reconnects += 1;
-        if (reconnects > 10) {
-          source.close();
-          var stuck = state.inflight.get(jobId) || { filename: filename };
-          stuck.status = "error";
-          stuck.message = "Lost connection to the analyzer — reload to retry.";
-          state.inflight.set(jobId, stuck);
-          render();
-        }
-        return;
-      }
-      reconnects = 0;
-      source.close();
-      var entry = state.inflight.get(jobId) || { filename: filename };
-      entry.status = "error";
-      try {
-        var data = JSON.parse(event.data);
-        entry.message = (data && (data.message || data.error)) || "Analysis failed";
-      } catch (e) {
-        entry.message = "Analysis failed";
-      }
-      state.inflight.set(jobId, entry);
-      render();
+      },
+      onDone: function () {
+        state.inflight.delete(jobId);
+        // Live-refresh: the finished job now appears as a Ready recording.
+        loadSessions();
+      },
+      onError: function (info) {
+        if (info.transient) return; // native retry in flight (watcher caps it)
+        var entry = state.inflight.get(jobId) || { filename: filename };
+        entry.status = "error";
+        entry.message = info.exhausted
+          ? "Lost connection to the analyzer — reload to retry."
+          : info.message || "Analysis failed";
+        state.inflight.set(jobId, entry);
+        render();
+      },
     });
   }
 

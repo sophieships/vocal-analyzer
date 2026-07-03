@@ -1019,25 +1019,18 @@
 
   // After a linked Save, follow the analysis to its terminal state — no
   // surface shows errored jobs, so without this a failed analysis would be
-  // presented as eternally "running". Same SSE stream Home uses for uploads.
+  // presented as eternally "running". Same shared watcher Home uses for
+  // uploads (parse-guarded frames, capped reconnects).
   function watchSavedAnalysis(jobId) {
-    if (typeof EventSource === "undefined" || !api.getJobEvents) return;
-    var source = new EventSource(api.getJobEvents(jobId));
-    var reconnects = 0;
-    source.addEventListener("done", function () {
-      source.close();
-      ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
-    });
-    source.addEventListener("error", function (event) {
-      if (!event.data) {
-        // Native transient reconnect (no payload) — let the browser retry,
-        // capped so a dead server doesn't leave a zombie connection.
-        reconnects += 1;
-        if (reconnects > 10) source.close();
-        return;
-      }
-      source.close();
-      ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
+    if (!window.vaJobEvents) return;
+    window.vaJobEvents.watchJob(jobId, {
+      onDone: function () {
+        ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
+      },
+      onError: function (info) {
+        if (info.transient || info.exhausted) return;
+        ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
+      },
     });
   }
 

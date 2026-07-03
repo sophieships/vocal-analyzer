@@ -223,6 +223,7 @@ def test_static_index_loads_design_system_and_stores() -> None:
     assert '<script src="prefs.js"></script>' in source
     assert '<script src="gender-prefs.js"></script>' in source
     assert '<script src="recordings-format.js"></script>' in source
+    assert '<script src="job-events.js"></script>' in source
     assert '<script src="descriptors.js"></script>' in source
 
 
@@ -236,6 +237,7 @@ def test_shell_assets_exist_on_disk() -> None:
         "prefs.js",
         "gender-prefs.js",
         "recordings-format.js",
+        "job-events.js",
         "descriptors.js",
         "home-math.js",
         "home.js",
