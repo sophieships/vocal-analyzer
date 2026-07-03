@@ -322,6 +322,18 @@ def test_practice_discard_deletes_the_held_take() -> None:
     assert "showGauges();" in discard
 
 
+def test_practice_owns_its_status_while_running() -> None:
+    """The realtime client emits "Live preview running." right after start —
+    Studio-preview vocabulary that used to overwrite "Listening…" for the whole
+    take. Once the surface is running (or finishing) its own labels win; only
+    pre-start transport hints may pass through."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "if (!state.running && !state.finishing) setStatus(msg)" in source
+    # The finishing-only gate (which let the running-state hint leak) is gone.
+    assert "if (!state.finishing) setStatus(msg)" not in source
+
+
 def test_practice_status_dot_pulses_only_while_live() -> None:
     """The bar's green ping next to "Stopped." read as still recording — the
     dot starts idle, arms on session start, and idles again on teardown."""

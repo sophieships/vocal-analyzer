@@ -817,9 +817,11 @@
           resetTransport(msg || "Microphone error.");
         }
       },
-      // Suppress the client's "Discarding live preview…" hint while finishing —
-      // the user is ending a real session, not throwing one away.
-      onStatus: function (msg) { if (!state.finishing) setStatus(msg); },
+      // The client's status hints ("Live preview running.", "Discarding live
+      // preview…") describe the Studio preview panel, not a practice take —
+      // once the surface is running or finishing it owns its label
+      // ("Listening…", "Finishing…"), so only pre-start hints pass through.
+      onStatus: function (msg) { if (!state.running && !state.finishing) setStatus(msg); },
     });
     var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
       ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
