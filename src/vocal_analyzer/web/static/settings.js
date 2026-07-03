@@ -496,15 +496,21 @@
       || state.showClassification !== state.loadedShowClassification
       || state.whisperModel !== state.loadedWhisperModel
       || state.whisperBackend !== state.loadedWhisperBackend;
-    // Persist the validation-prone preferences first (target_overrides can 422),
-    // then PUT /config only when the profile or gender toggle actually changed —
-    // a display-only edit never rewrites config, and the only possible partial
-    // state is "targets saved, profile/gender didn't", which the catch reports
-    // honestly rather than claiming nothing saved.
+    // Persist the validation-prone preferences first (target_overrides can
+    // 422), but ALWAYS continue to the config PUT: config.toml and
+    // preferences.json are independent stores, and a rejected PATCH must not
+    // silently block the profile / gender / whisper write. Each half updates
+    // its own saved-state bookkeeping, so a retry only re-sends what failed.
     var prefsSaved = false;
+    var prefsError = null;
     prefs.patch({ target_overrides: overridesPatch, display: state.display }).then(function (server) {
       prefsSaved = true;
       state.overrides = (server && server.target_overrides) || {};
+    }, function (err) {
+      // prefs.patch here is pessimistic (no optimisticNext), so a rejected
+      // PATCH leaves the cache untouched. Record and move on to config.
+      prefsError = err;
+    }).then(function () {
       if (!configChanged) return null;
       return fetch(api.getConfig(), {
         method: "PUT",
@@ -526,14 +532,20 @@
       state.loadedWhisperModel = state.whisperModel;
       state.loadedWhisperBackend = state.whisperBackend;
       state.saving = false;
+      if (prefsError) {
+        // Config landed; the baseline stays put so the form remains dirty and
+        // a retry re-sends only the preferences half (configChanged is false
+        // now that loaded* moved).
+        console.warn("Settings save failed (preferences)", prefsError);
+        setStatus("Saved your profile and transcription, but not your targets/display — try Save again.");
+        syncSaveButton();
+        return;
+      }
       state.baseline = snapshot();
       syncControls(); // not dirty now → "All changes saved."
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      // prefs.patch here is pessimistic (no optimisticNext), so a rejected PATCH
-      // leaves the cache untouched; config is only written after prefs resolves,
-      // so prefsSaved tells us which half (if any) actually landed.
       setStatus(prefsSaved
         ? "Saved your targets, but the profile/gender didn't — try Save again."
         : "Couldn't save — try again.");
@@ -601,7 +613,15 @@
       state.baseline = snapshot();
       renderBands();
       syncControls();
-    }).catch(function (err) { console.warn("Settings load failed", err); });
+    }).catch(function (err) {
+      // Leaving the pre-load state with a null baseline silently bricked the
+      // form: Save stayed disabled (nothing is "dirty" against no baseline)
+      // while the status claimed "No unsaved changes". Flag the failure so
+      // syncControls shows the reload prompt; the next activate() retries.
+      console.warn("Settings load failed", err);
+      state.configLoadFailed = true;
+      if (state.built) syncControls();
+    });
   }
 
   function activate() {
