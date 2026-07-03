@@ -274,15 +274,20 @@ def _preference_overrides() -> dict[str, BandOverride]:
 def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
     """Resolve the effective goal profile used to render a result.
 
-    Layers the user's saved target-band overrides and the gender-coding toggle
-    over the result's base profile, so the whole app reads one resolved profile
-    (the editability keystone). With no overrides and classification on this is
-    behavior-preserving — identical to ``get_profile(result.goal_profile)``.
+    Layers the user's saved target-band overrides over the result's base
+    profile, so the whole app reads one resolved profile (the editability
+    keystone).
+
+    Classification (gender coding) is always attached here: whether it SHOWS
+    is a per-surface display decision the client resolves (vaGenderPrefs —
+    global config default + preferences.json surface_display override), and a
+    surface pinned "on" needs the data even when the global default is off.
+    The CLI keeps honoring the config flag through its own render path.
     """
     return resolve_effective_profile(
         get_profile(result.goal_profile),
         _preference_overrides(),
-        show_classification=load_config().show_classification,
+        show_classification=True,
     )
 
 
