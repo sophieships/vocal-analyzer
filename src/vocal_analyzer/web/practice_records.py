@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -25,6 +24,8 @@ from pathlib import Path
 from threading import Lock
 
 from platformdirs import user_data_dir
+
+from vocal_analyzer.storage.atomic import locked_file
 
 logger = logging.getLogger(__name__)
 
@@ -154,20 +155,14 @@ def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
 
 @contextmanager
 def _locked(records_path: Path) -> Iterator[None]:
-    lock_path = records_path.with_suffix(records_path.suffix + ".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with _WRITE_LOCK, lock_path.open("w") as lock_file:
-        if os.name == "posix":
-            import fcntl
-
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if os.name == "posix":
-                import fcntl
-
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+    # OS-level exclusive locking now goes through storage.atomic.locked_file,
+    # which is cross-platform (POSIX flock + Windows msvcrt) instead of the
+    # POSIX-only flock this open-coded before. The module's in-process
+    # ``_WRITE_LOCK`` is retained as the outer guard so this module's
+    # serialization contract is unchanged. Both produce the same sibling
+    # ``practice_records.json.lock`` file, so no on-disk artifact changes.
+    with _WRITE_LOCK, locked_file(records_path):
+        yield
 
 
 def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
