@@ -22,7 +22,7 @@ import parselmouth
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.neural.features import compute_fbank_features
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
-from vocal_analyzer.engine.neural.session import load_inference_session
+from vocal_analyzer.engine.neural.session import get_cached_inference_session
 
 
 class AudioTooShortError(ValueError):
@@ -111,7 +111,7 @@ def compute_speaker_embedding(
         )
     fbank_batch = np.expand_dims(fbank, axis=0).astype(np.float32)
 
-    session = load_inference_session(manifest, model_path)
+    session = get_cached_inference_session(manifest, model_path)
     input_name = session.get_inputs()[0].name
     try:
         outputs = session.run(None, {input_name: fbank_batch})
