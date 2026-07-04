@@ -12,7 +12,7 @@
 # Usage:  scripts/tailnet.sh on|off|status
 set -euo pipefail
 
-PORT=8642
+PORT="${VOCAL_PORT:-8642}"
 
 # The Mac App Store / standalone GUI app doesn't put `tailscale` on PATH.
 if command -v tailscale > /dev/null 2>&1; then

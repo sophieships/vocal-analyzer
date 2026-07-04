@@ -14,15 +14,17 @@ enrollment workflow.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Final
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.neural.features import compute_fbank_features
+from vocal_analyzer.engine.neural.manifest import (
+    WESPEAKER_VOXCELEB_RESNET34_MANIFEST as WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+)
 from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
-from vocal_analyzer.engine.neural.session import load_inference_session
+from vocal_analyzer.engine.neural.session import get_cached_inference_session
 
 
 class AudioTooShortError(ValueError):
@@ -37,25 +39,11 @@ class InferenceFailedError(RuntimeError):
     """onnxruntime raised while running the session."""
 
 
-# Pinned to the WeSpeaker "Large Margin" fine-tuned ResNet34 checkpoint
-# released on Hugging Face (Wespeaker/wespeaker-voxceleb-resnet34-LM).
-# When the upstream publisher re-releases the file, bump `version` and
-# update `sha256` together; mismatched hashes are a hard integrity
-# failure at session-load time, not a silent fallback.
-WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelManifest(
-    name="wespeaker_voxceleb_resnet34",
-    version="LM",
-    filename="voxceleb_resnet34_LM.onnx",
-    sha256="7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
-    description=(
-        "WeSpeaker VoxCeleb ResNet34 large-margin fine-tuned speaker "
-        "embedder (256-d). Accepts an 80-bin log-mel fbank feature "
-        "matrix; returns a single 256-d embedding."
-    ),
-    input_spec="float32[1, T, 80]",
-    output_spec="float32[1, 256]",
-    tags=("speaker-embedding", "wespeaker", "voxceleb"),
-)
+# WESPEAKER_VOXCELEB_RESNET34_MANIFEST now lives in the stdlib-only
+# ``engine.neural.manifest`` module (so capability probes can read it
+# without importing parselmouth/numpy) and is re-exported above to keep
+# ``from ...speaker_embedding import WESPEAKER_VOXCELEB_RESNET34_MANIFEST``
+# working for existing importers.
 
 
 def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
@@ -111,7 +99,7 @@ def compute_speaker_embedding(
         )
     fbank_batch = np.expand_dims(fbank, axis=0).astype(np.float32)
 
-    session = load_inference_session(manifest, model_path)
+    session = get_cached_inference_session(manifest, model_path)
     input_name = session.get_inputs()[0].name
     try:
         outputs = session.run(None, {input_name: fbank_batch})

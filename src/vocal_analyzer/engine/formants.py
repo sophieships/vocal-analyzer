@@ -19,11 +19,15 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Literal
 
 import numpy as np
 import parselmouth
 
+# Re-exported from the stdlib-only leaf ``engine.analysis_types`` so the CLI can
+# annotate its typer options without importing this parselmouth-backed module.
+from vocal_analyzer.engine.analysis_types import (
+    FormantAnalysisMode as FormantAnalysisMode,
+)
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     prepare_formant_analysis,
@@ -48,7 +52,6 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment
 
-FormantAnalysisMode = Literal["whole", "per_vowel", "both"]
 logger = logging.getLogger(__name__)
 
 

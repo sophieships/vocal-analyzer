@@ -13,7 +13,11 @@ from vocal_analyzer.engine.neural.manifest import (
     ModelIntegrityError,
     NeuralModelManifest,
 )
-from vocal_analyzer.engine.neural.session import load_inference_session
+from vocal_analyzer.engine.neural.session import (
+    clear_session_cache,
+    get_cached_inference_session,
+    load_inference_session,
+)
 
 
 def _manifest_for(path, **overrides) -> NeuralModelManifest:
@@ -127,3 +131,38 @@ def test_missing_runtime_wins_over_sha_mismatch(monkeypatch, tmp_path):
 
     with pytest.raises(neural.OnnxRuntimeNotAvailableError):
         load_inference_session(manifest, path)
+
+
+def test_get_cached_inference_session_reuses_session(monkeypatch, tmp_path):
+    """Two loads with identical inputs return the same session, built once."""
+    path = tmp_path / "m.onnx"
+    path.write_bytes(b"cached payload")
+    manifest = _manifest_for(path)
+    calls = _install_stub_onnxruntime(monkeypatch)
+    clear_session_cache()
+    try:
+        first = get_cached_inference_session(manifest, path)
+        second = get_cached_inference_session(manifest, path)
+
+        assert first is second, "cache hit must return the same session object"
+        assert len(calls) == 1, "InferenceSession must be constructed only once"
+    finally:
+        clear_session_cache()
+
+
+def test_clear_session_cache_forces_rebuild(monkeypatch, tmp_path):
+    """clear_session_cache() drops the cached session so the next load rebuilds."""
+    path = tmp_path / "m.onnx"
+    path.write_bytes(b"rebuild payload")
+    manifest = _manifest_for(path)
+    calls = _install_stub_onnxruntime(monkeypatch)
+    clear_session_cache()
+    try:
+        first = get_cached_inference_session(manifest, path)
+        clear_session_cache()
+        rebuilt = get_cached_inference_session(manifest, path)
+
+        assert rebuilt is not first, "clearing the cache must force a fresh session"
+        assert len(calls) == 2, "each cold load reconstructs the session"
+    finally:
+        clear_session_cache()

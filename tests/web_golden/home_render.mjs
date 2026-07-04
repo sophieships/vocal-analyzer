@@ -1,8 +1,12 @@
 // jsdom harness for the Home / Practice DOM render tests.
 //
-// Usage: node home_render.mjs <scenario-json-path>
-// Writes the normalized serialized DOM of the scenario's target view
-// (#home-view or #practice-view) to stdout.
+// Usage: node home_render.mjs <scenario1.json> [scenario2.json ...]
+// Renders each scenario in its own fresh JSDOM (sequentially, so the
+// per-scenario isolation the tests rely on is preserved) and writes a
+// single JSON object to stdout mapping each scenario's basename to the
+// normalized serialized DOM of its target view (#home-view or
+// #practice-view). Booting jsdom once for all scenarios amortizes the
+// ~4s import cost the per-test-per-process model used to pay N times.
 //
 // Sibling to render.mjs (the analyzer dashboard golden). Where that
 // harness drives one fixed renderer (window._renderResultPayload), this
@@ -21,7 +25,7 @@
 //   }
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
@@ -291,13 +295,11 @@ function renderPracticeSummary(window, seed) {
   hooks.finishSession();
 }
 
-async function main() {
-  const scenarioPath = process.argv[2];
-  if (!scenarioPath) {
-    process.stderr.write("usage: node home_render.mjs <scenario-json-path>\n");
-    process.exit(2);
-  }
-
+// Render one scenario in its own fresh JSDOM and return the normalized
+// serialized DOM of its target view. Throws on a missing target root so
+// the caller (main) can fail the whole run — the pytest wrapper treats a
+// non-zero exit as a harness failure.
+async function renderScenario(scenarioPath) {
   const scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
   const view = scenario.view || "home";
 
@@ -324,11 +326,31 @@ async function main() {
   const rootId = view === "practice" ? "practice-view" : "home-view";
   const root = window.document.getElementById(rootId);
   if (!root) {
-    process.stderr.write(`error: #${rootId} not found in DOM\n`);
-    process.exit(3);
+    throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
   }
 
-  process.stdout.write(serialize(root));
+  return serialize(root);
+}
+
+async function main() {
+  const scenarioPaths = process.argv.slice(2);
+  if (scenarioPaths.length === 0) {
+    process.stderr.write(
+      "usage: node home_render.mjs <scenario1.json> [scenario2.json ...]\n",
+    );
+    process.exit(2);
+  }
+
+  // Render sequentially — each scenario gets its own fresh JSDOM built and
+  // awaited in order, so cross-scenario state cannot leak (same isolation
+  // the old process-per-scenario model gave, minus the repeated boot cost).
+  const results = {};
+  for (const scenarioPath of scenarioPaths) {
+    const name = basename(scenarioPath);
+    results[name] = await renderScenario(scenarioPath);
+  }
+
+  process.stdout.write(JSON.stringify(results));
 }
 
 main().catch((err) => {

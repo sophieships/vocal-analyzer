@@ -72,3 +72,21 @@ def _register_migrate_command() -> None:
 
 
 _register_migrate_command()
+
+
+def _register_doctor_command() -> None:
+    from vocal_analyzer.cli.doctor_cmd import doctor
+
+    app.command()(doctor)
+
+
+_register_doctor_command()
+
+
+def _register_warm_whisper_command() -> None:
+    from vocal_analyzer.cli.warm_cmd import warm_whisper
+
+    app.command(name="warm-whisper")(warm_whisper)
+
+
+_register_warm_whisper_command()

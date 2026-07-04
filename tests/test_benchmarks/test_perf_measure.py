@@ -23,9 +23,13 @@ from benchmarks.perf.measure import (
 )
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def speech_like_sound() -> parselmouth.Sound:
-    """A 5-second speech-like signal with voiced and unvoiced segments."""
+    """A 5-second speech-like signal with voiced and unvoiced segments.
+
+    Module-scoped: every consumer only reads the sound (analysis builds
+    its own preprocessed copies), so one build is shared across the module.
+    """
     sr = 44100
     duration = 5.0
     t = np.arange(0, duration, 1 / sr)
@@ -46,6 +50,29 @@ def speech_like_sound() -> parselmouth.Sound:
 
     signal += np.random.default_rng(42).normal(0, 0.01, len(signal))
     return parselmouth.Sound(signal.astype(np.float64), sampling_frequency=sr)
+
+
+@pytest.fixture(scope="module")
+def analysis_measurement(speech_like_sound: parselmouth.Sound) -> dict[str, object]:
+    """One real ``measure_analysis(runs=1)`` shared by the shape/positivity tests.
+
+    Both the key-shape assertion and the ``median_ms > 0`` positivity check
+    hold at runs=1, so a single real pass backs both instead of re-running
+    the full three-mode pipeline for each.
+    """
+    return measure_analysis(speech_like_sound, runs=1)
+
+
+@pytest.fixture(scope="module")
+def memory_measurement(speech_like_sound: parselmouth.Sound) -> dict[str, float]:
+    """One real ``measure_memory`` result shared by the shape/positivity tests."""
+    return measure_memory(speech_like_sound)
+
+
+@pytest.fixture(scope="module")
+def scaling_measurement(speech_like_sound: parselmouth.Sound) -> list[dict[str, object]]:
+    """One ``measure_scaling([2, "full"])`` shared by the shape + full-inclusion tests."""
+    return measure_scaling(speech_like_sound, [2, "full"])
 
 
 class TestMeasureImports:
@@ -81,8 +108,8 @@ class TestMeasureImports:
 
 
 class TestMeasureAnalysis:
-    def test_returns_expected_keys(self, speech_like_sound):
-        result = measure_analysis(speech_like_sound, runs=1)
+    def test_returns_expected_keys(self, analysis_measurement):
+        result = analysis_measurement
         assert "duration_seconds" in result
         assert "modes" in result
         for mode in ("whole", "per_vowel", "both"):
@@ -93,15 +120,34 @@ class TestMeasureAnalysis:
             assert "max_ms" in m
             assert "runs" in m
 
-    def test_timing_positive(self, speech_like_sound):
-        result = measure_analysis(speech_like_sound, runs=2)
+    def test_timing_positive(self, analysis_measurement):
+        result = analysis_measurement
         for mode in ("whole", "per_vowel", "both"):
             assert result["modes"][mode]["median_ms"] > 0
 
-    def test_runs_count_matches(self, speech_like_sound):
-        result = measure_analysis(speech_like_sound, runs=3)
+    def test_runs_count_matches(self, speech_like_sound, monkeypatch):
+        """The run count threads through to every mode's reported timings.
+
+        Uses a fake analyze_sound (the pattern from test_preserves_config_flags)
+        so the run-count plumbing is exercised without ~7s of real DSP. Each
+        mode does one discarded warmup call plus ``runs`` timed calls, and the
+        reported ``runs`` reflects only the timed calls.
+        """
+        runs = 3
+        calls_per_mode: dict[str, int] = {}
+
+        def fake_analyze_sound(_sound, config):
+            calls_per_mode[config.formant_mode] = calls_per_mode.get(config.formant_mode, 0) + 1
+            return SimpleNamespace(formants=SimpleNamespace(per_vowel=None))
+
+        monkeypatch.setattr(perf_measure, "analyze_sound", fake_analyze_sound)
+
+        result = measure_analysis(speech_like_sound, runs=runs)
+
         for mode in ("whole", "per_vowel", "both"):
-            assert result["modes"][mode]["runs"] == 3
+            assert result["modes"][mode]["runs"] == runs
+            # One warmup call is discarded before the ``runs`` timed calls.
+            assert calls_per_mode[mode] == runs + 1
 
     def test_rejects_runs_below_one(self, speech_like_sound):
         with pytest.raises(ValueError, match="runs must be >= 1"):
@@ -131,14 +177,14 @@ class TestMeasureAnalysis:
 
 
 class TestMeasureMemory:
-    def test_returns_expected_keys(self, speech_like_sound):
-        result = measure_memory(speech_like_sound)
+    def test_returns_expected_keys(self, memory_measurement):
+        result = memory_measurement
         assert "peak_rss_mb" in result
         assert "analysis_peak_mb" in result
         assert "audio_array_mb" in result
 
-    def test_values_positive(self, speech_like_sound):
-        result = measure_memory(speech_like_sound)
+    def test_values_positive(self, memory_measurement):
+        result = memory_measurement
         assert result["peak_rss_mb"] > 0
         assert result["analysis_peak_mb"] >= 0
         assert result["audio_array_mb"] > 0
@@ -165,18 +211,18 @@ class TestMeasureScaling:
         assert 2 in durations
         assert 10 not in durations
 
-    def test_full_duration_included(self, speech_like_sound):
-        rows = measure_scaling(speech_like_sound, [2, "full"])
+    def test_full_duration_included(self, scaling_measurement):
+        rows = scaling_measurement
         durations = [r["duration_s"] for r in rows]
         assert len(durations) == 2
         assert durations[-1] == 5.0
 
-    def test_returns_expected_keys(self, speech_like_sound):
-        rows = measure_scaling(speech_like_sound, [2])
-        assert len(rows) == 1
-        row = rows[0]
-        for key in ("duration_s", "both_ms", "whole_ms", "segments", "ms_per_s"):
-            assert key in row
+    def test_returns_expected_keys(self, scaling_measurement):
+        rows = scaling_measurement
+        assert len(rows) == 2
+        for row in rows:
+            for key in ("duration_s", "both_ms", "whole_ms", "segments", "ms_per_s"):
+                assert key in row
 
     @pytest.mark.parametrize("durations", [[2.5], ["2.5"], [0], [-1], [True], [object()]])
     def test_rejects_invalid_duration_types(self, speech_like_sound, durations):

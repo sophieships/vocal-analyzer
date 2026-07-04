@@ -1490,7 +1490,7 @@
     },
     "/api/v1/practice-records": {
       "get": {
-        "description": "List lightweight practice records (newest first) for Home's progress.",
+        "description": "List lightweight practice records (newest first) for Home's progress.\n\nReads and parses the practice-records file, so the blocking work runs in a\nworker thread to keep the event loop free (same rationale as list_sessions).",
         "operationId": "list_practice_records_api_v1_practice_records_get",
         "responses": {
           "200": {
@@ -1734,7 +1734,7 @@
     },
     "/api/v1/sessions": {
       "get": {
-        "description": "List saved analysis sessions as a view over completed analyze jobs.",
+        "description": "List saved analysis sessions as a view over completed analyze jobs.\n\nThe listing reads and full-parses ~2 JSON files per session for up to 200\nsessions, so the blocking work runs in a worker thread to keep the event\nloop free for concurrent realtime WebSocket/SSE traffic.",
         "operationId": "list_sessions_api_v1_sessions_get",
         "parameters": [
           {

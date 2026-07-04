@@ -80,30 +80,41 @@ def _require_runtime() -> None:
         )
 
 
-def _render(scenario: str) -> str:
-    """Run the harness for a scenario fixture and return the serialized DOM."""
-    scenario_path = SCENARIO_DIR / scenario
-    if not scenario_path.exists():
-        raise AssertionError(f"scenario fixture missing: {scenario_path}")
+@pytest.fixture(scope="module")
+def rendered_scenarios() -> dict[str, str]:
+    """Render every scenario fixture in ONE node process, keyed by basename.
+
+    Booting jsdom costs ~4s per node process, so the old
+    one-process-per-test model paid that N times (~39s for this module).
+    The harness now accepts every scenario at once and renders each in its
+    own fresh JSDOM sequentially (per-scenario isolation preserved), so the
+    whole module pays the boot cost once. ``_require_runtime`` runs here; a
+    ``pytest.skip`` inside it skips the whole module, matching the previous
+    per-test behavior.
+    """
+    _require_runtime()
+    scenario_paths = sorted(SCENARIO_DIR.glob("*.json"))
+    if not scenario_paths:
+        raise AssertionError(f"no scenario fixtures found under {SCENARIO_DIR}")
     try:
         proc = subprocess.run(
-            ["node", str(HARNESS_ENTRYPOINT), str(scenario_path)],
+            ["node", str(HARNESS_ENTRYPOINT), *[str(p) for p in scenario_paths]],
             capture_output=True,
             text=True,
             cwd=REPO_ROOT,
-            timeout=60,
+            timeout=120,
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
         stderr = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else ""
         raise AssertionError(
-            f"home_render harness timed out after 60s for {scenario}.\n"
+            "home_render harness timed out after 120s.\n"
             f"--- partial stderr ---\n{stderr}"
         ) from exc
     if proc.returncode != 0:
         raise AssertionError(
-            f"home_render harness exited non-zero (rc={proc.returncode}) for "
-            f"{scenario}.\n--- stderr ---\n{proc.stderr}"
+            f"home_render harness exited non-zero (rc={proc.returncode}).\n"
+            f"--- stderr ---\n{proc.stderr}"
         )
     if proc.stderr.strip():
         # The harness routes jsdom/console errors and warns to stderr; any
@@ -111,11 +122,21 @@ def _render(scenario: str) -> str:
         # is no longer suppressing, so fail loudly (same contract as the
         # analyzer golden).
         raise AssertionError(
-            f"home_render harness emitted unexpected stderr for {scenario} "
+            "home_render harness emitted unexpected stderr "
             "(any output here indicates a script-load or runtime warning "
             "the harness no longer suppresses):\n" + proc.stderr
         )
-    return proc.stdout
+    return json.loads(proc.stdout)
+
+
+def _render(rendered_scenarios: dict[str, str], scenario: str) -> str:
+    """Return one scenario's serialized DOM from the batch render map."""
+    if scenario not in rendered_scenarios:
+        raise AssertionError(
+            f"scenario {scenario!r} missing from the render map "
+            f"(rendered: {sorted(rendered_scenarios)})"
+        )
+    return rendered_scenarios[scenario]
 
 
 def _merged_entry_count(scenario: str) -> int:
@@ -137,10 +158,9 @@ def _merged_entry_count(scenario: str) -> int:
 # ── Home: renderRecordings / practiceRow branches ──────────────────────────
 
 
-def test_home_populated_renders_default_blocks() -> None:
+def test_home_populated_renders_default_blocks(rendered_scenarios: dict[str, str]) -> None:
     """Every default Home block renders via D.renderLayout."""
-    _require_runtime()
-    dom = _render("home_populated.json")
+    dom = _render(rendered_scenarios, "home_populated.json")
     for block in (
         "hero",
         "standing_strip",
@@ -152,7 +172,9 @@ def test_home_populated_renders_default_blocks() -> None:
         assert f'data-block="{block}"' in dom, f"missing Home block: {block}"
 
 
-def test_home_practice_row_renders_percent_in_target() -> None:
+def test_home_practice_row_renders_percent_in_target(
+    rendered_scenarios: dict[str, str],
+) -> None:
     """practiceRow's `percent_in_target != null` meta branch renders.
 
     The seeded record carries percent_in_target=72.4; the branch rounds it
@@ -160,8 +182,7 @@ def test_home_practice_row_renders_percent_in_target() -> None:
     its "Practice" pill, so this also pins that the saved take renders as a
     practice row (not a plain recording).
     """
-    _require_runtime()
-    dom = _render("home_populated.json")
+    dom = _render(rendered_scenarios, "home_populated.json")
     assert ">Practice<" in dom, "saved take did not render its Practice pill"
     assert "72% in target" in dom, "percent_in_target meta branch did not render"
     # The seeded record's exercise label and median both render in the row.
@@ -169,7 +190,7 @@ def test_home_practice_row_renders_percent_in_target() -> None:
     assert "median 190 Hz" in dom
 
 
-def test_home_populated_renders_both_merged_arms() -> None:
+def test_home_populated_renders_both_merged_arms(rendered_scenarios: dict[str, str]) -> None:
     """renderRecordings renders both mergedActivity arms.
 
     home_populated.json carries one analysis session and one (unlinked)
@@ -180,8 +201,7 @@ def test_home_populated_renders_both_merged_arms() -> None:
     branch of the function the issue targets — e.g. a mergedActivity dedup
     regression that dropped or doubled the session row.
     """
-    _require_runtime()
-    dom = _render("home_populated.json")
+    dom = _render(rendered_scenarios, "home_populated.json")
     assert dom.count('class="row-rec') == 2, "expected one practice row + one recording row"
     # The recording (analysis-session) arm: its label and the recording-only
     # "Open in Studio" action render. The practice row carries no such button
@@ -190,22 +210,23 @@ def test_home_populated_renders_both_merged_arms() -> None:
     assert "Open in Studio" in dom, "recording row's Open-in-Studio action missing"
 
 
-def test_home_empty_renders_placeholder_not_rows() -> None:
+def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, str]) -> None:
     """renderRecordings' empty early-out: placeholder, no rows.
 
     With no sessions and no practice records the rows list is empty, so the
     recordings body is the "No recordings yet" placeholder paragraph and no
     row-rec elements render. The "Show all" expander must be absent too.
     """
-    _require_runtime()
-    dom = _render("home_empty.json")
+    dom = _render(rendered_scenarios, "home_empty.json")
     assert "No recordings yet" in dom, "empty placeholder did not render"
     assert "row-rec" not in dom, "rows rendered despite the empty early-out"
     assert "% in target" not in dom, "percent_in_target span leaked into empty state"
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
-def test_home_linked_practice_folds_into_one_row_with_open_action() -> None:
+def test_home_linked_practice_folds_into_one_row_with_open_action(
+    rendered_scenarios: dict[str, str],
+) -> None:
     """A linked practice record dedups and takes practiceRow's sessionId arm.
 
     home_linked.json seeds a practice record whose session_id matches a
@@ -216,8 +237,7 @@ def test_home_linked_practice_folds_into_one_row_with_open_action() -> None:
     unlinked fixtures never reach (the dedup logic itself is unit-tested in
     test_home_math_js.py).
     """
-    _require_runtime()
-    dom = _render("home_linked.json")
+    dom = _render(rendered_scenarios, "home_linked.json")
     assert dom.count('class="row-rec') == 1, "linked take should collapse to a single row"
     assert ">Practice<" in dom, "the surviving row should be the practice row"
     assert "Linked humming" in dom, "practice row's exercise label missing"
@@ -227,7 +247,9 @@ def test_home_linked_practice_folds_into_one_row_with_open_action() -> None:
     assert "linked-take.wav" not in dom, "bare session row should be suppressed after dedup"
 
 
-def test_home_capped_renders_only_cap_rows_with_expander() -> None:
+def test_home_capped_renders_only_cap_rows_with_expander(
+    rendered_scenarios: dict[str, str],
+) -> None:
     """renderRecordings' cap over a MIXED, sorted stream.
 
     The scenario seeds 4 sessions + 4 practice records (> ACTIVITY_CAP).
@@ -238,8 +260,7 @@ def test_home_capped_renders_only_cap_rows_with_expander() -> None:
     so a regression that capped each list independently, or sliced before
     the merge/sort, would still leave 6 rows but the wrong ones.
     """
-    _require_runtime()
-    dom = _render("home_capped.json")
+    dom = _render(rendered_scenarios, "home_capped.json")
     total = _merged_entry_count("home_capped.json")
     assert total > ACTIVITY_CAP, "fixture must exceed the cap to test it"
     row_count = dom.count('class="row-rec')
@@ -260,7 +281,9 @@ def test_home_capped_renders_only_cap_rows_with_expander() -> None:
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 
-def test_practice_summary_renders_recap_for_voiced_take() -> None:
+def test_practice_summary_renders_recap_for_voiced_take(
+    rendered_scenarios: dict[str, str],
+) -> None:
     """finishSession renders the recap headline, stats, and a visible Save.
 
     The seeded take has 8 pitch samples, 7 inside the 165-255 band -> 88%
@@ -268,8 +291,7 @@ def test_practice_summary_renders_recap_for_voiced_take() -> None:
     (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced".
     sampleCount > 0 so the Save button is visible (not display:none).
     """
-    _require_runtime()
-    dom = _render("practice_summary.json")
+    dom = _render(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
     assert "1:05 practiced · 88% pitch in band" in dom, "recap headline wrong"
     # Per-metric stat labels the recap always emits.
@@ -286,15 +308,14 @@ def test_practice_summary_renders_recap_for_voiced_take() -> None:
     assert "Discard" in dom, "Discard action missing from the recap"
 
 
-def test_practice_summary_hides_save_for_empty_take() -> None:
+def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str, str]) -> None:
     """finishSession hides Save when the take has no voiced samples.
 
     sampleCount === 0 -> the recap still shows, but the Save button is
     display:none so an empty/aborted take cannot enter the practice log.
     Median pitch/dispersion render as the em-dash placeholder.
     """
-    _require_runtime()
-    dom = _render("practice_summary_empty.json")
+    dom = _render(rendered_scenarios, "practice_summary_empty.json")
     assert 'data-block="summary"' in dom, "summary block missing"
     assert "0:12 practiced · 0% pitch in band" in dom, "empty-take headline wrong"
     save = _save_button(dom)
@@ -312,7 +333,9 @@ def test_practice_summary_hides_save_for_empty_take() -> None:
     assert "Discard" in dom, "Discard action missing from the empty recap"
 
 
-def test_practice_summary_renders_resonance_stat_when_targeted() -> None:
+def test_practice_summary_renders_resonance_stat_when_targeted(
+    rendered_scenarios: dict[str, str],
+) -> None:
     """finishSession adds the 'resonance in zone' stat when a band was targeted.
 
     The conditional `if (state.resonanceTarget && state.resStableS > 0)`
@@ -321,8 +344,7 @@ def test_practice_summary_renders_resonance_stat_when_targeted() -> None:
     the extra stat renders: 18 of 30 settled seconds in zone -> 60%. The
     baseline stats still render alongside it.
     """
-    _require_runtime()
-    dom = _render("practice_summary_resonance.json")
+    dom = _render(rendered_scenarios, "practice_summary_resonance.json")
     assert 'data-block="summary"' in dom, "summary block missing"
     assert ">resonance in zone<" in dom, "resonance-in-zone stat branch did not render"
     assert re.search(

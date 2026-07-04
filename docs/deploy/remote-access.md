@@ -32,6 +32,24 @@ login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. After a
 again (the installer is idempotent). Remove it with
 `make service-uninstall`.
 
+On Linux, `make service-install` writes a systemd `--user` unit to
+`~/.config/systemd/user/vocal-analyzer.service` and runs
+`systemctl --user enable --now` instead — same `make service-install` /
+`make service-uninstall` commands, logs via `journalctl --user -u
+vocal-analyzer`. A `--user` service only runs while you are logged in;
+for boot-without-login run `loginctl enable-linger $USER` once. (The Linux
+path is validated by review and `bash -n`; it is not exercised on CI.)
+
+Native installs can prefetch the Whisper weights so the first transcription
+does not block on a download (or fail offline):
+
+```bash
+uv run vocal-analyzer warm-whisper --model small
+```
+
+Run `uv run vocal-analyzer doctor` to see which optional capabilities
+(transcription, speaker similarity, ffmpeg) are installed on this host.
+
 ## 2. Expose it to your tailnet
 
 Prerequisites: [Tailscale](https://tailscale.com) installed and logged in
@@ -78,6 +96,12 @@ installs standalone with its own icon — no App Store, no signing.
 
 ## Operational notes
 
+- The port defaults to `8642`. To use a different one, set `VOCAL_PORT`
+  before installing the service or exposing the tailnet
+  (`VOCAL_PORT=9000 make service-install`, `VOCAL_PORT=9000 make tailnet-on`).
+  For Docker, `VOCAL_PORT` remaps the host port and `VOCAL_MEM_LIMIT`
+  (default `2g`) caps the container's memory (`VOCAL_PORT=9000 make up`);
+  the container-internal port stays `8642`.
 - The Mac must be awake to serve. On a desktop: System Settings → Energy →
   prevent automatic sleeping (or `sudo pmset -a sleep 0`). A sleeping
   laptop means "wake the Mac first".

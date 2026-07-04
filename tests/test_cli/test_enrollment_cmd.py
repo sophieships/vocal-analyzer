@@ -44,11 +44,10 @@ def test_enroll_reference_happy_path(
     model.write_bytes(b"fake-model")
 
     monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
-    monkeypatch.setattr(enrollment_cmd, "load_audio", lambda _p: MagicMock())
+    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", lambda _p: MagicMock())
     embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
     monkeypatch.setattr(
-        enrollment_cmd,
-        "compute_speaker_embedding",
+        "vocal_analyzer.engine.neural.speaker_embedding.compute_speaker_embedding",
         lambda _s, _m, _p: (embedding, "wespeaker_voxceleb_resnet34", "LM"),
     )
 
@@ -97,11 +96,10 @@ def test_enroll_reference_hashes_source_in_chunks(
     model.write_bytes(b"fake-model")
 
     monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
-    monkeypatch.setattr(enrollment_cmd, "load_audio", lambda _p: MagicMock())
+    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", lambda _p: MagicMock())
     embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
     monkeypatch.setattr(
-        enrollment_cmd,
-        "compute_speaker_embedding",
+        "vocal_analyzer.engine.neural.speaker_embedding.compute_speaker_embedding",
         lambda _s, _m, _p: (embedding, "wespeaker_voxceleb_resnet34", "LM"),
     )
 
@@ -184,10 +182,9 @@ def test_enroll_reference_errors_on_invalid_name(
     model = tmp_path / "m.onnx"
     model.write_bytes(b"x")
     monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
-    monkeypatch.setattr(enrollment_cmd, "load_audio", lambda _p: MagicMock())
+    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", lambda _p: MagicMock())
     monkeypatch.setattr(
-        enrollment_cmd,
-        "compute_speaker_embedding",
+        "vocal_analyzer.engine.neural.speaker_embedding.compute_speaker_embedding",
         lambda _s, _m, _p: (np.ones(256, dtype=np.float32), "m", "v"),
     )
 
@@ -222,7 +219,7 @@ def test_enroll_reference_surfaces_audio_load_error(
     def raise_load(_path: Path):
         raise AudioLoadError("corrupt WAV")
 
-    monkeypatch.setattr(enrollment_cmd, "load_audio", raise_load)
+    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", raise_load)
 
     result = runner.invoke(
         app,
@@ -251,14 +248,13 @@ def test_enroll_reference_surfaces_sha_mismatch(
     model = tmp_path / "m.onnx"
     model.write_bytes(b"x")
     monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
-    monkeypatch.setattr(enrollment_cmd, "load_audio", lambda _p: MagicMock())
+    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", lambda _p: MagicMock())
 
     def raise_integrity(_s, _m, _p):
         raise ModelIntegrityError("sha256 mismatch")
 
     monkeypatch.setattr(
-        enrollment_cmd,
-        "compute_speaker_embedding",
+        "vocal_analyzer.engine.neural.speaker_embedding.compute_speaker_embedding",
         raise_integrity,
     )
 

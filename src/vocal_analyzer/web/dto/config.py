@@ -12,6 +12,10 @@ class AppConfigView(BaseDTO):
     supported_backends: tuple[str, ...]
     goal_profile: str
     show_classification: bool
+    # Which optional features are actually installed/available on this host,
+    # computed per request via importlib.util.find_spec. Frontend consumption
+    # is out of scope; the CLI `doctor` command reports the same signals.
+    capabilities: dict[str, dict[str, bool]]
 
 
 class ConfigUpdate(BaseDTO):

@@ -1,4 +1,4 @@
-Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -q` and `uv run ruff check src tests benchmarks`.
+Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -q -n auto` (or `make test`, which adds `--dist worksteal`) and `uv run ruff check src tests benchmarks`; use `make test-serial` (plain `uv run pytest -q`) when a parallel run obscures a failure.
 Run the web UI with `make up` (docker compose, all extras baked in) or `make sync && make dev-serve` locally — plain `uv sync --extra web` silently skips whisper transcription and WeSpeaker similarity.
 The `Makefile` lists every canonical run command; prefer it (or the `uv run ...` form it wraps) over ad-hoc invocations.
 `CLAUDE.md` is the source of truth for agent guidance; keep `AGENTS.md` synced with `scripts/sync_agents.sh` or the repo hook (`git config core.hooksPath .githooks`).

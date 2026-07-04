@@ -96,7 +96,7 @@ def test_transcribe_json_output(tmp_path):
             return_value=mock_sound,
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(
                 PitchResult(
                     mean=180.0,
@@ -175,7 +175,7 @@ def test_transcribe_uses_configured_default_model(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(pitch_result, voiced_info),
         ),
         patch(
@@ -217,7 +217,7 @@ def test_transcribe_flag_overrides_configured_model(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(pitch_result, voiced_info),
         ),
         patch(
@@ -264,7 +264,7 @@ def test_transcribe_backend_flag_overrides_configured_backend(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(pitch_result, voiced_info),
         ),
         patch(
@@ -329,7 +329,7 @@ def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
             return_value=_FakeSound(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(
                 PitchResult(
                     mean=0.0,
@@ -404,7 +404,7 @@ def test_transcribe_rich_renders_per_word_formant_table(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(
                 PitchResult(
                     mean=190.0,
@@ -460,7 +460,7 @@ def test_transcribe_unexpected_engine_error_exits_cleanly(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.cli.transcribe_cmd.extract_pitch",
+            "vocal_analyzer.engine.pitch.extract_pitch",
             return_value=(
                 PitchResult(
                     mean=200.0,

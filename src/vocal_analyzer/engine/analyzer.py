@@ -5,12 +5,22 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Final, Literal, TypeAlias
+from typing import Final
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import neural
+
+# These names live in stdlib-only leaf modules so the CLI can import them
+# (typer option annotations, render placeholders) without dragging this
+# parselmouth-backed module; re-exported here for existing importers.
+from vocal_analyzer.engine.analysis_types import (
+    SibilantAnalysisMethod as SibilantAnalysisMethod,
+)
+from vocal_analyzer.engine.analysis_types import (
+    SpeakerSimilarityMethod as SpeakerSimilarityMethod,
+)
 from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
@@ -18,6 +28,9 @@ from vocal_analyzer.engine.audio import (
     validate_audio,
 )
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
+from vocal_analyzer.engine.constants import (
+    LOW_SAMPLE_RATE_SKIP_HZ as LOW_SAMPLE_RATE_SKIP_HZ,
+)
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     prepare_formant_analysis,
@@ -89,12 +102,9 @@ from vocal_analyzer.storage.enrollments import (
 
 logger = logging.getLogger(__name__)
 
-# Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
-# H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
-# skips the resonance and voice-quality pipelines entirely. The CLI render
-# helper imports this constant to keep its "skipped" placeholder copy in sync
-# with what the analyzer actually did.
-LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
+# Sample-rate skip threshold lives in the leaf ``engine.constants`` module and
+# is re-exported at the top of this file so lightweight CLI renderers can read
+# it without dragging the acoustics stack. See engine/constants.py.
 
 # Stable, user-facing warning appended to ``measurement_warnings`` whenever the
 # PVQD voice-quality perception step fails at runtime (a corrupt/unreadable
@@ -106,13 +116,11 @@ LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 VOICE_QUALITY_PERCEPTION_FAILED_WARNING: Final[str] = (
     "Voice-quality perception was unsuccessful for this recording."
 )
-SibilantAnalysisMethod: TypeAlias = Literal["off", "energy", "word_gated"]
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
     "word_gated",
 )
-SpeakerSimilarityMethod: TypeAlias = Literal["off", "cosine"]
 VALID_SPEAKER_SIMILARITY_METHODS: Final[tuple[SpeakerSimilarityMethod, ...]] = (
     "off",
     "cosine",

@@ -45,8 +45,8 @@ nuke: ## Stop and DELETE all volumes (sessions, config, model cache)
 
 .PHONY: warm-whisper
 warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volume (MODEL=small)
-	docker compose run --rm --no-deps -e WHISPER_MODEL=$(MODEL) vocal-analyzer \
-		python -c "import os, huggingface_hub; huggingface_hub.snapshot_download(f\"Systran/faster-whisper-{os.environ['WHISPER_MODEL']}\")"
+	docker compose run --rm --no-deps vocal-analyzer \
+		vocal-analyzer warm-whisper --model $(MODEL)
 
 ## Local uv — contributor path
 
@@ -104,7 +104,11 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 	fi
 
 .PHONY: test
-test: ## Run the test suite
+test: ## Run the test suite in parallel (pytest-xdist)
+	uv run pytest -q -n auto --dist worksteal
+
+.PHONY: test-serial
+test-serial: ## Run the test suite serially (escape hatch for debugging)
 	uv run pytest -q
 
 .PHONY: lint
@@ -123,7 +127,7 @@ ci: lint typecheck bench-audit check-openapi test-coverage ## Run local equivale
 
 .PHONY: test-coverage
 test-coverage: ## Run non-regression tests with coverage summary
-	uv run pytest -m "not regression" --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+	uv run pytest -m "not regression" -n auto --dist worksteal --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current
