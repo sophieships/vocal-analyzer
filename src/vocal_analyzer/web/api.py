@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import atexit
 import json
 import logging
@@ -1420,7 +1421,16 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
 
 @router.get("/practice-records")
 async def list_practice_records() -> JSONResponse:
-    """List lightweight practice records (newest first) for Home's progress."""
+    """List lightweight practice records (newest first) for Home's progress.
+
+    Reads and parses the practice-records file, so the blocking work runs in a
+    worker thread to keep the event loop free (same rationale as list_sessions).
+    """
+    return await asyncio.to_thread(_list_practice_records_sync)
+
+
+def _list_practice_records_sync() -> JSONResponse:
+    """Synchronous body of ``list_practice_records`` (runs off the event loop)."""
     return JSONResponse({"items": [r.to_dict() for r in load_practice_records()]})
 
 
@@ -1865,7 +1875,17 @@ async def get_audio(job_id: str) -> Response:
 
 @router.get("/sessions")
 async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
-    """List saved analysis sessions as a view over completed analyze jobs."""
+    """List saved analysis sessions as a view over completed analyze jobs.
+
+    The listing reads and full-parses ~2 JSON files per session for up to 200
+    sessions, so the blocking work runs in a worker thread to keep the event
+    loop free for concurrent realtime WebSocket/SSE traffic.
+    """
+    return await asyncio.to_thread(_list_sessions_sync, limit, cursor)
+
+
+def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
+    """Synchronous body of ``list_sessions`` (runs off the event loop)."""
     _expire_jobs()
     limit = max(1, min(limit, 200))
     try:
