@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import Response
 
+from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import load_config, persist_config_update
 from vocal_analyzer.cli.enrollment_cmd import (
     EnrollmentModelMissingError,
@@ -1306,6 +1307,7 @@ async def get_config() -> JSONResponse:
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
         show_classification=config.show_classification,
+        capabilities=capabilities(),
     )
     return JSONResponse(view.model_dump(mode="json"))
 
@@ -1335,6 +1337,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
         show_classification=config.show_classification,
+        capabilities=capabilities(),
     )
     return JSONResponse(view.model_dump(mode="json"))
 

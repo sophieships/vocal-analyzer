@@ -779,6 +779,19 @@ def test_config_endpoint_returns_user_preferences(client):
     assert "auto" in payload["supported_backends"]
 
 
+def test_config_endpoint_reports_capabilities(client):
+    """`GET /api/v1/config` includes a per-capability availability report."""
+    resp = client.get("/api/v1/config")
+
+    assert resp.status_code == 200
+    caps = resp.json()["capabilities"]
+    assert set(caps["transcription"]) == {"faster_whisper", "mlx"}
+    assert set(caps["speaker_similarity"]) == {"onnxruntime", "model_present"}
+    # Every capability value is a plain boolean (find_spec-derived).
+    for group in caps.values():
+        assert all(isinstance(v, bool) for v in group.values())
+
+
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     from vocal_analyzer.cli.config import load_config
 

@@ -72,3 +72,12 @@ def _register_migrate_command() -> None:
 
 
 _register_migrate_command()
+
+
+def _register_doctor_command() -> None:
+    from vocal_analyzer.cli.doctor_cmd import doctor
+
+    app.command()(doctor)
+
+
+_register_doctor_command()
