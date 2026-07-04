@@ -32,6 +32,14 @@ login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. After a
 again (the installer is idempotent). Remove it with
 `make service-uninstall`.
 
+On Linux, `make service-install` writes a systemd `--user` unit to
+`~/.config/systemd/user/vocal-analyzer.service` and runs
+`systemctl --user enable --now` instead — same `make service-install` /
+`make service-uninstall` commands, logs via `journalctl --user -u
+vocal-analyzer`. A `--user` service only runs while you are logged in;
+for boot-without-login run `loginctl enable-linger $USER` once. (The Linux
+path is validated by review and `bash -n`; it is not exercised on CI.)
+
 Native installs can prefetch the Whisper weights so the first transcription
 does not block on a download (or fail offline):
 
