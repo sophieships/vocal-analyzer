@@ -31,6 +31,13 @@ import numpy as np
 import parselmouth
 from parselmouth import praat
 
+# ``HIGH_F0_SUPPRESSION_HZ`` lives in the stdlib-only leaf ``engine.constants``
+# module so lightweight CLI renderers can read it without importing this
+# parselmouth-backed module; re-exported here so existing importers keep working.
+from vocal_analyzer.engine.constants import (
+    HIGH_F0_SUPPRESSION_HZ as HIGH_F0_SUPPRESSION_HZ,
+)
+
 # The correction-stage assembly and the LTAS/perturbation descriptive
 # measures were hoisted out to keep this module focused on the low-level
 # primitives, CPPS, and whole-recording spectral tilt (see the module
@@ -87,10 +94,6 @@ __all__ = [
 _MIN_AMPLITUDE = 1e-12
 _MIN_SEARCH_RADIUS_HZ = 20.0
 _SEARCH_RADIUS_RATIO = 0.25
-# Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
-# information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
-# preferred. When no corrected metric is available, raw H1-H2 is suppressed.
-HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 logger = logging.getLogger(__name__)
 
 

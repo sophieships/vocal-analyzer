@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
-from vocal_analyzer.engine.vowel_segments import vowel_class_label
+from vocal_analyzer.engine.vowel_labels import vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,

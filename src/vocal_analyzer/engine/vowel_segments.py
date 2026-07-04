@@ -17,13 +17,27 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable, Mapping
-from typing import TypedDict, cast
+from collections.abc import Callable
 
 import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
+
+# The vowel-class centre table and label lookup are pure dict data with no
+# acoustic dependencies, so they live in the stdlib-only leaf
+# ``engine.vowel_labels`` module (lets ``cli/display.py`` render labels without
+# importing this parselmouth-backed module). Re-exported here so existing
+# importers of ``VOWEL_CLASSES`` / ``vowel_class_label`` keep working.
+from vocal_analyzer.engine.vowel_labels import (
+    VOWEL_CLASSES as VOWEL_CLASSES,
+)
+from vocal_analyzer.engine.vowel_labels import (
+    _VowelClassSpec as _VowelClassSpec,
+)
+from vocal_analyzer.engine.vowel_labels import (
+    vowel_class_label as vowel_class_label,
+)
 from vocal_analyzer.models.results import (
     VALID_VOWEL_CLASS_NAMES,
     VowelClassName,
@@ -31,46 +45,6 @@ from vocal_analyzer.models.results import (
     VowelSegment,
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment
-
-
-class _VowelClassSpec(TypedDict):
-    f1_center: float
-    f2_center: float
-    label: str
-
-
-# --- Approximate vowel space cluster centers inspired by Hillenbrand et al. (1995) ---
-# English-inspired heuristic: the class centres below reflect American
-# English vowel space averages and are used for grouping detected segments
-# into broad classes, not for clinical assessment. Speakers of other
-# languages (or dialects with markedly different vowel inventories) may be
-# grouped into these labels imperfectly; downstream renderers surface the
-# per-vowel aggregate as descriptive-only for that reason. Gender-neutral
-# midpoints are used because this is a classification heuristic, not a
-# perception-range comparison.
-VOWEL_CLASSES: dict[VowelClassName, _VowelClassSpec] = {
-    "close-front": {"f1_center": 360, "f2_center": 2500, "label": "close-front (ee, ih)"},
-    "mid-front": {"f1_center": 530, "f2_center": 2050, "label": "mid-front (eh, ay)"},
-    "open": {"f1_center": 720, "f2_center": 1250, "label": "open (ah, aa)"},
-    "mid-back": {"f1_center": 470, "f2_center": 1000, "label": "mid-back (aw, oh)"},
-    "close-back": {"f1_center": 380, "f2_center": 950, "label": "close-back (oo, uh)"},
-    "mid-central": {"f1_center": 580, "f2_center": 1400, "label": "mid-central (uh, er)"},
-}
-
-
-def vowel_class_label(vowel_class: str) -> str:
-    """Return the human-readable label for a vowel class, or the code itself.
-
-    Accepts a plain ``str`` (the value carried on summaries/segments) and falls
-    back to the raw code for any class not in :data:`VOWEL_CLASSES`, so renderers
-    never need to know the ``VowelClassName`` literal set.
-    """
-    # VOWEL_CLASSES is keyed by the VowelClassName literal; viewing it as a
-    # str-keyed mapping lets a plain-str lookup type-check without narrowing.
-    specs = cast("Mapping[str, _VowelClassSpec]", VOWEL_CLASSES)
-    spec = specs.get(vowel_class)
-    return spec["label"] if spec is not None else vowel_class
-
 
 MIN_SEGMENT_DURATION = 0.03  # 30ms — short vowels can be this brief
 MIN_STABLE_FRAMES = 3

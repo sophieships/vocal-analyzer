@@ -10,23 +10,19 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
-from vocal_analyzer.cli.html_report import render_html
-from vocal_analyzer.engine.analyzer import (
-    AnalysisConfig,
+
+# Only the light, always-needed names are imported at module scope: the typer
+# option literals (typer resolves these annotations at registration) and the
+# profile helpers used in the option defaults. The acoustics stack
+# (engine.analyzer/audio, summaries.interpreter, html_report) is imported lazily
+# inside ``analyze`` so importing this module — and the whole CLI app — does not
+# drag parselmouth. See engine/analysis_types.py and tests/test_cli/test_import_hygiene.py.
+from vocal_analyzer.engine.analysis_types import (
+    FormantAnalysisMode,
     SibilantAnalysisMethod,
     SpeakerSimilarityMethod,
-    analyze_file,
-    analyze_sound,
 )
-from vocal_analyzer.engine.audio import (
-    AudioLoadError,
-    AudioTooShortError,
-    UnusableAudioError,
-    load_audio,
-)
-from vocal_analyzer.engine.formants import FormantAnalysisMode
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
-from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 
@@ -141,6 +137,18 @@ def analyze(
     ] = None,
 ) -> None:
     """Analyze a voice recording and report descriptive acoustic cues."""
+    # Deferred so importing this module (and cli.app) stays free of the
+    # acoustics stack — see the module-scope import comment.
+    from vocal_analyzer.cli.html_report import render_html
+    from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
+    from vocal_analyzer.engine.audio import (
+        AudioLoadError,
+        AudioTooShortError,
+        UnusableAudioError,
+        load_audio,
+    )
+    from vocal_analyzer.summaries.interpreter import generate_summary
+
     if output is not None and output_format not in ("md", "html"):
         console.print("[red]Error:[/red] --output is only supported with --format md or html")
         raise typer.Exit(1)

@@ -14,19 +14,14 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import console
+
+# engine.neural and its cache/manifest submodules are import-light (no
+# parselmouth), so they stay at module scope. The parselmouth-backed
+# engine.audio and engine.neural.speaker_embedding imports are deferred into the
+# functions that use them so importing this module (and cli.app) stays light.
 from vocal_analyzer.engine import neural
-from vocal_analyzer.engine.audio import (
-    AudioLoadError,
-    AudioTooShortError,
-    UnusableAudioError,
-    load_audio,
-)
 from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
-from vocal_analyzer.engine.neural.speaker_embedding import (
-    WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
-    compute_speaker_embedding,
-)
 from vocal_analyzer.storage.enrollments import (
     Enrollment,
     list_enrollments,
@@ -58,6 +53,13 @@ def enroll_from_audio(
     model_path: Path | None = None,
 ) -> Enrollment:
     """Compute and persist a speaker reference enrollment from an audio file."""
+    # Deferred so importing this module (and cli.app) stays free of parselmouth.
+    from vocal_analyzer.engine.audio import load_audio
+    from vocal_analyzer.engine.neural.speaker_embedding import (
+        WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
+        compute_speaker_embedding,
+    )
+
     manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
     resolved_model_path = model_path or resolve_model_path(
         manifest.name,
@@ -120,6 +122,13 @@ def enroll_reference(
     ] = None,
 ) -> None:
     """Enroll an audio recording as a named reference embedding."""
+    # Deferred so importing this module (and cli.app) stays free of parselmouth.
+    from vocal_analyzer.engine.audio import (
+        AudioLoadError,
+        AudioTooShortError,
+        UnusableAudioError,
+    )
+
     try:
         enrollment = enroll_from_audio(audio_file, name=name, model_path=model_path)
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as exc:

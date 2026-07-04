@@ -10,8 +10,11 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
-from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError
-from vocal_analyzer.engine.pitch import extract_pitch
+
+# engine.transcription is import-light (no parselmouth) and its SUPPORTED_*
+# tuples are used in the option help below, so it stays at module scope. The
+# parselmouth-backed engine.audio / engine.pitch imports are deferred into the
+# command body so importing this module (and cli.app) stays light.
 from vocal_analyzer.engine.transcription import (
     SUPPORTED_BACKENDS,
     SUPPORTED_MODELS,
@@ -67,7 +70,8 @@ def transcribe(
 
     Requires the optional whisper dependency:  uv sync --extra transcribe
     """
-    from vocal_analyzer.engine.audio import load_audio
+    from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, load_audio
+    from vocal_analyzer.engine.pitch import extract_pitch
     from vocal_analyzer.engine.transcription import transcribe_audio
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 

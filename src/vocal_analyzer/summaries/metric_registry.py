@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
-from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
