@@ -35,6 +35,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 is the requires-python floor; 3.13 guards forward
+        # compatibility. mypy/ruff keep their 3.11 target settings
+        # (floor semantics) regardless of the runtime interpreter.
+        python-version: ["3.11", "3.13"]
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -42,7 +50,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v8.0.0
@@ -53,7 +61,7 @@ jobs:
           node-version: "20"
 
       - name: Install dependencies
-        run: uv sync --dev --group docs
+        run: uv sync --dev --group docs --python ${{ matrix.python-version }}
 
       - name: Install jsdom for analyzer DOM golden test
         run: make web-golden-install
@@ -72,12 +80,13 @@ jobs:
           uv run python scripts/dump_openapi.py /tmp/openapi.json
           diff -u docs/api/openapi.json /tmp/openapi.json
 
-      # Coverage is only consumed on PRs (Codecov upload + artifact are
-      # PR-gated), so main-push runs skip it and just run the parallel
-      # suite. Both legs run xdist and keep VOCAL_REQUIRE_GOLDEN=1 so a
-      # broken node/jsdom setup fails instead of silently skipping.
-      - name: Run tests with coverage (PR)
-        if: github.event_name == 'pull_request'
+      # Coverage is only consumed on PRs, and only one matrix leg needs to
+      # upload it, so coverage is computed only on the 3.11 PR leg. Every
+      # other combination (3.13, or any push) runs the plain parallel suite.
+      # Both keep VOCAL_REQUIRE_GOLDEN=1 so a broken node/jsdom setup fails
+      # instead of silently skipping.
+      - name: Run tests with coverage (PR, 3.11)
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.11'
         env:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
@@ -90,8 +99,8 @@ jobs:
           --cov-report=term-missing
           -q
 
-      - name: Run tests (push)
-        if: github.event_name != 'pull_request'
+      - name: Run tests
+        if: github.event_name != 'pull_request' || matrix.python-version != '3.11'
         env:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
@@ -102,14 +111,14 @@ jobs:
           -q
 
       - name: Upload coverage to Codecov
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
         uses: codecov/codecov-action@v6
         with:
           files: coverage.xml
           fail_ci_if_error: false
 
       - name: Upload coverage XML artifact
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
