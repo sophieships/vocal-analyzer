@@ -121,6 +121,7 @@ dev = [
     "python-multipart>=0.0.9",
     "pytest>=9.0.2",
     "pytest-cov>=6.0",
+    "pytest-xdist>=3.6",
     "PyYAML>=6.0",
     "ruff>=0.15.8",
     "uvicorn>=0.34.0",
