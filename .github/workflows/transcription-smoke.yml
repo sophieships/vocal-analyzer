@@ -37,10 +37,11 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v8.0.0
 
-      - name: Install ffmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install ffmpeg (cached)
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: ffmpeg
+          version: "1.0"
 
       - name: Install transcribe extra
         run: uv sync --extra transcribe
