@@ -35,6 +35,41 @@ from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.perception.pvqd_voice_quality import PVQDArtifactError
 
 
+@pytest.fixture(scope="module")
+def sine_200hz_module() -> parselmouth.Sound:
+    """Module-scoped 200 Hz sine (conftest's ``sine_200hz`` is function-scoped).
+
+    Identical signal to the conftest fixture, kept here so the shared
+    workspace/result fixtures below can be module-scoped without changing
+    conftest. Read-only: prepare/analyze build their own preprocessed copies.
+    """
+    sr = 44100
+    duration = 3.0
+    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
+    samples = np.sin(2 * np.pi * 200 * t)
+    return parselmouth.Sound(samples, sampling_frequency=sr)
+
+
+@pytest.fixture(scope="module")
+def sine_200hz_workspace(sine_200hz_module: parselmouth.Sound):
+    """One prepared workspace shared by tests that only vary the analyze stage.
+
+    ``prepare_analysis_workspace`` is the heavy Praat half (~50% of an
+    ``analyze_sound`` call). ``analyze_workspace`` reads but never mutates the
+    workspace, so evidence-reason and read-only field tests that use the
+    default prepare config can share this one workspace and call
+    ``analyze_workspace(...)`` with their own analyze-stage config, instead of
+    re-running the full pipeline per test.
+    """
+    return prepare_analysis_workspace(sine_200hz_module, config=AnalysisConfig())
+
+
+@pytest.fixture(scope="module")
+def default_sine_result(sine_200hz_workspace):
+    """One default-config ``AnalysisResult`` shared by read-only field tests."""
+    return analyze_workspace(sine_200hz_workspace, config=AnalysisConfig())
+
+
 def test_full_analysis_pipeline(sine_200hz: parselmouth.Sound):
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
@@ -1010,10 +1045,8 @@ def test_downgrade_clamps_at_unavailable() -> None:
     assert analyzer_module._downgrade("high") == "moderate"
 
 
-def test_analyze_sound_populates_metric_evidence(
-    sine_200hz: parselmouth.Sound,
-) -> None:
-    result = analyze_sound(sine_200hz, file_path="test.wav")
+def test_analyze_sound_populates_metric_evidence(default_sine_result) -> None:
+    result = default_sine_result
     assert set(result.metric_evidence.keys()) >= {"pitch", "resonance", "voice_quality"}
     assert result.metric_evidence["pitch"].confidence == "high"
 
@@ -1428,11 +1461,9 @@ def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
     assert result.f0_tilt_coherence is None
 
 
-def test_analyze_sound_populates_ltas_measures_on_healthy_input(
-    sine_200hz: parselmouth.Sound,
-) -> None:
+def test_analyze_sound_populates_ltas_measures_on_healthy_input(default_sine_result) -> None:
     """End-to-end: real LTAS extraction fills the three new fields."""
-    result = analyze_sound(sine_200hz, file_path="test.wav")
+    result = default_sine_result
     assert result.voice_quality is not None
     assert result.voice_quality.alpha_ratio_db is not None
     assert result.voice_quality.hammarberg_index_db is not None
@@ -1458,9 +1489,9 @@ def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
 
 
 def test_analyze_sound_populates_perturbation_measures_on_healthy_input(
-    sine_200hz: parselmouth.Sound,
+    default_sine_result,
 ) -> None:
-    result = analyze_sound(sine_200hz, file_path="test.wav")
+    result = default_sine_result
 
     assert result.voice_quality is not None
     assert result.voice_quality.jitter_local_percent is not None
@@ -2002,7 +2033,7 @@ def _wire_similarity_stubs(
 
 
 def test_analyze_sound_off_skips_speaker_similarity(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def should_not_call(*_a, **_kw):
@@ -2014,13 +2045,13 @@ def test_analyze_sound_off_skips_speaker_similarity(
         should_not_call,
     )
 
-    result = analyze_sound(sine_200hz)
+    result = analyze_workspace(sine_200hz_workspace, config=AnalysisConfig())
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch)
@@ -2029,7 +2060,7 @@ def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is not None
     assert result.speaker_similarity.reference_name == "my_target"
@@ -2040,20 +2071,20 @@ def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
 
 
 def test_analyze_sound_skips_similarity_without_reference(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch)
     # Method cosine but reference_name is None → no_reference gate.
     config = AnalysisConfig(speaker_similarity_method="cosine")
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_skips_similarity_when_runtime_missing(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch, runtime_available=False)
@@ -2062,13 +2093,13 @@ def test_analyze_sound_skips_similarity_when_runtime_missing(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_skips_similarity_when_model_file_missing(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch, model_exists=False)
@@ -2077,13 +2108,13 @@ def test_analyze_sound_skips_similarity_when_model_file_missing(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_skips_similarity_when_enrollment_missing(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
@@ -2097,13 +2128,13 @@ def test_analyze_sound_skips_similarity_when_enrollment_missing(
         speaker_reference_name="ghost",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_skips_similarity_on_model_mismatch(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Enrollment computed with a different model; the analyzer must not
@@ -2120,13 +2151,13 @@ def test_analyze_sound_skips_similarity_on_model_mismatch(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
 
 def test_analyze_sound_skips_similarity_on_sha_mismatch(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
@@ -2140,7 +2171,7 @@ def test_analyze_sound_skips_similarity_on_sha_mismatch(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert result.speaker_similarity is None
 
@@ -2164,28 +2195,24 @@ def _reason_for(result) -> str:
     return evidence.reasons[0]
 
 
-def test_evidence_reason_speaker_similarity_disabled(
-    sine_200hz: parselmouth.Sound,
-) -> None:
-    result = analyze_sound(sine_200hz)
-
-    assert _reason_for(result) == "speaker_similarity_disabled"
+def test_evidence_reason_speaker_similarity_disabled(default_sine_result) -> None:
+    assert _reason_for(default_sine_result) == "speaker_similarity_disabled"
 
 
 def test_evidence_reason_no_reference(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch)
     config = AnalysisConfig(speaker_similarity_method="cosine")
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "no_reference"
 
 
 def test_evidence_reason_enrollment_not_found(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
@@ -2199,13 +2226,13 @@ def test_evidence_reason_enrollment_not_found(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "enrollment_not_found"
 
 
 def test_evidence_reason_enrollment_malformed(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(
@@ -2217,7 +2244,7 @@ def test_evidence_reason_enrollment_malformed(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "enrollment_malformed"
 
@@ -2252,7 +2279,7 @@ def test_evidence_reason_sample_rate_below_16khz(
 
 
 def test_evidence_reason_onnxruntime_not_available(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch, runtime_available=False)
@@ -2261,13 +2288,13 @@ def test_evidence_reason_onnxruntime_not_available(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "onnxruntime_not_available"
 
 
 def test_evidence_reason_model_not_downloaded(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch, model_exists=False)
@@ -2276,13 +2303,13 @@ def test_evidence_reason_model_not_downloaded(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "model_not_downloaded"
 
 
 def test_evidence_reason_embedding_model_mismatch(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(
@@ -2294,13 +2321,13 @@ def test_evidence_reason_embedding_model_mismatch(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "embedding_model_mismatch"
 
 
 def test_evidence_reason_model_integrity_mismatch(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
@@ -2314,13 +2341,13 @@ def test_evidence_reason_model_integrity_mismatch(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "model_integrity_mismatch"
 
 
 def test_evidence_reason_audio_too_short(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError
@@ -2334,13 +2361,13 @@ def test_evidence_reason_audio_too_short(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "audio_too_short"
 
 
 def test_evidence_reason_embedding_unusable(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.engine.neural.speaker_embedding import EmbeddingUnusableError
@@ -2354,13 +2381,13 @@ def test_evidence_reason_embedding_unusable(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "embedding_unusable"
 
 
 def test_evidence_reason_inference_failed(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.engine.neural.speaker_embedding import InferenceFailedError
@@ -2374,13 +2401,13 @@ def test_evidence_reason_inference_failed(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "inference_failed"
 
 
 def test_evidence_reason_happy_path_is_descriptive_cue(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _wire_similarity_stubs(monkeypatch)
@@ -2389,7 +2416,7 @@ def test_evidence_reason_happy_path_is_descriptive_cue(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     evidence = result.metric_evidence["speaker_similarity"]
     assert evidence.confidence == "moderate"
@@ -2397,7 +2424,7 @@ def test_evidence_reason_happy_path_is_descriptive_cue(
 
 
 def test_evidence_reason_onnxruntime_disappears_mid_run(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # is_available() said yes, but compute_speaker_embedding later
@@ -2416,13 +2443,13 @@ def test_evidence_reason_onnxruntime_disappears_mid_run(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "onnxruntime_not_available"
 
 
 def test_evidence_reason_embedding_unusable_on_dim_mismatch(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Enrollment stores a 256-d vector (the pinned manifest's output
@@ -2441,13 +2468,13 @@ def test_evidence_reason_embedding_unusable_on_dim_mismatch(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "embedding_unusable"
 
 
 def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
-    sine_200hz: parselmouth.Sound,
+    sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A hand-edited enrollment file containing a JSON list or null
@@ -2462,7 +2489,7 @@ def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
         speaker_reference_name="my_target",
     )
 
-    result = analyze_sound(sine_200hz, config=config)
+    result = analyze_workspace(sine_200hz_workspace, config=config)
 
     assert _reason_for(result) == "enrollment_malformed"
 
