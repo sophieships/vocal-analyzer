@@ -13,7 +13,7 @@ set -euo pipefail
 LABEL="com.vocal-analyzer.serve"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG_DIR="$HOME/Library/Logs/vocal-analyzer"
-PORT=8642
+PORT="${VOCAL_PORT:-8642}"
 HEALTH_URL="http://127.0.0.1:$PORT/api/v1/health"
 
 if [ "$(uname -s)" != "Darwin" ]; then
@@ -81,6 +81,8 @@ cat > "$PLIST" <<PLIST
     <array>
         <string>$BINARY</string>
         <string>serve</string>
+        <string>--port</string>
+        <string>$PORT</string>
         <string>--no-open</string>
     </array>
     <key>WorkingDirectory</key>

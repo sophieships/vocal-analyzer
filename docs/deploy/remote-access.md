@@ -88,6 +88,12 @@ installs standalone with its own icon — no App Store, no signing.
 
 ## Operational notes
 
+- The port defaults to `8642`. To use a different one, set `VOCAL_PORT`
+  before installing the service or exposing the tailnet
+  (`VOCAL_PORT=9000 make service-install`, `VOCAL_PORT=9000 make tailnet-on`).
+  For Docker, `VOCAL_PORT` remaps the host port and `VOCAL_MEM_LIMIT`
+  (default `2g`) caps the container's memory (`VOCAL_PORT=9000 make up`);
+  the container-internal port stays `8642`.
 - The Mac must be awake to serve. On a desktop: System Settings → Energy →
   prevent automatic sleeping (or `sudo pmset -a sleep 0`). A sleeping
   laptop means "wake the Mac first".
