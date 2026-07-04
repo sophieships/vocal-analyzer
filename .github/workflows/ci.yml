@@ -72,18 +72,33 @@ jobs:
           uv run python scripts/dump_openapi.py /tmp/openapi.json
           diff -u docs/api/openapi.json /tmp/openapi.json
 
-      - name: Run tests with coverage
+      # Coverage is only consumed on PRs (Codecov upload + artifact are
+      # PR-gated), so main-push runs skip it and just run the parallel
+      # suite. Both legs run xdist and keep VOCAL_REQUIRE_GOLDEN=1 so a
+      # broken node/jsdom setup fails instead of silently skipping.
+      - name: Run tests with coverage (PR)
+        if: github.event_name == 'pull_request'
         env:
-          # Convert the DOM-golden missing-runtime skip into a hard
-          # failure under CI so a broken node/jsdom setup cannot
-          # silently pass the suite.
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           uv run pytest
           -m "not regression"
+          -n auto
+          --dist worksteal
           --cov
           --cov-report=xml:coverage.xml
           --cov-report=term-missing
+          -q
+
+      - name: Run tests (push)
+        if: github.event_name != 'pull_request'
+        env:
+          VOCAL_REQUIRE_GOLDEN: "1"
+        run: >
+          uv run pytest
+          -m "not regression"
+          -n auto
+          --dist worksteal
           -q
 
       - name: Upload coverage to Codecov
@@ -94,7 +109,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Upload coverage XML artifact
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report
