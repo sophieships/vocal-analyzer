@@ -3,9 +3,11 @@ GET ``/api/v1/config`` ``capabilities`` field.
 
 Probes use :func:`importlib.util.find_spec` so checking a capability never
 imports (or fails on) an optional dependency. The WeSpeaker model-presence
-check imports the manifest lazily — it lives beside the parselmouth-backed
-embedding code, and importing this module must stay light so ``cli.app`` (and
-the ``doctor`` command it registers) does not pull the acoustics stack.
+check reads the manifest and cache resolver — both stdlib-only leaf modules,
+not the parselmouth-backed ``speaker_embedding`` — so neither importing this
+module nor calling any probe pulls the acoustics stack. That keeps ``cli.app``
+(and the ``doctor`` command it registers) and every ``/api/v1/config`` request
+free of parselmouth/numpy.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ def wespeaker_model_present() -> bool:
     """
     try:
         from vocal_analyzer.engine.neural.cache import resolve_model_path
-        from vocal_analyzer.engine.neural.speaker_embedding import (
+        from vocal_analyzer.engine.neural.manifest import (
             WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
         )
 

@@ -37,3 +37,31 @@ def test_importing_cli_app_does_not_pull_acoustics_stack() -> None:
         "cli.app import hygiene regressed:\n"
         f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}"
     )
+
+
+def test_capability_probes_do_not_pull_acoustics_stack() -> None:
+    """Calling the capability probes must not import parselmouth/numpy.
+
+    ``doctor`` and every ``/api/v1/config`` request run these probes, so if the
+    WeSpeaker model-presence check reached back into the parselmouth-backed
+    ``speaker_embedding`` module it would drag the acoustics stack into a bare
+    capability report. Pins that the manifest and cache resolver stay leaf
+    (stdlib-only) modules. Run in a subprocess for a pristine ``sys.modules``.
+    """
+    code = (
+        "import sys, vocal_analyzer.capabilities as cap; "
+        "cap.wespeaker_model_present(); cap.capabilities(); "
+        "heavy = [m for m in ('parselmouth', 'numpy', "
+        "'vocal_analyzer.engine.neural.speaker_embedding') if m in sys.modules]; "
+        "assert not heavy, f'capability probes pulled the acoustics stack: {heavy}'"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, (
+        "capability-probe import hygiene regressed:\n"
+        f"--- stdout ---\n{result.stdout}\n--- stderr ---\n{result.stderr}"
+    )

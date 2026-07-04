@@ -7,9 +7,11 @@ engine verifies a file against its manifest before handing it to
 ``onnxruntime``, so a corrupted or mismatched download fails with a
 clear error instead of producing silently wrong inference results.
 
-No model ships with the repo; no manifest is registered here. Each
-future neural arc (WeSpeaker, ONNX-PESTO) supplies its own manifest
-object and passes it into :func:`load_inference_session`.
+No model ships with the repo. The pinned WeSpeaker manifest lives here
+as a lightweight, stdlib-only constant so capability probes (``doctor``,
+``/api/v1/config``) can read it without importing the parselmouth-backed
+embedding module. Each future neural arc (ONNX-PESTO, ...) adds its own
+manifest object here and passes it into :func:`load_inference_session`.
 """
 
 from __future__ import annotations
@@ -61,6 +63,29 @@ class NeuralModelManifest:
         object.__setattr__(self, "sha256", normalized)
 
 
+# Pinned to the WeSpeaker "Large Margin" fine-tuned ResNet34 checkpoint
+# released on Hugging Face (Wespeaker/wespeaker-voxceleb-resnet34-LM).
+# When the upstream publisher re-releases the file, bump `version` and
+# update `sha256` together; mismatched hashes are a hard integrity
+# failure at session-load time, not a silent fallback. Lives in this
+# stdlib-only module (not speaker_embedding.py) so capability probes can
+# read it without pulling parselmouth/numpy.
+WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelManifest(
+    name="wespeaker_voxceleb_resnet34",
+    version="LM",
+    filename="voxceleb_resnet34_LM.onnx",
+    sha256="7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
+    description=(
+        "WeSpeaker VoxCeleb ResNet34 large-margin fine-tuned speaker "
+        "embedder (256-d). Accepts an 80-bin log-mel fbank feature "
+        "matrix; returns a single 256-d embedding."
+    ),
+    input_spec="float32[1, T, 80]",
+    output_spec="float32[1, 256]",
+    tags=("speaker-embedding", "wespeaker", "voxceleb"),
+)
+
+
 def compute_sha256(path: Path) -> str:
     """Return the lowercase hex sha256 of ``path``."""
     digest = hashlib.sha256()
@@ -88,6 +113,7 @@ def verify_sha256(path: Path, manifest: NeuralModelManifest) -> None:
 
 
 __all__ = [
+    "WESPEAKER_VOXCELEB_RESNET34_MANIFEST",
     "ModelIntegrityError",
     "NeuralModelManifest",
     "compute_sha256",
