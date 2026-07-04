@@ -32,6 +32,16 @@ login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. After a
 again (the installer is idempotent). Remove it with
 `make service-uninstall`.
 
+Native installs can prefetch the Whisper weights so the first transcription
+does not block on a download (or fail offline):
+
+```bash
+uv run vocal-analyzer warm-whisper --model small
+```
+
+Run `uv run vocal-analyzer doctor` to see which optional capabilities
+(transcription, speaker similarity, ffmpeg) are installed on this host.
+
 ## 2. Expose it to your tailnet
 
 Prerequisites: [Tailscale](https://tailscale.com) installed and logged in
