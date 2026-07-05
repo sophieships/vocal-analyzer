@@ -278,6 +278,35 @@ def test_home_capped_renders_only_cap_rows_with_expander(
     assert "Take 1" not in dom, "oldest practice record should be hidden below the cap"
 
 
+def test_home_clustered_session_collapses_takes_into_one_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A multi-take practice session renders as one collapsed cluster row.
+
+    home_clustered.json seeds three takes of the same exercise on the same
+    day (plus a lone earlier take of the same exercise). clusterPractice
+    folds the three same-day takes into one cluster; renderRecordings
+    renders it as a single collapsed row with the aggregate meta (take
+    count, total time, median % in target) and the delta vs the previous
+    same-exercise session. The individual takes stay hidden until expanded,
+    so only two rows render (the cluster + the lone earlier take) and only
+    two Practice pills appear.
+    """
+    dom = _render(rendered_scenarios, "home_clustered.json")
+    # One collapsed cluster row + one single practice row = 2 rows, not 4.
+    assert dom.count('class="row-rec') == 2, "3 same-day takes should collapse to one row"
+    assert dom.count(">Practice<") == 2, "takes stay hidden until expanded (2 pills, not 4)"
+    # The cluster's aggregate meta renders.
+    assert "3 takes" in dom, "cluster take count missing"
+    assert "2:00" in dom, "cluster total practiced time missing"
+    assert "median 70% in target" in dom, "cluster median % in target missing"
+    # The delta vs the previous same-exercise session (70% up from 50%).
+    assert "20% vs last time" in dom, "cluster delta vs last session missing"
+    # The row is an expandable cluster (carries the data-cluster hook + toggle).
+    assert "data-cluster=" in dom, "cluster row should carry its data-cluster key"
+    assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 

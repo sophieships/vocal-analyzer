@@ -59,6 +59,7 @@
     upload: "M12 16V4m0 0L7 9m5-5l5 5M5 20h14",
     mic: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
       + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
+    chevron: "M6 9l6 6 6-6",
   };
   function actionIcon(name, size) {
     var svg = svgEl("svg", {
@@ -686,6 +687,108 @@
     });
   }
 
+  // "Δ vs last time" for a clustered session's median % in target. Supportive,
+  // never punitive: a rise reads mint, a dip stays neutral fog (no rust / no
+  // failure framing), a flat change reads "steady". Omitted entirely when
+  // there's no earlier same-exercise session to compare against (delta null).
+  function clusterDeltaBadge(delta) {
+    if (delta == null || isNaN(delta)) return null;
+    var rounded = Math.round(delta);
+    if (rounded === 0) {
+      return el("span", { class: "mono text-fog2", text: "steady vs last time" });
+    }
+    var up = rounded > 0;
+    return el("span", {
+      class: "mono " + (up ? "delta-up" : "text-fog2"),
+      attrs: { title: "Median time in target vs your previous " + "session of this exercise" },
+      text: (up ? "▲ " : "▼ ") + Math.abs(rounded) + "% vs last time",
+    });
+  }
+
+  // A clustered practice session (more than one take of the same exercise on
+  // the same day) rendered as ONE legible row — exercise, take count, total
+  // time, median % in target, and the delta vs the previous same-exercise
+  // session — expandable to the individual takes (each keeping its own Open in
+  // Studio / delete via practiceRow). This is what turns the wall of dozens of
+  // near-identical rows (and the duplicate records seen in the wild) into a
+  // scannable list. `resolve(rec)` maps a take to its {sessionId, analyzing}.
+  function clusterRow(cluster, resolve, ctx) {
+    var expanded = !!ctx.state.expandedClusters[cluster.key];
+    var label = cluster.exercise || "Free practice";
+    var anyAnalyzing = cluster.takes.some(function (t) { return resolve(t).analyzing; });
+    var meta = [];
+    var when = dateLabel(cluster.takes[0] && cluster.takes[0].timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: cluster.takeCount + " takes" }));
+    meta.push(el("span", { text: "·" }));
+    meta.push(el("span", { class: "mono", text: clock(cluster.totalSeconds) }));
+    if (cluster.medianPercentInTarget != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", {
+        class: "mono text-fog",
+        text: "median " + Math.round(cluster.medianPercentInTarget) + "% in target",
+      }));
+    }
+    var delta = clusterDeltaBadge(cluster.deltaPercentInTarget);
+    if (delta) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(delta);
+    }
+    var pos = cluster.medianPitchHz == null
+      ? null
+      : Math.max(4, Math.min(96, ((cluster.medianPitchHz - 90) / 170) * 100));
+    var toggle = el("button", {
+      class: "grid place-items-center rounded-lg shrink-0",
+      style: "width:2rem;height:2rem;border:1px solid var(--line-2);color:var(--fog);"
+        + "transition:transform .2s" + (expanded ? ";transform:rotate(180deg)" : ""),
+      attrs: {
+        type: "button",
+        "aria-expanded": expanded ? "true" : "false",
+        title: expanded ? "Hide takes" : "Show all " + cluster.takeCount + " takes",
+        "aria-label": (expanded ? "Collapse " : "Expand ") + label + " session takes",
+      },
+      on: { click: function () {
+        ctx.state.expandedClusters[cluster.key] = !expanded;
+        render();
+      } },
+      children: [actionIcon("chevron")],
+    });
+    var collapsed = el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--azure)" }),
+        el("div", { class: "min-w-0 flex-1", children: [
+          el("div", { class: "flex items-center gap-2.5", children: [
+            el("span", { class: "font-600 truncate", text: label }),
+            el("span", { class: "pill pill-queued", text: "Practice" }),
+            anyAnalyzing ? statusPill("analyzing") : null,
+          ] }),
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
+        ] }),
+        pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
+          el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
+        ] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [toggle] }),
+      ],
+    });
+    var children = [collapsed];
+    if (expanded) {
+      var takeRows = cluster.takes.map(function (t) {
+        var r = resolve(t);
+        return practiceRow(t, r.sessionId, r.analyzing);
+      });
+      children.push(el("div", {
+        class: "ml-3.5 pl-4",
+        style: "border-left:1px solid var(--line)",
+        children: takeRows,
+      }));
+    }
+    return el("div", { attrs: { "data-cluster": cluster.key }, children: children });
+  }
+
   function inflightRow(job) {
     var detail;
     if (job.status === "error") {
@@ -758,23 +861,56 @@
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
-    // One time-ordered stream: analysis takes and saved practice interleave
-    // by when they happened, distinguished by the row's pill, not by list.
-    var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
-    // Practice-linked analyses still running (resolved by the job probe) —
-    // they count as analyzing right alongside this surface's own uploads,
-    // so the header number and the rows can't disagree.
-    function isPendingAnalyzing(entry) {
-      return !!(entry.pendingSessionId
-        && ctx.state.practiceWatch[entry.pendingSessionId] === "analyzing");
+    var sessions = ctx.state.sessions || [];
+    var records = ctx.state.practiceRecords || [];
+    // Which sessions are claimed by a saved take (folded into the practice row
+    // so one take never shows twice) — the same rule mergedActivity applies.
+    var sessionIds = {};
+    sessions.forEach(function (s) { sessionIds[s.id] = true; });
+    var claimed = {};
+    records.forEach(function (r) {
+      if (r.session_id && sessionIds[r.session_id]) claimed[r.session_id] = true;
+    });
+    // A take -> its resolved {sessionId, analyzing}. A session_id that isn't
+    // (yet) a done session is "pending"; the job probe marks it analyzing.
+    function resolve(rec) {
+      var linked = rec.session_id && sessionIds[rec.session_id] ? rec.session_id : null;
+      var pending = rec.session_id && !linked ? rec.session_id : null;
+      return {
+        sessionId: linked,
+        analyzing: !!(pending && ctx.state.practiceWatch[pending] === "analyzing"),
+      };
     }
-    var pendingAnalyzing = entries.filter(isPendingAnalyzing).length;
-    var total = entries.length;
+    // Practice-linked analyses still running count as analyzing alongside this
+    // surface's own uploads, so the header number and the rows can't disagree.
+    var pendingAnalyzing = 0;
+    records.forEach(function (r) {
+      var pending = r.session_id && !sessionIds[r.session_id] ? r.session_id : null;
+      if (pending && ctx.state.practiceWatch[pending] === "analyzing") pendingAnalyzing += 1;
+    });
+    // One time-ordered stream: analysis takes and clustered practice sessions
+    // interleave by when they happened. Practice takes group into per-day,
+    // per-exercise sessions (one row per session, expandable to takes); a lone
+    // take renders as a single practice row exactly as before.
+    var items = M.clusterPractice(records).map(function (c) {
+      return { kind: "cluster", at: c.at, cluster: c };
+    });
+    sessions.forEach(function (s) {
+      if (claimed[s.id]) return; // its take carries this session in a cluster
+      items.push({ kind: "session", at: Date.parse(s.timestamp) || 0, session: s });
+    });
+    items.sort(function (a, b) { return b.at - a.at; });
+    var total = items.length;
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
-    (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
-      rows.push(entry.kind === "practice"
-        ? practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))
-        : recordingRow(entry.item));
+    (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
+      if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
+      var c = item.cluster;
+      if (c.takeCount === 1) {
+        var r = resolve(c.takes[0]);
+        rows.push(practiceRow(c.takes[0], r.sessionId, r.analyzing));
+      } else {
+        rows.push(clusterRow(c, resolve, ctx));
+      }
     });
     var body;
     if (!rows.length) {
@@ -930,6 +1066,9 @@
     deleteError: null,
     // Transient per-visit expansion of the capped activity stream.
     showAllActivity: false,
+    // Transient per-visit expansion of clustered practice sessions
+    // (cluster key -> true). Reset each visit like showAllActivity.
+    expandedClusters: {},
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -1462,9 +1601,11 @@
     // is still showing: the warm path below skips the per-fetch repaint, so a
     // reset that changed the view (but not the fetched data) must force one — or
     // a stale banner / expanded list would survive the revisit.
-    var resetChanged = state.deleteError !== null || state.showAllActivity;
+    var resetChanged = state.deleteError !== null || state.showAllActivity
+      || Object.keys(state.expandedClusters).length > 0;
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
+    state.expandedClusters = {}; // each visit opens with sessions collapsed
     if (state.ready) {
       // Warm revisit: last visit's content is still in the DOM, so leave it on
       // screen (repaint only if it's missing/stale, or a reset above just
