@@ -134,6 +134,24 @@ assert.deepStrictEqual(
 assert.strictEqual(L.backendAvailability(capsBoth, 'whisper-cpp').available, true,
   'an unreported backend is not disabled');
 
+// partial report: auto inherits the per-key fail-open rule, so an unreported
+// backend keeps auto available too — otherwise auto would claim "nothing
+// installed" while the unreported backend's own option sits enabled below it.
+const capsPartial = { transcription: { mlx: false } }; // faster_whisper unreported
+assert.strictEqual(L.backendAvailability(capsPartial, 'auto').available, true,
+  'auto stays available when a backend is unreported (fail open, consistent)');
+assert.strictEqual(L.backendAvailability(capsPartial, 'faster-whisper').available, true,
+  'the unreported backend itself stays enabled');
+assert.deepStrictEqual(
+  L.backendAvailability(capsPartial, 'mlx'), { available: false, annotation: MISSING },
+  'the explicitly-false backend is still disabled'
+);
+assert.strictEqual(L.backendAvailability({ transcription: {} }, 'auto').available, true,
+  'an empty transcription report disables nothing');
+// auto goes unavailable only when every known backend is explicitly false
+assert.strictEqual(L.backendAvailability(capsNone, 'auto').available, false,
+  'all-reported-false is the only auto-unavailable state');
+
 // malformed (wrong-typed) reports: all-available — including arrays, which are
 // typeof "object" and previously slipped past the shape guard with
 // inconsistent per-backend answers.
