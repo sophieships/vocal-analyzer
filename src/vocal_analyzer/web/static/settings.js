@@ -639,6 +639,12 @@
         state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
         // A server that predates the capabilities field leaves this null, which
         // backendAvailability reads as all-available (never brick the selector).
+        // A PRESENT-but-malformed report gets the same all-available treatment,
+        // but unlike the old-server case it is a server schema regression —
+        // leave a breadcrumb instead of letting the gating no-op untraceably.
+        if (L.capabilitiesMalformed(cfg.capabilities)) {
+          console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
+        }
         state.capabilities = cfg.capabilities || null;
         state.configLoadFailed = false;
       } else {

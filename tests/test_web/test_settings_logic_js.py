@@ -134,6 +134,40 @@ assert.deepStrictEqual(
 assert.strictEqual(L.backendAvailability(capsBoth, 'whisper-cpp').available, true,
   'an unreported backend is not disabled');
 
+// malformed (wrong-typed) reports: all-available — including arrays, which are
+// typeof "object" and previously slipped past the shape guard with
+// inconsistent per-backend answers.
+[false, 0, 'yes', 42, []].forEach((bad) => {
+  assert.deepStrictEqual(
+    L.backendAvailability(bad, 'mlx'), { available: true, annotation: null },
+    'capabilities of type ' + Object.prototype.toString.call(bad) + ' -> available'
+  );
+});
+[false, 'yes', 42, [], ['faster_whisper']].forEach((bad) => {
+  ['auto', 'mlx', 'faster-whisper'].forEach((backend) => {
+    assert.deepStrictEqual(
+      L.backendAvailability({ transcription: bad }, backend),
+      { available: true, annotation: null },
+      'transcription of type ' + Object.prototype.toString.call(bad)
+        + ' -> ' + backend + ' available'
+    );
+  });
+});
+
+// capabilitiesMalformed: present-but-wrong-shape is malformed; absent is not.
+assert.strictEqual(L.capabilitiesMalformed(null), false, 'absent is a legit old server');
+assert.strictEqual(L.capabilitiesMalformed(undefined), false);
+assert.strictEqual(L.capabilitiesMalformed(capsBoth), false, 'well-formed is not malformed');
+assert.strictEqual(L.capabilitiesMalformed({}), false,
+  'missing transcription sub-object is tolerated');
+assert.strictEqual(L.capabilitiesMalformed({ transcription: null }), false);
+assert.strictEqual(L.capabilitiesMalformed(false), true, 'present false is a schema bug');
+assert.strictEqual(L.capabilitiesMalformed([]), true, 'array capabilities is a schema bug');
+assert.strictEqual(L.capabilitiesMalformed('yes'), true);
+assert.strictEqual(L.capabilitiesMalformed({ transcription: [] }), true,
+  'array transcription is a schema bug');
+assert.strictEqual(L.capabilitiesMalformed({ transcription: 'yes' }), true);
+
 console.log('OK');
 """
 

@@ -92,20 +92,45 @@
     return String(value == null ? "" : value).replace(/-/g, "_");
   }
 
+  // Arrays are typeof "object" too, so a plain-object check keeps a malformed
+  // report (e.g. transcription serialized as a list) from slipping past the
+  // shape guard and yielding inconsistent per-backend answers.
+  function isPlainObject(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
+  // True when a /config `capabilities` value is PRESENT but not the expected
+  // {transcription: {...}} object shape — a server-side schema regression the
+  // caller should leave a breadcrumb for. Absent (null/undefined) is NOT
+  // malformed: old servers legitimately omit the field. A missing
+  // `transcription` sub-object is also tolerated (a future report may describe
+  // other capability families only).
+  function capabilitiesMalformed(capabilities) {
+    if (capabilities == null) return false;
+    if (!isPlainObject(capabilities)) return true;
+    var transcription = capabilities.transcription;
+    return transcription != null && !isPlainObject(transcription);
+  }
+
   // Whether a whisper-backend <select> option is usable on this host, given the
   // GET /config `capabilities` report. Returns { available, annotation }:
   // annotation is the "not installed" hint when unavailable, else null.
   //
   //   - "auto" resolves server-side to whichever transcription backend is
-  //     present, so it is available iff at least one is installed.
+  //     present, so it is available iff at least one is installed. (The server
+  //     prefers MLX only on Apple Silicon and falls back to faster-whisper
+  //     elsewhere; mlx_whisper only installs on Apple Silicon in practice, so
+  //     the at-least-one rule matches the server's platform-aware pick.)
   //   - a specific backend ("mlx", "faster-whisper") is available iff its
   //     normalized capability key is true.
   //   - a missing/absent capabilities report (an old server, or a backend the
   //     report doesn't describe) is treated as available, so the selector is
-  //     never bricked by an unknown or unreported capability.
+  //     never bricked by an unknown or unreported capability. A malformed
+  //     report (see capabilitiesMalformed) gets the same all-available
+  //     treatment here; the breadcrumb is the caller's job.
   function backendAvailability(capabilities, backendValue) {
-    var transcription = capabilities && capabilities.transcription;
-    if (!transcription || typeof transcription !== "object") {
+    var transcription = isPlainObject(capabilities) ? capabilities.transcription : null;
+    if (!isPlainObject(transcription)) {
       return { available: true, annotation: null };
     }
     var key = normalizeBackendKey(backendValue);
@@ -125,6 +150,7 @@
   root.vaSettingsLogic = {
     BACKEND_MISSING_ANNOTATION: BACKEND_MISSING_ANNOTATION,
     backendAvailability: backendAvailability,
+    capabilitiesMalformed: capabilitiesMalformed,
     DOMAINS: DOMAINS,
     clamp: clamp,
     clampBand: clampBand,
