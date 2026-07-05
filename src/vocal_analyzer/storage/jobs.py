@@ -7,6 +7,7 @@ SQLite connections should not cross those thread boundaries.
 
 from __future__ import annotations
 
+import builtins
 import json
 import logging
 import os
@@ -587,7 +588,9 @@ class JobStore:
         limit: int = 50,
         cursor: str | None = None,
         skip_read_errors: bool = False,
-    ) -> tuple[list[SessionHeadline], str | None]:
+        # ``JobStore.list`` shadows the builtin in annotations declared after it,
+        # so the builtin must be named explicitly here.
+    ) -> tuple[builtins.list[SessionHeadline], str | None]:
         """List session headline scalars from the denormalized columns.
 
         The web session list only needs four scalars per row, so this reads them
