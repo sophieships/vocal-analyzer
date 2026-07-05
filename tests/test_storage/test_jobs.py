@@ -271,6 +271,88 @@ def test_ensure_schema_adds_columns_to_pre_change_db(tmp_path: Path) -> None:
     assert sessions[0].duration_seconds == 12.5
 
 
+def test_list_session_headlines_reraises_fallback_read_errors_by_default(
+    tmp_path: Path,
+) -> None:
+    """A NULL-column row with a corrupt blob re-raises (matching list())."""
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1", result={"metrics": []})  # all-NULL -> fallback
+    (tmp_path / "jobs" / "session-1" / "result.json").write_text("{not-json}\n")
+
+    with pytest.raises(JobReadError, match="session-1"):
+        store.list_session_headlines(kind="analyze", status="done", label_set=True, limit=10)
+
+
+def test_list_session_headlines_can_skip_unreadable_fallback_rows(tmp_path: Path) -> None:
+    """skip_read_errors=True drops the unreadable fallback row and keeps the rest."""
+    store = JobStore(tmp_path)
+    _done_session(store, "bad", result={"metrics": []})
+    _done_session(store, "good", created_at="2026-01-02T00:00:00+00:00")
+    (tmp_path / "jobs" / "bad" / "result.json").write_text("{not-json}\n")
+
+    sessions, cursor = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10, skip_read_errors=True
+    )
+
+    assert [s.id for s in sessions] == ["good"]
+    assert cursor is None
+
+
+def test_list_session_headlines_serves_metric_less_sessions_via_fallback(
+    tmp_path: Path,
+) -> None:
+    """A done session whose result has no headline metrics lists with empty
+    headlines and no duration — identical to the pre-denormalization listing.
+
+    Its columns are legitimately all-NULL (indistinguishable from an
+    un-backfilled row), so it permanently uses the blob fallback; that path
+    therefore still needs the blob, unlike backfilled rows.
+    """
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1", result={"analysis": {"pitch": {}}, "metrics": []})
+
+    sessions, _ = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+
+    assert len(sessions) == 1
+    assert sessions[0].headlines == {}
+    assert sessions[0].duration_seconds is None
+
+
+def test_list_session_headlines_preserves_zero_values(tmp_path: Path) -> None:
+    """A legitimate 0.0 headline value (e.g. monotone expressiveness) survives
+    the column round-trip — the presence checks must be None-based, not truthy."""
+    store = JobStore(tmp_path)
+    _done_session(
+        store,
+        "session-1",
+        result={
+            "metrics": [
+                {"key": "f0", "value": 187.5},
+                {"key": "pitch_expressiveness", "value": 0.0},
+                {"key": "duration_seconds", "value": 12.5},
+            ]
+        },
+    )
+
+    sessions, _ = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+
+    assert sessions[0].headlines == {"f0": 187.5, "pitch_expressiveness": 0.0}
+    assert sessions[0].duration_seconds == 12.5
+
+
+def test_headline_keys_single_source_of_truth() -> None:
+    """web.api's headline keys are the storage tuple, not a divergent copy."""
+    from vocal_analyzer.storage.jobs import _HEADLINE_METRIC_KEYS, SESSION_HEADLINE_KEYS
+    from vocal_analyzer.web.api import _HEADLINE_METRIC_KEYS as API_HEADLINE_KEYS
+
+    assert API_HEADLINE_KEYS is SESSION_HEADLINE_KEYS
+    assert (*SESSION_HEADLINE_KEYS, "duration_seconds") == _HEADLINE_METRIC_KEYS
+
+
 def test_list_session_headlines_omits_orphaned_index_rows(tmp_path: Path) -> None:
     """An index row whose job dir is gone is omitted, matching the old get() path.
 
