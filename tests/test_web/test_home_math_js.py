@@ -146,6 +146,11 @@ var stats = M.monthStats(msSessions, msPractice, NOW);
 // June entries after dedupe: s1, p1, p2 (s2 folded into p2) = 3
 assert.strictEqual(stats.sessions, 3, 'this-month count uses the deduped stream');
 assert.strictEqual(stats.practicedSeconds, 900, 'June practice time only (600 + 300)');
+// practicedDays: the two June practice days (Jun 9 via p2, Jun 10 via p1),
+// sorted; the May practice (p3) is out of month, the bare session s1 is not
+// a practice entry. daysInMonth is June's length (30).
+assert.deepStrictEqual(stats.practicedDays, [9, 10], 'practiced days this month, sorted');
+assert.strictEqual(stats.daysInMonth, 30, 'June has 30 days');
 // activity on Jun 9 + Jun 10, nothing today -> grace day keeps the streak at 2
 assert.strictEqual(stats.streakDays, 2, 'unbroken run through yesterday still counts');
 
@@ -158,7 +163,7 @@ assert.strictEqual(gap.streakDays, 0, 'no activity today or yesterday -> streak 
 // empty / junk input
 assert.deepStrictEqual(
   M.monthStats(null, null, NOW),
-  { sessions: 0, streakDays: 0, practicedSeconds: 0 }
+  { sessions: 0, streakDays: 0, practicedSeconds: 0, practicedDays: [], daysInMonth: 30 }
 );
 assert.strictEqual(
   M.monthStats([{ id: 'x', timestamp: 'not-a-date' }], [], NOW).sessions, 0,
@@ -173,6 +178,16 @@ var lastYear = M.monthStats(
 );
 assert.strictEqual(lastYear.sessions, 0, 'June 2025 is not "this month" in June 2026');
 assert.strictEqual(lastYear.practicedSeconds, 0, 'old practice time does not count');
+assert.deepStrictEqual(lastYear.practicedDays, [], 'last-year practice is out of this month');
+
+// practicedDays counts practice entries only — an analysis-only day is not a
+// practiced day, and out-of-month practice is excluded (the consistency row).
+var practicedScope = M.monthStats(
+  [{ id: 'anaOnly', timestamp: iso(2026, 5, 5) }],                    // analysis, Jun 5
+  [{ id: 'pp', timestamp: iso(2026, 5, 6, 9), duration_seconds: 100 }],  // practice, Jun 6
+  NOW
+);
+assert.deepStrictEqual(practicedScope.practicedDays, [6], 'only practice days count');
 
 // streak across a month boundary (the setDate rollover is load-bearing)
 var JULY1 = new Date(2026, 6, 1, 12).getTime();

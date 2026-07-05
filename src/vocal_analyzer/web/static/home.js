@@ -1062,6 +1062,34 @@
     ] });
   }
 
+  // A gentle consistency row: one dot per day of the current month, mint for
+  // days with a saved practice take. Deliberately NOT streak-shaped — no red,
+  // no "broken streak", just a neutral "N days this month" count. Missing days
+  // are muted, never marked as failures.
+  function practicedDotsRow(stats) {
+    var practiced = {};
+    stats.practicedDays.forEach(function (d) { practiced[d] = true; });
+    var dots = [];
+    for (var day = 1; day <= stats.daysInMonth; day++) {
+      var on = !!practiced[day];
+      dots.push(el("span", {
+        attrs: { "aria-hidden": "true" },
+        style: "width:8px;height:8px;border-radius:2px;display:inline-block;"
+          + (on ? "background:var(--mint)" : "background:var(--line-2);opacity:.55"),
+      }));
+    }
+    var count = stats.practicedDays.length;
+    var noun = count === 1 ? " day this month" : " days this month";
+    return el("div", { class: "mt-6 max-w-[22rem]", children: [
+      el("div", {
+        class: "flex flex-wrap gap-1.5",
+        attrs: { role: "img", "aria-label": count + (count === 1 ? " day" : " days") + " practiced this month" },
+        children: dots,
+      }),
+      el("p", { class: "text-xs text-fog2 mt-3", text: count + noun }),
+    ] });
+  }
+
   function renderMonthStats(block, ctx) {
     var stats = M.monthStats(ctx.state.sessions, ctx.state.practiceRecords, Date.now());
     return el("section", {
@@ -1074,6 +1102,7 @@
           monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
           monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
         ] }),
+        practicedDotsRow(stats),
       ],
     });
   }

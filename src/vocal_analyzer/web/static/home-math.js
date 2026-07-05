@@ -155,12 +155,17 @@
   //                grace: an unbroken run through yesterday still counts —
   //                the streak shouldn't read 0 before today's practice)
   //   practicedSeconds — practice duration recorded this month
+  //   practicedDays — sorted day-of-month numbers (1..N) practiced this month,
+  //                   for the consistency dot row (neutral "N days this month",
+  //                   never a broken-streak framing)
+  //   daysInMonth — length of the current calendar month (for the dot row grid)
   function monthStats(sessions, practiceRecords, nowMs) {
     var now = new Date(nowMs);
     var entries = mergedActivity(sessions, practiceRecords);
     var activityDays = {};
     var monthCount = 0;
     var practicedSeconds = 0;
+    var practicedDayNums = {};
     function dayKey(d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
     entries.forEach(function (entry) {
       if (!entry.at) return; // unparseable timestamps don't fake activity
@@ -169,8 +174,9 @@
       var inMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
       if (!inMonth) return;
       monthCount += 1;
-      if (entry.kind === "practice" && entry.item && entry.item.duration_seconds) {
-        practicedSeconds += entry.item.duration_seconds;
+      if (entry.kind === "practice") {
+        practicedDayNums[d.getDate()] = true;
+        if (entry.item && entry.item.duration_seconds) practicedSeconds += entry.item.duration_seconds;
       }
     });
     var streak = 0;
@@ -180,7 +186,17 @@
       streak += 1;
       cursor.setDate(cursor.getDate() - 1); // calendar step (DST-safe)
     }
-    return { sessions: monthCount, streakDays: streak, practicedSeconds: practicedSeconds };
+    var practicedDays = Object.keys(practicedDayNums)
+      .map(Number)
+      .sort(function (a, b) { return a - b; });
+    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return {
+      sessions: monthCount,
+      streakDays: streak,
+      practicedSeconds: practicedSeconds,
+      practicedDays: practicedDays,
+      daysInMonth: daysInMonth,
+    };
   }
 
   // Median of a numeric list (already finite; caller filters). Even-length

@@ -307,6 +307,28 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
 
 
+def test_home_this_month_shows_practiced_days_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """this_month renders the neutral practiced-days consistency row.
+
+    home_populated.json seeds one practice record in the frozen current
+    month (Jan), so the consistency row reports "1 day this month" (neutral
+    copy, no streak-shame). The existing three stat cells still render
+    alongside it.
+    """
+    dom = _render(rendered_scenarios, "home_populated.json")
+    assert 'data-block="this_month"' in dom, "this_month block missing"
+    assert "1 day this month" in dom, "practiced-days consistency copy missing/wrong"
+    # The dot row is an accessible image with a neutral label.
+    assert "1 day practiced this month" in dom, "practiced-days aria-label missing"
+    # No punitive/broken-streak framing in the consistency row.
+    assert "broken" not in dom.lower(), "consistency row must not use broken-streak framing"
+    # The existing stat cells stay.
+    for label in ("sessions", "day streak", "practiced"):
+        assert f">{label}<" in dom, f"missing this_month stat cell: {label}"
+
+
 def test_home_progress_chart_overlays_a_practice_series(
     rendered_scenarios: dict[str, str],
 ) -> None:
