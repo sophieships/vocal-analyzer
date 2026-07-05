@@ -373,6 +373,25 @@
     });
   }
 
+  // Chart subtitle naming whichever series are actually plotted — "Across your
+  // last 5 analyzed recordings · 3 practice sessions · shaded band = your
+  // target". A practice-only chart names only the practice sessions.
+  function progressSubtitle(analyzedCount, practiceCount, range30d) {
+    var described = [];
+    if (analyzedCount) {
+      described.push(analyzedCount + " analyzed recording" + (analyzedCount === 1 ? "" : "s"));
+    }
+    if (practiceCount) {
+      described.push(practiceCount + " practice session" + (practiceCount === 1 ? "" : "s"));
+    }
+    if (!described.length) {
+      return (range30d ? "Last 30 days · no takes yet" : "No takes yet")
+        + " · shaded band = your target";
+    }
+    var scope = range30d ? "Last 30 days · " : "Across your last ";
+    return scope + described.join(" · ") + " · shaded band = your target";
+  }
+
   function renderProgress(block, ctx) {
     var savedField = (block.fields && block.fields[0]) || "f0";
     var field = state.progressView.field || savedField;
@@ -389,13 +408,17 @@
     var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
     if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
 
+    // The chart renders when EITHER series has enough points: a practice-heavy
+    // user with fewer than two analyzed uploads still sees their practice
+    // sessions plotted — they're exactly who the practice series is for.
     var body;
-    if (points.length < 2) {
+    if (points.length < 2 && practicePoints.length < 2) {
       body = el("p", {
         class: "text-fog2 text-sm py-8",
         text: range30d
           ? "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
-          : "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
+          : "Two or more analyzed recordings (or practice sessions) will plot your "
+            + channel.label.toLowerCase() + " over time here.",
       });
     } else {
       body = buildTrendChart(points, practicePoints, channelBand(channel, ctx.state.targets), channel);
@@ -427,10 +450,7 @@
             el("p", { class: "kicker", text: channel.label + " over time" }),
             el("p", {
               class: "text-xs mt-2 text-fog2",
-              text: (range30d
-                ? "Last 30 days · " + points.length + " analyzed recording" + (points.length === 1 ? "" : "s")
-                : "Across your last " + points.length + " analyzed recordings")
-                + " · shaded band = your target",
+              text: progressSubtitle(points.length, practicePoints.length, range30d),
             }),
           ] }),
           toggles,
@@ -444,8 +464,8 @@
   // line (amber) and, when practice records exist, a practice-session series
   // (azure) of per-cluster medians. A shared time axis is what lets the two be
   // read against each other honestly — practice sessions land at their real
-  // dates, not evenly spaced. `practicePoints` may be empty (chart shows only
-  // the analyzed line, no legend); both series come in oldest -> newest.
+  // dates, not evenly spaced. Either series may be empty (a single-series
+  // chart renders without a legend); both series come in oldest -> newest.
   function buildTrendChart(points, practicePoints, band, channel) {
     practicePoints = practicePoints || [];
     var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
@@ -496,18 +516,29 @@
 
     // X-axis date labels: first take, the middle one (5+ points), and the
     // latest in amber (the prototype's "now" anchor, but honest about when
-    // the take actually happened).
-    var xLabelIdx = [0];
-    var midIdx = Math.floor((points.length - 1) / 2);
-    if (points.length >= 5 && midIdx !== 0 && midIdx !== points.length - 1) xLabelIdx.push(midIdx);
-    if (points.length > 1) xLabelIdx.push(points.length - 1);
+    // the take actually happened). A practice-only chart labels from the
+    // practice series instead. Drawn in priority order (latest, first, mid)
+    // with a horizontal collision guard — the time axis can pile takes onto
+    // nearly the same x (several takes one day, then a long gap), where the
+    // old evenly-spaced axis could not.
+    var labelPts = points.length ? points : practicePoints;
+    var latestIdx = labelPts.length - 1;
+    var xLabelIdx = [];
+    if (labelPts.length > 1) xLabelIdx.push(latestIdx);
+    if (labelPts.length) xLabelIdx.push(0);
+    var midIdx = Math.floor(latestIdx / 2);
+    if (labelPts.length >= 5 && midIdx !== 0 && midIdx !== latestIdx) xLabelIdx.push(midIdx);
+    var xLabelXs = [];
     xLabelIdx.forEach(function (i) {
-      var isLatest = i === points.length - 1;
-      var when = dateLabel(points[i].t);
-      var t = timeOf(points[i]);
+      var isLatest = i === latestIdx && labelPts.length > 1;
+      var when = dateLabel(labelPts[i].t);
+      var t = timeOf(labelPts[i]);
       if (!when || isNaN(t)) return;
+      var lx = x(t);
+      if (xLabelXs.some(function (px) { return Math.abs(px - lx) < 64; })) return;
+      xLabelXs.push(lx);
       var lbl = svgEl("text", {
-        x: x(t), y: H - padB + 20, "font-size": "10",
+        x: lx, y: H - padB + 20, "font-size": "10",
         fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
         "font-family": "var(--font-mono)",
         "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
@@ -531,16 +562,19 @@
     }
 
     var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
-    var d = drawn.map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
-    svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    drawn.forEach(function (p, i) {
-      var last = i === drawn.length - 1;
-      svg.appendChild(svgEl("circle", { cx: x(timeOf(p)), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
-    });
+    if (drawn.length) {
+      var d = drawn.map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      drawn.forEach(function (p, i) {
+        var last = i === drawn.length - 1;
+        svg.appendChild(svgEl("circle", { cx: x(timeOf(p)), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
+      });
+    }
 
-    // Legend (only when both series are present) so the azure practice points
-    // are labelled, not mysterious. Drawn last so it sits above the plot.
-    if (practicePoints.length) {
+    // Legend only when BOTH series are present — it exists to tell the two
+    // apart; a single-series chart (either kind) needs no key. Drawn last so
+    // it sits above the plot.
+    if (practicePoints.length && points.length) {
       var legend = [
         { color: "var(--amber-ink)", label: "Analyzed" },
         { color: "var(--azure)", label: "Practice" },
