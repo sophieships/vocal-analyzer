@@ -528,8 +528,13 @@
     else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
     else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
     else if (savedBackendUnavailable())
-      setStatus("Your saved Whisper backend (" + whisperOptionLabel(state.whisperBackend)
-        + ") isn't installed on this machine — install it or pick another.");
+      // "auto" is a resolver, not a package: it is only unavailable when NO
+      // transcription backend is installed, so "install it or pick another"
+      // (with every option disabled) would mislead — say what's actually wrong.
+      setStatus(state.whisperBackend === "auto"
+        ? "No Whisper backend is installed on this machine — transcription is unavailable."
+        : "Your saved Whisper backend (" + whisperOptionLabel(state.whisperBackend)
+          + ") isn't installed on this machine — install it or pick another.");
     else setStatus("No unsaved changes.");
   }
 

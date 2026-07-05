@@ -283,10 +283,14 @@ def test_auto_disabled_only_when_no_backend_installed(
     backend_selector: dict[str, dict],
 ) -> None:
     """'auto' resolves to whichever transcription backend is present, so it is
-    disabled only when neither is installed."""
+    disabled only when neither is installed. With everything disabled, the
+    warning must not say "pick another" — there is nothing to pick."""
     rendered = backend_selector["no_backends_saved_auto"]
     for value in ("auto", "faster-whisper", "mlx"):
         assert _option(rendered, value)["disabled"] is True, f"{value} should be disabled"
+    assert rendered["status"] == (
+        "No Whisper backend is installed on this machine — transcription is unavailable."
+    ), "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
 
 
 def test_persisted_unavailable_backend_warns_without_rewriting(
