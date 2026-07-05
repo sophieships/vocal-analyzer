@@ -87,7 +87,7 @@ from vocal_analyzer.storage.enrollments import (
     list_enrollments,
     sanitize_name,
 )
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
@@ -261,8 +261,10 @@ def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
 
 # Headline metrics surfaced per session (Home library + standing strip + trend).
 # One canonical default field per family, matching the registry policy so Home
-# and Studio agree (resonance = formant dispersion).
-_HEADLINE_METRIC_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
+# and Studio agree (resonance = formant dispersion). The storage layer owns the
+# key set — it denormalizes exactly these scalars into the jobs table — so this
+# is an alias of that single source of truth, not a second copy to keep in sync.
+_HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 
 
 def _preference_overrides() -> dict[str, BandOverride]:

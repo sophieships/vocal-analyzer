@@ -29,16 +29,17 @@ DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
 logger = logging.getLogger(__name__)
 
 # Denormalized session-listing headline scalars, cached on each row so the web
-# session list can skip reading + json-parsing result.json per session. The
-# metric keys and the columns line up positionally; the extraction mirrors
-# web.api._session_headlines exactly so the cached fast path and the blob
-# fallback (for rows written before the columns existed) agree byte-for-byte.
-_HEADLINE_METRIC_KEYS: Final = (
-    "f0",
-    "formant_dispersion",
-    "pitch_expressiveness",
-    "duration_seconds",
-)
+# session list can skip reading + json-parsing result.json per session.
+# SESSION_HEADLINE_KEYS is the single source of truth for which metrics appear
+# in a listing item's "headlines" dict (web.api derives its constant from it);
+# duration_seconds rides along as a fourth cached scalar but is a top-level
+# listing field, not a headline. The metric keys and the columns line up
+# positionally. Values are floats end-to-end (MetricDisplay.value is
+# float | None), so the REAL columns round-trip them unchanged and the cached
+# fast path agrees with the blob fallback (rows written before the columns
+# existed).
+SESSION_HEADLINE_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
+_HEADLINE_METRIC_KEYS: Final = (*SESSION_HEADLINE_KEYS, "duration_seconds")
 _HEADLINE_COLUMNS: Final = (
     "headline_f0",
     "headline_formant_dispersion",
@@ -50,9 +51,10 @@ _HEADLINE_COLUMNS: Final = (
 def _extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None, ...]:
     """Pluck the denormalized headline scalars from a result blob, in column order.
 
-    Returns ``None`` for every scalar when the result is absent or a metric is
-    missing, matching ``web.api._session_headlines`` so the listing is identical
-    whether it reads the cached columns or falls back to the blob.
+    Returns all-``None`` when the result is absent or carries no metrics list;
+    otherwise ``None`` in each position whose metric (or value) is missing. The
+    same extraction feeds the write-time columns and the blob fallback, so the
+    listing is identical whichever path serves it.
     """
     raw_metrics = (result or {}).get("metrics")
     metrics = raw_metrics if isinstance(raw_metrics, list) else []
@@ -204,9 +206,10 @@ class Job:
 class SessionHeadline:
     """A saved session's listing row: metadata + denormalized headline scalars.
 
-    ``headlines`` maps the headline metric keys (``f0``, ``formant_dispersion``,
-    ``pitch_expressiveness``) to their values, omitting any that are absent, in
-    the same order the web listing emits them.
+    ``headlines`` maps :data:`SESSION_HEADLINE_KEYS` keys to their values,
+    omitting any that are absent, in the same order the web listing emits them.
+    Only :meth:`JobStore._headline_from_row` constructs instances, which is what
+    keeps that key-set/ordering contract honest.
     """
 
     id: str
@@ -214,7 +217,6 @@ class SessionHeadline:
     created_at: str
     filename: str | None
     audio_path: str | None
-    status: JobStatus
     headlines: dict[str, float]
     duration_seconds: float | None
 
@@ -543,31 +545,31 @@ class JobStore:
             # Legacy / not-yet-backfilled row: the columns predate this row's
             # write (or its result carried no headline metrics). Fall back to
             # the blob so the listing matches the pre-denormalization behavior
-            # exactly. `migrate --rebuild-index` populates the columns and
-            # retires this read.
+            # exactly. `migrate --rebuild-index` populates the columns for any
+            # row whose result carries headline metrics, retiring this read for
+            # those rows; genuinely metric-less rows stay all-NULL and keep
+            # falling back (a cheap, bounded case). Backfilled rows skip get()
+            # entirely — including its blob schema_version check, which is
+            # deliberate: the columns were validated when written.
             job = self.get(row["id"])
             if job is None:
                 return None
             headline_values = _extract_headline_values(job.result)
-        f0, dispersion, expressiveness, duration = headline_values
-        # Insertion order mirrors web.api._HEADLINE_METRIC_KEYS so the JSON
-        # listing is byte-identical to the blob-derived headlines.
-        headlines: dict[str, float] = {}
-        if f0 is not None:
-            headlines["f0"] = f0
-        if dispersion is not None:
-            headlines["formant_dispersion"] = dispersion
-        if expressiveness is not None:
-            headlines["pitch_expressiveness"] = expressiveness
+        # SESSION_HEADLINE_KEYS drives both membership and insertion order, so
+        # the JSON listing matches the blob-derived headlines exactly.
+        headlines = {
+            key: value
+            for key, value in zip(SESSION_HEADLINE_KEYS, headline_values, strict=False)
+            if value is not None
+        }
         return SessionHeadline(
             id=row["id"],
             label=row["label"],
             created_at=row["created_at"],
             filename=row["filename"],
             audio_path=row["audio_path"],
-            status=row["status"],
             headlines=headlines,
-            duration_seconds=duration,
+            duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
         )
 
     def list_session_headlines(
@@ -593,7 +595,7 @@ class JobStore:
             self._connect()
             .execute(
                 f"""
-            SELECT id, created_at, label, filename, audio_path, status,
+            SELECT id, created_at, label, filename, audio_path,
                    headline_f0, headline_formant_dispersion,
                    headline_pitch_expressiveness, duration_seconds
             FROM jobs
