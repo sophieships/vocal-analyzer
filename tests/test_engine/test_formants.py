@@ -9,6 +9,7 @@ import pytest
 from vocal_analyzer.engine import formants as formants_module
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
+    CORRIDOR_COARSE_STRIDE,
     _score_formant_track,
     _select_formant_analysis_corridor,
     prepare_formant_analysis,
@@ -23,6 +24,10 @@ from vocal_analyzer.engine.formants import (
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.models.timeline import AlignedVowelSegment
+
+# Number of Burg evaluations in the coarse pass (every ``CORRIDOR_COARSE_STRIDE``-th
+# grid point). The refine pass adds one or two more, bracketing the coarse winner.
+_COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE))
 
 
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
@@ -577,7 +582,12 @@ def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
 
     assert selection is None
     assert "Corridor candidate 4500 Hz failed during Burg analysis." in caplog.text
-    assert "Corridor ceiling search failed for all 9 candidates." in caplog.text
+    # Coarse-to-fine only reaches the coarse candidates when every one fails
+    # (there is no winner to refine around), so the tally is the coarse count.
+    assert (
+        f"Corridor ceiling search failed for all {_COARSE_CANDIDATE_COUNT} coarse candidates."
+        in caplog.text
+    )
 
 
 def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error(
@@ -611,8 +621,10 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
         )
 
     assert selection is None
-    # Every candidate ceiling was attempted, not just the first.
-    assert raised["count"] == len(CORRIDOR_CEILINGS_HZ)
+    # Every coarse candidate was attempted, not just the first. (With no
+    # surviving winner there is nothing to refine around, so the count is the
+    # coarse tally rather than the full nine.)
+    assert raised["count"] == _COARSE_CANDIDATE_COUNT
     assert "Corridor candidate 4500 Hz failed during scoring." in caplog.text
 
 
@@ -665,7 +677,8 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error
         call["n"] += 1
         if call["n"] == 1:
             raise parselmouth.PraatError("scoring blew up in Praat")
-        # Later candidates succeed with descending cost so the second wins.
+        # Later candidates succeed with strictly descending cost, so each newly
+        # evaluated ceiling beats the previous best; the last one scored wins.
         return float(10 - call["n"])
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
@@ -677,9 +690,12 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error
     )
 
     # The first candidate's Praat scoring failure was survived; a later
-    # candidate still produced a winning selection.
+    # candidate still produced a winning selection. With descending cost the
+    # coarse winner is the top ceiling (6500 Hz), and the refine pass then
+    # scores its un-sampled lower neighbour (6250 Hz), which is cheaper still
+    # and wins.
     assert selection is not None
-    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[-1])
+    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[-2])
 
 
 def test_select_formant_analysis_corridor_recovers_after_value_error(
@@ -714,8 +730,11 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     )
 
     assert selection is not None
-    # The second candidate (first to score) is the lowest-cost survivor.
-    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[1])
+    # With ascending cost the first surviving coarse candidate (5000 Hz, the
+    # second grid point overall, index 2 — the first coarse point at 4500 Hz
+    # raised) is the lowest-cost survivor; refine neighbours score higher and
+    # do not displace it.
+    assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
 
 
 def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
@@ -749,7 +768,11 @@ def test_corridor_threads_max_number_of_formants():
     )
 
     assert selection is not None
-    assert calls == [7] * len(CORRIDOR_CEILINGS_HZ)
+    # Every Burg call threads the requested formant count. With tied (constant,
+    # zero-roughness) scores the coarse winner is the first grid point, so the
+    # refine pass adds a single lower-neighbour evaluation on top of the coarse
+    # pass.
+    assert calls == [7] * (_COARSE_CANDIDATE_COUNT + 1)
 
 
 def test_prepare_formant_analysis_reuses_winning_corridor_formant(
@@ -782,7 +805,10 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
             max_number_of_formants=7,
         )
 
-    assert call_count == len(CORRIDOR_CEILINGS_HZ)
+    # Coarse-to-fine: the constant (tied) scores make the first grid point the
+    # coarse winner, so only the coarse pass plus one refine neighbour run —
+    # fewer Burg calls than the exhaustive nine.
+    assert call_count == _COARSE_CANDIDATE_COUNT + 1
     assert analysis.formant_ceiling_hz == 4500.0
     assert "Corridor ceiling search selected 4500 Hz" in caplog.text
 
@@ -849,8 +875,10 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
         def to_formant_burg(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
             burg_calls.append(ceiling)
-            # Fail during corridor phase (first 9 calls), succeed on heuristic fallback
-            if len(burg_calls) <= len(CORRIDOR_CEILINGS_HZ):
+            # Fail during the corridor phase (every coarse candidate, since a
+            # total failure never reaches the refine pass), then succeed on the
+            # heuristic fallback call.
+            if len(burg_calls) <= _COARSE_CANDIDATE_COUNT:
                 raise parselmouth.PraatError("boom")
             return _FakeFormant()
 
@@ -864,7 +892,7 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
 
     assert analysis.formant_ceiling_hz == 5250.0
     assert "Falling back to heuristic formant ceiling after corridor failure." in caplog.text
-    assert len(burg_calls) == len(CORRIDOR_CEILINGS_HZ) + 1
+    assert len(burg_calls) == _COARSE_CANDIDATE_COUNT + 1
 
 
 def test_score_formant_track_returns_zero_for_empty_voiced_times():
@@ -908,3 +936,119 @@ def test_prepare_formant_analysis_logs_and_reraises_praat_errors(
         prepare_formant_analysis(_FakeSound(), pitch_median_hz=160.0)
 
     assert "Burg formant analysis failed at 5250 Hz ceiling." in caplog.text
+
+
+# --- Coarse-to-fine corridor search invariants ---
+
+
+class _UnimodalCeilingSound:
+    """Fake sound whose per-ceiling roughness is unimodal with a unique minimum.
+
+    Each ``to_formant_burg`` call returns a fresh formant whose frame-to-frame
+    roughness grows with ``abs(ceiling - target_ceiling)``, so the roughness
+    curve over ``CORRIDOR_CEILINGS_HZ`` has a single global minimum at
+    ``target_ceiling``. Every requested ceiling is recorded for memoization
+    assertions.
+    """
+
+    def __init__(self, target_ceiling: float) -> None:
+        self.target_ceiling = target_ceiling
+        self.requested_ceilings: list[float] = []
+
+    def to_formant_burg(self, **kwargs):
+        ceiling = kwargs["maximum_formant"]
+        self.requested_ceilings.append(ceiling)
+        amplitude = abs(ceiling - self.target_ceiling)
+
+        class _Formant:
+            def __init__(self) -> None:
+                self._call = 0
+
+            def get_value_at_time(self, formant_index: int, _time: float) -> float:
+                self._call += 1
+                base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                # Alternating deviation of size ``amplitude`` makes the squared
+                # frame-to-frame roughness increase monotonically with it.
+                return base + (amplitude if self._call % 2 == 0 else 0.0)
+
+        return _Formant()
+
+
+def _full_sweep_winner(sound, voiced_times: np.ndarray) -> float:
+    """Exhaustive 9-pass reference: lowest-cost grid ceiling, ascending-order ties."""
+    best_ceiling: float | None = None
+    best_score = float("inf")
+    for ceiling in CORRIDOR_CEILINGS_HZ:
+        formant = sound.to_formant_burg(maximum_formant=float(ceiling), max_number_of_formants=5)
+        score = _score_formant_track(formant, voiced_times)
+        if score < best_score:
+            best_score = score
+            best_ceiling = float(ceiling)
+    assert best_ceiling is not None
+    return best_ceiling
+
+
+@pytest.mark.parametrize("frequency", [110.0, 150.0, 200.0, 250.0, 300.0])
+def test_coarse_to_fine_winner_is_always_a_grid_ceiling(frequency: float):
+    """The selected ceiling is always one of the original nine grid points."""
+    sr = 44100
+    t = np.linspace(0, 3, int(sr * 3), endpoint=False)
+    samples = (
+        np.sin(2 * np.pi * frequency * t)
+        + 0.5 * np.sin(2 * np.pi * 2 * frequency * t)
+        + 0.3 * np.sin(2 * np.pi * 3 * frequency * t)
+    )
+    sound = parselmouth.Sound(samples, sampling_frequency=sr)
+    _, voiced_info = extract_pitch(sound)
+
+    ceiling = select_formant_ceiling_corridor(sound, voiced_info.voiced_times)
+    assert ceiling in CORRIDOR_CEILINGS_HZ
+
+
+def test_coarse_to_fine_matches_full_sweep_on_unimodal_scores():
+    """On a unimodal roughness curve, coarse-to-fine equals the exhaustive sweep.
+
+    The minimum sits at an odd grid index (5250 Hz) that the coarse pass never
+    samples directly, so the refine pass must recover it to match the full
+    sweep — and it does.
+    """
+    target = float(CORRIDOR_CEILINGS_HZ[3])  # 5250 Hz, an un-sampled odd index
+    voiced_times = np.linspace(0.1, 1.0, 10)
+
+    coarse = _select_formant_analysis_corridor(
+        _UnimodalCeilingSound(target),
+        voiced_times,
+        max_number_of_formants=5,
+    )
+    full_winner = _full_sweep_winner(_UnimodalCeilingSound(target), voiced_times)
+
+    assert coarse is not None
+    assert coarse.formant_ceiling_hz == target
+    assert coarse.formant_ceiling_hz == full_winner
+
+
+def test_coarse_to_fine_scores_each_ceiling_at_most_once():
+    """Memoization: no ceiling is Burg-analysed/scored twice, and the search
+    stays within the coarse pass plus a one-or-two-point refine (fewer than the
+    exhaustive nine)."""
+    target = float(CORRIDOR_CEILINGS_HZ[3])  # forces an interior refine (two neighbours)
+    sound = _UnimodalCeilingSound(target)
+    voiced_times = np.linspace(0.1, 1.0, 10)
+
+    selection = _select_formant_analysis_corridor(
+        sound,
+        voiced_times,
+        max_number_of_formants=5,
+    )
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz in CORRIDOR_CEILINGS_HZ
+    # No ceiling evaluated more than once.
+    assert len(sound.requested_ceilings) == len(set(sound.requested_ceilings))
+    # Coarse pass plus a bounded refine (one or two neighbours), never all nine.
+    assert (
+        _COARSE_CANDIDATE_COUNT
+        <= len(sound.requested_ceilings)
+        <= _COARSE_CANDIDATE_COUNT + 2
+    )
+    assert len(sound.requested_ceilings) < len(CORRIDOR_CEILINGS_HZ)
