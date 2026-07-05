@@ -1153,3 +1153,126 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
         "configSampleRate": 48000,
         "state": "running",
     }
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None:
+    """A ``packet_batch`` frame must emit one ``onPacket`` per packet, in order.
+
+    The server coalesces a drain's packets into a single frame; practice.js keys
+    its readouts off per-packet ``onPacket`` calls, so the client has to unpack
+    the batch back into individual callbacks without reordering or dropping any.
+    """
+    source = (STATIC_DIR / "realtime-client.js").read_text()
+    harness = textwrap.dedent(
+        """
+        function FakeAudioContext() {
+          this.sampleRate = 48000;
+          this.state = 'running';
+          this.destination = {};
+          this.audioWorklet = { addModule: async () => {} };
+        }
+        FakeAudioContext.prototype.createMediaStreamSource = function () {
+          return { connect() { return this; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.createGain = function () {
+          return { gain: { value: 1 }, connect(target) { return target; }, disconnect() {} };
+        };
+        FakeAudioContext.prototype.close = function () { return Promise.resolve(); };
+
+        function FakeAudioWorkletNode() {
+          this.port = { onmessage: null, postMessage() {} };
+          this.connect = (target) => target;
+          this.disconnect = () => {};
+        }
+
+        function FakeWebSocket() {
+          this.readyState = 1;
+          this.binaryType = '';
+          this.onopen = null;
+          this.onerror = null;
+          this.onmessage = null;
+          this.onclose = null;
+          const socket = this;
+          Promise.resolve()
+            .then(() => { if (socket.onopen) socket.onopen(); })
+            .then(() => {
+              if (socket.onmessage) {
+                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+              }
+            })
+            .then(() => {
+              if (socket.onmessage) {
+                socket.onmessage({ data: JSON.stringify({
+                  type: 'packet_batch',
+                  packets: [
+                    { frame: { seq: 0 } },
+                    { frame: { seq: 1 } },
+                    { frame: { seq: 2 } },
+                  ],
+                }) });
+              }
+            });
+        }
+        FakeWebSocket.OPEN = 1;
+        FakeWebSocket.CONNECTING = 0;
+        FakeWebSocket.CLOSED = 3;
+        FakeWebSocket.prototype.send = function () {};
+        FakeWebSocket.prototype.close = function () {
+          this.readyState = 3;
+          if (this.onclose) this.onclose();
+        };
+
+        const fakeNavigator = {
+          mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+        };
+
+        (function (navigator, WebSocket, AudioWorkletNode) {
+          const window = {
+            isSecureContext: true,
+            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            AudioContext: FakeAudioContext,
+            AudioWorkletNode: AudioWorkletNode,
+            WebSocket: WebSocket,
+            apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
+            setTimeout: () => 0,
+            clearTimeout: () => {},
+          };
+          const packets = [];
+
+          __SOURCE__
+
+          (async () => {
+            const client = window.RealtimeClient.create({
+              onStatus: () => {},
+              onError: () => {},
+              onPacket: (packet) => packets.push(packet),
+            });
+            await client.start({ config: {} });
+            // Let the queued packet_batch message drain through the microtasks.
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+            console.log(JSON.stringify({
+              count: packets.length,
+              order: packets.map((packet) => packet.frame.seq),
+            }));
+          })().catch((error) => {
+            console.error(error);
+            process.exit(1);
+          });
+        })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
+        """
+    )
+    script = harness.replace("__SOURCE__", source)
+
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
+
+    assert result == {"count": 3, "order": [0, 1, 2]}

@@ -139,6 +139,86 @@ def measure_realtime_websocket_loopback(
     }
 
 
+def measure_realtime_websocket_send_calls(
+    *,
+    sample_rate_hz: int = 16_000,
+    duration_s: float = 2.0,
+    packet_duration_s: float = 0.020,
+    idle_timeout_s: float = 0.5,
+    receive_timeout_s: float = DEFAULT_RECEIVE_TIMEOUT_S,
+    app_factory: Callable[[], Any] = create_app,
+) -> dict[str, object]:
+    """Count WebSocket send calls (batch frames) against packets for one stream.
+
+    The sender coalesces a drain's packets into a single ``packet_batch`` frame,
+    so a burst of audio produces far fewer send calls than packets. Streaming a
+    burst without reading lets several packets accumulate per server-side drain;
+    the returned ``send_calls`` is the number of frames, ``packet_count`` the
+    number of packets they carried.
+    """
+    if sample_rate_hz <= 0:
+        raise ValueError("sample_rate_hz must be positive")
+    if duration_s <= 0:
+        raise ValueError("duration_s must be positive")
+    if packet_duration_s <= 0:
+        raise ValueError("packet_duration_s must be positive")
+    if idle_timeout_s <= 0:
+        raise ValueError("idle_timeout_s must be positive")
+
+    samples = _synthetic_stream(sample_rate_hz=sample_rate_hz, duration_s=duration_s)
+    packet_samples = max(1, round(packet_duration_s * sample_rate_hz))
+    chunks = [
+        samples[start : start + packet_samples] for start in range(0, len(samples), packet_samples)
+    ]
+    config = RealtimeConfig(
+        sample_rate_hz=sample_rate_hz,
+        enabled_metrics=("levels",),
+        packet_duration_s=packet_duration_s,
+    )
+
+    send_calls = 0
+    packet_count = 0
+    max_packets_per_frame = 0
+    with (
+        TestClient(app_factory()) as client,
+        client.websocket_connect(REALTIME_WS_URL) as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        started = _receive_json_with_timeout(websocket, timeout_s=receive_timeout_s)
+        if started.get("type") != "started":
+            raise RuntimeError(f"Realtime WebSocket did not start: {started}")
+
+        # Burst the whole stream, then drain frames until the output goes quiet.
+        for chunk in chunks:
+            websocket.send_bytes(chunk.astype("<f4", copy=False).tobytes())
+        while True:
+            try:
+                message = _receive_json_with_timeout(websocket, timeout_s=idle_timeout_s)
+            except TimeoutError:
+                break
+            message_type = message.get("type")
+            if message_type == "error":
+                raise RuntimeError(f"Realtime WebSocket error: {message}")
+            if message_type != "packet_batch":
+                continue
+            packets = message.get("packets")
+            if not isinstance(packets, list):
+                raise RuntimeError(f"Realtime WebSocket batch payload was invalid: {message}")
+            send_calls += 1
+            packet_count += len(packets)
+            max_packets_per_frame = max(max_packets_per_frame, len(packets))
+
+    if packet_count == 0:
+        return {"status": "skipped", "reason": "no packets emitted"}
+    return {
+        "status": "ok",
+        "packet_count": packet_count,
+        "send_calls": send_calls,
+        "max_packets_per_frame": max_packets_per_frame,
+        "mean_packets_per_frame": round(packet_count / send_calls, 3),
+    }
+
+
 def _receive_until_packet(websocket, *, timeout_s: float) -> dict[str, object]:
     # The server coalesces a drain's packets into one ``packet_batch`` frame;
     # this loopback sends one chunk then waits, so each batch carries a single

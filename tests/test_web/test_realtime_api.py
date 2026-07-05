@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
+from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.models import (
+    REALTIME_PACKET_BATCH_TYPE,
     REALTIME_PACKET_SCHEMA,
     RealtimeConfig,
     RealtimePacket,
 )
+from vocal_analyzer.web import realtime_api
 from vocal_analyzer.web.app import create_app
 
 
@@ -352,3 +355,93 @@ def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -
         payload["finalize"] = finalize
 
     assert _finalize_intent_from_start_message(payload) == expected
+
+
+def test_realtime_packets_arrive_as_batch_frames() -> None:
+    """The wire carries ``packet_batch`` frames, not per-packet ``packet`` frames.
+
+    Each frame is ``{"type": "packet_batch", "packets": [...]}`` and every packet
+    in it round-trips through :meth:`RealtimePacket.from_dict`.
+    """
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.100)
+    config = RealtimeConfig(
+        sample_rate_hz=fixture.sample_rate_hz,
+        enabled_metrics=("levels", "pitch"),
+    )
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+
+        websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        seen = 0
+        while seen < 3:
+            message = websocket.receive_json()
+            assert message["type"] == REALTIME_PACKET_BATCH_TYPE
+            assert "packet" not in message
+            batch = message["packets"]
+            assert isinstance(batch, list) and batch
+            for raw in batch:
+                RealtimePacket.from_dict(raw)
+            seen += len(batch)
+
+        websocket.send_json({"type": "discard"})
+
+
+class _FakePacket:
+    """Minimal stand-in whose ``to_dict`` marks its position in a drain."""
+
+    def __init__(self, index: int) -> None:
+        self._index = index
+
+    def to_dict(self) -> dict[str, int]:
+        return {"index": self._index}
+
+
+def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
+    """A drain that yields N packets must produce exactly one ``send_json`` call.
+
+    This is the per-drain batching invariant the perf work rests on: the wire
+    goes from ~N sends per drain to one, while carrying the same N packets.
+    """
+    stop_event = asyncio.Event()
+    drained_packets = [_FakePacket(0), _FakePacket(1), _FakePacket(2)]
+
+    class _FakeSession:
+        def __init__(self) -> None:
+            self._drained = False
+
+        def drain_packets(self) -> list[_FakePacket]:
+            if self._drained:
+                return []
+            self._drained = True
+            # Stop after this drain so the sender loop exits deterministically.
+            stop_event.set()
+            return drained_packets
+
+        @property
+        def has_pending_output(self) -> bool:
+            return False
+
+        @property
+        def error(self) -> BaseException | None:
+            return None
+
+    sent: list[dict] = []
+
+    class _FakeWebSocket:
+        application_state = WebSocketState.CONNECTED
+
+        async def send_json(self, payload: dict) -> None:
+            sent.append(payload)
+
+    asyncio.run(
+        realtime_api._send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event)
+    )
+
+    assert len(sent) == 1
+    assert sent[0]["type"] == REALTIME_PACKET_BATCH_TYPE
+    assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
