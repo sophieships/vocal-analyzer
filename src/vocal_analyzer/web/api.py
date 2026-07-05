@@ -316,25 +316,6 @@ def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float]
     return {"low": band.low, "high": band.high}
 
 
-def _session_headlines(result_blob: dict[str, Any] | None) -> tuple[dict[str, float], float | None]:
-    """Extract the headline metric values + duration from a stored result blob."""
-    raw_metrics = (result_blob or {}).get("metrics")
-    metrics = raw_metrics if isinstance(raw_metrics, list) else []
-    by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
-    headlines = {
-        key: by_key[key]["value"]
-        for key in _HEADLINE_METRIC_KEYS
-        if isinstance(by_key.get(key), dict) and by_key[key].get("value") is not None
-    }
-    duration_entry = by_key.get("duration_seconds")
-    duration = (
-        duration_entry["value"]
-        if isinstance(duration_entry, dict) and duration_entry.get("value") is not None
-        else None
-    )
-    return headlines, duration
-
-
 def run_workspace_analysis(
     workspace: AnalysisWorkspace,
     *,
@@ -1920,7 +1901,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
     _expire_jobs()
     limit = max(1, min(limit, 200))
     try:
-        jobs, next_cursor = _get_job_store().list(
+        sessions, next_cursor = _get_job_store().list_session_headlines(
             kind="analyze",
             status="done",
             label_set=True,
@@ -1948,17 +1929,16 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             ),
         )
     items = []
-    for job in jobs:
-        headlines, duration = _session_headlines(job.result)
+    for session in sessions:
         items.append(
             {
-                "id": job.id,
-                "label": job.label,
-                "timestamp": job.created_at,
-                "filename": job.filename,
-                "duration_seconds": duration,
-                "headlines": headlines,
-                "has_audio": _job_has_audio(job),
+                "id": session.id,
+                "label": session.label,
+                "timestamp": session.created_at,
+                "filename": session.filename,
+                "duration_seconds": session.duration_seconds,
+                "headlines": session.headlines,
+                "has_audio": _audio_path_exists(session.audio_path),
             }
         )
     # Current target bands (resolved profile) so Home's standing strip + trend
@@ -2073,6 +2053,16 @@ async def get_session(session_id: str) -> JSONResponse:
     )
 
 
+def _audio_path_exists(audio_path: str | None) -> bool:
+    """Whether a persisted audio sidecar path is still a readable file on disk."""
+    if not audio_path:
+        return False
+    try:
+        return Path(audio_path).exists()
+    except OSError:
+        return False
+
+
 def _job_has_audio(job: Job) -> bool:
     """Whether the job's persisted audio sidecar is still on disk.
 
@@ -2080,12 +2070,7 @@ def _job_has_audio(job: Job) -> bool:
     unavailable") instead of a dead-looking player when a session predates
     audio persistence or its sidecar was removed.
     """
-    if not job.audio_path:
-        return False
-    try:
-        return Path(job.audio_path).exists()
-    except OSError:
-        return False
+    return _audio_path_exists(job.audio_path)
 
 
 def _session_audio_response(session_id: str) -> Response:

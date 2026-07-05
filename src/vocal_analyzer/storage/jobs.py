@@ -200,6 +200,25 @@ class Job:
         )
 
 
+@dataclass(frozen=True)
+class SessionHeadline:
+    """A saved session's listing row: metadata + denormalized headline scalars.
+
+    ``headlines`` maps the headline metric keys (``f0``, ``formant_dispersion``,
+    ``pitch_expressiveness``) to their values, omitting any that are absent, in
+    the same order the web listing emits them.
+    """
+
+    id: str
+    label: str | None
+    created_at: str
+    filename: str | None
+    audio_path: str | None
+    status: JobStatus
+    headlines: dict[str, float]
+    duration_seconds: float | None
+
+
 class JobStore:
     """SQLite index plus JSON job blobs under ``jobs/<id>/``."""
 
@@ -438,16 +457,15 @@ class JobStore:
             )
         return job.with_updates(result=result_payload, updated_at=job.updated_at)
 
-    def list(
+    def _list_where(
         self,
         *,
-        kind: JobKind | None = None,
-        status: JobStatus | None = None,
-        label_set: bool | None = None,
-        limit: int = 50,
-        cursor: str | None = None,
-        skip_read_errors: bool = False,
-    ) -> tuple[list[Job], str | None]:
+        kind: JobKind | None,
+        status: JobStatus | None,
+        label_set: bool | None,
+        cursor: str | None,
+    ) -> tuple[str, list[Any]]:
+        """Build the shared WHERE clause + params for the descending job lists."""
         clauses: list[str] = []
         params: list[Any] = []
         if kind is not None:
@@ -465,6 +483,21 @@ class JobStore:
             clauses.append("(created_at, id) < (?, ?)")
             params.extend([created_at, job_id])
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        return where, params
+
+    def list(
+        self,
+        *,
+        kind: JobKind | None = None,
+        status: JobStatus | None = None,
+        label_set: bool | None = None,
+        limit: int = 50,
+        cursor: str | None = None,
+        skip_read_errors: bool = False,
+    ) -> tuple[list[Job], str | None]:
+        where, params = self._list_where(
+            kind=kind, status=status, label_set=label_set, cursor=cursor
+        )
         rows = (
             self._connect()
             .execute(
@@ -498,6 +531,100 @@ class JobStore:
             last = jobs[-1]
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
+
+    def _headline_from_row(self, row: sqlite3.Row) -> SessionHeadline | None:
+        headline_values: tuple[float | None, ...] = (
+            row["headline_f0"],
+            row["headline_formant_dispersion"],
+            row["headline_pitch_expressiveness"],
+            row["duration_seconds"],
+        )
+        if all(value is None for value in headline_values):
+            # Legacy / not-yet-backfilled row: the columns predate this row's
+            # write (or its result carried no headline metrics). Fall back to
+            # the blob so the listing matches the pre-denormalization behavior
+            # exactly. `migrate --rebuild-index` populates the columns and
+            # retires this read.
+            job = self.get(row["id"])
+            if job is None:
+                return None
+            headline_values = _extract_headline_values(job.result)
+        f0, dispersion, expressiveness, duration = headline_values
+        # Insertion order mirrors web.api._HEADLINE_METRIC_KEYS so the JSON
+        # listing is byte-identical to the blob-derived headlines.
+        headlines: dict[str, float] = {}
+        if f0 is not None:
+            headlines["f0"] = f0
+        if dispersion is not None:
+            headlines["formant_dispersion"] = dispersion
+        if expressiveness is not None:
+            headlines["pitch_expressiveness"] = expressiveness
+        return SessionHeadline(
+            id=row["id"],
+            label=row["label"],
+            created_at=row["created_at"],
+            filename=row["filename"],
+            audio_path=row["audio_path"],
+            status=row["status"],
+            headlines=headlines,
+            duration_seconds=duration,
+        )
+
+    def list_session_headlines(
+        self,
+        *,
+        kind: JobKind | None = None,
+        status: JobStatus | None = None,
+        label_set: bool | None = None,
+        limit: int = 50,
+        cursor: str | None = None,
+        skip_read_errors: bool = False,
+    ) -> tuple[list[SessionHeadline], str | None]:
+        """List session headline scalars from the denormalized columns.
+
+        The web session list only needs four scalars per row, so this reads them
+        straight from the row (no result.json parse) for backfilled rows and
+        falls back to the blob only for rows whose columns are still NULL.
+        """
+        where, params = self._list_where(
+            kind=kind, status=status, label_set=label_set, cursor=cursor
+        )
+        rows = (
+            self._connect()
+            .execute(
+                f"""
+            SELECT id, created_at, label, filename, audio_path, status,
+                   headline_f0, headline_formant_dispersion,
+                   headline_pitch_expressiveness, duration_seconds
+            FROM jobs
+            {where}
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+                [*params, limit + 1],
+            )
+            .fetchall()
+        )
+        items: list[SessionHeadline] = []
+        for row in rows[:limit]:
+            try:
+                item = self._headline_from_row(row)
+            except (JobReadError, UnsupportedSchemaVersionError):
+                if not skip_read_errors:
+                    raise
+                logger.warning(
+                    "Skipping unreadable or unsupported-schema job %s while listing headlines.",
+                    row["id"],
+                    exc_info=True,
+                )
+                continue
+            if item is not None:
+                items.append(item)
+        next_cursor = None
+        if len(rows) > limit and items:
+            last = items[-1]
+            next_cursor = encode_cursor(last.created_at, last.id)
+        return items, next_cursor
 
     def delete(self, job_id: str) -> bool:
         with self._transaction() as conn:

@@ -1539,11 +1539,11 @@ def test_profiles_offer_the_expressiveness_default_band(client):
     ],
 )
 def test_session_headlines_tolerates_malformed_blob(blob):
-    from vocal_analyzer.web.api import _session_headlines
+    from vocal_analyzer.storage.jobs import _extract_headline_values
 
-    headlines, duration = _session_headlines(blob)
-    assert headlines == {}
-    assert duration is None
+    # A missing/corrupt/valueless metric yields all-None headline scalars
+    # (f0, formant_dispersion, pitch_expressiveness, duration_seconds).
+    assert _extract_headline_values(blob) == (None, None, None, None)
 
 
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):
