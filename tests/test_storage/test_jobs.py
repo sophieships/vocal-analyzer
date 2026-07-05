@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -268,6 +269,25 @@ def test_ensure_schema_adds_columns_to_pre_change_db(tmp_path: Path) -> None:
     )
     assert sessions[0].headlines == _EXPECTED_HEADLINES
     assert sessions[0].duration_seconds == 12.5
+
+
+def test_list_session_headlines_omits_orphaned_index_rows(tmp_path: Path) -> None:
+    """An index row whose job dir is gone is omitted, matching the old get() path.
+
+    The pre-denormalization listing dropped rows whose blob was missing (crash
+    between row and blob writes, partial delete); the column fast path must not
+    resurrect them as phantom sessions that 404 on open.
+    """
+    store = JobStore(tmp_path)
+    _done_session(store, "kept")
+    _done_session(store, "orphaned", created_at="2026-01-02T00:00:00+00:00")
+    shutil.rmtree(tmp_path / "jobs" / "orphaned")
+
+    sessions, _ = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+
+    assert [s.id for s in sessions] == ["kept"]
 
 
 def test_list_session_headlines_paginates_with_cursor(tmp_path: Path) -> None:

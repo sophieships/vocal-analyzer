@@ -535,6 +535,12 @@ class JobStore:
         return jobs, next_cursor
 
     def _headline_from_row(self, row: sqlite3.Row) -> SessionHeadline | None:
+        # The pre-denormalization listing went through get(), which returns
+        # None for a missing blob — so an orphaned index row (crash between
+        # row and blob writes, partial delete) was omitted. Keep that contract
+        # with a stat; it is still far cheaper than the old read + parse.
+        if not self._job_path(row["id"]).exists():
+            return None
         headline_values: tuple[float | None, ...] = (
             row["headline_f0"],
             row["headline_formant_dispersion"],
