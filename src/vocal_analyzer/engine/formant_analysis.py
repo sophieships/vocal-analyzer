@@ -82,9 +82,14 @@ def _select_formant_analysis_corridor(
     ``_score_formant_track`` cost and each ceiling is Burg-analysed/scored at
     most once (memoized), so the winner is always one of the original
     ``CORRIDOR_CEILINGS_HZ`` grid points. For a strictly unimodal roughness
-    curve this returns the same ceiling as the exhaustive sweep while doing ~5-7
-    Burg evaluations instead of 9. Bounded drift can only appear where the
-    roughness curve is non-convex across the grid.
+    curve this returns the same ceiling as the exhaustive sweep while doing six
+    or seven Burg evaluations instead of nine (five coarse, plus one refine
+    neighbour at a grid edge or two in the interior). Bounded drift can only
+    appear where the roughness curve is non-unimodal (more than one local
+    minimum) across the grid. If every coarse candidate fails, a rescue pass
+    tries the remaining un-sampled ceilings before giving up, so total failure
+    still means all nine candidates were attempted — identical to the
+    exhaustive sweep's failure behavior.
     """
     scored: dict[int, _CorridorSelection | None] = {}
 
@@ -145,33 +150,53 @@ def _select_formant_analysis_corridor(
     ceiling_count = len(CORRIDOR_CEILINGS_HZ)
     coarse_indices = range(0, ceiling_count, CORRIDOR_COARSE_STRIDE)
 
-    # Coarse pass: sample every ``CORRIDOR_COARSE_STRIDE``-th grid point.
     best_selection: _CorridorSelection | None = None
     best_index: int | None = None
-    for index in coarse_indices:
+
+    def consider(index: int) -> None:
+        """Evaluate grid *index* and adopt it if it beats the current winner.
+
+        Candidates are ranked by ``(score, grid index)``, so an exact score tie
+        always resolves to the lower ceiling — identical to the exhaustive
+        sweep's ascending-order tie-break over the same candidates.
+        """
+        nonlocal best_selection, best_index
         candidate = evaluate(index)
-        if candidate is not None and (
-            best_selection is None or candidate.score < best_selection.score
+        if candidate is None:
+            return
+        if (
+            best_selection is None
+            or best_index is None
+            or (candidate.score, index) < (best_selection.score, best_index)
         ):
             best_selection = candidate
             best_index = index
 
-    # Refine pass: score the un-sampled 250 Hz neighbours that bracket the
-    # coarse winner, so an odd-index global minimum adjacent to the winner is
-    # not missed. Strict ``<`` keeps the lower-ceiling winner on ties, matching
-    # the exhaustive sweep's ascending-order tie-break.
+    # Coarse pass: sample every ``CORRIDOR_COARSE_STRIDE``-th grid point.
+    for index in coarse_indices:
+        consider(index)
+
     if best_index is not None:
+        # Refine pass: score the un-sampled 250 Hz neighbours that bracket the
+        # coarse winner, so an odd-index global minimum adjacent to the winner
+        # is not missed.
         for neighbor in (best_index - 1, best_index + 1):
             if 0 <= neighbor < ceiling_count:
-                candidate = evaluate(neighbor)
-                if candidate is not None and candidate.score < best_selection.score:
-                    best_selection = candidate
-                    best_index = neighbor
+                consider(neighbor)
+    else:
+        # Rescue pass: every coarse candidate failed, so there is no winner to
+        # refine around. Try the remaining un-sampled ceilings (``scored``
+        # doubles as the visited-set) before giving up, preserving the
+        # exhaustive sweep's contract that a lone valid ceiling anywhere on the
+        # grid still wins.
+        for index in range(ceiling_count):
+            if index not in scored:
+                consider(index)
 
     if best_selection is None:
         logger.warning(
-            "Corridor ceiling search failed for all %d coarse candidates.",
-            len(coarse_indices),
+            "Corridor ceiling search failed for all %d candidates.",
+            ceiling_count,
         )
         return None
 
@@ -195,7 +220,7 @@ def select_formant_ceiling_corridor(
     ``_select_formant_analysis_corridor``) and returns the grid ceiling with the
     lowest roughness cost (Escudero et al. corridor method).
 
-    Raises ``parselmouth.PraatError`` if every evaluated candidate ceiling fails.
+    Raises ``parselmouth.PraatError`` if every candidate ceiling fails.
     """
     selection = _select_formant_analysis_corridor(
         sound,
