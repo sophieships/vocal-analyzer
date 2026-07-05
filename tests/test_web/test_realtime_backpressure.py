@@ -50,7 +50,7 @@ def _receive_until(websocket, message_type: str, *, timeout_s: float = 2.0) -> d
         message = _receive_json_with_timeout(websocket, timeout_s=remaining_s)
         if message["type"] == message_type:
             return message
-        assert message["type"] == "packet"
+        assert message["type"] == "packet_batch"
 
 
 def _receive_json_with_timeout(websocket, *, timeout_s: float) -> dict:
@@ -127,10 +127,12 @@ def test_realtime_websocket_burst_reports_backpressure_status(monkeypatch) -> No
 
             packet = None
             for _ in range(8):
-                message = _receive_until(websocket, "packet")
-                candidate = message["packet"]
-                if candidate["status"]["dropped_packets"] >= 1:
-                    packet = candidate
+                message = _receive_until(websocket, "packet_batch")
+                for candidate in message["packets"]:
+                    if candidate["status"]["dropped_packets"] >= 1:
+                        packet = candidate
+                        break
+                if packet is not None:
                     break
             websocket.send_json({"type": "discard"})
             assert _receive_until(websocket, "discarded")["type"] == "discarded"

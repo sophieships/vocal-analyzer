@@ -18,7 +18,11 @@ from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
-from vocal_analyzer.realtime.models import REALTIME_CONFIG_SCHEMA, RealtimeConfig
+from vocal_analyzer.realtime.models import (
+    REALTIME_CONFIG_SCHEMA,
+    REALTIME_PACKET_BATCH_TYPE,
+    RealtimeConfig,
+)
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.web.api import submit_analysis_job_from_audio
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
@@ -667,11 +671,22 @@ async def _send_session_packets(
     stop_event: asyncio.Event,
 ) -> None:
     while not stop_event.is_set() or session.has_pending_output:
-        for packet in session.drain_packets():
+        # One send per drain: the analyzer emits ~50 packets/s, and a frame per
+        # packet meant ~50 tiny WebSocket writes/s per session. Coalescing a
+        # drain's packets into a single ``packet_batch`` frame keeps the wire
+        # data identical while collapsing the send-call count. The client fans
+        # the batch back out to per-packet ``onPacket`` callbacks.
+        packets = session.drain_packets()
+        if packets:
             if websocket.application_state != WebSocketState.CONNECTED:
                 return
             try:
-                await websocket.send_json({"type": "packet", "packet": packet.to_dict()})
+                await websocket.send_json(
+                    {
+                        "type": REALTIME_PACKET_BATCH_TYPE,
+                        "packets": [packet.to_dict() for packet in packets],
+                    }
+                )
             except (
                 BrokenResourceError,
                 ClosedResourceError,

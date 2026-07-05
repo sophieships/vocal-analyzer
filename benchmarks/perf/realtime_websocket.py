@@ -140,11 +140,14 @@ def measure_realtime_websocket_loopback(
 
 
 def _receive_until_packet(websocket, *, timeout_s: float) -> dict[str, object]:
-    message = _receive_until(websocket, "packet", timeout_s=timeout_s)
-    packet = message.get("packet")
-    if not isinstance(packet, dict):
+    # The server coalesces a drain's packets into one ``packet_batch`` frame;
+    # this loopback sends one chunk then waits, so each batch carries a single
+    # packet, but read defensively and take the first.
+    message = _receive_until(websocket, "packet_batch", timeout_s=timeout_s)
+    packets = message.get("packets")
+    if not isinstance(packets, list) or not packets or not isinstance(packets[0], dict):
         raise RuntimeError(f"Realtime WebSocket packet payload was invalid: {message}")
-    return packet
+    return packets[0]
 
 
 @contextmanager

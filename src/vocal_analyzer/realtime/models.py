@@ -11,6 +11,11 @@ from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameSco
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
 REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
+# Wire ``type`` for the frame that coalesces one drain's packets into a single
+# WebSocket send (see ``web.realtime_api._send_session_packets``). The payload
+# is ``{"type": REALTIME_PACKET_BATCH_TYPE, "packets": [packet.to_dict(), ...]}``;
+# the client fans it back out to per-packet ``onPacket`` callbacks.
+REALTIME_PACKET_BATCH_TYPE: Final[str] = "packet_batch"
 
 # Voicing level gate: frames whose pitch-window RMS sits below this never read
 # as voiced. -50 dBFS is chosen perceptually — steady room noise (fans, air

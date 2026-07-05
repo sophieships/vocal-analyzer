@@ -47,8 +47,8 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
         packets: list[RealtimePacket] = []
         while len(packets) < 5:
             message = websocket.receive_json()
-            assert message["type"] == "packet"
-            packets.append(RealtimePacket.from_dict(message["packet"]))
+            assert message["type"] == "packet_batch"
+            packets.extend(RealtimePacket.from_dict(p) for p in message["packets"])
 
         packet = packets[-1]
         assert packet.schema_version == REALTIME_PACKET_SCHEMA
@@ -63,7 +63,7 @@ def test_realtime_websocket_streams_fixture_pcm_to_packets() -> None:
             message = websocket.receive_json()
             if message["type"] == "discarded":
                 break
-            assert message["type"] == "packet"
+            assert message["type"] == "packet_batch"
 
 
 def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, monkeypatch) -> None:
@@ -108,7 +108,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
             message = websocket.receive_json()
             if message["type"] == "stopped":
                 break
-            assert message["type"] == "packet"
+            assert message["type"] == "packet_batch"
 
         assert message["held"] is True
         job_id = message["job_id"]
@@ -154,7 +154,7 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
             message = websocket.receive_json()
             if message["type"] == "stopped":
                 break
-            assert message["type"] == "packet"
+            assert message["type"] == "packet_batch"
 
         assert "held" not in message
         job = store.get(message["job_id"])
@@ -277,7 +277,7 @@ def _run_held_session_until_cap_finalizes(
             message = websocket.receive_json()
             if message["type"] == "stopped":
                 break
-            assert message["type"] == "packet"
+            assert message["type"] == "packet_batch"
 
         # The held take stays out of the session list until the user Saves it.
         sessions = client.get("/api/v1/sessions").json()
