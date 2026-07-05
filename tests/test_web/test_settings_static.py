@@ -158,10 +158,21 @@ async function render(scenario) {
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   const select = window.document.querySelector('select[aria-label="Whisper backend"]');
   if (!select) throw new Error('whisper backend <select> not found');
+  // Optional post-load interaction: pick a different backend through the real
+  // change handler (the remediation flow the warning copy points the user at).
+  if (scenario.select_backend) {
+    select.value = scenario.select_backend;
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  }
   const statusEl = window.document.querySelector('p.text-xs.text-fog2');
+  const saveBtn = Array.from(window.document.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Save changes');
+  if (!saveBtn) throw new Error('Save changes button not found');
   return {
     value: select.value,
     status: statusEl ? statusEl.textContent : null,
+    saveDisabled: saveBtn.disabled,
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
     })),
@@ -198,6 +209,13 @@ _DOM_SCENARIOS = {
     "old_server_no_capabilities": {
         "capabilities": None,
         "whisper_backend": "mlx",
+    },
+    # the remediation flow: saved backend unavailable, then the user picks an
+    # available one through the real change handler.
+    "remediate_pick_available": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "mlx",
+        "select_backend": "auto",
     },
 }
 
@@ -308,6 +326,9 @@ def test_persisted_unavailable_backend_warns_without_rewriting(
     assert rendered["status"] is not None and "isn't installed" in rendered["status"], (
         "the persisted-unavailable case must surface a warning"
     )
+    # Nothing was edited, so Save stays gated off — the warned state alone
+    # cannot trigger a write of the (still-unchanged) saved value.
+    assert rendered["saveDisabled"] is True
 
 
 def test_absent_capabilities_leaves_every_backend_enabled(
@@ -323,3 +344,26 @@ def test_absent_capabilities_leaves_every_backend_enabled(
         assert "not installed" not in opt["text"]
     assert rendered["value"] == "mlx"
     assert rendered["status"] == "No unsaved changes."
+
+
+def test_picking_an_available_backend_clears_the_warning_and_enables_save(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The recovery flow the warning copy points at ("pick another") must work:
+    starting from a persisted-unavailable backend, selecting an available one
+    through the real change handler swaps the warning for the dirty prompt
+    (unsaved-changes outranks the capability warning in syncControls' else-if
+    chain) and enables Save. Guards a refactor that keys the warning off the
+    loaded (not live) selection, or drops the status re-sync on change — every
+    existing test only observes the post-load snapshot and would miss both."""
+    rendered = backend_selector["remediate_pick_available"]
+    assert rendered["value"] == "auto", "the change handler should move the live selection"
+    assert rendered["status"] == "Unsaved changes — press Save to apply.", (
+        "picking an available backend replaces the capability warning with the dirty prompt"
+    )
+    assert "isn't installed" not in (rendered["status"] or ""), "the warning must clear"
+    assert rendered["saveDisabled"] is False, "the edit must be savable"
+    # The unavailable option stays disabled+annotated for context; only the
+    # selection moved.
+    mlx = _option(rendered, "mlx")
+    assert mlx["disabled"] is True and "not installed" in mlx["text"]
