@@ -88,7 +88,8 @@
     supportedWhisperBackends: [WHISPER_BACKEND_FALLBACK],
     // Per-host optional-feature report from GET /config. null when the server
     // omits it (an old build) — treated as all-available so the selector is
-    // never bricked. Consumed only to disable/annotate unavailable backends.
+    // never bricked. Consumed to disable/annotate unavailable backend options
+    // and to warn when the saved backend itself is unavailable.
     capabilities: null,
     // What /config last reported — the config-write baseline, so save() only
     // PUTs /config when one of these scalar config values actually changed.
@@ -289,10 +290,12 @@
     });
   }
 
-  // Whether the currently-saved whisper backend is unavailable on this host per
-  // the capability report. Drives the persisted-but-unavailable warning without
-  // ever rewriting state.whisperBackend (we annotate + warn, never silently
-  // switch the user's saved choice).
+  // Whether the currently-selected whisper backend (the saved one until the
+  // user edits — unavailable options are disabled, so an edit can only move to
+  // an available one) is unavailable on this host per the capability report.
+  // Drives the persisted-but-unavailable warning without ever rewriting
+  // state.whisperBackend (we annotate + warn, never silently switch the
+  // user's saved choice).
   function savedBackendUnavailable() {
     return !L.backendAvailability(state.capabilities, state.whisperBackend).available;
   }
@@ -309,8 +312,8 @@
     state.supportedWhisperBackends.forEach(function (value) {
       var avail = L.backendAvailability(state.capabilities, value);
       var label = whisperOptionLabel(value);
-      // Options can only hold text, so the annotation is appended to the label
-      // text via textContent (never innerHTML): "MLX (Apple Silicon) — not installed".
+      // Options can only hold text, so the annotation is appended to the
+      // label text via textContent (never innerHTML).
       var text = avail.available ? label : label + " — " + avail.annotation;
       var opt = el("option", { text: text, attrs: { value: value } });
       if (!avail.available) opt.disabled = true;
