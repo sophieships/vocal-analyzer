@@ -21,7 +21,11 @@
 //   {
 //     "view": "home" | "practice",
 //     "fetch": { "sessions": {...}, "practiceRecords": {...}, ... },
-//     "practice": { ...seed for the post-stop summary... }   // view=practice
+//     "practice": { ...seed for the post-stop summary... },  // view=practice
+//     "clicks": ["css selector", ...]  // optional: clicked in order after the
+//                                      // surface paints, so a scenario can
+//                                      // drive interactive render branches
+//                                      // (e.g. expanding a practice cluster)
 //   }
 
 import { readFileSync } from "node:fs";
@@ -321,6 +325,20 @@ async function renderScenario(scenarioPath) {
     window.location.hash = "home";
     window.VocalAnalyzerHome.activate();
     await drainMicrotasks(8);
+  }
+
+  // Optional post-paint clicks: each selector must match (a selector that
+  // matches nothing means the scenario drifted from the DOM it thinks it is
+  // driving — fail loudly, same contract as the fetch-stub routes).
+  for (const selector of scenario.clicks || []) {
+    const target = window.document.querySelector(selector);
+    if (!target) {
+      throw new Error(
+        `clicks selector matched nothing: ${selector} in ${scenarioPath}`,
+      );
+    }
+    target.click();
+    await drainMicrotasks(3);
   }
 
   const rootId = view === "practice" ? "practice-view" : "home-view";

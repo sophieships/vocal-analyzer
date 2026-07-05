@@ -1,0 +1,23 @@
+{
+  "_comment": "Two exercises pinning clusterDeltaBadge's non-improving branches — the PR's 'supportive, never punitive' contract. Glide: Jan-5 session median 75%, Jan-12 session median 55% -> the newer cluster reads a neutral fog '▼ 20% vs last time' (no rust, no failure copy). Stair: two sessions both at 60% -> the newer cluster reads 'steady vs last time'. All four clusters are multi-take so every row is a cluster row.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "targets": { "pitch": { "low": 165, "high": 255 } }
+    },
+    "practiceRecords": {
+      "items": [
+        { "id": "gl-old-a", "timestamp": "2026-01-05T10:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 70, "median_pitch_hz": 180 },
+        { "id": "gl-old-b", "timestamp": "2026-01-05T11:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 80, "median_pitch_hz": 182 },
+        { "id": "gl-new-a", "timestamp": "2026-01-12T10:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 50, "median_pitch_hz": 178 },
+        { "id": "gl-new-b", "timestamp": "2026-01-12T11:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 60, "median_pitch_hz": 179 },
+        { "id": "st-old-a", "timestamp": "2026-01-06T10:00:00Z", "exercise": "Stair", "duration_seconds": 30, "percent_in_target": 60, "median_pitch_hz": 175 },
+        { "id": "st-old-b", "timestamp": "2026-01-06T11:00:00Z", "exercise": "Stair", "duration_seconds": 30, "percent_in_target": 60, "median_pitch_hz": 176 },
+        { "id": "st-new-a", "timestamp": "2026-01-13T10:00:00Z", "exercise": "Stair", "duration_seconds": 30, "percent_in_target": 60, "median_pitch_hz": 177 },
+        { "id": "st-new-b", "timestamp": "2026-01-13T11:00:00Z", "exercise": "Stair", "duration_seconds": 30, "percent_in_target": 60, "median_pitch_hz": 178 }
+      ]
+    }
+  }
+}

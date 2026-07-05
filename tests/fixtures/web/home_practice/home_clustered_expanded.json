@@ -1,0 +1,20 @@
+{
+  "_comment": "Same records as home_clustered.json, but the scenario clicks the cluster's expand toggle after the surface paints — driving clusterRow's expanded branch at runtime (not just as source text): the three same-day takes render as indented practiceRow rows (each with its own % in target and delete affordance), the toggle flips to aria-expanded=true, and the lone earlier take still renders as its own collapsed row. Rows: 1 cluster header + 3 expanded takes + 1 single practice row = 5.",
+  "view": "home",
+  "clicks": ["[data-cluster] button[aria-expanded]"],
+  "fetch": {
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "targets": { "pitch": { "low": 165, "high": 255 } }
+    },
+    "practiceRecords": {
+      "items": [
+        { "id": "g-a", "timestamp": "2026-01-12T10:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 60, "median_pitch_hz": 185 },
+        { "id": "g-b", "timestamp": "2026-01-12T11:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 70, "median_pitch_hz": 190 },
+        { "id": "g-c", "timestamp": "2026-01-12T12:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 80, "median_pitch_hz": 195 },
+        { "id": "g-prev", "timestamp": "2026-01-05T10:00:00Z", "exercise": "Humming glide", "duration_seconds": 30, "percent_in_target": 50, "median_pitch_hz": 175 }
+      ]
+    }
+  }
+}

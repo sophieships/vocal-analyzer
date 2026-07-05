@@ -1,18 +1,51 @@
 {
-  "_comment": "Home surface with a duplicate-heavy practice day: three takes of the SAME exercise (Humming glide) on the same calendar day fold into ONE cluster row (home-math clusterPractice), plus a single earlier take of the same exercise a week before. renderRecordings renders the multi-take session as one collapsed cluster row ('3 takes · 2:00 · median 70% in target · Δ 20% vs last time'), and the lone earlier take as a single practice row — so the wall of near-identical rows becomes two legible rows. The delta compares the Jan-12 session median % (70) to the previous same-exercise session (Jan-05, 50). Individual takes stay hidden until the row is expanded, so exactly two 'Practice' pills render. No analysis sessions, so the stream is practice-only.",
+  "_comment": "Home surface with a duplicate-heavy practice day: three takes of the SAME exercise (Humming glide) on the same calendar day fold into ONE cluster row (home-math clusterPractice), plus a single earlier take of the same exercise a week before. renderRecordings renders the multi-take session as one collapsed cluster row ('3 takes \u00b7 2:00 \u00b7 median 70% in target \u00b7 \u0394 20% vs last time'), and the lone earlier take as a single practice row \u2014 so the wall of near-identical rows becomes two legible rows. The delta compares the Jan-12 session median % (70) to the previous same-exercise session (Jan-05, 50). Individual takes stay hidden until the row is expanded, so exactly two 'Practice' pills render. No analysis sessions, so the stream is practice-only.",
   "view": "home",
   "fetch": {
     "sessions": {
       "items": [],
       "next_cursor": null,
-      "targets": { "pitch": { "low": 165, "high": 255 } }
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
     },
     "practiceRecords": {
       "items": [
-        { "record_id": "g-a", "timestamp": "2026-01-12T10:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 60, "median_pitch_hz": 185 },
-        { "record_id": "g-b", "timestamp": "2026-01-12T11:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 70, "median_pitch_hz": 190 },
-        { "record_id": "g-c", "timestamp": "2026-01-12T12:00:00Z", "exercise": "Humming glide", "duration_seconds": 40, "percent_in_target": 80, "median_pitch_hz": 195 },
-        { "record_id": "g-prev", "timestamp": "2026-01-05T10:00:00Z", "exercise": "Humming glide", "duration_seconds": 30, "percent_in_target": 50, "median_pitch_hz": 175 }
+        {
+          "timestamp": "2026-01-12T10:00:00Z",
+          "exercise": "Humming glide",
+          "duration_seconds": 40,
+          "percent_in_target": 60,
+          "median_pitch_hz": 185,
+          "id": "g-a"
+        },
+        {
+          "timestamp": "2026-01-12T11:00:00Z",
+          "exercise": "Humming glide",
+          "duration_seconds": 40,
+          "percent_in_target": 70,
+          "median_pitch_hz": 190,
+          "id": "g-b"
+        },
+        {
+          "timestamp": "2026-01-12T12:00:00Z",
+          "exercise": "Humming glide",
+          "duration_seconds": 40,
+          "percent_in_target": 80,
+          "median_pitch_hz": 195,
+          "id": "g-c"
+        },
+        {
+          "timestamp": "2026-01-05T10:00:00Z",
+          "exercise": "Humming glide",
+          "duration_seconds": 30,
+          "percent_in_target": 50,
+          "median_pitch_hz": 175,
+          "id": "g-prev"
+        }
       ]
     }
   }

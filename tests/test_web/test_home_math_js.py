@@ -378,6 +378,66 @@ assert.strictEqual(M.practiceTrend(away, trendBand), null, 'movement away from b
 // No band to relate to -> no claim.
 assert.strictEqual(M.practiceTrend(rising, null), null, 'no band -> no claim');
 
+// Descending TOWARD the band from above is progress too (the 'eased' arm):
+// 290 -> 270 -> 258 with band [165,255] moves dist 35 -> 3.
+var easing = M.clusterPractice([
+  rec('e1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 290, null),
+  rec('e2', iso(2026, 5, 8, 9), 'Glide', 30, 50, 270, null),
+  rec('e3', iso(2026, 5, 15, 9), 'Glide', 30, 60, 258, null),
+]);
+var eased = M.practiceTrend(easing, trendBand);
+assert.ok(eased, 'descending toward band -> a claim');
+assert.strictEqual(eased.rising, false, 'medians eased down, not climbed');
+assert.strictEqual(eased.movedHz, 32, 'moved 32 Hz toward band (dist 35 -> 3)');
+
+// The trend window: only the most recent TREND_WINDOW (6) sessions inform
+// the claim. Eight sessions where the oldest two sat IN band (dist 0) and
+// the recent six climb from far below: comparing against the full history
+// would read as movement AWAY (0 -> 5) and claim nothing, so a claim here
+// proves the window is applied.
+var windowed = M.clusterPractice([
+  rec('x1', iso(2026, 5, 1, 9), 'Glide', 30, 70, 200, null),
+  rec('x2', iso(2026, 5, 2, 9), 'Glide', 30, 70, 200, null),
+  rec('x3', iso(2026, 5, 3, 9), 'Glide', 30, 40, 120, null),
+  rec('x4', iso(2026, 5, 4, 9), 'Glide', 30, 42, 130, null),
+  rec('x5', iso(2026, 5, 5, 9), 'Glide', 30, 44, 140, null),
+  rec('x6', iso(2026, 5, 6, 9), 'Glide', 30, 46, 150, null),
+  rec('x7', iso(2026, 5, 7, 9), 'Glide', 30, 48, 155, null),
+  rec('x8', iso(2026, 5, 8, 9), 'Glide', 30, 50, 160, null),
+]);
+var windowTrend = M.practiceTrend(windowed, trendBand);
+assert.ok(windowTrend, 'the recent-six window climbs toward band -> a claim');
+assert.strictEqual(windowTrend.movedHz, 40, 'window compares day 3 (dist 45) to day 8 (dist 5)');
+assert.strictEqual(windowTrend.spanDays, 5, 'span covers the window, not the full history');
+assert.strictEqual(windowTrend.count, 6, 'the claim reports the window size');
+
+// The 5 Hz noise floor is inclusive: exactly 5 Hz of movement claims,
+// anything under it does not.
+var atFloor = M.practiceTrend(M.clusterPractice([
+  rec('f1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 155, null),
+  rec('f2', iso(2026, 5, 8, 9), 'Glide', 30, 45, 157, null),
+  rec('f3', iso(2026, 5, 15, 9), 'Glide', 30, 50, 160, null),
+]), trendBand);
+assert.ok(atFloor && atFloor.movedHz === 5, 'exactly 5 Hz toward band still claims');
+var underFloor = M.practiceTrend(M.clusterPractice([
+  rec('f4', iso(2026, 5, 1, 9), 'Glide', 30, 40, 160, null),
+  rec('f5', iso(2026, 5, 8, 9), 'Glide', 30, 45, 162, null),
+  rec('f6', iso(2026, 5, 15, 9), 'Glide', 30, 50, 164, null),
+]), trendBand);
+assert.strictEqual(underFloor, null, 'under 5 Hz of movement is noise, not a trend');
+
+// Delta chains through consecutive same-exercise sessions: with three Glide
+// sessions (pct medians 40 -> 50 -> 65), the middle compares to the FIRST
+// and the newest compares to the MIDDLE (not to the first).
+var chain = M.clusterPractice([
+  rec('c1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 170, null),
+  rec('c2', iso(2026, 5, 2, 9), 'Glide', 30, 50, 175, null),
+  rec('c3', iso(2026, 5, 3, 9), 'Glide', 30, 65, 180, null),
+]);
+assert.strictEqual(chain[0].deltaPercentInTarget, 15, 'newest delta vs the middle session (65-50)');
+assert.strictEqual(chain[1].deltaPercentInTarget, 10, 'middle delta vs the first session (50-40)');
+assert.strictEqual(chain[2].deltaPercentInTarget, null, 'the first session has no delta');
+
 console.log('OK');
 """
 
