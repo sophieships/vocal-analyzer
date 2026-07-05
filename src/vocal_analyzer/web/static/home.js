@@ -240,16 +240,18 @@
 
   // ── block render functions ────────────────────────────────────────────────
 
-  // Hero subline with the prototype's emphasis: mono numbers, the relation
-  // phrase amber when off band / mint when inside it. Plain sentence (no
-  // colour) when there is no take or no band to relate to.
   // "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
+  // Spans under two days read "recently" (no "over 1 days"); weeks only from a
+  // true fortnight so a 12-day span isn't overstated as "2 weeks".
   function trendSpanLabel(days) {
-    if (!days || days < 1) return "recently";
-    if (days < 12) return "over " + days + " days";
+    if (!days || days < 2) return "recently";
+    if (days < 14) return "over " + days + " days";
     return "over " + Math.round(days / 7) + " weeks";
   }
 
+  // Hero subline with the prototype's emphasis: mono numbers, the relation
+  // phrase amber when off band / mint when inside it. Plain sentence (no
+  // colour) when there is no take or no band to relate to.
   function heroSubline(ctx) {
     var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
     var latest = ctx.state.sessions[0];

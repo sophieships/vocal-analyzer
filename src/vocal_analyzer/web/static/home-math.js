@@ -155,8 +155,9 @@
   //                grace: an unbroken run through yesterday still counts —
   //                the streak shouldn't read 0 before today's practice)
   //   practicedSeconds — practice duration recorded this month
-  //   practicedDays — sorted day-of-month numbers (1..N) practiced this month,
-  //                   for the consistency dot row (neutral "N days this month",
+  //   practicedDays — sorted list of the day-of-month numbers (each in
+  //                   1..daysInMonth) that had a practice take this month, for
+  //                   the consistency dot row (neutral "N days this month",
   //                   never a broken-streak framing)
   //   daysInMonth — length of the current calendar month (for the dot row grid)
   function monthStats(sessions, practiceRecords, nowMs) {
@@ -316,6 +317,8 @@
   // recent sessions (clusters come newest-first). The band-distance framing
   // means a drop toward the band from above counts as progress just as a climb
   // from below does; movement away from the band never produces a claim.
+  // Deliberately aggregates across exercises — the claim is an overall pitch
+  // read ("your practice medians"), not a per-drill one.
   //   { movedHz, rising, spanDays, count } | null
   var TREND_MIN_CLUSTERS = 3;
   var TREND_MIN_HZ = 5; // below this, the movement is noise, not a trend
