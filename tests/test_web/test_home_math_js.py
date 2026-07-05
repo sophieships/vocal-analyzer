@@ -210,6 +210,103 @@ assert.strictEqual(M.practicedLabel(9600), '2:40');
 assert.strictEqual(M.practicedLabel(7500), '2:05', 'minutes zero-pad');
 assert.strictEqual(M.practicedLabel(null), '0m');
 
+// median: middle value, even-length averages the two middles, empty -> null
+assert.strictEqual(M.median([3, 1, 2]), 2, 'odd-length median');
+assert.strictEqual(M.median([1, 2, 3, 4]), 2.5, 'even-length averages middles');
+assert.strictEqual(M.median([]), null, 'empty -> null');
+assert.strictEqual(M.median(null), null, 'null -> null');
+
+// clusterPractice: per-day, per-exercise sessions. Two takes of the same
+// exercise on the same day fold into ONE cluster (take count 2); a different
+// exercise the same day is its own cluster; a different day is its own cluster.
+// rec(id, ts, exercise, dur, pct, pitch, disp) keeps the fixtures short.
+function rec(id, ts, ex, dur, pct, pit, disp, extra) {
+  var r = {
+    id: id, timestamp: ts, exercise: ex, duration_seconds: dur,
+    percent_in_target: pct, median_pitch_hz: pit, median_dispersion_hz: disp,
+  };
+  if (extra) Object.keys(extra).forEach(function (k) { r[k] = extra[k]; });
+  return r;
+}
+var cpRecords = [
+  rec('a1', iso(2026, 5, 10, 9), 'Glide', 60, 60, 180, 1200),
+  rec('a2', iso(2026, 5, 10, 10), 'Glide', 40, 70, 190, 1220),
+  rec('b1', iso(2026, 5, 10, 11), 'Stair', 30, 50, 175, null),
+  rec('a0', iso(2026, 5, 3, 9), 'Glide', 50, 40, 160, 1100),
+];
+var clusters = M.clusterPractice(cpRecords);
+assert.strictEqual(clusters.length, 3, 'day+exercise clusters: 2x Jun10 + 1x Jun3');
+// Newest cluster first: the Stair take (11:00) is later than the Glide
+// session's latest take (10:00), so Stair leads.
+assert.strictEqual(clusters[0].exercise, 'Stair', 'newest cluster is the 11:00 Stair take');
+function clusterFor(exercise, day) {
+  return clusters.filter(function (c) {
+    return c.exercise === exercise && c.dayKey === day;
+  })[0];
+}
+var jun10 = new Date(2026, 5, 10).getFullYear() + '-5-10';
+var jun3 = new Date(2026, 5, 3).getFullYear() + '-5-3';
+var glideNew = clusterFor('Glide', jun10);
+assert.strictEqual(glideNew.takeCount, 2, 'two same-day same-exercise takes fold into one');
+assert.strictEqual(glideNew.totalSeconds, 100, 'total practiced time sums the takes');
+assert.strictEqual(glideNew.medianPitchHz, 185, 'median pitch of {180,190} = 185');
+assert.strictEqual(glideNew.medianDispersionHz, 1210, 'median dispersion {1200,1220} = 1210');
+assert.strictEqual(glideNew.medianPercentInTarget, 65, 'median % of {60,70} = 65');
+assert.strictEqual(glideNew.bestPercentInTarget, 70, 'best % is the max take');
+assert.strictEqual(glideNew.takes[0].id, 'a2', 'takes are newest-first within a cluster');
+// Delta vs the previous same-exercise session (Jun 3 Glide median % = 40)
+assert.strictEqual(glideNew.deltaPercentInTarget, 25, 'Jun-10 Glide 65% up 25 from Jun-3 40%');
+// The oldest Glide session has no earlier same-exercise cluster -> no delta.
+var glideOld = clusterFor('Glide', jun3);
+assert.strictEqual(glideOld.deltaPercentInTarget, null, 'first session of an exercise: no delta');
+// A single Stair session: no earlier Stair cluster, dispersion absent -> null.
+var stair = clusterFor('Stair', jun10);
+assert.strictEqual(stair.takeCount, 1, 'the lone Stair take is its own cluster');
+assert.strictEqual(stair.medianDispersionHz, null, 'no dispersion samples -> null (no fake 0)');
+assert.strictEqual(stair.deltaPercentInTarget, null, 'the only Stair session carries no delta');
+
+// clusterPractice absorbs duplicate-heavy data: 30 identical dupes of one
+// take collapse to a single cluster with a take count of 30, not 30 rows.
+var dupes = [];
+for (var i = 0; i < 30; i++) {
+  dupes.push(rec('dup-' + i, iso(2026, 5, 12, 9), 'Glide', 42, 62, 188, null));
+}
+var dupClusters = M.clusterPractice(dupes);
+assert.strictEqual(dupClusters.length, 1, 'duplicate records absorb into one cluster');
+assert.strictEqual(dupClusters[0].takeCount, 30, 'the dupes count as takes, not rows');
+assert.strictEqual(dupClusters[0].medianPercentInTarget, 62, 'identical dupes keep the median');
+
+// Free practice (exercise null) clusters by day too, and is kept distinct
+// from a named exercise on the same day.
+var freeClusters = M.clusterPractice([
+  rec('f1', iso(2026, 5, 14, 9), null, 30, 55, 170, null),
+  rec('f2', iso(2026, 5, 14, 10), null, 30, 65, 180, null),
+  rec('g1', iso(2026, 5, 14, 11), 'Glide', 30, 75, 190, null),
+]);
+assert.strictEqual(freeClusters.length, 2, 'free practice and a named exercise stay separate');
+var freeCluster = freeClusters.filter(function (c) { return c.exercise === null; })[0];
+assert.strictEqual(freeCluster.takeCount, 2, 'both free-practice takes fold together');
+
+// clusterPractice tolerates PR-A-shaped records (self_rating / feedback_mode /
+// stage_kind) AND legacy records without them — extra fields are ignored, so
+// both shapes cluster identically. B must tolerate both by construction.
+var mixedClusters = M.clusterPractice([
+  rec('legacy', iso(2026, 5, 15, 9), 'Glide', 30, 60, 180, null),
+  rec('pra', iso(2026, 5, 15, 10), 'Glide', 30, 80, 200, null, {
+    self_rating: 4, feedback_mode: 'glance', stage_kind: 'drill',
+  }),
+]);
+assert.strictEqual(mixedClusters.length, 1, 'records with/without PR-A fields cluster together');
+assert.strictEqual(mixedClusters[0].takeCount, 2, 'both shapes count as takes');
+assert.strictEqual(mixedClusters[0].medianPitchHz, 190, 'aggregation ignores the extra fields');
+
+// Empty / junk input never throws.
+assert.deepStrictEqual(M.clusterPractice(null), [], 'null -> []');
+assert.deepStrictEqual(M.clusterPractice([]), [], 'empty -> []');
+var undated = M.clusterPractice([rec('x', 'not-a-date', 'Glide', 30, 50, null, null)]);
+assert.strictEqual(undated.length, 1, 'an undated record still clusters');
+assert.strictEqual(undated[0].at, 0, 'an unparseable timestamp sorts to the end (at=0)');
+
 console.log('OK');
 """
 

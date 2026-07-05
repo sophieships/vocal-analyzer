@@ -183,7 +183,100 @@
     return { sessions: monthCount, streakDays: streak, practicedSeconds: practicedSeconds };
   }
 
+  // Median of a numeric list (already finite; caller filters). Even-length
+  // lists average the two middle values. Empty -> null (no fake zero).
+  function median(values) {
+    if (!values || !values.length) return null;
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  // Local calendar day key ("2026-5-9") — the same shape monthStats uses, so
+  // "one practice session" means one day the same way everywhere.
+  function dayKeyOf(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+  }
+
+  // Group practice records into per-day, per-exercise clusters — one "practice
+  // session" per (calendar day, exercise). This is what makes the Home activity
+  // wall legible: dozens of near-identical rows (and the duplicate records seen
+  // in the wild) collapse into one row per session with a take count. Duplicates
+  // are absorbed as extra takes rather than deduped away (dedup is a separate,
+  // riskier change) — clustering makes them cosmetic.
+  //
+  // Each cluster exposes: takes (raw records, newest-first), takeCount, total
+  // practiced seconds, median pitch/dispersion, best/median % in target, and the
+  // delta in median % in target vs the previous (older) cluster of the SAME
+  // exercise (null when there's no earlier same-exercise session). Records with
+  // an unparseable timestamp cluster under an "undated" day and sort to the end
+  // (at=0). Unknown fields (e.g. a future self_rating) are ignored, so legacy and
+  // PR-A-shaped records cluster the same way. Pure; newest cluster first.
+  function clusterPractice(records) {
+    var groups = Object.create(null);
+    var order = [];
+    (records || []).forEach(function (rec) {
+      if (!rec) return;
+      var parsed = Date.parse(rec.timestamp);
+      var at = isNaN(parsed) ? 0 : parsed;
+      var dayKey = at ? dayKeyOf(at) : "undated";
+      var exercise = rec.exercise == null ? null : rec.exercise;
+      var key = dayKey + "|" + (exercise == null ? "" : exercise);
+      var c = groups[key];
+      if (!c) {
+        c = groups[key] = {
+          key: key, dayKey: dayKey, exercise: exercise, at: at,
+          takes: [], totalSeconds: 0, _pitch: [], _disp: [], _pct: [],
+        };
+        order.push(key);
+      }
+      c.takes.push(rec);
+      if (at > c.at) c.at = at;
+      if (rec.duration_seconds && !isNaN(rec.duration_seconds)) c.totalSeconds += Number(rec.duration_seconds);
+      if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz)) c._pitch.push(Number(rec.median_pitch_hz));
+      if (rec.median_dispersion_hz != null && !isNaN(rec.median_dispersion_hz)) c._disp.push(Number(rec.median_dispersion_hz));
+      if (rec.percent_in_target != null && !isNaN(rec.percent_in_target)) c._pct.push(Number(rec.percent_in_target));
+    });
+    var clusters = order.map(function (key) {
+      var c = groups[key];
+      c.takes.sort(function (a, b) { return (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0); });
+      return {
+        key: c.key,
+        dayKey: c.dayKey,
+        exercise: c.exercise,
+        at: c.at,
+        takes: c.takes,
+        takeCount: c.takes.length,
+        totalSeconds: c.totalSeconds,
+        medianPitchHz: median(c._pitch),
+        medianDispersionHz: median(c._disp),
+        medianPercentInTarget: median(c._pct),
+        bestPercentInTarget: c._pct.length ? Math.max.apply(null, c._pct) : null,
+        deltaPercentInTarget: null,
+      };
+    });
+    // Delta vs the previous same-exercise session: walk each exercise oldest ->
+    // newest so a cluster's delta compares it to the session right before it.
+    var prevByExercise = Object.create(null);
+    clusters
+      .slice()
+      .sort(function (a, b) { return a.at - b.at; })
+      .forEach(function (c) {
+        var exKey = c.exercise == null ? "" : c.exercise;
+        var prev = prevByExercise[exKey];
+        if (prev && prev.medianPercentInTarget != null && c.medianPercentInTarget != null) {
+          c.deltaPercentInTarget = c.medianPercentInTarget - prev.medianPercentInTarget;
+        }
+        prevByExercise[exKey] = c;
+      });
+    clusters.sort(function (a, b) { return b.at - a.at; });
+    return clusters;
+  }
+
   root.vaHomeMath = {
+    median: median,
+    clusterPractice: clusterPractice,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,
