@@ -13,6 +13,12 @@ MID_FORMANT_CEILING_HZ = 5250.0
 HIGH_FORMANT_CEILING_HZ = 5500.0
 
 CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
+# Coarse-to-fine stride over ``CORRIDOR_CEILINGS_HZ``: the coarse pass samples
+# every ``CORRIDOR_COARSE_STRIDE``-th grid point (2 -> 4500/5000/5500/6000/6500,
+# five Burg evaluations), then a refine pass evaluates the un-sampled 250 Hz
+# neighbours bracketing the coarse winner. The winner is always one of the
+# original nine grid ceilings.
+CORRIDOR_COARSE_STRIDE = 2
 FORMANT_TRACK_NAN_PENALTY = 1e6
 
 logger = logging.getLogger(__name__)
@@ -68,10 +74,36 @@ def _select_formant_analysis_corridor(
     *,
     max_number_of_formants: int,
 ) -> _CorridorSelection | None:
-    """Return the lowest-cost corridor candidate, reusing the winning Formant."""
-    best_selection: _CorridorSelection | None = None
+    """Return the lowest-cost corridor candidate via a coarse-to-fine search.
 
-    for ceiling in CORRIDOR_CEILINGS_HZ:
+    A coarse pass scores every ``CORRIDOR_COARSE_STRIDE``-th ceiling on the
+    grid, then a refine pass scores the un-sampled 250 Hz neighbours bracketing
+    the coarse winner. Every candidate is scored with the identical
+    ``_score_formant_track`` cost and each ceiling is Burg-analysed/scored at
+    most once (memoized), so the winner is always one of the original
+    ``CORRIDOR_CEILINGS_HZ`` grid points. For a strictly unimodal roughness
+    curve this returns the same ceiling as the exhaustive sweep while doing six
+    or seven Burg evaluations instead of nine (five coarse, plus one refine
+    neighbour at a grid edge or two in the interior). Bounded drift can only
+    appear where the roughness curve is non-unimodal (more than one local
+    minimum) across the grid. If every coarse candidate fails, a rescue pass
+    tries the remaining un-sampled ceilings before giving up, so total failure
+    still means all nine candidates were attempted — identical to the
+    exhaustive sweep's failure behavior.
+    """
+    scored: dict[int, _CorridorSelection | None] = {}
+
+    def evaluate(index: int) -> _CorridorSelection | None:
+        """Burg-analyse and score the ceiling at grid *index* (memoized).
+
+        Returns ``None`` for a benign per-candidate failure so a later valid
+        ceiling can still win; caches the outcome so no ceiling is ever
+        Burg-analysed or scored twice within one search.
+        """
+        if index in scored:
+            return scored[index]
+
+        ceiling = CORRIDOR_CEILINGS_HZ[index]
         try:
             formant = sound.to_formant_burg(
                 maximum_formant=float(ceiling),
@@ -87,7 +119,8 @@ def _select_formant_analysis_corridor(
                 float(ceiling),
                 exc_info=True,
             )
-            continue
+            scored[index] = None
+            return None
         except (TypeError, ValueError, OverflowError):
             # The numeric/domain failure modes scoring can legitimately raise
             # (degenerate arrays, overflow). Matches the project's Praat numeric
@@ -103,19 +136,67 @@ def _select_formant_analysis_corridor(
                 float(ceiling),
                 exc_info=True,
             )
-            continue
+            scored[index] = None
+            return None
 
-        if best_selection is None or score < best_selection.score:
-            best_selection = _CorridorSelection(
-                formant=formant,
-                formant_ceiling_hz=float(ceiling),
-                score=score,
-            )
+        selection = _CorridorSelection(
+            formant=formant,
+            formant_ceiling_hz=float(ceiling),
+            score=score,
+        )
+        scored[index] = selection
+        return selection
+
+    ceiling_count = len(CORRIDOR_CEILINGS_HZ)
+    coarse_indices = range(0, ceiling_count, CORRIDOR_COARSE_STRIDE)
+
+    best_selection: _CorridorSelection | None = None
+    best_index: int | None = None
+
+    def consider(index: int) -> None:
+        """Evaluate grid *index* and adopt it if it beats the current winner.
+
+        Candidates are ranked by ``(score, grid index)``, so an exact score tie
+        always resolves to the lower ceiling — identical to the exhaustive
+        sweep's ascending-order tie-break over the same candidates.
+        """
+        nonlocal best_selection, best_index
+        candidate = evaluate(index)
+        if candidate is None:
+            return
+        if (
+            best_selection is None
+            or best_index is None
+            or (candidate.score, index) < (best_selection.score, best_index)
+        ):
+            best_selection = candidate
+            best_index = index
+
+    # Coarse pass: sample every ``CORRIDOR_COARSE_STRIDE``-th grid point.
+    for index in coarse_indices:
+        consider(index)
+
+    if best_index is not None:
+        # Refine pass: score the un-sampled 250 Hz neighbours that bracket the
+        # coarse winner, so an odd-index global minimum adjacent to the winner
+        # is not missed.
+        for neighbor in (best_index - 1, best_index + 1):
+            if 0 <= neighbor < ceiling_count:
+                consider(neighbor)
+    else:
+        # Rescue pass: every coarse candidate failed, so there is no winner to
+        # refine around. Try the remaining un-sampled ceilings (``scored``
+        # doubles as the visited-set) before giving up, preserving the
+        # exhaustive sweep's contract that a lone valid ceiling anywhere on the
+        # grid still wins.
+        for index in range(ceiling_count):
+            if index not in scored:
+                consider(index)
 
     if best_selection is None:
         logger.warning(
             "Corridor ceiling search failed for all %d candidates.",
-            len(CORRIDOR_CEILINGS_HZ),
+            ceiling_count,
         )
         return None
 
@@ -135,8 +216,9 @@ def select_formant_ceiling_corridor(
 ) -> float:
     """Pick the Burg ceiling that produces the smoothest formant tracks.
 
-    Evaluates each candidate in CORRIDOR_CEILINGS_HZ and returns the ceiling
-    with the lowest roughness cost (Escudero et al. corridor method).
+    Runs a coarse-to-fine search over CORRIDOR_CEILINGS_HZ (see
+    ``_select_formant_analysis_corridor``) and returns the grid ceiling with the
+    lowest roughness cost (Escudero et al. corridor method).
 
     Raises ``parselmouth.PraatError`` if every candidate ceiling fails.
     """
