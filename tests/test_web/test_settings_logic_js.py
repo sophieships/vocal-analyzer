@@ -91,6 +91,49 @@ assert.deepStrictEqual(L.clampBand('expressiveness', 0.1, 20), { low: 0.5, high:
 assert.deepStrictEqual(L.clampBand('expressiveness', 2.5, 5), { low: 2.5, high: 5 });
 assert.strictEqual(L.DOMAINS.expressiveness.unit, 'ST');
 
+// backendAvailability: gate whisper-backend options on the /config capabilities.
+const capsBoth = { transcription: { faster_whisper: true, mlx: true } };
+const capsNoMlx = { transcription: { faster_whisper: true, mlx: false } };
+const capsNone = { transcription: { faster_whisper: false, mlx: false } };
+const MISSING = L.BACKEND_MISSING_ANNOTATION;
+assert.strictEqual(MISSING, 'not installed');
+
+// a specific backend is available iff its capability key is true
+assert.deepStrictEqual(
+  L.backendAvailability(capsBoth, 'mlx'), { available: true, annotation: null }
+);
+assert.deepStrictEqual(
+  L.backendAvailability(capsNoMlx, 'mlx'), { available: false, annotation: MISSING }
+);
+// hyphenated option value maps to the underscore capability key
+assert.strictEqual(L.backendAvailability(capsNoMlx, 'faster-whisper').available, true,
+  'faster-whisper option maps to faster_whisper key');
+assert.strictEqual(L.backendAvailability(capsNone, 'faster-whisper').available, false);
+assert.deepStrictEqual(
+  L.backendAvailability(capsNone, 'faster-whisper'), { available: false, annotation: MISSING }
+);
+// auto = at least one transcription backend installed
+assert.strictEqual(L.backendAvailability(capsBoth, 'auto').available, true);
+assert.strictEqual(L.backendAvailability(capsNoMlx, 'auto').available, true,
+  'auto stays available when only faster-whisper is installed');
+assert.deepStrictEqual(
+  L.backendAvailability(capsNone, 'auto'), { available: false, annotation: MISSING },
+  'auto is unavailable only when neither backend is installed'
+);
+// absent/old-server capabilities -> everything available (never brick the selector)
+assert.deepStrictEqual(L.backendAvailability(null, 'mlx'), { available: true, annotation: null });
+assert.deepStrictEqual(
+  L.backendAvailability(undefined, 'faster-whisper'), { available: true, annotation: null }
+);
+assert.deepStrictEqual(L.backendAvailability({}, 'mlx'), { available: true, annotation: null },
+  'no transcription sub-object -> treated as available');
+assert.deepStrictEqual(
+  L.backendAvailability({ transcription: null }, 'mlx'), { available: true, annotation: null }
+);
+// a backend the report does not describe stays available (don't disable the unknown)
+assert.strictEqual(L.backendAvailability(capsBoth, 'whisper-cpp').available, true,
+  'an unreported backend is not disabled');
+
 console.log('OK');
 """
 
