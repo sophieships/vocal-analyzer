@@ -397,6 +397,36 @@ def test_practice_live_contour_score_renders_from_packets(
     assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
     assert "Pitch Glide contour" in dom, "contour strip did not label its exercise"
     assert "on contour 100%" in dom, "on-contour percentage did not accumulate to 100%"
+    # The armed exercise also surfaces its external-focus cue card.
+    assert 'data-block="cue"' in dom, "external-focus cue card missing"
+    assert "Let the note float up." in dom, "cue copy did not render"
+
+
+def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The redesigned recap leads with the ear: a listen-back player for the
+    held take, a 1-5 self-rating, and the objective numbers blurred until the
+    take is rated (or explicitly revealed).
+
+    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
+    averaging 70% in band; the take reads 100% in band, so the delta caption
+    reports the gain. The numbers block still carries the `blurred` gate class
+    (unrated in the render), proving the ear-first reveal.
+    """
+    dom = _render(rendered_scenarios, "practice_recap_earfirst.json")
+    assert 'data-block="summary"' in dom, "recap block missing"
+    # Listen-back player for the held take.
+    assert "Listen back first" in dom, "listen-back player missing for a held take"
+    assert "<audio" in dom, "recap audio element missing"
+    assert "/jobs/held-abc123/audio" in dom, "audio not pointed at the held take"
+    # Ear-first self-rating with the numbers gated behind the `blurred` class.
+    assert "by ear — before the numbers" in dom, "self-rating prompt missing"
+    assert 'class="rate-dot"' in dom, "self-rating dots missing"
+    assert "recap-numbers blurred" in dom, "numbers should stay blurred until rated"
+    assert "show the numbers without rating" in dom, "the reveal escape hatch is missing"
+    # Delta vs the user's recent average (100% take vs a 70% average = +30).
+    assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
 
 
 def _save_button(dom: str) -> str:

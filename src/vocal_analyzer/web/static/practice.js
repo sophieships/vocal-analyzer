@@ -119,6 +119,10 @@
     // Live exercise-contour scoring, driven by packet.exercise (ExerciseFrameScore).
     // Populated when a drill/phrase exercise with a target contour is armed.
     contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
+    // Recap: the ear-first self-rating for the current take (null until rated),
+    // and the loaded practice records used to compute the "vs recent" delta.
+    selfRating: null,
+    practiceRecords: [],
   };
   // DOM handles created in build()
   var ui = {};
@@ -665,6 +669,15 @@
         el("p", { class: "text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed", text: "Still listening — you'll get the full read in the recap." }),
       ] }),
     ] });
+    // External-focus cue card (prototype): the exercise's coaching cue in
+    // "brighter, like calling across a room" language — never internal-focus
+    // ("raise your larynx"). Stays visible in every feedback mode; hidden for
+    // free practice (no cue). Copy comes from exercise.cue.
+    ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
+    ui.cueCard = el("div", { class: "cue-card mt-5 rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
+      el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
+      ui.cueText,
+    ] });
     // The hero's left bay is a two-state machine: live gauges while idle or
     // running, the session recap once a take ends. The recap borrows the same
     // prime space the gauges held, so the whole decision — headline, numbers,
@@ -682,6 +695,7 @@
       ] }),
       ui.gaugeZone,
       ui.blindCard,
+      ui.cueCard,
     ] });
     ui.recapPanel = buildRecap();
     // Post-save confirmation that says where the session went (it reads as
@@ -879,6 +893,13 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+    // External-focus cue card: shown when the exercise carries a cue, hidden
+    // for free practice (or an exercise without one).
+    if (ui.cueCard) {
+      var cue = exercise && exercise.cue;
+      ui.cueText.textContent = cue || "";
+      ui.cueCard.style.display = cue ? "" : "none";
+    }
     setupExerciseContour(); // (re)draw or hide the live contour for this exercise
   }
 
@@ -1051,20 +1072,84 @@
   // decision this state holds — Save or Discard.
   function buildRecap() {
     ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
-    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-7 text-center" });
+    // Listen-back: the held take's own audio (GET /jobs/{id}/audio). Native
+    // controls keep it accessible; the block hides when the take wasn't held
+    // (a connection drop leaves no audio, so the recap degrades to numbers).
+    ui.recapAudio = el("audio", { class: "w-full mt-3", attrs: { controls: "", preload: "none" } });
+    ui.recapPlayer = el("div", { class: "recap-player w-full", style: "display:none", children: [
+      el("p", { class: "kicker justify-center mb-2", text: "Listen back first" }),
+      ui.recapAudio,
+    ] });
+    // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
+    // OR explicitly asks to see them — the ear leads, and it is never forced.
+    ui.ratingDots = [];
+    var dotsRow = el("div", { class: "flex items-center justify-center gap-2.5 mt-3" });
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: "not yet" }));
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var dot = el("button", { class: "rate-dot", text: String(n),
+        attrs: { type: "button", "aria-label": n + " of 5" },
+        on: { click: function () { rateTake(n); } } });
+      ui.ratingDots.push(dot);
+      dotsRow.appendChild(dot);
+    });
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "that's her" }));
+    ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
+      el("p", { class: "font-600", text: "How close did that sound to the voice you're building?" }),
+      el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
+      dotsRow,
+      el("a", { class: "reset-link mt-3 inline-block", attrs: { href: "#", role: "button" },
+        text: "show the numbers without rating",
+        on: { click: function (e) { e.preventDefault(); revealNumbers(); } } }),
+    ] });
+    // The numbers, blurred until rated/skipped. summaryStats keeps its existing
+    // shape (finishSession fills it) so the objective read is unchanged.
+    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-5 text-center" });
+    ui.recapDelta = el("p", { class: "text-fog2 text-sm mt-4 leading-relaxed", text: "" });
+    ui.numbersBlock = el("div", { class: "recap-numbers blurred w-full mt-6", children: [
+      el("p", { class: "kicker justify-center mb-3", text: "Now the numbers" }),
+      ui.summaryStats,
+      ui.recapDelta,
+    ] });
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
     ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
     ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+    // Saving a take in a guided session also advances the ladder; say so.
+    ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
     // Save failures report here, under the button the user just clicked —
     // the top-bar status line is across the page and easy to miss.
     ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)" });
     return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
-      el("p", { class: "kicker justify-center mb-2", text: "Session summary" }),
+      el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
       ui.summaryHeadline,
-      ui.summaryStats,
+      ui.recapPlayer,
+      ui.ratingBlock,
+      ui.numbersBlock,
       ui.summaryActions,
+      ui.saveHint,
       ui.saveError,
     ] });
+  }
+
+  // Ear-first rating: record the 1–5 self-rating, light the dots up to it, and
+  // reveal the numbers. Ignored once the take has been saved (buttons gone).
+  function rateTake(n) {
+    state.selfRating = n;
+    ui.ratingDots.forEach(function (dot, i) { dot.classList.toggle("on", i < n); });
+    revealNumbers();
+  }
+
+  // Reveal the objective numbers (un-blur). Reached by rating or by the explicit
+  // "show the numbers" escape — the gate never forces a rating.
+  function revealNumbers() {
+    if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+  }
+
+  // Reset the rating gate for a fresh recap: clear the rating, re-blur the
+  // numbers, and dim every dot.
+  function resetRatingGate() {
+    state.selfRating = null;
+    if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
+    (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); });
   }
 
   function showRecap() {
@@ -1106,6 +1191,7 @@
     state.inTargetS = 0;
     state.resStableS = 0;
     state.resInTargetS = 0;
+    state.selfRating = null;
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
@@ -1282,6 +1368,10 @@
     // exercise field is a display label (PracticeRecordCreate), so store the
     // human title, not the library id the select carries.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    // Snapshot the guided-session context the take was practiced under, so Save
+    // records what was actually done even though resetTransport re-enables the
+    // controls (and a stage advance may move on) before Save is clicked.
+    var stageKind = activeStageKind();
     state.lastSummary = {
       duration: durationS,
       summary: summary,
@@ -1295,9 +1385,24 @@
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
       heldJobId: state.heldJobId,
+      // Guided-session metadata (all optional; free practice leaves them null).
+      feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind) : state.feedbackMode,
+      stageKind: stageKind,
+      planId: state.plan ? state.plan.planId : null,
     };
     state.heldJobId = null;
     resetTransport("Stopped.");
+    resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
+
+    // Listen-back player: point it at the held take's audio, or hide it when
+    // there is no held job (a connection drop left no audio to review).
+    if (state.lastSummary.heldJobId && api.getJobAudio) {
+      ui.recapAudio.setAttribute("src", api.getJobAudio(state.lastSummary.heldJobId));
+      ui.recapPlayer.style.display = "";
+    } else {
+      ui.recapAudio.removeAttribute("src");
+      ui.recapPlayer.style.display = "none";
+    }
 
     ui.summaryHeadline.textContent =
       clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
@@ -1317,12 +1422,31 @@
           el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
         ] }));
       });
+    // Delta vs the user's recent average for this exercise (loaded practice
+    // records) — supportive framing, and silent when there's nothing to compare.
+    var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
+    var delta = L.percentDelta(summary.percentInTarget, recentAvg);
+    ui.recapDelta.textContent = delta
+      ? recapDeltaText(delta)
+      : "This one's your first for this exercise — future takes will compare against it.";
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.saveBtn.disabled = false;
+    // The "moves you to the next stage" hint only applies inside a guided ladder.
+    ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
     ui.saveError.style.display = "none";
     showRecap();
+  }
+
+  // Supportive one-liner for the in-band delta vs the recent average. Never
+  // punitive: a dip reads as "a little under", not a failure.
+  function recapDeltaText(delta) {
+    var avg = Math.round(delta.average);
+    var mag = Math.abs(Math.round(delta.delta));
+    if (delta.direction === "up") return "Up " + mag + " points from your recent " + avg + "% average.";
+    if (delta.direction === "down") return "A little under your recent " + avg + "% average — some days sit lower, that's normal.";
+    return "Right around your recent " + avg + "% average.";
   }
 
   function discardSummary() {
@@ -1413,6 +1537,12 @@
           median_dispersion_hz: s.summary.medianDispersion,
           target_low: state.target.low,
           target_high: state.target.high,
+          // Guided-session metadata (all optional; null in free practice). The
+          // self-rating is read now — the user set it in the recap before Save.
+          self_rating: state.selfRating,
+          feedback_mode: s.feedbackMode,
+          stage_kind: s.stageKind,
+          plan_id: s.planId,
           // Never link a session that will not exist — a dangling id renders
           // as "no session" on Home, which would bury the expiry silently.
           session_id: outcome.linked ? s.heldJobId : null,
@@ -1440,6 +1570,7 @@
       state.lastSummary = null;
       showGauges();
       advanceStage(); // move the ladder to the next rung after a saved take
+      loadPracticeRecords(); // keep the recap delta fresh for the next take
       ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.error("Practice save failed", err);
@@ -1515,6 +1646,21 @@
     });
   }
 
+  // Load recent practice records so the recap can show a "vs your recent
+  // average" delta. Best-effort: a failure just omits the delta (the recap
+  // says so), never blocks the surface.
+  function loadPracticeRecords() {
+    if (!api.practiceRecords) return Promise.resolve();
+    return fetch(api.practiceRecords()).then(function (r) {
+      if (!r.ok) throw new Error("practice records fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
+      state.practiceRecords = (data && data.items) || [];
+    }).catch(function (err) {
+      console.warn("Practice records load failed; the recap delta is omitted.", err);
+    });
+  }
+
   // ── activation ─────────────────────────────────────────────────────────────
 
   // A single, minimal loading indicator (three muted dots pulsing via the
@@ -1563,6 +1709,7 @@
       loadTarget();
       loadExercises();
       loadProfileName();
+      loadPracticeRecords();
       updateProvenance();
       return;
     }
@@ -1572,6 +1719,7 @@
     // if a fetch fails; the safety timer guards against a hung request.
     showLoader(true);
     loadExercises(); // non-blocking: fills the (closed) exercise select in place
+    loadPracticeRecords(); // non-blocking: seeds the recap's "vs recent" delta
     var revealed = false;
     function reveal() {
       if (revealed) return;

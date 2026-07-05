@@ -304,6 +304,35 @@
     return parts.join(" ");
   }
 
+  // ── recap aggregation (ear-first review) ──────────────────────────────────
+  // Average percent_in_target across recent practice records, preferring the
+  // records for the same exercise label (so "your recent average" compares like
+  // with like), and falling back to all records when none match. null when
+  // there is nothing to compare against, so the caller shows no delta.
+  function recentPercentAverage(records, exerciseTitle) {
+    var list = (records || []).filter(function (r) {
+      return r && typeof r.percent_in_target === "number" && isFinite(r.percent_in_target);
+    });
+    if (!list.length) return null;
+    var matched = exerciseTitle
+      ? list.filter(function (r) { return r.exercise === exerciseTitle; })
+      : [];
+    var use = matched.length ? matched : list;
+    var sum = 0;
+    use.forEach(function (r) { sum += r.percent_in_target; });
+    return sum / use.length;
+  }
+
+  // Compare a take's in-band % against a recent average. null average (nothing
+  // to compare) -> null. `direction` uses a small deadband so a couple of
+  // points of noise never reads as a "trend" up or down — supportive, honest.
+  function percentDelta(current, average) {
+    if (average == null || current == null || isNaN(current)) return null;
+    var delta = current - average;
+    var direction = delta > 1 ? "up" : delta < -1 ? "down" : "flat";
+    return { delta: delta, direction: direction, average: average };
+  }
+
   // ── exercise contour scoring (from streamed packet.exercise) ──────────────
   // Build the target-contour SVG path for an exercise's target points across one
   // loop of its duration. x maps exercise time (0..duration) to the strip width;
@@ -414,6 +443,8 @@
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,
+    recentPercentAverage: recentPercentAverage,
+    percentDelta: percentDelta,
     tracePath: tracePath,
     contourPath: contourPath,
     contourObservedPoint: contourObservedPoint,

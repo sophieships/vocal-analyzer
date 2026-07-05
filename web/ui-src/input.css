@@ -695,6 +695,47 @@
     display: block;
   }
 
+  /* — ear-first recap: rating gate + self-rating dots (Practice) — */
+  /* The objective numbers stay blurred until the take is rated (or the user
+     explicitly asks to see them) — the ear leads, never forced. */
+  .blurred {
+    filter: blur(9px);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+    transition:
+      filter 0.5s ease,
+      opacity 0.5s ease;
+  }
+  .rate-dot {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    color: var(--fog-2);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .rate-dot:hover {
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+  }
+  .rate-dot.on {
+    background: color-mix(in srgb, var(--amber-fill) 18%, transparent);
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+    box-shadow: 0 0 9px var(--glow);
+  }
+
   /* — feedback ring + live trace (Practice) — */
   .ring-track {
     stroke: var(--line);

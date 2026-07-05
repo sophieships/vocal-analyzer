@@ -195,9 +195,16 @@ def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     # No double-submit: the button disarms on click and re-arms on failure.
     assert "ui.saveBtn.disabled = true" in source
     assert "ui.saveBtn.disabled = false" in source
-    # Read order matches decision order: headline, the numbers, then act.
-    assert source.index("ui.summaryHeadline,") < source.index("ui.summaryStats,")
-    assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
+    # Ear-first read order in the recap: listen back → self-rate → the (gated)
+    # numbers → act. The rating leads the numbers by design.
+    order = [
+        "ui.recapPlayer,",
+        "ui.ratingBlock,",
+        "ui.numbersBlock,",
+        "ui.summaryActions,",
+    ]
+    positions = [source.index(marker) for marker in order]
+    assert positions == sorted(positions), "recap children are out of ear-first order"
 
 
 def test_practice_recap_duration_freezes_at_the_stop_click() -> None:
@@ -554,3 +561,28 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     assert '"data-block": "exercise_contour"' in source
     # Resonance-metric exercises score against the dispersion range, not pitch.
     assert 'exercise.metric === "formant_dispersion_hz"' in source
+
+
+def test_practice_recap_is_ear_first_and_wires_new_record_fields() -> None:
+    """The recap leads with listen-back + self-rating, gates the numbers behind
+    the rating (or an explicit reveal), and Save persists the guided-session
+    record fields (self_rating / feedback_mode / stage_kind / plan_id)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Listen-back player points at the held take's audio.
+    assert "api.getJobAudio(state.lastSummary.heldJobId)" in source
+    # Rating gate: numbers blurred until rated or explicitly revealed.
+    assert "function rateTake(n)" in source
+    assert "function revealNumbers()" in source
+    assert 'ui.numbersBlock.classList.remove("blurred")' in source
+    assert 'ui.numbersBlock.classList.add("blurred")' in source
+    # Save wires the new practice-record fields.
+    for field in ("self_rating: state.selfRating", "feedback_mode: s.feedbackMode",
+                  "stage_kind: s.stageKind", "plan_id: s.planId"):
+        assert field in source, f"Save payload missing {field}"
+    # The delta compares against the user's loaded recent records (not internet numbers).
+    assert "L.recentPercentAverage(state.practiceRecords" in source
+    assert "L.percentDelta(summary.percentInTarget, recentAvg)" in source
+    # External-focus cue card, copy from exercise.cue.
+    assert 'data-block": "cue"' in source
+    assert "ui.cueText.textContent = cue" in source

@@ -1,0 +1,22 @@
+{
+  "view": "practice",
+  "fetch": {
+    "practiceRecords": {
+      "items": [
+        { "id": "r1", "timestamp": "2026-07-01T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 60, "exercise": "Pitch Glide" },
+        { "id": "r2", "timestamp": "2026-07-02T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 80, "exercise": "Pitch Glide" }
+      ]
+    }
+  },
+  "practice": {
+    "target": { "low": 165, "high": 255 },
+    "durationSeconds": 45,
+    "voicedSeconds": 30,
+    "heldJobId": "held-abc123",
+    "exercise": "pitch-glide",
+    "exercisesById": {
+      "pitch-glide": { "id": "pitch-glide", "title": "Pitch Glide", "stage_kind": "drill" }
+    },
+    "pitchSamples": [190, 195, 188, 192, 200]
+  }
+}
