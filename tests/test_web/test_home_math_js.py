@@ -307,6 +307,25 @@ var undated = M.clusterPractice([rec('x', 'not-a-date', 'Glide', 30, 50, null, n
 assert.strictEqual(undated.length, 1, 'an undated record still clusters');
 assert.strictEqual(undated[0].at, 0, 'an unparseable timestamp sorts to the end (at=0)');
 
+// practiceSeries: one point per cluster (median for the channel), oldest ->
+// newest, so it overlays the analyzed line on the same time axis.
+var psClusters = M.clusterPractice([
+  rec('s1', iso(2026, 5, 3, 9), 'Glide', 30, 50, 170, 1150),
+  rec('s2', iso(2026, 5, 10, 9), 'Glide', 30, 60, 185, null),
+]);
+var pitchSeries = M.practiceSeries(psClusters, 'f0');
+assert.strictEqual(pitchSeries.length, 2, 'both clusters have a median pitch');
+assert.ok(pitchSeries[0].at < pitchSeries[1].at, 'series is oldest -> newest');
+assert.strictEqual(pitchSeries[0].v, 170, 'earliest point is the Jun-3 median pitch');
+assert.strictEqual(pitchSeries[1].v, 185, 'latest point is the Jun-10 median pitch');
+// Resonance: only the cluster that carried a dispersion sample contributes.
+var dispSeries = M.practiceSeries(psClusters, 'formant_dispersion');
+assert.strictEqual(dispSeries.length, 1, 'only the cluster with dispersion is plotted');
+assert.strictEqual(dispSeries[0].v, 1150, 'dispersion point uses the median dispersion');
+// A channel with no practice equivalent yields no series (analyzed line only).
+assert.deepStrictEqual(M.practiceSeries(psClusters, 'pitch_expressiveness'), []);
+assert.deepStrictEqual(M.practiceSeries(null, 'f0'), [], 'null clusters -> []');
+
 console.log('OK');
 """
 

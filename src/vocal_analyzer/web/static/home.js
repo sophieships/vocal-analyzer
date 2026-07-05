@@ -368,6 +368,10 @@
       .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
       .reverse();
     if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
+    // Practice sessions (clustered) plotted as a second series: per-cluster
+    // medians for this channel (pitch or, on the Resonance toggle, dispersion).
+    var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
+    if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
 
     var body;
     if (points.length < 2) {
@@ -378,7 +382,7 @@
           : "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
       });
     } else {
-      body = buildTrendChart(points, channelBand(channel, ctx.state.targets), channel);
+      body = buildTrendChart(points, practicePoints, channelBand(channel, ctx.state.targets), channel);
     }
     var toggles = el("div", {
       class: "flex items-center gap-1 text-xs",
@@ -420,12 +424,27 @@
     });
   }
 
-  function buildTrendChart(points, band, channel) {
+  // The chart overlays two series on one shared TIME axis: the analyzed-session
+  // line (amber) and, when practice records exist, a practice-session series
+  // (azure) of per-cluster medians. A shared time axis is what lets the two be
+  // read against each other honestly — practice sessions land at their real
+  // dates, not evenly spaced. `practicePoints` may be empty (chart shows only
+  // the analyzed line, no legend); both series come in oldest -> newest.
+  function buildTrendChart(points, practicePoints, band, channel) {
+    practicePoints = practicePoints || [];
     var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
-    var values = points.map(function (p) { return p.v; });
+    var values = points.map(function (p) { return p.v; })
+      .concat(practicePoints.map(function (p) { return p.v; }));
     var domain = M.trendDomain(values, band);
     var lo = domain.lo, hi = domain.hi;
-    function x(i) { return padL + (i / (points.length - 1)) * (W - padL - padR); }
+    function timeOf(p) { return Date.parse(p.t); }
+    var times = points.map(timeOf).concat(practicePoints.map(timeOf))
+      .filter(function (t) { return !isNaN(t); });
+    var tMin = Math.min.apply(null, times), tMax = Math.max.apply(null, times);
+    function x(t) {
+      if (tMax === tMin) return padL + (W - padL - padR) / 2;
+      return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR);
+    }
     function y(v) { return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); }
 
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "w-full", style: "height:auto", "aria-label": channel.label + " trend" });
@@ -469,9 +488,10 @@
     xLabelIdx.forEach(function (i) {
       var isLatest = i === points.length - 1;
       var when = dateLabel(points[i].t);
-      if (!when) return;
+      var t = timeOf(points[i]);
+      if (!when || isNaN(t)) return;
       var lbl = svgEl("text", {
-        x: x(i), y: H - padB + 20, "font-size": "10",
+        x: x(t), y: H - padB + 20, "font-size": "10",
         fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
         "font-family": "var(--font-mono)",
         "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
@@ -480,12 +500,44 @@
       svg.appendChild(lbl);
     });
 
-    var d = points.map(function (p, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
+    // Practice series first, so the analyzed line reads on top of it.
+    if (practicePoints.length) {
+      var pd = practicePoints
+        .filter(function (p) { return !isNaN(timeOf(p)); })
+        .map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); })
+        .join(" ");
+      svg.appendChild(svgEl("path", { d: pd, fill: "none", stroke: "var(--azure)", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": "2 4", opacity: "0.9" }));
+      practicePoints.forEach(function (p) {
+        var t = timeOf(p);
+        if (isNaN(t)) return;
+        svg.appendChild(svgEl("circle", { cx: x(t), cy: y(p.v), r: "3", fill: "var(--azure)", stroke: "var(--ink)", "stroke-width": "1.5" }));
+      });
+    }
+
+    var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
+    var d = drawn.map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
     svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    points.forEach(function (p, i) {
-      var last = i === points.length - 1;
-      svg.appendChild(svgEl("circle", { cx: x(i), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
+    drawn.forEach(function (p, i) {
+      var last = i === drawn.length - 1;
+      svg.appendChild(svgEl("circle", { cx: x(timeOf(p)), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
     });
+
+    // Legend (only when both series are present) so the azure practice points
+    // are labelled, not mysterious. Drawn last so it sits above the plot.
+    if (practicePoints.length) {
+      var legend = [
+        { color: "var(--amber-ink)", label: "Analyzed" },
+        { color: "var(--azure)", label: "Practice" },
+      ];
+      var lx = padL;
+      legend.forEach(function (entry) {
+        svg.appendChild(svgEl("rect", { x: lx, y: 4, width: 9, height: 9, rx: 2, fill: entry.color }));
+        var text = svgEl("text", { x: lx + 13, y: 12, "font-size": "10", fill: "var(--fog-2)", "font-family": "var(--font-mono)" });
+        text.textContent = entry.label;
+        svg.appendChild(text);
+        lx += 18 + entry.label.length * 6.2;
+      });
+    }
     return svg;
   }
 

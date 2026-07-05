@@ -274,9 +274,29 @@
     return clusters;
   }
 
+  // Practice trend points for the progress chart's second series: one point
+  // per cluster (a practice session), plotting the session's median for the
+  // chosen channel. Only pitch (f0 -> median pitch) and resonance
+  // (formant_dispersion -> median dispersion) have a practice equivalent; any
+  // other field yields no series (the chart just shows the analyzed line).
+  // Clusters without the value are dropped rather than plotted as zero, and
+  // the points come out oldest -> newest to match the analyzed series.
+  function practiceSeries(clusters, field) {
+    var prop = field === "f0" ? "medianPitchHz"
+      : field === "formant_dispersion" ? "medianDispersionHz" : null;
+    if (!prop) return [];
+    return (clusters || [])
+      .filter(function (c) { return c[prop] != null && !isNaN(c[prop]); })
+      .map(function (c) {
+        return { t: (c.takes[0] && c.takes[0].timestamp) || null, v: c[prop], at: c.at };
+      })
+      .sort(function (a, b) { return a.at - b.at; });
+  }
+
   root.vaHomeMath = {
     median: median,
     clusterPractice: clusterPractice,
+    practiceSeries: practiceSeries,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,

@@ -1,0 +1,20 @@
+{
+  "_comment": "Home surface with enough history for the progress chart to render (two analyzed sessions) PLUS practice records, so the progress_chart block overlays a second, azure practice series (per-cluster median pitch) on the analyzed line and draws a legend. The practice line is dashed (stroke-dasharray '2 4') and the legend labels both series ('Analyzed' / 'Practice'). Drives buildTrendChart's two-series time-axis path.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        { "id": "sess-early", "timestamp": "2026-01-04T10:00:00Z", "duration_seconds": 30, "label": "early.wav", "headlines": { "f0": 168 } },
+        { "id": "sess-late", "timestamp": "2026-01-13T10:00:00Z", "duration_seconds": 30, "label": "late.wav", "headlines": { "f0": 186 } }
+      ],
+      "next_cursor": null,
+      "targets": { "pitch": { "low": 165, "high": 255 } }
+    },
+    "practiceRecords": {
+      "items": [
+        { "record_id": "pp-1", "timestamp": "2026-01-06T10:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 55, "median_pitch_hz": 176 },
+        { "record_id": "pp-2", "timestamp": "2026-01-11T10:00:00Z", "exercise": "Glide", "duration_seconds": 30, "percent_in_target": 65, "median_pitch_hz": 182 }
+      ]
+    }
+  }
+}

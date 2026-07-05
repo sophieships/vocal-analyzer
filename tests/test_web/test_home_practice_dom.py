@@ -307,6 +307,28 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
 
 
+def test_home_progress_chart_overlays_a_practice_series(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """progress_chart draws a second, azure practice series with a legend.
+
+    home_progress_practice.json seeds two analyzed sessions (so the chart
+    renders) plus practice records. buildTrendChart overlays the per-cluster
+    practice medians as a dashed azure line and labels both series in a
+    legend. Pins the two-series path (a regression that dropped the practice
+    overlay would still render the analyzed line, so assert the overlay's
+    distinctive marks: the dashed practice stroke and the legend labels).
+    """
+    dom = _render(rendered_scenarios, "home_progress_practice.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    # The practice series is a dashed azure line — its dasharray is distinctive.
+    assert 'stroke-dasharray="2 4"' in dom, "practice series line did not render"
+    assert 'fill="var(--azure)"' in dom, "practice series points did not render in azure"
+    # The legend labels both series.
+    assert ">Analyzed<" in dom, "chart legend missing the Analyzed entry"
+    assert ">Practice<" in dom, "chart legend missing the Practice entry"
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 
