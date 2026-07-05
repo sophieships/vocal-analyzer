@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from vocal_analyzer.exercises.library import EXERCISE_LIBRARY_SCHEMA_VERSION
+from vocal_analyzer.exercises.library import (
+    EXERCISE_LIBRARY_SCHEMA_VERSION,
+    SessionPlan,
+    SessionStage,
+)
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.web.dto._base import BaseDTO
@@ -45,6 +49,8 @@ class ExerciseDefinitionView(BaseDTO):
     tolerance: float
     targets: tuple[ExerciseTargetPointView, ...]
     summary: str
+    cue: str
+    stage_kind: str
 
     @classmethod
     def from_domain(cls, exercise: ExerciseDefinition) -> ExerciseDefinitionView:
@@ -58,6 +64,37 @@ class ExerciseDefinitionView(BaseDTO):
             tolerance=exercise.tolerance,
             targets=tuple(ExerciseTargetPointView.from_domain(point) for point in exercise.targets),
             summary=exercise.summary,
+            cue=exercise.cue,
+            stage_kind=exercise.stage_kind,
+        )
+
+
+class SessionStageView(BaseDTO):
+    exercise_id: str
+    stage_kind: str
+    title: str
+    duration_s: float
+
+    @classmethod
+    def from_domain(cls, stage: SessionStage) -> SessionStageView:
+        return cls(**stage.to_dict())
+
+
+class SessionPlanView(BaseDTO):
+    schema_version: str
+    plan_id: str
+    title: str
+    rationale: str
+    stages: tuple[SessionStageView, ...]
+
+    @classmethod
+    def from_domain(cls, plan: SessionPlan) -> SessionPlanView:
+        return cls(
+            schema_version=plan.schema_version,
+            plan_id=plan.plan_id,
+            title=plan.title,
+            rationale=plan.rationale,
+            stages=tuple(SessionStageView.from_domain(stage) for stage in plan.stages),
         )
 
 
@@ -65,6 +102,7 @@ class ExerciseLibraryView(BaseDTO):
     schema_version: str = EXERCISE_LIBRARY_SCHEMA_VERSION
     profile: ExerciseTargetProfileView
     items: tuple[ExerciseDefinitionView, ...]
+    session_plan: SessionPlanView
 
     @classmethod
     def from_domain(
@@ -72,8 +110,10 @@ class ExerciseLibraryView(BaseDTO):
         *,
         profile: ExerciseTargetProfile,
         exercises: tuple[ExerciseDefinition, ...],
+        session_plan: SessionPlan,
     ) -> ExerciseLibraryView:
         return cls(
             profile=ExerciseTargetProfileView.from_domain(profile),
             items=tuple(ExerciseDefinitionView.from_domain(exercise) for exercise in exercises),
+            session_plan=SessionPlanView.from_domain(session_plan),
         )

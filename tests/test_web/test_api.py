@@ -713,13 +713,36 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
     assert payload["profile"]["history_count"] == 0
     assert payload["profile"]["pitch_anchor_hz"] == 180.0
     assert [item["id"] for item in payload["items"]] == [
+        "sovte-warmup",
         "constant-pitch",
         "pitch-glide",
         "pitch-stair",
         "chant",
         "intonation-arc",
         "resonance-target",
+        "phrase-read",
+        "carryover-prompt",
     ]
+    # Every item now carries an external-focus cue and a ladder stage_kind.
+    assert all(item["cue"] for item in payload["items"])
+    assert {item["stage_kind"] for item in payload["items"]} >= {
+        "warmup",
+        "drill",
+        "phrase",
+        "carryover",
+    }
+    # A deterministic guided session plan (warmup → drill → phrase → carryover).
+    plan = payload["session_plan"]
+    assert plan["schema_version"] == "session-plan-v1"
+    assert plan["plan_id"]
+    assert [stage["stage_kind"] for stage in plan["stages"]] == [
+        "warmup",
+        "drill",
+        "phrase",
+        "carryover",
+    ]
+    item_ids = {item["id"] for item in payload["items"]}
+    assert all(stage["exercise_id"] in item_ids for stage in plan["stages"])
 
 
 def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client, caplog):

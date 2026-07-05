@@ -57,6 +57,7 @@ from vocal_analyzer.engine.timeline import (
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import (
     build_exercise_library,
+    build_session_plan,
 )
 from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 from vocal_analyzer.models.profiles import (
@@ -1156,7 +1157,10 @@ async def get_exercises() -> ExerciseLibraryView:
             continue
     profile = derive_exercise_target_profile(results)
     exercises = build_exercise_library(profile)
-    return ExerciseLibraryView.from_domain(profile=profile, exercises=exercises)
+    session_plan = build_session_plan(profile, exercises)
+    return ExerciseLibraryView.from_domain(
+        profile=profile, exercises=exercises, session_plan=session_plan
+    )
 
 
 @router.post("/jobs")

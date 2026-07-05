@@ -405,6 +405,10 @@
       "ExerciseDefinitionView": {
         "additionalProperties": false,
         "properties": {
+          "cue": {
+            "title": "Cue",
+            "type": "string"
+          },
           "duration_s": {
             "title": "Duration S",
             "type": "number"
@@ -423,6 +427,10 @@
           },
           "schema_version": {
             "title": "Schema Version",
+            "type": "string"
+          },
+          "stage_kind": {
+            "title": "Stage Kind",
             "type": "string"
           },
           "summary": {
@@ -454,7 +462,9 @@
           "duration_s",
           "tolerance",
           "targets",
-          "summary"
+          "summary",
+          "cue",
+          "stage_kind"
         ],
         "title": "ExerciseDefinitionView",
         "type": "object"
@@ -476,11 +486,15 @@
             "default": "exercise-library-v1",
             "title": "Schema Version",
             "type": "string"
+          },
+          "session_plan": {
+            "$ref": "#/components/schemas/SessionPlanView"
           }
         },
         "required": [
           "profile",
-          "items"
+          "items",
+          "session_plan"
         ],
         "title": "ExerciseLibraryView",
         "type": "object"
@@ -757,6 +771,72 @@
           }
         },
         "title": "PreferencesPatch",
+        "type": "object"
+      },
+      "SessionPlanView": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/SessionStageView"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "plan_id",
+          "title",
+          "rationale",
+          "stages"
+        ],
+        "title": "SessionPlanView",
+        "type": "object"
+      },
+      "SessionStageView": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "stage_kind": {
+            "title": "Stage Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "stage_kind",
+          "title",
+          "duration_s"
+        ],
+        "title": "SessionStageView",
         "type": "object"
       },
       "SurfaceDisplayDTO": {
