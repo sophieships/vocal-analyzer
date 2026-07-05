@@ -671,11 +671,13 @@ async def _send_session_packets(
     stop_event: asyncio.Event,
 ) -> None:
     while not stop_event.is_set() or session.has_pending_output:
-        # One send per drain: the analyzer emits ~50 packets/s, and a frame per
-        # packet meant ~50 tiny WebSocket writes/s per session. Coalescing a
-        # drain's packets into a single ``packet_batch`` frame keeps the wire
-        # data identical while collapsing the send-call count. The client fans
-        # the batch back out to per-packet ``onPacket`` callbacks.
+        # One send per drain: a frame per packet meant one WebSocket write per
+        # packet. At steady state a 5 ms poll finds 0-1 packets, so the win is
+        # bursts — whenever the worker enqueues several packets between polls
+        # (startup, backpressure recovery, a slow reader), they now ride a
+        # single ``packet_batch`` frame instead of N writes, with identical
+        # wire data. The client fans the batch back out to per-packet
+        # ``onPacket`` callbacks.
         packets = session.drain_packets()
         if packets:
             if websocket.application_state != WebSocketState.CONNECTED:
