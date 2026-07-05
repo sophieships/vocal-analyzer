@@ -3,13 +3,30 @@
 settings.js is DOM- and fetch-heavy, so (like test_practice_static.py) these
 tests pin the contract-critical wiring as source assertions; the branchy band
 math is node-tested via settings-logic.js instead.
+
+The capability-gating of the whisper-backend selector is the one branch worth
+driving through a real DOM (a source assertion can't prove an <option> ends up
+disabled with its annotation, nor that a persisted-but-unavailable backend is
+kept rather than silently rewritten), so those cases boot settings.js under
+jsdom — the same runtime the analyzer/home DOM goldens use.
 """
 
 from __future__ import annotations
 
+import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
+
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
+SETTINGS_LOGIC_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings-logic.js"
+SETTINGS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings.js"
 
 
 def test_gender_switch_persists_on_click() -> None:
@@ -77,3 +94,297 @@ def test_gender_switch_rebaselines_only_its_own_field() -> None:
     assert "base.gender = value" in rebaseline
     assert "JSON.parse(state.baseline)" in rebaseline
     assert "if (state.baseline === null) return" in rebaseline
+
+
+# ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
+
+# Boots settings-logic.js + settings.js in a jsdom window with stubbed
+# apiClient / vaPrefs / fetch, activates the Settings surface, drains the async
+# load(), and reports the whisper-backend <select> state (per-option disabled +
+# text, the select's value, and the status line) for each named scenario.
+_DOM_HARNESS = r"""
+const fs = require('fs');
+const { JSDOM } = require('jsdom');
+const [logicPath, settingsPath] = process.argv.slice(2);
+const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
+
+const profilesDoc = {
+  profiles: [{
+    key: 'feminine_reference',
+    display_name: 'Feminine reference',
+    target_bands: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } },
+  }],
+  default_profile: 'feminine_reference',
+};
+const prefsDoc = {
+  target_overrides: {},
+  display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
+};
+
+async function render(scenario) {
+  const dom = new JSDOM(
+    '<!doctype html><html><body><div id="settings-view"></div></body></html>',
+    { url: 'http://localhost/#settings', runScripts: 'dangerously', pretendToBeVisual: true },
+  );
+  const { window } = dom;
+  const configDoc = {
+    goal_profile: 'feminine_reference',
+    show_classification: true,
+    whisper_model: 'small',
+    whisper_backend: scenario.whisper_backend,
+    supported_models: ['small'],
+    supported_backends: ['auto', 'faster-whisper', 'mlx'],
+    capabilities: scenario.capabilities,
+  };
+  window.apiClient = { getConfig: () => '/api/v1/config', listProfiles: () => '/api/v1/profiles' };
+  window.vaPrefs = {
+    get: () => null,
+    load: () => Promise.resolve(prefsDoc),
+    patch: () => Promise.resolve(prefsDoc),
+  };
+  window.fetch = (url) => {
+    let body = prefsDoc;
+    if (url === '/api/v1/config') body = configDoc;
+    else if (url === '/api/v1/profiles') body = profilesDoc;
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  };
+  const inject = (path) => {
+    const s = window.document.createElement('script');
+    s.textContent = fs.readFileSync(path, 'utf8');
+    window.document.body.appendChild(s);
+  };
+  inject(logicPath);
+  inject(settingsPath);
+  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
+  const select = window.document.querySelector('select[aria-label="Whisper backend"]');
+  if (!select) throw new Error('whisper backend <select> not found');
+  // Optional post-load interaction: pick a different backend through the real
+  // change handler (the remediation flow the warning copy points the user at).
+  if (scenario.select_backend) {
+    select.value = scenario.select_backend;
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  }
+  const statusEl = window.document.querySelector('p.text-xs.text-fog2');
+  const saveBtn = Array.from(window.document.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Save changes');
+  if (!saveBtn) throw new Error('Save changes button not found');
+  return {
+    value: select.value,
+    status: statusEl ? statusEl.textContent : null,
+    saveDisabled: saveBtn.disabled,
+    options: Array.from(select.options).map((o) => ({
+      value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
+    })),
+  };
+}
+
+(async () => {
+  const out = {};
+  for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
+  process.stdout.write(JSON.stringify(out));
+})().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
+"""
+
+_TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": False}}
+_TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
+
+_DOM_SCENARIOS = {
+    # mlx not installed, but the saved backend (auto) still resolves.
+    "mlx_missing_saved_auto": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+    },
+    # the saved backend itself is the unavailable one — the guard case.
+    "saved_mlx_unavailable": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "mlx",
+    },
+    # neither transcription backend installed — even "auto" is unavailable.
+    "no_backends_saved_auto": {
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+    },
+    # nothing installed with a CONCRETE saved backend — the same
+    # nothing-installed copy must show ("pick another" would point at an
+    # all-disabled list).
+    "no_backends_saved_mlx": {
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "mlx",
+    },
+    # an old server that omits the capabilities field entirely.
+    "old_server_no_capabilities": {
+        "capabilities": None,
+        "whisper_backend": "mlx",
+    },
+    # the remediation flow: saved backend unavailable, then the user picks an
+    # available one through the real change handler.
+    "remediate_pick_available": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "mlx",
+        "select_backend": "auto",
+    },
+}
+
+
+def _require_dom_runtime() -> None:
+    """Require node + jsdom; skip locally, fail loudly under CI.
+
+    Mirrors test_home_practice_dom.py: locally the test skips cleanly when the
+    contributor has not run ``make web-golden-install``; CI sets
+    ``VOCAL_REQUIRE_GOLDEN=1`` so a missing runtime fails instead of silently
+    passing.
+    """
+    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
+
+    def _skip_or_fail(message: str) -> None:
+        if require_failure:
+            raise AssertionError(
+                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. CI must install node and "
+                "run 'make web-golden-install' before pytest."
+            )
+        pytest.skip(message)
+
+    if shutil.which("node") is None:
+        _skip_or_fail("node is required for the Settings capability DOM test")
+    if not (WEB_GOLDEN_NODE_MODULES / "jsdom").exists():
+        _skip_or_fail(
+            "tests/web_golden/node_modules/jsdom is missing — "
+            "run 'make web-golden-install' to install jsdom"
+        )
+
+
+@pytest.fixture(scope="module")
+def backend_selector(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
+    """Render every capability scenario in one node process, keyed by name."""
+    _require_dom_runtime()
+    harness = tmp_path_factory.mktemp("settings_dom") / "harness.cjs"
+    harness.write_text(_DOM_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
+    result = subprocess.run(
+        ["node", str(harness), str(SETTINGS_LOGIC_JS), str(SETTINGS_JS)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, (
+        f"settings DOM harness failed:\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+    return json.loads(result.stdout)
+
+
+def _option(rendered: dict, value: str) -> dict:
+    for opt in rendered["options"]:
+        if opt["value"] == value:
+            return opt
+    raise AssertionError(f"no backend option with value {value!r} in {rendered['options']}")
+
+
+def test_unavailable_backend_option_is_disabled_and_annotated(
+    backend_selector: dict[str, dict],
+) -> None:
+    """A false transcription capability disables its <option> and appends the
+    'not installed' annotation to the option label (via textContent — options
+    hold only text). The installed backends stay enabled and un-annotated."""
+    rendered = backend_selector["mlx_missing_saved_auto"]
+    mlx = _option(rendered, "mlx")
+    assert mlx["disabled"] is True, "mlx option should be disabled when not installed"
+    assert "not installed" in mlx["text"], "the missing annotation should be appended"
+    assert "MLX (Apple Silicon)" in mlx["text"], "the human label is kept alongside the annotation"
+
+    for value in ("auto", "faster-whisper"):
+        opt = _option(rendered, value)
+        assert opt["disabled"] is False, f"{value} is installed and must stay enabled"
+        assert "not installed" not in opt["text"], f"{value} must not be annotated"
+    # The saved backend (auto) is available here, so no warning is surfaced.
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_auto_disabled_only_when_no_backend_installed(
+    backend_selector: dict[str, dict],
+) -> None:
+    """'auto' resolves to whichever transcription backend is present, so it is
+    disabled only when every backend is explicitly reported missing. With
+    everything disabled, the warning must not say "pick another" — there is
+    nothing to pick — regardless of whether the saved backend is auto or a
+    concrete one."""
+    nothing_installed = (
+        "No Whisper backend is installed on this machine — transcription is unavailable."
+    )
+    rendered = backend_selector["no_backends_saved_auto"]
+    for value in ("auto", "faster-whisper", "mlx"):
+        assert _option(rendered, value)["disabled"] is True, f"{value} should be disabled"
+    assert rendered["status"] == nothing_installed, (
+        "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
+    )
+    # Same copy when the saved backend is concrete: "install it or pick
+    # another" would point at an all-disabled list.
+    concrete = backend_selector["no_backends_saved_mlx"]
+    assert concrete["value"] == "mlx", "the concrete saved backend is still not rewritten"
+    assert concrete["status"] == nothing_installed, (
+        "a concrete saved backend with nothing installed gets the nothing-installed copy too"
+    )
+
+
+def test_persisted_unavailable_backend_warns_without_rewriting(
+    backend_selector: dict[str, dict],
+) -> None:
+    """A saved backend that is no longer installed must be surfaced (disabled
+    option + a warning) but NEVER silently rewritten: the select keeps the saved
+    value selected so a later Save can't clobber the user's choice."""
+    rendered = backend_selector["saved_mlx_unavailable"]
+    assert rendered["value"] == "mlx", "the saved backend must not be rewritten"
+    mlx = _option(rendered, "mlx")
+    assert mlx["disabled"] is True and mlx["selected"] is True, (
+        "the unavailable saved backend stays selected even while disabled"
+    )
+    assert rendered["status"] is not None and "isn't installed" in rendered["status"], (
+        "the persisted-unavailable case must surface a warning"
+    )
+    # Nothing was edited, so Save stays gated off — the warned state alone
+    # cannot trigger a write of the (still-unchanged) saved value.
+    assert rendered["saveDisabled"] is True
+
+
+def test_absent_capabilities_leaves_every_backend_enabled(
+    backend_selector: dict[str, dict],
+) -> None:
+    """An old server that omits the capabilities field must not brick the
+    selector: every backend stays enabled and no warning is raised, even for a
+    saved backend that a newer server might have flagged."""
+    rendered = backend_selector["old_server_no_capabilities"]
+    for value in ("auto", "faster-whisper", "mlx"):
+        opt = _option(rendered, value)
+        assert opt["disabled"] is False, f"{value} must stay enabled without a capabilities report"
+        assert "not installed" not in opt["text"]
+    assert rendered["value"] == "mlx"
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_picking_an_available_backend_clears_the_warning_and_enables_save(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The recovery flow the warning copy points at ("pick another") must work:
+    starting from a persisted-unavailable backend, selecting an available one
+    through the real change handler swaps the warning for the dirty prompt and
+    enables Save. (After the pick, the live selection is available, so the
+    warning branch is false on its own — this does not pin syncControls'
+    else-if ordering for a state where both are true.) Guards a refactor that
+    keys the warning off the loaded (not live) selection, or drops the status
+    re-sync on change — every existing test only observes the post-load
+    snapshot and would miss both."""
+    rendered = backend_selector["remediate_pick_available"]
+    assert rendered["value"] == "auto", "the change handler should move the live selection"
+    assert rendered["status"] == "Unsaved changes — press Save to apply.", (
+        "picking an available backend replaces the capability warning with the dirty prompt"
+    )
+    assert "isn't installed" not in (rendered["status"] or ""), "the warning must clear"
+    assert rendered["saveDisabled"] is False, "the edit must be savable"
+    # The unavailable option stays disabled+annotated for context; only the
+    # selection moved.
+    mlx = _option(rendered, "mlx")
+    assert mlx["disabled"] is True and "not installed" in mlx["text"]

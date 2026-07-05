@@ -82,7 +82,81 @@
     return defaultBand ? { low: defaultBand.low, high: defaultBand.high } : null;
   }
 
+  // Shown next to a whisper-backend option the server reports as not installed.
+  var BACKEND_MISSING_ANNOTATION = "not installed";
+
+  // Backend option values are hyphenated ("faster-whisper"); the capabilities
+  // report keys them with underscores ("faster_whisper"). Normalize so the two
+  // line up.
+  function normalizeBackendKey(value) {
+    return String(value == null ? "" : value).replace(/-/g, "_");
+  }
+
+  // Arrays are typeof "object" too, so a plain-object check keeps a malformed
+  // report (e.g. transcription serialized as a list) from slipping past the
+  // shape guard and yielding inconsistent per-backend answers.
+  function isPlainObject(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
+  // True when a /config `capabilities` value is PRESENT but not the expected
+  // {transcription: {...}} object shape — a server-side schema regression the
+  // caller should leave a breadcrumb for. Absent (null/undefined) is NOT
+  // malformed: old servers legitimately omit the field. A missing
+  // `transcription` sub-object is also tolerated (a future report may describe
+  // other capability families only).
+  function capabilitiesMalformed(capabilities) {
+    if (capabilities == null) return false;
+    if (!isPlainObject(capabilities)) return true;
+    var transcription = capabilities.transcription;
+    return transcription != null && !isPlainObject(transcription);
+  }
+
+  // Whether a whisper-backend <select> option is usable on this host, given the
+  // GET /config `capabilities` report. Returns { available, annotation }:
+  // annotation is the "not installed" hint when unavailable, else null.
+  //
+  //   - a specific backend ("mlx", "faster-whisper") is available iff its
+  //     normalized capability key is true — or unreported (fail open: don't
+  //     disable what the report can't vouch is missing).
+  //   - "auto" resolves server-side to a specific backend, so it inherits the
+  //     same per-key fail-open rule: unavailable only when every known backend
+  //     is explicitly reported false. A partial report that omits a backend
+  //     must not disable auto while that backend's own option stays enabled —
+  //     the two would contradict on screen. (Server nuance: auto prefers MLX
+  //     only on macOS-arm64 and falls back to faster-whisper elsewhere —
+  //     resolve_whisper_backend in engine/transcription.py never picks mlx off
+  //     Apple Silicon and raises for an explicit mlx there — so this client
+  //     rule slightly over-approximates availability on exotic hosts; the
+  //     server remains the authority at analysis time.)
+  //   - a missing/absent capabilities report (an old server) is treated as
+  //     all-available, so the selector is never bricked. A malformed report
+  //     (see capabilitiesMalformed) gets the same all-available treatment
+  //     here; the breadcrumb is the caller's job.
+  function backendAvailability(capabilities, backendValue) {
+    var transcription = isPlainObject(capabilities) ? capabilities.transcription : null;
+    if (!isPlainObject(transcription)) {
+      return { available: true, annotation: null };
+    }
+    // Per-key fail-open rule: explicitly reported false -> unavailable;
+    // reported true or unreported -> available.
+    function keyAvailable(key) {
+      if (Object.prototype.hasOwnProperty.call(transcription, key)) {
+        return !!transcription[key];
+      }
+      return true;
+    }
+    var key = normalizeBackendKey(backendValue);
+    var available = key === "auto"
+      ? keyAvailable("faster_whisper") || keyAvailable("mlx")
+      : keyAvailable(key);
+    return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };
+  }
+
   root.vaSettingsLogic = {
+    BACKEND_MISSING_ANNOTATION: BACKEND_MISSING_ANNOTATION,
+    backendAvailability: backendAvailability,
+    capabilitiesMalformed: capabilitiesMalformed,
     DOMAINS: DOMAINS,
     clamp: clamp,
     clampBand: clampBand,

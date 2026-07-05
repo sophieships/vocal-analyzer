@@ -86,6 +86,11 @@
     whisperBackend: WHISPER_BACKEND_FALLBACK,
     supportedWhisperModels: [WHISPER_MODEL_FALLBACK],
     supportedWhisperBackends: [WHISPER_BACKEND_FALLBACK],
+    // Per-host optional-feature report from GET /config. null when the server
+    // omits it (an old build) — treated as all-available so the selector is
+    // never bricked. Consumed to disable/annotate unavailable backend options
+    // and to warn when the saved backend itself is unavailable.
+    capabilities: null,
     // What /config last reported — the config-write baseline, so save() only
     // PUTs /config when one of these scalar config values actually changed.
     loadedProfileKey: PROFILE_FALLBACK,
@@ -282,6 +287,41 @@
     while (select.firstChild) select.removeChild(select.firstChild);
     values.forEach(function (value) {
       select.appendChild(el("option", { text: labeler ? labeler(value) : value, attrs: { value: value } }));
+    });
+  }
+
+  // Whether the currently-selected whisper backend (the saved one until the
+  // user edits — unavailable options are disabled, so a select edit can only
+  // move to an available one) is unavailable on this host per the capability
+  // report.
+  // Drives the persisted-but-unavailable warning without ever rewriting
+  // state.whisperBackend (we annotate + warn, never silently switch the
+  // user's saved choice).
+  function savedBackendUnavailable() {
+    return !L.backendAvailability(state.capabilities, state.whisperBackend).available;
+  }
+
+  // Populate the backend <select>, disabling + annotating any option the server
+  // reports as not installed. Unlike populateOptions this is capability-aware,
+  // so it lives apart from the plain model list. The saved value stays selected
+  // even when disabled — the guard is to surface, not overwrite, an
+  // now-unavailable saved backend.
+  function populateBackendOptions() {
+    var select = ui.whisperBackendSelect;
+    if (!select) return;
+    while (select.firstChild) select.removeChild(select.firstChild);
+    state.supportedWhisperBackends.forEach(function (value) {
+      var avail = L.backendAvailability(state.capabilities, value);
+      var label = whisperOptionLabel(value);
+      // Options can only hold text, so the annotation is appended to the
+      // label text via textContent (never innerHTML).
+      var text = avail.available ? label : label + " — " + avail.annotation;
+      var opt = el("option", { text: text, attrs: { value: value } });
+      if (!avail.available) opt.disabled = true;
+      // Keep the saved backend visibly selected even if it is disabled, so the
+      // guard never silently drops the user's persisted choice.
+      if (value === state.whisperBackend) opt.selected = true;
+      select.appendChild(opt);
     });
   }
 
@@ -491,6 +531,16 @@
     if (state.configLoadFailed) setStatus("Couldn't load your saved profile — reload to edit.");
     else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
     else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
+    else if (savedBackendUnavailable())
+      // When even "auto" is unavailable — which (per the fail-open rule in
+      // backendAvailability) means every known backend is explicitly reported
+      // missing — nothing on this machine can transcribe, so "install it or
+      // pick another" (with every option disabled) would mislead regardless of
+      // which backend is saved. Say what's actually wrong instead.
+      setStatus(!L.backendAvailability(state.capabilities, "auto").available
+        ? "No Whisper backend is installed on this machine — transcription is unavailable."
+        : "Your saved Whisper backend (" + whisperOptionLabel(state.whisperBackend)
+          + ") isn't installed on this machine — install it or pick another.");
     else setStatus("No unsaved changes.");
   }
 
@@ -598,6 +648,15 @@
           : [WHISPER_BACKEND_FALLBACK];
         state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
         state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
+        // A server that predates the capabilities field leaves this null, which
+        // backendAvailability reads as all-available (never brick the selector).
+        // A PRESENT-but-malformed report gets the same all-available treatment,
+        // but unlike the old-server case it is a server schema regression —
+        // leave a breadcrumb instead of letting the gating no-op untraceably.
+        if (L.capabilitiesMalformed(cfg.capabilities)) {
+          console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
+        }
+        state.capabilities = cfg.capabilities || null;
         state.configLoadFailed = false;
       } else {
         // Don't render the fallback profile as if it were saved — that would let
@@ -607,7 +666,7 @@
         console.warn("Settings: /config did not load; showing fallback, not your saved profile.");
       }
       populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
-      populateOptions(ui.whisperBackendSelect, state.supportedWhisperBackends, whisperOptionLabel);
+      populateBackendOptions();
       if (prof) {
         state.profiles = prof.profiles || [];
         state.defaultProfile = prof.default_profile || PROFILE_FALLBACK;
