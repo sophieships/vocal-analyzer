@@ -36,7 +36,8 @@ def _exercise():
         resonance_anchor_hz=1120.0,
         history_count=2,
     )
-    return build_exercise_library(profile)[0]
+    library = {exercise.id: exercise for exercise in build_exercise_library(profile)}
+    return library["constant-pitch"]
 
 
 def _resonance_exercise():
@@ -47,7 +48,8 @@ def _resonance_exercise():
         resonance_anchor_hz=1120.0,
         history_count=2,
     )
-    return build_exercise_library(profile)[-1]
+    library = {exercise.id: exercise for exercise in build_exercise_library(profile)}
+    return library["resonance-target"]
 
 
 def _make_packet() -> RealtimePacket:

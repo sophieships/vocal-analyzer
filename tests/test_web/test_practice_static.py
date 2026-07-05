@@ -586,3 +586,20 @@ def test_practice_recap_is_ear_first_and_wires_new_record_fields() -> None:
     # External-focus cue card, copy from exercise.cue.
     assert 'data-block": "cue"' in source
     assert "ui.cueText.textContent = cue" in source
+
+
+def test_practice_surface_emits_all_guided_data_blocks() -> None:
+    """Integration wiring: the Practice surface emits every guided-session block
+    alongside the existing ring/trace/summary blocks, so saved layouts and DOM
+    tests can address each. New blocks are additive — the existing ones stay."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    for block in (
+        "session_plan",    # the guided ladder rail
+        "ring",            # the live gauges (existing)
+        "exercise_contour",  # the live contour score strip
+        "cue",             # the external-focus cue card
+        "trace",           # the live pitch trace (existing)
+        "summary",         # the ear-first recap
+    ):
+        assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"

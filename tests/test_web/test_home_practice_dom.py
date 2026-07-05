@@ -429,6 +429,29 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
 
 
+def test_practice_guided_ladder_renders_from_session_plan(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A server session_plan renders the guided ladder: four ordered stage
+    rungs (warmup active, the rest upcoming), the plan title/rationale, and the
+    'switch to free practice' escape hatch. The active rung also arms its
+    exercise, so the carryover rung's 'no gauges' meta is visible.
+    """
+    dom = _render(rendered_scenarios, "practice_guided_ladder.json")
+    assert 'data-block="session_plan"' in dom, "session ladder block missing"
+    assert "Today's session" in dom, "ladder kicker missing"
+    assert "Bright &amp; steady" in dom or "Bright & steady" in dom, "plan title missing"
+    assert "leans brighter" in dom, "plan rationale missing"
+    # Four stage rungs: the first (warmup) active, the others upcoming.
+    assert dom.count('class="stage stage-') == 4, "expected four ladder rungs"
+    assert 'class="stage stage-active"' in dom, "the first rung should be active"
+    assert dom.count('class="stage stage-upcoming"') == 3, "remaining rungs should be upcoming"
+    # The carryover rung declares it is ear-first (no gauges).
+    assert "no gauges" in dom, "carryover rung should note it has no gauges"
+    # The escape hatch is present.
+    assert "switch to free practice" in dom, "free-practice escape hatch missing"
+
+
 def _save_button(dom: str) -> str:
     """Return just the 'Save to practice log' button's opening tag.
 

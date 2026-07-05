@@ -16,7 +16,7 @@ from vocal_analyzer.realtime.pitch import PitchEstimate
 
 
 def _exercise():
-    return build_exercise_library(
+    library = build_exercise_library(
         ExerciseTargetProfile(
             pitch_anchor_hz=180.0,
             pitch_low_hz=150.0,
@@ -24,7 +24,8 @@ def _exercise():
             resonance_anchor_hz=1120.0,
             history_count=2,
         )
-    )[0]
+    )
+    return {exercise.id: exercise for exercise in library}["constant-pitch"]
 
 
 def _normalized_packets(packets):
