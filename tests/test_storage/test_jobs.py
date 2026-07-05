@@ -1,16 +1,54 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
 
 from vocal_analyzer.storage.jobs import (
+    _HEADLINE_COLUMNS,
     Job,
     JobReadError,
     JobStore,
     UnsupportedSchemaVersionError,
 )
+
+_HEADLINE_RESULT = {
+    "analysis": {"pitch": {"median": 187.5}},
+    "metrics": [
+        {"key": "f0", "value": 187.5},
+        {"key": "formant_dispersion", "value": 1180.0},
+        {"key": "pitch_expressiveness", "value": 4.25},
+        {"key": "duration_seconds", "value": 12.5},
+    ],
+}
+_EXPECTED_HEADLINES = {"f0": 187.5, "formant_dispersion": 1180.0, "pitch_expressiveness": 4.25}
+
+
+def _done_session(
+    store: JobStore,
+    job_id: str,
+    *,
+    result: dict = _HEADLINE_RESULT,
+    label: str = "voice.wav",
+    created_at: str = "2026-01-01T00:00:00+00:00",
+) -> Job:
+    store.create(Job.new(id=job_id, input={}, label=label).with_updates(created_at=created_at))
+    updated = store.update(job_id, status="done", phase="done", result=result)
+    assert updated is not None
+    return updated
+
+
+def _headline_row(store: JobStore, job_id: str) -> sqlite3.Row:
+    return store._connect().execute(
+        """
+        SELECT headline_f0, headline_formant_dispersion,
+               headline_pitch_expressiveness, duration_seconds
+        FROM jobs WHERE id = ?
+        """,
+        (job_id,),
+    ).fetchone()
 
 
 def test_job_store_create_update_get_and_delete(tmp_path: Path) -> None:
@@ -123,6 +161,135 @@ def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
+
+
+def test_fresh_db_has_headline_columns(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    columns = {row["name"] for row in store._connect().execute("PRAGMA table_info(jobs)")}
+    assert set(_HEADLINE_COLUMNS) <= columns
+
+
+def test_write_populates_headline_columns_from_result(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1")
+
+    row = _headline_row(store, "session-1")
+    assert row["headline_f0"] == 187.5
+    assert row["headline_formant_dispersion"] == 1180.0
+    assert row["headline_pitch_expressiveness"] == 4.25
+    assert row["duration_seconds"] == 12.5
+
+
+def test_list_session_headlines_reads_columns_without_blob_read(tmp_path: Path) -> None:
+    """A backfilled row is served from the columns — no result.json read."""
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1")
+    # Removing the blob proves the listing never touches it for populated rows;
+    # a fallback path would raise JobReadError on the missing result.json.
+    (tmp_path / "jobs" / "session-1" / "result.json").unlink()
+
+    sessions, cursor = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+
+    assert cursor is None
+    assert len(sessions) == 1
+    assert sessions[0].id == "session-1"
+    assert sessions[0].headlines == _EXPECTED_HEADLINES
+    assert sessions[0].duration_seconds == 12.5
+
+
+def test_list_session_headlines_falls_back_to_blob_for_null_columns(tmp_path: Path) -> None:
+    """A legacy row with NULL columns is served from the blob, identically."""
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1")
+    conn = store._connect()
+    conn.execute(
+        """
+        UPDATE jobs SET headline_f0 = NULL, headline_formant_dispersion = NULL,
+            headline_pitch_expressiveness = NULL, duration_seconds = NULL
+        WHERE id = ?
+        """,
+        ("session-1",),
+    )
+    conn.commit()
+    assert _headline_row(store, "session-1")["headline_f0"] is None
+
+    sessions, _ = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+
+    # Byte-identical to the fast path: the blob fallback yields the same values.
+    assert sessions[0].headlines == _EXPECTED_HEADLINES
+    assert sessions[0].duration_seconds == 12.5
+
+
+def test_ensure_schema_adds_columns_to_pre_change_db(tmp_path: Path) -> None:
+    """Opening a jobs.db that predates the headline columns self-heals via ALTER.
+
+    The pre-change job/result blobs are unchanged (SCHEMA_VERSION did not move),
+    so they still read cleanly, and the listing falls back to the blob for the
+    freshly-added, still-NULL columns.
+    """
+    store = JobStore(tmp_path)
+    _done_session(store, "session-1")
+
+    # Rebuild the jobs table without the headline columns to mimic the old
+    # schema, then reopen so _ensure_schema re-adds them.
+    conn = store._connect()
+    conn.executescript(
+        """
+        CREATE TABLE jobs_legacy AS
+            SELECT id, kind, status, phase, message, created_at, updated_at,
+                   label, audio_path, filename, error_code, schema_version
+            FROM jobs;
+        DROP TABLE jobs;
+        ALTER TABLE jobs_legacy RENAME TO jobs;
+        """
+    )
+    conn.commit()
+    legacy_columns = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    assert not (set(_HEADLINE_COLUMNS) & legacy_columns)
+
+    reopened = JobStore(tmp_path)
+    upgraded_columns = {
+        row["name"] for row in reopened._connect().execute("PRAGMA table_info(jobs)")
+    }
+    assert set(_HEADLINE_COLUMNS) <= upgraded_columns
+
+    # The pre-existing blob still reads without a schema-version error.
+    job = reopened.get("session-1")
+    assert job is not None
+    assert job.result == _HEADLINE_RESULT
+
+    # And the upgraded, NULL-column row serves identical headlines via fallback.
+    sessions, _ = reopened.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+    assert sessions[0].headlines == _EXPECTED_HEADLINES
+    assert sessions[0].duration_seconds == 12.5
+
+
+def test_list_session_headlines_paginates_with_cursor(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    for idx in range(3):
+        _done_session(
+            store,
+            f"session-{idx}",
+            label=f"session-{idx}.wav",
+            created_at=f"2026-01-0{idx + 1}T00:00:00+00:00",
+        )
+
+    first, cursor = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=2
+    )
+    second, next_cursor = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=2, cursor=cursor
+    )
+
+    assert [s.id for s in first] == ["session-2", "session-1"]
+    assert [s.id for s in second] == ["session-0"]
+    assert next_cursor is None
 
 
 def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None:

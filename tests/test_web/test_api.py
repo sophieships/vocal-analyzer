@@ -1561,6 +1561,48 @@ def test_sessions_endpoint_excludes_unlabeled_jobs(client):
     assert data[0]["id"] == "web-session"
 
 
+def test_sessions_endpoint_item_shape_is_unchanged_with_denormalized_headlines(client):
+    """The listing item shape is stable and serves the denormalized headlines."""
+    _seed_job(
+        "session-1",
+        status="done",
+        filename="voice.wav",
+        result={
+            "analysis": {"pitch": {"median": 187.5}},
+            "metrics": [
+                {"key": "f0", "value": 187.5},
+                {"key": "formant_dispersion", "value": 1180.0},
+                {"key": "pitch_expressiveness", "value": 4.25},
+                {"key": "duration_seconds", "value": 12.5},
+            ],
+        },
+    )
+
+    data = client.get("/api/v1/sessions").json()["items"]
+
+    assert len(data) == 1
+    item = data[0]
+    assert set(item) == {
+        "id",
+        "label",
+        "timestamp",
+        "filename",
+        "duration_seconds",
+        "headlines",
+        "has_audio",
+    }
+    assert item["id"] == "session-1"
+    assert item["label"] == "voice.wav"
+    assert item["filename"] == "voice.wav"
+    assert item["duration_seconds"] == 12.5
+    assert item["headlines"] == {
+        "f0": 187.5,
+        "formant_dispersion": 1180.0,
+        "pitch_expressiveness": 4.25,
+    }
+    assert item["has_audio"] is True
+
+
 def test_sessions_endpoint_handles_bad_cursor(client):
     """Bad pagination cursors should return a safe JSON error."""
     resp = client.get("/api/v1/sessions?cursor=not-valid")
