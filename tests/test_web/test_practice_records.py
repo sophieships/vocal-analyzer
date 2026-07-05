@@ -193,7 +193,80 @@ def test_practice_record_to_dict_shape() -> None:
         "target_low",
         "target_high",
         "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id",
     }
+
+
+def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
+    """self_rating / feedback_mode / stage_kind / plan_id persist across a save."""
+    path = tmp_path / "practice_records.json"
+    append_practice_record(
+        duration_seconds=42.0,
+        percent_in_target=71.0,
+        self_rating=4,
+        feedback_mode="glance",
+        stage_kind="drill",
+        plan_id="guided-bright",
+        timestamp="2026-07-01T00:00:00+00:00",
+        path=path,
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.self_rating == 4
+    assert record.feedback_mode == "glance"
+    assert record.stage_kind == "drill"
+    assert record.plan_id == "guided-bright"
+
+
+def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> None:
+    """A record written before the guided fields existed stays loadable, with
+    every new field defaulting to None."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "old", "timestamp": "2026-06-01T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40}]',
+        encoding="utf-8",
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.self_rating is None
+    assert record.feedback_mode is None
+    assert record.stage_kind is None
+    assert record.plan_id is None
+
+
+def test_out_of_range_self_rating_is_dropped_on_load(tmp_path: Path) -> None:
+    """A corrupt self_rating fails PracticeRecord validation, so _coerce drops
+    the whole record (logged) rather than surfacing a bad rating."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "bad", "timestamp": "2026-06-01T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": 9},'
+        '{"id": "ok", "timestamp": "2026-06-02T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": 3}]',
+        encoding="utf-8",
+    )
+
+    loaded = load_practice_records(path)
+
+    assert [r.id for r in loaded] == ["ok"]
+    assert loaded[0].self_rating == 3
+
+
+def test_record_rejects_out_of_range_self_rating() -> None:
+    with pytest.raises(ValueError, match="self_rating"):
+        PracticeRecord(
+            id="x",
+            timestamp="t",
+            duration_seconds=1.0,
+            percent_in_target=2.0,
+            self_rating=0,
+        )
 
 
 def test_session_id_roundtrips(tmp_path):

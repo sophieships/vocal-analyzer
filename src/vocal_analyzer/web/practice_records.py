@@ -52,6 +52,16 @@ class PracticeRecord:
     # dangle (analysis still running, or session later deleted) — readers
     # must treat an unresolvable id as "no session".
     session_id: str | None = None
+    # Guided-session metadata (all optional, all additive — legacy records and
+    # free-practice takes leave them None):
+    #   self_rating   the user's ear-first 1-5 self-rating in the recap
+    #   feedback_mode which fading mode the take was practiced under (guide/…)
+    #   stage_kind    the ladder stage this take belonged to (warmup/drill/…)
+    #   plan_id       the guided plan the stage came from
+    self_rating: int | None = None
+    feedback_mode: str | None = None
+    stage_kind: str | None = None
+    plan_id: str | None = None
 
     def __post_init__(self) -> None:
         # The target band is an ordered, all-or-nothing pair — practice-logic.js
@@ -62,6 +72,9 @@ class PracticeRecord:
             raise ValueError("target_low and target_high must be set together")
         if low is not None and high is not None and high <= low:
             raise ValueError("target_high must be greater than target_low")
+        # A self-rating, when present, is the recap's 1-5 dot scale.
+        if self.self_rating is not None and not 1 <= self.self_rating <= 5:
+            raise ValueError("self_rating must be between 1 and 5")
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -85,6 +98,12 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             target_low=_opt_float(record.get("target_low")),
             target_high=_opt_float(record.get("target_high")),
             session_id=(None if record.get("session_id") is None else str(record["session_id"])),
+            self_rating=_opt_int(record.get("self_rating")),
+            feedback_mode=(
+                None if record.get("feedback_mode") is None else str(record["feedback_mode"])
+            ),
+            stage_kind=(None if record.get("stage_kind") is None else str(record["stage_kind"])),
+            plan_id=(None if record.get("plan_id") is None else str(record["plan_id"])),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
@@ -96,6 +115,17 @@ def _opt_float(value: object) -> float | None:
         return None
     try:
         return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _opt_int(value: object) -> int | None:
+    """Coerce an optional integer field; a non-integer (incl. bool) drops to None
+    so a corrupt self_rating can't smuggle a bool through the range check."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
 
@@ -119,6 +149,10 @@ _PAYLOAD_FIELDS = (
     "target_low",
     "target_high",
     "session_id",
+    "self_rating",
+    "feedback_mode",
+    "stage_kind",
+    "plan_id",
 )
 
 
@@ -211,6 +245,10 @@ def append_practice_record(
     target_low: float | None = None,
     target_high: float | None = None,
     session_id: str | None = None,
+    self_rating: int | None = None,
+    feedback_mode: str | None = None,
+    stage_kind: str | None = None,
+    plan_id: str | None = None,
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
@@ -245,6 +283,10 @@ def append_practice_record(
         target_low=target_low,
         target_high=target_high,
         session_id=session_id,
+        self_rating=self_rating,
+        feedback_mode=feedback_mode,
+        stage_kind=stage_kind,
+        plan_id=plan_id,
     )
     with _locked(records_path):
         existing = load_practice_records(records_path)

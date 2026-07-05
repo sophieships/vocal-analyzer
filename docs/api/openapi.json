@@ -614,6 +614,18 @@
             ],
             "title": "Exercise"
           },
+          "feedback_mode": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Mode"
+          },
           "median_dispersion_hz": {
             "anyOf": [
               {
@@ -642,6 +654,18 @@
             "title": "Percent In Target",
             "type": "number"
           },
+          "plan_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
           "record_id": {
             "anyOf": [
               {
@@ -654,6 +678,19 @@
             ],
             "title": "Record Id"
           },
+          "self_rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Rating"
+          },
           "session_id": {
             "anyOf": [
               {
@@ -665,6 +702,18 @@
               }
             ],
             "title": "Session Id"
+          },
+          "stage_kind": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Kind"
           },
           "target_high": {
             "anyOf": [

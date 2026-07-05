@@ -1469,6 +1469,10 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             target_low=record.target_low,
             target_high=record.target_high,
             session_id=record.session_id,
+            self_rating=record.self_rating,
+            feedback_mode=record.feedback_mode,
+            stage_kind=record.stage_kind,
+            plan_id=record.plan_id,
             timestamp=datetime.now(UTC).isoformat(),
             record_id=record.record_id,
         )
