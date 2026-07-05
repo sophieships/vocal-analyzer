@@ -849,8 +849,8 @@
         return practiceRow(t, r.sessionId, r.analyzing);
       });
       children.push(el("div", {
-        class: "ml-3.5 pl-4",
-        style: "border-left:1px solid var(--line)",
+        class: "pl-4",
+        style: "margin-left:0.875rem;border-left:1px solid var(--line)",
         children: takeRows,
       }));
     }
