@@ -20,13 +20,49 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from platformdirs import user_data_dir
 
 SCHEMA_VERSION = "2"
 DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
 logger = logging.getLogger(__name__)
+
+# Denormalized session-listing headline scalars, cached on each row so the web
+# session list can skip reading + json-parsing result.json per session. The
+# metric keys and the columns line up positionally; the extraction mirrors
+# web.api._session_headlines exactly so the cached fast path and the blob
+# fallback (for rows written before the columns existed) agree byte-for-byte.
+_HEADLINE_METRIC_KEYS: Final = (
+    "f0",
+    "formant_dispersion",
+    "pitch_expressiveness",
+    "duration_seconds",
+)
+_HEADLINE_COLUMNS: Final = (
+    "headline_f0",
+    "headline_formant_dispersion",
+    "headline_pitch_expressiveness",
+    "duration_seconds",
+)
+
+
+def _extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None, ...]:
+    """Pluck the denormalized headline scalars from a result blob, in column order.
+
+    Returns ``None`` for every scalar when the result is absent or a metric is
+    missing, matching ``web.api._session_headlines`` so the listing is identical
+    whether it reads the cached columns or falls back to the blob.
+    """
+    raw_metrics = (result or {}).get("metrics")
+    metrics = raw_metrics if isinstance(raw_metrics, list) else []
+    by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
+    values: list[float | None] = []
+    for key in _HEADLINE_METRIC_KEYS:
+        entry = by_key.get(key)
+        value = entry.get("value") if isinstance(entry, dict) else None
+        values.append(value)
+    return tuple(values)
 
 JobKind = Literal["analyze"]
 # "held": the audio is finalized and durable but analysis is deliberately not
@@ -214,6 +250,16 @@ class JobStore:
                 ON jobs (schema_version);
             """
         )
+        # Denormalized headline columns evolve the index in place: there is no
+        # incremental migration framework, and SCHEMA_VERSION tracks the *blob*
+        # format (stamped into every job/result blob), not the SQLite index, so
+        # it must not move here. Add each column only when missing so opening an
+        # older jobs.db self-heals; the columns stay NULL until a row is next
+        # written or `migrate --rebuild-index` backfills them.
+        existing = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+        for column in _HEADLINE_COLUMNS:
+            if column not in existing:
+                conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} REAL")
         conn.commit()
 
     @contextmanager
@@ -264,12 +310,17 @@ class JobStore:
         os.replace(tmp, self._job_path(job.id))
 
     def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
+        headline_f0, headline_dispersion, headline_expressiveness, duration_seconds = (
+            _extract_headline_values(job.result)
+        )
         conn.execute(
             """
             INSERT INTO jobs (
                 id, kind, status, phase, message, created_at, updated_at,
-                label, audio_path, filename, error_code, schema_version
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                label, audio_path, filename, error_code, schema_version,
+                headline_f0, headline_formant_dispersion,
+                headline_pitch_expressiveness, duration_seconds
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 kind=excluded.kind,
                 status=excluded.status,
@@ -280,7 +331,11 @@ class JobStore:
                 audio_path=excluded.audio_path,
                 filename=excluded.filename,
                 error_code=excluded.error_code,
-                schema_version=excluded.schema_version
+                schema_version=excluded.schema_version,
+                headline_f0=excluded.headline_f0,
+                headline_formant_dispersion=excluded.headline_formant_dispersion,
+                headline_pitch_expressiveness=excluded.headline_pitch_expressiveness,
+                duration_seconds=excluded.duration_seconds
             """,
             (
                 job.id,
@@ -295,6 +350,10 @@ class JobStore:
                 job.filename,
                 (job.error or {}).get("code") if job.error else None,
                 job.schema_version,
+                headline_f0,
+                headline_dispersion,
+                headline_expressiveness,
+                duration_seconds,
             ),
         )
 
