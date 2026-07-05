@@ -232,6 +232,11 @@
             }
             cleanup();
             emit('onError', messageText);
+          } else if (typeof console !== 'undefined' && console.warn) {
+            // Version-skew guard: an unrecognized type is most likely a newer
+            // server talking to a cached client. Ignoring it is correct (the
+            // session stays healthy), but say so instead of going dark.
+            console.warn('RealtimeClient: ignoring unknown message type', message.type);
           }
         };
         ws.onclose = () => {

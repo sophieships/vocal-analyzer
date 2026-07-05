@@ -1162,6 +1162,7 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
     The server coalesces a drain's packets into a single frame; practice.js keys
     its readouts off per-packet ``onPacket`` calls, so the client has to unpack
     the batch back into individual callbacks without reordering or dropping any.
+    A malformed batch (non-array ``packets``) must be ignored without crashing.
     """
     source = (STATIC_DIR / "realtime-client.js").read_text()
     harness = textwrap.dedent(
@@ -1203,6 +1204,12 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
             })
             .then(() => {
               if (socket.onmessage) {
+                // A malformed batch (packets missing/non-array) must be
+                // tolerated: no crash, no onPacket emissions.
+                socket.onmessage({ data: JSON.stringify({
+                  type: 'packet_batch',
+                  packets: null,
+                }) });
                 socket.onmessage({ data: JSON.stringify({
                   type: 'packet_batch',
                   packets: [
