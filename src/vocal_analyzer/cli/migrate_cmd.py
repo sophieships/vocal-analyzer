@@ -250,6 +250,10 @@ def migrate_storage(
                             updated_at=timestamp,
                             result=result,
                         )
+                        # create() runs the row through JobStore._upsert_row,
+                        # which caches the denormalized headline columns from the
+                        # result — so a rebuild also backfills them for existing
+                        # sessions, retiring the session-listing blob fallback.
                         store.create(job)
                         indexed_ids.add(job.id)
                         jobs_indexed += 1
