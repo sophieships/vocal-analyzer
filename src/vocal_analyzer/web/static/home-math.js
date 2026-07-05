@@ -309,10 +309,41 @@
       .sort(function (a, b) { return a.at - b.at; });
   }
 
+  // Honest practice-trend read for the hero subline. Returns a claim ONLY when
+  // there are at least three practice sessions (clusters) with a median pitch
+  // AND their medians have moved a meaningful amount TOWARD the target band —
+  // otherwise null (no trend claim on sparse or noisy data). Uses the most
+  // recent sessions (clusters come newest-first). The band-distance framing
+  // means a drop toward the band from above counts as progress just as a climb
+  // from below does; movement away from the band never produces a claim.
+  //   { movedHz, rising, spanDays, count } | null
+  var TREND_MIN_CLUSTERS = 3;
+  var TREND_MIN_HZ = 5; // below this, the movement is noise, not a trend
+  var TREND_WINDOW = 6; // only the most recent sessions inform the claim
+  function practiceTrend(clusters, band) {
+    if (!band) return null;
+    var pts = (clusters || []).filter(function (c) {
+      return c.medianPitchHz != null && !isNaN(c.medianPitchHz);
+    });
+    if (pts.length < TREND_MIN_CLUSTERS) return null;
+    var window = pts.slice(0, TREND_WINDOW);
+    var newest = window[0];
+    var oldest = window[window.length - 1];
+    var moved = bandDistance(oldest.medianPitchHz, band) - bandDistance(newest.medianPitchHz, band);
+    if (moved < TREND_MIN_HZ) return null;
+    return {
+      movedHz: Math.round(moved),
+      rising: newest.medianPitchHz > oldest.medianPitchHz,
+      spanDays: Math.round((newest.at - oldest.at) / 86400000),
+      count: window.length,
+    };
+  }
+
   root.vaHomeMath = {
     median: median,
     clusterPractice: clusterPractice,
     practiceSeries: practiceSeries,
+    practiceTrend: practiceTrend,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,

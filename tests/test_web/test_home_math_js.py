@@ -341,6 +341,43 @@ assert.strictEqual(dispSeries[0].v, 1150, 'dispersion point uses the median disp
 assert.deepStrictEqual(M.practiceSeries(psClusters, 'pitch_expressiveness'), []);
 assert.deepStrictEqual(M.practiceSeries(null, 'f0'), [], 'null clusters -> []');
 
+// practiceTrend: an HONEST hero-subline read — a claim only with 3+ practice
+// sessions whose medians moved a meaningful amount toward the band.
+var trendBand = [165, 255];
+// Three Glide sessions climbing from below the band into it (150 -> 158 -> 168).
+var rising = M.clusterPractice([
+  rec('t1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 150, null),
+  rec('t2', iso(2026, 5, 8, 9), 'Glide', 30, 50, 158, null),
+  rec('t3', iso(2026, 5, 15, 9), 'Glide', 30, 60, 168, null),
+]);
+var trend = M.practiceTrend(rising, trendBand);
+assert.ok(trend, 'three sessions trending toward band -> a claim');
+assert.strictEqual(trend.rising, true, 'medians climbed');
+assert.strictEqual(trend.movedHz, 15, 'moved 15 Hz toward band (dist 15 -> 0)');
+assert.strictEqual(trend.spanDays, 14, 'span from the oldest to newest session');
+// Fewer than three sessions: no claim on sparse data.
+var sparse = M.clusterPractice([
+  rec('u1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 150, null),
+  rec('u2', iso(2026, 5, 8, 9), 'Glide', 30, 50, 168, null),
+]);
+assert.strictEqual(M.practiceTrend(sparse, trendBand), null, 'under 3 sessions -> no claim');
+// Flat medians already in band: no meaningful movement -> no claim.
+var flat = M.clusterPractice([
+  rec('v1', iso(2026, 5, 1, 9), 'Glide', 30, 70, 200, null),
+  rec('v2', iso(2026, 5, 8, 9), 'Glide', 30, 70, 201, null),
+  rec('v3', iso(2026, 5, 15, 9), 'Glide', 30, 70, 200, null),
+]);
+assert.strictEqual(M.practiceTrend(flat, trendBand), null, 'flat in-band medians -> no claim');
+// Moving AWAY from the band never produces a (falsely encouraging) claim.
+var away = M.clusterPractice([
+  rec('w1', iso(2026, 5, 1, 9), 'Glide', 30, 70, 200, null),
+  rec('w2', iso(2026, 5, 8, 9), 'Glide', 30, 60, 190, null),
+  rec('w3', iso(2026, 5, 15, 9), 'Glide', 30, 40, 150, null),
+]);
+assert.strictEqual(M.practiceTrend(away, trendBand), null, 'movement away from band -> no claim');
+// No band to relate to -> no claim.
+assert.strictEqual(M.practiceTrend(rising, null), null, 'no band -> no claim');
+
 console.log('OK');
 """
 

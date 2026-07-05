@@ -307,6 +307,34 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
 
 
+def test_home_hero_appends_practice_trend_clause(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The hero subline appends a trend clause when practice trends toward band.
+
+    home_hero_trend.json seeds three practice sessions whose median pitch
+    climbs from below the target band into it. practiceTrend clears its
+    honesty thresholds, so heroSubline appends 'Your practice medians have
+    climbed 15 Hz toward your band over 2 weeks.' (No analyzed take, so the
+    first sentence is the upload prompt.)
+    """
+    dom = _render(rendered_scenarios, "home_hero_trend.json")
+    assert 'data-block="hero"' in dom, "hero block missing"
+    assert "Your practice medians have" in dom, "trend clause missing"
+    assert "climbed 15 Hz" in dom, "trend movement wrong/missing"
+    assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
+
+
+def test_home_hero_omits_trend_clause_on_sparse_practice(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """No trend claim on sparse data: home_populated has one practice record,
+    so the hero must NOT assert a practice trend (honesty threshold)."""
+    dom = _render(rendered_scenarios, "home_populated.json")
+    assert 'data-block="hero"' in dom, "hero block missing"
+    assert "practice medians have" not in dom, "a single session must not trigger a trend claim"
+
+
 def test_home_this_month_shows_practiced_days_row(
     rendered_scenarios: dict[str, str],
 ) -> None:

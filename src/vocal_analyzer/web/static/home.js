@@ -243,34 +243,50 @@
   // Hero subline with the prototype's emphasis: mono numbers, the relation
   // phrase amber when off band / mint when inside it. Plain sentence (no
   // colour) when there is no take or no band to relate to.
+  // "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
+  function trendSpanLabel(days) {
+    if (!days || days < 1) return "recently";
+    if (days < 12) return "over " + days + " days";
+    return "over " + Math.round(days / 7) + " weeks";
+  }
+
   function heroSubline(ctx) {
     var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
     var latest = ctx.state.sessions[0];
     var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
+    var band = channelBand(CHANNELS[0], ctx.state.targets);
     if (f0 == null) {
       p.textContent = "Upload a recording or start practice to begin tracking your voice.";
-      return p;
-    }
-    p.appendChild(document.createTextNode("Your latest take came in at "));
-    p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
-    var rel = M.bandRelation(f0, channelBand(CHANNELS[0], ctx.state.targets));
-    if (!rel) {
-      p.appendChild(document.createTextNode("."));
-      return p;
-    }
-    if (rel.state === "in") {
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
     } else {
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
-      p.appendChild(document.createTextNode(" "));
-      p.appendChild(el("span", {
-        class: "text-amber font-600",
-        text: rel.state + " your target band",
-      }));
+      p.appendChild(document.createTextNode("Your latest take came in at "));
+      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
+      var rel = M.bandRelation(f0, band);
+      if (!rel) {
+        p.appendChild(document.createTextNode("."));
+      } else if (rel.state === "in") {
+        p.appendChild(document.createTextNode(" — "));
+        p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
+        p.appendChild(document.createTextNode("."));
+      } else {
+        p.appendChild(document.createTextNode(" — "));
+        p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
+        p.appendChild(document.createTextNode(" "));
+        p.appendChild(el("span", { class: "text-amber font-600", text: rel.state + " your target band" }));
+        p.appendChild(document.createTextNode("."));
+      }
     }
-    p.appendChild(document.createTextNode("."));
+    // Practice-trend clause — a second sentence, and only when the honest
+    // thresholds hold (3+ clustered sessions trending toward band). Sparse or
+    // noisy practice history adds nothing here.
+    var trend = M.practiceTrend(M.clusterPractice(ctx.state.practiceRecords), band);
+    if (trend) {
+      p.appendChild(document.createTextNode(" Your practice medians have "));
+      p.appendChild(el("span", {
+        class: "mono", style: "color:var(--chalk)",
+        text: (trend.rising ? "climbed " : "eased ") + trend.movedHz + " Hz",
+      }));
+      p.appendChild(document.createTextNode(" toward your band " + trendSpanLabel(trend.spanDays) + "."));
+    }
     return p;
   }
 
