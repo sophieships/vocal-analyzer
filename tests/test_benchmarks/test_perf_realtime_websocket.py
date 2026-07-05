@@ -55,6 +55,38 @@ def test_websocket_loopback_reports_cadence_over_budget(
     assert result["finalization"]["job_ids"] == 0
 
 
+def test_websocket_send_calls_are_fewer_than_packets(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bursting a stream coalesces packets into far fewer batch frames.
+
+    The sender emits one ``packet_batch`` frame per drain, so a burst of audio
+    produces strictly fewer send calls than packets, with several packets riding
+    a single frame.
+    """
+    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+
+    result = realtime_ws.measure_realtime_websocket_send_calls(duration_s=2.0)
+
+    assert result["status"] == "ok"
+    assert result["packet_count"] > 0
+    assert result["send_calls"] >= 1
+    # One frame per drain: fewer sends than packets, and at least one drain
+    # carried multiple packets.
+    assert result["send_calls"] < result["packet_count"]
+    assert result["max_packets_per_frame"] >= 2
+
+
+def test_websocket_send_calls_validates_inputs() -> None:
+    with pytest.raises(ValueError, match="sample_rate_hz"):
+        realtime_ws.measure_realtime_websocket_send_calls(sample_rate_hz=0)
+    with pytest.raises(ValueError, match="duration_s"):
+        realtime_ws.measure_realtime_websocket_send_calls(duration_s=0.0)
+    with pytest.raises(ValueError, match="idle_timeout_s"):
+        realtime_ws.measure_realtime_websocket_send_calls(idle_timeout_s=0.0)
+
+
 def test_websocket_loopback_validates_inputs() -> None:
     with pytest.raises(ValueError, match="runs"):
         realtime_ws.measure_realtime_websocket_loopback(runs=0)

@@ -66,6 +66,80 @@ def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) ->
     assert job.result == {"analysis": {"pitch": {}}}
 
 
+def test_rebuild_index_backfills_headline_columns(tmp_path: Path) -> None:
+    """`migrate --rebuild-index` caches headline scalars on the rebuilt rows.
+
+    Existing sessions get their denormalized headline columns populated from the
+    result blob, so the session listing serves them without a blob read.
+    """
+    history_path = tmp_path / "history.json"
+    sessions_root = tmp_path / "sessions"
+    history_path.write_text(
+        json.dumps(
+            [
+                {
+                    "schema_version": SESSION_SCHEMA_VERSION,
+                    "id": "session-hl",
+                    "timestamp": "2026-01-01T00:00:00+00:00",
+                    "file_path": "/tmp/voice.wav",
+                    "label": "voice",
+                    "result": {},
+                }
+            ]
+        )
+    )
+    session_dir = sessions_root / "session-hl"
+    session_dir.mkdir(parents=True)
+    (session_dir / "web_result.json").write_text(
+        json.dumps(
+            {
+                "schema_version": WEB_SCHEMA_VERSION,
+                "metrics": [
+                    {"key": "f0", "value": 187.5},
+                    {"key": "formant_dispersion", "value": 1180.0},
+                    {"key": "pitch_expressiveness", "value": 4.25},
+                    {"key": "duration_seconds", "value": 12.5},
+                ],
+            }
+        )
+    )
+
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=sessions_root,
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+    assert summary.errors == ()
+    assert summary.jobs_indexed == 1
+
+    store = JobStore(tmp_path)
+    row = store._connect().execute(
+        """
+        SELECT headline_f0, headline_formant_dispersion,
+               headline_pitch_expressiveness, duration_seconds
+        FROM jobs WHERE id = ?
+        """,
+        ("session-hl",),
+    ).fetchone()
+    assert row["headline_f0"] == 187.5
+    assert row["headline_formant_dispersion"] == 1180.0
+    assert row["headline_pitch_expressiveness"] == 4.25
+    assert row["duration_seconds"] == 12.5
+
+    # And the listing reads exactly those cached scalars.
+    sessions, _ = store.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+    assert len(sessions) == 1
+    assert sessions[0].headlines == {
+        "f0": 187.5,
+        "formant_dispersion": 1180.0,
+        "pitch_expressiveness": 4.25,
+    }
+    assert sessions[0].duration_seconds == 12.5
+
+
 def test_migrate_storage_dry_run_does_not_write(tmp_path: Path) -> None:
     history_path, sessions_root = _write_legacy_session_tree(tmp_path)
 

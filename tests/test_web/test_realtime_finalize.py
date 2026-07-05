@@ -28,7 +28,7 @@ def _receive_until(websocket, message_type: str) -> dict:
         message = websocket.receive_json()
         if message["type"] == message_type:
             return message
-        assert message["type"] == "packet"
+        assert message["type"] == "packet_batch"
 
 
 def test_realtime_stop_finalizes_wav_and_submits_existing_job(

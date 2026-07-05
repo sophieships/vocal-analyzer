@@ -2,6 +2,7 @@
 
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
+    REALTIME_PACKET_BATCH_TYPE,
     REALTIME_PACKET_SCHEMA,
     REALTIME_REASON_CODES,
     VALID_REALTIME_CONFIDENCE_LABELS,
@@ -23,6 +24,7 @@ from vocal_analyzer.realtime.recorder import PcmRecorder
 
 __all__ = [
     "REALTIME_CONFIG_SCHEMA",
+    "REALTIME_PACKET_BATCH_TYPE",
     "REALTIME_PACKET_SCHEMA",
     "REALTIME_REASON_CODES",
     "VALID_REALTIME_CONFIDENCE_LABELS",

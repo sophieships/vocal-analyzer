@@ -197,6 +197,14 @@
           }
           if (message.type === 'packet') {
             emit('onPacket', message.packet);
+          } else if (message.type === 'packet_batch') {
+            // The server coalesces a drain's packets into one frame. Fan them
+            // back out one onPacket at a time so consumers (practice.js) keep
+            // their per-packet semantics — order within the batch is preserved.
+            var batch = Array.isArray(message.packets) ? message.packets : [];
+            for (var i = 0; i < batch.length; i += 1) {
+              emit('onPacket', batch[i]);
+            }
           } else if (message.type === 'started') {
             if (!settled) {
               settled = true;
@@ -224,6 +232,11 @@
             }
             cleanup();
             emit('onError', messageText);
+          } else if (typeof console !== 'undefined' && console.warn) {
+            // Version-skew guard: an unrecognized type is most likely a newer
+            // server talking to a cached client. Ignoring it is correct (the
+            // session stays healthy), but say so instead of going dark.
+            console.warn('RealtimeClient: ignoring unknown message type', message.type);
           }
         };
         ws.onclose = () => {
