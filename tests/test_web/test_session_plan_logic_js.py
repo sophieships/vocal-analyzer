@@ -1,0 +1,137 @@
+"""Node-driven unit tests for session-plan-logic.js (the guided-ladder math).
+
+Covers plan normalization, the per-visit stage state machine (advance / select
+/ switch-to-free / completion), and the pure stageStatus helper — without a DOM.
+Skips without node.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SESSION_PLAN_JS = Path("src/vocal_analyzer/web/static/session-plan-logic.js")
+
+HARNESS = r"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const [p] = process.argv.slice(2);
+global.window = undefined;
+vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
+const SP = globalThis.vaSessionPlan;
+
+function plan() {
+  return {
+    plan_id: 'guided-bright',
+    title: 'Bright & steady',
+    rationale: 'leans brighter',
+    stages: [
+      { exercise_id: 'sovte-warmup', stage_kind: 'warmup', title: 'Warmup', duration_s: 120 },
+      { exercise_id: 'resonance-target', stage_kind: 'drill', title: 'Drill', duration_s: 180 },
+      { exercise_id: 'phrase-read', stage_kind: 'phrase', title: 'Phrase', duration_s: 120 },
+      { exercise_id: 'carryover-prompt', stage_kind: 'carryover', duration_s: 120 },
+    ],
+  };
+}
+
+// normalizePlan: tolerant of missing / malformed payloads
+assert.strictEqual(SP.normalizePlan(null), null, 'null -> null');
+assert.strictEqual(SP.normalizePlan({}), null, 'no stages -> null');
+assert.strictEqual(SP.normalizePlan({ stages: [] }), null, 'empty stages -> null');
+assert.strictEqual(SP.normalizePlan({ stages: [{}] }), null, 'stage without id dropped -> null');
+const np = SP.normalizePlan(plan());
+assert.strictEqual(np.planId, 'guided-bright');
+assert.strictEqual(np.stages.length, 4);
+assert.strictEqual(np.stages[0].exerciseId, 'sovte-warmup');
+assert.strictEqual(np.stages[1].stageKind, 'drill');
+assert.strictEqual(np.stages[0].durationS, 120);
+// a stage missing stage_kind defaults to drill; missing duration -> null
+const partial = SP.normalizePlan({ stages: [{ exercise_id: 'x' }] });
+assert.strictEqual(partial.stages[0].stageKind, 'drill', 'missing stage_kind -> drill');
+assert.strictEqual(partial.stages[0].durationS, null, 'missing duration -> null');
+assert.strictEqual(partial.stages[0].title, 'x', 'missing title -> exercise id');
+
+// stageStatus: done wins over active; active over upcoming
+assert.strictEqual(SP.stageStatus(0, 1, { 0: true }), 'done', 'done set');
+assert.strictEqual(SP.stageStatus(1, 1, {}), 'active', 'active index');
+assert.strictEqual(SP.stageStatus(2, 1, {}), 'upcoming', 'later -> upcoming');
+
+// createSessionMachine: initial view
+const m = SP.createSessionMachine(SP.normalizePlan(plan()));
+let v = m.view();
+assert.strictEqual(v.activeIndex, 0, 'starts on the first rung');
+assert.strictEqual(v.activeStage.exerciseId, 'sovte-warmup');
+assert.strictEqual(v.complete, false);
+assert.strictEqual(v.stages[0].status, 'active');
+assert.strictEqual(v.stages[1].status, 'upcoming');
+
+// advance: marks the active rung done and moves to the next
+v = m.advance();
+assert.strictEqual(v.stages[0].status, 'done', 'first rung done after advance');
+assert.strictEqual(v.activeIndex, 1, 'moved to the drill');
+assert.strictEqual(v.activeStage.exerciseId, 'resonance-target');
+
+// select: jump to an arbitrary rung
+v = m.select(3);
+assert.strictEqual(v.activeIndex, 3, 'jumped to carryover');
+assert.strictEqual(v.activeStage.stageKind, 'carryover');
+
+// completion needs every rung done — advancing all four in order completes it
+// and leaves the active index on the last rung.
+const seq = SP.createSessionMachine(SP.normalizePlan(plan()));
+seq.advance();
+seq.advance();
+seq.advance();
+v = seq.advance();
+assert.strictEqual(v.complete, true, 'all rungs done -> complete');
+assert.strictEqual(v.activeIndex, 3, 'active stays on the last rung when complete');
+assert.ok(v.stages.every((s) => s.status === 'done'), 'every rung reads done');
+// a further advance is idempotent once complete
+v = seq.advance();
+assert.strictEqual(v.complete, true, 'advance past complete stays complete');
+
+// switchToFree: escape hatch drops guided sequencing
+const m2 = SP.createSessionMachine(SP.normalizePlan(plan()));
+v = m2.switchToFree();
+assert.strictEqual(v.free, true, 'free mode engaged');
+assert.strictEqual(v.activeStage, null, 'no active stage in free mode');
+assert.strictEqual(v.stages[0].status, 'upcoming', 'free mode clears active highlight');
+// advance is a no-op in free mode
+v = m2.advance();
+assert.strictEqual(v.free, true, 'advance does not leave free mode');
+// select re-engages guided mode
+v = m2.select(2);
+assert.strictEqual(v.free, false, 'selecting a rung resumes guided mode');
+assert.strictEqual(v.activeIndex, 2);
+
+// out-of-range select is ignored
+v = m2.select(99);
+assert.strictEqual(v.activeIndex, 2, 'out-of-range select ignored');
+
+// a null plan yields an inert machine (no stages, advance safe)
+const empty = SP.createSessionMachine(null);
+v = empty.view();
+assert.strictEqual(v.stages.length, 0);
+assert.strictEqual(v.activeStage, null);
+assert.strictEqual(empty.advance().complete, false, 'advance on empty plan is safe');
+
+console.log('OK');
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+def test_session_plan_logic(tmp_path: Path) -> None:
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(harness), str(SESSION_PLAN_JS)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout

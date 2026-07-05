@@ -17,6 +17,7 @@
   "use strict";
 
   var L = window.vaPracticeLogic;
+  var SP = window.vaSessionPlan;
   var api = window.apiClient;
   var view = document.getElementById("practice-view");
   if (!L || !api || !view) return;
@@ -101,6 +102,11 @@
     resInTargetS: 0, // of that, time the settled estimate sat in the zone
     gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
     gauges: [],
+    // Guided session ladder (session-plan-logic.js). `plan` is the normalized
+    // server plan (or null → free-practice-only); `sessionMachine` tracks the
+    // per-visit rung. Both stay null until the exercises endpoint resolves.
+    plan: null,
+    sessionMachine: null,
   };
   // DOM handles created in build()
   var ui = {};
@@ -558,7 +564,33 @@
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
+    // Guided session ladder (prototype's left column, laid out here as a
+    // full-width stepper above the cockpit so it stays additive to the existing
+    // two-column hero). Hidden until a session_plan resolves; free practice (no
+    // plan, or the escape hatch) simply leaves it collapsed.
+    ui.sessionRailTitle = el("span", { class: "text-fog text-sm font-600", text: "" });
+    ui.sessionRailStages = el("div", { class: "session-ladder mt-4" });
+    ui.sessionRailRationale = el("p", { class: "text-fog2 text-xs leading-relaxed mt-4", text: "" });
+    ui.freePracticeLink = el("a", {
+      class: "edit-pencil text-xs font-600",
+      attrs: { href: "#", role: "button" },
+      text: "switch to free practice",
+      on: { click: function (e) { e.preventDefault(); switchToFreePractice(); } },
+    });
+    ui.sessionRail = el("section", { class: "reveal rule pt-5 pb-1", attrs: { "data-block": "session_plan" }, style: "display:none", children: [
+      el("div", { class: "flex items-center justify-between gap-4 flex-wrap", children: [
+        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
+          el("p", { class: "kicker", text: "Today's session" }),
+          ui.sessionRailTitle,
+        ] }),
+        ui.freePracticeLink,
+      ] }),
+      ui.sessionRailStages,
+      ui.sessionRailRationale,
+    ] });
+
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
+    main.appendChild(ui.sessionRail);
 
     // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
     // on the left; live status + Stop + amber mic Start on the right. The
@@ -718,6 +750,87 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+  }
+
+  // ── guided session ladder ────────────────────────────────────────────────
+  // A short stage-kind + duration caption for a rail rung ("warmup · 2 min").
+  function stageMeta(stage) {
+    var parts = [];
+    if (stage.stageKind) parts.push(stage.stageKind);
+    if (stage.durationS != null) parts.push(Math.round(stage.durationS / 60) + " min");
+    if (stage.stageKind === "carryover") parts.push("no gauges");
+    return parts.join(" · ");
+  }
+
+  // Render the ladder from the machine's view. Each rung is a button (keyboard
+  // reachable) that jumps to that stage; done/active states drive the styling.
+  function renderSessionPlan() {
+    if (!ui.sessionRail || !state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    ui.sessionRailTitle.textContent = v.title ? v.title + (v.free ? " · free practice" : "") : "";
+    ui.sessionRailRationale.textContent = v.rationale || "";
+    while (ui.sessionRailStages.firstChild) {
+      ui.sessionRailStages.removeChild(ui.sessionRailStages.firstChild);
+    }
+    v.stages.forEach(function (stage, i) {
+      var badge = stage.status === "done" ? "✓" : String(i + 1);
+      ui.sessionRailStages.appendChild(el("button", {
+        class: "stage stage-" + stage.status,
+        attrs: { type: "button", "aria-current": stage.status === "active" ? "step" : "false" },
+        on: { click: function () { selectStage(i); } },
+        children: [
+          el("span", { class: "st-idx", attrs: { "aria-hidden": "true" }, text: badge }),
+          el("span", { class: "flex flex-col text-left", children: [
+            el("span", { class: "font-600 text-sm", text: stage.title }),
+            el("span", { class: "text-fog2 text-xs mt-0.5 mono", text: stageMeta(stage) }),
+          ] }),
+        ],
+      }));
+    });
+    ui.sessionRail.style.display = "";
+  }
+
+  // Point the exercise selection at the active stage's exercise (guided default)
+  // and keep the transport select + rail labels in step. A no-op in free mode.
+  function applyActiveStage() {
+    if (!state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    if (v.activeStage && state.exercisesById[v.activeStage.exerciseId]) {
+      state.exercise = v.activeStage.exerciseId;
+      if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
+      updateExerciseInfo();
+      renderSessionStats();
+    }
+    renderSessionPlan();
+  }
+
+  // Rail click: jump to a stage (also clears the free-practice escape).
+  function selectStage(index) {
+    if (!state.sessionMachine || state.running) return;
+    state.sessionMachine.select(index);
+    applyActiveStage();
+  }
+
+  // The transport's "switch to free practice" escape hatch: drop guided
+  // sequencing and fall back to today's free-practice behaviour exactly.
+  function switchToFreePractice() {
+    if (!state.sessionMachine || state.running) return;
+    state.sessionMachine.switchToFree();
+    state.exercise = "";
+    if (ui.exerciseSelect) ui.exerciseSelect.value = "";
+    updateExerciseInfo();
+    renderSessionStats();
+    renderSessionPlan();
+  }
+
+  // Advance the ladder after a take is saved or discarded (plan progress is
+  // per-visit; nothing is persisted server-side). Moves to the next rung.
+  function advanceStage() {
+    if (!state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    if (v.free || !v.activeStage) return;
+    state.sessionMachine.advance();
+    applyActiveStage();
   }
 
   function scoreCell(label, valueNode) {
@@ -1015,6 +1128,7 @@
       });
     }
     showGauges();
+    advanceStage(); // a discarded take still completes its rung — move onward
   }
 
   // After a linked Save, follow the analysis to its terminal state — no
@@ -1115,6 +1229,7 @@
       if (outcome.linked) watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
       showGauges();
+      advanceStage(); // move the ladder to the next rung after a saved take
       ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.error("Practice save failed", err);
@@ -1176,6 +1291,14 @@
         state.exercisesById[ex.id] = ex;
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
+      // Build the guided ladder from the server plan (tolerant: a missing or
+      // empty plan leaves the rail collapsed and free practice as-is).
+      var plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
+      if (plan) {
+        state.plan = plan;
+        state.sessionMachine = SP.createSessionMachine(plan);
+        applyActiveStage();
+      }
     }).catch(function (err) {
       state.exercisesLoading = false;
       console.warn("Practice exercise list failed; free practice only until it loads.", err);

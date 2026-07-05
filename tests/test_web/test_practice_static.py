@@ -495,3 +495,23 @@ def test_practice_ring_labels_its_band_edges() -> None:
     assert "L.polar(CX, CY, R + 22, ang(value))" in source
     assert 'node.setAttribute("visibility", "hidden")' in source
     assert "node.textContent = String(Math.round(value))" in source
+
+
+def test_practice_renders_guided_session_ladder() -> None:
+    """The guided session ladder is built from the server session_plan through
+    session-plan-logic.js, rendered as a data-block=session_plan rail, advances
+    on save/discard, and offers the free-practice escape hatch."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # The rail is driven by the pure stage machine, not ad-hoc state.
+    assert "var SP = window.vaSessionPlan;" in source
+    assert "SP.normalizePlan(data && data.session_plan)" in source
+    assert "SP.createSessionMachine(plan)" in source
+    # A data-block section so saved layouts / DOM tests can find it.
+    assert '"data-block": "session_plan"' in source
+    # The escape hatch and the advance-on-terminal wiring.
+    assert "switch to free practice" in source
+    assert "function switchToFreePractice()" in source
+    assert "advanceStage()" in source
+    # Stage rows are buttons (keyboard reachable), not bare divs.
+    assert 'class: "stage stage-"' in source

@@ -1,0 +1,134 @@
+/*
+ * Pure logic for the Practice surface's guided session ladder — the stage
+ * state machine, feedback-mode resolution, and recap aggregation. Kept out of
+ * practice.js so it is node-testable without a DOM (like practice-logic.js /
+ * descriptors.js). Attaches to window in the browser, globalThis under Node.
+ *
+ * Plan progress is per-visit and never persisted server-side: the machine holds
+ * it in memory only. The server contributes the ordered plan (session_plan on
+ * GET /api/v1/exercises); which rung you are on is a client concern.
+ */
+(function (root) {
+  "use strict";
+
+  var STAGE_STATUS = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
+
+  // Normalize a raw session_plan payload (from the exercises endpoint) into a
+  // safe internal plan, tolerating a missing/empty/malformed payload (-> null,
+  // which the surface reads as "no guided ladder, free practice only"). Old
+  // clients and a plan-less response both land on null by construction.
+  function normalizePlan(payload) {
+    if (!payload || typeof payload !== "object") return null;
+    var rawStages = Array.isArray(payload.stages) ? payload.stages : [];
+    var stages = [];
+    rawStages.forEach(function (s) {
+      if (!s || typeof s.exercise_id !== "string" || !s.exercise_id) return;
+      stages.push({
+        exerciseId: s.exercise_id,
+        stageKind: typeof s.stage_kind === "string" && s.stage_kind ? s.stage_kind : "drill",
+        title: typeof s.title === "string" && s.title ? s.title : s.exercise_id,
+        durationS:
+          typeof s.duration_s === "number" && isFinite(s.duration_s) ? s.duration_s : null,
+      });
+    });
+    if (!stages.length) return null;
+    return {
+      planId: typeof payload.plan_id === "string" ? payload.plan_id : "",
+      title: typeof payload.title === "string" ? payload.title : "",
+      rationale: typeof payload.rationale === "string" ? payload.rationale : "",
+      stages: stages,
+    };
+  }
+
+  // Pure status of stage `index` given the active index and a done lookup.
+  function stageStatus(index, activeIndex, doneSet) {
+    if (doneSet && doneSet[index]) return STAGE_STATUS.DONE;
+    if (index === activeIndex) return STAGE_STATUS.ACTIVE;
+    return STAGE_STATUS.UPCOMING;
+  }
+
+  // A per-visit stage machine over a normalized plan. No DOM, no time, no
+  // persistence — deterministic given its method calls, so it unit-tests as a
+  // plain sequence of advance()/select() with view() assertions.
+  function createSessionMachine(plan) {
+    var stages = (plan && plan.stages) || [];
+    var activeIndex = stages.length ? 0 : -1;
+    var done = {}; // index -> true once its take is saved/discarded
+    var free = false; // "switch to free practice" escape hatch engaged
+
+    function doneCount() {
+      var n = 0;
+      Object.keys(done).forEach(function (k) {
+        if (done[k]) n += 1;
+      });
+      return n;
+    }
+
+    function view() {
+      return {
+        planId: (plan && plan.planId) || "",
+        title: (plan && plan.title) || "",
+        rationale: (plan && plan.rationale) || "",
+        free: free,
+        activeIndex: activeIndex,
+        complete: stages.length > 0 && doneCount() >= stages.length,
+        activeStage:
+          !free && activeIndex >= 0 && activeIndex < stages.length ? stages[activeIndex] : null,
+        stages: stages.map(function (s, i) {
+          return {
+            exerciseId: s.exerciseId,
+            stageKind: s.stageKind,
+            title: s.title,
+            durationS: s.durationS,
+            status: free ? STAGE_STATUS.UPCOMING : stageStatus(i, activeIndex, done),
+          };
+        }),
+      };
+    }
+
+    // Mark the active stage done and move to the next not-yet-done stage. In
+    // free mode (or with no plan) it is a no-op. When the last stage completes
+    // the active index stays on it, and view().complete flips true.
+    function advance() {
+      if (free || activeIndex < 0 || activeIndex >= stages.length) return view();
+      done[activeIndex] = true;
+      var next = activeIndex + 1;
+      while (next < stages.length && done[next]) next += 1;
+      if (next < stages.length) activeIndex = next;
+      return view();
+    }
+
+    // Jump to a specific stage (rail click); clears the free-practice escape.
+    function select(index) {
+      if (index < 0 || index >= stages.length) return view();
+      free = false;
+      activeIndex = index;
+      return view();
+    }
+
+    function switchToFree() {
+      free = true;
+      return view();
+    }
+
+    function resumeGuided() {
+      if (stages.length) free = false;
+      return view();
+    }
+
+    return {
+      view: view,
+      advance: advance,
+      select: select,
+      switchToFree: switchToFree,
+      resumeGuided: resumeGuided,
+    };
+  }
+
+  root.vaSessionPlan = {
+    STAGE_STATUS: STAGE_STATUS,
+    normalizePlan: normalizePlan,
+    stageStatus: stageStatus,
+    createSessionMachine: createSessionMachine,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
