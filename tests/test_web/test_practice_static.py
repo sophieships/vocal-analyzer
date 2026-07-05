@@ -515,3 +515,25 @@ def test_practice_renders_guided_session_ladder() -> None:
     assert "advanceStage()" in source
     # Stage rows are buttons (keyboard reachable), not bare divs.
     assert 'class: "stage stage-"' in source
+
+
+def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
+    """Guide/Glance/Blind is a segmented control persisted to
+    surface_display.practice.feedback_mode; the effective mode is resolved
+    through session-plan-logic (a carryover stage forces blind), and applied
+    as data-fb on the practice main so CSS fades/hides the gauge zone."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "SP.resolveFeedbackMode(state.feedbackMode, activeStageKind())" in source
+    assert 'ui.main.setAttribute("data-fb", effective)' in source
+    # Persisted through the shared prefs store (optimistic), like the gauge choice.
+    assert "P.patch({ surface_display: { practice: sd } }, optimistic)" in source
+    assert 'feedback_mode: mode' in source
+    # The gauge zone / blind card the CSS toggles are present.
+    assert 'class: "gauge-zone w-full"' in source
+    assert 'class: "blind-card' in source
+    # handlePacket must stay mode-agnostic so tallies accrue in every mode: the
+    # feedback mode never gates the sample accumulation.
+    handle = source[source.index("function handlePacket") : source.index("function finishSession")]
+    assert "state.feedbackMode" not in handle, "handlePacket must not branch on the feedback mode"
+    assert "state.voicedS += frameS" in handle

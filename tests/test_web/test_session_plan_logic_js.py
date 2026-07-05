@@ -112,6 +112,17 @@ assert.strictEqual(v.activeIndex, 2);
 v = m2.select(99);
 assert.strictEqual(v.activeIndex, 2, 'out-of-range select ignored');
 
+// resolveFeedbackMode / stageForcesBlind: carryover is ear-first, saved mode wins otherwise
+assert.strictEqual(SP.stageForcesBlind('carryover'), true, 'carryover forces blind');
+assert.strictEqual(SP.stageForcesBlind('drill'), false, 'a drill does not force blind');
+assert.strictEqual(SP.stageForcesBlind(null), false, 'no stage does not force blind');
+assert.strictEqual(SP.resolveFeedbackMode('glance', 'drill'), 'glance', 'saved mode wins');
+assert.strictEqual(SP.resolveFeedbackMode('guide', 'carryover'), 'blind', 'carryover -> blind');
+assert.strictEqual(SP.resolveFeedbackMode('blind', 'carryover'), 'blind', 'carryover stays blind');
+assert.strictEqual(SP.resolveFeedbackMode('nonsense', 'drill'), 'guide', 'unknown -> guide');
+assert.strictEqual(SP.resolveFeedbackMode(undefined, null), 'guide', 'absent -> guide');
+assert.deepStrictEqual(SP.FEEDBACK_MODES, ['guide', 'glance', 'blind'], 'mode vocab');
+
 // a null plan yields an inert machine (no stages, advance safe)
 const empty = SP.createSessionMachine(null);
 v = empty.view();

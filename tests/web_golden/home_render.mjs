@@ -295,6 +295,27 @@ function renderPracticeSummary(window, seed) {
   hooks.finishSession();
 }
 
+// Drive a sequence of realtime packets through the live handlePacket path, so
+// the tallies/session-stat DOM update exactly as a live take would — used to
+// prove stats accumulate under a faded feedback mode (glance/blind) without any
+// microphone. Skips finishSession: this is the *live* half, not the recap.
+function drivePracticePackets(window, seed) {
+  const hooks = window._practiceTestHooks;
+  if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
+    throw new Error(
+      "window._practiceTestHooks.handlePacket is not exposed — the test hook " +
+        "at the end of practice.js' IIFE must expose { handlePacket, state }.",
+    );
+  }
+  const state = hooks.state;
+  state.target = seed.target || { low: 165, high: 255 };
+  state.resonanceTarget = seed.resonanceTarget || null;
+  // Mark the take live so renderSessionStats renders values (not the idle "—").
+  state.running = true;
+  state.startMs = 1_000_000;
+  (seed.packets || []).forEach((packet) => hooks.handlePacket(packet));
+}
+
 // Render one scenario in its own fresh JSDOM and return the normalized
 // serialized DOM of its target view. Throws on a missing target root so
 // the caller (main) can fail the whole run — the pytest wrapper treats a
@@ -313,7 +334,13 @@ async function renderScenario(scenarioPath) {
     window.location.hash = "practice";
     window.VocalAnalyzerPractice.activate();
     await drainMicrotasks(8);
-    renderPracticeSummary(window, scenario.practice || {});
+    // A scenario with `packets` drives the live path (feedback-mode tests);
+    // otherwise it seeds the post-Stop recap via finishSession.
+    if (scenario.practice && Array.isArray(scenario.practice.packets)) {
+      drivePracticePackets(window, scenario.practice);
+    } else {
+      renderPracticeSummary(window, scenario.practice || {});
+    }
     await drainMicrotasks(3);
   } else {
     // Home boots on the default (empty) hash; re-activate so the seeded

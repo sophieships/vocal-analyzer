@@ -12,6 +12,9 @@
   "use strict";
 
   var STAGE_STATUS = { DONE: "done", ACTIVE: "active", UPCOMING: "upcoming" };
+  // Self-controlled feedback fading (mirrors the server FEEDBACK_MODES vocab).
+  var FEEDBACK_MODES = ["guide", "glance", "blind"];
+  var DEFAULT_FEEDBACK_MODE = "guide";
 
   // Normalize a raw session_plan payload (from the exercises endpoint) into a
   // safe internal plan, tolerating a missing/empty/malformed payload (-> null,
@@ -45,6 +48,20 @@
     if (doneSet && doneSet[index]) return STAGE_STATUS.DONE;
     if (index === activeIndex) return STAGE_STATUS.ACTIVE;
     return STAGE_STATUS.UPCOMING;
+  }
+
+  // A carryover stage is reviewed by ear only — the live gauges are forced off
+  // regardless of the saved feedback mode (the recap still shows the numbers).
+  function stageForcesBlind(stageKind) {
+    return stageKind === "carryover";
+  }
+
+  // Effective feedback mode for the active stage: a carryover stage forces
+  // "blind"; otherwise the saved surface preference wins, falling back to the
+  // guide default for an unknown/absent value. Pure — inputs only.
+  function resolveFeedbackMode(savedMode, stageKind) {
+    if (stageForcesBlind(stageKind)) return "blind";
+    return FEEDBACK_MODES.indexOf(savedMode) !== -1 ? savedMode : DEFAULT_FEEDBACK_MODE;
   }
 
   // A per-visit stage machine over a normalized plan. No DOM, no time, no
@@ -127,8 +144,12 @@
 
   root.vaSessionPlan = {
     STAGE_STATUS: STAGE_STATUS,
+    FEEDBACK_MODES: FEEDBACK_MODES,
+    DEFAULT_FEEDBACK_MODE: DEFAULT_FEEDBACK_MODE,
     normalizePlan: normalizePlan,
     stageStatus: stageStatus,
+    stageForcesBlind: stageForcesBlind,
+    resolveFeedbackMode: resolveFeedbackMode,
     createSessionMachine: createSessionMachine,
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -357,6 +357,31 @@ def test_practice_summary_renders_resonance_stat_when_targeted(
         assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
 
 
+def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Blind feedback mode hides the live gauges and reveals the ear-first card,
+    while the session tallies keep accruing from streamed packets.
+
+    The scenario seeds surface_display.practice.feedback_mode = "blind" and
+    drives five voiced, in-band packets through the live handlePacket path
+    (no finishSession). The practice main carries data-fb="blind" (CSS hides
+    the gauge zone, shows the blind card), and the "This session" stat cells
+    render accumulated values — proving the fade is display-only.
+    """
+    dom = _render(rendered_scenarios, "practice_blind_feedback.json")
+    # The fade attribute drives the CSS that hides the gauges / shows the card.
+    assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
+    assert "blind-card" in dom, "the ear-first blind card is not in the DOM"
+    assert "Just you and your ear." in dom, "blind card copy missing"
+    # Stats accumulated despite the gauges being hidden: all five packets were
+    # voiced and in band, so pitch-in-band reads 100%.
+    assert ">100%<" in dom, "session stats did not accumulate under blind mode"
+    # The feedback control itself renders the three modes.
+    for label in ("Guide", "Glance", "Blind"):
+        assert f">{label}<" in dom, f"feedback control missing the {label} option"
+
+
 def _save_button(dom: str) -> str:
     """Return just the 'Save to practice log' button's opening tag.
 

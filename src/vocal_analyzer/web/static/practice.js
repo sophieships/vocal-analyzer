@@ -107,6 +107,10 @@
     // per-visit rung. Both stay null until the exercises endpoint resolves.
     plan: null,
     sessionMachine: null,
+    // Self-controlled feedback fading (guide/glance/blind), from the saved
+    // surface_display.practice.feedback_mode pref. A carryover stage overrides
+    // it to blind (resolveFeedbackMode); the tallies accrue in every mode.
+    feedbackMode: "guide",
   };
   // DOM handles created in build()
   var ui = {};
@@ -188,6 +192,11 @@
     { key: "pitch", label: "Pitch", fields: ["f0"] },
     { key: "resonance", label: "Resonance", fields: ["formant_dispersion"] },
     { key: "both", label: "Both", fields: ["f0", "formant_dispersion"] },
+  ];
+  var FEEDBACK_CHOICES = [
+    { key: "guide", label: "Guide" },
+    { key: "glance", label: "Glance" },
+    { key: "blind", label: "Blind" },
   ];
 
   // ── gauges ──────────────────────────────────────────────────────────────────
@@ -459,6 +468,71 @@
     rebuildGauges();
   }
 
+  // ── feedback fading (guide/glance/blind) ─────────────────────────────────
+  // The saved surface feedback mode, defaulting to guide for a missing/unknown
+  // value (keeps today's always-on gauges).
+  function savedFeedbackMode(prefs) {
+    var sd = prefs && prefs.surface_display && prefs.surface_display.practice;
+    var mode = sd && sd.feedback_mode;
+    return SP && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
+  }
+
+  // The active stage's kind (carryover forces blind), or null in free practice.
+  function activeStageKind() {
+    if (!state.sessionMachine) return null;
+    var v = state.sessionMachine.view();
+    return v.activeStage ? v.activeStage.stageKind : null;
+  }
+
+  // Drive the fade from the effective mode: sets data-fb on the practice main
+  // (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
+  // segmented control. Stats keep accruing — only the visuals change.
+  function applyFeedbackMode() {
+    if (!ui.main || !SP) return;
+    var effective = SP.resolveFeedbackMode(state.feedbackMode, activeStageKind());
+    ui.main.setAttribute("data-fb", effective);
+    var forced = SP.stageForcesBlind(activeStageKind());
+    FEEDBACK_CHOICES.forEach(function (choice) {
+      var btn = ui.feedbackButtons[choice.key];
+      if (!btn) return;
+      var on = choice.key === state.feedbackMode;
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      // A carryover stage locks the control to blind (ear-first by design).
+      btn.disabled = forced;
+      btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
+    });
+  }
+
+  // Persist the feedback mode as surface_display.practice.feedback_mode through
+  // the shared prefs store (optimistic; the subscription reconciles/reverts).
+  // Mirrors setGauges: applies locally first so a click before the prefs GET
+  // resolves still lands and still PATCHes.
+  function setFeedbackMode(mode) {
+    if (!SP || SP.FEEDBACK_MODES.indexOf(mode) === -1 || mode === state.feedbackMode) return;
+    state.feedbackMode = mode;
+    applyFeedbackMode();
+    var P = window.vaPrefs;
+    var prefs = P && P.get ? P.get() : null;
+    var existing = prefs && prefs.surface_display && prefs.surface_display.practice;
+    var sd = {
+      gender_coding: (existing && existing.gender_coding) || "inherit",
+      feedback_mode: mode,
+    };
+    if (P && P.patch) {
+      var optimistic = null;
+      if (prefs) {
+        optimistic = JSON.parse(JSON.stringify(prefs));
+        optimistic.surface_display = optimistic.surface_display || {};
+        optimistic.surface_display.practice = sd;
+      }
+      P.patch({ surface_display: { practice: sd } }, optimistic).catch(function (err) {
+        console.warn("Practice feedback mode failed to save", err);
+        setStatus("Couldn't save the feedback mode.");
+      });
+    }
+  }
+
   function practiceLayoutBlocks(prefs) {
     var saved = prefs && prefs.layout && prefs.layout.practice;
     var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
@@ -541,6 +615,30 @@
       ui.gaugePicker.appendChild(btn);
     });
     ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
+    // Self-controlled feedback fading (prototype's Feedback segmented control):
+    // Guide shows the gauges, Glance dims them (hover-to-peek, CSS), Blind hides
+    // them for an ear-first take. Persisted as surface_display.practice.
+    ui.feedbackButtons = {};
+    ui.feedbackControl = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Feedback fading" } });
+    FEEDBACK_CHOICES.forEach(function (choice) {
+      var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
+        on: { click: function () { setFeedbackMode(choice.key); } } });
+      ui.feedbackButtons[choice.key] = btn;
+      ui.feedbackControl.appendChild(btn);
+    });
+    // The gauges live inside a zone CSS can dim (glance) or hide (blind); the
+    // reducers/tallies keep running regardless, so stats accumulate in any mode.
+    ui.peekHint = el("p", { class: "peek-hint text-fog2 text-xs text-center mt-3", text: "gauges dimmed — hover to peek, or trust your ear" });
+    ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.peekHint] });
+    // Blind mode replaces the gauges with a calm ear-first card (breathing dot
+    // via the bundle's `breathe` keyframe — inline styled, no innerHTML).
+    ui.blindCard = el("div", { class: "blind-card w-full flex-col items-center justify-center text-center", style: "min-height:20rem;gap:1.1rem", children: [
+      el("span", { attrs: { "aria-hidden": "true" }, style: "width:14px;height:14px;border-radius:999px;background:var(--azure);box-shadow:0 0 22px color-mix(in srgb, var(--azure) 55%, transparent);animation:breathe 2.2s ease-in-out infinite" }),
+      el("div", { children: [
+        el("div", { class: "font-700 text-lg", text: "Just you and your ear." }),
+        el("p", { class: "text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed", text: "Still listening — you'll get the full read in the recap." }),
+      ] }),
+    ] });
     // The hero's left bay is a two-state machine: live gauges while idle or
     // running, the session recap once a take ends. The recap borrows the same
     // prime space the gauges held, so the whole decision — headline, numbers,
@@ -549,11 +647,15 @@
       // Gauge choice is per-surface customization: persisted as the ring
       // block's fields in preferences.layout.practice (additive, catalog-
       // validated), so it survives reloads like any layout edit.
-      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4", children: [
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
         el("p", { class: "kicker", text: "Live gauges" }),
-        ui.gaugePicker,
+        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
+          ui.gaugePicker,
+          ui.feedbackControl,
+        ] }),
       ] }),
-      ui.gaugesRow,
+      ui.gaugeZone,
+      ui.blindCard,
     ] });
     ui.recapPanel = buildRecap();
     // Post-save confirmation that says where the session went (it reads as
@@ -701,6 +803,7 @@
     ui.main = main;
     view.appendChild(main);
     rebuildGauges();
+    applyFeedbackMode(); // seed data-fb from the default before prefs resolve
   }
 
   var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no scoring.";
@@ -802,6 +905,7 @@
       renderSessionStats();
     }
     renderSessionPlan();
+    applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
   }
 
   // Rail click: jump to a stage (also clears the free-practice escape).
@@ -1384,6 +1488,9 @@
   if (window.vaPrefs && window.vaPrefs.subscribe) {
     window.vaPrefs.subscribe(function (prefs) {
       updateProvenance(); // override edits change the band's provenance line
+      // Follow the saved feedback mode (this surface's control, boot, or another tab).
+      state.feedbackMode = savedFeedbackMode(prefs);
+      applyFeedbackMode();
       var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
       if (fields.join(",") === state.gaugeFields.join(",")) {
         syncGaugePicker();
@@ -1403,5 +1510,10 @@
   // drives the real finishSession() to render the post-Stop recap — the
   // post-stop summary DOM is the testable half; live-mic streaming is not.
   // Never read by production code; the surface attaches it once, at IIFE close.
-  window._practiceTestHooks = { finishSession: finishSession, state: state };
+  window._practiceTestHooks = {
+    finishSession: finishSession,
+    handlePacket: handlePacket,
+    applyFeedbackMode: applyFeedbackMode,
+    state: state,
+  };
 })();

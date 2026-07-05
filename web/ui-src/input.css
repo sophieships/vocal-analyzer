@@ -663,6 +663,38 @@
     box-shadow: 0 0 9px var(--glow);
   }
 
+  /* — fadeable feedback modes (Practice): guide / glance / blind — */
+  .gauge-zone {
+    transition:
+      opacity 0.4s ease,
+      filter 0.4s ease;
+  }
+  /* Glance dims the gauges (hover-to-peek); the tallies keep running. */
+  .va-practice[data-fb="glance"] .gauge-zone {
+    opacity: 0.28;
+    filter: saturate(0.4);
+  }
+  .va-practice[data-fb="glance"] .gauge-zone:hover {
+    opacity: 1;
+    filter: none;
+  }
+  /* Blind hides the gauges entirely and reveals the calm ear-first card. */
+  .va-practice[data-fb="blind"] .gauge-zone {
+    display: none;
+  }
+  .blind-card {
+    display: none;
+  }
+  .va-practice[data-fb="blind"] .blind-card {
+    display: flex;
+  }
+  .peek-hint {
+    display: none;
+  }
+  .va-practice[data-fb="glance"] .peek-hint {
+    display: block;
+  }
+
   /* — feedback ring + live trace (Practice) — */
   .ring-track {
     stroke: var(--line);
