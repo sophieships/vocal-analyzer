@@ -82,7 +82,49 @@
     return defaultBand ? { low: defaultBand.low, high: defaultBand.high } : null;
   }
 
+  // Shown next to a whisper-backend option the server reports as not installed.
+  var BACKEND_MISSING_ANNOTATION = "not installed";
+
+  // Backend option values are hyphenated ("faster-whisper"); the capabilities
+  // report keys them with underscores ("faster_whisper"). Normalize so the two
+  // line up.
+  function normalizeBackendKey(value) {
+    return String(value == null ? "" : value).replace(/-/g, "_");
+  }
+
+  // Whether a whisper-backend <select> option is usable on this host, given the
+  // GET /config `capabilities` report. Returns { available, annotation }:
+  // annotation is the "not installed" hint when unavailable, else null.
+  //
+  //   - "auto" resolves server-side to whichever transcription backend is
+  //     present, so it is available iff at least one is installed.
+  //   - a specific backend ("mlx", "faster-whisper") is available iff its
+  //     normalized capability key is true.
+  //   - a missing/absent capabilities report (an old server, or a backend the
+  //     report doesn't describe) is treated as available, so the selector is
+  //     never bricked by an unknown or unreported capability.
+  function backendAvailability(capabilities, backendValue) {
+    var transcription = capabilities && capabilities.transcription;
+    if (!transcription || typeof transcription !== "object") {
+      return { available: true, annotation: null };
+    }
+    var key = normalizeBackendKey(backendValue);
+    var available;
+    if (key === "auto") {
+      available = !!transcription.faster_whisper || !!transcription.mlx;
+    } else if (Object.prototype.hasOwnProperty.call(transcription, key)) {
+      available = !!transcription[key];
+    } else {
+      // A backend the report doesn't mention — don't disable what we can't
+      // vouch is missing.
+      available = true;
+    }
+    return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };
+  }
+
   root.vaSettingsLogic = {
+    BACKEND_MISSING_ANNOTATION: BACKEND_MISSING_ANNOTATION,
+    backendAvailability: backendAvailability,
     DOMAINS: DOMAINS,
     clamp: clamp,
     clampBand: clampBand,
