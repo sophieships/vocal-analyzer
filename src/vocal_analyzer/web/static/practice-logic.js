@@ -304,6 +304,62 @@
     return parts.join(" ");
   }
 
+  // ── exercise contour scoring (from streamed packet.exercise) ──────────────
+  // Build the target-contour SVG path for an exercise's target points across one
+  // loop of its duration. x maps exercise time (0..duration) to the strip width;
+  // y maps the target value through [min,max] like the gauge. Empty when the
+  // inputs can't yield a real contour (no targets / zero duration / flat range).
+  function contourPath(targets, duration, min, max, width, height) {
+    if (!targets || !targets.length || !(duration > 0) || max === min) return "";
+    var parts = [];
+    for (var i = 0; i < targets.length; i++) {
+      var pt = targets[i];
+      var t = pt.time_s == null ? 0 : pt.time_s;
+      var x = ((Math.max(0, Math.min(duration, t)) / duration) * width).toFixed(1);
+      var y = (height - pitchFraction(pt.value, min, max) * height).toFixed(1);
+      parts.push((i === 0 ? "M " : "L ") + x + " " + y);
+    }
+    return parts.join(" ");
+  }
+
+  // Map one exercise frame's observed value onto the contour strip, using the
+  // frame timestamp (looped by duration) as x. null when there's nothing to
+  // plot (unvoiced / missing metric / unusable range).
+  function contourObservedPoint(score, duration, min, max, width, height) {
+    if (!score || score.observed_value == null || !(duration > 0) || max === min) return null;
+    var t = (score.timestamp_s == null ? 0 : score.timestamp_s) % duration;
+    return {
+      x: (t / duration) * width,
+      y: height - pitchFraction(score.observed_value, min, max) * height,
+    };
+  }
+
+  // Polyline through accumulated contour points, breaking the path where x jumps
+  // backwards (the exercise looped) so a wrap doesn't draw a line across the
+  // strip. Points are {x,y}; nulls also break the run.
+  function contourTracePath(points) {
+    if (!points || !points.length) return "";
+    var parts = [];
+    var prev = null;
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      if (p == null) { prev = null; continue; }
+      var xy = p.x.toFixed(1) + " " + p.y.toFixed(1);
+      if (prev == null || p.x < prev.x) parts.push("M " + xy);
+      else parts.push("L " + xy);
+      prev = p;
+    }
+    return parts.join(" ");
+  }
+
+  // Fraction [0,100] of scored frames that landed within tolerance ("on
+  // contour"). null before anything is scored, so the caller renders "—" rather
+  // than a false 0%. Never a 0-100 "grade" — it's a live time-in-tolerance read.
+  function onContourPercent(withinCount, scoredCount) {
+    if (!scoredCount || scoredCount <= 0) return null;
+    return Math.round((withinCount / scoredCount) * 100);
+  }
+
   // Humanized input-level readout: silence/-inf reads as a quiet "waiting
   // for input", not raw "-inf dBFS" jargon; a live signal keeps the number.
   function levelLabel(dbfs) {
@@ -359,6 +415,10 @@
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,
     tracePath: tracePath,
+    contourPath: contourPath,
+    contourObservedPoint: contourObservedPoint,
+    contourTracePath: contourTracePath,
+    onContourPercent: onContourPercent,
     pitchFraction: pitchFraction,
     polar: polar,
     describeArc: describeArc,

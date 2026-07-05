@@ -34,6 +34,11 @@
   // Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
   // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
   var TRACE_LEN = 400;
+  // Exercise-contour strip geometry (viewBox units) + how many observed points
+  // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
+  // the strip; the cap bounds memory during a long take).
+  var CONTOUR_W = 560, CONTOUR_H = 64;
+  var CONTOUR_POINTS_MAX = 600;
   var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
   var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
@@ -111,6 +116,9 @@
     // surface_display.practice.feedback_mode pref. A carryover stage overrides
     // it to blind (resolveFeedbackMode); the tallies accrue in every mode.
     feedbackMode: "guide",
+    // Live exercise-contour scoring, driven by packet.exercise (ExerciseFrameScore).
+    // Populated when a drill/phrase exercise with a target contour is armed.
+    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
   };
   // DOM handles created in build()
   var ui = {};
@@ -626,10 +634,28 @@
       ui.feedbackButtons[choice.key] = btn;
       ui.feedbackControl.appendChild(btn);
     });
+    // Live exercise-contour strip (prototype's glide-contour + on-contour %):
+    // the target contour (mint) with the live observed trace (amber) plotted on
+    // the same exercise-time axis, plus the running on-contour percentage. Shown
+    // only for a drill/phrase exercise that has a contour; driven by
+    // packet.exercise (already streamed, previously ignored here).
+    ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
+    ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--mint-ink)", text: "—" });
+    ui.contourTarget = svgEl("path", { fill: "none", stroke: "color-mix(in srgb, var(--mint) 45%, transparent)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+    ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-fill)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+    ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-fill)", cx: "0", cy: "0", visibility: "hidden" });
+    var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
+    contourSvg.appendChild(ui.contourTarget);
+    contourSvg.appendChild(ui.contourTrace);
+    contourSvg.appendChild(ui.contourDot);
+    ui.contourStrip = el("div", { class: "contour-strip rule pt-4 mt-4 w-full", attrs: { "data-block": "exercise_contour" }, style: "display:none", children: [
+      el("div", { class: "flex items-center justify-between mb-2", children: [ui.contourLabel, ui.contourPct] }),
+      contourSvg,
+    ] });
     // The gauges live inside a zone CSS can dim (glance) or hide (blind); the
     // reducers/tallies keep running regardless, so stats accumulate in any mode.
     ui.peekHint = el("p", { class: "peek-hint text-fog2 text-xs text-center mt-3", text: "gauges dimmed — hover to peek, or trust your ear" });
-    ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.peekHint] });
+    ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.contourStrip, ui.peekHint] });
     // Blind mode replaces the gauges with a calm ear-first card (breathing dot
     // via the bundle's `breathe` keyframe — inline styled, no innerHTML).
     ui.blindCard = el("div", { class: "blind-card w-full flex-col items-center justify-center text-center", style: "min-height:20rem;gap:1.1rem", children: [
@@ -853,6 +879,7 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+    setupExerciseContour(); // (re)draw or hide the live contour for this exercise
   }
 
   // ── guided session ladder ────────────────────────────────────────────────
@@ -937,6 +964,81 @@
     applyActiveStage();
   }
 
+  // ── live exercise contour ────────────────────────────────────────────────
+  // The [min,max] display range for an exercise's metric (matches the gauges).
+  function contourMetricRange(exercise) {
+    return exercise && exercise.metric === "formant_dispersion_hz"
+      ? { min: RES_MIN, max: RES_MAX }
+      : { min: PITCH_MIN, max: PITCH_MAX };
+  }
+
+  // Only drill/phrase exercises with target points carry a live contour; warmup
+  // (unscored) and carryover (ear-first) do not, and free practice has none.
+  function exerciseHasContour(exercise) {
+    return !!(
+      exercise &&
+      (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&
+      exercise.targets &&
+      exercise.targets.length
+    );
+  }
+
+  // Draw the target contour for the armed exercise and reset the live tally, or
+  // hide the strip when the current selection has no contour. Called whenever
+  // the exercise selection changes (manual pick or a stage advance).
+  function setupExerciseContour() {
+    if (!ui.contourStrip) return;
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    if (!exerciseHasContour(exercise)) {
+      state.contour.active = false;
+      ui.contourStrip.style.display = "none";
+      return;
+    }
+    var range = contourMetricRange(exercise);
+    state.contour = {
+      active: true,
+      id: exercise.id,
+      duration: exercise.duration_s,
+      min: range.min,
+      max: range.max,
+      within: 0,
+      scored: 0,
+      points: [],
+    };
+    ui.contourTarget.setAttribute(
+      "d",
+      L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
+    );
+    ui.contourTrace.setAttribute("d", "");
+    ui.contourDot.setAttribute("visibility", "hidden");
+    ui.contourLabel.textContent = exercise.title + " contour";
+    ui.contourPct.textContent = "—";
+    ui.contourStrip.style.display = "";
+  }
+
+  // Fold one streamed exercise-frame score into the live contour: accumulate the
+  // on-contour tally, plot the observed point, and refresh the trace + %.
+  function renderExerciseContour(score) {
+    var c = state.contour;
+    if (!c.active || !score || score.exercise_id !== c.id) return;
+    if (score.observed_value != null) {
+      c.scored += 1;
+      if (score.within_target) c.within += 1;
+    }
+    var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
+    // A null (unvoiced / missing metric) breaks the trace so a gap shows.
+    c.points.push(pt);
+    if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
+    ui.contourTrace.setAttribute("d", L.contourTracePath(c.points));
+    if (pt) {
+      ui.contourDot.setAttribute("cx", pt.x.toFixed(1));
+      ui.contourDot.setAttribute("cy", pt.y.toFixed(1));
+      ui.contourDot.setAttribute("visibility", "visible");
+    }
+    var pct = L.onContourPercent(c.within, c.scored);
+    ui.contourPct.textContent = pct == null ? "—" : "on contour " + pct + "%";
+  }
+
   function scoreCell(label, valueNode) {
     return el("div", { class: "score-cell px-4", children: [
       el("div", { class: "text-[.6rem] kicker", text: label }),
@@ -1013,6 +1115,7 @@
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
     renderSessionStats(); // reset the cells to "—" and label them per metric
+    setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -1156,6 +1259,9 @@
       }
     }
     renderSessionStats();
+    // Live exercise-contour score (packet.exercise = ExerciseFrameScore); a
+    // no-op unless a drill/phrase contour is armed for this exercise.
+    if (packet && packet.exercise) renderExerciseContour(packet.exercise);
 
     if (voicedF0 != null) {
       state.pitchSamples.push(voicedF0);

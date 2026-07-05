@@ -382,6 +382,23 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
         assert f">{label}<" in dom, f"feedback control missing the {label} option"
 
 
+def test_practice_live_contour_score_renders_from_packets(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A drill exercise's live contour strip renders from streamed
+    packet.exercise scores.
+
+    The scenario arms a pitch-glide drill via the session plan, then drives
+    three voiced, within-tolerance exercise-frame scores. The contour strip
+    (data-block=exercise_contour) shows and its on-contour percentage reads
+    100% (all three frames within tolerance).
+    """
+    dom = _render(rendered_scenarios, "practice_contour_score.json")
+    assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
+    assert "Pitch Glide contour" in dom, "contour strip did not label its exercise"
+    assert "on contour 100%" in dom, "on-contour percentage did not accumulate to 100%"
+
+
 def _save_button(dom: str) -> str:
     """Return just the 'Save to practice log' button's opening tag.
 

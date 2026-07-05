@@ -537,3 +537,20 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     handle = source[source.index("function handlePacket") : source.index("function finishSession")]
     assert "state.feedbackMode" not in handle, "handlePacket must not branch on the feedback mode"
     assert "state.voicedS += frameS" in handle
+
+
+def test_practice_renders_live_exercise_contour_from_packets() -> None:
+    """packet.exercise (ExerciseFrameScore) drives a live contour strip for
+    drill/phrase exercises: the target contour path, the observed trace, and a
+    running on-contour percentage — the score frames were previously ignored."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "if (packet && packet.exercise) renderExerciseContour(packet.exercise)" in source
+    assert "function renderExerciseContour(score)" in source
+    assert "L.contourPath(exercise.targets" in source
+    assert "L.onContourPercent(c.within, c.scored)" in source
+    # Only drill/phrase exercises get a contour (warmup/carryover/free do not).
+    assert 'exercise.stage_kind === "drill" || exercise.stage_kind === "phrase"' in source
+    assert '"data-block": "exercise_contour"' in source
+    # Resonance-metric exercises score against the dispersion range, not pitch.
+    assert 'exercise.metric === "formant_dispersion_hz"' in source
