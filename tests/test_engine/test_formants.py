@@ -729,9 +729,9 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     )
 
     assert selection is not None
-    # With ascending cost the first surviving coarse candidate (5000 Hz, the
-    # second grid point overall, index 2 — the first coarse point at 4500 Hz
-    # raised) is the lowest-cost survivor; refine neighbours score higher and
+    # With ascending cost the first surviving coarse candidate — the second
+    # coarse point (5000 Hz, grid index 2; the first coarse point at 4500 Hz
+    # raised) — is the lowest-cost survivor; refine neighbours score higher and
     # do not displace it.
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[CORRIDOR_COARSE_STRIDE])
 
@@ -1027,9 +1027,16 @@ def test_coarse_to_fine_matches_full_sweep_on_unimodal_scores():
 
 
 def test_coarse_to_fine_scores_each_ceiling_at_most_once():
-    """Memoization: no ceiling is Burg-analysed/scored twice, and the search
-    stays within the coarse pass plus a one-or-two-point refine (fewer than the
-    exhaustive nine)."""
+    """No ceiling is Burg-analysed/scored twice, and a successful search stays
+    within the coarse pass plus a one-or-two-point refine (fewer than the
+    exhaustive nine).
+
+    The at-most-once invariant is structurally guaranteed on the success path
+    (coarse indices are even, refine neighbours odd, so the sets are disjoint);
+    the ``scored`` memo also serves as the rescue pass's visited-set so a total
+    coarse failure never re-Burgs a ceiling either. This test locks the
+    observable contract: unique evaluations, bounded count.
+    """
     target = float(CORRIDOR_CEILINGS_HZ[3])  # forces an interior refine (two neighbours)
     sound = _UnimodalCeilingSound(target)
     voiced_times = np.linspace(0.1, 1.0, 10)
@@ -1102,6 +1109,44 @@ def test_coarse_to_fine_breaks_exact_ties_toward_the_lower_ceiling():
     assert selection is not None
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[3])
     assert selection.formant_ceiling_hz == full_winner
+
+
+def test_coarse_to_fine_survives_refine_neighbor_failure():
+    """A refine neighbour that fails keeps the coarse winner instead of
+    crashing or discarding the selection."""
+    interior_winner = float(CORRIDOR_CEILINGS_HZ[4])  # 5500 Hz, both neighbours refine
+    odd_ceilings = {float(c) for i, c in enumerate(CORRIDOR_CEILINGS_HZ) if i % 2}
+
+    class _RefineFailingSound:
+        def __init__(self) -> None:
+            self.requested_ceilings: list[float] = []
+
+        def to_formant_burg(self, **kwargs):
+            ceiling = kwargs["maximum_formant"]
+            self.requested_ceilings.append(ceiling)
+            if ceiling in odd_ceilings:
+                raise parselmouth.PraatError("refine neighbour blew up")
+            amplitude = abs(ceiling - interior_winner)
+
+            class _Formant:
+                def __init__(self) -> None:
+                    self._call = 0
+
+                def get_value_at_time(self, formant_index: int, _time: float) -> float:
+                    self._call += 1
+                    base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+                    return base + (amplitude if self._call % 2 == 0 else 0.0)
+
+            return _Formant()
+
+    selection = _select_formant_analysis_corridor(
+        _RefineFailingSound(),
+        np.linspace(0.1, 1.0, 10),
+        max_number_of_formants=5,
+    )
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == interior_winner
 
 
 def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
