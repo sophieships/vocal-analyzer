@@ -291,8 +291,9 @@
   }
 
   // Whether the currently-selected whisper backend (the saved one until the
-  // user edits — unavailable options are disabled, so an edit can only move to
-  // an available one) is unavailable on this host per the capability report.
+  // user edits — unavailable options are disabled, so a select edit can only
+  // move to an available one) is unavailable on this host per the capability
+  // report.
   // Drives the persisted-but-unavailable warning without ever rewriting
   // state.whisperBackend (we annotate + warn, never silently switch the
   // user's saved choice).
@@ -531,10 +532,12 @@
     else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
     else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
     else if (savedBackendUnavailable())
-      // "auto" is a resolver, not a package: it is only unavailable when NO
-      // transcription backend is installed, so "install it or pick another"
-      // (with every option disabled) would mislead — say what's actually wrong.
-      setStatus(state.whisperBackend === "auto"
+      // When even "auto" is unavailable — which (per the fail-open rule in
+      // backendAvailability) means every known backend is explicitly reported
+      // missing — nothing on this machine can transcribe, so "install it or
+      // pick another" (with every option disabled) would mislead regardless of
+      // which backend is saved. Say what's actually wrong instead.
+      setStatus(!L.backendAvailability(state.capabilities, "auto").available
         ? "No Whisper backend is installed on this machine — transcription is unavailable."
         : "Your saved Whisper backend (" + whisperOptionLabel(state.whisperBackend)
           + ") isn't installed on this machine — install it or pick another.");

@@ -205,6 +205,13 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "auto",
     },
+    # nothing installed with a CONCRETE saved backend — the same
+    # nothing-installed copy must show ("pick another" would point at an
+    # all-disabled list).
+    "no_backends_saved_mlx": {
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "mlx",
+    },
     # an old server that omits the capabilities field entirely.
     "old_server_no_capabilities": {
         "capabilities": None,
@@ -301,14 +308,26 @@ def test_auto_disabled_only_when_no_backend_installed(
     backend_selector: dict[str, dict],
 ) -> None:
     """'auto' resolves to whichever transcription backend is present, so it is
-    disabled only when neither is installed. With everything disabled, the
-    warning must not say "pick another" — there is nothing to pick."""
+    disabled only when every backend is explicitly reported missing. With
+    everything disabled, the warning must not say "pick another" — there is
+    nothing to pick — regardless of whether the saved backend is auto or a
+    concrete one."""
+    nothing_installed = (
+        "No Whisper backend is installed on this machine — transcription is unavailable."
+    )
     rendered = backend_selector["no_backends_saved_auto"]
     for value in ("auto", "faster-whisper", "mlx"):
         assert _option(rendered, value)["disabled"] is True, f"{value} should be disabled"
-    assert rendered["status"] == (
-        "No Whisper backend is installed on this machine — transcription is unavailable."
-    ), "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
+    assert rendered["status"] == nothing_installed, (
+        "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
+    )
+    # Same copy when the saved backend is concrete: "install it or pick
+    # another" would point at an all-disabled list.
+    concrete = backend_selector["no_backends_saved_mlx"]
+    assert concrete["value"] == "mlx", "the concrete saved backend is still not rewritten"
+    assert concrete["status"] == nothing_installed, (
+        "a concrete saved backend with nothing installed gets the nothing-installed copy too"
+    )
 
 
 def test_persisted_unavailable_backend_warns_without_rewriting(
@@ -351,11 +370,13 @@ def test_picking_an_available_backend_clears_the_warning_and_enables_save(
 ) -> None:
     """The recovery flow the warning copy points at ("pick another") must work:
     starting from a persisted-unavailable backend, selecting an available one
-    through the real change handler swaps the warning for the dirty prompt
-    (unsaved-changes outranks the capability warning in syncControls' else-if
-    chain) and enables Save. Guards a refactor that keys the warning off the
-    loaded (not live) selection, or drops the status re-sync on change — every
-    existing test only observes the post-load snapshot and would miss both."""
+    through the real change handler swaps the warning for the dirty prompt and
+    enables Save. (After the pick, the live selection is available, so the
+    warning branch is false on its own — this does not pin syncControls'
+    else-if ordering for a state where both are true.) Guards a refactor that
+    keys the warning off the loaded (not live) selection, or drops the status
+    re-sync on change — every existing test only observes the post-load
+    snapshot and would miss both."""
     rendered = backend_selector["remediate_pick_available"]
     assert rendered["value"] == "auto", "the change handler should move the live selection"
     assert rendered["status"] == "Unsaved changes — press Save to apply.", (
