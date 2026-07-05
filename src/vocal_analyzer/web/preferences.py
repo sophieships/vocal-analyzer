@@ -52,6 +52,14 @@ LAYOUT_SURFACES = ("home", "studio", "practice")
 GENDER_CODING_MODES = ("inherit", "on", "off")
 DEFAULT_GENDER_CODING = "inherit"
 
+# Self-controlled feedback fading on the Practice surface: "guide" shows the
+# live gauges, "glance" dims them (hover-to-peek), "blind" hides them for an
+# ear-first take. Practice-only in meaning, but stored on the shared
+# SurfaceDisplayPrefs so the field is uniform across surfaces (other surfaces
+# simply never read it). Default "guide" keeps today's always-on behaviour.
+FEEDBACK_MODES = ("guide", "glance", "blind")
+DEFAULT_FEEDBACK_MODE = "guide"
+
 
 @dataclass(frozen=True)
 class TargetOverride:
@@ -155,6 +163,7 @@ class SurfaceDisplayPrefs:
     """
 
     gender_coding: str = DEFAULT_GENDER_CODING
+    feedback_mode: str = DEFAULT_FEEDBACK_MODE
 
     def __post_init__(self) -> None:
         if self.gender_coding not in GENDER_CODING_MODES:
@@ -162,9 +171,13 @@ class SurfaceDisplayPrefs:
                 f"gender_coding must be one of {GENDER_CODING_MODES}, "
                 f"got {self.gender_coding!r}."
             )
+        if self.feedback_mode not in FEEDBACK_MODES:
+            raise ValueError(
+                f"feedback_mode must be one of {FEEDBACK_MODES}, got {self.feedback_mode!r}."
+            )
 
     def to_dict(self) -> dict[str, str]:
-        return {"gender_coding": self.gender_coding}
+        return {"gender_coding": self.gender_coding, "feedback_mode": self.feedback_mode}
 
 
 @dataclass(frozen=True)
@@ -285,6 +298,7 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
         try:
             parsed[surface] = SurfaceDisplayPrefs(
                 gender_coding=payload.get("gender_coding", DEFAULT_GENDER_CODING),
+                feedback_mode=payload.get("feedback_mode", DEFAULT_FEEDBACK_MODE),
             )
         except (ValueError, TypeError) as exc:
             logger.warning("Ignoring invalid surface display prefs for %r (%s).", surface, exc)

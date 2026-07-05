@@ -891,6 +891,16 @@
       "SurfaceDisplayDTO": {
         "additionalProperties": false,
         "properties": {
+          "feedback_mode": {
+            "default": "guide",
+            "enum": [
+              "guide",
+              "glance",
+              "blind"
+            ],
+            "title": "Feedback Mode",
+            "type": "string"
+          },
           "gender_coding": {
             "default": "inherit",
             "enum": [

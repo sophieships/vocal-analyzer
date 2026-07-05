@@ -1415,7 +1415,12 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 )
             surface_display = {
                 surface: (
-                    None if dto is None else SurfaceDisplayPrefs(gender_coding=dto.gender_coding)
+                    None
+                    if dto is None
+                    else SurfaceDisplayPrefs(
+                        gender_coding=dto.gender_coding,
+                        feedback_mode=dto.feedback_mode,
+                    )
                 )
                 for surface, dto in patch.surface_display.items()
             }

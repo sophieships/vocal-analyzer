@@ -53,6 +53,39 @@ def test_surface_display_rejects_unknown_mode() -> None:
         SurfaceDisplayPrefs(gender_coding="sometimes")
 
 
+def test_feedback_mode_defaults_to_guide() -> None:
+    prefs = SurfaceDisplayPrefs()
+    assert prefs.feedback_mode == "guide"
+    assert prefs.to_dict() == {"gender_coding": "inherit", "feedback_mode": "guide"}
+
+
+def test_feedback_mode_roundtrip(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    prefs = Preferences(
+        surface_display={"practice": SurfaceDisplayPrefs(feedback_mode="blind")},
+    )
+
+    save_preferences(prefs, path)
+    loaded = load_preferences(path)
+
+    assert loaded.surface_display["practice"].feedback_mode == "blind"
+
+
+def test_feedback_mode_rejects_unknown_value() -> None:
+    with pytest.raises(ValueError, match="feedback_mode"):
+        SurfaceDisplayPrefs(feedback_mode="whisper")
+
+
+def test_legacy_surface_display_without_feedback_mode_defaults_to_guide() -> None:
+    """A surface_display written before feedback_mode existed still loads, with
+    the mode defaulting to guide (today's always-on gauges)."""
+    prefs = preferences_from_dict(
+        {"surface_display": {"practice": {"gender_coding": "on"}}}
+    )
+    assert prefs.surface_display["practice"].gender_coding == "on"
+    assert prefs.surface_display["practice"].feedback_mode == "guide"
+
+
 def test_parse_drops_surface_display_for_unknown_surface() -> None:
     prefs = preferences_from_dict(
         {

@@ -3871,6 +3871,32 @@ def test_patch_preferences_persists_surface_display_override(client, tmp_path, m
     assert load_preferences(path).surface_display["studio"].gender_coding == "off"
 
 
+def test_patch_preferences_persists_practice_feedback_mode(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"feedback_mode": "blind"}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["surface_display"]["practice"]["feedback_mode"] == "blind"
+    assert load_preferences(path).surface_display["practice"].feedback_mode == "blind"
+
+
+def test_patch_preferences_rejects_unknown_feedback_mode(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"feedback_mode": "whisper"}}},
+    )
+    assert resp.status_code == 422
+
+
 def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
