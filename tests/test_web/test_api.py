@@ -2855,6 +2855,38 @@ def test_get_session_audio_not_found(client):
     assert head_resp.status_code == 404
 
 
+def test_get_session_wraps_corrupt_result(client):
+    _seed_job("session-1", status="done", result={"analysis": {}})
+    _corrupt_job_result("session-1")
+
+    resp = client.get("/api/v1/sessions/session-1")
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "session_read_failed"
+
+
+def test_get_session_wraps_value_error_from_store(client, monkeypatch):
+    """A ValueError from the job store must return the structured envelope.
+
+    The session routes historically caught only OSError/JSONDecodeError here,
+    so a ValueError leaked as an unstructured 500 while every sibling job
+    route returned ``session_read_failed``/``job_read_failed``.
+    """
+
+    def _raise(job_id: str) -> None:
+        raise ValueError("corrupt row")
+
+    monkeypatch.setattr(api._get_job_store(), "get", _raise)
+
+    resp = client.get("/api/v1/sessions/session-1")
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "session_read_failed"
+
+    audio_resp = client.get("/api/v1/sessions/session-1/audio")
+    assert audio_resp.status_code == 500
+    assert audio_resp.json()["code"] == "session_read_failed"
+
+
 def test_rerun_session_creates_new_session(client):
     """Re-running a session should create a second session from the same audio."""
     _upload_with_analysis(client)

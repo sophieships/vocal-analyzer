@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -131,6 +131,7 @@ from vocal_analyzer.web.errors import (
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
     ApiError,
+    RaisedApiError,
     api_error_response,
     format_pydantic_message,
 )
@@ -589,28 +590,83 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
     return None if job is None else _job_to_snapshot(job)
 
 
-def _job_read_error_response(message: str = "Failed to read job data.") -> JSONResponse:
-    logger.exception(message)
-    return api_error_response(
+def _schema_unsupported_error(exc: JobSchemaError, *, resource: str) -> RaisedApiError:
+    """A stored row uses a schema this build cannot read → structured 422."""
+    return RaisedApiError(
         ApiError(
-            code=CODE_JOB_READ_FAILED,
-            message=message,
-            status=500,
+            code=CODE_SCHEMA_UNSUPPORTED,
+            message=(
+                f"This {resource} uses an unsupported storage format. Run vocal-analyzer migrate."
+            ),
+            status=422,
+            details={"found": exc.found, "expected": exc.expected},
         )
     )
 
 
-def _session_read_error_response(
-    message: str = "Failed to read session data.",
-) -> JSONResponse:
-    logger.exception(message)
-    return api_error_response(
-        ApiError(
-            code=CODE_SESSION_READ_FAILED,
-            message=message,
-            status=500,
-        )
+def _job_not_found_error() -> RaisedApiError:
+    return RaisedApiError(
+        ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
     )
+
+
+def _session_not_found_error() -> RaisedApiError:
+    return RaisedApiError(
+        ApiError(code=CODE_SESSION_NOT_FOUND, message="Session not found", status=404),
+    )
+
+
+def _load_job_record(job_id: str, *, resource: Literal["job", "session"] = "job") -> Job:
+    """Read one durable job row, mapping every storage failure to the envelope.
+
+    ``resource`` picks the job/session wording: the schema-unsupported
+    message, the read-failure code, and the 404 code. Single-sourcing the
+    guard keeps the routes that need a row wire-identical instead of each
+    hand-rolling (and drifting on) the same three failure branches.
+    """
+    is_session = resource == "session"
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        raise _schema_unsupported_error(exc, resource=resource) from exc
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        logger.exception("Failed to read %s %s.", resource, job_id)
+        if is_session:
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_SESSION_READ_FAILED,
+                    message="Failed to read session data.",
+                    status=500,
+                )
+            ) from exc
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_JOB_READ_FAILED,
+                message="Failed to read job data.",
+                status=500,
+            )
+        ) from exc
+    if job is None:
+        raise _session_not_found_error() if is_session else _job_not_found_error()
+    return job
+
+
+def _load_saved_session(session_id: str) -> Job:
+    """Load a saved session: a completed, labeled analyze job."""
+    job = _load_job_record(session_id, resource="session")
+    if job.kind != "analyze" or job.status != "done" or job.label is None:
+        raise _session_not_found_error()
+    return job
+
+
+def _require_job_audio(job: Job, *, message: str) -> Path:
+    """Return the job's persisted audio path, or a structured 404."""
+    audio_path = Path(job.audio_path) if job.audio_path else None
+    if audio_path is None or not audio_path.exists():
+        raise RaisedApiError(
+            ApiError(code=CODE_AUDIO_NOT_FOUND, message=message, status=404),
+        )
+    return audio_path
 
 
 def _watchdog_check(now: float | None = None) -> None:
@@ -1697,23 +1753,7 @@ async def get_profiles() -> JSONResponse:
 async def get_job(job_id: str) -> JSONResponse:
     """Return one durable job resource."""
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
-        )
+    job = _load_job_record(job_id)
 
     payload: dict[str, Any] = {
         "id": job.id,
@@ -1744,27 +1784,7 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 async def job_events(job_id: str) -> Response:
     """Stream job progress events to the dashboard via Server-Sent Events."""
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
+    _load_job_record(job_id)
 
     def _iter_events() -> Iterator[str]:
         subscriber = _event_bus.subscribe(job_id)
@@ -1841,37 +1861,8 @@ async def get_audio(job_id: str) -> Response:
     from fastapi.responses import FileResponse
 
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
-
-    audio_path = None if job.audio_path is None else Path(job.audio_path)
-    if audio_path is None or not audio_path.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Audio file not found",
-                status=404,
-            ),
-        )
+    job = _load_job_record(job_id)
+    audio_path = _require_job_audio(job, message="Audio file not found")
 
     filename = job.filename or audio_path.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
@@ -2012,36 +2003,7 @@ def _result_with_live_metrics(
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
     """Return one completed analyze job through the session view."""
-    try:
-        job = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to read session %s.", session_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to read session data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
+    job = _load_saved_session(session_id)
 
     return JSONResponse(
         {
@@ -2079,46 +2041,8 @@ def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     from fastapi.responses import FileResponse
 
-    try:
-        job = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to read session %s.", session_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to read session data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
-
-    audio = Path(job.audio_path) if job.audio_path else None
-    if audio is None or not audio.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Session audio not found",
-                status=404,
-            ),
-        )
+    job = _load_saved_session(session_id)
+    audio = _require_job_audio(job, message="Session audio not found")
 
     filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
@@ -2196,44 +2120,8 @@ async def rerun_session(
             ),
         )
 
-    try:
-        session = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _session_read_error_response("Failed to read session data.")
-    if (
-        session is None
-        or session.kind != "analyze"
-        or session.status != "done"
-        or session.label is None
-    ):
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
-
-    source_audio = Path(session.audio_path) if session.audio_path else None
-    if source_audio is None or not source_audio.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Session audio not found",
-                status=404,
-            ),
-        )
+    session = _load_saved_session(session_id)
+    source_audio = _require_job_audio(session, message="Session audio not found")
 
     job_id = str(uuid.uuid4())[:8]
     original_filename = session.filename or source_audio.name
@@ -2296,36 +2184,9 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     ``DELETE /sessions/{id}``.
     """
     _expire_jobs()  # a stale hold should read as deleted here, not flip later
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This job uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        logger.exception("Failed to read held job %s.", job_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_READ_FAILED,
-                message="Failed to read job data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze":
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
+    job = _load_job_record(job_id)
+    if job.kind != "analyze":
+        raise _job_not_found_error()
     if job.status != "held":
         # The status rides in details so the client can tell "already
         # submitted — proceed" (queued/analyzing/done) from anything else.
@@ -2337,15 +2198,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": job.status},
             ),
         )
-    audio_path = Path(job.audio_path) if job.audio_path else None
-    if audio_path is None or not audio_path.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Held audio not found",
-                status=404,
-            ),
-        )
+    audio_path = _require_job_audio(job, message="Held audio not found")
 
     try:
         settings = AnalysisSettings(**job.input)
@@ -2413,34 +2266,14 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
-    try:
-        session = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _session_read_error_response("Failed to read session data.")
+    session = _load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled) or a held realtime take the
     # user discarded before saving. A held job has no worker touching it, so
     # the delete cannot race an in-flight analysis.
-    is_session = session is not None and session.status == "done" and session.label is not None
-    is_held = session is not None and session.status == "held"
-    if session is None or session.kind != "analyze" or not (is_session or is_held):
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
+    is_session = session.status == "done" and session.label is not None
+    is_held = session.status == "held"
+    if session.kind != "analyze" or not (is_session or is_held):
+        raise _session_not_found_error()
 
     try:
         _get_job_store().delete(session.id)
