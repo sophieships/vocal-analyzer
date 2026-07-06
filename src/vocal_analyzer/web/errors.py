@@ -102,6 +102,22 @@ def api_error_response(err: ApiError) -> JSONResponse:
     return JSONResponse(err.to_payload(), status_code=err.status)
 
 
+class RaisedApiError(Exception):
+    """A structured API failure raised from below a route handler.
+
+    Route bodies return ``api_error_response(...)`` directly; shared
+    helpers and dependencies raise this instead, so they don't have to
+    thread a ``JSONResponse``-or-value union back to every caller. The
+    application registers a handler (``web.app``) that renders
+    ``error`` through ``api_error_response``, so the wire shape is
+    identical on both paths.
+    """
+
+    def __init__(self, error: ApiError) -> None:
+        super().__init__(error.message)
+        self.error = error
+
+
 # ── Stable error-code constants ───────────────────────────────────────
 
 # 4xx
