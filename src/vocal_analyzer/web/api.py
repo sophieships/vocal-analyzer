@@ -18,9 +18,9 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Annotated, Any, Final, Literal
 
-from fastapi import APIRouter, Form, UploadFile
+from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import Response
@@ -339,37 +339,36 @@ def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace) -> Ti
     return _extract_timeline_from_workspace(workspace)
 
 
-def _format_validation_error(exc: ValidationError) -> str:
-    """Render a Pydantic ValidationError as a one-line 422 message."""
-    return format_pydantic_message(exc.errors())
-
-
-def _settings_from_form(
-    *,
-    pitch_floor: float | None,
-    pitch_ceiling: float | None,
-    formant_mode: str | None,
-    adaptive_pitch: str | None,
-    optimize_formant_ceiling: str | None,
-    model: str | None,
-    backend: str | None,
-    goal_profile: str | None,
-    sibilant_method: str | None,
-    alignment_backend: str | None,
-    alignment_language: str | None,
-    speaker_similarity_method: str | None,
-    speaker_reference: str | None,
+def _analysis_settings_form(
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
+    backend: str | None = Form(default=None),
+    goal_profile: str | None = Form(default=None),
+    sibilant_method: str | None = Form(default=None),
+    alignment_backend: str | None = Form(default=None),
+    alignment_language: str | None = Form(default=None),
+    speaker_similarity_method: str | None = Form(default=None),
+    speaker_reference: str | None = Form(default=None),
 ) -> AnalysisSettings:
-    """Build an AnalysisSettings from sidebar form fields.
+    """FastAPI dependency: the dashboard sidebar form, declared once.
 
-    ``ValidationError`` is normalised to ``ValueError`` so the route
-    handler can convert it into a ``CODE_VALIDATION_FAILED`` envelope
-    without leaking pydantic internals into the wire format.
+    Both multipart analyze routes (``POST /jobs`` and
+    ``POST /sessions/{id}/jobs``) accept the same optional sidebar
+    fields; this dependency is their single declaration, so the two
+    routes cannot drift.
+
+    The values come straight off the HTML form as raw strings;
+    AnalysisSettings' ``mode="before"`` field validators coerce them
+    (e.g. "true" -> bool, the model/backend aliases -> whisper_*
+    fields). ``model_validate`` is the type-clean entry point for that
+    loosely-typed input. Invalid values become the structured
+    ``CODE_VALIDATION_FAILED`` envelope without leaking pydantic
+    internals into the wire format.
     """
-    # These come straight off the HTML form as raw strings; AnalysisSettings'
-    # ``mode="before"`` field validators coerce them (e.g. "true" -> bool,
-    # the model/backend aliases -> whisper_* fields). model_validate is the
-    # type-clean entry point for that loosely-typed input.
     raw: dict[str, object | None] = {
         "pitch_floor": pitch_floor,
         "pitch_ceiling": pitch_ceiling,
@@ -388,7 +387,13 @@ def _settings_from_form(
     try:
         return AnalysisSettings.model_validate(raw)
     except ValidationError as exc:
-        raise ValueError(_format_validation_error(exc)) from exc
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=format_pydantic_message(exc.errors()),
+                status=422,
+            )
+        ) from exc
 
 
 def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
@@ -1254,26 +1259,15 @@ async def get_exercises() -> ExerciseLibraryView:
 @router.post("/jobs")
 async def upload_audio(
     file: UploadFile,
-    pitch_floor: float | None = Form(default=None),
-    pitch_ceiling: float | None = Form(default=None),
-    formant_mode: str | None = Form(default=None),
-    adaptive_pitch: str | None = Form(default=None),
-    optimize_formant_ceiling: str | None = Form(default=None),
-    model: str | None = Form(default=None),
-    backend: str | None = Form(default=None),
-    goal_profile: str | None = Form(default=None),
-    sibilant_method: str | None = Form(default=None),
-    alignment_backend: str | None = Form(default=None),
-    alignment_language: str | None = Form(default=None),
-    speaker_similarity_method: str | None = Form(default=None),
-    speaker_reference: str | None = Form(default=None),
+    settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
-    Settings come from the dashboard sidebar form as multipart fields and
-    flow into ``AnalysisConfig`` overrides. Omitted fields keep their
-    dataclass defaults so legacy clients (and the existing test fixtures)
-    continue to work without sending any settings.
+    Settings come from the dashboard sidebar form as multipart fields
+    (via ``_analysis_settings_form``) and flow into ``AnalysisConfig``
+    overrides. Omitted fields keep their dataclass defaults so legacy
+    clients (and the existing test fixtures) continue to work without
+    sending any settings.
     """
     if not file.filename:
         return api_error_response(
@@ -1285,21 +1279,6 @@ async def upload_audio(
         )
 
     try:
-        settings = _settings_from_form(
-            pitch_floor=pitch_floor,
-            pitch_ceiling=pitch_ceiling,
-            formant_mode=formant_mode,
-            adaptive_pitch=adaptive_pitch,
-            optimize_formant_ceiling=optimize_formant_ceiling,
-            model=model,
-            backend=backend,
-            goal_profile=goal_profile,
-            sibilant_method=sibilant_method,
-            alignment_backend=alignment_backend,
-            alignment_language=alignment_language,
-            speaker_similarity_method=speaker_similarity_method,
-            speaker_reference=speaker_reference,
-        )
         plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(
@@ -2088,37 +2067,10 @@ async def head_session_audio(session_id: str) -> Response:
 @router.post("/sessions/{session_id}/jobs")
 async def rerun_session(
     session_id: str,
-    pitch_floor: float | None = Form(default=None),
-    pitch_ceiling: float | None = Form(default=None),
-    formant_mode: str | None = Form(default=None),
-    adaptive_pitch: str | None = Form(default=None),
-    optimize_formant_ceiling: str | None = Form(default=None),
-    model: str | None = Form(default=None),
-    backend: str | None = Form(default=None),
-    goal_profile: str | None = Form(default=None),
-    sibilant_method: str | None = Form(default=None),
-    alignment_backend: str | None = Form(default=None),
-    alignment_language: str | None = Form(default=None),
-    speaker_similarity_method: str | None = Form(default=None),
-    speaker_reference: str | None = Form(default=None),
+    settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
     try:
-        settings = _settings_from_form(
-            pitch_floor=pitch_floor,
-            pitch_ceiling=pitch_ceiling,
-            formant_mode=formant_mode,
-            adaptive_pitch=adaptive_pitch,
-            optimize_formant_ceiling=optimize_formant_ceiling,
-            model=model,
-            backend=backend,
-            goal_profile=goal_profile,
-            sibilant_method=sibilant_method,
-            alignment_backend=alignment_backend,
-            alignment_language=alignment_language,
-            speaker_similarity_method=speaker_similarity_method,
-            speaker_reference=speaker_reference,
-        )
         plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(

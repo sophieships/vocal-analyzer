@@ -149,6 +149,7 @@ def test_upload_no_file_provided_branch():
     from unittest.mock import AsyncMock, MagicMock
 
     from vocal_analyzer.web import api as api_module
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
     file = MagicMock()
     file.filename = ""
@@ -156,7 +157,7 @@ def test_upload_no_file_provided_branch():
     import asyncio
 
     async def call() -> object:
-        return await api_module.upload_audio(file=file)
+        return await api_module.upload_audio(file=file, settings=AnalysisSettings())
 
     resp = asyncio.run(call())
     body = json.loads(resp.body)
