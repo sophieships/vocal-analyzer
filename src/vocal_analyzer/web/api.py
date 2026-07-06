@@ -15,6 +15,7 @@ import uuid
 from collections.abc import AsyncIterator, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -829,6 +830,59 @@ async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
     return upload_too_large
 
 
+@dataclass(frozen=True)
+class _AnalysisPlan:
+    """Everything a worker needs for one analysis run, resolved once.
+
+    Bundles the ``AnalysisConfig`` plus the whisper/alignment resolution
+    that every submit path (upload, rerun, held save, realtime finalize)
+    used to re-derive inline from the same settings + persisted config.
+    """
+
+    config: AnalysisConfig
+    whisper_model: str
+    whisper_backend: str
+    alignment_backend: str
+    alignment_language: str
+
+
+def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
+    """Resolve sidebar settings against the persisted user config.
+
+    Propagates ``ValueError`` (e.g. a pitch window inverted against the
+    dataclass defaults) so each caller keeps its own mapping — 422 for
+    fresh form input, 500 for settings restored from a held job.
+    """
+    user_config = load_config()
+    return _AnalysisPlan(
+        config=settings.to_analysis_config(
+            default_goal_profile=user_config.goal_profile,
+        ),
+        whisper_model=settings.resolved_whisper_model(
+            default=user_config.whisper_model,
+        ),
+        whisper_backend=settings.resolved_whisper_backend(
+            default=user_config.whisper_backend,
+        ),
+        alignment_backend=settings.resolved_alignment_backend(),
+        alignment_language=settings.resolved_alignment_language(),
+    )
+
+
+def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None:
+    """Hand a prepared job to the shared analysis executor."""
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        audio_path,
+        plan.config,
+        plan.whisper_model,
+        plan.whisper_backend,
+        plan.alignment_backend,
+        plan.alignment_language,
+    )
+
+
 def submit_analysis_job_from_audio(
     audio_path: Path,
     *,
@@ -848,16 +902,7 @@ def submit_analysis_job_from_audio(
     at completion).
     """
     settings = AnalysisSettings() if settings is None else settings
-    user_config = load_config()
-    config = settings.to_analysis_config(
-        default_goal_profile=user_config.goal_profile,
-    )
-    whisper_model = settings.resolved_whisper_model(
-        default=user_config.whisper_model,
-    )
-    whisper_backend = settings.resolved_whisper_backend(
-        default=user_config.whisper_backend,
-    )
+    plan = _plan_analysis(settings)
 
     job_id = str(uuid.uuid4())[:8]
     safe_filename = Path(filename).name or "realtime-session.wav"
@@ -890,16 +935,7 @@ def submit_analysis_job_from_audio(
 
     if hold:
         return job_id
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        durable_audio,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, durable_audio, plan)
     return job_id
 
 
@@ -1264,16 +1300,7 @@ async def upload_audio(
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(
             ApiError(
@@ -1323,16 +1350,7 @@ async def upload_audio(
         )
     )
 
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        audio_path,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, audio_path, plan)
 
     return JSONResponse({"job_id": job_id})
 
@@ -2101,16 +2119,7 @@ async def rerun_session(
             speaker_similarity_method=speaker_similarity_method,
             speaker_reference=speaker_reference,
         )
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(
             ApiError(
@@ -2160,16 +2169,7 @@ async def rerun_session(
             ),
         )
 
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        rerun_audio,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, rerun_audio, plan)
 
     return JSONResponse({"job_id": job_id})
 
@@ -2202,16 +2202,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
     try:
         settings = AnalysisSettings(**job.input)
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except (TypeError, ValueError, ValidationError):
         logger.exception("Held job %s carries unusable analysis settings.", job_id)
         return api_error_response(
@@ -2250,16 +2241,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": current.status},
             ),
         )
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        audio_path,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)
 
 
