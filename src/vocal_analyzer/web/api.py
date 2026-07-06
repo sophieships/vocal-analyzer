@@ -26,7 +26,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.capabilities import capabilities
-from vocal_analyzer.cli.config import load_config, persist_config_update
+from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.cli.enrollment_cmd import (
     EnrollmentModelMissingError,
     NeuralUnavailableError,
@@ -1334,15 +1334,8 @@ async def upload_audio(
     return JSONResponse({"job_id": job_id})
 
 
-@router.get("/config")
-async def get_config() -> JSONResponse:
-    """Return the user's persisted preferences and the list of legal values.
-
-    The dashboard reads this on first paint to seed the model selector with
-    both the user's saved default and the full set of supported sizes, so
-    the dropdown stays in sync with whatever the CLI just wrote.
-    """
-    config = load_config()
+def _config_view_response(config: UserConfig) -> JSONResponse:
+    """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
         whisper_backend=config.whisper_backend,
@@ -1353,6 +1346,17 @@ async def get_config() -> JSONResponse:
         capabilities=capabilities(),
     )
     return JSONResponse(view.model_dump(mode="json"))
+
+
+@router.get("/config")
+async def get_config() -> JSONResponse:
+    """Return the user's persisted preferences and the list of legal values.
+
+    The dashboard reads this on first paint to seed the model selector with
+    both the user's saved default and the full set of supported sizes, so
+    the dropdown stays in sync with whatever the CLI just wrote.
+    """
+    return _config_view_response(load_config())
 
 
 @router.put("/config")
@@ -1373,16 +1377,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
                 status=422,
             ),
         )
-    view = AppConfigView(
-        whisper_model=config.whisper_model,
-        whisper_backend=config.whisper_backend,
-        supported_models=tuple(SUPPORTED_MODELS),
-        supported_backends=tuple(SUPPORTED_BACKENDS),
-        goal_profile=config.goal_profile,
-        show_classification=config.show_classification,
-        capabilities=capabilities(),
-    )
-    return JSONResponse(view.model_dump(mode="json"))
+    return _config_view_response(config)
 
 
 @router.get("/preferences")
