@@ -1207,11 +1207,15 @@
         if (arg !== currentSessionId) loadSession(arg);
       }
     } else {
-      // Any bare/other route (including bare #analyze) leaves compare mode. When
-      // a compare view was up and we land back on the bare Studio surface with
-      // nothing loaded, restore the library default so the pane isn't blank.
+      // Any bare/other route (including bare #analyze) leaves compare mode.
+      // Restore the library default at the teardown moment — even when the
+      // destination is another surface (the analyzer view is hidden there, so
+      // the reset is invisible, but it keeps a later bare #analyze from
+      // landing on a blank pane: openCompare hid the empty state). The guards
+      // make this a no-op whenever a session or job is loaded or in flight,
+      // so a bare #analyze hashchange can never clobber an uploaded result.
       const toreDown = exitCompare();
-      if (toreDown && route === 'analyze' && !currentSessionId) {
+      if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
         hideResults();
         emptyState.style.display = '';
       }
@@ -1351,6 +1355,10 @@
     if (loadToken !== window.__studioLoadGeneration) return; // superseded
 
     if (!window.VocalAnalyzerStudioCompare) {
+      // compare.js failed to load — restore the library default under the
+      // error, like the fetch-failure path, so the pane isn't left blank.
+      compareState = null;
+      emptyState.style.display = '';
       setStatus('Compare view unavailable.', true);
       return;
     }
@@ -1359,7 +1367,12 @@
       a: sessionModel(aId, a),
       b: sessionModel(bId, b),
       targets,
-      onClose: () => { window.location.hash = 'analyze'; },
+      // Drop the compare deep link in place (like closeSession) — Back should
+      // not re-enter the compare the user just closed.
+      onClose: () => {
+        window.history.replaceState(null, '', '#analyze');
+        applyRoute('analyze', null); // replaceState fires no hashchange
+      },
     });
     setStatus('Comparing takes.');
   }
