@@ -342,8 +342,29 @@
     };
   }
 
+  // Eligibility for Home's "Hear your progress" entry: A/B compare only earns a
+  // hero button once there are two analyzed sessions far enough apart that the
+  // change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
+  // analyzed session (so the button opens the widest arc) — when at least two
+  // sessions exist and span ≥ COMPARE_ELIGIBLE_DAYS; null otherwise (the button
+  // stays hidden). Sessions with an unparseable timestamp are ignored. Pure.
+  var COMPARE_ELIGIBLE_DAYS = 14;
+  function compareEligible(sessions) {
+    var pts = (sessions || [])
+      .filter(function (s) { return s && s.id != null; })
+      .map(function (s) { return { id: s.id, at: Date.parse(s.timestamp) }; })
+      .filter(function (p) { return !isNaN(p.at); });
+    if (pts.length < 2) return null;
+    pts.sort(function (a, b) { return a.at - b.at; });
+    var earliest = pts[0];
+    var latest = pts[pts.length - 1];
+    if ((latest.at - earliest.at) / 86400000 < COMPARE_ELIGIBLE_DAYS) return null;
+    return { aId: earliest.id, bId: latest.id };
+  }
+
   root.vaHomeMath = {
     median: median,
+    compareEligible: compareEligible,
     clusterPractice: clusterPractice,
     practiceSeries: practiceSeries,
     practiceTrend: practiceTrend,
