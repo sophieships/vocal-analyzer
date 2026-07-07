@@ -102,3 +102,22 @@ def test_library_refresh_failures_keep_the_current_list() -> None:
     assert '"Couldn\'t load the library."' in source
     assert 'text: "Retry"' in source
     assert "on: { click: refresh }" in source
+
+
+def test_library_compare_affordance_is_gated_on_a_suggested_pair() -> None:
+    """The rail's Compare button renders only when vaCompareLogic.suggestPair
+    finds a real A/B pair (B = the open/newest take, A = a strictly earlier
+    take) — never a dead-end button — and hands the pair to app.js, which owns
+    the deep link. The suggestion math itself is node-tested in
+    test_compare_logic_js.py."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+
+    assert "C.suggestPair(state.sessions, state.activeId)" in source
+    assert "if (pair && state.onCompare)" in source
+    assert 'text: "Compare A/B"' in source
+    # A selection change re-suggests the pair (B tracks the open take).
+    assert "if (changed && state.sessions.length) render();" in source
+
+    app_js = (STATIC_DIR / "app.js").read_text()
+    assert "onCompare: (aId, bId)" in app_js
+    assert "window.vaCompareLogic.compareArg(aId, bId)" in app_js

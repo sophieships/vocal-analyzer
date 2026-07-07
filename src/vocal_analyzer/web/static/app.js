@@ -736,6 +736,11 @@
     window.VocalAnalyzerStudioLibrary.init({
       onSelect: (sessionId) => openSession(sessionId),
       onDelete: (sessionId) => deleteSession(sessionId),
+      // The rail's Compare affordance opens the A/B deep link (shareable,
+      // reload-safe) with the pair the rail suggested via vaCompareLogic.
+      onCompare: (aId, bId) => {
+        window.location.hash = window.vaCompareLogic.compareArg(aId, bId);
+      },
     });
   }
 
