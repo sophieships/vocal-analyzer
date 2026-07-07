@@ -70,6 +70,16 @@ assert.strictEqual(allIn[0].pctInBand, 1);
 var high = P.phraseConsistency([[0, 300]], band, [], 1.0);
 assert.strictEqual(high[0].dip.state, 'above');
 
+// Equal-magnitude excursions: the EARLIEST frame keeps the dip (strict '>'),
+// so the reported word is stable rather than drifting to a later repeat.
+var tieWords = [
+  { text: 'first', start: 0.0, end: 0.015 },
+  { text: 'second', start: 0.015, end: 0.04 },
+];
+var tie = P.phraseConsistency([[0.00, 150], [0.02, 150]], band, tieWords, 1.0);
+assert.ok(Math.abs(tie[0].dip.time - 0.0) < 1e-9, 'earliest equal excursion wins');
+assert.strictEqual(tie[0].dip.word, 'first');
+
 // Degrade: no words -> dip.word is null but the read still stands.
 var noWords = P.phraseConsistency(mixed, band, [], 1.0);
 assert.strictEqual(noWords[0].dip.word, null, 'no transcript -> no word name');
