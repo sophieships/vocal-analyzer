@@ -518,12 +518,15 @@
 
     // X-axis date labels: first take, the middle one (5+ points), and the
     // latest in amber (the prototype's "now" anchor, but honest about when
-    // the take actually happened). A practice-only chart labels from the
-    // practice series instead. Drawn in priority order (latest, first, mid)
-    // with a horizontal collision guard — the time axis can pile takes onto
-    // nearly the same x (several takes one day, then a long gap), where the
-    // old evenly-spaced axis could not.
-    var labelPts = points.length ? points : practicePoints;
+    // the take actually happened). Labels come from the series that is
+    // actually drawn as a line: a lone analyzed point must not own the axis
+    // when the plotted practice series spans it (and a practice-only chart
+    // labels from the practice series). Drawn in priority order (latest,
+    // first, mid) with a horizontal collision guard — the time axis can pile
+    // takes onto nearly the same x (several takes one day, then a long gap),
+    // where the old evenly-spaced axis could not.
+    var labelPts = points.length >= 2 ? points
+      : practicePoints.length ? practicePoints : points;
     var latestIdx = labelPts.length - 1;
     var xLabelIdx = [];
     if (labelPts.length > 1) xLabelIdx.push(latestIdx);

@@ -327,6 +327,26 @@ def test_home_hero_appends_practice_trend_clause(
     assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
 
 
+def test_home_progress_chart_renders_practice_only(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """With zero analyzed sessions, the chart still plots practice sessions.
+
+    home_hero_trend.json has NO analyzed sessions and three practice
+    clusters — the practice-heavy, upload-light shape the practice series
+    exists for. The chart renders the practice series alone (dashed azure
+    line), draws no analyzed line, shows no legend (a single-series chart
+    needs no key — assert via the legend's Analyzed entry, which only ever
+    renders in the legend), and the subtitle names the practice sessions.
+    """
+    dom = _render(rendered_scenarios, "home_hero_trend.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    assert 'stroke-dasharray="2 4"' in dom, "practice-only chart should draw the practice line"
+    assert 'fill="var(--azure)"' in dom, "practice-only chart should draw azure points"
+    assert ">Analyzed<" not in dom, "single-series chart must not render a legend"
+    assert "Across your last 3 practice sessions" in dom, "subtitle should name the plotted series"
+
+
 def test_home_hero_omits_trend_clause_on_sparse_practice(
     rendered_scenarios: dict[str, str],
 ) -> None:
