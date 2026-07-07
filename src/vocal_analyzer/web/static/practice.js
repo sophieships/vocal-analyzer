@@ -519,29 +519,30 @@
   // Persist the feedback mode as surface_display.practice.feedback_mode through
   // the shared prefs store (optimistic; the subscription reconciles/reverts).
   // Mirrors setGauges: applies locally first so a click before the prefs GET
-  // resolves still lands and still PATCHes.
+  // resolves still lands and still PATCHes. The PATCH names ONLY feedback_mode —
+  // the server merges per field, so this can never clobber a stored
+  // gender_coding (the old whole-object body reset it to "inherit" whenever the
+  // click raced the prefs GET).
   function setFeedbackMode(mode) {
     if (!SP || SP.FEEDBACK_MODES.indexOf(mode) === -1 || mode === state.feedbackMode) return;
     state.feedbackMode = mode;
     applyFeedbackMode();
     var P = window.vaPrefs;
     var prefs = P && P.get ? P.get() : null;
-    var existing = prefs && prefs.surface_display && prefs.surface_display.practice;
-    var sd = {
-      gender_coding: (existing && existing.gender_coding) || "inherit",
-      feedback_mode: mode,
-    };
     if (P && P.patch) {
       var optimistic = null;
       if (prefs) {
         optimistic = JSON.parse(JSON.stringify(prefs));
         optimistic.surface_display = optimistic.surface_display || {};
-        optimistic.surface_display.practice = sd;
+        var entry = optimistic.surface_display.practice || {};
+        entry.feedback_mode = mode; // merge — keep any stored gender_coding
+        optimistic.surface_display.practice = entry;
       }
-      P.patch({ surface_display: { practice: sd } }, optimistic).catch(function (err) {
-        console.warn("Practice feedback mode failed to save", err);
-        setStatus("Couldn't save the feedback mode.");
-      });
+      P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)
+        .catch(function (err) {
+          console.warn("Practice feedback mode failed to save", err);
+          setStatus("Couldn't save the feedback mode.");
+        });
     }
   }
 

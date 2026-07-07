@@ -295,13 +295,25 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
         if surface not in LAYOUT_SURFACES or not isinstance(payload, dict):
             logger.warning("Ignoring surface display prefs for unknown surface %r.", surface)
             continue
-        try:
-            parsed[surface] = SurfaceDisplayPrefs(
-                gender_coding=payload.get("gender_coding", DEFAULT_GENDER_CODING),
-                feedback_mode=payload.get("feedback_mode", DEFAULT_FEEDBACK_MODE),
+        # Per-field tolerance: one corrupt field falls back to its own default
+        # (logged) without taking the surface's other, valid field down with it
+        # — a hand-edited feedback_mode must not silently clear a saved
+        # gender_coding on the next load + save.
+        gender_coding = payload.get("gender_coding", DEFAULT_GENDER_CODING)
+        if gender_coding not in GENDER_CODING_MODES:
+            logger.warning(
+                "Ignoring invalid gender_coding %r for surface %r.", gender_coding, surface
             )
-        except (ValueError, TypeError) as exc:
-            logger.warning("Ignoring invalid surface display prefs for %r (%s).", surface, exc)
+            gender_coding = DEFAULT_GENDER_CODING
+        feedback_mode = payload.get("feedback_mode", DEFAULT_FEEDBACK_MODE)
+        if feedback_mode not in FEEDBACK_MODES:
+            logger.warning(
+                "Ignoring invalid feedback_mode %r for surface %r.", feedback_mode, surface
+            )
+            feedback_mode = DEFAULT_FEEDBACK_MODE
+        parsed[surface] = SurfaceDisplayPrefs(
+            gender_coding=gender_coding, feedback_mode=feedback_mode
+        )
     return parsed
 
 
@@ -411,13 +423,17 @@ def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
     return prefs_path
 
 
+# The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
+_SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode"})
+
+
 def apply_patch(
     current: Preferences,
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | None = None,
-    surface_display: Mapping[str, SurfaceDisplayPrefs | None] | None = None,
+    surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
 ) -> Preferences:
     """Return ``current`` with the provided fields merged in (pure function).
 
@@ -425,8 +441,11 @@ def apply_patch(
       clears that override; any other value sets/replaces it.
     - ``layout``: per-surface replace — a provided surface replaces its blocks.
     - ``display``: replaces the display prefs wholesale.
-    - ``surface_display``: per-surface merge — a surface mapped to ``None``
-      clears its overrides (back to inherit); any other value replaces them.
+    - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
+      ``None`` clears its whole entry; a plain mapping sets only the fields it
+      names and keeps the surface's other stored fields (so a gender-coding
+      patch can never silently reset a saved feedback mode, or vice versa); a
+      full ``SurfaceDisplayPrefs`` replaces the entry wholesale.
 
     Omitted arguments leave that section untouched, so a PATCH only needs to
     send what changed.
@@ -449,8 +468,18 @@ def apply_patch(
         for surface, sd in surface_display.items():
             if sd is None:
                 new_surface_display.pop(surface, None)
-            else:
+            elif isinstance(sd, SurfaceDisplayPrefs):
                 new_surface_display[surface] = sd
+            else:
+                unknown = set(sd) - _SURFACE_DISPLAY_FIELDS
+                if unknown:
+                    raise ValueError(
+                        f"Unknown surface_display field(s) for {surface!r}: "
+                        f"{', '.join(sorted(unknown))}."
+                    )
+                base = new_surface_display.get(surface, SurfaceDisplayPrefs())
+                merged = {**base.to_dict(), **dict(sd)}
+                new_surface_display[surface] = SurfaceDisplayPrefs(**merged)
 
     return Preferences(
         schema_version=SCHEMA_VERSION,
@@ -466,7 +495,7 @@ def persist_preferences_patch(
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | None = None,
-    surface_display: Mapping[str, SurfaceDisplayPrefs | None] | None = None,
+    surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
     path: Path | None = None,
 ) -> Preferences:
     """Lock-guarded read → merge → save of a partial preferences update."""

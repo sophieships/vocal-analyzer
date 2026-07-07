@@ -145,7 +145,6 @@ from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
     DisplayPrefs,
     LayoutBlock,
-    SurfaceDisplayPrefs,
     TargetOverride,
     load_preferences,
     persist_preferences_patch,
@@ -1400,7 +1399,7 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             )
         )
 
-        surface_display: dict[str, SurfaceDisplayPrefs | None] | None = None
+        surface_display: dict[str, dict[str, str] | None] | None = None
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
@@ -1413,14 +1412,19 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                         status=422,
                     ),
                 )
+            # Per-field: forward only the fields the client actually sent
+            # (model_fields_set), so a gender-coding-only patch merges with —
+            # never clobbers — a stored feedback_mode, and vice versa. The
+            # DTO's Literal types have already validated the values.
             surface_display = {
                 surface: (
                     None
                     if dto is None
-                    else SurfaceDisplayPrefs(
-                        gender_coding=dto.gender_coding,
-                        feedback_mode=dto.feedback_mode,
-                    )
+                    else {
+                        field: getattr(dto, field)
+                        for field in ("gender_coding", "feedback_mode")
+                        if field in dto.model_fields_set
+                    }
                 )
                 for surface, dto in patch.surface_display.items()
             }

@@ -533,9 +533,15 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
 
     assert "SP.resolveFeedbackMode(state.feedbackMode, activeStageKind())" in source
     assert 'ui.main.setAttribute("data-fb", effective)' in source
-    # Persisted through the shared prefs store (optimistic), like the gauge choice.
-    assert "P.patch({ surface_display: { practice: sd } }, optimistic)" in source
-    assert 'feedback_mode: mode' in source
+    # Persisted through the shared prefs store (optimistic), like the gauge
+    # choice — and per FIELD: the PATCH body names only feedback_mode, so it
+    # can never clobber a stored gender_coding (the server merges per field).
+    assert (
+        "P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)"
+        in source
+    )
+    # The old whole-object body (which reset gender_coding on a race) is gone.
+    assert "gender_coding: (existing && existing.gender_coding)" not in source
     # The gauge zone / blind card the CSS toggles are present.
     assert 'class: "gauge-zone w-full"' in source
     assert 'class: "blind-card' in source

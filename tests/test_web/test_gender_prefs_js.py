@@ -57,7 +57,10 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
     target_overrides: {},
     layout: {},
     display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
-    surface_display: { studio: { gender_coding: 'off' } },
+    surface_display: {
+      studio: { gender_coding: 'off' },
+      practice: { gender_coding: 'inherit', feedback_mode: 'blind' },
+    },
   };
 
   // effective(): per-surface override over the /config global.
@@ -75,8 +78,11 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
       const next = JSON.parse(JSON.stringify(prefsDoc));
       next.surface_display = next.surface_display || {};
       Object.keys(body.surface_display || {}).forEach((s) => {
+        // Mimic the server's per-FIELD merge: a patch names only the fields it
+        // sets; the surface's other stored fields survive. null clears the entry.
         if (body.surface_display[s] === null) delete next.surface_display[s];
-        else next.surface_display[s] = body.surface_display[s];
+        else next.surface_display[s] = Object.assign(
+          {}, next.surface_display[s], body.surface_display[s]);
       });
       return resp(true, next);
     }
@@ -110,6 +116,12 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
     { surface_display: { home: { gender_coding: 'off' } } });
   await G.setSurface('home', 'inherit');
   assert.strictEqual(G.effective('home'), true, 'cleared back to inherit');
+  // The inherit reset is per-field, never a null entry-clear (a null would
+  // wipe the surface's other stored fields, e.g. Practice's feedback_mode).
+  const inheritPatch = calls.filter((c) => c.opts && c.opts.method === 'PATCH').pop();
+  assert.deepStrictEqual(JSON.parse(inheritPatch.opts.body),
+    { surface_display: { home: { gender_coding: 'inherit' } } },
+    'inherit reset names only gender_coding');
 
   // setGlobal(): PUTs config AND resets every surface override to inherit.
   await G.setGlobal(false);
@@ -119,8 +131,19 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   assert.deepStrictEqual(JSON.parse(putCall.opts.body), { show_classification: false });
   const lastPatch = calls.filter((c) => c.opts && c.opts.method === 'PATCH').pop();
   assert.deepStrictEqual(JSON.parse(lastPatch.opts.body),
-    { surface_display: { home: null, studio: null, practice: null } },
-    'global change clears all page exceptions');
+    {
+      surface_display: {
+        home: { gender_coding: 'inherit' },
+        studio: { gender_coding: 'inherit' },
+        practice: { gender_coding: 'inherit' },
+      },
+    },
+    'global change resets gender coding per field on every surface');
+  // The Settings flip must not cost Practice its saved feedback mode.
+  const afterGlobal = prefs.get();
+  assert.strictEqual(
+    afterGlobal.surface_display.practice.feedback_mode, 'blind',
+    'feedback_mode survives the global gender reset');
 
   // subscribe(): fires on prefs changes.
   let pings = 0;
