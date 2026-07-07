@@ -278,6 +278,187 @@ def test_home_capped_renders_only_cap_rows_with_expander(
     assert "Take 1" not in dom, "oldest practice record should be hidden below the cap"
 
 
+def test_home_clustered_session_collapses_takes_into_one_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A multi-take practice session renders as one collapsed cluster row.
+
+    home_clustered.json seeds three takes of the same exercise on the same
+    day (plus a lone earlier take of the same exercise). clusterPractice
+    folds the three same-day takes into one cluster; renderRecordings
+    renders it as a single collapsed row with the aggregate meta (take
+    count, total time, median % in target) and the delta vs the previous
+    same-exercise session. The individual takes stay hidden until expanded,
+    so only two rows render (the cluster + the lone earlier take) and only
+    two Practice pills appear.
+    """
+    dom = _render(rendered_scenarios, "home_clustered.json")
+    # One collapsed cluster row + one single practice row = 2 rows, not 4.
+    assert dom.count('class="row-rec') == 2, "3 same-day takes should collapse to one row"
+    assert dom.count(">Practice<") == 2, "takes stay hidden until expanded (2 pills, not 4)"
+    # The cluster's aggregate meta renders.
+    assert "3 takes" in dom, "cluster take count missing"
+    assert "2:00" in dom, "cluster total practiced time missing"
+    assert "median 70% in target" in dom, "cluster median % in target missing"
+    # The delta vs the previous same-exercise session (70% up from 50%).
+    assert "20% vs last time" in dom, "cluster delta vs last session missing"
+    # Two practiced days (Jan 5 + Jan 12) -> the consistency row goes plural.
+    assert "2 days this month" in dom, "plural practiced-days copy missing"
+    # The row is an expandable cluster (carries the data-cluster hook + toggle).
+    assert "data-cluster=" in dom, "cluster row should carry its data-cluster key"
+    assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
+
+
+def test_home_hero_appends_practice_trend_clause(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The hero subline appends a trend clause when practice trends toward band.
+
+    home_hero_trend.json seeds three practice sessions whose median pitch
+    climbs from below the target band into it. practiceTrend clears its
+    honesty thresholds, so heroSubline appends 'Your practice medians have
+    climbed 15 Hz toward your band over 2 weeks.' (No analyzed take, so the
+    first sentence is the upload prompt.)
+    """
+    dom = _render(rendered_scenarios, "home_hero_trend.json")
+    assert 'data-block="hero"' in dom, "hero block missing"
+    assert "Your practice medians have" in dom, "trend clause missing"
+    assert "climbed 15 Hz" in dom, "trend movement wrong/missing"
+    assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
+
+
+def test_home_progress_chart_renders_practice_only(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """With zero analyzed sessions, the chart still plots practice sessions.
+
+    home_hero_trend.json has NO analyzed sessions and three practice
+    clusters — the practice-heavy, upload-light shape the practice series
+    exists for. The chart renders the practice series alone (dashed azure
+    line), draws no analyzed line, shows no legend (a single-series chart
+    needs no key — assert via the legend's Analyzed entry, which only ever
+    renders in the legend), and the subtitle names the practice sessions.
+    """
+    dom = _render(rendered_scenarios, "home_hero_trend.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    assert 'stroke-dasharray="2 4"' in dom, "practice-only chart should draw the practice line"
+    assert 'fill="var(--azure)"' in dom, "practice-only chart should draw azure points"
+    assert ">Analyzed<" not in dom, "single-series chart must not render a legend"
+    assert "Across your last 3 practice sessions" in dom, "subtitle should name the plotted series"
+
+
+def test_home_hero_omits_trend_clause_on_sparse_practice(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """No trend claim on sparse data: home_populated has one practice record,
+    so the hero must NOT assert a practice trend (honesty threshold)."""
+    dom = _render(rendered_scenarios, "home_populated.json")
+    assert 'data-block="hero"' in dom, "hero block missing"
+    assert "practice medians have" not in dom, "a single session must not trigger a trend claim"
+
+
+def test_home_this_month_shows_practiced_days_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """this_month renders the neutral practiced-days consistency row.
+
+    home_populated.json seeds one practice record in the frozen current
+    month (Jan), so the consistency row reports "1 day this month" (neutral
+    copy, no streak-shame). The existing three stat cells still render
+    alongside it.
+    """
+    dom = _render(rendered_scenarios, "home_populated.json")
+    assert 'data-block="this_month"' in dom, "this_month block missing"
+    assert "1 day this month" in dom, "practiced-days consistency copy missing/wrong"
+    # The dot row is an accessible image with a neutral label.
+    assert "1 day practiced this month" in dom, "practiced-days aria-label missing"
+    # No punitive/broken-streak framing in the consistency row.
+    assert "broken" not in dom.lower(), "consistency row must not use broken-streak framing"
+    # The existing stat cells stay.
+    for label in ("sessions", "day streak", "practiced"):
+        assert f">{label}<" in dom, f"missing this_month stat cell: {label}"
+
+
+def test_home_clustered_expand_renders_the_individual_takes(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Clicking the cluster toggle renders the expanded take rows at runtime.
+
+    home_clustered_expanded.json seeds the same records as home_clustered
+    and clicks the cluster's expand toggle post-paint (the harness `clicks`
+    hook), driving clusterRow's expanded branch for real: the three same-day
+    takes render as indented practiceRow rows, each with its own percent
+    meta, and the toggle flips to aria-expanded=true. The lone earlier take
+    stays a separate collapsed row (1 header + 3 takes + 1 single = 5 rows).
+    """
+    dom = _render(rendered_scenarios, "home_clustered_expanded.json")
+    assert dom.count('class="row-rec') == 5, "expanded cluster should render its 3 take rows"
+    assert 'aria-expanded="true"' in dom, "toggle should read expanded after the click"
+    # Each expanded take keeps its own meta (all three per-take percents).
+    for pct in ("60% in target", "70% in target", "80% in target"):
+        assert pct in dom, f"expanded take meta missing: {pct}"
+
+
+def test_home_cluster_delta_decline_stays_neutral(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A declining or flat session delta renders supportive, never punitive.
+
+    home_cluster_delta_decline.json seeds a Glide pair whose median % in
+    target dropped (75 -> 55) and a Stair pair that held flat (60 -> 60).
+    The dip renders as a neutral fog '▼ 20% vs last time' (no rust, no
+    'delta-down' class, no failure copy); the flat one reads 'steady vs
+    last time'. This is the PR's anti-pattern contract at render level.
+    """
+    dom = _render(rendered_scenarios, "home_cluster_delta_decline.json")
+    assert "▼ 20% vs last time" in dom, "declining delta badge missing"
+    assert "steady vs last time" in dom, "flat delta badge missing"
+    # The dip stays neutral: fog text, not the rust/failure treatment.
+    assert "delta-down" not in dom, "declining delta must not use the rust delta-down class"
+    assert "var(--rust)" not in dom, "no rust styling anywhere in a declining session row"
+
+
+def test_home_hero_combined_take_and_eased_trend(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The hero renders BOTH sentences, and the trend clause's 'eased' arm.
+
+    home_hero_trend_take.json seeds an analyzed take inside the band plus
+    three practice sessions descending toward the band from above. The
+    subline keeps the take relation AND appends the trend clause, which
+    takes the rising=false arm: 'eased 32 Hz toward your band over 2 weeks'
+    (a drop toward the band is progress, not decline).
+    """
+    dom = _render(rendered_scenarios, "home_hero_trend_take.json")
+    assert "Your latest take came in at" in dom, "take sentence missing"
+    assert "inside your target band" in dom, "take relation missing"
+    assert "Your practice medians have" in dom, "trend clause missing"
+    assert "eased 32 Hz" in dom, "descending-toward-band trend should read 'eased'"
+    assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
+
+
+def test_home_progress_chart_overlays_a_practice_series(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """progress_chart draws a second, azure practice series with a legend.
+
+    home_progress_practice.json seeds two analyzed sessions (so the chart
+    renders) plus practice records. buildTrendChart overlays the per-cluster
+    practice medians as a dashed azure line and labels both series in a
+    legend. Pins the two-series path (a regression that dropped the practice
+    overlay would still render the analyzed line, so assert the overlay's
+    distinctive marks: the dashed practice stroke and the legend labels).
+    """
+    dom = _render(rendered_scenarios, "home_progress_practice.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    # The practice series is a dashed azure line — its dasharray is distinctive.
+    assert 'stroke-dasharray="2 4"' in dom, "practice series line did not render"
+    assert 'fill="var(--azure)"' in dom, "practice series points did not render in azure"
+    # The legend labels both series.
+    assert ">Analyzed<" in dom, "chart legend missing the Analyzed entry"
+    assert ">Practice<" in dom, "chart legend missing the Practice entry"
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 

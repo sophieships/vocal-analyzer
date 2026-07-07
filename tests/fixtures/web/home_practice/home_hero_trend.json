@@ -1,0 +1,44 @@
+{
+  "_comment": "Home surface with three practice sessions (clusters) whose median pitch climbs from below the target band into it (150 -> 158 -> 168 Hz over Jan 1 -> Jan 15, a true 14-day span; frozen now = Jan 15 noon). home-math practiceTrend clears its honesty thresholds (3+ sessions, meaningful movement toward band), so the hero subline appends the trend clause: 'Your practice medians have climbed 15 Hz toward your band over 2 weeks.' (trendSpanLabel only says weeks from a full fortnight.) No analyzed sessions, so the first sentence is the upload prompt and the trend clause stands on its own.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    },
+    "practiceRecords": {
+      "items": [
+        {
+          "timestamp": "2026-01-01T09:00:00Z",
+          "exercise": "Glide",
+          "duration_seconds": 30,
+          "percent_in_target": 40,
+          "median_pitch_hz": 150,
+          "id": "h1"
+        },
+        {
+          "timestamp": "2026-01-08T09:00:00Z",
+          "exercise": "Glide",
+          "duration_seconds": 30,
+          "percent_in_target": 50,
+          "median_pitch_hz": 158,
+          "id": "h2"
+        },
+        {
+          "timestamp": "2026-01-15T09:00:00Z",
+          "exercise": "Glide",
+          "duration_seconds": 30,
+          "percent_in_target": 60,
+          "median_pitch_hz": 168,
+          "id": "h3"
+        }
+      ]
+    }
+  }
+}

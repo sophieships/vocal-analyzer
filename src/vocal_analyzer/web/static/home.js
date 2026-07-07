@@ -59,6 +59,7 @@
     upload: "M12 16V4m0 0L7 9m5-5l5 5M5 20h14",
     mic: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
       + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
+    chevron: "M6 9l6 6 6-6",
   };
   function actionIcon(name, size) {
     var svg = svgEl("svg", {
@@ -239,6 +240,15 @@
 
   // ── block render functions ────────────────────────────────────────────────
 
+  // "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
+  // Spans under two days read "recently" (no "over 1 days"); weeks only from a
+  // true fortnight so a 12-day span isn't overstated as "2 weeks".
+  function trendSpanLabel(days) {
+    if (!days || days < 2) return "recently";
+    if (days < 14) return "over " + days + " days";
+    return "over " + Math.round(days / 7) + " weeks";
+  }
+
   // Hero subline with the prototype's emphasis: mono numbers, the relation
   // phrase amber when off band / mint when inside it. Plain sentence (no
   // colour) when there is no take or no band to relate to.
@@ -246,30 +256,39 @@
     var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
     var latest = ctx.state.sessions[0];
     var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
+    var band = channelBand(CHANNELS[0], ctx.state.targets);
     if (f0 == null) {
       p.textContent = "Upload a recording or start practice to begin tracking your voice.";
-      return p;
-    }
-    p.appendChild(document.createTextNode("Your latest take came in at "));
-    p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
-    var rel = M.bandRelation(f0, channelBand(CHANNELS[0], ctx.state.targets));
-    if (!rel) {
-      p.appendChild(document.createTextNode("."));
-      return p;
-    }
-    if (rel.state === "in") {
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
     } else {
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
-      p.appendChild(document.createTextNode(" "));
-      p.appendChild(el("span", {
-        class: "text-amber font-600",
-        text: rel.state + " your target band",
-      }));
+      p.appendChild(document.createTextNode("Your latest take came in at "));
+      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
+      var rel = M.bandRelation(f0, band);
+      if (!rel) {
+        p.appendChild(document.createTextNode("."));
+      } else if (rel.state === "in") {
+        p.appendChild(document.createTextNode(" — "));
+        p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
+        p.appendChild(document.createTextNode("."));
+      } else {
+        p.appendChild(document.createTextNode(" — "));
+        p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
+        p.appendChild(document.createTextNode(" "));
+        p.appendChild(el("span", { class: "text-amber font-600", text: rel.state + " your target band" }));
+        p.appendChild(document.createTextNode("."));
+      }
     }
-    p.appendChild(document.createTextNode("."));
+    // Practice-trend clause — a second sentence, and only when the honest
+    // thresholds hold (3+ clustered sessions trending toward band). Sparse or
+    // noisy practice history adds nothing here.
+    var trend = M.practiceTrend(M.clusterPractice(ctx.state.practiceRecords), band);
+    if (trend) {
+      p.appendChild(document.createTextNode(" Your practice medians have "));
+      p.appendChild(el("span", {
+        class: "mono", style: "color:var(--chalk)",
+        text: (trend.rising ? "climbed " : "eased ") + trend.movedHz + " Hz",
+      }));
+      p.appendChild(document.createTextNode(" toward your band " + trendSpanLabel(trend.spanDays) + "."));
+    }
     return p;
   }
 
@@ -356,6 +375,25 @@
     });
   }
 
+  // Chart subtitle naming whichever series are actually plotted — "Across your
+  // last 5 analyzed recordings · 3 practice sessions · shaded band = your
+  // target". A practice-only chart names only the practice sessions.
+  function progressSubtitle(analyzedCount, practiceCount, range30d) {
+    var described = [];
+    if (analyzedCount) {
+      described.push(analyzedCount + " analyzed recording" + (analyzedCount === 1 ? "" : "s"));
+    }
+    if (practiceCount) {
+      described.push(practiceCount + " practice session" + (practiceCount === 1 ? "" : "s"));
+    }
+    if (!described.length) {
+      return (range30d ? "Last 30 days · no takes yet" : "No takes yet")
+        + " · shaded band = your target";
+    }
+    var scope = range30d ? "Last 30 days · " : "Across your last ";
+    return scope + described.join(" · ") + " · shaded band = your target";
+  }
+
   function renderProgress(block, ctx) {
     var savedField = (block.fields && block.fields[0]) || "f0";
     var field = state.progressView.field || savedField;
@@ -367,17 +405,25 @@
       .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
       .reverse();
     if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
+    // Practice sessions (clustered) plotted as a second series: per-cluster
+    // medians for this channel (pitch or, on the Resonance toggle, dispersion).
+    var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
+    if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
 
+    // The chart renders when EITHER series has enough points: a practice-heavy
+    // user with fewer than two analyzed uploads still sees their practice
+    // sessions plotted — they're exactly who the practice series is for.
     var body;
-    if (points.length < 2) {
+    if (points.length < 2 && practicePoints.length < 2) {
       body = el("p", {
         class: "text-fog2 text-sm py-8",
         text: range30d
           ? "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
-          : "Two or more analyzed recordings will plot your " + channel.label.toLowerCase() + " over time here.",
+          : "Two or more analyzed recordings (or practice sessions) will plot your "
+            + channel.label.toLowerCase() + " over time here.",
       });
     } else {
-      body = buildTrendChart(points, channelBand(channel, ctx.state.targets), channel);
+      body = buildTrendChart(points, practicePoints, channelBand(channel, ctx.state.targets), channel);
     }
     var toggles = el("div", {
       class: "flex items-center gap-1 text-xs",
@@ -406,10 +452,7 @@
             el("p", { class: "kicker", text: channel.label + " over time" }),
             el("p", {
               class: "text-xs mt-2 text-fog2",
-              text: (range30d
-                ? "Last 30 days · " + points.length + " analyzed recording" + (points.length === 1 ? "" : "s")
-                : "Across your last " + points.length + " analyzed recordings")
-                + " · shaded band = your target",
+              text: progressSubtitle(points.length, practicePoints.length, range30d),
             }),
           ] }),
           toggles,
@@ -419,12 +462,27 @@
     });
   }
 
-  function buildTrendChart(points, band, channel) {
+  // The chart overlays two series on one shared TIME axis: the analyzed-session
+  // line (amber) and, when practice records exist, a practice-session series
+  // (azure) of per-cluster medians. A shared time axis is what lets the two be
+  // read against each other honestly — practice sessions land at their real
+  // dates, not evenly spaced. Either series may be empty (a single-series
+  // chart renders without a legend); both series come in oldest -> newest.
+  function buildTrendChart(points, practicePoints, band, channel) {
+    practicePoints = practicePoints || [];
     var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
-    var values = points.map(function (p) { return p.v; });
+    var values = points.map(function (p) { return p.v; })
+      .concat(practicePoints.map(function (p) { return p.v; }));
     var domain = M.trendDomain(values, band);
     var lo = domain.lo, hi = domain.hi;
-    function x(i) { return padL + (i / (points.length - 1)) * (W - padL - padR); }
+    function timeOf(p) { return Date.parse(p.t); }
+    var times = points.map(timeOf).concat(practicePoints.map(timeOf))
+      .filter(function (t) { return !isNaN(t); });
+    var tMin = Math.min.apply(null, times), tMax = Math.max.apply(null, times);
+    function x(t) {
+      if (tMax === tMin) return padL + (W - padL - padR) / 2;
+      return padL + (t - tMin) / (tMax - tMin) * (W - padL - padR);
+    }
     function y(v) { return padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB); }
 
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "w-full", style: "height:auto", "aria-label": channel.label + " trend" });
@@ -460,17 +518,32 @@
 
     // X-axis date labels: first take, the middle one (5+ points), and the
     // latest in amber (the prototype's "now" anchor, but honest about when
-    // the take actually happened).
-    var xLabelIdx = [0];
-    var midIdx = Math.floor((points.length - 1) / 2);
-    if (points.length >= 5 && midIdx !== 0 && midIdx !== points.length - 1) xLabelIdx.push(midIdx);
-    if (points.length > 1) xLabelIdx.push(points.length - 1);
+    // the take actually happened). Labels come from the series that is
+    // actually drawn as a line: a lone analyzed point must not own the axis
+    // when the plotted practice series spans it (and a practice-only chart
+    // labels from the practice series). Drawn in priority order (latest,
+    // first, mid) with a horizontal collision guard — the time axis can pile
+    // takes onto nearly the same x (several takes one day, then a long gap),
+    // where the old evenly-spaced axis could not.
+    var labelPts = points.length >= 2 ? points
+      : practicePoints.length ? practicePoints : points;
+    var latestIdx = labelPts.length - 1;
+    var xLabelIdx = [];
+    if (labelPts.length > 1) xLabelIdx.push(latestIdx);
+    if (labelPts.length) xLabelIdx.push(0);
+    var midIdx = Math.floor(latestIdx / 2);
+    if (labelPts.length >= 5 && midIdx !== 0 && midIdx !== latestIdx) xLabelIdx.push(midIdx);
+    var xLabelXs = [];
     xLabelIdx.forEach(function (i) {
-      var isLatest = i === points.length - 1;
-      var when = dateLabel(points[i].t);
-      if (!when) return;
+      var isLatest = i === latestIdx && labelPts.length > 1;
+      var when = dateLabel(labelPts[i].t);
+      var t = timeOf(labelPts[i]);
+      if (!when || isNaN(t)) return;
+      var lx = x(t);
+      if (xLabelXs.some(function (px) { return Math.abs(px - lx) < 64; })) return;
+      xLabelXs.push(lx);
       var lbl = svgEl("text", {
-        x: x(i), y: H - padB + 20, "font-size": "10",
+        x: lx, y: H - padB + 20, "font-size": "10",
         fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
         "font-family": "var(--font-mono)",
         "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
@@ -479,12 +552,47 @@
       svg.appendChild(lbl);
     });
 
-    var d = points.map(function (p, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
-    svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    points.forEach(function (p, i) {
-      var last = i === points.length - 1;
-      svg.appendChild(svgEl("circle", { cx: x(i), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
-    });
+    // Practice series first, so the analyzed line reads on top of it.
+    if (practicePoints.length) {
+      var pd = practicePoints
+        .filter(function (p) { return !isNaN(timeOf(p)); })
+        .map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); })
+        .join(" ");
+      svg.appendChild(svgEl("path", { d: pd, fill: "none", stroke: "var(--azure)", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": "2 4", opacity: "0.9" }));
+      practicePoints.forEach(function (p) {
+        var t = timeOf(p);
+        if (isNaN(t)) return;
+        svg.appendChild(svgEl("circle", { cx: x(t), cy: y(p.v), r: "3", fill: "var(--azure)", stroke: "var(--ink)", "stroke-width": "1.5" }));
+      });
+    }
+
+    var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
+    if (drawn.length) {
+      var d = drawn.map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+      drawn.forEach(function (p, i) {
+        var last = i === drawn.length - 1;
+        svg.appendChild(svgEl("circle", { cx: x(timeOf(p)), cy: y(p.v), r: last ? "5" : "3.2", fill: last ? "var(--amber-ink)" : "var(--ink)", stroke: "var(--amber-ink)", "stroke-width": "2" }));
+      });
+    }
+
+    // Legend only when BOTH series are present — it exists to tell the two
+    // apart; a single-series chart (either kind) needs no key. Drawn last so
+    // it sits above the plot.
+    if (practicePoints.length && points.length) {
+      var legend = [
+        { color: "var(--amber-ink)", label: "Analyzed" },
+        { color: "var(--azure)", label: "Practice" },
+      ];
+      var lx = padL;
+      legend.forEach(function (entry) {
+        svg.appendChild(svgEl("rect", { x: lx, y: 4, width: 9, height: 9, rx: 2, fill: entry.color }));
+        var text = svgEl("text", { x: lx + 13, y: 12, "font-size": "10", fill: "var(--fog-2)", "font-family": "var(--font-mono)" });
+        text.textContent = entry.label;
+        svg.appendChild(text);
+        lx += 18 + entry.label.length * 6.2;
+      });
+    }
     return svg;
   }
 
@@ -686,6 +794,108 @@
     });
   }
 
+  // "Δ vs last time" for a clustered session's median % in target. Supportive,
+  // never punitive: a rise reads mint, a dip stays neutral fog (no rust / no
+  // failure framing), a flat change reads "steady". Omitted entirely when
+  // there's no earlier same-exercise session to compare against (delta null).
+  function clusterDeltaBadge(delta) {
+    if (delta == null || isNaN(delta)) return null;
+    var rounded = Math.round(delta);
+    if (rounded === 0) {
+      return el("span", { class: "mono text-fog2", text: "steady vs last time" });
+    }
+    var up = rounded > 0;
+    return el("span", {
+      class: "mono " + (up ? "delta-up" : "text-fog2"),
+      attrs: { title: "Median time in target vs your previous " + "session of this exercise" },
+      text: (up ? "▲ " : "▼ ") + Math.abs(rounded) + "% vs last time",
+    });
+  }
+
+  // A clustered practice session (more than one take of the same exercise on
+  // the same day) rendered as ONE legible row — exercise, take count, total
+  // time, median % in target, and the delta vs the previous same-exercise
+  // session — expandable to the individual takes (each keeping its own Open in
+  // Studio / delete via practiceRow). This is what turns the wall of dozens of
+  // near-identical rows (and the duplicate records seen in the wild) into a
+  // scannable list. `resolve(rec)` maps a take to its {sessionId, analyzing}.
+  function clusterRow(cluster, resolve, ctx) {
+    var expanded = !!ctx.state.expandedClusters[cluster.key];
+    var label = cluster.exercise || "Free practice";
+    var anyAnalyzing = cluster.takes.some(function (t) { return resolve(t).analyzing; });
+    var meta = [];
+    var when = dateLabel(cluster.takes[0] && cluster.takes[0].timestamp);
+    if (when) {
+      meta.push(el("span", { class: "mono", text: when }));
+      meta.push(el("span", { text: "·" }));
+    }
+    meta.push(el("span", { class: "mono", text: cluster.takeCount + " takes" }));
+    meta.push(el("span", { text: "·" }));
+    meta.push(el("span", { class: "mono", text: clock(cluster.totalSeconds) }));
+    if (cluster.medianPercentInTarget != null) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(el("span", {
+        class: "mono text-fog",
+        text: "median " + Math.round(cluster.medianPercentInTarget) + "% in target",
+      }));
+    }
+    var delta = clusterDeltaBadge(cluster.deltaPercentInTarget);
+    if (delta) {
+      meta.push(el("span", { text: "·" }));
+      meta.push(delta);
+    }
+    var pos = cluster.medianPitchHz == null
+      ? null
+      : Math.max(4, Math.min(96, ((cluster.medianPitchHz - 90) / 170) * 100));
+    var toggle = el("button", {
+      class: "grid place-items-center rounded-lg shrink-0",
+      style: "width:2rem;height:2rem;border:1px solid var(--line-2);color:var(--fog);"
+        + "transition:transform .2s" + (expanded ? ";transform:rotate(180deg)" : ""),
+      attrs: {
+        type: "button",
+        "aria-expanded": expanded ? "true" : "false",
+        title: expanded ? "Hide takes" : "Show all " + cluster.takeCount + " takes",
+        "aria-label": (expanded ? "Collapse " : "Expand ") + label + " session takes",
+      },
+      on: { click: function () {
+        ctx.state.expandedClusters[cluster.key] = !expanded;
+        render();
+      } },
+      children: [actionIcon("chevron")],
+    });
+    var collapsed = el("div", {
+      class: "row-rec flex items-center gap-4 py-4",
+      children: [
+        el("span", { class: "tick", style: "background:var(--azure)" }),
+        el("div", { class: "min-w-0 flex-1", children: [
+          el("div", { class: "flex items-center gap-2.5", children: [
+            el("span", { class: "font-600 truncate", text: label }),
+            el("span", { class: "pill pill-queued", text: "Practice" }),
+            anyAnalyzing ? statusPill("analyzing") : null,
+          ] }),
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
+        ] }),
+        pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
+          el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
+        ] }),
+        el("div", { class: "shrink-0 flex items-center gap-1.5", children: [toggle] }),
+      ],
+    });
+    var children = [collapsed];
+    if (expanded) {
+      var takeRows = cluster.takes.map(function (t) {
+        var r = resolve(t);
+        return practiceRow(t, r.sessionId, r.analyzing);
+      });
+      children.push(el("div", {
+        class: "pl-4",
+        style: "margin-left:0.875rem;border-left:1px solid var(--line)",
+        children: takeRows,
+      }));
+    }
+    return el("div", { attrs: { "data-cluster": cluster.key }, children: children });
+  }
+
   function inflightRow(job) {
     var detail;
     if (job.status === "error") {
@@ -758,23 +968,56 @@
   function renderRecordings(block, ctx) {
     var rows = [];
     ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
-    // One time-ordered stream: analysis takes and saved practice interleave
-    // by when they happened, distinguished by the row's pill, not by list.
-    var entries = M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords);
-    // Practice-linked analyses still running (resolved by the job probe) —
-    // they count as analyzing right alongside this surface's own uploads,
-    // so the header number and the rows can't disagree.
-    function isPendingAnalyzing(entry) {
-      return !!(entry.pendingSessionId
-        && ctx.state.practiceWatch[entry.pendingSessionId] === "analyzing");
+    var sessions = ctx.state.sessions || [];
+    var records = ctx.state.practiceRecords || [];
+    // Which sessions are claimed by a saved take (folded into the practice row
+    // so one take never shows twice) — the same rule mergedActivity applies.
+    var sessionIds = {};
+    sessions.forEach(function (s) { sessionIds[s.id] = true; });
+    var claimed = {};
+    records.forEach(function (r) {
+      if (r.session_id && sessionIds[r.session_id]) claimed[r.session_id] = true;
+    });
+    // A take -> its resolved {sessionId, analyzing}. A session_id that isn't
+    // (yet) a done session is "pending"; the job probe marks it analyzing.
+    function resolve(rec) {
+      var linked = rec.session_id && sessionIds[rec.session_id] ? rec.session_id : null;
+      var pending = rec.session_id && !linked ? rec.session_id : null;
+      return {
+        sessionId: linked,
+        analyzing: !!(pending && ctx.state.practiceWatch[pending] === "analyzing"),
+      };
     }
-    var pendingAnalyzing = entries.filter(isPendingAnalyzing).length;
-    var total = entries.length;
+    // Practice-linked analyses still running count as analyzing alongside this
+    // surface's own uploads, so the header number and the rows can't disagree.
+    var pendingAnalyzing = 0;
+    records.forEach(function (r) {
+      var pending = r.session_id && !sessionIds[r.session_id] ? r.session_id : null;
+      if (pending && ctx.state.practiceWatch[pending] === "analyzing") pendingAnalyzing += 1;
+    });
+    // One time-ordered stream: analysis takes and clustered practice sessions
+    // interleave by when they happened. Practice takes group into per-day,
+    // per-exercise sessions (one row per session, expandable to takes); a lone
+    // take renders as a single practice row exactly as before.
+    var items = M.clusterPractice(records).map(function (c) {
+      return { kind: "cluster", at: c.at, cluster: c };
+    });
+    sessions.forEach(function (s) {
+      if (claimed[s.id]) return; // its take carries this session in a cluster
+      items.push({ kind: "session", at: Date.parse(s.timestamp) || 0, session: s });
+    });
+    items.sort(function (a, b) { return b.at - a.at; });
+    var total = items.length;
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
-    (capped ? entries.slice(0, ACTIVITY_CAP) : entries).forEach(function (entry) {
-      rows.push(entry.kind === "practice"
-        ? practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))
-        : recordingRow(entry.item));
+    (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
+      if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
+      var c = item.cluster;
+      if (c.takeCount === 1) {
+        var r = resolve(c.takes[0]);
+        rows.push(practiceRow(c.takes[0], r.sessionId, r.analyzing));
+      } else {
+        rows.push(clusterRow(c, resolve, ctx));
+      }
     });
     var body;
     if (!rows.length) {
@@ -874,6 +1117,34 @@
     ] });
   }
 
+  // A gentle consistency row: one dot per day of the current month, mint for
+  // days with a saved practice take. Deliberately NOT streak-shaped — no red,
+  // no "broken streak", just a neutral "N days this month" count. Missing days
+  // are muted, never marked as failures.
+  function practicedDotsRow(stats) {
+    var practiced = {};
+    stats.practicedDays.forEach(function (d) { practiced[d] = true; });
+    var dots = [];
+    for (var day = 1; day <= stats.daysInMonth; day++) {
+      var on = !!practiced[day];
+      dots.push(el("span", {
+        attrs: { "aria-hidden": "true" },
+        style: "width:8px;height:8px;border-radius:2px;display:inline-block;"
+          + (on ? "background:var(--mint)" : "background:var(--line-2);opacity:.55"),
+      }));
+    }
+    var count = stats.practicedDays.length;
+    var noun = count === 1 ? " day this month" : " days this month";
+    return el("div", { class: "mt-6 max-w-[22rem]", children: [
+      el("div", {
+        class: "flex flex-wrap gap-1.5",
+        attrs: { role: "img", "aria-label": count + (count === 1 ? " day" : " days") + " practiced this month" },
+        children: dots,
+      }),
+      el("p", { class: "text-xs text-fog2 mt-3", text: count + noun }),
+    ] });
+  }
+
   function renderMonthStats(block, ctx) {
     var stats = M.monthStats(ctx.state.sessions, ctx.state.practiceRecords, Date.now());
     return el("section", {
@@ -886,6 +1157,7 @@
           monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
           monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
         ] }),
+        practicedDotsRow(stats),
       ],
     });
   }
@@ -930,6 +1202,9 @@
     deleteError: null,
     // Transient per-visit expansion of the capped activity stream.
     showAllActivity: false,
+    // Transient per-visit expansion of clustered practice sessions
+    // (cluster key -> true). Reset each visit like showAllActivity.
+    expandedClusters: {},
     // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
     // field:null means "use the block's saved field".
     progressView: { field: null, range30d: false },
@@ -1462,9 +1737,11 @@
     // is still showing: the warm path below skips the per-fetch repaint, so a
     // reset that changed the view (but not the fetched data) must force one — or
     // a stale banner / expanded list would survive the revisit.
-    var resetChanged = state.deleteError !== null || state.showAllActivity;
+    var resetChanged = state.deleteError !== null || state.showAllActivity
+      || Object.keys(state.expandedClusters).length > 0;
     state.deleteError = null; // a stale failure banner shouldn't outlive the visit
     state.showAllActivity = false; // each visit opens with the capped stream
+    state.expandedClusters = {}; // each visit opens with sessions collapsed
     if (state.ready) {
       // Warm revisit: last visit's content is still in the DOM, so leave it on
       // screen (repaint only if it's missing/stale, or a reset above just

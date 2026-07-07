@@ -155,12 +155,18 @@
   //                grace: an unbroken run through yesterday still counts —
   //                the streak shouldn't read 0 before today's practice)
   //   practicedSeconds — practice duration recorded this month
+  //   practicedDays — sorted list of the day-of-month numbers (each in
+  //                   1..daysInMonth) that had a practice take this month, for
+  //                   the consistency dot row (neutral "N days this month",
+  //                   never a broken-streak framing)
+  //   daysInMonth — length of the current calendar month (for the dot row grid)
   function monthStats(sessions, practiceRecords, nowMs) {
     var now = new Date(nowMs);
     var entries = mergedActivity(sessions, practiceRecords);
     var activityDays = {};
     var monthCount = 0;
     var practicedSeconds = 0;
+    var practicedDayNums = {};
     function dayKey(d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
     entries.forEach(function (entry) {
       if (!entry.at) return; // unparseable timestamps don't fake activity
@@ -169,8 +175,9 @@
       var inMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
       if (!inMonth) return;
       monthCount += 1;
-      if (entry.kind === "practice" && entry.item && entry.item.duration_seconds) {
-        practicedSeconds += entry.item.duration_seconds;
+      if (entry.kind === "practice") {
+        practicedDayNums[d.getDate()] = true;
+        if (entry.item && entry.item.duration_seconds) practicedSeconds += entry.item.duration_seconds;
       }
     });
     var streak = 0;
@@ -180,10 +187,166 @@
       streak += 1;
       cursor.setDate(cursor.getDate() - 1); // calendar step (DST-safe)
     }
-    return { sessions: monthCount, streakDays: streak, practicedSeconds: practicedSeconds };
+    var practicedDays = Object.keys(practicedDayNums)
+      .map(Number)
+      .sort(function (a, b) { return a - b; });
+    var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return {
+      sessions: monthCount,
+      streakDays: streak,
+      practicedSeconds: practicedSeconds,
+      practicedDays: practicedDays,
+      daysInMonth: daysInMonth,
+    };
+  }
+
+  // Median of a numeric list (already finite; caller filters). Even-length
+  // lists average the two middle values. Empty -> null (no fake zero).
+  function median(values) {
+    if (!values || !values.length) return null;
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  // Local calendar day key ("2026-5-9") — the same shape monthStats uses, so
+  // "one practice session" means one day the same way everywhere.
+  function dayKeyOf(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+  }
+
+  // Group practice records into per-day, per-exercise clusters — one "practice
+  // session" per (calendar day, exercise). This is what makes the Home activity
+  // wall legible: dozens of near-identical rows (and the duplicate records seen
+  // in the wild) collapse into one row per session with a take count. Duplicates
+  // are absorbed as extra takes rather than deduped away (dedup is a separate,
+  // riskier change) — clustering makes them cosmetic.
+  //
+  // Each cluster exposes: takes (raw records, newest-first), takeCount, total
+  // practiced seconds, median pitch/dispersion, best/median % in target, and the
+  // delta in median % in target vs the previous (older) cluster of the SAME
+  // exercise (null when there's no earlier same-exercise session). Records with
+  // an unparseable timestamp cluster under an "undated" day and sort to the end
+  // (at=0). Unknown fields (e.g. a future self_rating) are ignored, so legacy and
+  // PR-A-shaped records cluster the same way. Pure; newest cluster first.
+  function clusterPractice(records) {
+    var groups = Object.create(null);
+    var order = [];
+    (records || []).forEach(function (rec) {
+      if (!rec) return;
+      var parsed = Date.parse(rec.timestamp);
+      var at = isNaN(parsed) ? 0 : parsed;
+      var dayKey = at ? dayKeyOf(at) : "undated";
+      var exercise = rec.exercise == null ? null : rec.exercise;
+      var key = dayKey + "|" + (exercise == null ? "" : exercise);
+      var c = groups[key];
+      if (!c) {
+        c = groups[key] = {
+          key: key, dayKey: dayKey, exercise: exercise, at: at,
+          takes: [], totalSeconds: 0, _pitch: [], _disp: [], _pct: [],
+        };
+        order.push(key);
+      }
+      c.takes.push(rec);
+      if (at > c.at) c.at = at;
+      if (rec.duration_seconds && !isNaN(rec.duration_seconds)) c.totalSeconds += Number(rec.duration_seconds);
+      if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz)) c._pitch.push(Number(rec.median_pitch_hz));
+      if (rec.median_dispersion_hz != null && !isNaN(rec.median_dispersion_hz)) c._disp.push(Number(rec.median_dispersion_hz));
+      if (rec.percent_in_target != null && !isNaN(rec.percent_in_target)) c._pct.push(Number(rec.percent_in_target));
+    });
+    var clusters = order.map(function (key) {
+      var c = groups[key];
+      c.takes.sort(function (a, b) { return (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0); });
+      return {
+        key: c.key,
+        dayKey: c.dayKey,
+        exercise: c.exercise,
+        at: c.at,
+        takes: c.takes,
+        takeCount: c.takes.length,
+        totalSeconds: c.totalSeconds,
+        medianPitchHz: median(c._pitch),
+        medianDispersionHz: median(c._disp),
+        medianPercentInTarget: median(c._pct),
+        bestPercentInTarget: c._pct.length ? Math.max.apply(null, c._pct) : null,
+        deltaPercentInTarget: null,
+      };
+    });
+    // Delta vs the previous same-exercise session: walk each exercise oldest ->
+    // newest so a cluster's delta compares it to the session right before it.
+    var prevByExercise = Object.create(null);
+    clusters
+      .slice()
+      .sort(function (a, b) { return a.at - b.at; })
+      .forEach(function (c) {
+        var exKey = c.exercise == null ? "" : c.exercise;
+        var prev = prevByExercise[exKey];
+        if (prev && prev.medianPercentInTarget != null && c.medianPercentInTarget != null) {
+          c.deltaPercentInTarget = c.medianPercentInTarget - prev.medianPercentInTarget;
+        }
+        prevByExercise[exKey] = c;
+      });
+    clusters.sort(function (a, b) { return b.at - a.at; });
+    return clusters;
+  }
+
+  // Practice trend points for the progress chart's second series: one point
+  // per cluster (a practice session), plotting the session's median for the
+  // chosen channel. Only pitch (f0 -> median pitch) and resonance
+  // (formant_dispersion -> median dispersion) have a practice equivalent; any
+  // other field yields no series (the chart just shows the analyzed line).
+  // Clusters without the value are dropped rather than plotted as zero, and
+  // the points come out oldest -> newest to match the analyzed series.
+  function practiceSeries(clusters, field) {
+    var prop = field === "f0" ? "medianPitchHz"
+      : field === "formant_dispersion" ? "medianDispersionHz" : null;
+    if (!prop) return [];
+    return (clusters || [])
+      .filter(function (c) { return c[prop] != null && !isNaN(c[prop]); })
+      .map(function (c) {
+        return { t: (c.takes[0] && c.takes[0].timestamp) || null, v: c[prop], at: c.at };
+      })
+      .sort(function (a, b) { return a.at - b.at; });
+  }
+
+  // Honest practice-trend read for the hero subline. Returns a claim ONLY when
+  // there are at least three practice sessions (clusters) with a median pitch
+  // AND their medians have moved a meaningful amount TOWARD the target band —
+  // otherwise null (no trend claim on sparse or noisy data). Uses the most
+  // recent sessions (clusters come newest-first). The band-distance framing
+  // means a drop toward the band from above counts as progress just as a climb
+  // from below does; movement away from the band never produces a claim.
+  // Deliberately aggregates across exercises — the claim is an overall pitch
+  // read ("your practice medians"), not a per-drill one.
+  //   { movedHz, rising, spanDays, count } | null
+  var TREND_MIN_CLUSTERS = 3;
+  var TREND_MIN_HZ = 5; // below this, the movement is noise, not a trend
+  var TREND_WINDOW = 6; // only the most recent sessions inform the claim
+  function practiceTrend(clusters, band) {
+    if (!band) return null;
+    var pts = (clusters || []).filter(function (c) {
+      return c.medianPitchHz != null && !isNaN(c.medianPitchHz);
+    });
+    if (pts.length < TREND_MIN_CLUSTERS) return null;
+    var window = pts.slice(0, TREND_WINDOW);
+    var newest = window[0];
+    var oldest = window[window.length - 1];
+    var moved = bandDistance(oldest.medianPitchHz, band) - bandDistance(newest.medianPitchHz, band);
+    if (moved < TREND_MIN_HZ) return null;
+    return {
+      movedHz: Math.round(moved),
+      rising: newest.medianPitchHz > oldest.medianPitchHz,
+      spanDays: Math.round((newest.at - oldest.at) / 86400000),
+      count: window.length,
+    };
   }
 
   root.vaHomeMath = {
+    median: median,
+    clusterPractice: clusterPractice,
+    practiceSeries: practiceSeries,
+    practiceTrend: practiceTrend,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,

@@ -25,19 +25,29 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     assert "resp.ok ? resp.json() : { items: [] }" not in source
 
 
-def test_home_recordings_renders_the_merged_activity_stream() -> None:
-    """The merged list is the only surface saved practice appears on (the
-    recent_practice block is retired), so the wiring from state to the
-    node-tested merge (home-math.js mergedActivity) and on to practiceRow
-    must hold — a renamed key or dropped branch would silently hide every
-    saved session. The ordering itself is covered in test_home_math_js.py."""
+def test_home_recordings_renders_the_clustered_activity_stream() -> None:
+    """The recordings list is the only surface saved practice appears on (the
+    recent_practice block is retired). Practice takes now group into per-day,
+    per-exercise sessions via the node-tested clusterPractice, and analysis
+    sessions interleave by time; a renamed key or dropped branch would
+    silently hide every saved session. The clustering/ordering itself is
+    covered in test_home_math_js.py."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    assert "M.mergedActivity(ctx.state.sessions, ctx.state.practiceRecords)" in source
-    assert "practiceRow(entry.item, entry.sessionId, isPendingAnalyzing(entry))" in source
+    assert "M.clusterPractice(records)" in source
+    # A single-take session still renders as one practice row; a multi-take
+    # session renders as an expandable cluster row.
+    assert "practiceRow(c.takes[0], r.sessionId, r.analyzing)" in source
+    assert "clusterRow(c, resolve, ctx)" in source
+    # Expanded cluster rows render each take through practiceRow (Open in
+    # Studio / delete preserved per take).
+    assert "cluster.takes.map(function (t) {" in source
+    assert "practiceRow(t, r.sessionId, r.analyzing)" in source
     # Practice rows keep their metadata and read as practice, not recordings.
     assert 'rec.exercise || "Free practice"' in source
     assert 'text: "Practice"' in source
+    # Expansion is transient per-visit state, reset on activate like the cap.
+    assert "state.expandedClusters = {}" in source
 
 
 def test_home_rows_delete_in_place() -> None:
@@ -112,14 +122,17 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     source = (STATIC_DIR / "home.js").read_text()
 
     assert "var ACTIVITY_CAP = 6" in source
-    assert "entries.slice(0, ACTIVITY_CAP)" in source
+    # The cap counts rows (clusters + sessions), not individual takes.
+    assert "items.slice(0, ACTIVITY_CAP)" in source
     assert '"Show all " + total + " recordings' in source
     assert "state.showAllActivity = !state.showAllActivity" in source
-    # The reset must live in activate() so every visit re-opens compact.
+    # The reset must live in activate() so every visit re-opens compact and
+    # with every clustered session collapsed.
     activate_body = source[
         source.index("function activate()") : source.index("function isHomeActive()")
     ]
     assert "state.showAllActivity = false" in activate_body
+    assert "state.expandedClusters = {}" in activate_body
 
 
 def test_home_holds_one_loader_until_data_is_ready() -> None:
@@ -156,7 +169,8 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # repaint, since the quiet refresh only repaints on changed *data* and
     # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "var resetChanged = state.deleteError !== null || state.showAllActivity;" in activate
+    assert "var resetChanged = state.deleteError !== null || state.showAllActivity" in activate
+    assert "Object.keys(state.expandedClusters).length > 0" in activate
     assert "if (!homeHasContent() || resetChanged) render();" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
