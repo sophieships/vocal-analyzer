@@ -53,8 +53,9 @@ class PracticeRecord:
     # dangle (analysis still running, or session later deleted) — readers
     # must treat an unresolvable id as "no session".
     session_id: str | None = None
-    # Guided-session metadata (all optional, all additive — legacy records and
-    # free-practice takes leave them None):
+    # Guided-session metadata (all optional, all additive — legacy records
+    # leave them all None; free-practice takes leave stage_kind/plan_id None
+    # but do carry a feedback_mode, since fading works in free practice too):
     #   self_rating   the user's ear-first 1-5 self-rating in the recap
     #   feedback_mode which fading mode the take was practiced under (guide/…)
     #   stage_kind    the ladder stage this take belonged to (warmup/drill/…)

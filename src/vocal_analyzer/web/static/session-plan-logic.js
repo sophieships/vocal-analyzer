@@ -1,8 +1,9 @@
 /*
  * Pure logic for the Practice surface's guided session ladder — the stage
- * state machine, feedback-mode resolution, and recap aggregation. Kept out of
- * practice.js so it is node-testable without a DOM (like practice-logic.js /
- * descriptors.js). Attaches to window in the browser, globalThis under Node.
+ * state machine and feedback-mode resolution (recap aggregation lives in
+ * practice-logic.js). Kept out of practice.js so it is node-testable without
+ * a DOM (like practice-logic.js / descriptors.js). Attaches to window in the
+ * browser, globalThis under Node.
  *
  * Plan progress is per-visit and never persisted server-side: the machine holds
  * it in memory only. The server contributes the ordered plan (session_plan on
@@ -18,8 +19,8 @@
 
   // Normalize a raw session_plan payload (from the exercises endpoint) into a
   // safe internal plan, tolerating a missing/empty/malformed payload (-> null,
-  // which the surface reads as "no guided ladder, free practice only"). Old
-  // clients and a plan-less response both land on null by construction.
+  // which the surface reads as "no guided ladder, free practice only"). An
+  // older server's plan-less response lands on null by construction.
   function normalizePlan(payload) {
     if (!payload || typeof payload !== "object") return null;
     var rawStages = Array.isArray(payload.stages) ? payload.stages : [];
@@ -103,9 +104,11 @@
       };
     }
 
-    // Mark the active stage done and move to the next not-yet-done stage. In
-    // free mode (or with no plan) it is a no-op. When the last stage completes
-    // the active index stays on it, and view().complete flips true.
+    // Mark the active stage done and move forward to the next not-yet-done
+    // stage (already-done rungs are skipped; the scan never revisits earlier
+    // undone rungs — a rail click reaches those). In free mode (or with no
+    // plan) it is a no-op. With no undone rung ahead the active index stays
+    // put, and view().complete flips true once EVERY rung is done.
     function advance() {
       if (free || activeIndex < 0 || activeIndex >= stages.length) return view();
       done[activeIndex] = true;
@@ -128,17 +131,11 @@
       return view();
     }
 
-    function resumeGuided() {
-      if (stages.length) free = false;
-      return view();
-    }
-
     return {
       view: view,
       advance: advance,
       select: select,
       switchToFree: switchToFree,
-      resumeGuided: resumeGuided,
     };
   }
 

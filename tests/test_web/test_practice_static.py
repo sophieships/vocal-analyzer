@@ -542,6 +542,12 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     )
     # The old whole-object body (which reset gender_coding on a race) is gone.
     assert "gender_coding: (existing && existing.gender_coding)" not in source
+    # The saved record carries the EFFECTIVE mode (carryover-forced blind), not
+    # the raw saved preference — the recap snapshot resolves it.
+    assert (
+        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind)"
+        in source
+    )
     # The gauge zone / blind card the CSS toggles are present.
     assert 'class: "gauge-zone w-full"' in source
     assert 'class: "blind-card' in source

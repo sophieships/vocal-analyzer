@@ -94,6 +94,16 @@ assert.ok(v.stages.every((s) => s.status === 'done'), 'every rung reads done');
 v = seq.advance();
 assert.strictEqual(v.complete, true, 'advance past complete stays complete');
 
+// advance skips over already-done rungs (never revisits earlier undone ones)
+const skip = SP.createSessionMachine(SP.normalizePlan(plan()));
+skip.advance(); // rung 0 done, active -> 1
+skip.advance(); // rung 1 done, active -> 2
+skip.select(0); // jump back to the (done) warmup
+let sv = skip.advance(); // re-doing rung 0: the scan must land on 2, not 1
+assert.strictEqual(sv.activeIndex, 2, 'advance skips done rungs forward');
+assert.strictEqual(sv.stages[1].status, 'done', 'rung 1 stays done');
+assert.strictEqual(sv.stages[2].status, 'active', 'rung 2 is the next undone rung');
+
 // switchToFree: escape hatch drops guided sequencing
 const m2 = SP.createSessionMachine(SP.normalizePlan(plan()));
 v = m2.switchToFree();

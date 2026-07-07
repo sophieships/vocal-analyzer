@@ -711,8 +711,9 @@
 
     // Guided session ladder (prototype's left column, laid out here as a
     // full-width stepper above the cockpit so it stays additive to the existing
-    // two-column hero). Hidden until a session_plan resolves; free practice (no
-    // plan, or the escape hatch) simply leaves it collapsed.
+    // two-column hero). Hidden until a session_plan resolves (no plan = never
+    // shown); the free-practice escape hatch keeps the rail VISIBLE so a rung
+    // click can resume the guided session.
     ui.sessionRailTitle = el("span", { class: "text-fog text-sm font-600", text: "" });
     ui.sessionRailStages = el("div", { class: "session-ladder mt-4" });
     ui.sessionRailRationale = el("p", { class: "text-fog2 text-xs leading-relaxed mt-4", text: "" });
@@ -1001,8 +1002,11 @@
       : { min: PITCH_MIN, max: PITCH_MAX };
   }
 
-  // Only drill/phrase exercises with target points carry a live contour; warmup
-  // (unscored) and carryover (ear-first) do not, and free practice has none.
+  // Only drill/phrase exercises with target points carry a live contour STRIP.
+  // The server still scores every armed exercise (a warmup streams score
+  // frames like any other); this only decides whether the strip renders —
+  // warmup keeps its gentle no-numbers framing, carryover stays ear-first, and
+  // free practice has no exercise at all.
   function exerciseHasContour(exercise) {
     return !!(
       exercise &&
@@ -1406,7 +1410,9 @@
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
       heldJobId: state.heldJobId,
-      // Guided-session metadata (all optional; free practice leaves them null).
+      // Guided-session metadata. stage_kind/plan_id are null in free practice;
+      // feedback_mode always records the effective mode (fading works in free
+      // practice too, so a free take honestly carries "guide"/"glance"/"blind").
       feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind) : state.feedbackMode,
       stageKind: stageKind,
       planId: state.plan ? state.plan.planId : null,
@@ -1565,7 +1571,8 @@
           median_dispersion_hz: s.summary.medianDispersion,
           target_low: state.target.low,
           target_high: state.target.high,
-          // Guided-session metadata (all optional; null in free practice). The
+          // Guided-session metadata (stage_kind/plan_id null in free practice;
+          // feedback_mode always set — see finishSession's snapshot). The
           // self-rating is read now — the user set it in the recap before Save.
           self_rating: state.selfRating,
           feedback_mode: s.feedbackMode,

@@ -452,6 +452,20 @@ def test_practice_guided_ladder_renders_from_session_plan(
     assert "switch to free practice" in dom, "free-practice escape hatch missing"
 
 
+def test_practice_carryover_stage_forces_blind_over_saved_guide(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A carryover stage is ear-first by design: with the saved feedback mode
+    explicitly "guide", arming the carryover rung must still force
+    data-fb="blind" (gauges hidden, blind card shown) and lock the segmented
+    control (disabled buttons) so the fade cannot be toggled back mid-stage."""
+    dom = _render(rendered_scenarios, "practice_carryover_blind.json")
+    assert 'data-fb="blind"' in dom, "carryover stage did not force blind"
+    assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
+    # The control is locked: every mode button disabled with the ear-first hint.
+    assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+
+
 def test_practice_recap_first_take_copy_when_no_records_exist(
     rendered_scenarios: dict[str, str],
 ) -> None:

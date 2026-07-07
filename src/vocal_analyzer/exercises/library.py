@@ -195,8 +195,9 @@ class SessionPlan:
     """An ordered warmup → drill → phrase → carryover ladder for today.
 
     Deterministic given the same history profile: the same anchors always
-    produce the same ``plan_id`` and stage order, so a re-fetch mid-session
-    never reshuffles the ladder under the user.
+    produce the same ``plan_id`` and stage order. (The profile itself can move
+    as new analyses land, so mid-session stability comes from the client
+    fetching the plan once per visit, not from this function alone.)
     """
 
     plan_id: str
