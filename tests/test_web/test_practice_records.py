@@ -291,6 +291,30 @@ def test_non_finite_self_rating_does_not_brick_the_store(tmp_path: Path) -> None
     assert load_practice_records(path)[0].self_rating == 2
 
 
+def test_non_finite_target_band_costs_the_band_not_the_record(tmp_path: Path) -> None:
+    """json.loads accepts Infinity/NaN band edges. Infinity used to kill the
+    whole record in the ordering check; NaN used to sneak PAST it (NaN
+    comparisons are False) into the client. Both now drop the band as a pair
+    and keep the record."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "inf-low", "timestamp": "t1", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": Infinity, "target_high": 200},'
+        '{"id": "nan-low", "timestamp": "t2", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": NaN, "target_high": 200},'
+        '{"id": "good", "timestamp": "t3", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": 145, "target_high": 175}]',
+        encoding="utf-8",
+    )
+
+    by_id = {r.id: r for r in load_practice_records(path)}
+
+    assert set(by_id) == {"inf-low", "nan-low", "good"}, "every record survives"
+    assert by_id["inf-low"].target_low is None and by_id["inf-low"].target_high is None
+    assert by_id["nan-low"].target_low is None and by_id["nan-low"].target_high is None
+    assert by_id["good"].target_low == 145.0 and by_id["good"].target_high == 175.0
+
+
 def test_opt_int_coercion_edges(tmp_path: Path) -> None:
     """The self_rating coercion vocabulary: integer-valued floats and integer
     strings coerce (JSON round-trip artifacts); bools, non-integral floats, and

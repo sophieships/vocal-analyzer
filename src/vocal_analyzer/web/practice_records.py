@@ -88,6 +88,16 @@ def get_practice_path() -> Path:
 
 def _coerce(record: dict[str, object]) -> PracticeRecord | None:
     """Build a record from a raw dict, logging and dropping anything malformed."""
+    # The target band is an all-or-nothing pair: if either edge coerces to
+    # None (corrupt/non-finite), drop BOTH so one bad edge costs the band —
+    # not the whole record via __post_init__'s "set together" check.
+    target_low = _opt_float(record.get("target_low"))
+    target_high = _opt_float(record.get("target_high"))
+    if (target_low is None) != (target_high is None):
+        logger.warning(
+            "Dropping half-corrupt practice target band on record %r.", record.get("id")
+        )
+        target_low = target_high = None
     try:
         return PracticeRecord(
             id=str(record["id"]),
@@ -97,8 +107,8 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             exercise=(None if record.get("exercise") is None else str(record["exercise"])),
             median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
-            target_low=_opt_float(record.get("target_low")),
-            target_high=_opt_float(record.get("target_high")),
+            target_low=target_low,
+            target_high=target_high,
             session_id=(None if record.get("session_id") is None else str(record["session_id"])),
             self_rating=_opt_rating(record.get("self_rating")),
             feedback_mode=(
@@ -113,12 +123,18 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
 
 
 def _opt_float(value: object) -> float | None:
+    """Coerce an optional float field; unparseable AND non-finite values drop
+    to None. ``json.loads`` accepts bare ``Infinity``/``NaN``, and without the
+    finiteness guard an inf band edge kills the whole record in
+    ``__post_init__``'s ordering check while a NaN one sneaks PAST it (NaN
+    comparisons are False) into practice-logic.js, which assumes real numbers."""
     if value is None:
         return None
     try:
-        return float(value)  # type: ignore[arg-type]
+        numeric = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
+    return numeric if math.isfinite(numeric) else None
 
 
 def _opt_int(value: object) -> int | None:
@@ -148,9 +164,9 @@ def _opt_int(value: object) -> int | None:
 def _opt_rating(value: object) -> int | None:
     """A load-path self-rating: coerce, then null anything outside the 1-5 dot
     scale so one corrupt field costs the field, not the whole record (the
-    ``target_low/high`` fields get the same drop-the-field treatment via
-    ``_opt_float``). The write path still rejects out-of-range ratings loudly
-    (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
+    target band gets the same treatment — as a pair — via ``_opt_float`` plus
+    ``_coerce``'s band unit-drop). The write path still rejects out-of-range
+    ratings loudly (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
     rating = _opt_int(value)
     if rating is not None and not 1 <= rating <= 5:
         logger.warning("Nulling out-of-range practice self_rating %r on load.", value)
