@@ -450,6 +450,10 @@
   }
   let currentJobId = null;
   let currentSessionId = null;
+  // { aId, bId } while an A/B compare view is mounted (see openCompare). Declared
+  // here — not beside openCompare below — so the boot-time applyRoute (which can
+  // reach exitCompare) doesn't touch it in its temporal dead zone.
+  let compareState = null;
   // The job/session whose result is on screen — survives stopJobEvents()
   // nulling currentJobId, so Re-analyze knows what to re-run.
   let loadedResultId = null;
@@ -712,6 +716,17 @@
     }
 
     if (currentSessionId === sessionId) closeSession();
+    // Deleting a session that is half of an open compare must not error the
+    // surface: tear the compare view down, return to the library default, and
+    // drop the now-dangling compare deep link.
+    if (window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.involves(sessionId)) {
+      exitCompare();
+      hideResults();
+      emptyState.style.display = '';
+      if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
+        window.history.replaceState(null, '', '#analyze');
+      }
+    }
     history.refresh();
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
@@ -721,6 +736,11 @@
     window.VocalAnalyzerStudioLibrary.init({
       onSelect: (sessionId) => openSession(sessionId),
       onDelete: (sessionId) => deleteSession(sessionId),
+      // The rail's Compare affordance opens the A/B deep link (shareable,
+      // reload-safe) with the pair the rail suggested via vaCompareLogic.
+      onCompare: (aId, bId) => {
+        window.location.hash = window.vaCompareLogic.compareArg(aId, bId);
+      },
     });
   }
 
@@ -907,6 +927,16 @@
     } catch (err) {
       transcript.clear();
       renderWarnings.push('Transcript unavailable: ' + err.message);
+    }
+
+    // Phrase-consistency chips over the transcript (additive DOM; a no-op when
+    // the recording carries no pitch contour or no target band). Degrades
+    // without a transcript — the reads render, just without word names.
+    try {
+      if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.render(result);
+    } catch (err) {
+      if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.clear();
+      renderWarnings.push('Phrase consistency unavailable: ' + err.message);
     }
 
     updateTimeDisplay();
@@ -1165,9 +1195,30 @@
     if (headerCustomizeBtn) {
       headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
     }
-    if (route === 'analyze' && arg && arg !== currentSessionId) {
-      // Deep link: #analyze/<id> loads that session (reload-safe, shareable).
-      loadSession(arg);
+    if (route === 'analyze' && arg) {
+      // Deep link: #analyze/<a>/vs/<b> opens A/B compare; #analyze/<id> loads a
+      // single session (reload-safe, shareable). parseCompareArg returns null
+      // for a plain id, so existing single-session links are unaffected.
+      const cmp = window.vaCompareLogic && window.vaCompareLogic.parseCompareArg(arg);
+      if (cmp) {
+        openCompare(cmp.aId, cmp.bId);
+      } else {
+        exitCompare();
+        if (arg !== currentSessionId) loadSession(arg);
+      }
+    } else {
+      // Any bare/other route (including bare #analyze) leaves compare mode.
+      // Restore the library default at the teardown moment — even when the
+      // destination is another surface (the analyzer view is hidden there, so
+      // the reset is invisible, but it keeps a later bare #analyze from
+      // landing on a blank pane: openCompare hid the empty state). The guards
+      // make this a no-op whenever a session or job is loaded or in flight,
+      // so a bare #analyze hashchange can never clobber an uploaded result.
+      const toreDown = exitCompare();
+      if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
+        hideResults();
+        emptyState.style.display = '';
+      }
     }
     if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
       BenchmarkDashboard.activate();
@@ -1219,6 +1270,111 @@
     } else {
       window.location.hash = target; // triggers hashchange -> applyRoute
     }
+  }
+
+  // ── A/B compare mode ──────────────────────────────────────────────────────
+  //
+  // A separate Studio mode reached only via the #analyze/<a>/vs/<b> deep link.
+  // The compare view is additive DOM (compare.js owns its own section); this
+  // coordinator hides the single-session detail panes while it's up and
+  // restores them on exit, so the single-session render — and its golden
+  // snapshot — is untouched. (`compareState` is declared with the other Studio
+  // state vars above to keep it out of the boot-time applyRoute's dead zone.)
+
+  // Build the model compare.js renders from a getSession payload. Headlines are
+  // derived from the stored result's metrics (the same scalars GET /sessions
+  // denormalizes) so the compare view needs no second round trip.
+  function sessionModel(id, payload) {
+    const result = (payload && payload.result) || {};
+    return {
+      id,
+      title: (payload && (payload.filename || payload.label)) || 'Recording',
+      dateLabel: window.vaRecFormat.dateLabel(payload && payload.timestamp),
+      durationSeconds: metricValue(result, 'duration_seconds'),
+      headlines: {
+        f0: metricValue(result, 'f0'),
+        formant_dispersion: metricValue(result, 'formant_dispersion'),
+        pitch_expressiveness: metricValue(result, 'pitch_expressiveness'),
+      },
+      metrics: result.metrics || [],
+      hasAudio: payload && payload.has_audio !== false,
+      audioUrl: window.apiClient.getSessionAudio(id),
+    };
+  }
+
+  // Tear down an open compare view. Returns true when something was actually
+  // torn down, so callers can restore the Studio's library default only then.
+  function exitCompare() {
+    const wasActive = !!compareState
+      || !!(window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive());
+    compareState = null;
+    if (window.VocalAnalyzerStudioCompare) window.VocalAnalyzerStudioCompare.clear();
+    return wasActive;
+  }
+
+  async function openCompare(aId, bId) {
+    // Re-entering the same compare is a no-op — don't re-fetch on a redundant
+    // hashchange (e.g. applyRoute firing for an unchanged hash).
+    if (compareState && compareState.aId === aId && compareState.bId === bId
+      && window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive()) {
+      return;
+    }
+    // Invalidate any in-flight single-session load so it can't paint underneath.
+    const loadToken = (window.__studioLoadGeneration || 0) + 1;
+    window.__studioLoadGeneration = loadToken;
+    compareState = { aId, bId };
+    currentJobId = null;
+    currentSessionId = null;
+    audio.pause();
+    hideResults();
+    exitCompare();
+    compareState = { aId, bId };
+    emptyState.style.display = 'none';
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);
+    setStatus('Loading compare…');
+
+    async function fetchSession(id, which) {
+      const resp = await fetch(window.apiClient.getSession(id));
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load ' + which + '.'));
+      if (!data.result) throw new Error(which + ' is not analyzed yet.');
+      return data;
+    }
+
+    let a;
+    let b;
+    try {
+      [a, b] = await Promise.all([fetchSession(aId, 'take A'), fetchSession(bId, 'take B')]);
+    } catch (err) {
+      if (loadToken !== window.__studioLoadGeneration) return; // superseded
+      compareState = null;
+      emptyState.style.display = '';
+      setStatus('Failed to open compare: ' + err.message, true);
+      return;
+    }
+    if (loadToken !== window.__studioLoadGeneration) return; // superseded
+
+    if (!window.VocalAnalyzerStudioCompare) {
+      // compare.js failed to load — restore the library default under the
+      // error, like the fetch-failure path, so the pane isn't left blank.
+      compareState = null;
+      emptyState.style.display = '';
+      setStatus('Compare view unavailable.', true);
+      return;
+    }
+    const targets = (b.result && b.result.targets) || (a.result && a.result.targets) || null;
+    window.VocalAnalyzerStudioCompare.render({
+      a: sessionModel(aId, a),
+      b: sessionModel(bId, b),
+      targets,
+      // Drop the compare deep link in place (like closeSession) — Back should
+      // not re-enter the compare the user just closed.
+      onClose: () => {
+        window.history.replaceState(null, '', '#analyze');
+        applyRoute('analyze', null); // replaceState fires no hashchange
+      },
+    });
+    setStatus('Comparing takes.');
   }
 
   window.VocalAnalyzerApp = {
@@ -1277,6 +1433,7 @@
       reanalyzeBtn.style.display = '';
     }
     if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
+    if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.clear();
     transcript.clear();
   }
 

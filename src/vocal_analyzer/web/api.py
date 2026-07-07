@@ -2010,6 +2010,10 @@ def _result_with_live_metrics(
         refreshed["targets"] = {
             "pitch": _target_band(effective_profile, PITCH_METRIC),
             "resonance": _target_band(effective_profile, RESONANCE_METRIC),
+            # Same band the session *list* serves: Studio's compare view reads
+            # per-session targets, and without this key the expressiveness
+            # delta could never say toward/away.
+            "expressiveness": _expressiveness_band(effective_profile),
         }
     except Exception:
         # Note: this fallback also withholds the refreshed `targets`, so for

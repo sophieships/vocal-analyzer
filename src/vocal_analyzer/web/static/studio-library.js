@@ -29,6 +29,7 @@
     activeId: null,
     onSelect: null,
     onDelete: null,
+    onCompare: null,
     loaded: false,
     failed: false,
     collapsed: readCollapsed(),
@@ -154,9 +155,36 @@
       }));
       return;
     }
+    // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
+    // selection changes) without rebuilding the rail — a full re-render here
+    // would collapse the rail's scroll position and drop keyboard focus.
+    host.appendChild(el("div", { class: "lib-compare-slot" }));
+    syncCompareSlot();
     var list = el("div", { class: "lib-list", attrs: { role: "list" } });
     state.sessions.forEach(function (s) { list.appendChild(row(s)); });
     host.appendChild(list);
+  }
+
+  // Fill the Compare slot: suggest an A/B pair (B = the open session or the
+  // newest; A = the closest earlier take by duration — vaCompareLogic,
+  // node-tested) and hand it to app.js, which owns the deep link. The button
+  // only renders when a pair actually exists, so it can't offer a dead end.
+  function syncCompareSlot() {
+    var slot = host.querySelector(".lib-compare-slot");
+    if (!slot) return; // collapsed / placeholder states carry no slot
+    while (slot.firstChild) slot.removeChild(slot.firstChild);
+    var C = window.vaCompareLogic;
+    var pair = C ? C.suggestPair(state.sessions, state.activeId) : null;
+    if (!pair || !state.onCompare) return;
+    slot.appendChild(el("button", {
+      class: "btn-ghost rounded-lg px-3 h-8 text-xs mb-3 w-full",
+      text: "Compare A/B",
+      attrs: {
+        type: "button",
+        title: "Hear two takes side by side — the open (or newest) take vs a similar earlier one",
+      },
+      on: { click: function () { state.onCompare(pair.aId, pair.bId); } },
+    }));
   }
 
   function refresh() {
@@ -182,6 +210,7 @@
   }
 
   function setActive(sessionId) {
+    var changed = state.activeId !== (sessionId || null);
     state.activeId = sessionId || null;
     var rows = host.querySelectorAll(".lib-row");
     for (var i = 0; i < rows.length; i++) {
@@ -190,12 +219,18 @@
       var select = rows[i].querySelector(".lib-row-main");
       if (select) select.setAttribute("aria-pressed", on ? "true" : "false");
     }
+    // The Compare affordance's suggested pair is keyed to the active session
+    // (B = the open take), so a selection change re-fills just the Compare
+    // slot. Never a full render() here: rebuilding the rail collapses its
+    // scroll position and drops keyboard focus from the clicked row.
+    if (changed) syncCompareSlot();
   }
 
   window.VocalAnalyzerStudioLibrary = {
     init: function (callbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
       state.onDelete = callbacks && callbacks.onDelete;
+      state.onCompare = callbacks && callbacks.onCompare;
       render();
       refresh();
     },

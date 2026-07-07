@@ -50,6 +50,21 @@ def test_home_recordings_renders_the_clustered_activity_stream() -> None:
     assert "state.expandedClusters = {}" in source
 
 
+def test_home_hero_hear_progress_entry_is_gated() -> None:
+    """The "Hear your progress" hero entry is a deep link into Studio's A/B
+    compare, shown only when home-math.compareEligible earns it (>=2 analyzed
+    sessions >=14 days apart) — hearProgressButton returns null otherwise so it
+    stays hidden."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function hearProgressButton(ctx)" in source
+    assert "M.compareEligible(ctx.state.sessions)" in source
+    assert "if (!pair) return null;" in source
+    assert "Hear your progress" in source
+    # The button is placed in the hero action group.
+    assert "hearProgressButton(ctx)," in source
+
+
 def test_home_rows_delete_in_place() -> None:
     """Both activity row types carry a delete: recording rows DELETE the
     session; practice rows DELETE the record and then the linked session

@@ -438,6 +438,32 @@ assert.strictEqual(chain[0].deltaPercentInTarget, 15, 'newest delta vs the middl
 assert.strictEqual(chain[1].deltaPercentInTarget, 10, 'middle delta vs the first session (50-40)');
 assert.strictEqual(chain[2].deltaPercentInTarget, null, 'the first session has no delta');
 
+// compareEligible: the "Hear your progress" hero entry is earned only by two
+// analyzed sessions far enough apart (>=14 days) that the change is audible.
+// Returns the EARLIEST vs LATEST ids (the widest arc) or null.
+function sess(id, ts) { return { id: id, timestamp: ts }; }
+var farApart = [
+  sess('newest', iso(2026, 5, 20, 9)),
+  sess('middle', iso(2026, 5, 10, 9)),
+  sess('oldest', iso(2026, 5, 1, 9)),
+];
+assert.deepStrictEqual(M.compareEligible(farApart), { aId: 'oldest', bId: 'newest' },
+  'earliest vs latest across a >14-day span');
+// Exactly 14 days apart is eligible; 13 is not.
+assert.deepStrictEqual(
+  M.compareEligible([sess('a', iso(2026, 5, 1, 9)), sess('b', iso(2026, 5, 15, 9))]),
+  { aId: 'a', bId: 'b' }, '14 days apart -> eligible');
+assert.strictEqual(
+  M.compareEligible([sess('a', iso(2026, 5, 1, 9)), sess('b', iso(2026, 5, 14, 9))]),
+  null, '13 days apart -> not eligible');
+// Fewer than two analyzed sessions -> null.
+assert.strictEqual(M.compareEligible([sess('only', iso(2026, 5, 1, 9))]), null, 'one -> null');
+assert.strictEqual(M.compareEligible([]), null, 'no sessions -> null');
+// Sessions with an unparseable timestamp are ignored (can't place them on the arc).
+assert.strictEqual(
+  M.compareEligible([sess('a', 'not-a-date'), sess('b', iso(2026, 5, 20, 9))]),
+  null, 'a lone datable session is not a pair');
+
 console.log('OK');
 """
 

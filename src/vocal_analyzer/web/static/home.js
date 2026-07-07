@@ -60,6 +60,7 @@
     mic: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
       + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
     chevron: "M6 9l6 6 6-6",
+    play: "M8 5l11 7-11 7V5z",
   };
   function actionIcon(name, size) {
     var svg = svgEl("svg", {
@@ -292,6 +293,26 @@
     return p;
   }
 
+  // "Hear your progress" ghost entry — a deep link into Studio's A/B compare
+  // (earliest vs latest analyzed take). Only earns a place in the hero once the
+  // eligibility threshold holds (≥2 analyzed sessions ≥14 days apart, per
+  // home-math.compareEligible); returns null otherwise so it stays hidden.
+  function hearProgressButton(ctx) {
+    var pair = M.compareEligible(ctx.state.sessions);
+    if (!pair) return null;
+    var arg = window.vaCompareLogic
+      ? window.vaCompareLogic.compareArg(pair.aId, pair.bId)
+      : "analyze/" + pair.aId + "/vs/" + pair.bId;
+    return el("a", {
+      class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm",
+      attrs: { href: "#" + arg, title: "Compare your earliest and latest takes" },
+      children: [
+        actionIcon("play"),
+        el("span", { text: "Hear your progress" }),
+      ],
+    });
+  }
+
   function renderHero(block, ctx) {
     var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
     picker.addEventListener("change", function () {
@@ -308,6 +329,7 @@
           heroSubline(ctx),
         ] }),
         el("div", { class: "flex items-center gap-3", children: [
+          hearProgressButton(ctx),
           el("label", {
             class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer",
             children: [

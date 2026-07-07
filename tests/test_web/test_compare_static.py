@@ -1,0 +1,62 @@
+"""Static wiring coverage for Studio A/B compare (compare.js + app.js).
+
+The DOM render + pure math are covered by test_compare_dom.py and
+test_compare_logic_js.py; these source assertions pin the contract-critical
+wiring that regresses silently: the additive mount, the fraction-preserving
+switch, the deep-link routing, and the delete-half-of-compare guard.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+STATIC_DIR = Path("src/vocal_analyzer/web/static")
+
+
+def test_compare_view_is_additive_dom() -> None:
+    """The compare view must mount as its own section inside the Studio main
+    column — never a rewrite of the single-session detail pane — so the golden
+    DOM snapshot of that render is unaffected."""
+    source = (STATIC_DIR / "compare.js").read_text()
+
+    assert 'document.getElementById("dashboard-main")' in source
+    assert "main.insertBefore(host, main.firstChild)" in source
+    assert 'attrs: { id: "studio-compare"' in source
+
+
+def test_ab_switch_preserves_position_fraction() -> None:
+    """Switching takes must seek the other take to the same position fraction
+    (hearing the same *moment* in both takes is the point) and resume only if
+    the current take was playing."""
+    source = (STATIC_DIR / "compare.js").read_text()
+
+    assert "function switchTo(key)" in source
+    assert "frac = cur.currentTime / cur.duration" in source
+    assert "next.currentTime = frac * next.duration" in source
+    assert "if (wasPlaying) playActive()" in source
+    # Two audio elements, exactly one active at a time.
+    assert 'buildAudio(model, "a")' in source
+    assert 'buildAudio(model, "b")' in source
+
+
+def test_app_routes_the_compare_deep_link() -> None:
+    """#analyze/<a>/vs/<b> opens compare; a plain #analyze/<id> still loads a
+    single session (parseCompareArg returns null for it)."""
+    source = (STATIC_DIR / "app.js").read_text()
+
+    assert "window.vaCompareLogic.parseCompareArg(arg)" in source
+    assert "openCompare(cmp.aId, cmp.bId)" in source
+    # The single-session path is preserved for non-compare args.
+    assert "if (arg !== currentSessionId) loadSession(arg)" in source
+
+
+def test_deleting_a_compare_half_does_not_error_the_surface() -> None:
+    """Deleting a session that is half of an open compare must tear the view
+    down, restore the library default, and drop the dangling deep link — not
+    leave a broken compare pane."""
+    source = (STATIC_DIR / "app.js").read_text()
+
+    assert "window.VocalAnalyzerStudioCompare.involves(sessionId)" in source
+    assert "exitCompare();" in source
+    # Leaving any bare/other route tears compare down too.
+    assert "const toreDown = exitCompare();" in source
