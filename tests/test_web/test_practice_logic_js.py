@@ -326,6 +326,12 @@ const mixed = [
   { exercise: 'x', percent_in_target: 50 },
 ];
 assert.strictEqual(L.recentPercentAverage(mixed, 'x'), 50, 'non-numeric percent dropped');
+// "recent" is windowed: only the newest 10 matching records count (records
+// arrive newest-first), so months-old takes can't drag the comparison.
+const manyRecs = [];
+for (let i = 0; i < 10; i++) manyRecs.push({ exercise: 'x', percent_in_target: 80 });
+for (let i = 0; i < 30; i++) manyRecs.push({ exercise: 'x', percent_in_target: 20 });
+assert.strictEqual(L.recentPercentAverage(manyRecs, 'x'), 80, 'only the newest 10 count');
 
 // percentDelta: direction with a small deadband; null average -> null
 assert.strictEqual(L.percentDelta(70, null), null, 'no average -> null');

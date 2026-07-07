@@ -452,6 +452,19 @@ def test_practice_guided_ladder_renders_from_session_plan(
     assert "switch to free practice" in dom, "free-practice escape hatch missing"
 
 
+def test_practice_recap_first_take_copy_when_no_records_exist(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """With a genuinely empty practice log the recap says this is the first
+    take for the exercise (nothing to compare against) — distinct from the
+    records-fetch-failure copy, which must never claim "your first"."""
+    dom = _render(rendered_scenarios, "practice_recap_first_take.json")
+    assert 'data-block="summary"' in dom, "recap block missing"
+    assert "your first for this exercise" in dom, "first-take fallback copy missing"
+    # No held take in this scenario, so the listen-back player stays hidden.
+    assert "/jobs/" not in dom, "no audio URL should render without a held take"
+
+
 def _save_button(dom: str) -> str:
     """Return just the 'Save to practice log' button's opening tag.
 

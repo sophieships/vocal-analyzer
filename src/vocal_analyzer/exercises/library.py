@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Final
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+
+logger = logging.getLogger(__name__)
 
 EXERCISE_LIBRARY_SCHEMA_VERSION: Final[str] = "exercise-library-v1"
 SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
@@ -238,6 +241,13 @@ def build_session_plan(
     for exercise_id, duration_s in stage_specs:
         exercise = by_id.get(exercise_id)
         if exercise is None:
+            # The stage ids and the library are authored in this module, so a
+            # miss is a programmer error (a renamed exercise id). Degrade to a
+            # shorter ladder rather than 500ing the exercises endpoint, but say
+            # so loudly — two silent tolerances (this and the client's
+            # normalizePlan) would otherwise stack into an invisibly vanished
+            # feature.
+            logger.error("Session-plan stage %r is not in the exercise library.", exercise_id)
             continue
         stages.append(
             SessionStage(

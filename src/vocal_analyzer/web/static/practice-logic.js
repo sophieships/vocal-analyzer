@@ -305,9 +305,16 @@
   }
 
   // ── recap aggregation (ear-first review) ──────────────────────────────────
-  // Average percent_in_target across recent practice records, preferring the
-  // records for the same exercise label (so "your recent average" compares like
-  // with like), and falling back to all records when none match. null when
+  // How many of the newest matching records "your recent average" covers. Ten
+  // takes is a couple of sessions of context — enough to smooth day-to-day
+  // noise, recent enough that months-old takes can't drag the comparison.
+  var RECENT_AVERAGE_WINDOW = 10;
+
+  // Average percent_in_target across the user's newest practice records
+  // (records arrive newest-first from the API), preferring records for the
+  // same exercise label (so the average compares like with like) and falling
+  // back to all records when none match. Windowed to the newest
+  // RECENT_AVERAGE_WINDOW so "recent" stays honest as the log grows. null when
   // there is nothing to compare against, so the caller shows no delta.
   function recentPercentAverage(records, exerciseTitle) {
     var list = (records || []).filter(function (r) {
@@ -317,15 +324,15 @@
     var matched = exerciseTitle
       ? list.filter(function (r) { return r.exercise === exerciseTitle; })
       : [];
-    var use = matched.length ? matched : list;
+    var use = (matched.length ? matched : list).slice(0, RECENT_AVERAGE_WINDOW);
     var sum = 0;
     use.forEach(function (r) { sum += r.percent_in_target; });
     return sum / use.length;
   }
 
   // Compare a take's in-band % against a recent average. null average (nothing
-  // to compare) -> null. `direction` uses a small deadband so a couple of
-  // points of noise never reads as a "trend" up or down — supportive, honest.
+  // to compare) -> null. `direction` uses a ±1-point deadband so a point of
+  // noise never reads as a "trend" up or down — supportive, honest.
   function percentDelta(current, average) {
     if (average == null || current == null || isNaN(current)) return null;
     var delta = current - average;

@@ -120,9 +120,11 @@
     // Populated when a drill/phrase exercise with a target contour is armed.
     contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
     // Recap: the ear-first self-rating for the current take (null until rated),
-    // and the loaded practice records used to compute the "vs recent" delta.
+    // and the loaded practice records used to compute the "vs recent" delta
+    // (failure tracked so the recap never claims "your first take" on a blip).
     selfRating: null,
     practiceRecords: [],
+    practiceRecordsFailed: false,
   };
   // DOM handles created in build()
   var ui = {};
@@ -942,8 +944,9 @@
     ui.sessionRail.style.display = "";
   }
 
-  // Point the exercise selection at the active stage's exercise (guided default)
-  // and keep the transport select + rail labels in step. A no-op in free mode.
+  // Point the exercise selection at the active stage's exercise (guided
+  // default) and keep the transport select + rail labels in step. In free mode
+  // the select is left alone (the rail/feedback still re-render).
   function applyActiveStage() {
     if (!state.sessionMachine) return;
     var v = state.sessionMachine.view();
@@ -952,6 +955,10 @@
       if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
       updateExerciseInfo();
       renderSessionStats();
+    } else if (v.activeStage) {
+      // The plan referenced an exercise the library didn't deliver — a server
+      // regression that would otherwise present as a silently dead rung.
+      console.warn("Practice plan stage references unknown exercise", v.activeStage.exerciseId);
     }
     renderSessionPlan();
     applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
@@ -1043,7 +1050,9 @@
   function renderExerciseContour(score) {
     var c = state.contour;
     if (!c.active || !score || score.exercise_id !== c.id) return;
-    if (score.observed_value != null) {
+    // Tally only frames with a real verdict: a malformed score frame (observed
+    // value but no boolean within_target) must not silently count as a miss.
+    if (score.observed_value != null && typeof score.within_target === "boolean") {
       c.scored += 1;
       if (score.within_target) c.within += 1;
     }
@@ -1076,10 +1085,21 @@
     // Listen-back: the held take's own audio (GET /jobs/{id}/audio). Native
     // controls keep it accessible; the block hides when the take wasn't held
     // (a connection drop leaves no audio, so the recap degrades to numbers).
-    ui.recapAudio = el("audio", { class: "w-full mt-3", attrs: { controls: "", preload: "none" } });
+    ui.recapAudio = el("audio", { class: "w-full mt-3", attrs: { controls: "", preload: "none" },
+      // With preload=none a 404 (the held take expired and was reaped) only
+      // surfaces when the user presses play — swap the dead native player for
+      // an honest note instead of a browser-generic error.
+      on: { error: function () {
+        if (!ui.recapAudio.getAttribute("src")) return; // src cleared, not a load failure
+        ui.recapAudio.style.display = "none";
+        ui.recapAudioGone.style.display = "";
+      } } });
+    ui.recapAudioGone = el("p", { class: "text-fog2 text-sm mt-3", style: "display:none",
+      text: "The take's audio is no longer available to play back." });
     ui.recapPlayer = el("div", { class: "recap-player w-full", style: "display:none", children: [
       el("p", { class: "kicker justify-center mb-2", text: "Listen back first" }),
       ui.recapAudio,
+      ui.recapAudioGone,
     ] });
     // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
     // OR explicitly asks to see them — the ear leads, and it is never forced.
@@ -1396,8 +1416,11 @@
     resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
 
     // Listen-back player: point it at the held take's audio, or hide it when
-    // there is no held job (a connection drop left no audio to review).
+    // there is no held job (a connection drop left no audio to review). A
+    // fresh recap re-arms the player; a load failure swaps in the gone-note.
     if (state.lastSummary.heldJobId && api.getJobAudio) {
+      ui.recapAudio.style.display = "";
+      ui.recapAudioGone.style.display = "none";
       ui.recapAudio.setAttribute("src", api.getJobAudio(state.lastSummary.heldJobId));
       ui.recapPlayer.style.display = "";
     } else {
@@ -1424,12 +1447,16 @@
         ] }));
       });
     // Delta vs the user's recent average for this exercise (loaded practice
-    // records) — supportive framing, and silent when there's nothing to compare.
+    // records) — supportive framing. Three honest branches: a real comparison,
+    // a records-fetch failure (must NOT claim "your first" to someone with
+    // months of history), and a genuinely empty log.
     var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
     var delta = L.percentDelta(summary.percentInTarget, recentAvg);
     ui.recapDelta.textContent = delta
       ? recapDeltaText(delta)
-      : "This one's your first for this exercise — future takes will compare against it.";
+      : (state.practiceRecordsFailed
+        ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
+        : "This one's your first for this exercise — future takes will compare against it.");
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
@@ -1634,12 +1661,16 @@
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
       // Build the guided ladder from the server plan (tolerant: a missing or
-      // empty plan leaves the rail collapsed and free practice as-is).
+      // empty plan leaves the rail collapsed and free practice as-is). A plan
+      // that was PRESENT but normalized away is a server regression — say so,
+      // or a garbage payload is indistinguishable from the feature not existing.
       var plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
       if (plan) {
         state.plan = plan;
         state.sessionMachine = SP.createSessionMachine(plan);
         applyActiveStage();
+      } else if (data && data.session_plan) {
+        console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
       }
     }).catch(function (err) {
       state.exercisesLoading = false;
@@ -1648,8 +1679,9 @@
   }
 
   // Load recent practice records so the recap can show a "vs your recent
-  // average" delta. Best-effort: a failure just omits the delta (the recap
-  // says so), never blocks the surface.
+  // average" delta. Best-effort — a failure never blocks the surface — but
+  // tracked: the recap must render "couldn't load", not the factually wrong
+  // "your first take", to a user with history behind a failed fetch.
   function loadPracticeRecords() {
     if (!api.practiceRecords) return Promise.resolve();
     return fetch(api.practiceRecords()).then(function (r) {
@@ -1657,8 +1689,10 @@
       return r.json();
     }).then(function (data) {
       state.practiceRecords = (data && data.items) || [];
+      state.practiceRecordsFailed = false;
     }).catch(function (err) {
-      console.warn("Practice records load failed; the recap delta is omitted.", err);
+      state.practiceRecordsFailed = true;
+      console.warn("Practice records load failed; the recap says so instead of a delta.", err);
     });
   }
 
