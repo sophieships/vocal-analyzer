@@ -2780,7 +2780,9 @@ def test_get_session_targets_follow_saved_overrides(client):
     session_id = _session_items(client)[0]["id"]
 
     before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
-    assert set(before) == {"pitch", "resonance"}
+    # Same key set the session *list* serves — the Studio compare view reads
+    # per-session targets, so expressiveness must be present here too.
+    assert set(before) == {"pitch", "resonance", "expressiveness"}
     assert before["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
 
     resp = client.patch(
