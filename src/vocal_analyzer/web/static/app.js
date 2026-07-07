@@ -924,6 +924,16 @@
       renderWarnings.push('Transcript unavailable: ' + err.message);
     }
 
+    // Phrase-consistency chips over the transcript (additive DOM; a no-op when
+    // the recording carries no pitch contour or no target band). Degrades
+    // without a transcript — the reads render, just without word names.
+    try {
+      if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.render(result);
+    } catch (err) {
+      if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.clear();
+      renderWarnings.push('Phrase consistency unavailable: ' + err.message);
+    }
+
     updateTimeDisplay();
 
     if (result.transcript_status && result.transcript_status.message) {
@@ -1405,6 +1415,7 @@
       reanalyzeBtn.style.display = '';
     }
     if (window.VocalAnalyzerStudio) window.VocalAnalyzerStudio.clear();
+    if (window.VocalAnalyzerPhraseChips) window.VocalAnalyzerPhraseChips.clear();
     transcript.clear();
   }
 

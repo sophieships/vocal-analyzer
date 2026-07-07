@@ -943,6 +943,38 @@
   .cmp-table .cmp-metric {
     font-weight: 500;
   }
+
+  /* — phrase-consistency chips over the transcript (phrase-consistency.js) — */
+  .pc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    /* Azure = in band, calm. Never rust — a phrase read is information. */
+    color: var(--azure);
+    background: color-mix(in srgb, var(--azure) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--azure) 28%, transparent);
+  }
+  .pc-chip.drifted {
+    color: var(--amber-ink);
+    background: color-mix(in srgb, var(--amber-fill) 10%, transparent);
+    border-color: color-mix(in srgb, var(--amber-fill) 30%, transparent);
+  }
+  .pc-chip-idx {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .pc-chip-pct {
+    color: var(--fog);
+  }
+  .pc-chip.drifted .pc-chip-pct {
+    color: var(--amber-ink);
+  }
+  .pc-chip-dip {
+    color: var(--amber-ink);
+  }
   .reset-link {
     font-size: 0.72rem;
     color: var(--fog-2);
