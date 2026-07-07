@@ -124,10 +124,14 @@ def _opt_int(value: object) -> int | None:
     so a corrupt self_rating can't smuggle a bool through the range check."""
     if value is None or isinstance(value, bool):
         return None
-    try:
-        return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float | str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
 
 
 def _req_float(value: object) -> float:

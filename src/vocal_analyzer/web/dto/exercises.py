@@ -77,7 +77,12 @@ class SessionStageView(BaseDTO):
 
     @classmethod
     def from_domain(cls, stage: SessionStage) -> SessionStageView:
-        return cls(**stage.to_dict())
+        return cls(
+            exercise_id=stage.exercise_id,
+            stage_kind=stage.stage_kind,
+            title=stage.title,
+            duration_s=stage.duration_s,
+        )
 
 
 class SessionPlanView(BaseDTO):
