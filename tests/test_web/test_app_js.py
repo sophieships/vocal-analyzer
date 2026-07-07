@@ -76,7 +76,10 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
 
     assert "function parseRoute()" in source
     assert "const target = 'analyze/' + sessionId;" in source
-    assert "if (route === 'analyze' && arg && arg !== currentSessionId) {" in source
+    # The analyze deep link now branches: a compare arg (#analyze/<a>/vs/<b>)
+    # opens compare, a plain id still loads a single session exactly once.
+    assert "if (route === 'analyze' && arg) {" in source
+    assert "if (arg !== currentSessionId) loadSession(arg);" in source
     # Deleting the open session drops its dead deep link without a new entry.
     assert "window.history.replaceState(null, '', '#analyze')" in source
     # Boot honors a deep link, not just the bare route.

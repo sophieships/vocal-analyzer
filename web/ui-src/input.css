@@ -899,6 +899,50 @@
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
     color: var(--amber-ink);
   }
+  /* — Studio A/B compare view (compare.js) — */
+  .studio-compare {
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: color-mix(in srgb, var(--raise) 60%, transparent);
+    padding: 1.25rem 1.5rem;
+  }
+  .cmp-transport {
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--ink) 40%, transparent);
+    padding: 0.6rem 0.9rem;
+  }
+  .cmp-take {
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    padding: 0.75rem 0.9rem;
+    background: color-mix(in srgb, var(--raise) 40%, transparent);
+  }
+  .cmp-table {
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+  .cmp-table th,
+  .cmp-table td {
+    padding: 0.5rem 0.6rem;
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+  .cmp-table thead th {
+    border-top: 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fog-2);
+    font-weight: 600;
+  }
+  .cmp-table .cmp-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmp-table .cmp-metric {
+    font-weight: 500;
+  }
   .reset-link {
     font-size: 0.72rem;
     color: var(--fog-2);
