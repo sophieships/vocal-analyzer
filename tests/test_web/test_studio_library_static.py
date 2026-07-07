@@ -113,10 +113,13 @@ def test_library_compare_affordance_is_gated_on_a_suggested_pair() -> None:
     source = (STATIC_DIR / "studio-library.js").read_text()
 
     assert "C.suggestPair(state.sessions, state.activeId)" in source
-    assert "if (pair && state.onCompare)" in source
+    assert "if (!pair || !state.onCompare) return;" in source
     assert 'text: "Compare A/B"' in source
-    # A selection change re-suggests the pair (B tracks the open take).
-    assert "if (changed && state.sessions.length) render();" in source
+    # A selection change re-fills ONLY the Compare slot (B tracks the open
+    # take) — a full render() would collapse the rail's scroll position and
+    # drop keyboard focus from the clicked row (review round 2).
+    assert "if (changed) syncCompareSlot();" in source
+    assert 'host.querySelector(".lib-compare-slot")' in source
 
     app_js = (STATIC_DIR / "app.js").read_text()
     assert "onCompare: (aId, bId)" in app_js
