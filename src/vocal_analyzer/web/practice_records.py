@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -52,6 +53,17 @@ class PracticeRecord:
     # dangle (analysis still running, or session later deleted) — readers
     # must treat an unresolvable id as "no session".
     session_id: str | None = None
+    # Guided-session metadata (all optional, all additive — legacy records
+    # leave them all None; free-practice takes leave stage_kind/plan_id None
+    # but do carry a feedback_mode, since fading works in free practice too):
+    #   self_rating   the user's ear-first 1-5 self-rating in the recap
+    #   feedback_mode which fading mode the take was practiced under (guide/…)
+    #   stage_kind    the ladder stage this take belonged to (warmup/drill/…)
+    #   plan_id       the guided plan the stage came from
+    self_rating: int | None = None
+    feedback_mode: str | None = None
+    stage_kind: str | None = None
+    plan_id: str | None = None
 
     def __post_init__(self) -> None:
         # The target band is an ordered, all-or-nothing pair — practice-logic.js
@@ -62,6 +74,9 @@ class PracticeRecord:
             raise ValueError("target_low and target_high must be set together")
         if low is not None and high is not None and high <= low:
             raise ValueError("target_high must be greater than target_low")
+        # A self-rating, when present, is the recap's 1-5 dot scale.
+        if self.self_rating is not None and not 1 <= self.self_rating <= 5:
+            raise ValueError("self_rating must be between 1 and 5")
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -73,6 +88,16 @@ def get_practice_path() -> Path:
 
 def _coerce(record: dict[str, object]) -> PracticeRecord | None:
     """Build a record from a raw dict, logging and dropping anything malformed."""
+    # The target band is an all-or-nothing pair: if either edge coerces to
+    # None (corrupt/non-finite), drop BOTH so one bad edge costs the band —
+    # not the whole record via __post_init__'s "set together" check.
+    target_low = _opt_float(record.get("target_low"))
+    target_high = _opt_float(record.get("target_high"))
+    if (target_low is None) != (target_high is None):
+        logger.warning(
+            "Dropping half-corrupt practice target band on record %r.", record.get("id")
+        )
+        target_low = target_high = None
     try:
         return PracticeRecord(
             id=str(record["id"]),
@@ -82,9 +107,15 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             exercise=(None if record.get("exercise") is None else str(record["exercise"])),
             median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
-            target_low=_opt_float(record.get("target_low")),
-            target_high=_opt_float(record.get("target_high")),
+            target_low=target_low,
+            target_high=target_high,
             session_id=(None if record.get("session_id") is None else str(record["session_id"])),
+            self_rating=_opt_rating(record.get("self_rating")),
+            feedback_mode=(
+                None if record.get("feedback_mode") is None else str(record["feedback_mode"])
+            ),
+            stage_kind=(None if record.get("stage_kind") is None else str(record["stage_kind"])),
+            plan_id=(None if record.get("plan_id") is None else str(record["plan_id"])),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
@@ -92,12 +123,55 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
 
 
 def _opt_float(value: object) -> float | None:
+    """Coerce an optional float field; unparseable AND non-finite values drop
+    to None. ``json.loads`` accepts bare ``Infinity``/``NaN``, and without the
+    finiteness guard an inf band edge kills the whole record in
+    ``__post_init__``'s ordering check while a NaN one sneaks PAST it (NaN
+    comparisons are False) into practice-logic.js, which assumes real numbers."""
     if value is None:
         return None
     try:
-        return float(value)  # type: ignore[arg-type]
+        numeric = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
+    return numeric if math.isfinite(numeric) else None
+
+
+def _opt_int(value: object) -> int | None:
+    """Coerce an optional integer field.
+
+    Bools and unparseable/non-integral values drop to None (a corrupt bool must
+    not pass the 1-5 range check as 1, and 4.7 is not a rating anyone gave);
+    integer-valued floats and integer strings coerce — both are honest JSON
+    round-trip artifacts of an integer. Non-finite floats (``json.loads``
+    accepts ``Infinity``/``NaN``) drop to None instead of raising OverflowError
+    out of the tolerant loader.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if math.isfinite(value) and value.is_integer() else None
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _opt_rating(value: object) -> int | None:
+    """A load-path self-rating: coerce, then null anything outside the 1-5 dot
+    scale so one corrupt field costs the field, not the whole record (the
+    target band gets the same treatment — as a pair — via ``_opt_float`` plus
+    ``_coerce``'s band unit-drop). The write path still rejects out-of-range
+    ratings loudly (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
+    rating = _opt_int(value)
+    if rating is not None and not 1 <= rating <= 5:
+        logger.warning("Nulling out-of-range practice self_rating %r on load.", value)
+        return None
+    return rating
 
 
 def _req_float(value: object) -> float:
@@ -119,6 +193,10 @@ _PAYLOAD_FIELDS = (
     "target_low",
     "target_high",
     "session_id",
+    "self_rating",
+    "feedback_mode",
+    "stage_kind",
+    "plan_id",
 )
 
 
@@ -211,6 +289,10 @@ def append_practice_record(
     target_low: float | None = None,
     target_high: float | None = None,
     session_id: str | None = None,
+    self_rating: int | None = None,
+    feedback_mode: str | None = None,
+    stage_kind: str | None = None,
+    plan_id: str | None = None,
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
@@ -245,6 +327,10 @@ def append_practice_record(
         target_low=target_low,
         target_high=target_high,
         session_id=session_id,
+        self_rating=self_rating,
+        feedback_mode=feedback_mode,
+        stage_kind=stage_kind,
+        plan_id=plan_id,
     )
     with _locked(records_path):
         existing = load_practice_records(records_path)

@@ -193,7 +193,166 @@ def test_practice_record_to_dict_shape() -> None:
         "target_low",
         "target_high",
         "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id",
     }
+
+
+def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
+    """self_rating / feedback_mode / stage_kind / plan_id persist across a save."""
+    path = tmp_path / "practice_records.json"
+    append_practice_record(
+        duration_seconds=42.0,
+        percent_in_target=71.0,
+        self_rating=4,
+        feedback_mode="glance",
+        stage_kind="drill",
+        plan_id="guided-bright",
+        timestamp="2026-07-01T00:00:00+00:00",
+        path=path,
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.self_rating == 4
+    assert record.feedback_mode == "glance"
+    assert record.stage_kind == "drill"
+    assert record.plan_id == "guided-bright"
+
+
+def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> None:
+    """A record written before the guided fields existed stays loadable, with
+    every new field defaulting to None."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "old", "timestamp": "2026-06-01T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40}]',
+        encoding="utf-8",
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.self_rating is None
+    assert record.feedback_mode is None
+    assert record.stage_kind is None
+    assert record.plan_id is None
+
+
+def test_out_of_range_self_rating_is_nulled_not_fatal_on_load(tmp_path: Path) -> None:
+    """A corrupt self_rating costs the field, never the record: the rating is
+    nulled (logged) and the rest of the summary survives — the same
+    drop-the-field treatment target_low/high get via _opt_float."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "bad-rating", "timestamp": "2026-06-01T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": 9},'
+        '{"id": "ok", "timestamp": "2026-06-02T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": 3}]',
+        encoding="utf-8",
+    )
+
+    loaded = load_practice_records(path)
+
+    assert [r.id for r in loaded] == ["ok", "bad-rating"]
+    assert loaded[0].self_rating == 3
+    assert loaded[1].self_rating is None
+    assert loaded[1].percent_in_target == 40.0  # the record itself survives
+
+
+def test_non_finite_self_rating_does_not_brick_the_store(tmp_path: Path) -> None:
+    """json.loads accepts bare Infinity/NaN; int(inf) raises OverflowError,
+    which the tolerant loader must absorb (one corrupt field previously crashed
+    every GET *and* every future save, since appends load under the lock)."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "inf", "timestamp": "2026-06-01T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": Infinity},'
+        '{"id": "nan", "timestamp": "2026-06-02T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40, "self_rating": NaN},'
+        '{"id": "ok", "timestamp": "2026-06-03T00:00:00+00:00", '
+        '"duration_seconds": 12, "percent_in_target": 40}]',
+        encoding="utf-8",
+    )
+
+    loaded = load_practice_records(path)
+
+    assert [r.id for r in loaded] == ["ok", "nan", "inf"]
+    assert all(r.self_rating is None for r in loaded)
+    # The store still accepts new writes (the append path loads under its lock).
+    append_practice_record(
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        self_rating=2,
+        timestamp="2026-06-04T00:00:00+00:00",
+        path=path,
+    )
+    assert load_practice_records(path)[0].self_rating == 2
+
+
+def test_non_finite_target_band_costs_the_band_not_the_record(tmp_path: Path) -> None:
+    """json.loads accepts Infinity/NaN band edges. Infinity used to kill the
+    whole record in the ordering check; NaN used to sneak PAST it (NaN
+    comparisons are False) into the client. Both now drop the band as a pair
+    and keep the record."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "inf-low", "timestamp": "t1", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": Infinity, "target_high": 200},'
+        '{"id": "nan-low", "timestamp": "t2", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": NaN, "target_high": 200},'
+        '{"id": "good", "timestamp": "t3", "duration_seconds": 5, '
+        '"percent_in_target": 40, "target_low": 145, "target_high": 175}]',
+        encoding="utf-8",
+    )
+
+    by_id = {r.id: r for r in load_practice_records(path)}
+
+    assert set(by_id) == {"inf-low", "nan-low", "good"}, "every record survives"
+    assert by_id["inf-low"].target_low is None and by_id["inf-low"].target_high is None
+    assert by_id["nan-low"].target_low is None and by_id["nan-low"].target_high is None
+    assert by_id["good"].target_low == 145.0 and by_id["good"].target_high == 175.0
+
+
+def test_opt_int_coercion_edges(tmp_path: Path) -> None:
+    """The self_rating coercion vocabulary: integer-valued floats and integer
+    strings coerce (JSON round-trip artifacts); bools, non-integral floats, and
+    junk drop to None with the record kept."""
+    path = tmp_path / "practice_records.json"
+    path.write_text(
+        '[{"id": "float", "timestamp": "t1", "duration_seconds": 1, '
+        '"percent_in_target": 1, "self_rating": 4.0},'
+        '{"id": "string", "timestamp": "t2", "duration_seconds": 1, '
+        '"percent_in_target": 1, "self_rating": "4"},'
+        '{"id": "fraction", "timestamp": "t3", "duration_seconds": 1, '
+        '"percent_in_target": 1, "self_rating": 4.7},'
+        '{"id": "bool", "timestamp": "t4", "duration_seconds": 1, '
+        '"percent_in_target": 1, "self_rating": true},'
+        '{"id": "junk", "timestamp": "t5", "duration_seconds": 1, '
+        '"percent_in_target": 1, "self_rating": "many"}]',
+        encoding="utf-8",
+    )
+
+    by_id = {r.id: r for r in load_practice_records(path)}
+
+    assert len(by_id) == 5, "every record survives its corrupt-or-coercible rating"
+    assert by_id["float"].self_rating == 4
+    assert by_id["string"].self_rating == 4
+    assert by_id["fraction"].self_rating is None
+    assert by_id["bool"].self_rating is None
+    assert by_id["junk"].self_rating is None
+
+
+def test_record_rejects_out_of_range_self_rating() -> None:
+    with pytest.raises(ValueError, match="self_rating"):
+        PracticeRecord(
+            id="x",
+            timestamp="t",
+            duration_seconds=1.0,
+            percent_in_target=2.0,
+            self_rating=0,
+        )
 
 
 def test_session_id_roundtrips(tmp_path):

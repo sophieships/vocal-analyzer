@@ -33,6 +33,16 @@ class PracticeRecordCreate(BaseDTO):
     median_dispersion_hz: float | None = None
     target_low: float | None = None
     target_high: float | None = None
+    # Guided-session metadata, all optional and additive. Free practice omits
+    # ``stage_kind``/``plan_id``; ``feedback_mode`` is sent for every take
+    # (fading works in free practice too). ``self_rating`` is the recap's
+    # ear-first 1-5 dot scale; the string fields are display/grouping metadata
+    # not validated against a vocabulary here (a stale mode/stage/plan label is
+    # harmless — never an index key).
+    self_rating: int | None = Field(default=None, ge=1, le=5)
+    feedback_mode: str | None = Field(default=None, max_length=32)
+    stage_kind: str | None = Field(default=None, max_length=32)
+    plan_id: str | None = Field(default=None, max_length=64)
 
     @model_validator(mode="after")
     def _check_target_band(self) -> PracticeRecordCreate:

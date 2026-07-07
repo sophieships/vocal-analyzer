@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vocal Analyzer — Practice (guided session)</title>
+
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem('va-theme');
+      var t = s || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono:    "Martian Mono", ui-monospace, "SF Mono", monospace;
+  }
+</style>
+
+<style>
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --ink:#0E1014; --raise:#15181F; --line:#262C38; --line-2:#333B49;
+    --chalk:#ECEDF1; --fog:#9AA1B1; --fog-2:#7D8699;
+    --amber-fill:#F2B33D; --amber-ink:#F2B33D; --amber-deep:#B97F1C;
+    --mint:#3FD8A4; --mint-ink:#4FE0AE; --mint-deep:#1C8B66;
+    --rust:#E8675F; --azure:#5AA0E6;
+    --glow:rgba(242,179,61,0.10); --grain:0.045; --vignette:rgba(0,0,0,0.35);
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --ink:#F4F1EA; --raise:#FBF9F3; --line:#DED8CB; --line-2:#CAC3B2;
+    --chalk:#23262C; --fog:#585B60; --fog-2:#6F6B5E;
+    --amber-fill:#E0A52E; --amber-ink:#976310; --amber-deep:#B07614;
+    --mint:#2BB082; --mint-ink:#156F52; --mint-deep:#15795A;
+    --rust:#C5524A; --azure:#3C73BD;
+    --glow:rgba(224,165,46,0.12); --grain:0.05; --vignette:rgba(120,110,90,0.05);
+  }
+  html{scroll-behavior:smooth}
+  body{font-family:var(--font-display); background:var(--ink); color:var(--chalk); -webkit-font-smoothing:antialiased; letter-spacing:.005em; transition:background .35s ease, color .35s ease}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(1100px 520px at 8% -8%, var(--glow), transparent 58%), radial-gradient(120% 80% at 50% 120%, var(--vignette), transparent 60%)}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:var(--grain); mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .mono{font-family:var(--font-mono); font-feature-settings:"tnum" 1}
+  .text-amber{color:var(--amber-ink)}.text-fog{color:var(--fog)}.text-fog2{color:var(--fog-2)}.text-mint{color:var(--mint-ink)}
+  .rule{border-top:1px solid var(--line)}
+  .kicker{display:flex; align-items:center; gap:.55rem; font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; font-weight:700; color:var(--fog-2)}
+  .kicker::before{content:""; width:6px; height:6px; border-radius:1.5px; background:var(--amber-fill); box-shadow:0 0 7px var(--glow)}
+  .nav-link{color:var(--fog); font-weight:600; font-size:.9rem; position:relative; transition:color .2s}
+  .nav-link:hover{color:var(--chalk)} .nav-link.active{color:var(--chalk)}
+  .nav-link.active::after{content:""; position:absolute; left:0; right:0; bottom:-21px; height:2px; background:var(--amber-ink); box-shadow:0 0 8px var(--glow)}
+  .btn-amber{background:linear-gradient(180deg, var(--amber-fill), var(--amber-deep)); color:#1a1205; font-weight:700; box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 6px 16px -8px var(--glow); transition:filter .2s}
+  .btn-amber:hover{filter:brightness(1.06)}
+  .btn-ghost{border:1px solid var(--line-2); color:var(--chalk); font-weight:600; transition:border-color .2s, background .2s}
+  .btn-ghost:hover{border-color:var(--fog-2); background:color-mix(in srgb, var(--chalk) 4%, transparent)}
+  .icon-btn{border:1px solid var(--line-2); color:var(--fog); transition:color .2s, border-color .2s}
+  .icon-btn:hover{color:var(--chalk); border-color:var(--fog-2)}
+  [data-theme="dark"] .i-sun{display:none}[data-theme="light"] .i-moon{display:none}
+
+  /* ── session ladder ── */
+  .stage{display:flex; gap:.85rem; padding:.8rem .9rem; border:1px solid transparent; border-radius:.75rem; cursor:pointer; transition:background .2s, border-color .2s; position:relative}
+  .stage:hover{background:color-mix(in srgb, var(--chalk) 3%, transparent)}
+  .stage.active{background:var(--raise); border-color:var(--line-2)}
+  .stage .st-idx{width:1.7rem; height:1.7rem; flex:none; border-radius:999px; border:1px solid var(--line-2); display:grid; place-items:center; font-size:.72rem; font-weight:700; color:var(--fog-2); background:var(--ink)}
+  .stage.done .st-idx{border-color:var(--mint-deep); color:var(--mint-ink)}
+  .stage.active .st-idx{border-color:var(--amber-deep); color:var(--amber-ink); box-shadow:0 0 9px var(--glow)}
+  .stage .st-line{position:absolute; left:1.72rem; top:2.7rem; bottom:-0.6rem; width:1px; background:var(--line)}
+  .stage:last-child .st-line{display:none}
+  .stage.done .st-line{background:var(--mint-deep)}
+
+  /* ── feedback modes (fading gauges) ── */
+  .fb-seg{display:inline-flex; border:1px solid var(--line-2); border-radius:.65rem; overflow:hidden}
+  .fb-seg button{padding:.42rem .9rem; font-size:.78rem; font-weight:700; color:var(--fog); transition:background .2s, color .2s}
+  .fb-seg button:hover{color:var(--chalk)}
+  .fb-seg button.on{background:var(--raise); color:var(--chalk); box-shadow:inset 0 -2px 0 var(--amber-ink)}
+  .fb-seg button + button{border-left:1px solid var(--line-2)}
+  #gaugeZone{transition:opacity .5s ease, filter .5s ease}
+  body[data-fb="glance"] #gaugeZone{opacity:.28; filter:saturate(.4)}
+  body[data-fb="glance"] #gaugeZone:hover{opacity:1; filter:none}
+  body[data-fb="blind"] #gaugeZone{display:none}
+  #blindCard{display:none}
+  body[data-fb="blind"] #blindCard{display:flex}
+  .peek-hint{display:none}
+  body[data-fb="glance"] .peek-hint{display:block}
+
+  .ring-track{stroke:var(--line); fill:none; stroke-width:12; stroke-linecap:round}
+  .ring-band{stroke:color-mix(in srgb, var(--mint) 40%, transparent); fill:none; stroke-width:12; stroke-linecap:round}
+  .state-in{color:var(--mint-ink)} .state-near{color:var(--amber-ink)} .state-out{color:var(--azure)}
+
+  .bar{height:5px; border-radius:999px; background:var(--line); overflow:hidden}
+  .bar > i{display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, var(--mint-deep), var(--mint)); transition:width .12s linear}
+
+  .dot-live{width:8px; height:8px; border-radius:999px; background:var(--mint); box-shadow:0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent); animation:ping 1.6s ease-out infinite}
+  @keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+  @keyframes breathe{0%,100%{transform:scale(1); opacity:.75}50%{transform:scale(1.22); opacity:1}}
+  .breath{width:14px; height:14px; border-radius:999px; background:var(--azure); box-shadow:0 0 22px color-mix(in srgb, var(--azure) 55%, transparent); animation:breathe 4.2s ease-in-out infinite}
+
+  /* ── recap: ear-first reveal ── */
+  #recap{display:none}
+  body.recap #live{display:none}
+  body.recap #recap{display:block}
+  .blurred{filter:blur(9px); opacity:.55; pointer-events:none; user-select:none; transition:filter .6s ease, opacity .6s ease}
+  body.rated .blurred{filter:none; opacity:1; pointer-events:auto}
+  .rate-dot{width:2.4rem; height:2.4rem; border-radius:999px; border:1px solid var(--line-2); display:grid; place-items:center; color:var(--fog-2); font-size:.8rem; font-weight:700; cursor:pointer; transition:all .2s}
+  .rate-dot:hover{border-color:var(--amber-deep); color:var(--amber-ink)}
+  .rate-dot.on{background:color-mix(in srgb, var(--amber-fill) 18%, transparent); border-color:var(--amber-deep); color:var(--amber-ink); box-shadow:0 0 9px var(--glow)}
+  .score-cell + .score-cell{border-left:1px solid var(--line)}
+  .reveal{opacity:0; transform:translateY(10px); animation:reveal .6s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes reveal{to{opacity:1; transform:none}}
+</style>
+</head>
+
+<body class="min-h-screen relative" data-fb="guide">
+<div class="relative z-10">
+
+  <!-- top rail -->
+  <header class="sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
+    <div class="max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-8">
+      <a href="#" class="flex items-center gap-2.5">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none"><path d="M3 15 Q5 15 6 10 T9 10 Q10 20 12 13 T16 13 Q17 8 19 13 T23 13" stroke="var(--amber-ink)" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+        <span class="font-extrabold text-[1.05rem] tracking-tight text-amber">Vocal Analyzer</span>
+      </a>
+      <nav class="flex items-center gap-6">
+        <a class="nav-link" href="#">Home</a>
+        <a class="nav-link" href="#">Studio</a>
+        <a class="nav-link active" href="#">Practice</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-2.5">
+        <button class="icon-btn rounded-xl w-10 h-10 grid place-items-center" title="Settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="icon-btn rounded-xl w-10 h-10 grid place-items-center" onclick="var h=document.documentElement;var t=h.getAttribute('data-theme')==='dark'?'light':'dark';h.setAttribute('data-theme',t);try{localStorage.setItem('va-theme',t)}catch(e){}" title="Theme">
+          <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- sticky transport -->
+  <div class="sticky top-16 z-30 backdrop-blur-md" style="background:color-mix(in srgb, var(--ink) 84%, transparent); border-bottom:1px solid var(--line)">
+    <div class="max-w-[1180px] mx-auto px-6 h-[3.4rem] flex items-center gap-5">
+      <span class="kicker">Today's session</span>
+      <span class="text-fog text-sm font-semibold">Bright &amp; steady · <span class="mono text-[.8rem]">~9 min</span></span>
+      <a href="#" class="text-fog2 text-xs font-semibold underline decoration-dotted underline-offset-4 hover:text-amber transition-colors">switch to free practice</a>
+      <div class="ml-auto flex items-center gap-4">
+        <span class="flex items-center gap-2 text-fog text-sm"><span class="dot-live"></span> Live · <span class="mono text-[.82rem]">02:41</span></span>
+        <button class="btn-ghost rounded-xl px-5 h-10" onclick="document.body.classList.add('recap')">Stop</button>
+        <button class="btn-amber rounded-xl px-6 h-10 flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          Start
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-[1180px] mx-auto px-6 pb-20 relative">
+
+    <!-- ═══════════ LIVE STATE ═══════════ -->
+    <section id="live" class="grid grid-cols-12 gap-8 pt-8">
+
+      <!-- session ladder -->
+      <aside class="col-span-3">
+        <div class="kicker mb-4">Session plan</div>
+        <div class="flex flex-col gap-1.5">
+          <div class="stage done">
+            <div class="st-idx">✓</div><div class="st-line"></div>
+            <div>
+              <div class="font-bold text-[.92rem]">Warmup — straw hum</div>
+              <div class="text-fog2 text-xs mt-0.5 mono">2 min · done</div>
+            </div>
+          </div>
+          <div class="stage active">
+            <div class="st-idx">2</div><div class="st-line"></div>
+            <div>
+              <div class="font-bold text-[.92rem]">Drill — pitch glide</div>
+              <div class="text-fog2 text-xs mt-0.5 mono">3 min · 2 of 4 reps</div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="st-idx">3</div><div class="st-line"></div>
+            <div>
+              <div class="font-bold text-[.92rem]">Phrase — read a line</div>
+              <div class="text-fog2 text-xs mt-0.5 mono">2 min</div>
+            </div>
+          </div>
+          <div class="stage">
+            <div class="st-idx">4</div>
+            <div>
+              <div class="font-bold text-[.92rem]">Carryover — say it like you'd say it</div>
+              <div class="text-fog2 text-xs mt-0.5 mono">2 min · no gauges</div>
+            </div>
+          </div>
+        </div>
+        <div class="rule mt-6 pt-4">
+          <p class="text-fog2 text-xs leading-relaxed">Built from your recent practice — resonance has been running below band, so today leans brighter. <a href="#" class="text-amber underline decoration-dotted underline-offset-4">edit plan</a></p>
+        </div>
+      </aside>
+
+      <!-- gauge zone -->
+      <div class="col-span-6">
+        <div class="flex items-center justify-between mb-4">
+          <div class="kicker">Live gauges</div>
+          <div class="flex items-center gap-3">
+            <span class="text-fog2 text-xs font-semibold uppercase tracking-wider">Feedback</span>
+            <div class="fb-seg">
+              <button class="on" data-fb="guide" onclick="setFb(this)">Guide</button>
+              <button data-fb="glance" onclick="setFb(this)">Glance</button>
+              <button data-fb="blind" onclick="setFb(this)">Blind</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="gaugeZone" class="relative rounded-2xl p-6" style="border:1px solid var(--line); background:color-mix(in srgb, var(--raise) 55%, transparent)">
+          <!-- ring -->
+          <div class="flex justify-center">
+            <svg id="ring" width="300" height="300" viewBox="0 0 300 300">
+              <path class="ring-track" d="" id="track"></path>
+              <path class="ring-band" d="" id="band"></path>
+              <g id="ghost"></g>
+              <g id="needle"></g>
+              <text x="150" y="140" text-anchor="middle" class="mono" style="font-size:2.5rem; font-weight:700; fill:var(--chalk)" id="hzText">192</text>
+              <text x="150" y="164" text-anchor="middle" style="font-size:.8rem; fill:var(--fog-2)">Hz</text>
+              <text x="150" y="192" text-anchor="middle" class="state-in" style="font-size:.72rem; font-weight:700; letter-spacing:.14em; fill:currentColor" id="stateText">IN BAND</text>
+            </svg>
+          </div>
+          <!-- glide contour + live score -->
+          <div class="rule pt-4 mt-2">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-fog2 text-xs font-bold uppercase tracking-wider">Glide contour · rep 3</span>
+              <span class="text-mint mono text-sm font-bold">on contour 74%</span>
+            </div>
+            <svg width="100%" height="64" viewBox="0 0 560 64" preserveAspectRatio="none">
+              <path d="M10 50 C 150 50, 240 14, 320 14 S 480 50, 550 50" stroke="color-mix(in srgb, var(--mint) 45%, transparent)" stroke-width="10" stroke-linecap="round" fill="none"/>
+              <path d="M10 52 C 130 54, 230 18, 310 16 S 430 40, 470 46" stroke="var(--amber-fill)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+              <circle cx="470" cy="46" r="4" fill="var(--amber-fill)"/>
+            </svg>
+          </div>
+          <p class="peek-hint text-fog2 text-xs text-center mt-3">gauges dimmed — hover to peek, or trust your ear</p>
+        </div>
+
+        <!-- blind mode card -->
+        <div id="blindCard" class="rounded-2xl p-10 flex-col items-center justify-center gap-5 text-center" style="border:1px solid var(--line); background:color-mix(in srgb, var(--raise) 55%, transparent); min-height:26rem">
+          <div class="breath mx-auto"></div>
+          <div>
+            <div class="font-bold text-lg">Just you and your ear.</div>
+            <p class="text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed">Still listening — you'll get the full read in the recap.</p>
+          </div>
+        </div>
+
+        <!-- external-focus cue -->
+        <div class="mt-5 rounded-xl px-5 py-4 flex gap-3.5 items-start" style="border:1px solid var(--line); background:color-mix(in srgb, var(--amber-fill) 4%, transparent)">
+          <svg class="flex-none mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber-ink)" stroke-width="1.8"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3z"/></svg>
+          <p class="text-sm leading-relaxed" style="color:var(--chalk)">Let the note float up and over — <em>bright, light, like calling to a friend across a small room</em>. If it starts to feel effortful, shrink the glide; ease beats height.</p>
+        </div>
+      </div>
+
+      <!-- session stats -->
+      <aside class="col-span-3">
+        <div class="kicker mb-4">This session</div>
+        <div class="flex flex-col gap-5">
+          <div>
+            <div class="text-fog2 text-xs font-bold uppercase tracking-wider mb-1.5">Time in pitch band</div>
+            <div class="mono text-2xl font-bold text-mint">71%</div>
+            <div class="bar mt-2"><i style="width:71%"></i></div>
+          </div>
+          <div>
+            <div class="text-fog2 text-xs font-bold uppercase tracking-wider mb-1.5">Resonance posture</div>
+            <div class="text-sm font-semibold" style="color:var(--chalk)">holding bright <span class="text-fog2">· settled</span></div>
+            <div class="text-fog2 text-xs mt-1 mono">disp ~1210 Hz · band 1175–1300</div>
+          </div>
+          <div class="rule pt-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div><div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Duration</div><div class="mono text-sm mt-1">02:41</div></div>
+              <div><div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Voiced</div><div class="mono text-sm mt-1">64%</div></div>
+              <div><div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Input</div><div class="mono text-sm mt-1">-18 dB</div></div>
+              <div><div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Clipping</div><div class="mono text-sm mt-1 text-mint">none</div></div>
+            </div>
+          </div>
+          <div class="rule pt-4">
+            <p class="text-fog2 text-xs leading-relaxed">Feels harder than yesterday? That's normal — effort should trend <em>down</em> over weeks, not days. Stop if anything hurts.</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ═══════════ RECAP STATE ═══════════ -->
+    <section id="recap" class="pt-10">
+      <div class="max-w-[720px] mx-auto">
+        <div class="kicker mb-2">Take recap · drill — pitch glide</div>
+        <h2 class="font-extrabold text-[1.7rem] tracking-tight mb-6">Listen first. <span class="text-fog">Your ear is the instrument being trained.</span></h2>
+
+        <!-- playback -->
+        <div class="rounded-2xl p-5 flex items-center gap-4 reveal" style="border:1px solid var(--line); background:color-mix(in srgb, var(--raise) 55%, transparent)">
+          <button class="btn-amber rounded-full w-12 h-12 grid place-items-center flex-none" title="Play take">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <svg width="100%" height="44" viewBox="0 0 560 44" preserveAspectRatio="none" id="waveform"></svg>
+          <span class="mono text-fog text-sm flex-none">0:42</span>
+        </div>
+
+        <!-- A/B vs last week -->
+        <div class="mt-3 flex items-center gap-3 reveal" style="animation-delay:.08s">
+          <button class="btn-ghost rounded-xl px-4 h-9 text-sm flex items-center gap-2">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            A/B with last Tuesday's glide
+          </button>
+          <span class="text-fog2 text-xs">same drill, 8 days ago</span>
+        </div>
+
+        <!-- self-rating -->
+        <div class="rule mt-7 pt-6 reveal" style="animation-delay:.16s">
+          <div class="flex items-center justify-between mb-3">
+            <div class="font-bold">How close did that sound to the voice you're building?</div>
+            <span class="text-fog2 text-xs">by ear — before the numbers</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-fog2 text-xs mr-1">not yet</span>
+            <div class="rate-dot" onclick="rate(this)">1</div>
+            <div class="rate-dot" onclick="rate(this)">2</div>
+            <div class="rate-dot" onclick="rate(this)">3</div>
+            <div class="rate-dot" onclick="rate(this)">4</div>
+            <div class="rate-dot" onclick="rate(this)">5</div>
+            <span class="text-fog2 text-xs ml-1">that's her</span>
+          </div>
+        </div>
+
+        <!-- objective read (blurred until rated) -->
+        <div class="blurred mt-7 reveal" style="animation-delay:.24s" id="objective">
+          <div class="kicker mb-3">Now the numbers</div>
+          <div class="grid grid-cols-4 rounded-2xl overflow-hidden" style="border:1px solid var(--line); background:color-mix(in srgb, var(--raise) 55%, transparent)">
+            <div class="score-cell p-4">
+              <div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Time in band</div>
+              <div class="mono text-xl font-bold mt-1.5 text-mint">71%</div>
+              <div class="text-fog2 text-xs mt-1">up from your 62% average</div>
+            </div>
+            <div class="score-cell p-4">
+              <div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Median pitch</div>
+              <div class="mono text-xl font-bold mt-1.5">182 <span class="text-[.7rem] text-fog">Hz</span></div>
+              <div class="text-fog2 text-xs mt-1">in your 165–255 band</div>
+            </div>
+            <div class="score-cell p-4">
+              <div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Resonance</div>
+              <div class="mono text-xl font-bold mt-1.5">1210 <span class="text-[.7rem] text-fog">Hz</span></div>
+              <div class="text-fog2 text-xs mt-1">held bright · settled</div>
+            </div>
+            <div class="score-cell p-4">
+              <div class="text-fog2 text-[.65rem] font-bold uppercase tracking-wider">Glide contour</div>
+              <div class="mono text-xl font-bold mt-1.5 text-mint">74%</div>
+              <div class="text-fog2 text-xs mt-1">on contour · 4 reps</div>
+            </div>
+          </div>
+          <p class="text-fog text-sm mt-4 leading-relaxed">Steadiest rep was the third — the glide stayed easy through the top. Next stage reads a line with the same brightness.</p>
+        </div>
+
+        <!-- actions -->
+        <div class="rule mt-8 pt-6 flex items-center gap-3 reveal" style="animation-delay:.32s">
+          <button class="btn-amber rounded-xl px-6 h-11">Save take</button>
+          <button class="btn-ghost rounded-xl px-5 h-11">Discard</button>
+          <button class="btn-ghost rounded-xl px-5 h-11 ml-auto flex items-center gap-2" onclick="document.body.classList.remove('recap')">
+            Next stage — read a line
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+        <p class="text-fog2 text-xs mt-3">Save runs the full analysis and files this take with today's session.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  // ── fake waveform bars (deterministic) ──
+  (function () {
+    var wf = document.getElementById('waveform');
+    for (var i = 0; i < 69; i++) {
+      var h = 8 + Math.abs(Math.sin(i * 1.7) * 14 + Math.sin(i * 0.6) * 10);
+      var r = document.createElementNS(SVGNS, 'rect');
+      r.setAttribute('x', 4 + i * 8); r.setAttribute('y', 22 - h / 2);
+      r.setAttribute('width', 3); r.setAttribute('height', h);
+      r.setAttribute('rx', 1.5); r.setAttribute('fill', 'var(--fog-2)'); r.setAttribute('opacity', '.75');
+      wf.appendChild(r);
+    }
+  })();
+
+  // ── ring geometry (270° arc, matches practice.js makeGauge) ──
+  function polar(cx, cy, r, deg) {
+    var rad = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function arc(cx, cy, r, a0, a1) {
+    var p0 = polar(cx, cy, r, a0), p1 = polar(cx, cy, r, a1);
+    var large = a1 - a0 > 180 ? 1 : 0;
+    return "M " + p0[0] + " " + p0[1] + " A " + r + " " + r + " 0 " + large + " 1 " + p1[0] + " " + p1[1];
+  }
+  var A0 = -135, A1 = 135, LO = 80, HI = 280;
+  function hzDeg(hz) { return A0 + (Math.min(Math.max(hz, LO), HI) - LO) / (HI - LO) * (A1 - A0); }
+  document.getElementById('track').setAttribute('d', arc(150, 150, 120, A0, A1));
+  document.getElementById('band').setAttribute('d', arc(150, 150, 120, hzDeg(165), hzDeg(255)));
+
+  // live needle + median ghost (replaceChildren, no innerHTML)
+  var needle = document.getElementById('needle'), ghost = document.getElementById('ghost');
+  var hzText = document.getElementById('hzText'), stateText = document.getElementById('stateText');
+  function tick(g, r0, r1, deg, stroke, w, op) {
+    var p0 = polar(150, 150, r0, deg), p1 = polar(150, 150, r1, deg);
+    var ln = document.createElementNS(SVGNS, 'line');
+    ln.setAttribute('x1', p0[0]); ln.setAttribute('y1', p0[1]);
+    ln.setAttribute('x2', p1[0]); ln.setAttribute('y2', p1[1]);
+    ln.setAttribute('stroke', stroke); ln.setAttribute('stroke-width', w);
+    ln.setAttribute('stroke-linecap', 'round'); ln.setAttribute('opacity', op);
+    g.replaceChildren(ln);
+  }
+  function draw(hz, medianHz) {
+    tick(needle, 104, 134, hzDeg(hz), 'var(--amber-fill)', '3.5', '1');
+    tick(ghost, 108, 130, hzDeg(medianHz), 'var(--fog-2)', '2', '.7');
+    hzText.textContent = Math.round(hz);
+    var inBand = hz >= 165 && hz <= 255;
+    stateText.textContent = inBand ? 'IN BAND' : (hz > 140 ? 'NEAR' : 'BELOW');
+    stateText.setAttribute('class', inBand ? 'state-in' : 'state-near');
+  }
+  var t = 0;
+  setInterval(function () {
+    t += 0.12;
+    draw(192 + Math.sin(t) * 26 + Math.sin(t * 2.7) * 9, 189);
+  }, 120);
+  draw(192, 189);
+
+  function setFb(btn) {
+    document.querySelectorAll('.fb-seg button').forEach(function (b) { b.classList.remove('on'); });
+    btn.classList.add('on');
+    document.body.setAttribute('data-fb', btn.getAttribute('data-fb'));
+  }
+  function rate(dot) {
+    var dots = Array.prototype.slice.call(document.querySelectorAll('.rate-dot'));
+    var idx = dots.indexOf(dot);
+    dots.forEach(function (d, i) { d.classList.toggle('on', i <= idx); });
+    document.body.classList.add('rated');
+  }
+</script>
+</body>
+</html>

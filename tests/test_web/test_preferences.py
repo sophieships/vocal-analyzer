@@ -53,17 +53,60 @@ def test_surface_display_rejects_unknown_mode() -> None:
         SurfaceDisplayPrefs(gender_coding="sometimes")
 
 
-def test_parse_drops_surface_display_for_unknown_surface() -> None:
+def test_feedback_mode_defaults_to_guide() -> None:
+    prefs = SurfaceDisplayPrefs()
+    assert prefs.feedback_mode == "guide"
+    assert prefs.to_dict() == {"gender_coding": "inherit", "feedback_mode": "guide"}
+
+
+def test_feedback_mode_roundtrip(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    prefs = Preferences(
+        surface_display={"practice": SurfaceDisplayPrefs(feedback_mode="blind")},
+    )
+
+    save_preferences(prefs, path)
+    loaded = load_preferences(path)
+
+    assert loaded.surface_display["practice"].feedback_mode == "blind"
+
+
+def test_feedback_mode_rejects_unknown_value() -> None:
+    with pytest.raises(ValueError, match="feedback_mode"):
+        SurfaceDisplayPrefs(feedback_mode="whisper")
+
+
+def test_legacy_surface_display_without_feedback_mode_defaults_to_guide() -> None:
+    """A surface_display written before feedback_mode existed still loads, with
+    the mode defaulting to guide (today's always-on gauges)."""
+    prefs = preferences_from_dict(
+        {"surface_display": {"practice": {"gender_coding": "on"}}}
+    )
+    assert prefs.surface_display["practice"].gender_coding == "on"
+    assert prefs.surface_display["practice"].feedback_mode == "guide"
+
+
+def test_parse_drops_unknown_surface_and_heals_bad_fields_per_field() -> None:
+    """An unknown surface is dropped whole; a known surface with one corrupt
+    field keeps its valid fields (per-field tolerance) — a hand-edited
+    feedback_mode must not silently cost the surface's saved gender_coding."""
     prefs = preferences_from_dict(
         {
             "surface_display": {
                 "studio": {"gender_coding": "on"},
                 "cockpit": {"gender_coding": "off"},
                 "home": {"gender_coding": "upside-down"},
+                "practice": {"gender_coding": "on", "feedback_mode": "whisper"},
             }
         }
     )
-    assert dict(prefs.surface_display) == {"studio": SurfaceDisplayPrefs(gender_coding="on")}
+    assert dict(prefs.surface_display) == {
+        "studio": SurfaceDisplayPrefs(gender_coding="on"),
+        # The corrupt field healed to its default; the entry survives.
+        "home": SurfaceDisplayPrefs(gender_coding="inherit"),
+        # The corrupt feedback_mode healed; the valid gender_coding survives.
+        "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="guide"),
+    }
 
 
 def test_apply_patch_merges_surface_display_per_surface() -> None:
@@ -86,6 +129,42 @@ def test_apply_patch_merges_surface_display_per_surface() -> None:
     assert "home" not in patched.surface_display
     # Omitting the section leaves it untouched.
     assert apply_patch(current).surface_display == current.surface_display
+
+
+def test_apply_patch_merges_surface_display_per_field() -> None:
+    """A plain-mapping patch sets only the fields it names: a gender-coding
+    patch keeps the stored feedback_mode and vice versa — the clobber the
+    whole-object PATCH used to allow."""
+    current = Preferences(
+        surface_display={
+            "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="blind"),
+        }
+    )
+
+    gender_only = apply_patch(
+        current, surface_display={"practice": {"gender_coding": "inherit"}}
+    )
+    assert gender_only.surface_display["practice"].gender_coding == "inherit"
+    assert gender_only.surface_display["practice"].feedback_mode == "blind"
+
+    mode_only = apply_patch(
+        current, surface_display={"practice": {"feedback_mode": "glance"}}
+    )
+    assert mode_only.surface_display["practice"].gender_coding == "on"
+    assert mode_only.surface_display["practice"].feedback_mode == "glance"
+
+    # A field patch for a surface with no stored entry starts from defaults.
+    fresh = apply_patch(Preferences(), surface_display={"home": {"gender_coding": "off"}})
+    assert fresh.surface_display["home"].gender_coding == "off"
+    assert fresh.surface_display["home"].feedback_mode == "guide"
+
+    # Unknown field names fail loudly (the API's DTO already blocks them).
+    with pytest.raises(ValueError, match="Unknown surface_display field"):
+        apply_patch(current, surface_display={"practice": {"volume": "loud"}})
+
+    # An invalid value still fails SurfaceDisplayPrefs validation.
+    with pytest.raises(ValueError, match="feedback_mode"):
+        apply_patch(current, surface_display={"practice": {"feedback_mode": "whisper"}})
 
 
 def test_load_missing_file_returns_defaults(tmp_path: Path) -> None:

@@ -2,7 +2,11 @@
 
 from vocal_analyzer.exercises.library import (
     EXERCISE_LIBRARY_SCHEMA_VERSION,
+    SESSION_PLAN_SCHEMA_VERSION,
+    SessionPlan,
+    SessionStage,
     build_exercise_library,
+    build_session_plan,
 )
 from vocal_analyzer.exercises.models import (
     EXERCISE_SCHEMA_VERSION,
@@ -15,6 +19,7 @@ from vocal_analyzer.exercises.models import (
     ExerciseReasonCode,
     ExerciseSessionSummary,
     ExerciseTargetPoint,
+    StageKind,
 )
 from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
@@ -35,6 +40,7 @@ __all__ = [
     "EXERCISE_SCHEMA_VERSION",
     "EXERCISE_SCORE_SCHEMA_VERSION",
     "EXERCISE_SUMMARY_SCHEMA_VERSION",
+    "SESSION_PLAN_SCHEMA_VERSION",
     "ExerciseDefinition",
     "ExerciseFrameScore",
     "ExerciseKind",
@@ -43,7 +49,11 @@ __all__ = [
     "ExerciseSessionSummary",
     "ExerciseTargetPoint",
     "ExerciseTargetProfile",
+    "SessionPlan",
+    "SessionStage",
+    "StageKind",
     "build_exercise_library",
+    "build_session_plan",
     "derive_exercise_target_profile",
     "score_exercise_frame",
     "summarize_exercise_scores",

@@ -195,9 +195,16 @@ def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
     # No double-submit: the button disarms on click and re-arms on failure.
     assert "ui.saveBtn.disabled = true" in source
     assert "ui.saveBtn.disabled = false" in source
-    # Read order matches decision order: headline, the numbers, then act.
-    assert source.index("ui.summaryHeadline,") < source.index("ui.summaryStats,")
-    assert source.index("ui.summaryStats,") < source.index("ui.summaryActions,")
+    # Ear-first read order in the recap: listen back → self-rate → the (gated)
+    # numbers → act. The rating leads the numbers by design.
+    order = [
+        "ui.recapPlayer,",
+        "ui.ratingBlock,",
+        "ui.numbersBlock,",
+        "ui.summaryActions,",
+    ]
+    positions = [source.index(marker) for marker in order]
+    assert positions == sorted(positions), "recap children are out of ear-first order"
 
 
 def test_practice_recap_duration_freezes_at_the_stop_click() -> None:
@@ -495,3 +502,116 @@ def test_practice_ring_labels_its_band_edges() -> None:
     assert "L.polar(CX, CY, R + 22, ang(value))" in source
     assert 'node.setAttribute("visibility", "hidden")' in source
     assert "node.textContent = String(Math.round(value))" in source
+
+
+def test_practice_renders_guided_session_ladder() -> None:
+    """The guided session ladder is built from the server session_plan through
+    session-plan-logic.js, rendered as a data-block=session_plan rail, advances
+    on save/discard, and offers the free-practice escape hatch."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # The rail is driven by the pure stage machine, not ad-hoc state.
+    assert "var SP = window.vaSessionPlan;" in source
+    assert "SP.normalizePlan(data && data.session_plan)" in source
+    assert "SP.createSessionMachine(plan)" in source
+    # A data-block section so saved layouts / DOM tests can find it.
+    assert '"data-block": "session_plan"' in source
+    # The escape hatch and the advance-on-terminal wiring.
+    assert "switch to free practice" in source
+    assert "function switchToFreePractice()" in source
+    assert "advanceStage()" in source
+    # Stage rows are buttons (keyboard reachable), not bare divs.
+    assert 'class: "stage stage-"' in source
+
+
+def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
+    """Guide/Glance/Blind is a segmented control persisted to
+    surface_display.practice.feedback_mode; the effective mode is resolved
+    through session-plan-logic (a carryover stage forces blind), and applied
+    as data-fb on the practice main so CSS fades/hides the gauge zone."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "SP.resolveFeedbackMode(state.feedbackMode, activeStageKind())" in source
+    assert 'ui.main.setAttribute("data-fb", effective)' in source
+    # Persisted through the shared prefs store (optimistic), like the gauge
+    # choice — and per FIELD: the PATCH body names only feedback_mode, so it
+    # can never clobber a stored gender_coding (the server merges per field).
+    assert (
+        "P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)"
+        in source
+    )
+    # The old whole-object body (which reset gender_coding on a race) is gone.
+    assert "gender_coding: (existing && existing.gender_coding)" not in source
+    # The saved record carries the EFFECTIVE mode (carryover-forced blind), not
+    # the raw saved preference — the recap snapshot resolves it.
+    assert (
+        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind)"
+        in source
+    )
+    # The gauge zone / blind card the CSS toggles are present.
+    assert 'class: "gauge-zone w-full"' in source
+    assert 'class: "blind-card' in source
+    # handlePacket must stay mode-agnostic so tallies accrue in every mode: the
+    # feedback mode never gates the sample accumulation.
+    handle = source[source.index("function handlePacket") : source.index("function finishSession")]
+    assert "state.feedbackMode" not in handle, "handlePacket must not branch on the feedback mode"
+    assert "state.voicedS += frameS" in handle
+
+
+def test_practice_renders_live_exercise_contour_from_packets() -> None:
+    """packet.exercise (ExerciseFrameScore) drives a live contour strip for
+    drill/phrase exercises: the target contour path, the observed trace, and a
+    running on-contour percentage — the score frames were previously ignored."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "if (packet && packet.exercise) renderExerciseContour(packet.exercise)" in source
+    assert "function renderExerciseContour(score)" in source
+    assert "L.contourPath(exercise.targets" in source
+    assert "L.onContourPercent(c.within, c.scored)" in source
+    # Only drill/phrase exercises get a contour (warmup/carryover/free do not).
+    assert 'exercise.stage_kind === "drill" || exercise.stage_kind === "phrase"' in source
+    assert '"data-block": "exercise_contour"' in source
+    # Resonance-metric exercises score against the dispersion range, not pitch.
+    assert 'exercise.metric === "formant_dispersion_hz"' in source
+
+
+def test_practice_recap_is_ear_first_and_wires_new_record_fields() -> None:
+    """The recap leads with listen-back + self-rating, gates the numbers behind
+    the rating (or an explicit reveal), and Save persists the guided-session
+    record fields (self_rating / feedback_mode / stage_kind / plan_id)."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # Listen-back player points at the held take's audio.
+    assert "api.getJobAudio(state.lastSummary.heldJobId)" in source
+    # Rating gate: numbers blurred until rated or explicitly revealed.
+    assert "function rateTake(n)" in source
+    assert "function revealNumbers()" in source
+    assert 'ui.numbersBlock.classList.remove("blurred")' in source
+    assert 'ui.numbersBlock.classList.add("blurred")' in source
+    # Save wires the new practice-record fields.
+    for field in ("self_rating: state.selfRating", "feedback_mode: s.feedbackMode",
+                  "stage_kind: s.stageKind", "plan_id: s.planId"):
+        assert field in source, f"Save payload missing {field}"
+    # The delta compares against the user's loaded recent records (not internet numbers).
+    assert "L.recentPercentAverage(state.practiceRecords" in source
+    assert "L.percentDelta(summary.percentInTarget, recentAvg)" in source
+    # External-focus cue card, copy from exercise.cue.
+    assert 'data-block": "cue"' in source
+    assert "ui.cueText.textContent = cue" in source
+
+
+def test_practice_surface_emits_all_guided_data_blocks() -> None:
+    """Integration wiring: the Practice surface emits every guided-session block
+    alongside the existing ring/trace/summary blocks, so saved layouts and DOM
+    tests can address each. New blocks are additive — the existing ones stay."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    for block in (
+        "session_plan",    # the guided ladder rail
+        "ring",            # the live gauges (existing)
+        "exercise_contour",  # the live contour score strip
+        "cue",             # the external-focus cue card
+        "trace",           # the live pitch trace (existing)
+        "summary",         # the ear-first recap
+    ):
+        assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"

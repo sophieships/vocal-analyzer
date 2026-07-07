@@ -405,6 +405,10 @@
       "ExerciseDefinitionView": {
         "additionalProperties": false,
         "properties": {
+          "cue": {
+            "title": "Cue",
+            "type": "string"
+          },
           "duration_s": {
             "title": "Duration S",
             "type": "number"
@@ -423,6 +427,10 @@
           },
           "schema_version": {
             "title": "Schema Version",
+            "type": "string"
+          },
+          "stage_kind": {
+            "title": "Stage Kind",
             "type": "string"
           },
           "summary": {
@@ -454,7 +462,9 @@
           "duration_s",
           "tolerance",
           "targets",
-          "summary"
+          "summary",
+          "cue",
+          "stage_kind"
         ],
         "title": "ExerciseDefinitionView",
         "type": "object"
@@ -476,11 +486,15 @@
             "default": "exercise-library-v1",
             "title": "Schema Version",
             "type": "string"
+          },
+          "session_plan": {
+            "$ref": "#/components/schemas/SessionPlanView"
           }
         },
         "required": [
           "profile",
-          "items"
+          "items",
+          "session_plan"
         ],
         "title": "ExerciseLibraryView",
         "type": "object"
@@ -600,6 +614,18 @@
             ],
             "title": "Exercise"
           },
+          "feedback_mode": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Mode"
+          },
           "median_dispersion_hz": {
             "anyOf": [
               {
@@ -628,6 +654,18 @@
             "title": "Percent In Target",
             "type": "number"
           },
+          "plan_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
           "record_id": {
             "anyOf": [
               {
@@ -640,6 +678,19 @@
             ],
             "title": "Record Id"
           },
+          "self_rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Rating"
+          },
           "session_id": {
             "anyOf": [
               {
@@ -651,6 +702,18 @@
               }
             ],
             "title": "Session Id"
+          },
+          "stage_kind": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Kind"
           },
           "target_high": {
             "anyOf": [
@@ -759,9 +822,85 @@
         "title": "PreferencesPatch",
         "type": "object"
       },
+      "SessionPlanView": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/SessionStageView"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "plan_id",
+          "title",
+          "rationale",
+          "stages"
+        ],
+        "title": "SessionPlanView",
+        "type": "object"
+      },
+      "SessionStageView": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "stage_kind": {
+            "title": "Stage Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "stage_kind",
+          "title",
+          "duration_s"
+        ],
+        "title": "SessionStageView",
+        "type": "object"
+      },
       "SurfaceDisplayDTO": {
         "additionalProperties": false,
         "properties": {
+          "feedback_mode": {
+            "default": "guide",
+            "enum": [
+              "guide",
+              "glance",
+              "blind"
+            ],
+            "title": "Feedback Mode",
+            "type": "string"
+          },
           "gender_coding": {
             "default": "inherit",
             "enum": [

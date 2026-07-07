@@ -57,6 +57,7 @@ from vocal_analyzer.engine.timeline import (
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import (
     build_exercise_library,
+    build_session_plan,
 )
 from vocal_analyzer.exercises.targets import derive_exercise_target_profile
 from vocal_analyzer.models.profiles import (
@@ -144,7 +145,6 @@ from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
     DisplayPrefs,
     LayoutBlock,
-    SurfaceDisplayPrefs,
     TargetOverride,
     load_preferences,
     persist_preferences_patch,
@@ -1156,7 +1156,10 @@ async def get_exercises() -> ExerciseLibraryView:
             continue
     profile = derive_exercise_target_profile(results)
     exercises = build_exercise_library(profile)
-    return ExerciseLibraryView.from_domain(profile=profile, exercises=exercises)
+    session_plan = build_session_plan(profile, exercises)
+    return ExerciseLibraryView.from_domain(
+        profile=profile, exercises=exercises, session_plan=session_plan
+    )
 
 
 @router.post("/jobs")
@@ -1396,7 +1399,7 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             )
         )
 
-        surface_display: dict[str, SurfaceDisplayPrefs | None] | None = None
+        surface_display: dict[str, dict[str, str] | None] | None = None
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
@@ -1409,9 +1412,19 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                         status=422,
                     ),
                 )
+            # Per-field: forward only the fields the client actually sent
+            # (model_fields_set), so a gender-coding-only patch merges with —
+            # never clobbers — a stored feedback_mode, and vice versa. The
+            # DTO's Literal types have already validated the values.
             surface_display = {
                 surface: (
-                    None if dto is None else SurfaceDisplayPrefs(gender_coding=dto.gender_coding)
+                    None
+                    if dto is None
+                    else {
+                        field: getattr(dto, field)
+                        for field in ("gender_coding", "feedback_mode")
+                        if field in dto.model_fields_set
+                    }
                 )
                 for surface, dto in patch.surface_display.items()
             }
@@ -1465,6 +1478,10 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
             target_low=record.target_low,
             target_high=record.target_high,
             session_id=record.session_id,
+            self_rating=record.self_rating,
+            feedback_mode=record.feedback_mode,
+            stage_kind=record.stage_kind,
+            plan_id=record.plan_id,
             timestamp=datetime.now(UTC).isoformat(),
             record_id=record.record_id,
         )

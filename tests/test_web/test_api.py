@@ -713,13 +713,36 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
     assert payload["profile"]["history_count"] == 0
     assert payload["profile"]["pitch_anchor_hz"] == 180.0
     assert [item["id"] for item in payload["items"]] == [
+        "sovte-warmup",
         "constant-pitch",
         "pitch-glide",
         "pitch-stair",
         "chant",
         "intonation-arc",
         "resonance-target",
+        "phrase-read",
+        "carryover-prompt",
     ]
+    # Every item now carries an external-focus cue and a ladder stage_kind.
+    assert all(item["cue"] for item in payload["items"])
+    assert {item["stage_kind"] for item in payload["items"]} >= {
+        "warmup",
+        "drill",
+        "phrase",
+        "carryover",
+    }
+    # A deterministic guided session plan (warmup → drill → phrase → carryover).
+    plan = payload["session_plan"]
+    assert plan["schema_version"] == "session-plan-v1"
+    assert plan["plan_id"]
+    assert [stage["stage_kind"] for stage in plan["stages"]] == [
+        "warmup",
+        "drill",
+        "phrase",
+        "carryover",
+    ]
+    item_ids = {item["id"] for item in payload["items"]}
+    assert all(stage["exercise_id"] in item_ids for stage in plan["stages"])
 
 
 def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client, caplog):
@@ -3848,6 +3871,67 @@ def test_patch_preferences_persists_surface_display_override(client, tmp_path, m
     assert load_preferences(path).surface_display["studio"].gender_coding == "off"
 
 
+def test_patch_preferences_persists_practice_feedback_mode(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"feedback_mode": "blind"}}},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["surface_display"]["practice"]["feedback_mode"] == "blind"
+    assert load_preferences(path).surface_display["practice"].feedback_mode == "blind"
+
+
+def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
+    """A PATCH that names one surface_display field must not reset the others:
+    gender-coding writes (gender-prefs.js) and feedback-mode writes
+    (practice.js) are independent controls that share the storage object."""
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    # Seed both fields on the practice surface.
+    client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"gender_coding": "on", "feedback_mode": "blind"}}},
+    )
+    # A gender-coding-only patch keeps the stored feedback_mode…
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"gender_coding": "inherit"}}},
+    )
+    assert resp.status_code == 200
+    practice = resp.json()["surface_display"]["practice"]
+    assert practice["gender_coding"] == "inherit"
+    assert practice["feedback_mode"] == "blind"
+    # …and a feedback-mode-only patch keeps the stored gender_coding.
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"feedback_mode": "glance"}}},
+    )
+    practice = resp.json()["surface_display"]["practice"]
+    assert practice["gender_coding"] == "inherit"
+    assert practice["feedback_mode"] == "glance"
+    stored = load_preferences(path).surface_display["practice"]
+    assert stored.gender_coding == "inherit"
+    assert stored.feedback_mode == "glance"
+
+
+def test_patch_preferences_rejects_unknown_feedback_mode(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"surface_display": {"practice": {"feedback_mode": "whisper"}}},
+    )
+    assert resp.status_code == 422
+
+
 def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4043,6 +4127,53 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert item["exercise"] == "pitch-slides"
     assert item["target_low"] == 145.0 and item["target_high"] == 175.0
     assert item["median_dispersion_hz"] is None
+
+
+def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
+    """The guided-session fields survive the full POST → store → GET path, so a
+    refactor that drops a passthrough kwarg in the handler fails loudly."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 42.0,
+            "percent_in_target": 71.0,
+            "self_rating": 4,
+            "feedback_mode": "glance",
+            "stage_kind": "drill",
+            "plan_id": "guided-bright",
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["self_rating"] == 4
+    assert body["feedback_mode"] == "glance"
+    assert body["stage_kind"] == "drill"
+    assert body["plan_id"] == "guided-bright"
+
+    item = client.get("/api/v1/practice-records").json()["items"][0]
+    assert item["self_rating"] == 4
+    assert item["feedback_mode"] == "glance"
+    assert item["stage_kind"] == "drill"
+    assert item["plan_id"] == "guided-bright"
+
+
+def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monkeypatch):
+    """The DTO bounds (ge=1, le=5) turn a bad rating into a 422 client error —
+    without them it would reach PracticeRecord.__post_init__ as a 500."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    for bad in (0, 6):
+        resp = client.post(
+            "/api/v1/practice-records",
+            json={"duration_seconds": 10, "percent_in_target": 50, "self_rating": bad},
+        )
+        assert resp.status_code == 422
 
 
 def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):

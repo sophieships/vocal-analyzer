@@ -538,6 +538,128 @@ def test_practice_summary_renders_resonance_stat_when_targeted(
         assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
 
 
+def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Blind feedback mode hides the live gauges and reveals the ear-first card,
+    while the session tallies keep accruing from streamed packets.
+
+    The scenario seeds surface_display.practice.feedback_mode = "blind" and
+    drives five voiced, in-band packets through the live handlePacket path
+    (no finishSession). The practice main carries data-fb="blind" (CSS hides
+    the gauge zone, shows the blind card), and the "This session" stat cells
+    render accumulated values — proving the fade is display-only.
+    """
+    dom = _render(rendered_scenarios, "practice_blind_feedback.json")
+    # The fade attribute drives the CSS that hides the gauges / shows the card.
+    assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
+    assert "blind-card" in dom, "the ear-first blind card is not in the DOM"
+    assert "Just you and your ear." in dom, "blind card copy missing"
+    # Stats accumulated despite the gauges being hidden: all five packets were
+    # voiced and in band, so pitch-in-band reads 100%.
+    assert ">100%<" in dom, "session stats did not accumulate under blind mode"
+    # The feedback control itself renders the three modes.
+    for label in ("Guide", "Glance", "Blind"):
+        assert f">{label}<" in dom, f"feedback control missing the {label} option"
+
+
+def test_practice_live_contour_score_renders_from_packets(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A drill exercise's live contour strip renders from streamed
+    packet.exercise scores.
+
+    The scenario arms a pitch-glide drill via the session plan, then drives
+    three voiced, within-tolerance exercise-frame scores. The contour strip
+    (data-block=exercise_contour) shows and its on-contour percentage reads
+    100% (all three frames within tolerance).
+    """
+    dom = _render(rendered_scenarios, "practice_contour_score.json")
+    assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
+    assert "Pitch Glide contour" in dom, "contour strip did not label its exercise"
+    assert "on contour 100%" in dom, "on-contour percentage did not accumulate to 100%"
+    # The armed exercise also surfaces its external-focus cue card.
+    assert 'data-block="cue"' in dom, "external-focus cue card missing"
+    assert "Let the note float up." in dom, "cue copy did not render"
+
+
+def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The redesigned recap leads with the ear: a listen-back player for the
+    held take, a 1-5 self-rating, and the objective numbers blurred until the
+    take is rated (or explicitly revealed).
+
+    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
+    averaging 70% in band; the take reads 100% in band, so the delta caption
+    reports the gain. The numbers block still carries the `blurred` gate class
+    (unrated in the render), proving the ear-first reveal.
+    """
+    dom = _render(rendered_scenarios, "practice_recap_earfirst.json")
+    assert 'data-block="summary"' in dom, "recap block missing"
+    # Listen-back player for the held take.
+    assert "Listen back first" in dom, "listen-back player missing for a held take"
+    assert "<audio" in dom, "recap audio element missing"
+    assert "/jobs/held-abc123/audio" in dom, "audio not pointed at the held take"
+    # Ear-first self-rating with the numbers gated behind the `blurred` class.
+    assert "by ear — before the numbers" in dom, "self-rating prompt missing"
+    assert 'class="rate-dot"' in dom, "self-rating dots missing"
+    assert "recap-numbers blurred" in dom, "numbers should stay blurred until rated"
+    assert "show the numbers without rating" in dom, "the reveal escape hatch is missing"
+    # Delta vs the user's recent average (100% take vs a 70% average = +30).
+    assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
+
+
+def test_practice_guided_ladder_renders_from_session_plan(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A server session_plan renders the guided ladder: four ordered stage
+    rungs (warmup active, the rest upcoming), the plan title/rationale, and the
+    'switch to free practice' escape hatch. The active rung also arms its
+    exercise, so the carryover rung's 'no gauges' meta is visible.
+    """
+    dom = _render(rendered_scenarios, "practice_guided_ladder.json")
+    assert 'data-block="session_plan"' in dom, "session ladder block missing"
+    assert "Today's session" in dom, "ladder kicker missing"
+    assert "Bright &amp; steady" in dom or "Bright & steady" in dom, "plan title missing"
+    assert "leans brighter" in dom, "plan rationale missing"
+    # Four stage rungs: the first (warmup) active, the others upcoming.
+    assert dom.count('class="stage stage-') == 4, "expected four ladder rungs"
+    assert 'class="stage stage-active"' in dom, "the first rung should be active"
+    assert dom.count('class="stage stage-upcoming"') == 3, "remaining rungs should be upcoming"
+    # The carryover rung declares it is ear-first (no gauges).
+    assert "no gauges" in dom, "carryover rung should note it has no gauges"
+    # The escape hatch is present.
+    assert "switch to free practice" in dom, "free-practice escape hatch missing"
+
+
+def test_practice_carryover_stage_forces_blind_over_saved_guide(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A carryover stage is ear-first by design: with the saved feedback mode
+    explicitly "guide", arming the carryover rung must still force
+    data-fb="blind" (gauges hidden, blind card shown) and lock the segmented
+    control (disabled buttons) so the fade cannot be toggled back mid-stage."""
+    dom = _render(rendered_scenarios, "practice_carryover_blind.json")
+    assert 'data-fb="blind"' in dom, "carryover stage did not force blind"
+    assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
+    # The control is locked: every mode button disabled with the ear-first hint.
+    assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+
+
+def test_practice_recap_first_take_copy_when_no_records_exist(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """With a genuinely empty practice log the recap says this is the first
+    take for the exercise (nothing to compare against) — distinct from the
+    records-fetch-failure copy, which must never claim "your first"."""
+    dom = _render(rendered_scenarios, "practice_recap_first_take.json")
+    assert 'data-block="summary"' in dom, "recap block missing"
+    assert "your first for this exercise" in dom, "first-take fallback copy missing"
+    # No held take in this scenario, so the listen-back player stays hidden.
+    assert "/jobs/" not in dom, "no audio URL should render without a held take"
+
+
 def _save_button(dom: str) -> str:
     """Return just the 'Save to practice log' button's opening tag.
 

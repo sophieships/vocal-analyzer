@@ -605,6 +605,137 @@
     background: color-mix(in srgb, var(--amber-fill) 5%, var(--raise));
   }
 
+  /* — guided session ladder (Practice) — */
+  .session-ladder {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  @media (min-width: 640px) {
+    .session-ladder {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .stage:hover {
+    background: color-mix(in srgb, var(--chalk) 3%, transparent);
+  }
+  .stage-active {
+    background: var(--raise);
+    border-color: var(--line-2);
+  }
+  .stage-done {
+    border-color: color-mix(in srgb, var(--mint) 25%, var(--line));
+  }
+  .stage .st-idx {
+    width: 1.7rem;
+    height: 1.7rem;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--fog-2);
+    background: var(--ink);
+  }
+  .stage-done .st-idx {
+    border-color: var(--mint-deep);
+    color: var(--mint-ink);
+  }
+  .stage-active .st-idx {
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+    box-shadow: 0 0 9px var(--glow);
+  }
+
+  /* — fadeable feedback modes (Practice): guide / glance / blind — */
+  .gauge-zone {
+    transition:
+      opacity 0.4s ease,
+      filter 0.4s ease;
+  }
+  /* Glance dims the gauges (hover-to-peek); the tallies keep running. */
+  .va-practice[data-fb="glance"] .gauge-zone {
+    opacity: 0.28;
+    filter: saturate(0.4);
+  }
+  .va-practice[data-fb="glance"] .gauge-zone:hover {
+    opacity: 1;
+    filter: none;
+  }
+  /* Blind hides the gauges entirely and reveals the calm ear-first card. */
+  .va-practice[data-fb="blind"] .gauge-zone {
+    display: none;
+  }
+  .blind-card {
+    display: none;
+  }
+  .va-practice[data-fb="blind"] .blind-card {
+    display: flex;
+  }
+  .peek-hint {
+    display: none;
+  }
+  .va-practice[data-fb="glance"] .peek-hint {
+    display: block;
+  }
+
+  /* — ear-first recap: rating gate + self-rating dots (Practice) — */
+  /* The objective numbers stay blurred until the take is rated (or the user
+     explicitly asks to see them) — the ear leads, never forced. */
+  .blurred {
+    filter: blur(9px);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+    transition:
+      filter 0.5s ease,
+      opacity 0.5s ease;
+  }
+  .rate-dot {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    color: var(--fog-2);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .rate-dot:hover {
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+  }
+  .rate-dot.on {
+    background: color-mix(in srgb, var(--amber-fill) 18%, transparent);
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+    box-shadow: 0 0 9px var(--glow);
+  }
+
   /* — feedback ring + live trace (Practice) — */
   .ring-track {
     stroke: var(--line);

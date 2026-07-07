@@ -109,17 +109,22 @@
     }
 
     // Pin (or clear) one surface's exception. Optimistic through vaPrefs.
+    // The PATCH names only gender_coding — the server merges per field, so a
+    // pin (or an inherit reset) can never wipe the surface's other stored
+    // display prefs (e.g. Practice's feedback_mode; a null body cleared the
+    // whole entry).
     function setSurface(surface, mode) {
       if (!prefs || !prefs.patch) return Promise.reject(new Error("no prefs store"));
       var body = {};
-      body[surface] = mode === "inherit" ? null : { gender_coding: mode };
+      body[surface] = { gender_coding: mode };
       var current = prefs.get();
       var optimistic;
       if (current) {
         optimistic = JSON.parse(JSON.stringify(current));
         var sd = optimistic.surface_display || {};
-        if (mode === "inherit") delete sd[surface];
-        else sd[surface] = { gender_coding: mode };
+        var entry = sd[surface] || {};
+        entry.gender_coding = mode; // merge — keep the entry's other fields
+        sd[surface] = entry;
         optimistic.surface_display = sd;
       }
       return prefs.patch({ surface_display: body }, optimistic);
@@ -137,13 +142,22 @@
         if (!r.ok) throw new Error("config save failed (" + r.status + ")");
         globalOn = !!on;
         notify();
+        // Reset every surface's gender override to inherit — per field, so
+        // the reset touches ONLY gender_coding and other stored surface
+        // display prefs (Practice's feedback_mode) survive the Settings flip.
         var clears = {};
-        SURFACES.forEach(function (s) { clears[s] = null; });
+        SURFACES.forEach(function (s) { clears[s] = { gender_coding: "inherit" }; });
         var current = prefs && prefs.get ? prefs.get() : null;
         var optimistic;
         if (current) {
           optimistic = JSON.parse(JSON.stringify(current));
-          optimistic.surface_display = {};
+          var sd = optimistic.surface_display || {};
+          SURFACES.forEach(function (s) {
+            var entry = sd[s] || {};
+            entry.gender_coding = "inherit";
+            sd[s] = entry;
+          });
+          optimistic.surface_display = sd;
         }
         if (!prefs || !prefs.patch) return null;
         // The override reset is best-effort: the global flip already landed,

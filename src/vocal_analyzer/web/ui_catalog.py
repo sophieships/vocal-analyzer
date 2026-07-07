@@ -106,12 +106,19 @@ _STUDIO_BLOCKS = (
 # families with a realtime stream. Default (no saved layout) is pitch only.
 _PRACTICE_BLOCKS = (
     BlockType("exercise_select", "Exercise selector"),
+    # Guided session ladder (warmup → drill → phrase → carryover). Render-only,
+    # driven by the server session_plan — not user-addable/removable.
+    BlockType("session_plan", "Guided session ladder"),
     BlockType(
         "ring",
         "Feedback ring",
         accepts_fields=True,
         allowed_fields=("f0", "formant_dispersion"),
     ),
+    # Live exercise-contour score strip (drill/phrase), from packet.exercise.
+    BlockType("exercise_contour", "Exercise contour score"),
+    # External-focus cue card under the gauges.
+    BlockType("cue", "External-focus cue"),
     BlockType("target_band", "Target band"),
     BlockType("trace", "Live trace"),
     BlockType("summary", "Session summary"),

@@ -257,6 +257,90 @@ assert.strictEqual(
   'leading/trailing gaps consume x slots without drawing'
 );
 
+// contourPath: target points mapped to exercise-time x, value y (like the gauge)
+assert.strictEqual(L.contourPath([], 8, 100, 200, 560, 64), '', 'no targets -> empty');
+const oneTarget = [{ time_s: 0, value: 150 }];
+assert.strictEqual(L.contourPath(oneTarget, 0, 100, 200, 560, 64), '', 'zero duration -> empty');
+assert.strictEqual(
+  L.contourPath([{ time_s: 0, value: 100 }, { time_s: 8, value: 200 }], 8, 100, 200, 560, 64),
+  'M 0.0 64.0 L 560.0 0.0',
+  'a rising glide maps end-to-end, low value at the bottom'
+);
+// midpoint target lands halfway across and halfway up
+assert.strictEqual(
+  L.contourPath([{ time_s: 0, value: 100 }, { time_s: 4, value: 150 }, { time_s: 8, value: 200 }],
+    8, 100, 200, 560, 64),
+  'M 0.0 64.0 L 280.0 32.0 L 560.0 0.0',
+  'midpoint target at half width / half height'
+);
+
+// contourObservedPoint: frame timestamp (looped) -> x, observed value -> y
+const nullObs = { observed_value: null, timestamp_s: 1 };
+assert.strictEqual(L.contourObservedPoint(nullObs, 8, 100, 200, 560, 64), null, 'null observed');
+let cp = L.contourObservedPoint({ observed_value: 150, timestamp_s: 4 }, 8, 100, 200, 560, 64);
+assert.ok(Math.abs(cp.x - 280) < 1e-6 && Math.abs(cp.y - 32) < 1e-6, 'observed on the contour');
+// timestamp beyond the duration loops back
+cp = L.contourObservedPoint({ observed_value: 100, timestamp_s: 8 }, 8, 100, 200, 560, 64);
+assert.ok(Math.abs(cp.x - 0) < 1e-6, 't == duration loops to x=0');
+
+// contourTracePath: breaks on a backwards x (a loop wrap) and on nulls
+assert.strictEqual(L.contourTracePath([]), '', 'empty -> empty');
+assert.strictEqual(
+  L.contourTracePath([{ x: 0, y: 10 }, { x: 100, y: 20 }, { x: 40, y: 30 }]),
+  'M 0.0 10.0 L 100.0 20.0 M 40.0 30.0',
+  'a backwards x starts a fresh segment (loop wrap)'
+);
+assert.strictEqual(
+  L.contourTracePath([{ x: 0, y: 10 }, null, { x: 20, y: 30 }]),
+  'M 0.0 10.0 M 20.0 30.0',
+  'a null breaks the run'
+);
+
+// onContourPercent: within/scored -> %, null before anything is scored
+assert.strictEqual(L.onContourPercent(0, 0), null, 'nothing scored -> null');
+assert.strictEqual(L.onContourPercent(3, 4), 75, '3 of 4 within -> 75%');
+assert.strictEqual(L.onContourPercent(0, 5), 0, 'none within -> 0%, not null');
+
+// recentPercentAverage: prefers same-exercise records, falls back to all
+assert.strictEqual(L.recentPercentAverage([], 'Glide'), null, 'no records -> null');
+assert.strictEqual(L.recentPercentAverage(null, 'Glide'), null, 'null records -> null');
+const recs = [
+  { exercise: 'Glide', percent_in_target: 60 },
+  { exercise: 'Glide', percent_in_target: 80 },
+  { exercise: 'Chant', percent_in_target: 20 },
+];
+assert.strictEqual(L.recentPercentAverage(recs, 'Glide'), 70, 'averages matching exercise (60,80)');
+assert.strictEqual(
+  L.recentPercentAverage(recs, 'Unseen'),
+  (60 + 80 + 20) / 3,
+  'no exercise match -> falls back to all records'
+);
+assert.strictEqual(
+  L.recentPercentAverage(recs, null),
+  (60 + 80 + 20) / 3,
+  'no title -> all records'
+);
+// non-numeric percent_in_target entries are ignored
+const mixed = [
+  { exercise: 'x', percent_in_target: 'bad' },
+  { exercise: 'x', percent_in_target: 50 },
+];
+assert.strictEqual(L.recentPercentAverage(mixed, 'x'), 50, 'non-numeric percent dropped');
+// "recent" is windowed: only the newest 10 matching records count (records
+// arrive newest-first), so months-old takes can't drag the comparison.
+const manyRecs = [];
+for (let i = 0; i < 10; i++) manyRecs.push({ exercise: 'x', percent_in_target: 80 });
+for (let i = 0; i < 30; i++) manyRecs.push({ exercise: 'x', percent_in_target: 20 });
+assert.strictEqual(L.recentPercentAverage(manyRecs, 'x'), 80, 'only the newest 10 count');
+
+// percentDelta: direction with a small deadband; null average -> null
+assert.strictEqual(L.percentDelta(70, null), null, 'no average -> null');
+assert.strictEqual(L.percentDelta(70, 62).direction, 'up', 'above average -> up');
+assert.strictEqual(L.percentDelta(70, 62).delta, 8, 'delta is current - average');
+assert.strictEqual(L.percentDelta(55, 62).direction, 'down', 'below average -> down');
+assert.strictEqual(L.percentDelta(62.5, 62).direction, 'flat', 'within deadband -> flat');
+assert.strictEqual(L.percentDelta(null, 62), null, 'null current -> null');
+
 // describeArc / polar are well-formed
 const d = L.describeArc(150, 150, 120, 135, 405);
 assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc path shape: ' + d);

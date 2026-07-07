@@ -17,6 +17,7 @@
   "use strict";
 
   var L = window.vaPracticeLogic;
+  var SP = window.vaSessionPlan;
   var api = window.apiClient;
   var view = document.getElementById("practice-view");
   if (!L || !api || !view) return;
@@ -33,6 +34,11 @@
   // Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
   // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
   var TRACE_LEN = 400;
+  // Exercise-contour strip geometry (viewBox units) + how many observed points
+  // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
+  // the strip; the cap bounds memory during a long take).
+  var CONTOUR_W = 560, CONTOUR_H = 64;
+  var CONTOUR_POINTS_MAX = 600;
   var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
   var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
@@ -101,6 +107,24 @@
     resInTargetS: 0, // of that, time the settled estimate sat in the zone
     gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
     gauges: [],
+    // Guided session ladder (session-plan-logic.js). `plan` is the normalized
+    // server plan (or null → free-practice-only); `sessionMachine` tracks the
+    // per-visit rung. Both stay null until the exercises endpoint resolves.
+    plan: null,
+    sessionMachine: null,
+    // Self-controlled feedback fading (guide/glance/blind), from the saved
+    // surface_display.practice.feedback_mode pref. A carryover stage overrides
+    // it to blind (resolveFeedbackMode); the tallies accrue in every mode.
+    feedbackMode: "guide",
+    // Live exercise-contour scoring, driven by packet.exercise (ExerciseFrameScore).
+    // Populated when a drill/phrase exercise with a target contour is armed.
+    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
+    // Recap: the ear-first self-rating for the current take (null until rated),
+    // and the loaded practice records used to compute the "vs recent" delta
+    // (failure tracked so the recap never claims "your first take" on a blip).
+    selfRating: null,
+    practiceRecords: [],
+    practiceRecordsFailed: false,
   };
   // DOM handles created in build()
   var ui = {};
@@ -182,6 +206,11 @@
     { key: "pitch", label: "Pitch", fields: ["f0"] },
     { key: "resonance", label: "Resonance", fields: ["formant_dispersion"] },
     { key: "both", label: "Both", fields: ["f0", "formant_dispersion"] },
+  ];
+  var FEEDBACK_CHOICES = [
+    { key: "guide", label: "Guide" },
+    { key: "glance", label: "Glance" },
+    { key: "blind", label: "Blind" },
   ];
 
   // ── gauges ──────────────────────────────────────────────────────────────────
@@ -453,6 +482,72 @@
     rebuildGauges();
   }
 
+  // ── feedback fading (guide/glance/blind) ─────────────────────────────────
+  // The saved surface feedback mode, defaulting to guide for a missing/unknown
+  // value (keeps today's always-on gauges).
+  function savedFeedbackMode(prefs) {
+    var sd = prefs && prefs.surface_display && prefs.surface_display.practice;
+    var mode = sd && sd.feedback_mode;
+    return SP && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
+  }
+
+  // The active stage's kind (carryover forces blind), or null in free practice.
+  function activeStageKind() {
+    if (!state.sessionMachine) return null;
+    var v = state.sessionMachine.view();
+    return v.activeStage ? v.activeStage.stageKind : null;
+  }
+
+  // Drive the fade from the effective mode: sets data-fb on the practice main
+  // (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
+  // segmented control. Stats keep accruing — only the visuals change.
+  function applyFeedbackMode() {
+    if (!ui.main || !SP) return;
+    var effective = SP.resolveFeedbackMode(state.feedbackMode, activeStageKind());
+    ui.main.setAttribute("data-fb", effective);
+    var forced = SP.stageForcesBlind(activeStageKind());
+    FEEDBACK_CHOICES.forEach(function (choice) {
+      var btn = ui.feedbackButtons[choice.key];
+      if (!btn) return;
+      var on = choice.key === state.feedbackMode;
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      // A carryover stage locks the control to blind (ear-first by design).
+      btn.disabled = forced;
+      btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
+    });
+  }
+
+  // Persist the feedback mode as surface_display.practice.feedback_mode through
+  // the shared prefs store (optimistic; the subscription reconciles/reverts).
+  // Mirrors setGauges: applies locally first so a click before the prefs GET
+  // resolves still lands and still PATCHes. The PATCH names ONLY feedback_mode —
+  // the server merges per field, so this can never clobber a stored
+  // gender_coding (the old whole-object body reset it to "inherit" whenever the
+  // click raced the prefs GET).
+  function setFeedbackMode(mode) {
+    if (!SP || SP.FEEDBACK_MODES.indexOf(mode) === -1 || mode === state.feedbackMode) return;
+    state.feedbackMode = mode;
+    applyFeedbackMode();
+    var P = window.vaPrefs;
+    var prefs = P && P.get ? P.get() : null;
+    if (P && P.patch) {
+      var optimistic = null;
+      if (prefs) {
+        optimistic = JSON.parse(JSON.stringify(prefs));
+        optimistic.surface_display = optimistic.surface_display || {};
+        var entry = optimistic.surface_display.practice || {};
+        entry.feedback_mode = mode; // merge — keep any stored gender_coding
+        optimistic.surface_display.practice = entry;
+      }
+      P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)
+        .catch(function (err) {
+          console.warn("Practice feedback mode failed to save", err);
+          setStatus("Couldn't save the feedback mode.");
+        });
+    }
+  }
+
   function practiceLayoutBlocks(prefs) {
     var saved = prefs && prefs.layout && prefs.layout.practice;
     var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
@@ -535,6 +630,57 @@
       ui.gaugePicker.appendChild(btn);
     });
     ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
+    // Self-controlled feedback fading (prototype's Feedback segmented control):
+    // Guide shows the gauges, Glance dims them (hover-to-peek, CSS), Blind hides
+    // them for an ear-first take. Persisted as surface_display.practice.
+    ui.feedbackButtons = {};
+    ui.feedbackControl = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Feedback fading" } });
+    FEEDBACK_CHOICES.forEach(function (choice) {
+      var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
+        on: { click: function () { setFeedbackMode(choice.key); } } });
+      ui.feedbackButtons[choice.key] = btn;
+      ui.feedbackControl.appendChild(btn);
+    });
+    // Live exercise-contour strip (prototype's glide-contour + on-contour %):
+    // the target contour (mint) with the live observed trace (amber) plotted on
+    // the same exercise-time axis, plus the running on-contour percentage. Shown
+    // only for a drill/phrase exercise that has a contour; driven by
+    // packet.exercise (already streamed, previously ignored here).
+    ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
+    ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--mint-ink)", text: "—" });
+    ui.contourTarget = svgEl("path", { fill: "none", stroke: "color-mix(in srgb, var(--mint) 45%, transparent)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+    ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-fill)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+    ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-fill)", cx: "0", cy: "0", visibility: "hidden" });
+    var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
+    contourSvg.appendChild(ui.contourTarget);
+    contourSvg.appendChild(ui.contourTrace);
+    contourSvg.appendChild(ui.contourDot);
+    ui.contourStrip = el("div", { class: "contour-strip rule pt-4 mt-4 w-full", attrs: { "data-block": "exercise_contour" }, style: "display:none", children: [
+      el("div", { class: "flex items-center justify-between mb-2", children: [ui.contourLabel, ui.contourPct] }),
+      contourSvg,
+    ] });
+    // The gauges live inside a zone CSS can dim (glance) or hide (blind); the
+    // reducers/tallies keep running regardless, so stats accumulate in any mode.
+    ui.peekHint = el("p", { class: "peek-hint text-fog2 text-xs text-center mt-3", text: "gauges dimmed — hover to peek, or trust your ear" });
+    ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.contourStrip, ui.peekHint] });
+    // Blind mode replaces the gauges with a calm ear-first card (breathing dot
+    // via the bundle's `breathe` keyframe — inline styled, no innerHTML).
+    ui.blindCard = el("div", { class: "blind-card w-full flex-col items-center justify-center text-center", style: "min-height:20rem;gap:1.1rem", children: [
+      el("span", { attrs: { "aria-hidden": "true" }, style: "width:14px;height:14px;border-radius:999px;background:var(--azure);box-shadow:0 0 22px color-mix(in srgb, var(--azure) 55%, transparent);animation:breathe 2.2s ease-in-out infinite" }),
+      el("div", { children: [
+        el("div", { class: "font-700 text-lg", text: "Just you and your ear." }),
+        el("p", { class: "text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed", text: "Still listening — you'll get the full read in the recap." }),
+      ] }),
+    ] });
+    // External-focus cue card (prototype): the exercise's coaching cue in
+    // "brighter, like calling across a room" language — never internal-focus
+    // ("raise your larynx"). Stays visible in every feedback mode; hidden for
+    // free practice (no cue). Copy comes from exercise.cue.
+    ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
+    ui.cueCard = el("div", { class: "cue-card mt-5 rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
+      el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
+      ui.cueText,
+    ] });
     // The hero's left bay is a two-state machine: live gauges while idle or
     // running, the session recap once a take ends. The recap borrows the same
     // prime space the gauges held, so the whole decision — headline, numbers,
@@ -543,11 +689,16 @@
       // Gauge choice is per-surface customization: persisted as the ring
       // block's fields in preferences.layout.practice (additive, catalog-
       // validated), so it survives reloads like any layout edit.
-      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4", children: [
+      el("div", { class: "w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
         el("p", { class: "kicker", text: "Live gauges" }),
-        ui.gaugePicker,
+        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
+          ui.gaugePicker,
+          ui.feedbackControl,
+        ] }),
       ] }),
-      ui.gaugesRow,
+      ui.gaugeZone,
+      ui.blindCard,
+      ui.cueCard,
     ] });
     ui.recapPanel = buildRecap();
     // Post-save confirmation that says where the session went (it reads as
@@ -558,7 +709,34 @@
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
+    // Guided session ladder (prototype's left column, laid out here as a
+    // full-width stepper above the cockpit so it stays additive to the existing
+    // two-column hero). Hidden until a session_plan resolves (no plan = never
+    // shown); the free-practice escape hatch keeps the rail VISIBLE so a rung
+    // click can resume the guided session.
+    ui.sessionRailTitle = el("span", { class: "text-fog text-sm font-600", text: "" });
+    ui.sessionRailStages = el("div", { class: "session-ladder mt-4" });
+    ui.sessionRailRationale = el("p", { class: "text-fog2 text-xs leading-relaxed mt-4", text: "" });
+    ui.freePracticeLink = el("a", {
+      class: "edit-pencil text-xs font-600",
+      attrs: { href: "#", role: "button" },
+      text: "switch to free practice",
+      on: { click: function (e) { e.preventDefault(); switchToFreePractice(); } },
+    });
+    ui.sessionRail = el("section", { class: "reveal rule pt-5 pb-1", attrs: { "data-block": "session_plan" }, style: "display:none", children: [
+      el("div", { class: "flex items-center justify-between gap-4 flex-wrap", children: [
+        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
+          el("p", { class: "kicker", text: "Today's session" }),
+          ui.sessionRailTitle,
+        ] }),
+        ui.freePracticeLink,
+      ] }),
+      ui.sessionRailStages,
+      ui.sessionRailRationale,
+    ] });
+
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
+    main.appendChild(ui.sessionRail);
 
     // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
     // on the left; live status + Stop + amber mic Start on the right. The
@@ -669,6 +847,7 @@
     ui.main = main;
     view.appendChild(main);
     rebuildGauges();
+    applyFeedbackMode(); // seed data-fb from the default before prefs resolve
   }
 
   var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no scoring.";
@@ -718,6 +897,181 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+    // External-focus cue card: shown when the exercise carries a cue, hidden
+    // for free practice (or an exercise without one).
+    if (ui.cueCard) {
+      var cue = exercise && exercise.cue;
+      ui.cueText.textContent = cue || "";
+      ui.cueCard.style.display = cue ? "" : "none";
+    }
+    setupExerciseContour(); // (re)draw or hide the live contour for this exercise
+  }
+
+  // ── guided session ladder ────────────────────────────────────────────────
+  // A short stage-kind + duration caption for a rail rung ("warmup · 2 min").
+  function stageMeta(stage) {
+    var parts = [];
+    if (stage.stageKind) parts.push(stage.stageKind);
+    if (stage.durationS != null) parts.push(Math.round(stage.durationS / 60) + " min");
+    if (stage.stageKind === "carryover") parts.push("no gauges");
+    return parts.join(" · ");
+  }
+
+  // Render the ladder from the machine's view. Each rung is a button (keyboard
+  // reachable) that jumps to that stage; done/active states drive the styling.
+  function renderSessionPlan() {
+    if (!ui.sessionRail || !state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    ui.sessionRailTitle.textContent = v.title ? v.title + (v.free ? " · free practice" : "") : "";
+    ui.sessionRailRationale.textContent = v.rationale || "";
+    while (ui.sessionRailStages.firstChild) {
+      ui.sessionRailStages.removeChild(ui.sessionRailStages.firstChild);
+    }
+    v.stages.forEach(function (stage, i) {
+      var badge = stage.status === "done" ? "✓" : String(i + 1);
+      ui.sessionRailStages.appendChild(el("button", {
+        class: "stage stage-" + stage.status,
+        attrs: { type: "button", "aria-current": stage.status === "active" ? "step" : "false" },
+        on: { click: function () { selectStage(i); } },
+        children: [
+          el("span", { class: "st-idx", attrs: { "aria-hidden": "true" }, text: badge }),
+          el("span", { class: "flex flex-col text-left", children: [
+            el("span", { class: "font-600 text-sm", text: stage.title }),
+            el("span", { class: "text-fog2 text-xs mt-0.5 mono", text: stageMeta(stage) }),
+          ] }),
+        ],
+      }));
+    });
+    ui.sessionRail.style.display = "";
+  }
+
+  // Point the exercise selection at the active stage's exercise (guided
+  // default) and keep the transport select + rail labels in step. In free mode
+  // the select is left alone (the rail/feedback still re-render).
+  function applyActiveStage() {
+    if (!state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    if (v.activeStage && state.exercisesById[v.activeStage.exerciseId]) {
+      state.exercise = v.activeStage.exerciseId;
+      if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
+      updateExerciseInfo();
+      renderSessionStats();
+    } else if (v.activeStage) {
+      // The plan referenced an exercise the library didn't deliver — a server
+      // regression that would otherwise present as a silently dead rung.
+      console.warn("Practice plan stage references unknown exercise", v.activeStage.exerciseId);
+    }
+    renderSessionPlan();
+    applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
+  }
+
+  // Rail click: jump to a stage (also clears the free-practice escape).
+  function selectStage(index) {
+    if (!state.sessionMachine || state.running) return;
+    state.sessionMachine.select(index);
+    applyActiveStage();
+  }
+
+  // The transport's "switch to free practice" escape hatch: drop guided
+  // sequencing and fall back to today's free-practice behaviour exactly.
+  function switchToFreePractice() {
+    if (!state.sessionMachine || state.running) return;
+    state.sessionMachine.switchToFree();
+    state.exercise = "";
+    if (ui.exerciseSelect) ui.exerciseSelect.value = "";
+    updateExerciseInfo();
+    renderSessionStats();
+    renderSessionPlan();
+  }
+
+  // Advance the ladder after a take is saved or discarded (plan progress is
+  // per-visit; nothing is persisted server-side). Moves to the next rung.
+  function advanceStage() {
+    if (!state.sessionMachine) return;
+    var v = state.sessionMachine.view();
+    if (v.free || !v.activeStage) return;
+    state.sessionMachine.advance();
+    applyActiveStage();
+  }
+
+  // ── live exercise contour ────────────────────────────────────────────────
+  // The [min,max] display range for an exercise's metric (matches the gauges).
+  function contourMetricRange(exercise) {
+    return exercise && exercise.metric === "formant_dispersion_hz"
+      ? { min: RES_MIN, max: RES_MAX }
+      : { min: PITCH_MIN, max: PITCH_MAX };
+  }
+
+  // Only drill/phrase exercises with target points carry a live contour STRIP.
+  // The server still scores every armed exercise (a warmup streams score
+  // frames like any other); this only decides whether the strip renders —
+  // warmup keeps its gentle no-numbers framing, carryover stays ear-first, and
+  // free practice has no exercise at all.
+  function exerciseHasContour(exercise) {
+    return !!(
+      exercise &&
+      (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&
+      exercise.targets &&
+      exercise.targets.length
+    );
+  }
+
+  // Draw the target contour for the armed exercise and reset the live tally, or
+  // hide the strip when the current selection has no contour. Called whenever
+  // the exercise selection changes (manual pick or a stage advance).
+  function setupExerciseContour() {
+    if (!ui.contourStrip) return;
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    if (!exerciseHasContour(exercise)) {
+      state.contour.active = false;
+      ui.contourStrip.style.display = "none";
+      return;
+    }
+    var range = contourMetricRange(exercise);
+    state.contour = {
+      active: true,
+      id: exercise.id,
+      duration: exercise.duration_s,
+      min: range.min,
+      max: range.max,
+      within: 0,
+      scored: 0,
+      points: [],
+    };
+    ui.contourTarget.setAttribute(
+      "d",
+      L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
+    );
+    ui.contourTrace.setAttribute("d", "");
+    ui.contourDot.setAttribute("visibility", "hidden");
+    ui.contourLabel.textContent = exercise.title + " contour";
+    ui.contourPct.textContent = "—";
+    ui.contourStrip.style.display = "";
+  }
+
+  // Fold one streamed exercise-frame score into the live contour: accumulate the
+  // on-contour tally, plot the observed point, and refresh the trace + %.
+  function renderExerciseContour(score) {
+    var c = state.contour;
+    if (!c.active || !score || score.exercise_id !== c.id) return;
+    // Tally only frames with a real verdict: a malformed score frame (observed
+    // value but no boolean within_target) must not silently count as a miss.
+    if (score.observed_value != null && typeof score.within_target === "boolean") {
+      c.scored += 1;
+      if (score.within_target) c.within += 1;
+    }
+    var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
+    // A null (unvoiced / missing metric) breaks the trace so a gap shows.
+    c.points.push(pt);
+    if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
+    ui.contourTrace.setAttribute("d", L.contourTracePath(c.points));
+    if (pt) {
+      ui.contourDot.setAttribute("cx", pt.x.toFixed(1));
+      ui.contourDot.setAttribute("cy", pt.y.toFixed(1));
+      ui.contourDot.setAttribute("visibility", "visible");
+    }
+    var pct = L.onContourPercent(c.within, c.scored);
+    ui.contourPct.textContent = pct == null ? "—" : "on contour " + pct + "%";
   }
 
   function scoreCell(label, valueNode) {
@@ -732,20 +1086,95 @@
   // decision this state holds — Save or Discard.
   function buildRecap() {
     ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
-    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-7 text-center" });
+    // Listen-back: the held take's own audio (GET /jobs/{id}/audio). Native
+    // controls keep it accessible; the block hides when the take wasn't held
+    // (a connection drop leaves no audio, so the recap degrades to numbers).
+    ui.recapAudio = el("audio", { class: "w-full mt-3", attrs: { controls: "", preload: "none" },
+      // With preload=none a 404 (the held take expired and was reaped) only
+      // surfaces when the user presses play — swap the dead native player for
+      // an honest note instead of a browser-generic error.
+      on: { error: function () {
+        if (!ui.recapAudio.getAttribute("src")) return; // src cleared, not a load failure
+        ui.recapAudio.style.display = "none";
+        ui.recapAudioGone.style.display = "";
+      } } });
+    ui.recapAudioGone = el("p", { class: "text-fog2 text-sm mt-3", style: "display:none",
+      text: "The take's audio is no longer available to play back." });
+    ui.recapPlayer = el("div", { class: "recap-player w-full", style: "display:none", children: [
+      el("p", { class: "kicker justify-center mb-2", text: "Listen back first" }),
+      ui.recapAudio,
+      ui.recapAudioGone,
+    ] });
+    // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
+    // OR explicitly asks to see them — the ear leads, and it is never forced.
+    ui.ratingDots = [];
+    var dotsRow = el("div", { class: "flex items-center justify-center gap-2.5 mt-3" });
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: "not yet" }));
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var dot = el("button", { class: "rate-dot", text: String(n),
+        attrs: { type: "button", "aria-label": n + " of 5" },
+        on: { click: function () { rateTake(n); } } });
+      ui.ratingDots.push(dot);
+      dotsRow.appendChild(dot);
+    });
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "that's her" }));
+    ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
+      el("p", { class: "font-600", text: "How close did that sound to the voice you're building?" }),
+      el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
+      dotsRow,
+      el("a", { class: "reset-link mt-3 inline-block", attrs: { href: "#", role: "button" },
+        text: "show the numbers without rating",
+        on: { click: function (e) { e.preventDefault(); revealNumbers(); } } }),
+    ] });
+    // The numbers, blurred until rated/skipped. summaryStats keeps its existing
+    // shape (finishSession fills it) so the objective read is unchanged.
+    ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-5 text-center" });
+    ui.recapDelta = el("p", { class: "text-fog2 text-sm mt-4 leading-relaxed", text: "" });
+    ui.numbersBlock = el("div", { class: "recap-numbers blurred w-full mt-6", children: [
+      el("p", { class: "kicker justify-center mb-3", text: "Now the numbers" }),
+      ui.summaryStats,
+      ui.recapDelta,
+    ] });
     ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
     ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
     ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+    // Saving a take in a guided session also advances the ladder; say so.
+    ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
     // Save failures report here, under the button the user just clicked —
     // the top-bar status line is across the page and easy to miss.
     ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)" });
     return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
-      el("p", { class: "kicker justify-center mb-2", text: "Session summary" }),
+      el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
       ui.summaryHeadline,
-      ui.summaryStats,
+      ui.recapPlayer,
+      ui.ratingBlock,
+      ui.numbersBlock,
       ui.summaryActions,
+      ui.saveHint,
       ui.saveError,
     ] });
+  }
+
+  // Ear-first rating: record the 1–5 self-rating, light the dots up to it, and
+  // reveal the numbers. Ignored once the take has been saved (buttons gone).
+  function rateTake(n) {
+    state.selfRating = n;
+    ui.ratingDots.forEach(function (dot, i) { dot.classList.toggle("on", i < n); });
+    revealNumbers();
+  }
+
+  // Reveal the objective numbers (un-blur). Reached by rating or by the explicit
+  // "show the numbers" escape — the gate never forces a rating.
+  function revealNumbers() {
+    if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+  }
+
+  // Reset the rating gate for a fresh recap: clear the rating, re-blur the
+  // numbers, and dim every dot.
+  function resetRatingGate() {
+    state.selfRating = null;
+    if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
+    (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); });
   }
 
   function showRecap() {
@@ -787,6 +1216,7 @@
     state.inTargetS = 0;
     state.resStableS = 0;
     state.resInTargetS = 0;
+    state.selfRating = null;
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
@@ -796,6 +1226,7 @@
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
     renderSessionStats(); // reset the cells to "—" and label them per metric
+    setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
@@ -939,6 +1370,9 @@
       }
     }
     renderSessionStats();
+    // Live exercise-contour score (packet.exercise = ExerciseFrameScore); a
+    // no-op unless a drill/phrase contour is armed for this exercise.
+    if (packet && packet.exercise) renderExerciseContour(packet.exercise);
 
     if (voicedF0 != null) {
       state.pitchSamples.push(voicedF0);
@@ -959,6 +1393,10 @@
     // exercise field is a display label (PracticeRecordCreate), so store the
     // human title, not the library id the select carries.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    // Snapshot the guided-session context the take was practiced under, so Save
+    // records what was actually done even though resetTransport re-enables the
+    // controls (and a stage advance may move on) before Save is clicked.
+    var stageKind = activeStageKind();
     state.lastSummary = {
       duration: durationS,
       summary: summary,
@@ -972,9 +1410,29 @@
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
       heldJobId: state.heldJobId,
+      // Guided-session metadata. stage_kind/plan_id are null in free practice;
+      // feedback_mode always records the effective mode (fading works in free
+      // practice too, so a free take honestly carries "guide"/"glance"/"blind").
+      feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind) : state.feedbackMode,
+      stageKind: stageKind,
+      planId: state.plan ? state.plan.planId : null,
     };
     state.heldJobId = null;
     resetTransport("Stopped.");
+    resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
+
+    // Listen-back player: point it at the held take's audio, or hide it when
+    // there is no held job (a connection drop left no audio to review). A
+    // fresh recap re-arms the player; a load failure swaps in the gone-note.
+    if (state.lastSummary.heldJobId && api.getJobAudio) {
+      ui.recapAudio.style.display = "";
+      ui.recapAudioGone.style.display = "none";
+      ui.recapAudio.setAttribute("src", api.getJobAudio(state.lastSummary.heldJobId));
+      ui.recapPlayer.style.display = "";
+    } else {
+      ui.recapAudio.removeAttribute("src");
+      ui.recapPlayer.style.display = "none";
+    }
 
     ui.summaryHeadline.textContent =
       clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
@@ -994,12 +1452,35 @@
           el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
         ] }));
       });
+    // Delta vs the user's recent average for this exercise (loaded practice
+    // records) — supportive framing. Three honest branches: a real comparison,
+    // a records-fetch failure (must NOT claim "your first" to someone with
+    // months of history), and a genuinely empty log.
+    var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
+    var delta = L.percentDelta(summary.percentInTarget, recentAvg);
+    ui.recapDelta.textContent = delta
+      ? recapDeltaText(delta)
+      : (state.practiceRecordsFailed
+        ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
+        : "This one's your first for this exercise — future takes will compare against it.");
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.saveBtn.disabled = false;
+    // The "moves you to the next stage" hint only applies inside a guided ladder.
+    ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
     ui.saveError.style.display = "none";
     showRecap();
+  }
+
+  // Supportive one-liner for the in-band delta vs the recent average. Never
+  // punitive: a dip reads as "a little under", not a failure.
+  function recapDeltaText(delta) {
+    var avg = Math.round(delta.average);
+    var mag = Math.abs(Math.round(delta.delta));
+    if (delta.direction === "up") return "Up " + mag + " points from your recent " + avg + "% average.";
+    if (delta.direction === "down") return "A little under your recent " + avg + "% average — some days sit lower, that's normal.";
+    return "Right around your recent " + avg + "% average.";
   }
 
   function discardSummary() {
@@ -1015,6 +1496,7 @@
       });
     }
     showGauges();
+    advanceStage(); // a discarded take still completes its rung — move onward
   }
 
   // After a linked Save, follow the analysis to its terminal state — no
@@ -1089,6 +1571,13 @@
           median_dispersion_hz: s.summary.medianDispersion,
           target_low: state.target.low,
           target_high: state.target.high,
+          // Guided-session metadata (stage_kind/plan_id null in free practice;
+          // feedback_mode always set — see finishSession's snapshot). The
+          // self-rating is read now — the user set it in the recap before Save.
+          self_rating: state.selfRating,
+          feedback_mode: s.feedbackMode,
+          stage_kind: s.stageKind,
+          plan_id: s.planId,
           // Never link a session that will not exist — a dangling id renders
           // as "no session" on Home, which would bury the expiry silently.
           session_id: outcome.linked ? s.heldJobId : null,
@@ -1115,6 +1604,8 @@
       if (outcome.linked) watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
       showGauges();
+      advanceStage(); // move the ladder to the next rung after a saved take
+      loadPracticeRecords(); // keep the recap delta fresh for the next take
       ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.error("Practice save failed", err);
@@ -1176,9 +1667,39 @@
         state.exercisesById[ex.id] = ex;
         ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
       });
+      // Build the guided ladder from the server plan (tolerant: a missing or
+      // empty plan leaves the rail collapsed and free practice as-is). A plan
+      // that was PRESENT but normalized away is a server regression — say so,
+      // or a garbage payload is indistinguishable from the feature not existing.
+      var plan = SP ? SP.normalizePlan(data && data.session_plan) : null;
+      if (plan) {
+        state.plan = plan;
+        state.sessionMachine = SP.createSessionMachine(plan);
+        applyActiveStage();
+      } else if (data && data.session_plan) {
+        console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
+      }
     }).catch(function (err) {
       state.exercisesLoading = false;
       console.warn("Practice exercise list failed; free practice only until it loads.", err);
+    });
+  }
+
+  // Load recent practice records so the recap can show a "vs your recent
+  // average" delta. Best-effort — a failure never blocks the surface — but
+  // tracked: the recap must render "couldn't load", not the factually wrong
+  // "your first take", to a user with history behind a failed fetch.
+  function loadPracticeRecords() {
+    if (!api.practiceRecords) return Promise.resolve();
+    return fetch(api.practiceRecords()).then(function (r) {
+      if (!r.ok) throw new Error("practice records fetch failed (" + r.status + ")");
+      return r.json();
+    }).then(function (data) {
+      state.practiceRecords = (data && data.items) || [];
+      state.practiceRecordsFailed = false;
+    }).catch(function (err) {
+      state.practiceRecordsFailed = true;
+      console.warn("Practice records load failed; the recap says so instead of a delta.", err);
     });
   }
 
@@ -1230,6 +1751,7 @@
       loadTarget();
       loadExercises();
       loadProfileName();
+      loadPracticeRecords();
       updateProvenance();
       return;
     }
@@ -1239,6 +1761,7 @@
     // if a fetch fails; the safety timer guards against a hung request.
     showLoader(true);
     loadExercises(); // non-blocking: fills the (closed) exercise select in place
+    loadPracticeRecords(); // non-blocking: seeds the recap's "vs recent" delta
     var revealed = false;
     function reveal() {
       if (revealed) return;
@@ -1261,6 +1784,9 @@
   if (window.vaPrefs && window.vaPrefs.subscribe) {
     window.vaPrefs.subscribe(function (prefs) {
       updateProvenance(); // override edits change the band's provenance line
+      // Follow the saved feedback mode (this surface's control, boot, or another tab).
+      state.feedbackMode = savedFeedbackMode(prefs);
+      applyFeedbackMode();
       var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
       if (fields.join(",") === state.gaugeFields.join(",")) {
         syncGaugePicker();
@@ -1280,5 +1806,10 @@
   // drives the real finishSession() to render the post-Stop recap — the
   // post-stop summary DOM is the testable half; live-mic streaming is not.
   // Never read by production code; the surface attaches it once, at IIFE close.
-  window._practiceTestHooks = { finishSession: finishSession, state: state };
+  window._practiceTestHooks = {
+    finishSession: finishSession,
+    handlePacket: handlePacket,
+    applyFeedbackMode: applyFeedbackMode,
+    state: state,
+  };
 })();

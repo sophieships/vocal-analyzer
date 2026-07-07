@@ -1,0 +1,12 @@
+{
+  "view": "practice",
+  "fetch": {
+    "practiceRecords": { "items": [] }
+  },
+  "practice": {
+    "target": { "low": 165, "high": 255 },
+    "durationSeconds": 30,
+    "voicedSeconds": 20,
+    "pitchSamples": [190, 195, 188]
+  }
+}

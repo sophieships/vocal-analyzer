@@ -18,8 +18,15 @@ ExerciseKind: TypeAlias = Literal[
     "chant",
     "intonation",
     "resonance_target",
+    "sovte_warmup",
+    "phrase_read",
+    "carryover_prompt",
 ]
 ExerciseMetric: TypeAlias = Literal["pitch_hz", "formant_dispersion_hz"]
+# Where an exercise sits in a guided session ladder (warmup → drill → phrase →
+# carryover). Display/sequencing metadata only — it never changes how a frame is
+# scored (that is `metric` + `tolerance`), so it stays additive to the score path.
+StageKind: TypeAlias = Literal["warmup", "drill", "phrase", "carryover"]
 ExerciseReasonCode: TypeAlias = Literal[
     "target_met",
     "below_target",
@@ -37,10 +44,19 @@ VALID_EXERCISE_KINDS: Final[tuple[ExerciseKind, ...]] = (
     "chant",
     "intonation",
     "resonance_target",
+    "sovte_warmup",
+    "phrase_read",
+    "carryover_prompt",
 )
 VALID_EXERCISE_METRICS: Final[tuple[ExerciseMetric, ...]] = (
     "pitch_hz",
     "formant_dispersion_hz",
+)
+VALID_STAGE_KINDS: Final[tuple[StageKind, ...]] = (
+    "warmup",
+    "drill",
+    "phrase",
+    "carryover",
 )
 VALID_EXERCISE_REASONS: Final[tuple[ExerciseReasonCode, ...]] = (
     "target_met",
@@ -142,6 +158,12 @@ class ExerciseDefinition:
     tolerance: float
     targets: tuple[ExerciseTargetPoint, ...]
     summary: str = ""
+    # External-focus coaching copy ("bright, like calling across a room") shown
+    # under the gauges. Additive and optional — an empty cue renders nothing.
+    cue: str = ""
+    # Ladder position (warmup/drill/phrase/carryover). Defaults to ``drill`` so
+    # every pre-existing exercise stays a drill without a call-site change.
+    stage_kind: StageKind = "drill"
     schema_version: str = EXERCISE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -155,6 +177,8 @@ class ExerciseDefinition:
             raise ValueError("unsupported exercise kind")
         if self.metric not in VALID_EXERCISE_METRICS:
             raise ValueError("unsupported exercise metric")
+        if self.stage_kind not in VALID_STAGE_KINDS:
+            raise ValueError("unsupported exercise stage kind")
         object.__setattr__(self, "duration_s", _positive("duration_s", self.duration_s))
         object.__setattr__(self, "tolerance", _positive("tolerance", self.tolerance))
         if not self.targets:
@@ -177,6 +201,8 @@ class ExerciseDefinition:
             "tolerance": self.tolerance,
             "targets": [target.to_dict() for target in self.targets],
             "summary": self.summary,
+            "cue": self.cue,
+            "stage_kind": self.stage_kind,
         }
 
     @classmethod
@@ -194,6 +220,9 @@ class ExerciseDefinition:
             tolerance=_finite("tolerance", data["tolerance"]),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
             summary=str(data.get("summary", "")),
+            cue=str(data.get("cue", "")),
+            # Legacy payloads (pre-ladder) carry no stage_kind — default to drill.
+            stage_kind=str(data.get("stage_kind", "drill")),  # type: ignore[arg-type]
         )
 
 
