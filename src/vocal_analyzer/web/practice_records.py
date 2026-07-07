@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -98,7 +99,7 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             target_low=_opt_float(record.get("target_low")),
             target_high=_opt_float(record.get("target_high")),
             session_id=(None if record.get("session_id") is None else str(record["session_id"])),
-            self_rating=_opt_int(record.get("self_rating")),
+            self_rating=_opt_rating(record.get("self_rating")),
             feedback_mode=(
                 None if record.get("feedback_mode") is None else str(record["feedback_mode"])
             ),
@@ -120,18 +121,40 @@ def _opt_float(value: object) -> float | None:
 
 
 def _opt_int(value: object) -> int | None:
-    """Coerce an optional integer field; a non-integer (incl. bool) drops to None
-    so a corrupt self_rating can't smuggle a bool through the range check."""
+    """Coerce an optional integer field.
+
+    Bools and unparseable/non-integral values drop to None (a corrupt bool must
+    not pass the 1-5 range check as 1, and 4.7 is not a rating anyone gave);
+    integer-valued floats and integer strings coerce — both are honest JSON
+    round-trip artifacts of an integer. Non-finite floats (``json.loads``
+    accepts ``Infinity``/``NaN``) drop to None instead of raising OverflowError
+    out of the tolerant loader.
+    """
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int):
         return value
-    if isinstance(value, float | str):
+    if isinstance(value, float):
+        return int(value) if math.isfinite(value) and value.is_integer() else None
+    if isinstance(value, str):
         try:
             return int(value)
         except ValueError:
             return None
     return None
+
+
+def _opt_rating(value: object) -> int | None:
+    """A load-path self-rating: coerce, then null anything outside the 1-5 dot
+    scale so one corrupt field costs the field, not the whole record (the
+    ``target_low/high`` fields get the same drop-the-field treatment via
+    ``_opt_float``). The write path still rejects out-of-range ratings loudly
+    (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
+    rating = _opt_int(value)
+    if rating is not None and not 1 <= rating <= 5:
+        logger.warning("Nulling out-of-range practice self_rating %r on load.", value)
+        return None
+    return rating
 
 
 def _req_float(value: object) -> float:

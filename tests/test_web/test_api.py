@@ -4094,6 +4094,53 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert item["median_dispersion_hz"] is None
 
 
+def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
+    """The guided-session fields survive the full POST → store → GET path, so a
+    refactor that drops a passthrough kwarg in the handler fails loudly."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 42.0,
+            "percent_in_target": 71.0,
+            "self_rating": 4,
+            "feedback_mode": "glance",
+            "stage_kind": "drill",
+            "plan_id": "guided-bright",
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["self_rating"] == 4
+    assert body["feedback_mode"] == "glance"
+    assert body["stage_kind"] == "drill"
+    assert body["plan_id"] == "guided-bright"
+
+    item = client.get("/api/v1/practice-records").json()["items"][0]
+    assert item["self_rating"] == 4
+    assert item["feedback_mode"] == "glance"
+    assert item["stage_kind"] == "drill"
+    assert item["plan_id"] == "guided-bright"
+
+
+def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monkeypatch):
+    """The DTO bounds (ge=1, le=5) turn a bad rating into a 422 client error —
+    without them it would reach PracticeRecord.__post_init__ as a 500."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    for bad in (0, 6):
+        resp = client.post(
+            "/api/v1/practice-records",
+            json={"duration_seconds": 10, "percent_in_target": 50, "self_rating": bad},
+        )
+        assert resp.status_code == 422
+
+
 def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
