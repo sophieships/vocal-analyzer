@@ -96,8 +96,11 @@ def test_home_rows_delete_in_place() -> None:
     assert "fetch(api.deleteSession(sessionId)" in chain
     assert "recordDeleted = true;" in chain
     assert "Removed the practice entry, but its full analysis couldn't be deleted" in chain
-    # The catch refreshes both lists so the stale merged row clears at once.
-    assert chain.count("loadSessions()") == 2 and chain.count("loadPractice()") == 2
+    # Success and catch both go through the coalesced refresh() — both lists
+    # reload together and the surface repaints once, so a delete can't
+    # visibly rebuild the page once per fetch.
+    assert chain.count("refresh();") == 2
+    assert "loadSessions()" not in chain and "loadPractice()" not in chain
 
 
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
@@ -218,13 +221,20 @@ def test_home_reload_refreshes_sessions_and_practice_together() -> None:
     """A merged practice row's linked/analyzing state derives from sessions
     AND practice records; the public reload hook used to refresh sessions
     only, so a practice-initiated analysis finishing could repaint the card
-    from half-fresh inputs (the stale 'no Open in Studio' bug)."""
+    from half-fresh inputs (the stale 'no Open in Studio' bug). It now IS the
+    coalesced refresh(), which reloads both lists with per-fetch renders
+    suppressed and repaints at most once."""
     source = (STATIC_DIR / "home.js").read_text()
 
     start = source.index("window.VocalAnalyzerHome = {")
     hook = source[start:]
-    assert "loadSessions()" in hook
-    assert "loadPractice()" in hook
+    assert "reload: refresh," in hook
+
+    refresh_start = source.index("function refresh() {")
+    refresh_body = source[refresh_start : source.index("\n  }", refresh_start)]
+    assert "loadSessions()" in refresh_body
+    assert "loadPractice()" in refresh_body
+    assert "suppressRender" in refresh_body
 
 
 def test_home_counts_and_marks_practice_linked_analyses() -> None:
