@@ -484,9 +484,12 @@
   // ── History sidebar + Studio library rail ─────────────────────────────
   //
   // The legacy sidebar (and its history list) is hidden on the redesigned
-  // shell; the library rail (window.VocalAnalyzerStudioLibrary) is the
-  // visible master list. Both refresh from the same events until the legacy
-  // shell is removed.
+  // shell (`#analyzer-view .sidebar { display: none }`); the library rail
+  // (window.VocalAnalyzerStudioLibrary) is the visible master list. The
+  // sidebar instance stays wired (its load/rerun/export callbacks are the
+  // eventual migration surface) but is never refreshed: refreshing it
+  // paginated the ENTIRE session collection into an invisible list on every
+  // boot, delete, and job completion.
 
   const history = new HistorySidebar(
     document.getElementById('history-list'),
@@ -730,11 +733,9 @@
         window.history.replaceState(null, '', '#analyze');
       }
     }
-    history.refresh();
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
-  history.refresh();
   if (window.VocalAnalyzerStudioLibrary) {
     window.VocalAnalyzerStudioLibrary.init({
       onSelect: (sessionId) => openSession(sessionId),
@@ -840,7 +841,6 @@
         // background jobs the user isn't currently viewing — before the
         // foreground gate below. Fixes the "no sessions until reload" bug
         // (the gate used to skip the refresh for non-current jobs).
-        history.refresh();
         if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
         if (window.VocalAnalyzerHome && typeof window.VocalAnalyzerHome.reload === 'function') {
           window.VocalAnalyzerHome.reload();
@@ -986,8 +986,8 @@
     await renderResultPayload(data.result);
     loadedResultId = jobId;
     if (reanalyzeBtn) reanalyzeBtn.disabled = false;
-    history.refresh();
-    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+    // No library refresh here: the only caller is the job watcher's onDone,
+    // which already refreshed it — a second pass double-fetched /sessions.
 
     try {
       await audio.load(window.apiClient.getJobAudio(jobId));
