@@ -709,11 +709,19 @@
         // lists settle. The raw reload repainted once per fetch — and the probe
         // pass marking the now-dangling practice link repainted again, so a
         // single delete visibly rebuilt the page two or three times.
+        // The Studio rail lists the same sessions; refreshing it here rides
+        // the SAME deduped /sessions request (it used to go stale and offer
+        // the deleted take, which then 404'd on open).
+        refreshStudioRail();
         return refresh();
       })
       .catch(function (err) {
         reportDeleteError("Couldn't delete the recording — try again.", err);
       });
+  }
+
+  function refreshStudioRail() {
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
   function deletePracticeRow(rec, sessionId) {
@@ -738,6 +746,7 @@
       })
       .then(function () {
         state.deleteError = null;
+        refreshStudioRail(); // may have deleted a linked session — same deduped request
         return refresh();
       })
       .catch(function (err) {
@@ -751,6 +760,7 @@
         // stale (the record is gone), and the orphaned session must
         // resurface as its own row — with its own delete — right now.
         // refresh() reloads both lists and repaints them together.
+        refreshStudioRail();
         refresh();
       });
   }
