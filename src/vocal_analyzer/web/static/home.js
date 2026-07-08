@@ -1421,6 +1421,15 @@
     // Hold the loader until the first load settles (state.ready), then content.
     if (!state.ready) { renderLoader(main); return; }
     D.renderLayout(main, currentLayout(), ctx());
+    // The entrance animation (.reveal rise, LED sweep) belongs to the FIRST
+    // content paint only — the stylesheet suppresses it once the view is
+    // marked settled, so later repaints swap the DOM in place instead of
+    // fading the whole page back in (which read as a reload). The mark waits
+    // out the animation itself (0.6s reveal; the LED sweep's staggered
+    // transitions run ~0.9s) — flipping the class early would cancel it.
+    if (!view.classList.contains("settled")) {
+      setTimeout(function () { view.classList.add("settled"); }, 1000);
+    }
   }
 
   // True when the surface already shows real content (not the loader / empty).

@@ -261,3 +261,20 @@ def test_home_counts_and_marks_practice_linked_analyses() -> None:
     assert 'analyzing ? statusPill("analyzing") : null' in source
     # Repaint gate must notice probe-state changes on warm revisits.
     assert "JSON.stringify(state.practiceWatch)" in source
+
+
+def test_home_entrance_animation_plays_only_on_first_paint() -> None:
+    """Every Home repaint is a full DOM rebuild; replaying the .reveal rise
+    and the LED sweep on each one made a background refresh or a delete read
+    as the whole page reloading. Home marks the view settled after the first
+    content paint, and the stylesheet suppresses the entrance under that flag
+    — asserted in BOTH the source and the committed bundle, so a forgotten
+    `make css` fails here instead of shipping the flicker back."""
+    home = (STATIC_DIR / "home.js").read_text()
+    assert 'view.classList.add("settled")' in home
+
+    src_css = Path("web/ui-src/input.css").read_text()
+    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
+    for css in (src_css, bundle):
+        assert "#home-view.settled .reveal" in css
+        assert "#home-view.settled .led .seg" in css

@@ -1134,6 +1134,18 @@
       transform: none;
     }
   }
+  /* After Home's first content paint the view is marked "settled": every
+     later repaint is a full DOM rebuild (delete, live refresh, prefs change),
+     and replaying the entrance — the reveal rise and the LED sweep — made
+     each one read as the whole page reloading. */
+  #home-view.settled .reveal {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  #home-view.settled .led .seg {
+    transition: none;
+  }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
