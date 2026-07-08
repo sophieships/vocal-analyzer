@@ -62,12 +62,23 @@
       };
     }
 
+    // GET /config as JSON. The browser singleton goes through the shared
+    // deduper so the boot read is one request with app.js' defaults form; an
+    // injected fetch (node tests / custom transports) keeps the direct path.
+    // Both shapes land in loadGlobal's cfg-or-null contract: the deduper
+    // rejects on non-2xx, which the catch below already maps to a retry.
+    function fetchConfig() {
+      if (!options.fetch && root.vaDedupFetch) {
+        return root.vaDedupFetch.json(configUrl(), { ttlMs: 5000 });
+      }
+      if (!fetchFn) return Promise.resolve(null);
+      return fetchFn(configUrl()).then(function (r) { return r.ok ? r.json() : null; });
+    }
+
     var configPromise = null;
     function loadGlobal() {
       if (configPromise) return configPromise;
-      if (!fetchFn) return Promise.resolve(null);
-      configPromise = fetchFn(configUrl())
-        .then(function (r) { return r.ok ? r.json() : null; })
+      configPromise = fetchConfig()
         .then(function (cfg) {
           if (cfg) {
             globalOn = cfg.show_classification !== false;
@@ -141,6 +152,8 @@
       }).then(function (r) {
         if (!r.ok) throw new Error("config save failed (" + r.status + ")");
         globalOn = !!on;
+        // Drop the deduper's ttl'd /config entry — the flip changed it.
+        if (root.vaDedupFetch) root.vaDedupFetch.invalidate(configUrl());
         notify();
         // Reset every surface's gender override to inherit — per field, so
         // the reset touches ONLY gender_coding and other stored surface

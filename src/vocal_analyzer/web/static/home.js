@@ -705,11 +705,23 @@
       .then(function (resp) {
         if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
         state.deleteError = null;
-        return loadSessions();
+        // Coalesced refresh, not a bare loadSessions(): one repaint after the
+        // lists settle. The raw reload repainted once per fetch — and the probe
+        // pass marking the now-dangling practice link repainted again, so a
+        // single delete visibly rebuilt the page two or three times.
+        // The Studio rail lists the same sessions; refreshing it here rides
+        // the SAME deduped /sessions request (it used to go stale and offer
+        // the deleted take, which then 404'd on open).
+        refreshStudioRail();
+        return refresh();
       })
       .catch(function (err) {
         reportDeleteError("Couldn't delete the recording — try again.", err);
       });
+  }
+
+  function refreshStudioRail() {
+    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
   }
 
   function deletePracticeRow(rec, sessionId) {
@@ -734,8 +746,8 @@
       })
       .then(function () {
         state.deleteError = null;
-        loadSessions();
-        return loadPractice();
+        refreshStudioRail(); // may have deleted a linked session — same deduped request
+        return refresh();
       })
       .catch(function (err) {
         reportDeleteError(
@@ -747,8 +759,9 @@
         // Refresh either way: after a partial failure the merged row is
         // stale (the record is gone), and the orphaned session must
         // resurface as its own row — with its own delete — right now.
-        loadSessions();
-        loadPractice();
+        // refresh() reloads both lists and repaints them together.
+        refreshStudioRail();
+        refresh();
       });
   }
 
@@ -1243,11 +1256,7 @@
   function ctx() { return { state: state, upload: uploadFiles, editing: state.editing }; }
 
   function loadPractice() {
-    return fetch(api.practiceRecords())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("practice records fetch failed (" + resp.status + ")");
-        return resp.json();
-      })
+    return getJson(api.practiceRecords())
       .then(function (data) { state.practiceRecords = data.items || []; render(); })
       // Keep the cached rows on any failure — Practice promises "View it on
       // Home", so a transient 5xx must not blank saved sessions out of the
@@ -1262,8 +1271,9 @@
     var G = window.vaGenderPrefs;
     if (!G) return Promise.resolve();
     return G.ready().then(function () {
+      // No render() here: the resolver's notify already fired onPrefsChange
+      // (which sets this and repaints); a second render doubled the paint.
       state.genderCoding = G.effective("home");
-      render();
     });
   }
 
@@ -1300,8 +1310,11 @@
         .then(function (resp) { return resp.ok ? resp.json() : null; })
         .then(function (job) {
           if (!job || job.status === "error") {
+            // probing -> gone is invisible (neither renders a pill or joins
+            // the header count) — bookkeeping only, no repaint. Repainting
+            // here made every dangling practice link rebuild the whole page
+            // once per probe right after the first paint.
             state.practiceWatch[id] = "gone";
-            render();
             return;
           }
           if (job.status === "done") {
@@ -1316,8 +1329,7 @@
             onDone: function () {
               delete practiceWatchers[id];
               state.practiceWatch[id] = "done";
-              loadSessions();
-              loadPractice();
+              refresh(); // both lists together, one repaint — the row links up
             },
             onError: function (info) {
               if (info.transient) return;
@@ -1336,8 +1348,8 @@
         })
         .catch(function (err) {
           console.warn("Home: probing practice job " + id + " failed; will retry.", err);
+          // probing was invisible, so clearing it needs no repaint either.
           delete state.practiceWatch[id]; // network hiccup — retry next refresh
-          render();
         });
     });
   }
@@ -1419,6 +1431,15 @@
     // Hold the loader until the first load settles (state.ready), then content.
     if (!state.ready) { renderLoader(main); return; }
     D.renderLayout(main, currentLayout(), ctx());
+    // The entrance animation (.reveal rise, LED sweep) belongs to the FIRST
+    // content paint only — the stylesheet suppresses it once the view is
+    // marked settled, so later repaints swap the DOM in place instead of
+    // fading the whole page back in (which read as a reload). The mark waits
+    // out the animation itself (0.6s reveal; the LED sweep's staggered
+    // transitions run ~0.9s) — flipping the class early would cancel it.
+    if (!view.classList.contains("settled")) {
+      setTimeout(function () { view.classList.add("settled"); }, 1000);
+    }
   }
 
   // True when the surface already shows real content (not the loader / empty).
@@ -1453,7 +1474,7 @@
   function refresh() {
     var before = dataSig();
     state.suppressRender = true;
-    Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
+    return Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
       state.suppressRender = false;
       if (dataSig() !== before) render();
       probePendingAnalyses();
@@ -1672,12 +1693,19 @@
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
+  // GET-as-JSON through the shared deduper (vaDedupFetch): this surface's
+  // refreshes and the Studio rail's land on the same URLs in the same tick
+  // (boot, job done, delete), so they must share one request each.
+  function getJson(url) {
+    if (window.vaDedupFetch) return window.vaDedupFetch.json(url);
+    return fetch(url).then(function (resp) {
+      if (!resp.ok) throw new Error("GET " + url + " failed (" + resp.status + ")");
+      return resp.json();
+    });
+  }
+
   function loadSessions() {
-    return fetch(api.listSessions())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("sessions " + resp.status);
-        return resp.json();
-      })
+    return getJson(api.listSessions())
       .then(function (data) {
         state.sessions = data.items || [];
         state.targets = data.targets || {};
@@ -1818,17 +1846,13 @@
     window.vaPrefs.subscribe(onPrefsChange);
   }
 
-  // reload() refreshes BOTH lists: a practice row's linked/analyzing state is
-  // derived from sessions AND practice records together, so reloading only
-  // sessions could repaint a merged row from half-fresh inputs (the stale
-  // "no Open in Studio" card).
+  // reload() is the coalesced refresh(): BOTH lists reload together (a
+  // practice row's linked/analyzing state derives from sessions AND practice
+  // records, so half-fresh inputs painted the stale "no Open in Studio"
+  // card), the per-fetch renders are suppressed, and the surface repaints at
+  // most once — only when the data signature actually changed.
   window.VocalAnalyzerHome = {
     activate: activate,
-    reload: function () {
-      return Promise.all([loadSessions(), loadPractice()]).then(function (loaded) {
-        probePendingAnalyses();
-        return loaded;
-      });
-    },
+    reload: refresh,
   };
 })();

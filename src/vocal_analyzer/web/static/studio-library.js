@@ -188,11 +188,15 @@
   }
 
   function refresh() {
-    return fetch(window.apiClient.listSessions())
-      .then(function (r) {
-        if (!r.ok) throw new Error("session list fetch failed (" + r.status + ")");
-        return r.json();
-      })
+    // Shared with Home's loadSessions through the deduper: both refresh from
+    // the same events (boot, job done, delete), so one request serves both.
+    var listing = window.vaDedupFetch
+      ? window.vaDedupFetch.json(window.apiClient.listSessions())
+      : fetch(window.apiClient.listSessions()).then(function (r) {
+          if (!r.ok) throw new Error("session list fetch failed (" + r.status + ")");
+          return r.json();
+        });
+    return listing
       .then(function (data) {
         state.sessions = (data && data.items) || [];
         state.loaded = true;

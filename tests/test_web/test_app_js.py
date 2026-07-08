@@ -442,7 +442,10 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 
     assert result["mainContentHidden"] is False
     assert result["timelineHidden"] is False
-    assert result["historyRefreshCalls"] == 1
+    # loadResults must NOT refresh the history sidebar / library itself: its
+    # only caller (the job watcher's onDone) already refreshed, and a second
+    # pass double-fetched /sessions for every completed job.
+    assert result["historyRefreshCalls"] == 0
     assert result["statusMessages"] == ["Failed to load audio: Audio loading timed out."]
 
 

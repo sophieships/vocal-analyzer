@@ -19,7 +19,11 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     "View it on Home", so saved sessions can't blink out on a hiccup."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    assert 'throw new Error("practice records fetch failed (" + resp.status + ")")' in source
+    # Both getJson paths reject on a non-2xx (the deduper throws with the
+    # status attached; the fallback throws the same shape), so a 5xx always
+    # lands in loadPractice's catch instead of a silent blank.
+    assert "getJson(api.practiceRecords())" in source
+    assert 'throw new Error("GET " + url + " failed (" + resp.status + ")")' in source
     assert "keeping the cached list" in source
     # The old swallow-and-blank idiom must not come back.
     assert "resp.ok ? resp.json() : { items: [] }" not in source
@@ -92,8 +96,11 @@ def test_home_rows_delete_in_place() -> None:
     assert "fetch(api.deleteSession(sessionId)" in chain
     assert "recordDeleted = true;" in chain
     assert "Removed the practice entry, but its full analysis couldn't be deleted" in chain
-    # The catch refreshes both lists so the stale merged row clears at once.
-    assert chain.count("loadSessions()") == 2 and chain.count("loadPractice()") == 2
+    # Success and catch both go through the coalesced refresh() — both lists
+    # reload together and the surface repaints once, so a delete can't
+    # visibly rebuild the page once per fetch.
+    assert chain.count("refresh();") == 2
+    assert "loadSessions()" not in chain and "loadPractice()" not in chain
 
 
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
@@ -214,13 +221,20 @@ def test_home_reload_refreshes_sessions_and_practice_together() -> None:
     """A merged practice row's linked/analyzing state derives from sessions
     AND practice records; the public reload hook used to refresh sessions
     only, so a practice-initiated analysis finishing could repaint the card
-    from half-fresh inputs (the stale 'no Open in Studio' bug)."""
+    from half-fresh inputs (the stale 'no Open in Studio' bug). It now IS the
+    coalesced refresh(), which reloads both lists with per-fetch renders
+    suppressed and repaints at most once."""
     source = (STATIC_DIR / "home.js").read_text()
 
     start = source.index("window.VocalAnalyzerHome = {")
     hook = source[start:]
-    assert "loadSessions()" in hook
-    assert "loadPractice()" in hook
+    assert "reload: refresh," in hook
+
+    refresh_start = source.index("function refresh() {")
+    refresh_body = source[refresh_start : source.index("\n  }", refresh_start)]
+    assert "loadSessions()" in refresh_body
+    assert "loadPractice()" in refresh_body
+    assert "suppressRender" in refresh_body
 
 
 def test_home_counts_and_marks_practice_linked_analyses() -> None:
@@ -247,3 +261,20 @@ def test_home_counts_and_marks_practice_linked_analyses() -> None:
     assert 'analyzing ? statusPill("analyzing") : null' in source
     # Repaint gate must notice probe-state changes on warm revisits.
     assert "JSON.stringify(state.practiceWatch)" in source
+
+
+def test_home_entrance_animation_plays_only_on_first_paint() -> None:
+    """Every Home repaint is a full DOM rebuild; replaying the .reveal rise
+    and the LED sweep on each one made a background refresh or a delete read
+    as the whole page reloading. Home marks the view settled after the first
+    content paint, and the stylesheet suppresses the entrance under that flag
+    — asserted in BOTH the source and the committed bundle, so a forgotten
+    `make css` fails here instead of shipping the flicker back."""
+    home = (STATIC_DIR / "home.js").read_text()
+    assert 'view.classList.add("settled")' in home
+
+    src_css = Path("web/ui-src/input.css").read_text()
+    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
+    for css in (src_css, bundle):
+        assert "#home-view.settled .reveal" in css
+        assert "#home-view.settled .led .seg" in css
