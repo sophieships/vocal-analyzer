@@ -111,12 +111,15 @@
     if (!modelSelect && !backendSelect) return;
     let payload;
     try {
-      const resp = await fetch(window.apiClient.getConfig());
-      if (!resp.ok) {
-        setStatus('Failed to load defaults.', true);
-        return;
+      // Through the deduper: the gender-prefs resolver fetches /config in the
+      // same boot tick, so both reads share one request.
+      if (window.vaDedupFetch) {
+        payload = await window.vaDedupFetch.json(window.apiClient.getConfig());
+      } else {
+        const resp = await fetch(window.apiClient.getConfig());
+        if (!resp.ok) throw new Error('config fetch failed (' + resp.status + ')');
+        payload = await resp.json();
       }
-      payload = await resp.json();
     } catch (_err) {
       setStatus('Failed to load defaults.', true);
       return;

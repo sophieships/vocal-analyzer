@@ -1243,11 +1243,7 @@
   function ctx() { return { state: state, upload: uploadFiles, editing: state.editing }; }
 
   function loadPractice() {
-    return fetch(api.practiceRecords())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("practice records fetch failed (" + resp.status + ")");
-        return resp.json();
-      })
+    return getJson(api.practiceRecords())
       .then(function (data) { state.practiceRecords = data.items || []; render(); })
       // Keep the cached rows on any failure — Practice promises "View it on
       // Home", so a transient 5xx must not blank saved sessions out of the
@@ -1672,12 +1668,19 @@
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
+  // GET-as-JSON through the shared deduper (vaDedupFetch): this surface's
+  // refreshes and the Studio rail's land on the same URLs in the same tick
+  // (boot, job done, delete), so they must share one request each.
+  function getJson(url) {
+    if (window.vaDedupFetch) return window.vaDedupFetch.json(url);
+    return fetch(url).then(function (resp) {
+      if (!resp.ok) throw new Error("GET " + url + " failed (" + resp.status + ")");
+      return resp.json();
+    });
+  }
+
   function loadSessions() {
-    return fetch(api.listSessions())
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("sessions " + resp.status);
-        return resp.json();
-      })
+    return getJson(api.listSessions())
       .then(function (data) {
         state.sessions = data.items || [];
         state.targets = data.targets || {};

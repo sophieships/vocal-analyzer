@@ -19,7 +19,11 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     "View it on Home", so saved sessions can't blink out on a hiccup."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    assert 'throw new Error("practice records fetch failed (" + resp.status + ")")' in source
+    # Both getJson paths reject on a non-2xx (the deduper throws with the
+    # status attached; the fallback throws the same shape), so a 5xx always
+    # lands in loadPractice's catch instead of a silent blank.
+    assert "getJson(api.practiceRecords())" in source
+    assert 'throw new Error("GET " + url + " failed (" + resp.status + ")")' in source
     assert "keeping the cached list" in source
     # The old swallow-and-blank idiom must not come back.
     assert "resp.ok ? resp.json() : { items: [] }" not in source

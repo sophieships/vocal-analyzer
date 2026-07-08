@@ -62,12 +62,23 @@
       };
     }
 
+    // GET /config as JSON. The browser singleton goes through the shared
+    // deduper so the boot read is one request with app.js' defaults form; an
+    // injected fetch (node tests / custom transports) keeps the direct path.
+    // Both shapes land in loadGlobal's cfg-or-null contract: the deduper
+    // rejects on non-2xx, which the catch below already maps to a retry.
+    function fetchConfig() {
+      if (!options.fetch && root.vaDedupFetch) {
+        return root.vaDedupFetch.json(configUrl());
+      }
+      if (!fetchFn) return Promise.resolve(null);
+      return fetchFn(configUrl()).then(function (r) { return r.ok ? r.json() : null; });
+    }
+
     var configPromise = null;
     function loadGlobal() {
       if (configPromise) return configPromise;
-      if (!fetchFn) return Promise.resolve(null);
-      configPromise = fetchFn(configUrl())
-        .then(function (r) { return r.ok ? r.json() : null; })
+      configPromise = fetchConfig()
         .then(function (cfg) {
           if (cfg) {
             globalOn = cfg.show_classification !== false;
