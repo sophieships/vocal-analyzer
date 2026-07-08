@@ -1440,7 +1440,7 @@
     },
     "/api/v1/jobs": {
       "post": {
-        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields and\nflow into ``AnalysisConfig`` overrides. Omitted fields keep their\ndataclass defaults so legacy clients (and the existing test fixtures)\ncontinue to work without sending any settings.",
+        "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields\n(via ``_analysis_settings_form``) and flow into ``AnalysisConfig``\noverrides. Omitted fields keep their dataclass defaults so legacy\nclients (and the existing test fixtures) continue to work without\nsending any settings.",
         "operationId": "upload_audio_api_v1_jobs_post",
         "requestBody": {
           "content": {

@@ -25,6 +25,7 @@ from vocal_analyzer.web.errors import (
     CODE_UNKNOWN_METRIC,
     CODE_VALIDATION_FAILED,
     ApiError,
+    RaisedApiError,
     api_error_response,
 )
 
@@ -65,6 +66,61 @@ def _read_run_json(run_id: str, filename: str, *, base: Path | None = None) -> A
     except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         logger.exception("Failed to read %s for run %s", filename, run_id)
         return _CORRUPT
+
+
+def _require_valid_run_id(
+    run_id: str,
+    *,
+    message: str = "Invalid run_id format",
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Reject run ids that don't match the artifact-directory format."""
+    if not _RUN_ID_RE.match(run_id):
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=message,
+                status=422,
+                details=details,
+            )
+        )
+
+
+def _load_run_artifact_or_raise(
+    run_id: str,
+    filename: str,
+    *,
+    base: Path | None = None,
+    corrupt_message: str,
+    not_found_message: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> Any:
+    """Read a run artifact, mapping corrupt → 500 and (optionally) missing → 404.
+
+    ``details`` rides along on both envelopes (the corrupt one also names
+    the artifact). Pass ``not_found_message=None`` for artifacts whose
+    absence is handled by the caller instead of being a 404.
+    """
+    data = _read_run_json(run_id, filename, base=base)
+    if data is _CORRUPT:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_BENCHMARK_RUN_CORRUPT,
+                message=corrupt_message,
+                status=500,
+                details={**(details or {}), "artifact": filename},
+            )
+        )
+    if data is None and not_found_message is not None:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_RUN_NOT_FOUND,
+                message=not_found_message,
+                status=404,
+                details=details,
+            )
+        )
+    return data
 
 
 def _get_metric_value(result: dict[str, Any], path: str) -> float | None:
@@ -157,33 +213,13 @@ def get_perf_history(
 @benchmark_router.get("/runs/{run_id}")
 def get_run_detail(run_id: str) -> JSONResponse:
     """Return metadata and summary for a single benchmark run."""
-    if not _RUN_ID_RE.match(run_id):
-        return api_error_response(
-            ApiError(
-                code=CODE_VALIDATION_FAILED,
-                message="Invalid run_id format",
-                status=422,
-            ),
-        )
-
-    metadata = _read_run_json(run_id, "metadata.json")
-    if metadata is _CORRUPT:
-        return api_error_response(
-            ApiError(
-                code=CODE_BENCHMARK_RUN_CORRUPT,
-                message="Corrupt metadata for run",
-                status=500,
-                details={"artifact": "metadata.json"},
-            ),
-        )
-    if metadata is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_RUN_NOT_FOUND,
-                message="Run not found",
-                status=404,
-            ),
-        )
+    _require_valid_run_id(run_id)
+    metadata = _load_run_artifact_or_raise(
+        run_id,
+        "metadata.json",
+        corrupt_message="Corrupt metadata for run",
+        not_found_message="Run not found",
+    )
 
     corrupt_artifacts: list[str] = []
 
@@ -295,33 +331,13 @@ def get_run_results(
     entry_id: str | None = Query(None),
 ) -> JSONResponse:
     """Return per-file result rows for a single run."""
-    if not _RUN_ID_RE.match(run_id):
-        return api_error_response(
-            ApiError(
-                code=CODE_VALIDATION_FAILED,
-                message="Invalid run_id format",
-                status=422,
-            ),
-        )
-
-    results = _read_run_json(run_id, "results.json")
-    if results is _CORRUPT:
-        return api_error_response(
-            ApiError(
-                code=CODE_BENCHMARK_RUN_CORRUPT,
-                message="Corrupt results.json",
-                status=500,
-                details={"artifact": "results.json"},
-            ),
-        )
-    if results is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_RUN_NOT_FOUND,
-                message="Run not found",
-                status=404,
-            ),
-        )
+    _require_valid_run_id(run_id)
+    results = _load_run_artifact_or_raise(
+        run_id,
+        "results.json",
+        corrupt_message="Corrupt results.json",
+        not_found_message="Run not found",
+    )
 
     if not isinstance(results, list):
         return api_error_response(
@@ -413,39 +429,23 @@ def get_compare(
             ),
         )
     for rid in ids:
-        if not _RUN_ID_RE.match(rid):
-            return api_error_response(
-                ApiError(
-                    code=CODE_VALIDATION_FAILED,
-                    message=f"Invalid run_id format: {rid}",
-                    status=422,
-                    details={"run_id": rid},
-                ),
-            )
+        _require_valid_run_id(
+            rid,
+            message=f"Invalid run_id format: {rid}",
+            details={"run_id": rid},
+        )
 
     runs_meta: list[dict[str, Any]] = []
     all_entries: dict[str, list[float | None]] = {}
 
     for rid in ids:
-        metadata = _read_run_json(rid, "metadata.json")
-        if metadata is _CORRUPT:
-            return api_error_response(
-                ApiError(
-                    code=CODE_BENCHMARK_RUN_CORRUPT,
-                    message=f"Corrupt metadata for run: {rid}",
-                    status=500,
-                    details={"run_id": rid, "artifact": "metadata.json"},
-                ),
-            )
-        if metadata is None:
-            return api_error_response(
-                ApiError(
-                    code=CODE_RUN_NOT_FOUND,
-                    message=f"Run not found: {rid}",
-                    status=404,
-                    details={"run_id": rid},
-                ),
-            )
+        metadata = _load_run_artifact_or_raise(
+            rid,
+            "metadata.json",
+            corrupt_message=f"Corrupt metadata for run: {rid}",
+            not_found_message=f"Run not found: {rid}",
+            details={"run_id": rid},
+        )
 
         git = metadata.get("git", {}) if isinstance(metadata.get("git"), dict) else {}
         runs_meta.append(
@@ -457,16 +457,14 @@ def get_compare(
             }
         )
 
-        results = _read_run_json(rid, "results.json")
-        if results is _CORRUPT:
-            return api_error_response(
-                ApiError(
-                    code=CODE_BENCHMARK_RUN_CORRUPT,
-                    message=f"Corrupt results for run: {rid}",
-                    status=500,
-                    details={"run_id": rid, "artifact": "results.json"},
-                ),
-            )
+        # A missing results.json is tolerated (the run simply contributes no
+        # entries), so only the corrupt case maps to an error here.
+        results = _load_run_artifact_or_raise(
+            rid,
+            "results.json",
+            corrupt_message=f"Corrupt results for run: {rid}",
+            details={"run_id": rid},
+        )
         if not isinstance(results, list):
             continue
 
@@ -497,33 +495,14 @@ def get_compare(
 @benchmark_router.get("/perf/runs/{run_id}")
 def get_perf_run_detail(run_id: str) -> JSONResponse:
     """Return full performance benchmark results for a single run."""
-    if not _RUN_ID_RE.match(run_id):
-        return api_error_response(
-            ApiError(
-                code=CODE_VALIDATION_FAILED,
-                message="Invalid run_id format",
-                status=422,
-            ),
-        )
-
-    data = _read_run_json(run_id, "results.json", base=PERF_RUNS_DIR)
-    if data is _CORRUPT:
-        return api_error_response(
-            ApiError(
-                code=CODE_BENCHMARK_RUN_CORRUPT,
-                message="Corrupt results for perf run",
-                status=500,
-                details={"artifact": "results.json"},
-            ),
-        )
-    if data is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_RUN_NOT_FOUND,
-                message="Perf run not found",
-                status=404,
-            ),
-        )
+    _require_valid_run_id(run_id)
+    data = _load_run_artifact_or_raise(
+        run_id,
+        "results.json",
+        base=PERF_RUNS_DIR,
+        corrupt_message="Corrupt results for perf run",
+        not_found_message="Perf run not found",
+    )
 
     return JSONResponse({"run_id": run_id, "data": data})
 

@@ -15,17 +15,18 @@ import uuid
 from collections.abc import AsyncIterator, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Annotated, Any, Final, Literal
 
-from fastapi import APIRouter, Form, UploadFile
+from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.capabilities import capabilities
-from vocal_analyzer.cli.config import load_config, persist_config_update
+from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.cli.enrollment_cmd import (
     EnrollmentModelMissingError,
     NeuralUnavailableError,
@@ -132,6 +133,7 @@ from vocal_analyzer.web.errors import (
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
     ApiError,
+    RaisedApiError,
     api_error_response,
     format_pydantic_message,
 )
@@ -337,37 +339,36 @@ def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace) -> Ti
     return _extract_timeline_from_workspace(workspace)
 
 
-def _format_validation_error(exc: ValidationError) -> str:
-    """Render a Pydantic ValidationError as a one-line 422 message."""
-    return format_pydantic_message(exc.errors())
-
-
-def _settings_from_form(
-    *,
-    pitch_floor: float | None,
-    pitch_ceiling: float | None,
-    formant_mode: str | None,
-    adaptive_pitch: str | None,
-    optimize_formant_ceiling: str | None,
-    model: str | None,
-    backend: str | None,
-    goal_profile: str | None,
-    sibilant_method: str | None,
-    alignment_backend: str | None,
-    alignment_language: str | None,
-    speaker_similarity_method: str | None,
-    speaker_reference: str | None,
+def _analysis_settings_form(
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
+    backend: str | None = Form(default=None),
+    goal_profile: str | None = Form(default=None),
+    sibilant_method: str | None = Form(default=None),
+    alignment_backend: str | None = Form(default=None),
+    alignment_language: str | None = Form(default=None),
+    speaker_similarity_method: str | None = Form(default=None),
+    speaker_reference: str | None = Form(default=None),
 ) -> AnalysisSettings:
-    """Build an AnalysisSettings from sidebar form fields.
+    """FastAPI dependency: the dashboard sidebar form, declared once.
 
-    ``ValidationError`` is normalised to ``ValueError`` so the route
-    handler can convert it into a ``CODE_VALIDATION_FAILED`` envelope
-    without leaking pydantic internals into the wire format.
+    Both multipart analyze routes (``POST /jobs`` and
+    ``POST /sessions/{id}/jobs``) accept the same optional sidebar
+    fields; this dependency is their single declaration, so the two
+    routes cannot drift.
+
+    The values come straight off the HTML form as raw strings;
+    AnalysisSettings' ``mode="before"`` field validators coerce them
+    (e.g. "true" -> bool, the model/backend aliases -> whisper_*
+    fields). ``model_validate`` is the type-clean entry point for that
+    loosely-typed input. Invalid values become the structured
+    ``CODE_VALIDATION_FAILED`` envelope without leaking pydantic
+    internals into the wire format.
     """
-    # These come straight off the HTML form as raw strings; AnalysisSettings'
-    # ``mode="before"`` field validators coerce them (e.g. "true" -> bool,
-    # the model/backend aliases -> whisper_* fields). model_validate is the
-    # type-clean entry point for that loosely-typed input.
     raw: dict[str, object | None] = {
         "pitch_floor": pitch_floor,
         "pitch_ceiling": pitch_ceiling,
@@ -386,7 +387,13 @@ def _settings_from_form(
     try:
         return AnalysisSettings.model_validate(raw)
     except ValidationError as exc:
-        raise ValueError(_format_validation_error(exc)) from exc
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=format_pydantic_message(exc.errors()),
+                status=422,
+            )
+        ) from exc
 
 
 def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
@@ -589,28 +596,83 @@ def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
     return None if job is None else _job_to_snapshot(job)
 
 
-def _job_read_error_response(message: str = "Failed to read job data.") -> JSONResponse:
-    logger.exception(message)
-    return api_error_response(
+def _schema_unsupported_error(exc: JobSchemaError, *, resource: str) -> RaisedApiError:
+    """A stored row uses a schema this build cannot read → structured 422."""
+    return RaisedApiError(
         ApiError(
-            code=CODE_JOB_READ_FAILED,
-            message=message,
-            status=500,
+            code=CODE_SCHEMA_UNSUPPORTED,
+            message=(
+                f"This {resource} uses an unsupported storage format. Run vocal-analyzer migrate."
+            ),
+            status=422,
+            details={"found": exc.found, "expected": exc.expected},
         )
     )
 
 
-def _session_read_error_response(
-    message: str = "Failed to read session data.",
-) -> JSONResponse:
-    logger.exception(message)
-    return api_error_response(
-        ApiError(
-            code=CODE_SESSION_READ_FAILED,
-            message=message,
-            status=500,
-        )
+def _job_not_found_error() -> RaisedApiError:
+    return RaisedApiError(
+        ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
     )
+
+
+def _session_not_found_error() -> RaisedApiError:
+    return RaisedApiError(
+        ApiError(code=CODE_SESSION_NOT_FOUND, message="Session not found", status=404),
+    )
+
+
+def _load_job_record(job_id: str, *, resource: Literal["job", "session"] = "job") -> Job:
+    """Read one durable job row, mapping every storage failure to the envelope.
+
+    ``resource`` picks the job/session wording: the schema-unsupported
+    message, the read-failure code, and the 404 code. Single-sourcing the
+    guard keeps the routes that need a row wire-identical instead of each
+    hand-rolling (and drifting on) the same three failure branches.
+    """
+    is_session = resource == "session"
+    try:
+        job = _get_job_store().get(job_id)
+    except JobSchemaError as exc:
+        raise _schema_unsupported_error(exc, resource=resource) from exc
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        logger.exception("Failed to read %s %s.", resource, job_id)
+        if is_session:
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_SESSION_READ_FAILED,
+                    message="Failed to read session data.",
+                    status=500,
+                )
+            ) from exc
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_JOB_READ_FAILED,
+                message="Failed to read job data.",
+                status=500,
+            )
+        ) from exc
+    if job is None:
+        raise _session_not_found_error() if is_session else _job_not_found_error()
+    return job
+
+
+def _load_saved_session(session_id: str) -> Job:
+    """Load a saved session: a completed, labeled analyze job."""
+    job = _load_job_record(session_id, resource="session")
+    if job.kind != "analyze" or job.status != "done" or job.label is None:
+        raise _session_not_found_error()
+    return job
+
+
+def _require_job_audio(job: Job, *, message: str) -> Path:
+    """Return the job's persisted audio path, or a structured 404."""
+    audio_path = Path(job.audio_path) if job.audio_path else None
+    if audio_path is None or not audio_path.exists():
+        raise RaisedApiError(
+            ApiError(code=CODE_AUDIO_NOT_FOUND, message=message, status=404),
+        )
+    return audio_path
 
 
 def _watchdog_check(now: float | None = None) -> None:
@@ -773,6 +835,59 @@ async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
     return upload_too_large
 
 
+@dataclass(frozen=True)
+class _AnalysisPlan:
+    """Everything a worker needs for one analysis run, resolved once.
+
+    Bundles the ``AnalysisConfig`` plus the whisper/alignment resolution
+    that every submit path (upload, rerun, held save, realtime finalize)
+    used to re-derive inline from the same settings + persisted config.
+    """
+
+    config: AnalysisConfig
+    whisper_model: str
+    whisper_backend: str
+    alignment_backend: str
+    alignment_language: str
+
+
+def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
+    """Resolve sidebar settings against the persisted user config.
+
+    Propagates ``ValueError`` (e.g. a pitch window inverted against the
+    dataclass defaults) so each caller keeps its own mapping — 422 for
+    fresh form input, 500 for settings restored from a held job.
+    """
+    user_config = load_config()
+    return _AnalysisPlan(
+        config=settings.to_analysis_config(
+            default_goal_profile=user_config.goal_profile,
+        ),
+        whisper_model=settings.resolved_whisper_model(
+            default=user_config.whisper_model,
+        ),
+        whisper_backend=settings.resolved_whisper_backend(
+            default=user_config.whisper_backend,
+        ),
+        alignment_backend=settings.resolved_alignment_backend(),
+        alignment_language=settings.resolved_alignment_language(),
+    )
+
+
+def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None:
+    """Hand a prepared job to the shared analysis executor."""
+    _executor.submit(
+        _run_analysis,
+        job_id,
+        audio_path,
+        plan.config,
+        plan.whisper_model,
+        plan.whisper_backend,
+        plan.alignment_backend,
+        plan.alignment_language,
+    )
+
+
 def submit_analysis_job_from_audio(
     audio_path: Path,
     *,
@@ -792,16 +907,7 @@ def submit_analysis_job_from_audio(
     at completion).
     """
     settings = AnalysisSettings() if settings is None else settings
-    user_config = load_config()
-    config = settings.to_analysis_config(
-        default_goal_profile=user_config.goal_profile,
-    )
-    whisper_model = settings.resolved_whisper_model(
-        default=user_config.whisper_model,
-    )
-    whisper_backend = settings.resolved_whisper_backend(
-        default=user_config.whisper_backend,
-    )
+    plan = _plan_analysis(settings)
 
     job_id = str(uuid.uuid4())[:8]
     safe_filename = Path(filename).name or "realtime-session.wav"
@@ -834,16 +940,7 @@ def submit_analysis_job_from_audio(
 
     if hold:
         return job_id
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        durable_audio,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, durable_audio, plan)
     return job_id
 
 
@@ -1165,26 +1262,15 @@ async def get_exercises() -> ExerciseLibraryView:
 @router.post("/jobs")
 async def upload_audio(
     file: UploadFile,
-    pitch_floor: float | None = Form(default=None),
-    pitch_ceiling: float | None = Form(default=None),
-    formant_mode: str | None = Form(default=None),
-    adaptive_pitch: str | None = Form(default=None),
-    optimize_formant_ceiling: str | None = Form(default=None),
-    model: str | None = Form(default=None),
-    backend: str | None = Form(default=None),
-    goal_profile: str | None = Form(default=None),
-    sibilant_method: str | None = Form(default=None),
-    alignment_backend: str | None = Form(default=None),
-    alignment_language: str | None = Form(default=None),
-    speaker_similarity_method: str | None = Form(default=None),
-    speaker_reference: str | None = Form(default=None),
+    settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
-    Settings come from the dashboard sidebar form as multipart fields and
-    flow into ``AnalysisConfig`` overrides. Omitted fields keep their
-    dataclass defaults so legacy clients (and the existing test fixtures)
-    continue to work without sending any settings.
+    Settings come from the dashboard sidebar form as multipart fields
+    (via ``_analysis_settings_form``) and flow into ``AnalysisConfig``
+    overrides. Omitted fields keep their dataclass defaults so legacy
+    clients (and the existing test fixtures) continue to work without
+    sending any settings.
     """
     if not file.filename:
         return api_error_response(
@@ -1196,31 +1282,7 @@ async def upload_audio(
         )
 
     try:
-        settings = _settings_from_form(
-            pitch_floor=pitch_floor,
-            pitch_ceiling=pitch_ceiling,
-            formant_mode=formant_mode,
-            adaptive_pitch=adaptive_pitch,
-            optimize_formant_ceiling=optimize_formant_ceiling,
-            model=model,
-            backend=backend,
-            goal_profile=goal_profile,
-            sibilant_method=sibilant_method,
-            alignment_backend=alignment_backend,
-            alignment_language=alignment_language,
-            speaker_similarity_method=speaker_similarity_method,
-            speaker_reference=speaker_reference,
-        )
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(
             ApiError(
@@ -1270,29 +1332,13 @@ async def upload_audio(
         )
     )
 
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        audio_path,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, audio_path, plan)
 
     return JSONResponse({"job_id": job_id})
 
 
-@router.get("/config")
-async def get_config() -> JSONResponse:
-    """Return the user's persisted preferences and the list of legal values.
-
-    The dashboard reads this on first paint to seed the model selector with
-    both the user's saved default and the full set of supported sizes, so
-    the dropdown stays in sync with whatever the CLI just wrote.
-    """
-    config = load_config()
+def _config_view_response(config: UserConfig) -> JSONResponse:
+    """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
         whisper_backend=config.whisper_backend,
@@ -1303,6 +1349,17 @@ async def get_config() -> JSONResponse:
         capabilities=capabilities(),
     )
     return JSONResponse(view.model_dump(mode="json"))
+
+
+@router.get("/config")
+async def get_config() -> JSONResponse:
+    """Return the user's persisted preferences and the list of legal values.
+
+    The dashboard reads this on first paint to seed the model selector with
+    both the user's saved default and the full set of supported sizes, so
+    the dropdown stays in sync with whatever the CLI just wrote.
+    """
+    return _config_view_response(load_config())
 
 
 @router.put("/config")
@@ -1323,16 +1380,7 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
                 status=422,
             ),
         )
-    view = AppConfigView(
-        whisper_model=config.whisper_model,
-        whisper_backend=config.whisper_backend,
-        supported_models=tuple(SUPPORTED_MODELS),
-        supported_backends=tuple(SUPPORTED_BACKENDS),
-        goal_profile=config.goal_profile,
-        show_classification=config.show_classification,
-        capabilities=capabilities(),
-    )
-    return JSONResponse(view.model_dump(mode="json"))
+    return _config_view_response(config)
 
 
 @router.get("/preferences")
@@ -1714,23 +1762,7 @@ async def get_profiles() -> JSONResponse:
 async def get_job(job_id: str) -> JSONResponse:
     """Return one durable job resource."""
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(code=CODE_JOB_NOT_FOUND, message="Job not found", status=404),
-        )
+    job = _load_job_record(job_id)
 
     payload: dict[str, Any] = {
         "id": job.id,
@@ -1761,27 +1793,7 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 async def job_events(job_id: str) -> Response:
     """Stream job progress events to the dashboard via Server-Sent Events."""
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
+    _load_job_record(job_id)
 
     def _iter_events() -> Iterator[str]:
         subscriber = _event_bus.subscribe(job_id)
@@ -1858,37 +1870,8 @@ async def get_audio(job_id: str) -> Response:
     from fastapi.responses import FileResponse
 
     _expire_jobs()
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message="This job uses an unsupported storage format. Run vocal-analyzer migrate.",
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _job_read_error_response("Failed to read job data.")
-    if job is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
-
-    audio_path = None if job.audio_path is None else Path(job.audio_path)
-    if audio_path is None or not audio_path.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Audio file not found",
-                status=404,
-            ),
-        )
+    job = _load_job_record(job_id)
+    audio_path = _require_job_audio(job, message="Audio file not found")
 
     filename = job.filename or audio_path.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
@@ -2033,36 +2016,7 @@ def _result_with_live_metrics(
 @router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
     """Return one completed analyze job through the session view."""
-    try:
-        job = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to read session %s.", session_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to read session data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
+    job = _load_saved_session(session_id)
 
     return JSONResponse(
         {
@@ -2100,46 +2054,8 @@ def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     from fastapi.responses import FileResponse
 
-    try:
-        job = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to read session %s.", session_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to read session data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze" or job.status != "done" or job.label is None:
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
-
-    audio = Path(job.audio_path) if job.audio_path else None
-    if audio is None or not audio.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Session audio not found",
-                status=404,
-            ),
-        )
+    job = _load_saved_session(session_id)
+    audio = _require_job_audio(job, message="Session audio not found")
 
     filename = job.filename or audio.name
     media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
@@ -2167,47 +2083,11 @@ async def head_session_audio(session_id: str) -> Response:
 @router.post("/sessions/{session_id}/jobs")
 async def rerun_session(
     session_id: str,
-    pitch_floor: float | None = Form(default=None),
-    pitch_ceiling: float | None = Form(default=None),
-    formant_mode: str | None = Form(default=None),
-    adaptive_pitch: str | None = Form(default=None),
-    optimize_formant_ceiling: str | None = Form(default=None),
-    model: str | None = Form(default=None),
-    backend: str | None = Form(default=None),
-    goal_profile: str | None = Form(default=None),
-    sibilant_method: str | None = Form(default=None),
-    alignment_backend: str | None = Form(default=None),
-    alignment_language: str | None = Form(default=None),
-    speaker_similarity_method: str | None = Form(default=None),
-    speaker_reference: str | None = Form(default=None),
+    settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
 ) -> JSONResponse:
     """Re-run analysis on a stored session's audio with new settings."""
     try:
-        settings = _settings_from_form(
-            pitch_floor=pitch_floor,
-            pitch_ceiling=pitch_ceiling,
-            formant_mode=formant_mode,
-            adaptive_pitch=adaptive_pitch,
-            optimize_formant_ceiling=optimize_formant_ceiling,
-            model=model,
-            backend=backend,
-            goal_profile=goal_profile,
-            sibilant_method=sibilant_method,
-            alignment_backend=alignment_backend,
-            alignment_language=alignment_language,
-            speaker_similarity_method=speaker_similarity_method,
-            speaker_reference=speaker_reference,
-        )
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except ValueError as exc:
         return api_error_response(
             ApiError(
@@ -2217,44 +2097,8 @@ async def rerun_session(
             ),
         )
 
-    try:
-        session = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _session_read_error_response("Failed to read session data.")
-    if (
-        session is None
-        or session.kind != "analyze"
-        or session.status != "done"
-        or session.label is None
-    ):
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
-
-    source_audio = Path(session.audio_path) if session.audio_path else None
-    if source_audio is None or not source_audio.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Session audio not found",
-                status=404,
-            ),
-        )
+    session = _load_saved_session(session_id)
+    source_audio = _require_job_audio(session, message="Session audio not found")
 
     job_id = str(uuid.uuid4())[:8]
     original_filename = session.filename or source_audio.name
@@ -2293,16 +2137,7 @@ async def rerun_session(
             ),
         )
 
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        rerun_audio,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, rerun_audio, plan)
 
     return JSONResponse({"job_id": job_id})
 
@@ -2317,36 +2152,9 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     ``DELETE /sessions/{id}``.
     """
     _expire_jobs()  # a stale hold should read as deleted here, not flip later
-    try:
-        job = _get_job_store().get(job_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This job uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        logger.exception("Failed to read held job %s.", job_id)
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_READ_FAILED,
-                message="Failed to read job data.",
-                status=500,
-            ),
-        )
-    if job is None or job.kind != "analyze":
-        return api_error_response(
-            ApiError(
-                code=CODE_JOB_NOT_FOUND,
-                message="Job not found",
-                status=404,
-            ),
-        )
+    job = _load_job_record(job_id)
+    if job.kind != "analyze":
+        raise _job_not_found_error()
     if job.status != "held":
         # The status rides in details so the client can tell "already
         # submitted — proceed" (queued/analyzing/done) from anything else.
@@ -2358,28 +2166,11 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": job.status},
             ),
         )
-    audio_path = Path(job.audio_path) if job.audio_path else None
-    if audio_path is None or not audio_path.exists():
-        return api_error_response(
-            ApiError(
-                code=CODE_AUDIO_NOT_FOUND,
-                message="Held audio not found",
-                status=404,
-            ),
-        )
+    audio_path = _require_job_audio(job, message="Held audio not found")
 
     try:
         settings = AnalysisSettings(**job.input)
-        user_config = load_config()
-        config = settings.to_analysis_config(
-            default_goal_profile=user_config.goal_profile,
-        )
-        whisper_model = settings.resolved_whisper_model(
-            default=user_config.whisper_model,
-        )
-        whisper_backend = settings.resolved_whisper_backend(
-            default=user_config.whisper_backend,
-        )
+        plan = _plan_analysis(settings)
     except (TypeError, ValueError, ValidationError):
         logger.exception("Held job %s carries unusable analysis settings.", job_id)
         return api_error_response(
@@ -2418,50 +2209,21 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": current.status},
             ),
         )
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        audio_path,
-        config,
-        whisper_model,
-        whisper_backend,
-        settings.resolved_alignment_backend(),
-        settings.resolved_alignment_language(),
-    )
+    _submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)
 
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
-    try:
-        session = _get_job_store().get(session_id)
-    except JobSchemaError as exc:
-        return api_error_response(
-            ApiError(
-                code=CODE_SCHEMA_UNSUPPORTED,
-                message=(
-                    "This session uses an unsupported storage format. Run vocal-analyzer migrate."
-                ),
-                status=422,
-                details={"found": exc.found, "expected": exc.expected},
-            ),
-        )
-    except (OSError, json.JSONDecodeError, ValueError):
-        return _session_read_error_response("Failed to read session data.")
+    session = _load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled) or a held realtime take the
     # user discarded before saving. A held job has no worker touching it, so
     # the delete cannot race an in-flight analysis.
-    is_session = session is not None and session.status == "done" and session.label is not None
-    is_held = session is not None and session.status == "held"
-    if session is None or session.kind != "analyze" or not (is_session or is_held):
-        return api_error_response(
-            ApiError(
-                code=CODE_SESSION_NOT_FOUND,
-                message="Session not found",
-                status=404,
-            ),
-        )
+    is_session = session.status == "done" and session.label is not None
+    is_held = session.status == "held"
+    if session.kind != "analyze" or not (is_session or is_held):
+        raise _session_not_found_error()
 
     try:
         _get_job_store().delete(session.id)

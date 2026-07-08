@@ -20,6 +20,7 @@ from vocal_analyzer.web.errors import (
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
     ApiError,
+    RaisedApiError,
     api_error_response,
 )
 
@@ -65,6 +66,37 @@ def test_api_error_response_uses_supplied_status():
     assert resp.status_code == 418
     body = json.loads(resp.body)
     assert body["code"] == "x"
+
+
+# ── RaisedApiError raise path ─────────────────────────────────────────
+
+
+def test_raised_api_error_carries_error_and_message():
+    err = ApiError(code="x", message="m", status=400)
+    exc = RaisedApiError(err)
+    assert exc.error is err
+    assert str(exc) == "m"
+
+
+def test_raised_api_error_renders_structured_envelope():
+    app = create_app()
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise RaisedApiError(ApiError(code="x", message="m", status=418, details={"k": 1}))
+
+    # The route was appended after the root StaticFiles mount, which would
+    # otherwise swallow the request; move it ahead of the mount.
+    app.router.routes.insert(0, app.router.routes.pop())
+
+    client = TestClient(app)
+    resp = client.get("/boom")
+    assert resp.status_code == 418
+    body = resp.json()
+    assert body["code"] == "x"
+    assert body["message"] == "m"
+    assert body["error"] == "m"
+    assert body["details"] == {"k": 1}
 
 
 # ── End-to-end shape across known endpoints ─────────────────────────
@@ -117,6 +149,7 @@ def test_upload_no_file_provided_branch():
     from unittest.mock import AsyncMock, MagicMock
 
     from vocal_analyzer.web import api as api_module
+    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
     file = MagicMock()
     file.filename = ""
@@ -124,7 +157,7 @@ def test_upload_no_file_provided_branch():
     import asyncio
 
     async def call() -> object:
-        return await api_module.upload_audio(file=file)
+        return await api_module.upload_audio(file=file, settings=AnalysisSettings())
 
     resp = asyncio.run(call())
     body = json.loads(resp.body)

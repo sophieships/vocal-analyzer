@@ -19,6 +19,7 @@ from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
+    RaisedApiError,
     api_error_response,
     format_pydantic_message,
     scrub_pydantic_errors,
@@ -82,6 +83,17 @@ async def _validation_exception_handler(
     )
 
 
+async def _api_exception_handler(request: Request, exc: RaisedApiError) -> Response:
+    """Render a raised ``RaisedApiError`` with the structured error envelope.
+
+    This is what lets guards shared between routes (job loading, form
+    parsing) raise a structured error instead of returning a
+    ``JSONResponse`` that every intermediate caller must pass through.
+    """
+    del request  # unused
+    return api_error_response(exc.error)
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(title="Vocal Analyzer", version=__version__)
@@ -91,6 +103,11 @@ def create_app() -> FastAPI:
         # ours narrows to ``RequestValidationError`` (the registered type), which
         # is correct at runtime but not assignable to the stub's signature.
         _validation_exception_handler,  # type: ignore[arg-type]
+    )
+    app.add_exception_handler(
+        RaisedApiError,
+        # Same narrowing rationale as above.
+        _api_exception_handler,  # type: ignore[arg-type]
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
