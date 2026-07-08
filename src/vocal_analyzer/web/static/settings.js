@@ -593,6 +593,9 @@
       if (cfg) {
         state.whisperModel = cfg.whisper_model || state.whisperModel;
         state.whisperBackend = cfg.whisper_backend || state.whisperBackend;
+        // Drop the deduper's ttl'd /config entry so boot-style readers
+        // (analyzer defaults form, gender-prefs) see the saved values.
+        if (window.vaDedupFetch) window.vaDedupFetch.invalidate(api.getConfig());
       }
       state.loadedProfileKey = state.profileKey;
       state.loadedShowClassification = state.showClassification;

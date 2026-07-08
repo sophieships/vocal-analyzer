@@ -85,6 +85,37 @@ const okResponse = (body) => ({ ok: true, json: async () => body });
     assert.deepStrictEqual(await retry, { ok: true });
   }
 
+  // ttlMs keeps the RESOLVED value shareable: a later reader (boot scripts
+  // evaluate hundreds of ms apart) joins it without a new request…
+  {
+    const a = D.json('/api/v1/config', { ttlMs: 5000 });
+    const fetches = calls.length;
+    calls[calls.length - 1].resolve(okResponse({ whisper_model: 'tiny' }));
+    await a;
+    const later = D.json('/api/v1/config', { ttlMs: 5000 });
+    assert.strictEqual(calls.length, fetches); // served from the ttl entry
+    assert.deepStrictEqual(await later, { whisper_model: 'tiny' });
+
+    // …until a write invalidates it — then the next call re-fetches.
+    D.invalidate('/api/v1/config');
+    const fresh = D.json('/api/v1/config', { ttlMs: 5000 });
+    assert.strictEqual(calls.length, fetches + 1);
+    calls[calls.length - 1].resolve(okResponse({ whisper_model: 'base' }));
+    assert.deepStrictEqual(await fresh, { whisper_model: 'base' });
+    D.invalidate('/api/v1/config');
+  }
+
+  // A ttl'd FAILURE is never retained — the next call retries.
+  {
+    const a = D.json('/api/v1/config', { ttlMs: 5000 });
+    calls[calls.length - 1].resolve({ ok: false, status: 500 });
+    await assert.rejects(a, (err) => err.status === 500);
+    const retry = D.json('/api/v1/config', { ttlMs: 5000 });
+    calls[calls.length - 1].resolve(okResponse({ ok: 1 }));
+    assert.deepStrictEqual(await retry, { ok: 1 });
+    D.invalidate('/api/v1/config');
+  }
+
   // A network-level rejection propagates and clears the entry too.
   {
     const a = D.json('/api/v1/practice-records');

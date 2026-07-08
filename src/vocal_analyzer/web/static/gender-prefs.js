@@ -69,7 +69,7 @@
     // rejects on non-2xx, which the catch below already maps to a retry.
     function fetchConfig() {
       if (!options.fetch && root.vaDedupFetch) {
-        return root.vaDedupFetch.json(configUrl());
+        return root.vaDedupFetch.json(configUrl(), { ttlMs: 5000 });
       }
       if (!fetchFn) return Promise.resolve(null);
       return fetchFn(configUrl()).then(function (r) { return r.ok ? r.json() : null; });
@@ -152,6 +152,8 @@
       }).then(function (r) {
         if (!r.ok) throw new Error("config save failed (" + r.status + ")");
         globalOn = !!on;
+        // Drop the deduper's ttl'd /config entry — the flip changed it.
+        if (root.vaDedupFetch) root.vaDedupFetch.invalidate(configUrl());
         notify();
         // Reset every surface's gender override to inherit — per field, so
         // the reset touches ONLY gender_coding and other stored surface

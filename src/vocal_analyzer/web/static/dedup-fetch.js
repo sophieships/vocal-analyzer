@@ -20,10 +20,23 @@
 (function (root) {
   "use strict";
 
-  var inflight = Object.create(null);
+  // url -> { promise, until } — `until` is null while the request is in
+  // flight (always shareable) and a timestamp while a ttlMs result is fresh.
+  var entries = Object.create(null);
 
-  function json(url) {
-    if (inflight[url]) return inflight[url];
+  // opts.ttlMs (default 0) keeps the RESOLVED value shareable for that long.
+  // Boot scripts evaluate hundreds of ms apart, so a fast response can settle
+  // before the next reader asks — pure in-flight coalescing missed those.
+  // Reserve a ttl for resources that only change through writes this client
+  // makes (e.g. /config; every PUT site calls invalidate); list-shaped data
+  // that changes server-side (/sessions) must stay ttl-less so refreshes are
+  // always fresh. Failures are never retained.
+  function json(url, opts) {
+    var ttlMs = (opts && opts.ttlMs) || 0;
+    var existing = entries[url];
+    if (existing && (existing.until === null || Date.now() < existing.until)) {
+      return existing.promise;
+    }
     var fetchFn = root.fetch;
     if (typeof fetchFn !== "function") {
       return Promise.reject(new Error("no fetch available"));
@@ -36,14 +49,23 @@
       }
       return resp.json();
     });
-    // Drop the entry on settle (not in a .then chained for callers): the next
-    // call after resolution re-fetches, while everyone in this burst still
-    // holds the same promise object.
-    var clear = function () { delete inflight[url]; };
-    promise.then(clear, clear);
-    inflight[url] = promise;
+    var entry = { promise: promise, until: null };
+    entries[url] = entry;
+    promise.then(function () {
+      if (entries[url] !== entry) return; // superseded — leave the newer one
+      if (ttlMs > 0) entry.until = Date.now() + ttlMs;
+      else delete entries[url];
+    }, function () {
+      if (entries[url] === entry) delete entries[url];
+    });
     return promise;
   }
 
-  root.vaDedupFetch = { json: json };
+  // Drop an entry so the next json() re-fetches — call after a PUT/PATCH
+  // that changes what the URL would return.
+  function invalidate(url) {
+    delete entries[url];
+  }
+
+  root.vaDedupFetch = { json: json, invalidate: invalidate };
 })(typeof window !== "undefined" ? window : globalThis);

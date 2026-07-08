@@ -111,10 +111,12 @@
     if (!modelSelect && !backendSelect) return;
     let payload;
     try {
-      // Through the deduper: the gender-prefs resolver fetches /config in the
-      // same boot tick, so both reads share one request.
+      // Through the deduper: the gender-prefs resolver reads /config at boot
+      // too, a few hundred ms earlier (home.js evaluates first and localhost
+      // answers fast), so this read joins it via the short ttl. Every
+      // /config PUT site invalidates the entry.
       if (window.vaDedupFetch) {
-        payload = await window.vaDedupFetch.json(window.apiClient.getConfig());
+        payload = await window.vaDedupFetch.json(window.apiClient.getConfig(), { ttlMs: 5000 });
       } else {
         const resp = await fetch(window.apiClient.getConfig());
         if (!resp.ok) throw new Error('config fetch failed (' + resp.status + ')');
@@ -174,6 +176,9 @@
         const payload = await resp.json();
         if (!resp.ok) throw new Error(readApiError(payload, 'Failed to save defaults.'));
         persistedConfig = payload;
+        // The deduper may hold a ttl'd /config read — drop it so the next
+        // reader sees the saved defaults.
+        if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.getConfig());
         updateSaveDefaultsState();
         setStatus('Defaults saved.');
       } catch (err) {
