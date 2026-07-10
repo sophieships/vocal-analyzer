@@ -315,10 +315,16 @@ def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
     # stayed frozen in the unlinked state (no "Open in Studio") without it.
     assert "window.VocalAnalyzerHome.reload()" in source
     assert "window.VocalAnalyzerStudioLibrary.refresh()" in source
-    # Native reconnect frames (no payload) are not failures — the shared
-    # watcher caps them (pinned in test_job_events_js.py); practice ignores
-    # the transient/exhausted reports rather than flipping the note.
-    assert "if (info.transient || info.exhausted) return;" in source
+    # Native reconnect frames (no payload) are not failures. When the shared
+    # watcher exhausts its cap, Practice probes once and reports every probe
+    # outcome honestly instead of leaving the note stuck on "running".
+    assert "if (info.transient) return;" in source
+    assert "if (info.exhausted)" in source
+    assert "probeAfterExhaustion();" in source
+    assert "fetch(api.getJob(jobId))" in source
+    assert 'job.status === "done"' in source
+    assert 'job.status === "error"' in source
+    assert '"Saved — refresh Home or Studio to check the full analysis status. "' in source
 
 
 def test_practice_discard_deletes_the_held_take() -> None:
