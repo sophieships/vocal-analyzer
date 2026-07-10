@@ -86,6 +86,11 @@ web-install: ## Install front-end build deps (Tailwind CLI + self-hosted fonts)
 css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
 	npm run css
 
+.PHONY: css-check
+css-check: ## Verify the committed CSS bundle matches web/ui-src
+	npm run css
+	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
+
 .PHONY: css-watch
 css-watch: ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
