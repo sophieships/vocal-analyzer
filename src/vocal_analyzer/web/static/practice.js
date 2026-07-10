@@ -1505,20 +1505,52 @@
   // uploads (parse-guarded frames, capped reconnects).
   function watchSavedAnalysis(jobId) {
     if (!window.vaJobEvents) return;
+    function refreshSavedAnalysisLists() {
+      // The take is now a done session: tell the surfaces that list it.
+      // Without this ping Home kept the practice card unlinked ("no Open
+      // in Studio") until the next hard navigation.
+      if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
+        window.VocalAnalyzerHome.reload();
+      }
+      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+    }
+    function showReady() {
+      ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
+      refreshSavedAnalysisLists();
+    }
+    function showFailed() {
+      ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
+    }
+    function showNeedsRefresh() {
+      ui.savedNoteText.textContent =
+        "Saved — refresh Home or Studio to check the full analysis status. ";
+    }
+    function probeAfterExhaustion() {
+      ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
+      fetch(api.getJob(jobId))
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("saved analysis probe failed (" + resp.status + ")");
+          return resp.json();
+        })
+        .then(function (job) {
+          if (job.status === "done") showReady();
+          else if (job.status === "error") showFailed();
+          else showNeedsRefresh();
+        })
+        .catch(function (err) {
+          console.warn("Practice saved-analysis probe failed", err);
+          showNeedsRefresh();
+        });
+    }
     window.vaJobEvents.watchJob(jobId, {
-      onDone: function () {
-        ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
-        // The take is now a done session: tell the surfaces that list it.
-        // Without this ping Home kept the practice card unlinked ("no Open
-        // in Studio") until the next hard navigation.
-        if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
-          window.VocalAnalyzerHome.reload();
-        }
-        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
-      },
+      onDone: showReady,
       onError: function (info) {
-        if (info.transient || info.exhausted) return;
-        ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
+        if (info.transient) return;
+        if (info.exhausted) {
+          probeAfterExhaustion();
+          return;
+        }
+        showFailed();
       },
     });
   }
