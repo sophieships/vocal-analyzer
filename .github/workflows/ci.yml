@@ -11,6 +11,9 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "Makefile"
+      - "package.json"
+      - "package-lock.json"
+      - "web/ui-src/**"
       - ".github/workflows/ci.yml"
   push:
     branches:
@@ -24,6 +27,9 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "Makefile"
+      - "package.json"
+      - "package-lock.json"
+      - "web/ui-src/**"
       - ".github/workflows/ci.yml"
 
 concurrency:
@@ -59,12 +65,22 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "20"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            tests/web_golden/package-lock.json
 
       - name: Install dependencies
         run: uv sync --dev --group docs --python ${{ matrix.python-version }}
 
       - name: Install jsdom for analyzer DOM golden test
         run: make web-golden-install
+
+      - name: Install web build dependencies
+        run: npm ci
+
+      - name: Check committed CSS bundle
+        run: make css-check
 
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
