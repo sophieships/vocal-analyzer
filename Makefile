@@ -51,8 +51,8 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 ## Local uv — contributor path
 
 .PHONY: sync
-sync: ## Install all extras (web, transcribe, neural)
-	uv sync --extra web --extra transcribe --extra neural
+sync: ## Install all extras and test dependencies (web, transcribe, neural, docs)
+	uv sync --extra web --extra transcribe --extra neural --group docs
 
 .PHONY: dev-serve
 dev-serve: ## Run the web UI locally (needs `make sync` first)
