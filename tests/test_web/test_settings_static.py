@@ -96,6 +96,18 @@ def test_gender_switch_rebaselines_only_its_own_field() -> None:
     assert "if (state.baseline === null) return" in rebaseline
 
 
+def test_gender_switch_success_preserves_pending_edits_status() -> None:
+    """An immediate gender write must not imply that pending Save-gated
+    settings were persisted too."""
+    source = (STATIC_DIR / "settings.js").read_text()
+
+    start = source.index("function toggleGender")
+    toggle = source[start : source.index("function rebaselineGender")]
+    assert "if (isDirty()) message += \" Other changes still need Save.\"" in toggle
+    assert "Most changes apply across Analyze, Practice, and Home" in source
+    assert "Gender coding applies immediately." in source
+
+
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
 
 # Boots settings-logic.js + settings.js in a jsdom window with stubbed

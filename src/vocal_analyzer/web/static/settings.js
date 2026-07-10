@@ -192,7 +192,8 @@
       el("a", { class: "text-xs nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
       el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
       el("p", { class: "text-fog mt-1.5", text:
-        "Changes apply across every surface — Analyze, Practice, and Home — when you press Save below." }),
+        "Most changes apply across Analyze, Practice, and Home when you press Save below. "
+        + "Gender coding applies immediately." }),
     ] }));
 
     // Targets
@@ -450,7 +451,9 @@
           if (!r.ok) throw new Error("gender coding save failed (" + r.status + ")");
         });
     write.then(function () {
-      setStatus("Gender coding " + (next ? "on" : "off") + " everywhere — saved.");
+      var message = "Gender coding " + (next ? "on" : "off") + " everywhere — saved.";
+      if (isDirty()) message += " Other changes still need Save.";
+      setStatus(message);
     }).catch(function (err) {
       console.warn("Gender coding save failed", err);
       // Reconcile with the server rather than blindly reverting: a Save
