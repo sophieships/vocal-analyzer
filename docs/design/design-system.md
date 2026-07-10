@@ -89,14 +89,16 @@ compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
 
 - `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
   `input.css` or `tokens.css` and commit the rebuilt bundle.**
+- `make css-check` — rebuild the bundle with the lockfile-pinned Tailwind CLI
+  and fail if the committed CSS differs. CI runs this drift check.
 - `make css-watch` — rebuild on change (dev loop).
 - `make css-auto` — rebuild only if the toolchain is installed (used by `make
   up`); otherwise the committed bundle is served as-is.
 - `make web-install` — install the Tailwind CLI + fonts; `make fonts` — re-copy
   the woff2 files.
 
-CI does not yet fail on a stale bundle (tracked in issue #306), so rebuilding
-and committing `dist/app.css` is a manual discipline for now.
+CI fails when the committed `dist/app.css` is stale, so contributors can run
+`make css-check` before pushing to exercise the same drift check locally.
 
 ## Visual-parity decisions (vs the prototypes)
 
