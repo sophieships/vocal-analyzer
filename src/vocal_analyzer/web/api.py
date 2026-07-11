@@ -66,15 +66,6 @@ from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
     PITCH_METRIC,
     RESONANCE_METRIC,
-    BandOverride,
-    VoiceGoalProfile,
-    get_profile,
-    resolve_effective_profile,
-)
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
-    MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.timeline import (
@@ -102,6 +93,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_bars_svg,
     render_vowel_space_svg,
 )
+from vocal_analyzer.web import results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
@@ -224,99 +216,12 @@ _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
         "onnxruntime",
     }
 )
-FRONTEND_RANGES: dict[str, MetricRanges] = {
-    "pitch": PITCH_RANGES,
-    "formant_dispersion": FORMANT_DISPERSION_RANGES,
-}
-
-# The default expressiveness target band (pitch SD, semitones). Unlike pitch
-# and resonance this is profile-agnostic — there is no gendered reference
-# range for expressiveness — so the band is a typical-conversational-speech
-# span the user can reshape via target_overrides["expressiveness"]. Matches
-# the band Home's standing strip has always drawn (3-6 ST).
-EXPRESSIVENESS_METRIC: Final = "expressiveness"
-_EXPRESSIVENESS_DEFAULT_BAND: Final[dict[str, float]] = {"low": 3.0, "high": 6.0}
-
-
-def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
-    """The expressiveness target band the surfaces should draw.
-
-    None for a tracking-only profile (consistent with pitch/resonance: no
-    targets means no bands anywhere). A saved override reshapes the default;
-    a degenerate override (low >= high) falls back rather than rendering an
-    inverted band — the Settings write path validates edits.
-    """
-    if not profile.target_labels:
-        return None
-    override = load_preferences().target_overrides.get(EXPRESSIVENESS_METRIC)
-    low = override.low if override and override.low is not None else None
-    high = override.high if override and override.high is not None else None
-    if low is None:
-        low = _EXPRESSIVENESS_DEFAULT_BAND["low"]
-    if high is None:
-        high = _EXPRESSIVENESS_DEFAULT_BAND["high"]
-    if not low < high:
-        return dict(_EXPRESSIVENESS_DEFAULT_BAND)
-    return {"low": low, "high": high}
-
-
 # Headline metrics surfaced per session (Home library + standing strip + trend).
 # One canonical default field per family, matching the registry policy so Home
 # and Studio agree (resonance = formant dispersion). The storage layer owns the
 # key set — it denormalizes exactly these scalars into the jobs table — so this
 # is an alias of that single source of truth, not a second copy to keep in sync.
 _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
-
-
-def _preference_overrides() -> dict[str, BandOverride]:
-    """Build the resolution-layer overrides from the saved web preferences."""
-    return {
-        metric: BandOverride(low=override.low, high=override.high)
-        for metric, override in load_preferences().target_overrides.items()
-    }
-
-
-def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
-    """Resolve the effective goal profile used to render a result.
-
-    Layers the user's saved target-band overrides over the result's base
-    profile, so the whole app reads one resolved profile (the editability
-    keystone).
-
-    Classification (gender coding) is always attached here: whether it SHOWS
-    is a per-surface display decision the client resolves (vaGenderPrefs —
-    global config default + preferences.json surface_display override), and a
-    surface pinned "on" needs the data even when the global default is off.
-    The CLI keeps honoring the config flag through its own render path.
-    """
-    return resolve_effective_profile(
-        get_profile(result.goal_profile),
-        _preference_overrides(),
-        show_classification=True,
-    )
-
-
-def _current_effective_profile() -> VoiceGoalProfile:
-    """Resolve the effective profile for surfaces with no single result in hand
-    (Home trend / standing strip): base = the user's selected goal profile."""
-    config = load_config()
-    return resolve_effective_profile(
-        get_profile(config.goal_profile),
-        _preference_overrides(),
-        show_classification=config.show_classification,
-    )
-
-
-def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float] | None:
-    """Return the {low, high} of the band the profile targets for a metric."""
-    ranges = profile.metric_targets.get(metric_key)
-    label = profile.target_labels.get(metric_key)
-    if ranges is None or label is None:
-        return None
-    band = getattr(ranges, label, None)
-    if band is None:
-        return None
-    return {"low": band.low, "high": band.high}
 
 
 def run_workspace_analysis(
@@ -393,17 +298,6 @@ def _analysis_settings_form(
                 status=422,
             )
         ) from exc
-
-
-def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
-    """Convert a metric range into the JSON payload expected by the frontend."""
-    return {
-        "metric_name": rng.metric_name,
-        "unit": rng.unit,
-        "masculine": {"low": rng.masculine.low, "high": rng.masculine.high},
-        "androgynous": {"low": rng.androgynous.low, "high": rng.androgynous.high},
-        "feminine": {"low": rng.feminine.low, "high": rng.feminine.high},
-    }
 
 
 def _unavailable_alignment_data(
@@ -1153,7 +1047,7 @@ def _run_analysis(
         # Build the canonical metric displays + a data-only summary paragraph.
         # Route through the resolved profile so saved target-band overrides and
         # the gender-coding toggle take effect (behavior-preserving by default).
-        effective_profile = _effective_profile_for_result(result)
+        effective_profile = results_view._effective_profile_for_result(result)
         metric_displays = build_metric_displays(result, goal_profile=effective_profile)
         metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
         summary = generate_summary(result)
@@ -1164,7 +1058,10 @@ def _run_analysis(
         vowel_bars_svg = render_vowel_bars_svg(result) or None
 
         # Build ranges info for the frontend
-        ranges_data = {name: _serialize_range(rng) for name, rng in FRONTEND_RANGES.items()}
+        ranges_data = {
+            name: results_view._serialize_range(rng)
+            for name, rng in results_view.FRONTEND_RANGES.items()
+        }
 
         web_result_blob = {
             "analysis": analysis_payload,
@@ -1184,8 +1081,8 @@ def _run_analysis(
             # bay meters measure deltas against. None per metric when the
             # profile targets nothing (tracking-only).
             "targets": {
-                "pitch": _target_band(effective_profile, PITCH_METRIC),
-                "resonance": _target_band(effective_profile, RESONANCE_METRIC),
+                "pitch": results_view._target_band(effective_profile, PITCH_METRIC),
+                "resonance": results_view._target_band(effective_profile, RESONANCE_METRIC),
             },
             "vowel_space_svg": vowel_space_svg,
             "vowel_bars_svg": vowel_bars_svg,
@@ -1739,9 +1636,16 @@ async def get_profiles() -> JSONResponse:
             # profile-agnostic (no gendered reference range): reference
             # profiles all share the same typical-speech default span.
             "target_bands": {
-                **{metric: _target_band(profile, metric) for metric in profile.target_labels},
+                **{
+                    metric: results_view._target_band(profile, metric)
+                    for metric in profile.target_labels
+                },
                 **(
-                    {EXPRESSIVENESS_METRIC: dict(_EXPRESSIVENESS_DEFAULT_BAND)}
+                    {
+                        results_view.EXPRESSIVENESS_METRIC: dict(
+                            results_view._EXPRESSIVENESS_DEFAULT_BAND
+                        )
+                    }
                     if profile.target_labels
                     else {}
                 ),
@@ -1944,72 +1848,18 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
         )
     # Current target bands (resolved profile) so Home's standing strip + trend
     # chart can shade the band without a second round trip. Cheap to compute.
-    profile = _current_effective_profile()
+    profile = results_view._current_effective_profile()
     return JSONResponse(
         {
             "items": items,
             "next_cursor": next_cursor,
             "targets": {
-                "pitch": _target_band(profile, PITCH_METRIC),
-                "resonance": _target_band(profile, RESONANCE_METRIC),
-                "expressiveness": _expressiveness_band(profile),
+                "pitch": results_view._target_band(profile, PITCH_METRIC),
+                "resonance": results_view._target_band(profile, RESONANCE_METRIC),
+                "expressiveness": results_view._expressiveness_band(profile),
             },
         }
     )
-
-
-def _result_with_live_metrics(
-    stored: dict[str, Any] | None, session_id: str
-) -> dict[str, Any] | None:
-    """Re-derive the metric displays of a stored result through the profile
-    resolved *now*.
-
-    Classification (gender coding) and target bands are display decisions, not
-    facts about the recording — but the result blob bakes them in at analysis
-    time, so a Settings change never reached already-saved sessions. Rebuild
-    ``metrics`` + ``evidence_status`` from the stored analysis on every read;
-    on *any* failure (legacy/malformed payloads, display-pipeline surprises)
-    serve the stored blob unchanged rather than failing the session view —
-    stale-but-correct displays beat a 500. The broad except is deliberate:
-    the failure is logged with the session id and a traceback, and the
-    degraded state is the pre-#344 behavior, not data loss.
-    """
-    if not isinstance(stored, dict):
-        return stored
-    analysis_payload = stored.get("analysis")
-    if not isinstance(analysis_payload, dict):
-        return stored
-    try:
-        result = AnalysisResult.from_dict(analysis_payload)
-        effective_profile = _effective_profile_for_result(result)
-        metric_displays = build_metric_displays(result, goal_profile=effective_profile)
-        refreshed = dict(stored)
-        refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
-        refreshed["evidence_status"] = build_evidence_status(metric_displays)
-        # Target bands are display state too — refresh them through the live
-        # profile so Settings edits reach saved sessions (legacy blobs also
-        # gain the field here).
-        refreshed["targets"] = {
-            "pitch": _target_band(effective_profile, PITCH_METRIC),
-            "resonance": _target_band(effective_profile, RESONANCE_METRIC),
-            # Same band the session *list* serves: Studio's compare view reads
-            # per-session targets, and without this key the expressiveness
-            # delta could never say toward/away.
-            "expressiveness": _expressiveness_band(effective_profile),
-        }
-    except Exception:
-        # Note: this fallback also withholds the refreshed `targets`, so for
-        # legacy blobs the Studio verdict downgrades to its generic sentence
-        # — client-side that's indistinguishable from a tracking-only
-        # profile, making this log line the only trace.
-        logger.warning(
-            "Serving session %s's stored metric displays/targets: the stored "
-            "analysis would not rebuild through the live profile.",
-            session_id,
-            exc_info=True,
-        )
-        return stored
-    return refreshed
 
 
 @router.get("/sessions/{session_id}")
@@ -2023,7 +1873,7 @@ async def get_session(session_id: str) -> JSONResponse:
             "label": job.label,
             "timestamp": job.created_at,
             "filename": job.filename,
-            "result": _result_with_live_metrics(job.result, job.id),
+            "result": results_view._result_with_live_metrics(job.result, job.id),
             "has_audio": _job_has_audio(job),
         }
     )

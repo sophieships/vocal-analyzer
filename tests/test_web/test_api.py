@@ -39,7 +39,7 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import api
+from vocal_analyzer.web import api, results_view
 from vocal_analyzer.web.app import create_app
 
 WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.web.api.run_workspace_analysis"
@@ -1493,7 +1493,11 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
     """The no-target profile must emit null bands, not a guessed feminine band."""
     from vocal_analyzer.cli.config import UserConfig
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only"))
+    monkeypatch.setattr(
+        results_view,
+        "load_config",
+        lambda: UserConfig(goal_profile="custom_tracking_only"),
+    )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"] == {
         "pitch": None,
@@ -1508,9 +1512,9 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     from vocal_analyzer.models.profiles import PITCH_METRIC
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())  # feminine_reference
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}),
     )
@@ -1529,9 +1533,9 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     from vocal_analyzer.cli.config import UserConfig
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(target_overrides={"expressiveness": TargetOverride(low=2.5, high=5.0)}),
     )
@@ -2767,8 +2771,8 @@ def test_target_band_none_for_tracking_only_profile():
     )
 
     profile = get_profile("custom_tracking_only")
-    assert api._target_band(profile, PITCH_METRIC) is None
-    assert api._target_band(profile, RESONANCE_METRIC) is None
+    assert results_view._target_band(profile, PITCH_METRIC) is None
+    assert results_view._target_band(profile, RESONANCE_METRIC) is None
 
 
 def test_get_session_targets_follow_saved_overrides(client):
@@ -4093,16 +4097,16 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     from vocal_analyzer.models.profiles import RESONANCE_METRIC, get_profile
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(
             target_overrides={RESONANCE_METRIC: TargetOverride(low=1200.0, high=1400.0)}
         ),
     )
     result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = api._effective_profile_for_result(result)
+    profile = results_view._effective_profile_for_result(result)
 
     # The override reshaped the resonance target band...
     assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
@@ -4118,10 +4122,10 @@ def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
     from vocal_analyzer.models.profiles import get_profile
     from vocal_analyzer.web.preferences import Preferences
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
-    monkeypatch.setattr(api, "load_preferences", Preferences)
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(results_view, "load_preferences", Preferences)
     result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = api._effective_profile_for_result(result)
+    profile = results_view._effective_profile_for_result(result)
 
     base = get_profile("feminine_reference")
     assert profile.classify_metrics == base.classify_metrics
