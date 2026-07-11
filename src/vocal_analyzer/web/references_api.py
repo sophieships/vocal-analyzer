@@ -7,7 +7,6 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Form, UploadFile
-from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
 from vocal_analyzer.cli.enrollment_cmd import (
@@ -33,15 +32,12 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 
-router = APIRouter()
-logger = logging.getLogger(__name__)
-
 references_router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@references_router.get("/speaker-references")
-async def get_speaker_references() -> JSONResponse:
+@references_router.get("/speaker-references", response_model=ReferenceList)
+async def get_speaker_references() -> ReferenceList:
     """List enrolled speaker references for the analyze form.
 
     The web UI reads this to populate the optional reference selector.
@@ -51,22 +47,22 @@ async def get_speaker_references() -> JSONResponse:
     return await list_references()
 
 
-@references_router.get("/references")
-async def list_references() -> JSONResponse:
+@references_router.get("/references", response_model=ReferenceList)
+async def list_references() -> ReferenceList:
     """List enrolled speaker references."""
     payload = ReferenceList(
         references=tuple(
             ReferenceView.from_enrollment(enrollment) for enrollment in list_enrollments()
         ),
     )
-    return JSONResponse(payload.model_dump(mode="json"))
+    return payload
 
 
-@references_router.post("/references")
+@references_router.post("/references", response_model=ReferenceView, status_code=201)
 async def create_reference(
     file: UploadFile,
     name: str = Form(...),
-) -> JSONResponse:
+) -> ReferenceView:
     """Create a speaker reference enrollment from uploaded audio."""
     try:
         normalized_name = sanitize_name(name)
@@ -137,10 +133,7 @@ async def create_reference(
     finally:
         analysis_runtime._safe_unlink(audio_path)
 
-    return JSONResponse(
-        ReferenceView.from_enrollment(enrollment).model_dump(mode="json"),
-        status_code=201,
-    )
+    return ReferenceView.from_enrollment(enrollment)
 
 
 @references_router.delete("/references/{name}")

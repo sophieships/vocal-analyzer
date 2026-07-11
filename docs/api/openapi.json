@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "AppConfigView": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "title": "Capabilities",
+            "type": "object"
+          },
+          "goal_profile": {
+            "title": "Goal Profile",
+            "type": "string"
+          },
+          "show_classification": {
+            "title": "Show Classification",
+            "type": "boolean"
+          },
+          "supported_backends": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Backends",
+            "type": "array"
+          },
+          "supported_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Models",
+            "type": "array"
+          },
+          "whisper_backend": {
+            "title": "Whisper Backend",
+            "type": "string"
+          },
+          "whisper_model": {
+            "title": "Whisper Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "whisper_model",
+          "whisper_backend",
+          "supported_models",
+          "supported_backends",
+          "goal_profile",
+          "show_classification",
+          "capabilities"
+        ],
+        "title": "AppConfigView",
+        "type": "object"
+      },
       "Body_create_reference_api_v1_references_post": {
         "properties": {
           "file": {
@@ -745,6 +801,172 @@
         "title": "PracticeRecordCreate",
         "type": "object"
       },
+      "PracticeRecordList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeRecordView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PracticeRecordList",
+        "type": "object"
+      },
+      "PracticeRecordView": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise"
+          },
+          "feedback_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Mode"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "median_dispersion_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Dispersion Hz"
+          },
+          "median_pitch_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Pitch Hz"
+          },
+          "percent_in_target": {
+            "title": "Percent In Target",
+            "type": "number"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "self_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Rating"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "stage_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Kind"
+          },
+          "target_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target High"
+          },
+          "target_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Low"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "duration_seconds",
+          "percent_in_target",
+          "exercise",
+          "median_pitch_hz",
+          "median_dispersion_hz",
+          "target_low",
+          "target_high",
+          "session_id",
+          "self_rating",
+          "feedback_mode",
+          "stage_kind",
+          "plan_id"
+        ],
+        "title": "PracticeRecordView",
+        "type": "object"
+      },
       "PreferencesPatch": {
         "additionalProperties": false,
         "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric (or ``surface_display`` surface) mapped to ``null`` clears it.",
@@ -820,6 +1042,129 @@
           }
         },
         "title": "PreferencesPatch",
+        "type": "object"
+      },
+      "ProfileView": {
+        "additionalProperties": false,
+        "properties": {
+          "classify_metrics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Classify Metrics",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "target_bands": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TargetBandView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Target Bands",
+            "type": "object"
+          },
+          "target_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Target Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "display_name",
+          "description",
+          "target_labels",
+          "classify_metrics",
+          "target_bands"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "ProfilesView": {
+        "additionalProperties": false,
+        "properties": {
+          "default_profile": {
+            "title": "Default Profile",
+            "type": "string"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileView"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles",
+          "default_profile"
+        ],
+        "title": "ProfilesView",
+        "type": "object"
+      },
+      "ReferenceList": {
+        "additionalProperties": false,
+        "properties": {
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceView"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "references"
+        ],
+        "title": "ReferenceList",
+        "type": "object"
+      },
+      "ReferenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "embedding_model_name": {
+            "title": "Embedding Model Name",
+            "type": "string"
+          },
+          "embedding_model_version": {
+            "title": "Embedding Model Version",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "embedding_model_name",
+          "embedding_model_version",
+          "created_at"
+        ],
+        "title": "ReferenceView",
         "type": "object"
       },
       "SessionPlanView": {
@@ -913,6 +1258,40 @@
           }
         },
         "title": "SurfaceDisplayDTO",
+        "type": "object"
+      },
+      "TargetBandView": {
+        "additionalProperties": false,
+        "description": "One profile target band, preserving integer and float wire values.",
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Low"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "TargetBandView",
         "type": "object"
       },
       "TargetOverrideDTO": {
@@ -1319,7 +1698,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1344,7 +1725,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1635,7 +2018,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecordList"
+                }
               }
             },
             "description": "Successful Response"
@@ -1657,10 +2042,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecordView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1772,7 +2159,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilesView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1789,7 +2178,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceList"
+                }
               }
             },
             "description": "Successful Response"
@@ -1811,10 +2202,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceView"
+                }
               }
             },
             "description": "Successful Response"
@@ -2129,7 +2522,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceList"
+                }
               }
             },
             "description": "Successful Response"

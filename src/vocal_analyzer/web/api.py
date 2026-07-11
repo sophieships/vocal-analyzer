@@ -30,8 +30,13 @@ from vocal_analyzer.web import analysis_runtime, results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
-from vocal_analyzer.web.dto.practice import PracticeRecordCreate
+from vocal_analyzer.web.dto.practice import (
+    PracticeRecordCreate,
+    PracticeRecordList,
+    PracticeRecordView,
+)
 from vocal_analyzer.web.dto.preferences import PreferencesPatch
+from vocal_analyzer.web.dto.profile import ProfilesView, ProfileView, TargetBandView
 from vocal_analyzer.web.errors import (
     CODE_CONFIG_VALIDATION,
     CODE_PRACTICE_DELETE_FAILED,
@@ -66,6 +71,11 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# Intentionally untyped response maps in #398: docs-links, evidence-status,
+# and ui/catalog have dynamic keys and would require RootModel plus nested DTOs
+# that duplicate their builders. Preferences are also intentionally untyped:
+# their serializers conditionally omit None and empty values, which a plain
+# response model cannot preserve. See the route-local note below.
 @router.get("/docs-links")
 async def get_docs_links() -> JSONResponse:
     """Return the metric-key → absolute ``/docs/...`` URL map.
@@ -117,7 +127,7 @@ async def get_exercises() -> ExerciseLibraryView:
     )
 
 
-def _config_view_response(config: UserConfig) -> JSONResponse:
+def _config_view_response(config: UserConfig) -> AppConfigView:
     """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
@@ -128,11 +138,11 @@ def _config_view_response(config: UserConfig) -> JSONResponse:
         show_classification=config.show_classification,
         capabilities=capabilities(),
     )
-    return JSONResponse(view.model_dump(mode="json"))
+    return view
 
 
-@router.get("/config")
-async def get_config() -> JSONResponse:
+@router.get("/config", response_model=AppConfigView)
+async def get_config() -> AppConfigView:
     """Return the user's persisted preferences and the list of legal values.
 
     The dashboard reads this on first paint to seed the model selector with
@@ -142,8 +152,8 @@ async def get_config() -> JSONResponse:
     return _config_view_response(load_config())
 
 
-@router.put("/config")
-async def update_config(update: ConfigUpdate) -> JSONResponse:
+@router.put("/config", response_model=AppConfigView)
+async def update_config(update: ConfigUpdate) -> AppConfigView:
     """Persist user defaults shared by the CLI and dashboard."""
     try:
         config = persist_config_update(
@@ -170,6 +180,9 @@ async def get_preferences() -> JSONResponse:
     Target-band overrides, per-surface layout descriptors, and display prefs.
     The frontend prefs.js store fetches this once on boot and caches it.
     """
+    # Do not add a plain response model: TargetOverride.to_dict omits unset
+    # values and LayoutBlock.to_dict omits empty fields. exclude_none is too
+    # broad to preserve that field-specific wire contract.
     return JSONResponse(load_preferences().to_dict())
 
 
@@ -274,8 +287,8 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
     return JSONResponse(updated.to_dict())
 
 
-@router.get("/practice-records")
-async def list_practice_records() -> JSONResponse:
+@router.get("/practice-records", response_model=PracticeRecordList)
+async def list_practice_records() -> PracticeRecordList:
     """List lightweight practice records (newest first) for Home's progress.
 
     Reads and parses the practice-records file, so the blocking work runs in a
@@ -284,13 +297,15 @@ async def list_practice_records() -> JSONResponse:
     return await asyncio.to_thread(_list_practice_records_sync)
 
 
-def _list_practice_records_sync() -> JSONResponse:
+def _list_practice_records_sync() -> PracticeRecordList:
     """Synchronous body of ``list_practice_records`` (runs off the event loop)."""
-    return JSONResponse({"items": [r.to_dict() for r in load_practice_records()]})
+    return PracticeRecordList(
+        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records())
+    )
 
 
-@router.post("/practice-records")
-async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
+@router.post("/practice-records", response_model=PracticeRecordView, status_code=201)
+async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecordView:
     """Persist a lightweight practice-session summary (server stamps the time).
 
     Kept separate from analysis sessions so it stays out of the continuity
@@ -329,7 +344,7 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
                 status=500,
             ),
         ) from exc
-    return JSONResponse(saved.to_dict(), status_code=201)
+    return PracticeRecordView.from_domain(saved)
 
 
 @router.delete("/practice-records/{record_id}", status_code=204)
@@ -374,8 +389,8 @@ async def get_ui_catalog() -> JSONResponse:
     return JSONResponse(build_ui_catalog())
 
 
-@router.get("/profiles")
-async def get_profiles() -> JSONResponse:
+@router.get("/profiles", response_model=ProfilesView)
+async def get_profiles() -> ProfilesView:
     """Return metadata for the four built-in voice goal profiles.
 
     The dashboard uses this to populate a profile selector and to render
@@ -383,40 +398,27 @@ async def get_profiles() -> JSONResponse:
     underlying band data (already exposed via the per-result ``ranges``
     payload) — what differs is which band each profile targets.
     """
-    profiles = [
-        {
-            "key": profile.key,
-            "display_name": profile.display_name,
-            "description": profile.description,
-            "target_labels": dict(profile.target_labels),
-            "classify_metrics": sorted(profile.classify_metrics),
-            # The {low, high} band this profile targets per metric, so the
-            # Settings editor can prefill rows and "reset to profile default"
-            # without hardcoding the reference ranges. Empty for a
-            # tracking-only profile (it targets nothing). Expressiveness is
-            # profile-agnostic (no gendered reference range): reference
-            # profiles all share the same typical-speech default span.
-            "target_bands": {
-                **{
-                    metric: results_view._target_band(profile, metric)
-                    for metric in profile.target_labels
-                },
-                **(
-                    {
-                        results_view.EXPRESSIVENESS_METRIC: dict(
-                            results_view._EXPRESSIVENESS_DEFAULT_BAND
-                        )
-                    }
-                    if profile.target_labels
-                    else {}
-                ),
-            },
-        }
-        for profile in BUILTIN_PROFILES.values()
-    ]
-    return JSONResponse(
-        {
-            "profiles": profiles,
-            "default_profile": DEFAULT_PROFILE_KEY,
-        }
-    )
+    profiles = []
+    for profile in BUILTIN_PROFILES.values():
+        target_bands: dict[str, TargetBandView | None] = {}
+        for metric in profile.target_labels:
+            band = results_view._target_band(profile, metric)
+            target_bands[metric] = (
+                None if band is None else TargetBandView(low=band["low"], high=band["high"])
+            )
+        if profile.target_labels:
+            target_bands[results_view.EXPRESSIVENESS_METRIC] = TargetBandView(
+                low=results_view._EXPRESSIVENESS_DEFAULT_BAND["low"],
+                high=results_view._EXPRESSIVENESS_DEFAULT_BAND["high"],
+            )
+        profiles.append(
+            ProfileView(
+                key=profile.key,
+                display_name=profile.display_name,
+                description=profile.description,
+                target_labels=dict(profile.target_labels),
+                classify_metrics=tuple(sorted(profile.classify_metrics)),
+                target_bands=target_bands,
+            )
+        )
+    return ProfilesView(profiles=tuple(profiles), default_profile=DEFAULT_PROFILE_KEY)

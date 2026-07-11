@@ -32,6 +32,9 @@ logger = logging.getLogger(__name__)
 
 benchmark_router = APIRouter()
 
+# Intentionally outside #398: benchmark payloads contain dynamic history rows
+# whose shape follows the selected suite and stored artifact version.
+
 _RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}$")
 _CORRUPT = object()  # sentinel distinct from None (missing) — compared with `is`
 
