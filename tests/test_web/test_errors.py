@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from io import BytesIO
 
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, field_validator
 
@@ -159,10 +160,11 @@ def test_upload_no_file_provided_branch():
     async def call() -> object:
         return await api_module.upload_audio(file=file, settings=AnalysisSettings())
 
-    resp = asyncio.run(call())
-    body = json.loads(resp.body)
-    assert resp.status_code == 400
-    assert body["code"] == CODE_NO_FILE_PROVIDED
+    with pytest.raises(RaisedApiError) as exc_info:
+        asyncio.run(call())
+
+    assert exc_info.value.error.code == CODE_NO_FILE_PROVIDED
+    assert exc_info.value.error.status == 400
 
 
 def test_upload_validation_error_returns_structured_envelope():

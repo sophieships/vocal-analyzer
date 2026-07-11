@@ -134,7 +134,6 @@ from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
     RaisedApiError,
-    api_error_response,
     format_pydantic_message,
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
@@ -1273,7 +1272,7 @@ async def upload_audio(
     sending any settings.
     """
     if not file.filename:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_NO_FILE_PROVIDED,
                 message="No file provided",
@@ -1284,13 +1283,13 @@ async def upload_audio(
     try:
         plan = _plan_analysis(settings)
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_VALIDATION_FAILED,
                 message=str(exc),
                 status=422,
             ),
-        )
+        ) from exc
 
     job_id = str(uuid.uuid4())[:8]
     filename = Path(file.filename).name
@@ -1300,22 +1299,22 @@ async def upload_audio(
 
     try:
         upload_too_large = await _save_bounded_upload(file, audio_path)
-    except OSError:
+    except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
         _safe_unlink(audio_path)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to save uploaded audio.",
                 status=500,
             ),
-        )
+        ) from exc
     finally:
         await file.close()
 
     if upload_too_large:
         _safe_unlink(audio_path)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_UPLOAD_TOO_LARGE,
                 message="Upload exceeds 500 MB limit",
@@ -1373,13 +1372,13 @@ async def update_config(update: ConfigUpdate) -> JSONResponse:
             show_classification=update.show_classification,
         )
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_CONFIG_VALIDATION,
                 message=str(exc),
                 status=422,
             ),
-        )
+        ) from exc
     return _config_view_response(config)
 
 
@@ -1430,7 +1429,7 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 for error in validate_layout(surface, blocks)
             ]
             if layout_errors:
-                return api_error_response(
+                raise RaisedApiError(
                     ApiError(
                         code=CODE_PREFERENCES_VALIDATION,
                         message="; ".join(layout_errors),
@@ -1453,7 +1452,7 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             # an unknown surface on load, but a PATCH must fail loudly.
             unknown = sorted(set(patch.surface_display) - set(LAYOUT_SURFACES))
             if unknown:
-                return api_error_response(
+                raise RaisedApiError(
                     ApiError(
                         code=CODE_PREFERENCES_VALIDATION,
                         message=f"Unknown surface_display surface(s): {', '.join(unknown)}.",
@@ -1484,13 +1483,13 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             surface_display=surface_display,
         )
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_PREFERENCES_VALIDATION,
                 message=str(exc),
                 status=422,
             ),
-        )
+        ) from exc
     return JSONResponse(updated.to_dict())
 
 
@@ -1537,18 +1536,18 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
         # Defense in depth: the DTO validates the band before we reach here, but
         # PracticeRecord.__post_init__ enforces the same invariant — keep the two
         # validators from silently diverging into an opaque, miscoded 500.
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(code=CODE_VALIDATION_FAILED, message=str(exc), status=422),
-        )
+        ) from exc
     except OSError as exc:
         logger.error("Failed to persist practice record: %s", exc)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_PRACTICE_SAVE_FAILED,
                 message="Could not save the practice record.",
                 status=500,
             ),
-        )
+        ) from exc
     return JSONResponse(saved.to_dict(), status_code=201)
 
 
@@ -1566,15 +1565,15 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
         # Same contract as the POST sibling: disk trouble is a structured,
         # logged 500 — not a bare framework traceback.
         logger.error("Failed to delete practice record %s: %s", record_id, exc)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_PRACTICE_DELETE_FAILED,
                 message="Could not delete the practice record.",
                 status=500,
             ),
-        )
+        ) from exc
     if not removed:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_PRACTICE_RECORD_NOT_FOUND,
                 message="Practice record not found",
@@ -1625,11 +1624,11 @@ async def create_reference(
     try:
         normalized_name = sanitize_name(name)
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
-        )
+        ) from exc
     if any(enrollment.name == normalized_name for enrollment in list_enrollments()):
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_REFERENCE_EXISTS,
                 message=f"Reference {normalized_name!r} already exists.",
@@ -1641,22 +1640,22 @@ async def create_reference(
     audio_path = _upload_dir / f"reference_{uuid.uuid4().hex}_{filename}"
     try:
         upload_too_large = await _save_bounded_upload(file, audio_path)
-    except OSError:
+    except OSError as exc:
         logger.exception("Failed to save uploaded reference audio.")
         _safe_unlink(audio_path)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to save uploaded audio.",
                 status=500,
             ),
-        )
+        ) from exc
     finally:
         await file.close()
 
     if upload_too_large:
         _safe_unlink(audio_path)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_UPLOAD_TOO_LARGE,
                 message="Upload exceeds 500 MB limit",
@@ -1667,27 +1666,27 @@ async def create_reference(
     try:
         enrollment = enroll_from_audio(audio_path, name=normalized_name)
     except NeuralUnavailableError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_NEURAL_UNAVAILABLE,
                 message=str(exc),
                 status=503,
                 details={"install_hint": "uv sync --extra neural"},
             ),
-        )
+        ) from exc
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
-        )
+        ) from exc
     except (EnrollmentModelMissingError, FileNotFoundError) as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_NEURAL_UNAVAILABLE,
                 message=str(exc),
                 status=503,
                 details={"install_hint": "uv sync --extra neural"},
             ),
-        )
+        ) from exc
     finally:
         _safe_unlink(audio_path)
 
@@ -1703,11 +1702,11 @@ async def delete_reference(name: str) -> Response:
     try:
         normalized_name = sanitize_name(name)
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
-        )
+        ) from exc
     if not delete_enrollment(normalized_name):
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_REFERENCE_NOT_FOUND,
                 message="Reference not found",
@@ -1911,7 +1910,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             cursor=cursor,
         )
     except JobSchemaError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_SCHEMA_UNSUPPORTED,
                 message=(
@@ -1920,16 +1919,16 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 status=422,
                 details={"found": exc.found, "expected": exc.expected},
             ),
-        )
-    except (ValueError, OSError, json.JSONDecodeError):
+        ) from exc
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
         logger.exception("Failed to load saved sessions from JobStore.")
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_SESSION_READ_FAILED,
                 message="Failed to load saved sessions.",
                 status=500,
             ),
-        )
+        ) from exc
     items = []
     for session in sessions:
         items.append(
@@ -2089,13 +2088,13 @@ async def rerun_session(
     try:
         plan = _plan_analysis(settings)
     except ValueError as exc:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_VALIDATION_FAILED,
                 message=str(exc),
                 status=422,
             ),
-        )
+        ) from exc
 
     session = _load_saved_session(session_id)
     source_audio = _require_job_audio(session, message="Session audio not found")
@@ -2107,15 +2106,15 @@ async def rerun_session(
     rerun_audio.parent.mkdir(parents=True, exist_ok=True)
     try:
         shutil.copy2(source_audio, rerun_audio)
-    except OSError:
+    except OSError as exc:
         logger.exception("Failed to copy session audio for rerun %s.", session_id)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to prepare session audio for re-analysis.",
                 status=500,
             ),
-        )
+        ) from exc
 
     try:
         store.create(
@@ -2126,16 +2125,16 @@ async def rerun_session(
                 filename=original_filename,
             )
         )
-    except Exception:
+    except Exception as exc:
         _safe_unlink(rerun_audio)
         logger.exception("Failed to persist rerun job for session %s.", session_id)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to create re-analysis job.",
                 status=500,
             ),
-        )
+        ) from exc
 
     _submit_analysis(job_id, rerun_audio, plan)
 
@@ -2158,7 +2157,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     if job.status != "held":
         # The status rides in details so the client can tell "already
         # submitted — proceed" (queued/analyzing/done) from anything else.
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_NOT_HELD,
                 message="Job is not held for a save decision.",
@@ -2171,15 +2170,15 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     try:
         settings = AnalysisSettings(**job.input)
         plan = _plan_analysis(settings)
-    except (TypeError, ValueError, ValidationError):
+    except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Held job %s carries unusable analysis settings.", job_id)
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_READ_FAILED,
                 message="Held job settings could not be restored.",
                 status=500,
             ),
-        )
+        ) from exc
 
     # The transition IS the gate: two concurrent Saves both read `held`
     # above, but only one wins this status-guarded flip — the loser answers
@@ -2194,14 +2193,14 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     if transitioned is None:
         current = _get_job_store().get(job_id)
         if current is None:
-            return api_error_response(
+            raise RaisedApiError(
                 ApiError(
                     code=CODE_JOB_NOT_FOUND,
                     message="Job not found",
                     status=404,
                 ),
             )
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_NOT_HELD,
                 message="Job is not held for a save decision.",
@@ -2227,17 +2226,17 @@ async def delete_session(session_id: str) -> Response:
 
     try:
         _get_job_store().delete(session.id)
-    except OSError:
+    except OSError as exc:
         logger.exception(
             "Removed job row for %s but failed to remove session artifacts.",
             session.id,
         )
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
                 message="Session record removed but on-disk artifacts "
                 "could not be cleaned; manual cleanup may be needed.",
                 status=500,
             ),
-        )
+        ) from exc
     return Response(status_code=204)

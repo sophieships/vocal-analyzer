@@ -1,7 +1,8 @@
 """Structured error envelope for HTTP API responses.
 
-Every 4xx/5xx the API returns goes through ``api_error_response`` and
-carries a fixed shape:
+Route code raises ``RaisedApiError(ApiError(...))``. The application-level
+handler renders every structured 4xx/5xx through ``api_error_response`` with
+this fixed shape:
 
     {
       "code":    "validation_failed",   // stable machine-readable slug
@@ -103,14 +104,12 @@ def api_error_response(err: ApiError) -> JSONResponse:
 
 
 class RaisedApiError(Exception):
-    """A structured API failure raised from below a route handler.
+    """A structured API failure raised by routes, helpers, and dependencies.
 
-    Route bodies return ``api_error_response(...)`` directly; shared
-    helpers and dependencies raise this instead, so they don't have to
-    thread a ``JSONResponse``-or-value union back to every caller. The
-    application registers a handler (``web.app``) that renders
-    ``error`` through ``api_error_response``, so the wire shape is
-    identical on both paths.
+    Raising is the single error pattern throughout the HTTP API, so callers do
+    not thread a ``JSONResponse``-or-value union through route logic. The
+    application registers a handler (``web.app``) that renders ``error``
+    through ``api_error_response`` with the stable wire envelope above.
     """
 
     def __init__(self, error: ApiError) -> None:

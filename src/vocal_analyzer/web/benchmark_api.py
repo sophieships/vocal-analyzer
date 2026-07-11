@@ -26,7 +26,6 @@ from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
     RaisedApiError,
-    api_error_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -152,15 +151,15 @@ def get_history(
     """Return regression benchmark history."""
     try:
         records = bench_history.read_history()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
         logger.exception("Failed to read benchmark history")
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_BENCHMARK_HISTORY_UNREADABLE,
                 message="Failed to read benchmark history",
                 status=500,
             ),
-        )
+        ) from exc
 
     normalized: list[dict[str, Any]] = []
     for row in records:
@@ -187,15 +186,15 @@ def get_perf_history(
     """Return performance benchmark history."""
     try:
         records = perf_history.read_history()
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
         logger.exception("Failed to read performance history")
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_BENCHMARK_HISTORY_UNREADABLE,
                 message="Failed to read performance history",
                 status=500,
             ),
-        )
+        ) from exc
 
     normalized: list[dict[str, Any]] = []
     for row in records:
@@ -340,7 +339,7 @@ def get_run_results(
     )
 
     if not isinstance(results, list):
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_BENCHMARK_RUN_CORRUPT,
                 message="Malformed results",
@@ -410,7 +409,7 @@ def get_compare(
 ) -> JSONResponse:
     """Compare a metric across multiple runs for drill-down charts."""
     if metric not in METRIC_TOLERANCES:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_UNKNOWN_METRIC,
                 message=f"Unknown metric: {metric}",
@@ -421,7 +420,7 @@ def get_compare(
 
     ids = [r.strip() for r in run_ids.split(",") if r.strip()]
     if len(ids) > 10:
-        return api_error_response(
+        raise RaisedApiError(
             ApiError(
                 code=CODE_VALIDATION_FAILED,
                 message="Maximum 10 runs per comparison",

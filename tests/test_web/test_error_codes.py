@@ -17,11 +17,17 @@ from pathlib import Path
 from vocal_analyzer.web import errors
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-WEB_MODULES = [
-    REPO_ROOT / "src/vocal_analyzer/web/api.py",
-    REPO_ROOT / "src/vocal_analyzer/web/app.py",
-    REPO_ROOT / "src/vocal_analyzer/web/benchmark_api.py",
-]
+WEB_ROOT = REPO_ROOT / "src/vocal_analyzer/web"
+ALL_WEB_MODULES = sorted(WEB_ROOT.rglob("*.py"))
+
+# realtime_api forwards dynamic error codes over its WebSocket, so its
+# ApiError(code=code, ...) site cannot use the HTTP API's CODE_* allowlist.
+CODE_CHECK_EXCLUSIONS = {"realtime_api.py"}
+WEB_MODULES = [path for path in ALL_WEB_MODULES if path.name not in CODE_CHECK_EXCLUSIONS]
+
+# These are the only modules allowed to render an ApiError. Route modules
+# raise RaisedApiError and let the application-level handler render it.
+ERROR_RENDERER_MODULES = {WEB_ROOT / "app.py", WEB_ROOT / "errors.py"}
 
 # Every CODE_* name exported from web.errors is a known-good slug.
 KNOWN_CODE_NAMES = {name for name in dir(errors) if name.startswith("CODE_")}
@@ -35,6 +41,19 @@ def _api_error_call_sites(tree: ast.AST) -> list[ast.Call]:
             continue
         if (isinstance(node.func, ast.Name) and node.func.id == "ApiError") or (
             isinstance(node.func, ast.Attribute) and node.func.attr == "ApiError"
+        ):
+            sites.append(node)
+    return sites
+
+
+def _api_error_response_call_sites(tree: ast.AST) -> list[ast.Call]:
+    """Collect every ``api_error_response(...)`` call site in a module."""
+    sites: list[ast.Call] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if (isinstance(node.func, ast.Name) and node.func.id == "api_error_response") or (
+            isinstance(node.func, ast.Attribute) and node.func.attr == "api_error_response"
         ):
             sites.append(node)
     return sites
@@ -92,5 +111,22 @@ def test_every_apierror_uses_known_code_constant() -> None:
                 )
 
     assert not failures, "ApiError code allowlist violations:\n" + "\n".join(
+        failures,
+    )
+
+
+def test_only_error_renderers_call_api_error_response() -> None:
+    failures: list[str] = []
+    for module_path in ALL_WEB_MODULES:
+        if module_path in ERROR_RENDERER_MODULES:
+            continue
+        source = module_path.read_text()
+        tree = ast.parse(source, filename=str(module_path))
+        failures.extend(
+            f"{module_path}:{call.lineno}: route modules must raise RaisedApiError"
+            for call in _api_error_response_call_sites(tree)
+        )
+
+    assert not failures, "api_error_response call sites outside renderers:\n" + "\n".join(
         failures,
     )
