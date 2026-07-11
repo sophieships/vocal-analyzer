@@ -80,7 +80,7 @@ tailnet-off: ## Stop exposing the server to the tailnet
 
 .PHONY: web-install
 web-install: ## Install front-end build deps (Tailwind CLI + self-hosted fonts)
-	npm install
+	npm ci
 
 .PHONY: css
 css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
