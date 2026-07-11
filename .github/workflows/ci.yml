@@ -77,10 +77,16 @@ jobs:
       - name: Install jsdom for analyzer DOM golden test
         run: make web-golden-install
 
+      # The committed CSS bundle is Python-version-independent, so it only
+      # needs checking once per workflow. Pin it (and its sole supporting
+      # npm install) to the 3.11 leg — the same leg that uploads coverage —
+      # instead of rebuilding Tailwind on every matrix combination.
       - name: Install web build dependencies
+        if: matrix.python-version == '3.11'
         run: npm ci
 
       - name: Check committed CSS bundle
+        if: matrix.python-version == '3.11'
         run: make css-check
 
       - name: Lint with ruff
