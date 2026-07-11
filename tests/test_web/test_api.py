@@ -39,7 +39,7 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import analysis_runtime, api, results_view
+from vocal_analyzer.web import analysis_runtime, api, results_view, sessions_api
 from vocal_analyzer.web.app import create_app
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
@@ -2975,7 +2975,7 @@ def test_rerun_session_copy_failure_returns_envelope(client, monkeypatch):
     def _fail_copy(*args, **kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(api.shutil, "copy2", _fail_copy)
+    monkeypatch.setattr(sessions_api.shutil, "copy2", _fail_copy)
 
     resp = client.post(
         f"/api/v1/sessions/{session_id}/jobs",

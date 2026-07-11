@@ -374,7 +374,7 @@ def test_headline_metric_list_has_one_source() -> None:
     used to require coordinated edits or the surfaces disagreed)."""
     import re
 
-    from vocal_analyzer.web.api import _HEADLINE_METRIC_KEYS
+    from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS
 
     descriptors = (STATIC_DIR / "descriptors.js").read_text()
     block = descriptors[descriptors.index("HEADLINE_METRICS = [") :]

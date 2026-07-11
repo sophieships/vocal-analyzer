@@ -42,14 +42,18 @@ def _done_session(
 
 
 def _headline_row(store: JobStore, job_id: str) -> sqlite3.Row:
-    return store._connect().execute(
-        """
+    return (
+        store._connect()
+        .execute(
+            """
         SELECT headline_f0, headline_formant_dispersion,
                headline_pitch_expressiveness, duration_seconds
         FROM jobs WHERE id = ?
         """,
-        (job_id,),
-    ).fetchone()
+            (job_id,),
+        )
+        .fetchone()
+    )
 
 
 def test_job_store_create_update_get_and_delete(tmp_path: Path) -> None:
@@ -347,7 +351,7 @@ def test_list_session_headlines_preserves_zero_values(tmp_path: Path) -> None:
 def test_headline_keys_single_source_of_truth() -> None:
     """web.api's headline keys are the storage tuple, not a divergent copy."""
     from vocal_analyzer.storage.jobs import _HEADLINE_METRIC_KEYS, SESSION_HEADLINE_KEYS
-    from vocal_analyzer.web.api import _HEADLINE_METRIC_KEYS as API_HEADLINE_KEYS
+    from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS as API_HEADLINE_KEYS
 
     assert API_HEADLINE_KEYS is SESSION_HEADLINE_KEYS
     assert (*SESSION_HEADLINE_KEYS, "duration_seconds") == _HEADLINE_METRIC_KEYS

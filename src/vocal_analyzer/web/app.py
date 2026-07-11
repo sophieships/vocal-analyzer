@@ -27,6 +27,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.realtime_api import realtime_router
+from vocal_analyzer.web.sessions_api import sessions_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(jobs_router, prefix="/api/v1")
+    app.include_router(sessions_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
 
