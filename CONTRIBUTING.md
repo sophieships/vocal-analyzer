@@ -33,6 +33,16 @@ Full benchmark suites are not part of the default gate. Use `make bench-smoke`
 for the hosted-style public smoke check, and use the full commands in
 `BENCHMARKS.md` only when the change justifies a 5-10 minute run.
 
+### Coverage floor
+
+`make test-coverage` and the Python 3.11 pull-request CI leg share the
+`fail_under` setting in `pyproject.toml`. The initial 86% floor is one point
+below the clean non-regression CI baseline of 87.263% measured on 2026-07-11.
+When coverage improvements raise the clean baseline by at least one whole
+percentage point, raise the floor in the same pull request. Do not lower the
+floor to accommodate untested code; add tests or explicitly review and document
+any intentional change to the measured coverage scope.
+
 ## Common Destinations
 
 | Need | Start here |
