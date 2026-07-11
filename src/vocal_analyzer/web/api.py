@@ -32,6 +32,7 @@ from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import PracticeRecordCreate
 from vocal_analyzer.web.dto.preferences import PreferencesPatch
+from vocal_analyzer.web.dto.profile import ProfilesView, ProfileView, TargetBandView
 from vocal_analyzer.web.errors import (
     CODE_CONFIG_VALIDATION,
     CODE_PRACTICE_DELETE_FAILED,
@@ -382,8 +383,8 @@ async def get_ui_catalog() -> JSONResponse:
     return JSONResponse(build_ui_catalog())
 
 
-@router.get("/profiles")
-async def get_profiles() -> JSONResponse:
+@router.get("/profiles", response_model=ProfilesView)
+async def get_profiles() -> ProfilesView:
     """Return metadata for the four built-in voice goal profiles.
 
     The dashboard uses this to populate a profile selector and to render
@@ -391,40 +392,27 @@ async def get_profiles() -> JSONResponse:
     underlying band data (already exposed via the per-result ``ranges``
     payload) — what differs is which band each profile targets.
     """
-    profiles = [
-        {
-            "key": profile.key,
-            "display_name": profile.display_name,
-            "description": profile.description,
-            "target_labels": dict(profile.target_labels),
-            "classify_metrics": sorted(profile.classify_metrics),
-            # The {low, high} band this profile targets per metric, so the
-            # Settings editor can prefill rows and "reset to profile default"
-            # without hardcoding the reference ranges. Empty for a
-            # tracking-only profile (it targets nothing). Expressiveness is
-            # profile-agnostic (no gendered reference range): reference
-            # profiles all share the same typical-speech default span.
-            "target_bands": {
-                **{
-                    metric: results_view._target_band(profile, metric)
-                    for metric in profile.target_labels
-                },
-                **(
-                    {
-                        results_view.EXPRESSIVENESS_METRIC: dict(
-                            results_view._EXPRESSIVENESS_DEFAULT_BAND
-                        )
-                    }
-                    if profile.target_labels
-                    else {}
-                ),
-            },
-        }
-        for profile in BUILTIN_PROFILES.values()
-    ]
-    return JSONResponse(
-        {
-            "profiles": profiles,
-            "default_profile": DEFAULT_PROFILE_KEY,
-        }
-    )
+    profiles = []
+    for profile in BUILTIN_PROFILES.values():
+        target_bands: dict[str, TargetBandView | None] = {}
+        for metric in profile.target_labels:
+            band = results_view._target_band(profile, metric)
+            target_bands[metric] = (
+                None if band is None else TargetBandView(low=band["low"], high=band["high"])
+            )
+        if profile.target_labels:
+            target_bands[results_view.EXPRESSIVENESS_METRIC] = TargetBandView(
+                low=results_view._EXPRESSIVENESS_DEFAULT_BAND["low"],
+                high=results_view._EXPRESSIVENESS_DEFAULT_BAND["high"],
+            )
+        profiles.append(
+            ProfileView(
+                key=profile.key,
+                display_name=profile.display_name,
+                description=profile.description,
+                target_labels=dict(profile.target_labels),
+                classify_metrics=tuple(sorted(profile.classify_metrics)),
+                target_bands=target_bands,
+            )
+        )
+    return ProfilesView(profiles=tuple(profiles), default_profile=DEFAULT_PROFILE_KEY)

@@ -878,6 +878,83 @@
         "title": "PreferencesPatch",
         "type": "object"
       },
+      "ProfileView": {
+        "additionalProperties": false,
+        "properties": {
+          "classify_metrics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Classify Metrics",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "target_bands": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TargetBandView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Target Bands",
+            "type": "object"
+          },
+          "target_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Target Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "display_name",
+          "description",
+          "target_labels",
+          "classify_metrics",
+          "target_bands"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "ProfilesView": {
+        "additionalProperties": false,
+        "properties": {
+          "default_profile": {
+            "title": "Default Profile",
+            "type": "string"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileView"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles",
+          "default_profile"
+        ],
+        "title": "ProfilesView",
+        "type": "object"
+      },
       "ReferenceList": {
         "additionalProperties": false,
         "properties": {
@@ -1015,6 +1092,40 @@
           }
         },
         "title": "SurfaceDisplayDTO",
+        "type": "object"
+      },
+      "TargetBandView": {
+        "additionalProperties": false,
+        "description": "One profile target band, preserving integer and float wire values.",
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Low"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "TargetBandView",
         "type": "object"
       },
       "TargetOverrideDTO": {
@@ -1878,7 +1989,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilesView"
+                }
               }
             },
             "description": "Successful Response"
