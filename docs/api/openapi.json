@@ -801,6 +801,172 @@
         "title": "PracticeRecordCreate",
         "type": "object"
       },
+      "PracticeRecordList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeRecordView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PracticeRecordList",
+        "type": "object"
+      },
+      "PracticeRecordView": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "number"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise"
+          },
+          "feedback_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Mode"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "median_dispersion_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Dispersion Hz"
+          },
+          "median_pitch_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Pitch Hz"
+          },
+          "percent_in_target": {
+            "title": "Percent In Target",
+            "type": "number"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "self_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Rating"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "stage_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Kind"
+          },
+          "target_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target High"
+          },
+          "target_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Low"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "duration_seconds",
+          "percent_in_target",
+          "exercise",
+          "median_pitch_hz",
+          "median_dispersion_hz",
+          "target_low",
+          "target_high",
+          "session_id",
+          "self_rating",
+          "feedback_mode",
+          "stage_kind",
+          "plan_id"
+        ],
+        "title": "PracticeRecordView",
+        "type": "object"
+      },
       "PreferencesPatch": {
         "additionalProperties": false,
         "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric (or ``surface_display`` surface) mapped to ``null`` clears it.",
@@ -1852,7 +2018,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecordList"
+                }
               }
             },
             "description": "Successful Response"
@@ -1874,10 +2042,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRecordView"
+                }
               }
             },
             "description": "Successful Response"

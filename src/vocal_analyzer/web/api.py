@@ -30,7 +30,11 @@ from vocal_analyzer.web import analysis_runtime, results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
-from vocal_analyzer.web.dto.practice import PracticeRecordCreate
+from vocal_analyzer.web.dto.practice import (
+    PracticeRecordCreate,
+    PracticeRecordList,
+    PracticeRecordView,
+)
 from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.profile import ProfilesView, ProfileView, TargetBandView
 from vocal_analyzer.web.errors import (
@@ -283,8 +287,8 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
     return JSONResponse(updated.to_dict())
 
 
-@router.get("/practice-records")
-async def list_practice_records() -> JSONResponse:
+@router.get("/practice-records", response_model=PracticeRecordList)
+async def list_practice_records() -> PracticeRecordList:
     """List lightweight practice records (newest first) for Home's progress.
 
     Reads and parses the practice-records file, so the blocking work runs in a
@@ -293,13 +297,15 @@ async def list_practice_records() -> JSONResponse:
     return await asyncio.to_thread(_list_practice_records_sync)
 
 
-def _list_practice_records_sync() -> JSONResponse:
+def _list_practice_records_sync() -> PracticeRecordList:
     """Synchronous body of ``list_practice_records`` (runs off the event loop)."""
-    return JSONResponse({"items": [r.to_dict() for r in load_practice_records()]})
+    return PracticeRecordList(
+        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records())
+    )
 
 
-@router.post("/practice-records")
-async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
+@router.post("/practice-records", response_model=PracticeRecordView, status_code=201)
+async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecordView:
     """Persist a lightweight practice-session summary (server stamps the time).
 
     Kept separate from analysis sessions so it stays out of the continuity
@@ -338,7 +344,7 @@ async def create_practice_record(record: PracticeRecordCreate) -> JSONResponse:
                 status=500,
             ),
         ) from exc
-    return JSONResponse(saved.to_dict(), status_code=201)
+    return PracticeRecordView.from_domain(saved)
 
 
 @router.delete("/practice-records/{record_id}", status_code=204)

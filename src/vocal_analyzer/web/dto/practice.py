@@ -5,6 +5,47 @@ from __future__ import annotations
 from pydantic import Field, model_validator
 
 from vocal_analyzer.web.dto._base import BaseDTO
+from vocal_analyzer.web.practice_records import PracticeRecord
+
+
+class PracticeRecordView(BaseDTO):
+    id: str
+    timestamp: str
+    duration_seconds: float
+    percent_in_target: float
+    exercise: str | None
+    median_pitch_hz: float | None
+    median_dispersion_hz: float | None
+    target_low: float | None
+    target_high: float | None
+    session_id: str | None
+    self_rating: int | None
+    feedback_mode: str | None
+    stage_kind: str | None
+    plan_id: str | None
+
+    @classmethod
+    def from_domain(cls, record: PracticeRecord) -> PracticeRecordView:
+        return cls(
+            id=record.id,
+            timestamp=record.timestamp,
+            duration_seconds=record.duration_seconds,
+            percent_in_target=record.percent_in_target,
+            exercise=record.exercise,
+            median_pitch_hz=record.median_pitch_hz,
+            median_dispersion_hz=record.median_dispersion_hz,
+            target_low=record.target_low,
+            target_high=record.target_high,
+            session_id=record.session_id,
+            self_rating=record.self_rating,
+            feedback_mode=record.feedback_mode,
+            stage_kind=record.stage_kind,
+            plan_id=record.plan_id,
+        )
+
+
+class PracticeRecordList(BaseDTO):
+    items: tuple[PracticeRecordView, ...]
 
 
 class PracticeRecordCreate(BaseDTO):
