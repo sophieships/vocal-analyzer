@@ -145,7 +145,7 @@ The compose file applies these defenses by default:
 - Non-root user (`vocal:vocal`, uid `10001`) inside the image
 - `cap_drop: ALL` plus `security_opt: no-new-privileges:true`
 - Read-only root filesystem with a `512m` tmpfs mounted at `/tmp`
-  (sized to match the 500 MB upload cap in `web/api.py`)
+  (sized to match the 500 MB upload cap in `web/analysis_runtime.py`)
 - Loopback-only port binding (`127.0.0.1:8642:8642`)
 - `mem_limit: 2g` and `pids_limit: 256`
 
@@ -247,5 +247,5 @@ The runtime stage is identical on both arches.
   `error` and the dashboard surfaces it. The threshold is conservative
   to cover slow transcription of long recordings on limited CPU —
   adjust `WATCHDOG_TIMEOUT_SECONDS` in
-  `src/vocal_analyzer/web/api.py` if your workloads are shorter and
+  `src/vocal_analyzer/web/analysis_runtime.py` if your workloads are shorter and
   you want faster failure detection.

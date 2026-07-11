@@ -129,7 +129,9 @@ Implementation note: this is a current reading order through today's tree, so it
 2. `src/vocal_analyzer/models/results.py`
 3. `src/vocal_analyzer/summaries/metric_registry.py` (and `interpreter.py`)
 4. `src/vocal_analyzer/cli/analyze_cmd.py`
-5. `src/vocal_analyzer/web/api.py`
+5. `src/vocal_analyzer/web/app.py`, then `web/api.py` and the focused
+   `web/jobs_api.py`, `web/sessions_api.py`, and `web/references_api.py` routers
+   (`web/analysis_runtime.py` owns worker and durable-job orchestration)
 6. `benchmarks/run.py` + `benchmarks/compare.py`
 
 ## Verification commands
