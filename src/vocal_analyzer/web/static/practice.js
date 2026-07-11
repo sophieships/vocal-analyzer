@@ -1499,12 +1499,30 @@
     advanceStage(); // a discarded take still completes its rung — move onward
   }
 
+  // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
+  // a time (this surface shows a single saved-take note), so a new Save closes
+  // the prior take's SSE follow and bumps a generation token that neuters any
+  // callback — or in-flight probe — a superseded watcher has already scheduled.
+  // Without this, take A's watcher/probe could resolve late and overwrite take
+  // B's note. Mirrors home.js's practiceWatchers map (home.js:1282-1336).
+  var savedAnalysisWatcher = null;
+  var savedAnalysisToken = 0;
+
   // After a linked Save, follow the analysis to its terminal state — no
   // surface shows errored jobs, so without this a failed analysis would be
   // presented as eternally "running". Same shared watcher Home uses for
   // uploads (parse-guarded frames, capped reconnects).
   function watchSavedAnalysis(jobId) {
     if (!window.vaJobEvents) return;
+    // Supersede the prior take: stop its SSE follow and claim a fresh
+    // generation. Any callback the old watcher/probe already queued sees a
+    // stale token and no-ops instead of clobbering this take's note.
+    if (savedAnalysisWatcher) savedAnalysisWatcher.close();
+    savedAnalysisToken += 1;
+    var token = savedAnalysisToken;
+    function current() {
+      return token === savedAnalysisToken;
+    }
     function refreshSavedAnalysisLists() {
       // The take is now a done session: tell the surfaces that list it.
       // Without this ping Home kept the practice card unlinked ("no Open
@@ -1515,17 +1533,21 @@
       if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
     }
     function showReady() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
       refreshSavedAnalysisLists();
     }
     function showFailed() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
     }
     function showNeedsRefresh() {
+      if (!current()) return;
       ui.savedNoteText.textContent =
         "Saved — refresh Home or Studio to check the full analysis status. ";
     }
     function probeAfterExhaustion() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
       fetch(api.getJob(jobId))
         .then(function (resp) {
@@ -1538,11 +1560,12 @@
           else showNeedsRefresh();
         })
         .catch(function (err) {
+          if (!current()) return;
           console.warn("Practice saved-analysis probe failed", err);
           showNeedsRefresh();
         });
     }
-    window.vaJobEvents.watchJob(jobId, {
+    savedAnalysisWatcher = window.vaJobEvents.watchJob(jobId, {
       onDone: showReady,
       onError: function (info) {
         if (info.transient) return;
@@ -1842,6 +1865,8 @@
     finishSession: finishSession,
     handlePacket: handlePacket,
     applyFeedbackMode: applyFeedbackMode,
+    watchSavedAnalysis: watchSavedAnalysis,
     state: state,
+    ui: ui,
   };
 })();
