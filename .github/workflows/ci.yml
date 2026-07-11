@@ -79,8 +79,9 @@ jobs:
 
       # The committed CSS bundle is Python-version-independent, so it only
       # needs checking once per workflow. Pin it (and its sole supporting
-      # npm install) to the 3.11 leg — the same leg that uploads coverage —
-      # instead of rebuilding Tailwind on every matrix combination.
+      # npm install) to the 3.11 leg — the requires-python floor, and the
+      # version that uploads coverage on PRs — instead of rebuilding
+      # Tailwind on every matrix combination.
       - name: Install web build dependencies
         if: matrix.python-version == '3.11'
         run: npm ci
