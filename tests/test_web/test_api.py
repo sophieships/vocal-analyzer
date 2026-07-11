@@ -39,7 +39,13 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import analysis_runtime, api, results_view, sessions_api
+from vocal_analyzer.web import (
+    analysis_runtime,
+    api,
+    references_api,
+    results_view,
+    sessions_api,
+)
 from vocal_analyzer.web.app import create_app
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
@@ -1090,7 +1096,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
 
 def test_speaker_references_endpoint_empty(client, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [],
     )
 
@@ -1104,7 +1110,7 @@ def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
             Enrollment(
                 name="my_target",
@@ -1136,7 +1142,7 @@ def test_references_endpoint_returns_metadata(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
             Enrollment(
                 name="my_target",
@@ -1175,8 +1181,8 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
             created_at="2026-01-01T00:00:00+00:00",
         )
 
-    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     resp = client.post(
         "/api/v1/references",
@@ -1192,12 +1198,12 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
 def test_create_reference_rejects_oversized_files(client, monkeypatch):
     """Reference uploads should share the job upload limit and 413 shape."""
     monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fail_if_called(*_args, **_kwargs):
         raise AssertionError("oversized reference must not reach enrollment")
 
-    monkeypatch.setattr(api, "enroll_from_audio", fail_if_called)
+    monkeypatch.setattr(references_api, "enroll_from_audio", fail_if_called)
 
     resp = client.post(
         "/api/v1/references",
@@ -1217,7 +1223,7 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
 def test_create_reference_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Reference cleanup should mirror job uploads and close before unlinking."""
     monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
     writer_state: dict[str, object] = {}
     unlink_closed_states: list[bool] = []
 
@@ -1255,7 +1261,7 @@ def test_create_reference_rejects_oversized_files_after_handle_closes(client, mo
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
     monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
     monkeypatch.setattr(
-        api,
+        references_api,
         "enroll_from_audio",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("oversized reference must not reach enrollment")
@@ -1278,7 +1284,7 @@ def test_create_reference_rejects_duplicate(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        api,
+        references_api,
         "list_enrollments",
         lambda: [
             Enrollment(
@@ -1304,12 +1310,12 @@ def test_create_reference_rejects_duplicate(client, monkeypatch):
 
 
 def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
-        raise api.NeuralUnavailableError("onnxruntime is not installed")
+        raise references_api.NeuralUnavailableError("onnxruntime is not installed")
 
-    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
 
     resp = client.post(
         "/api/v1/references",
