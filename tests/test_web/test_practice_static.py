@@ -321,10 +321,20 @@ def test_practice_saved_note_follows_the_analysis_to_its_end() -> None:
     assert "if (info.transient) return;" in source
     assert "if (info.exhausted)" in source
     assert "probeAfterExhaustion();" in source
-    assert "fetch(api.getJob(jobId))" in source
+    # The probe is time-bounded (a hung request must not pin the note on
+    # "checking…") and a 404 is terminal-gone, not the refresh hint. The
+    # behavioral coverage of these outcomes lives in test_practice_watcher_js.py.
+    assert "new AbortController()" in source
+    assert "fetch(api.getJob(jobId), { signal: controller.signal })" in source
+    assert "resp.status === 404" in source
     assert 'job.status === "done"' in source
     assert 'job.status === "error"' in source
     assert '"Saved — refresh Home or Studio to check the full analysis status. "' in source
+    assert '"Saved the summary — the full analysis is no longer available. "' in source
+    # Successive saves must not let a stale watcher clobber the current note:
+    # the prior watcher is closed and a per-take generation token guards writes.
+    assert "if (savedAnalysisWatcher) savedAnalysisWatcher.close();" in source
+    assert "savedAnalysisToken += 1;" in source
 
 
 def test_practice_discard_deletes_the_held_take() -> None:
