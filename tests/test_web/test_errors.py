@@ -149,7 +149,7 @@ def test_upload_no_file_provided_branch():
     """Direct unit test of the hand-written ``no_file_provided`` branch."""
     from unittest.mock import AsyncMock, MagicMock
 
-    from vocal_analyzer.web import api as api_module
+    from vocal_analyzer.web import jobs_api as api_module
     from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
     file = MagicMock()

@@ -25,6 +25,7 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
     scrub_pydantic_errors,
 )
+from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.realtime_api import realtime_router
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -111,6 +112,7 @@ def create_app() -> FastAPI:
         _api_exception_handler,  # type: ignore[arg-type]
     )
     app.include_router(router, prefix="/api/v1")
+    app.include_router(jobs_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
 
