@@ -878,6 +878,52 @@
         "title": "PreferencesPatch",
         "type": "object"
       },
+      "ReferenceList": {
+        "additionalProperties": false,
+        "properties": {
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceView"
+            },
+            "title": "References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "references"
+        ],
+        "title": "ReferenceList",
+        "type": "object"
+      },
+      "ReferenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "embedding_model_name": {
+            "title": "Embedding Model Name",
+            "type": "string"
+          },
+          "embedding_model_version": {
+            "title": "Embedding Model Version",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "embedding_model_name",
+          "embedding_model_version",
+          "created_at"
+        ],
+        "title": "ReferenceView",
+        "type": "object"
+      },
       "SessionPlanView": {
         "additionalProperties": false,
         "properties": {
@@ -1849,7 +1895,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceList"
+                }
               }
             },
             "description": "Successful Response"
@@ -1871,10 +1919,12 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceView"
+                }
               }
             },
             "description": "Successful Response"
@@ -2189,7 +2239,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceList"
+                }
               }
             },
             "description": "Successful Response"
