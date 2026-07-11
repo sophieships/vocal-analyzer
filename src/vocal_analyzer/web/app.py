@@ -13,7 +13,8 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
-from vocal_analyzer.web.api import reconcile_abandoned_jobs, router
+from vocal_analyzer.web.analysis_runtime import reconcile_abandoned_jobs
+from vocal_analyzer.web.api import router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
@@ -24,7 +25,10 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
     scrub_pydantic_errors,
 )
+from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.realtime_api import realtime_router
+from vocal_analyzer.web.references_api import references_router
+from vocal_analyzer.web.sessions_api import sessions_router
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -110,6 +114,9 @@ def create_app() -> FastAPI:
         _api_exception_handler,  # type: ignore[arg-type]
     )
     app.include_router(router, prefix="/api/v1")
+    app.include_router(jobs_router, prefix="/api/v1")
+    app.include_router(sessions_router, prefix="/api/v1")
+    app.include_router(references_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
 

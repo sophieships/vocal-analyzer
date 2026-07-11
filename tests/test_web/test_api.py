@@ -39,11 +39,18 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import api
+from vocal_analyzer.web import (
+    analysis_runtime,
+    api,
+    references_api,
+    results_view,
+    sessions_api,
+)
 from vocal_analyzer.web.app import create_app
 
-WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.web.api.run_workspace_analysis"
-WEB_EXTRACT_TIMELINE = "vocal_analyzer.web.api.extract_timeline_from_prepared_workspace"
+WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
+WEB_RUN_WORKSPACE_ANALYSIS = f"{WEB_RUNTIME}.run_workspace_analysis"
+WEB_EXTRACT_TIMELINE = f"{WEB_RUNTIME}.extract_timeline_from_prepared_workspace"
 
 
 class _FakeAnalysisResult:
@@ -282,8 +289,8 @@ def client(tmp_path, monkeypatch):
     upload_dir.mkdir()
     store = JobStore(tmp_path / "jobstore")
 
-    monkeypatch.setattr(api, "_upload_dir", upload_dir)
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
     # reads the developer's real files — toggling gender coding in the app
@@ -301,7 +308,7 @@ def client(tmp_path, monkeypatch):
         formant_analysis=SimpleNamespace(formant=object()),
     )
     monkeypatch.setattr(
-        api,
+        analysis_runtime,
         "prepare_analysis_workspace",
         lambda *_args, **_kwargs: workspace,
     )
@@ -310,13 +317,13 @@ def client(tmp_path, monkeypatch):
         fn(*args, **kwargs)
         job_id = args[0] if args else None
         if job_id is not None:
-            job = api._get_job_store().get(job_id)
+            job = analysis_runtime._get_job_store().get(job_id)
             if job and job.status == "error":
                 message = (job.error or {}).get("message")
                 raise AssertionError(f"Inline analysis failed during test: {message}")
         return SimpleNamespace(result=lambda: None)
 
-    monkeypatch.setattr(api._executor, "submit", _run_inline_strict)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_strict)
 
     with TestClient(create_app()) as test_client:
         yield test_client
@@ -376,11 +383,11 @@ def _analysis_patches(
     )
 
     load_audio_patch = patch(
-        "vocal_analyzer.web.api.load_audio",
+        f"{WEB_RUNTIME}.load_audio",
         side_effect=load_audio_side_effect,
     )
     if load_audio_side_effect is None:
-        load_audio_patch = patch("vocal_analyzer.web.api.load_audio", return_value=object())
+        load_audio_patch = patch(f"{WEB_RUNTIME}.load_audio", return_value=object())
 
     timeline = _FakeTimeline()
     workspace = SimpleNamespace(
@@ -390,12 +397,12 @@ def _analysis_patches(
     patches = [
         load_audio_patch,
         patch(
-            "vocal_analyzer.web.api.prepare_analysis_workspace",
+            f"{WEB_RUNTIME}.prepare_analysis_workspace",
             return_value=workspace,
         ),
         patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=_FakeAnalysisResult()),
         patch(WEB_EXTRACT_TIMELINE, return_value=timeline),
-        patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good."),
+        patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."),
     ]
     if include_transcript:
         patches.extend(
@@ -437,7 +444,7 @@ def _seed_job(
     completed_at: float | None = None,
     last_heartbeat: float | None = None,
 ) -> None:
-    path = audio_path or api._get_job_store().artifact_path(job_id, filename)
+    path = audio_path or analysis_runtime._get_job_store().artifact_path(job_id, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
         path.write_bytes(b"RIFF")
@@ -456,11 +463,11 @@ def _seed_job(
         created_at=created_at,
         updated_at=created_at,
     )
-    api._get_job_store().create(job)
+    analysis_runtime._get_job_store().create(job)
 
 
 def _corrupt_job_result(job_id: str) -> None:
-    result_path = api._get_job_store().jobs_dir / job_id / "result.json"
+    result_path = analysis_runtime._get_job_store().jobs_dir / job_id / "result.json"
     result_path.write_text("{not-json}\n")
 
 
@@ -483,10 +490,10 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -525,7 +532,7 @@ def test_upload_persists_job_record_on_creation(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    stored = api._get_job_store().get(job_id)
+    stored = analysis_runtime._get_job_store().get(job_id)
     assert stored is not None
     assert stored.status == "done"
     assert stored.audio_path is not None
@@ -557,7 +564,7 @@ def test_upload_forwards_explicit_model_to_transcription(client):
         return transcript
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -565,7 +572,7 @@ def test_upload_forwards_explicit_model_to_transcription(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -618,11 +625,11 @@ def test_upload_uses_configured_default_when_model_omitted(client):
     with ExitStack() as stack:
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.load_config",
+                f"{WEB_RUNTIME}.load_config",
                 return_value=UserConfig(whisper_model="small", whisper_backend="mlx"),
             )
         )
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -630,7 +637,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -946,7 +953,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -959,7 +966,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -986,7 +993,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -999,7 +1006,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -1055,7 +1062,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -1068,7 +1075,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -1089,7 +1096,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
 
 def test_speaker_references_endpoint_empty(client, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [],
     )
 
@@ -1103,7 +1110,7 @@ def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
             Enrollment(
                 name="my_target",
@@ -1135,7 +1142,7 @@ def test_references_endpoint_returns_metadata(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        "vocal_analyzer.web.api.list_enrollments",
+        "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
             Enrollment(
                 name="my_target",
@@ -1174,8 +1181,8 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
             created_at="2026-01-01T00:00:00+00:00",
         )
 
-    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     resp = client.post(
         "/api/v1/references",
@@ -1190,13 +1197,13 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
 
 def test_create_reference_rejects_oversized_files(client, monkeypatch):
     """Reference uploads should share the job upload limit and 413 shape."""
-    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fail_if_called(*_args, **_kwargs):
         raise AssertionError("oversized reference must not reach enrollment")
 
-    monkeypatch.setattr(api, "enroll_from_audio", fail_if_called)
+    monkeypatch.setattr(references_api, "enroll_from_audio", fail_if_called)
 
     resp = client.post(
         "/api/v1/references",
@@ -1210,13 +1217,13 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
         "message": "Upload exceeds 500 MB limit",
         "error": "Upload exceeds 500 MB limit",
     }
-    assert not any(api._upload_dir.iterdir())
+    assert not any(analysis_runtime._upload_dir.iterdir())
 
 
 def test_create_reference_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Reference cleanup should mirror job uploads and close before unlinking."""
-    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
     writer_state: dict[str, object] = {}
     unlink_closed_states: list[bool] = []
 
@@ -1250,11 +1257,11 @@ def test_create_reference_rejects_oversized_files_after_handle_closes(client, mo
         unlink_closed_states.append(getattr(writer, "closed", False))
         path.unlink(missing_ok=True)
 
-    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
-    monkeypatch.setattr(api.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(api, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
+    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
     monkeypatch.setattr(
-        api,
+        references_api,
         "enroll_from_audio",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("oversized reference must not reach enrollment")
@@ -1270,14 +1277,14 @@ def test_create_reference_rejects_oversized_files_after_handle_closes(client, mo
     assert resp.status_code == 413
     assert resp.json()["code"] == "upload_too_large"
     assert unlink_closed_states == [True]
-    assert not any(api._upload_dir.iterdir())
+    assert not any(analysis_runtime._upload_dir.iterdir())
 
 
 def test_create_reference_rejects_duplicate(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
     monkeypatch.setattr(
-        api,
+        references_api,
         "list_enrollments",
         lambda: [
             Enrollment(
@@ -1303,12 +1310,12 @@ def test_create_reference_rejects_duplicate(client, monkeypatch):
 
 
 def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
-    monkeypatch.setattr(api, "list_enrollments", lambda: [])
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
-        raise api.NeuralUnavailableError("onnxruntime is not installed")
+        raise references_api.NeuralUnavailableError("onnxruntime is not installed")
 
-    monkeypatch.setattr(api, "enroll_from_audio", fake_enroll)
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
 
     resp = client.post(
         "/api/v1/references",
@@ -1403,7 +1410,7 @@ def test_audio_unknown_job(client):
 
 def test_audio_missing_file_returns_404(client):
     """Existing jobs should still 404 if the audio file is gone."""
-    missing_path = api._upload_dir / "missing.wav"
+    missing_path = analysis_runtime._upload_dir / "missing.wav"
     _seed_job(
         "missing1",
         status="done",
@@ -1455,7 +1462,7 @@ def test_sessions_report_missing_audio_sidecar(client):
     of rendering a dead-looking player (UX review F2/N4).
     """
     _seed_job("session-noaudio", status="done", filename="old.wav", result={})
-    job = api._get_job_store().get("session-noaudio")
+    job = analysis_runtime._get_job_store().get("session-noaudio")
     Path(job.audio_path).unlink()
 
     item = next(
@@ -1493,7 +1500,11 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
     """The no-target profile must emit null bands, not a guessed feminine band."""
     from vocal_analyzer.cli.config import UserConfig
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig(goal_profile="custom_tracking_only"))
+    monkeypatch.setattr(
+        results_view,
+        "load_config",
+        lambda: UserConfig(goal_profile="custom_tracking_only"),
+    )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"] == {
         "pitch": None,
@@ -1508,9 +1519,9 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     from vocal_analyzer.models.profiles import PITCH_METRIC
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())  # feminine_reference
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(target_overrides={PITCH_METRIC: TargetOverride(low=150.0, high=190.0)}),
     )
@@ -1529,9 +1540,9 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     from vocal_analyzer.cli.config import UserConfig
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(target_overrides={"expressiveness": TargetOverride(low=2.5, high=5.0)}),
     )
@@ -1572,9 +1583,9 @@ def test_session_headlines_tolerates_malformed_blob(blob):
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):
     """Only completed saved jobs appear in the session view."""
     _seed_job("saved", status="done", filename="saved.wav", result={"ok": True})
-    job = api._get_job_store().get("saved")
+    job = analysis_runtime._get_job_store().get("saved")
     assert job is not None
-    api._get_job_store().update("saved", label=None)
+    analysis_runtime._get_job_store().update("saved", label=None)
     _seed_job("web-session", status="done", filename="web.wav", result={"ok": True})
     resp = client.get("/api/v1/sessions")
 
@@ -1710,12 +1721,12 @@ def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
     _seed_job(
         "stuck",
         status="queued",
-        last_heartbeat=now - api.WATCHDOG_TIMEOUT_SECONDS - 1,
+        last_heartbeat=now - analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 1,
     )
 
-    api._watchdog_check(now=now)
+    analysis_runtime._watchdog_check(now=now)
 
-    stuck = api._get_job_store().get("stuck")
+    stuck = analysis_runtime._get_job_store().get("stuck")
     assert stuck is not None
     assert stuck.status == "error"
 
@@ -1843,12 +1854,10 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
     fake_result = _FakeAnalysisResult().with_per_vowel_data()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
-        )
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -2033,7 +2042,7 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch("vocal_analyzer.web.api.build_alignment_data", return_value=fake_alignment)
+            patch(f"{WEB_RUNTIME}.build_alignment_data", return_value=fake_alignment)
         )
         resp = _upload(client, alignment_backend="mfa")
 
@@ -2060,7 +2069,7 @@ def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.build_alignment_data",
+                f"{WEB_RUNTIME}.build_alignment_data",
                 side_effect=AlignmentBackendError("mfa model missing"),
             )
         )
@@ -2082,7 +2091,7 @@ def test_upload_alignment_unexpected_error_surfaces_error_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.build_alignment_data",
+                f"{WEB_RUNTIME}.build_alignment_data",
                 side_effect=RuntimeError("serializer bug"),
             )
         )
@@ -2144,7 +2153,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     broken_result._result.voiced_times = None  # simulate rehydrated result
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -2152,7 +2161,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         # Transcription succeeds; the landmine is independent and must
         # still surface with its distinct message.
         stub_transcript = SimpleNamespace(
@@ -2304,21 +2313,21 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
     audio_path.write_bytes(b"audio")
     _seed_job("evicted1", audio_path=audio_path)
 
-    original_update_job = api._update_job
+    original_update_job = analysis_runtime._update_job
 
     def _evicting_update_job(job_id: str, **fields):
         if fields.get("progress") == "Building timeline data...":
-            api._get_job_store().delete(job_id)
+            analysis_runtime._get_job_store().delete(job_id)
             return False
         return original_update_job(job_id, **fields)
 
-    monkeypatch.setattr(api, "_update_job", _evicting_update_job)
+    monkeypatch.setattr(analysis_runtime, "_update_job", _evicting_update_job)
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
-        api._run_analysis("evicted1", audio_path)
+        analysis_runtime._run_analysis("evicted1", audio_path)
 
-    assert api._get_job_store().get("evicted1") is None
+    assert analysis_runtime._get_job_store().get("evicted1") is None
 
 
 def test_upload_sanitizes_filename(client):
@@ -2331,27 +2340,27 @@ def test_upload_sanitizes_filename(client):
     status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.json()["filename"] == "evil.wav"
 
-    job = api._get_job_store().get(job_id)
+    job = analysis_runtime._get_job_store().get(job_id)
     assert job is not None
     audio_path = job.audio_path or ""
-    assert audio_path.startswith(str(api._get_job_store().jobs_dir))
+    assert audio_path.startswith(str(analysis_runtime._get_job_store().jobs_dir))
     assert ".." not in audio_path
 
 
 def test_upload_rejects_oversized_files(client, monkeypatch):
     """Uploads larger than the configured limit should return 413."""
-    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
 
     resp = _upload(client, content=b"12345")
 
     assert resp.status_code == 413
     assert "500 MB limit" in resp.json()["error"]
-    assert not any(api._upload_dir.iterdir())
+    assert not any(analysis_runtime._upload_dir.iterdir())
 
 
 def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Oversized cleanup should unlink only after the file handle has closed."""
-    monkeypatch.setattr(api, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
     writer_state: dict[str, object] = {}
     unlink_closed_states: list[bool] = []
 
@@ -2385,16 +2394,16 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
         unlink_closed_states.append(getattr(writer, "closed", False))
         path.unlink(missing_ok=True)
 
-    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
-    monkeypatch.setattr(api.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(api, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
+    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
 
     resp = _upload(client)
 
     assert resp.status_code == 413
     assert resp.json()["error"] == "Upload exceeds 500 MB limit"
     assert unlink_closed_states == [True]
-    assert not any(api._upload_dir.iterdir())
+    assert not any(analysis_runtime._upload_dir.iterdir())
 
 
 def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client, monkeypatch):
@@ -2420,19 +2429,19 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
     def _broken_open(path: Path, *_args, **_kwargs):
         return _BrokenWriter(path)
 
-    monkeypatch.setattr(api, "_iter_upload_chunks", _fake_chunks)
-    monkeypatch.setattr(api.Path, "open", _broken_open, raising=False)
+    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(analysis_runtime.Path, "open", _broken_open, raising=False)
 
     resp = _upload(client)
 
     assert resp.status_code == 500
     assert resp.json()["error"] == "Failed to save uploaded audio."
-    assert not any(api._upload_dir.iterdir())
+    assert not any(analysis_runtime._upload_dir.iterdir())
 
 
 def test_analysis_failure_sets_error_status(client, monkeypatch):
     """Known analysis failures should transition the job into error state."""
-    monkeypatch.setattr(api._executor, "submit", _run_inline_allow_error)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
 
     with ExitStack() as stack:
         _enter_analysis_patches(
@@ -2473,7 +2482,7 @@ def test_audio_endpoint_uses_guessed_mime_type(client):
 
 def test_expire_jobs_preserves_completed_durable_jobs(client):
     """Completed jobs persist instead of expiring from process memory."""
-    audio_path = api._get_job_store().artifact_path("expired1", "expired.wav")
+    audio_path = analysis_runtime._get_job_store().artifact_path("expired1", "expired.wav")
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     audio_path.write_bytes(b"audio")
     _seed_job(
@@ -2484,9 +2493,9 @@ def test_expire_jobs_preserves_completed_durable_jobs(client):
         completed_at=10.0,
     )
 
-    api._expire_jobs(now=10.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+    analysis_runtime._expire_jobs(now=10.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
 
-    assert api._get_job_store().get("expired1") is not None
+    assert analysis_runtime._get_job_store().get("expired1") is not None
     assert audio_path.exists()
 
 
@@ -2496,23 +2505,23 @@ def test_expire_jobs_preserves_completed_durable_jobs(client):
 def test_watchdog_marks_stuck_job_as_error(client):
     """A non-terminal job with a stale heartbeat flips to ``error``."""
     _seed_job("stuck1", status="analyzing", last_heartbeat=100.0)
-    now = 100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1
+    now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
 
-    api._watchdog_check(now=now)
+    analysis_runtime._watchdog_check(now=now)
 
-    snapshot = api._get_job_snapshot("stuck1")
+    snapshot = analysis_runtime._get_job_snapshot("stuck1")
     assert snapshot is not None
     assert snapshot["status"] == "error"
-    assert snapshot["error"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
+    assert snapshot["error"] == analysis_runtime.WATCHDOG_STUCK_ERROR_MESSAGE
 
 
 def test_watchdog_leaves_progressing_job_alone(client):
     """A fresh heartbeat keeps the job in its in-progress state."""
     _seed_job("fresh1", status="transcribing", last_heartbeat=1000.0)
 
-    api._watchdog_check(now=1000.0 + api.WATCHDOG_TIMEOUT_SECONDS - 1)
+    analysis_runtime._watchdog_check(now=1000.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 1)
 
-    snapshot = api._get_job_snapshot("fresh1")
+    snapshot = analysis_runtime._get_job_snapshot("fresh1")
     assert snapshot is not None
     assert snapshot["status"] == "transcribing"
     assert snapshot["error"] is None
@@ -2528,9 +2537,9 @@ def test_watchdog_skips_terminal_jobs(client):
         result={"ok": True},
     )
 
-    api._watchdog_check(now=api.WATCHDOG_TIMEOUT_SECONDS * 10)
+    analysis_runtime._watchdog_check(now=analysis_runtime.WATCHDOG_TIMEOUT_SECONDS * 10)
 
-    snapshot = api._get_job_snapshot("done1")
+    snapshot = analysis_runtime._get_job_snapshot("done1")
     assert snapshot is not None
     assert snapshot["status"] == "done"
     assert snapshot["error"] is None
@@ -2539,12 +2548,12 @@ def test_watchdog_skips_terminal_jobs(client):
 def test_update_job_bumps_updated_at(client):
     """Every ``_update_job`` call refreshes the durable updated_at heartbeat."""
     _seed_job("bump1", status="analyzing", last_heartbeat=100.0)
-    before = api._get_job_store().get("bump1")
+    before = analysis_runtime._get_job_store().get("bump1")
     assert before is not None
 
-    api._update_job("bump1", progress="Extracting pitch...")
+    analysis_runtime._update_job("bump1", progress="Extracting pitch...")
 
-    after = api._get_job_store().get("bump1")
+    after = analysis_runtime._get_job_store().get("bump1")
     assert after is not None
     assert after.updated_at > before.updated_at
 
@@ -2553,9 +2562,9 @@ def test_expire_jobs_invokes_watchdog(client):
     """``_expire_jobs`` must run the watchdog sweep so polling drives it."""
     _seed_job("integration1", status="analyzing", last_heartbeat=100.0)
 
-    api._expire_jobs(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+    analysis_runtime._expire_jobs(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
 
-    snapshot = api._get_job_snapshot("integration1")
+    snapshot = analysis_runtime._get_job_snapshot("integration1")
     assert snapshot is not None
     assert snapshot["status"] == "error"
 
@@ -2563,9 +2572,9 @@ def test_expire_jobs_invokes_watchdog(client):
 def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
     _seed_job("abandoned1", status="analyzing")
 
-    api.reconcile_abandoned_jobs()
+    analysis_runtime.reconcile_abandoned_jobs()
 
-    snapshot = api._get_job_snapshot("abandoned1")
+    snapshot = analysis_runtime._get_job_snapshot("abandoned1")
     assert snapshot is not None
     assert snapshot["status"] == "error"
     assert snapshot["error"] == "Process restarted before analysis completed."
@@ -2574,14 +2583,14 @@ def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
-    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
 
     resp = client.get("/api/v1/jobs/http_stuck")
 
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "error"
-    assert body["error"]["message"] == api.WATCHDOG_STUCK_ERROR_MESSAGE
+    assert body["error"]["message"] == analysis_runtime.WATCHDOG_STUCK_ERROR_MESSAGE
 
 
 @pytest.mark.parametrize(
@@ -2595,16 +2604,16 @@ def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
 def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
     """Pin the boundary: ``last_heartbeat <= cutoff`` counts as stuck."""
     now = 10_000.0
-    cutoff = now - api.WATCHDOG_TIMEOUT_SECONDS
+    cutoff = now - analysis_runtime.WATCHDOG_TIMEOUT_SECONDS
     _seed_job(
         "boundary",
         status="analyzing",
         last_heartbeat=cutoff + heartbeat_offset,
     )
 
-    api._watchdog_check(now=now)
+    analysis_runtime._watchdog_check(now=now)
 
-    snapshot = api._get_job_snapshot("boundary")
+    snapshot = analysis_runtime._get_job_snapshot("boundary")
     assert snapshot is not None
     assert snapshot["status"] == expected_status
 
@@ -2631,12 +2640,12 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
         result={"ok": True},
     )
 
-    api._watchdog_check(now=now)
+    analysis_runtime._watchdog_check(now=now)
 
-    assert api._get_job_snapshot("stuck_a")["status"] == "error"
-    assert api._get_job_snapshot("stuck_b")["status"] == "error"
-    assert api._get_job_snapshot("fresh")["status"] == "analyzing"
-    assert api._get_job_snapshot("terminal")["status"] == "done"
+    assert analysis_runtime._get_job_snapshot("stuck_a")["status"] == "error"
+    assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
+    assert analysis_runtime._get_job_snapshot("fresh")["status"] == "analyzing"
+    assert analysis_runtime._get_job_snapshot("terminal")["status"] == "done"
 
 
 # ── Session persistence + load endpoints ──────────────────────
@@ -2669,7 +2678,7 @@ def test_upload_persists_session(client, tmp_path):
     assert sessions[0]["filename"] == "voice.wav"
 
     session_id = sessions[0]["id"]
-    session_dir = api._get_job_store().jobs_dir / session_id
+    session_dir = analysis_runtime._get_job_store().jobs_dir / session_id
     assert session_dir.exists()
     assert (session_dir / "job.json").exists()
     assert (session_dir / "result.json").exists()
@@ -2767,8 +2776,8 @@ def test_target_band_none_for_tracking_only_profile():
     )
 
     profile = get_profile("custom_tracking_only")
-    assert api._target_band(profile, PITCH_METRIC) is None
-    assert api._target_band(profile, RESONANCE_METRIC) is None
+    assert results_view._target_band(profile, PITCH_METRIC) is None
+    assert results_view._target_band(profile, RESONANCE_METRIC) is None
 
 
 def test_get_session_targets_follow_saved_overrides(client):
@@ -2801,7 +2810,7 @@ def test_get_session_refreshes_evidence_status_too(client):
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
-    store = api._get_job_store()
+    store = analysis_runtime._get_job_store()
     tampered = dict(store.get(session_id).result)
     tampered["evidence_status"] = {"sentinel": True}
     store.update(session_id, result=tampered)
@@ -2817,7 +2826,7 @@ def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
-    store = api._get_job_store()
+    store = analysis_runtime._get_job_store()
     broken = dict(store.get(session_id).result)
     broken["analysis"] = {"not": "an analysis payload"}
     sentinel = [{"key": "f0", "value": 180.0, "classification": "stored-as-is"}]
@@ -2840,7 +2849,7 @@ def test_get_session_survives_display_pipeline_surprises(client, monkeypatch):
     def _boom(*_args, **_kwargs):
         raise AttributeError("display pipeline surprise")
 
-    monkeypatch.setattr(api, "build_metric_displays", _boom)
+    monkeypatch.setattr(results_view, "build_metric_displays", _boom)
 
     resp = client.get(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 200
@@ -2901,7 +2910,7 @@ def test_get_session_wraps_value_error_from_store(client, monkeypatch):
     def _raise(job_id: str) -> None:
         raise ValueError("corrupt row")
 
-    monkeypatch.setattr(api._get_job_store(), "get", _raise)
+    monkeypatch.setattr(analysis_runtime._get_job_store(), "get", _raise)
 
     resp = client.get("/api/v1/sessions/session-1")
     assert resp.status_code == 500
@@ -2972,7 +2981,7 @@ def test_rerun_session_copy_failure_returns_envelope(client, monkeypatch):
     def _fail_copy(*args, **kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(api.shutil, "copy2", _fail_copy)
+    monkeypatch.setattr(sessions_api.shutil, "copy2", _fail_copy)
 
     resp = client.post(
         f"/api/v1/sessions/{session_id}/jobs",
@@ -3006,7 +3015,7 @@ def test_delete_session_removes_record_and_files(client, tmp_path):
     sessions = _session_items(client)
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
-    session_dir = api._get_job_store().jobs_dir / session_id
+    session_dir = analysis_runtime._get_job_store().jobs_dir / session_id
     assert session_dir.exists()
 
     resp = client.delete(f"/api/v1/sessions/{session_id}")
@@ -3046,7 +3055,7 @@ def test_delete_session_removes_history_row_even_when_rmtree_fails(
     assert len(sessions) == 1
     session_id = sessions[0]["id"]
 
-    store = api._get_job_store()
+    store = analysis_runtime._get_job_store()
 
     def failing_delete(job_id: str) -> bool:
         store._connect().execute("DELETE FROM jobs WHERE id = ?", (job_id,))
@@ -3090,7 +3099,7 @@ def test_rerun_with_deleted_audio(client, tmp_path):
     sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
-    job = api._get_job_store().get(session_id)
+    job = analysis_runtime._get_job_store().get(session_id)
     assert job is not None and job.audio_path is not None
     Path(job.audio_path).unlink()
 
@@ -3225,7 +3234,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     fake_result._result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
                 WEB_RUN_WORKSPACE_ANALYSIS,
@@ -3233,7 +3242,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3267,10 +3276,10 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3301,10 +3310,10 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3334,10 +3343,10 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3375,7 +3384,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         captured["alignment_backend"] = alignment_backend
         captured["alignment_language"] = alignment_language
 
-    with patch("vocal_analyzer.web.api._run_analysis", side_effect=fake_run_analysis):
+    with patch(f"{WEB_RUNTIME}._run_analysis", side_effect=fake_run_analysis):
         resp = client.post(
             f"/api/v1/sessions/{session_id}/jobs",
             data={
@@ -3406,10 +3415,10 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
         return _FakeAnalysisResult()
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3649,10 +3658,10 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
         return []
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
-                "vocal_analyzer.web.api.prepare_analysis_workspace",
+                f"{WEB_RUNTIME}.prepare_analysis_workspace",
                 return_value=workspace,
             )
         )
@@ -3675,9 +3684,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
                 side_effect=fake_extract_segment_formants,
             )
         )
-        stack.enter_context(
-            patch("vocal_analyzer.web.api.generate_summary", return_value="Looks good.")
-        )
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."))
 
         resp = _upload(client)
 
@@ -3794,10 +3801,10 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
     )
 
     with ExitStack() as stack:
-        stack.enter_context(patch("vocal_analyzer.web.api.load_audio", return_value=object()))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch("vocal_analyzer.web.api.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -4093,16 +4100,16 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     from vocal_analyzer.models.profiles import RESONANCE_METRIC, get_profile
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
-        api,
+        results_view,
         "load_preferences",
         lambda: Preferences(
             target_overrides={RESONANCE_METRIC: TargetOverride(low=1200.0, high=1400.0)}
         ),
     )
     result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = api._effective_profile_for_result(result)
+    profile = results_view._effective_profile_for_result(result)
 
     # The override reshaped the resonance target band...
     assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
@@ -4118,10 +4125,10 @@ def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
     from vocal_analyzer.models.profiles import get_profile
     from vocal_analyzer.web.preferences import Preferences
 
-    monkeypatch.setattr(api, "load_config", lambda: UserConfig())
-    monkeypatch.setattr(api, "load_preferences", Preferences)
+    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(results_view, "load_preferences", Preferences)
     result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = api._effective_profile_for_result(result)
+    profile = results_view._effective_profile_for_result(result)
 
     base = get_profile("feminine_reference")
     assert profile.classify_metrics == base.classify_metrics
@@ -4294,7 +4301,7 @@ def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
     the executor exactly once."""
     submitted = []
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
         lambda fn, *args, **kwargs: submitted.append(args[0]),
     )
@@ -4305,7 +4312,7 @@ def test_analyze_held_job_submits_and_flips_to_queued(client, monkeypatch):
     assert resp.status_code == 202
     assert resp.json() == {"job_id": "held-1"}
     assert submitted == ["held-1"]
-    job = api._get_job_store().get("held-1")
+    job = analysis_runtime._get_job_store().get("held-1")
     assert job.status == "queued"
 
 
@@ -4313,7 +4320,9 @@ def test_analyze_held_job_rejects_non_held_status(client, monkeypatch):
     """A job that is not waiting on a save decision must not be re-submitted
     through this endpoint — that would race the worker already running it."""
     submitted = []
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
     for job_id, status in (("q-1", "queued"), ("d-1", "done")):
         _seed_job(job_id, status=status)
 
@@ -4332,9 +4341,9 @@ def test_analyze_held_job_404s_for_unknown_job(client):
 
 
 def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
     _seed_job("held-2", status="held")
-    job = api._get_job_store().get("held-2")
+    job = analysis_runtime._get_job_store().get("held-2")
     Path(job.audio_path).unlink()
 
     resp = client.post("/api/v1/jobs/held-2/analyze")
@@ -4347,13 +4356,13 @@ def test_delete_session_accepts_a_held_take(client):
     """Discard deletes the held job and its WAV — a held job has no worker
     touching it, so the delete cannot race an in-flight analysis."""
     _seed_job("held-3", status="held")
-    audio = Path(api._get_job_store().get("held-3").audio_path)
+    audio = Path(analysis_runtime._get_job_store().get("held-3").audio_path)
     assert audio.exists()
 
     resp = client.delete("/api/v1/sessions/held-3")
 
     assert resp.status_code == 204
-    assert api._get_job_store().get("held-3") is None
+    assert analysis_runtime._get_job_store().get("held-3") is None
     assert not audio.exists()
 
 
@@ -4365,7 +4374,7 @@ def test_delete_session_still_rejects_in_flight_jobs(client):
         resp = client.delete(f"/api/v1/sessions/{job_id}")
 
         assert resp.status_code == 404, status
-        assert api._get_job_store().get(job_id) is not None
+        assert analysis_runtime._get_job_store().get(job_id) is not None
 
 
 def test_practice_record_post_accepts_and_returns_session_id(client):
@@ -4435,12 +4444,12 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
     """An abandoned hold (recap never resolved) is DELETED by the sweep —
     erroring it would strand a WAV no API path can remove."""
     _seed_job("held-stale", status="held", last_heartbeat=100.0)
-    audio = Path(api._get_job_store().get("held-stale").audio_path)
+    audio = Path(analysis_runtime._get_job_store().get("held-stale").audio_path)
     assert audio.exists()
 
-    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS + 1)
+    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
 
-    assert api._get_job_store().get("held-stale") is None
+    assert analysis_runtime._get_job_store().get("held-stale") is None
     assert not audio.exists()
 
 
@@ -4449,9 +4458,9 @@ def test_watchdog_leaves_fresh_held_jobs_alone(client):
     must survive the sweep untouched."""
     _seed_job("held-fresh", status="held", last_heartbeat=100.0)
 
-    api._watchdog_check(now=100.0 + api.WATCHDOG_TIMEOUT_SECONDS - 5)
+    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 5)
 
-    job = api._get_job_store().get("held-fresh")
+    job = analysis_runtime._get_job_store().get("held-fresh")
     assert job is not None
     assert job.status == "held"
 
@@ -4460,11 +4469,11 @@ def test_reconcile_deletes_held_jobs_from_a_previous_process(client):
     """A restart kills the recap that owned the hold — nothing can resolve it
     now, so reconcile deletes it instead of stranding an errored WAV."""
     _seed_job("held-orphan", status="held")
-    audio = Path(api._get_job_store().get("held-orphan").audio_path)
+    audio = Path(analysis_runtime._get_job_store().get("held-orphan").audio_path)
 
-    api.reconcile_abandoned_jobs()
+    analysis_runtime.reconcile_abandoned_jobs()
 
-    assert api._get_job_store().get("held-orphan") is None
+    assert analysis_runtime._get_job_store().get("held-orphan") is None
     assert not audio.exists()
 
 
@@ -4472,7 +4481,7 @@ def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
     """Save on a hold past the watchdog window reads as job-not-found (the
     sweep at the endpoint's entry deletes it first) — not a misleading 409
     the client would take as "already submitted"."""
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
     _seed_job("held-old", status="held", last_heartbeat=100.0)  # epoch-stale
 
     resp = client.post("/api/v1/jobs/held-old/analyze")
@@ -4484,7 +4493,7 @@ def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
 def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch):
     """The client needs to distinguish 'already submitted — proceed' from
     'errored/expired — degrade honestly'; the 409 details carry the status."""
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: None)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
     for job_id, status in (("st-q", "queued"), ("st-d", "done"), ("st-e", "error")):
         _seed_job(job_id, status=status)
 
@@ -4499,9 +4508,11 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
     got there first), nothing is submitted — the executor fires exactly once
     per held job no matter how the race lands."""
     submitted = []
-    monkeypatch.setattr(api._executor, "submit", lambda fn, *a, **k: submitted.append(a[0]))
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
+    )
     _seed_job("held-race", status="held")
-    real_transition = api._get_job_store().transition
+    real_transition = analysis_runtime._get_job_store().transition
 
     def steal_then_transition(job_id, **kwargs):
         # Simulate the race: another Save wins the flip between this
@@ -4509,7 +4520,7 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
         real_transition(job_id, from_status="held", status="queued")
         return real_transition(job_id, **kwargs)
 
-    monkeypatch.setattr(api._get_job_store(), "transition", steal_then_transition)
+    monkeypatch.setattr(analysis_runtime._get_job_store(), "transition", steal_then_transition)
 
     resp = client.post("/api/v1/jobs/held-race/analyze")
 
@@ -4524,12 +4535,12 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     on label is None) and surface in GET /sessions, or Home's dedupe stops
     matching and every saved take completes as 'realtime-session.wav'."""
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
-        lambda fn, job_id, *a, **k: api._mark_job_terminal(job_id, status="done"),
+        lambda fn, job_id, *a, **k: analysis_runtime._mark_job_terminal(job_id, status="done"),
     )
     _seed_job("held-label", status="held", filename="realtime-session.wav")
-    api._get_job_store().update("held-label", label="Practice — Pitch glide")
+    analysis_runtime._get_job_store().update("held-label", label="Practice — Pitch glide")
 
     resp = client.post("/api/v1/jobs/held-label/analyze")
     assert resp.status_code == 202

@@ -175,7 +175,7 @@ The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `
 This section is intentionally **implementation-shaped**.
 It shows the main direct `vocal_analyzer.*` imports among the analysis core
 (library layers, not third-party). It is **not exhaustive** — the `web/dto`,
-`exercises`, and `visualizations` modules consumed by `web.api`, and the many
+`exercises`, and `visualizations` modules consumed by the `web` API modules, and the many
 leaf edges into `models.results`, are collapsed for legibility. Arrows read
 "imports". Update it when modules move, split, merge, or invert dependencies.
 
@@ -185,7 +185,7 @@ flowchart BT
     analyze_cmd[cli.analyze_cmd]
     history_cmd[cli.history_cmd]
     display[cli.display]
-    webapi[web.api]
+    webapi[web API modules]
 
     analyzer[engine.analyzer]
     audio[engine.audio]
@@ -276,7 +276,7 @@ reusable Praat state, then `analyze_workspace` runs the extractors in order.
 
 ```mermaid
 sequenceDiagram
-    participant CLI as analyze_cmd / web.api
+    participant CLI as analyze_cmd / web.analysis_runtime
     participant AF as analyze_file
     participant A as analyze_sound
     participant PW as prepare_analysis_workspace
@@ -368,7 +368,8 @@ Serialization: `AnalysisResult.to_dict()` produces JSON-friendly analysis payloa
 
 ## 7a. API contract guarantees
 
-The web routes under `web/api.py` and `web/benchmark_api.py` honour
+The routes under `web/api.py`, the focused `web/*_api.py` modules, and
+`web/benchmark_api.py` honour
 three cross-cutting contracts that apply to all `/api/*` paths.
 
 **Stored-blob schema versioning.** Every durable job blob under
@@ -426,12 +427,15 @@ validators.
 The web dashboard is the second product entrypoint over the shared engine.
 `web/app.py:create_app` assembles the FastAPI app, registers the
 `RequestValidationError` handler that routes 422s through the structured
-envelope (§7a), includes four routers, and mounts the static UI **last** so the
+envelope (§7a), includes the routers below, and mounts the static UI **last** so the
 docs router wins `/docs` before the catch-all static mount:
 
 | Router | Prefix | Role |
 |--------|--------|------|
-| `web/api.py:router` | `/api/v1` | Jobs, sessions, references, config, preferences, practice-records, exercises, profiles, `ui/catalog`, `evidence-status`, `docs-links`, `health`. Runs analysis on a thread pool and streams job progress over SSE via `web/events.py:JobEventBus`. |
+| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `ui/catalog`, `evidence-status`, `docs-links`, and `health`. |
+| `web/jobs_api.py:jobs_router` | `/api/v1` | Job upload, status, SSE progress, audio, and held-job submission. Shared worker and durable-job plumbing lives in `web/analysis_runtime.py`. |
+| `web/sessions_api.py:sessions_router` | `/api/v1` | Saved-session listing, detail, audio, rerun, and deletion. |
+| `web/references_api.py:references_router` | `/api/v1` | Speaker-reference listing, creation, deletion, and the compatibility alias. |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | **Read-only** regression/perf dashboard data from `benchmarks/.artifacts` and committed baselines. Never drives analysis; guards run-id parsing against path traversal. |
 | `web/realtime_api.py:realtime_router` | `/api/v1` | The live-mic WebSocket (§7c). |
 | `web/docs_router.py:docs_router` | (none) | Serves the pre-rendered user-docs site from `docs/user/build/en`. |
@@ -439,7 +443,7 @@ docs router wins `/docs` before the catch-all static mount:
 Static assets are served by `RevalidatingStaticFiles` at `/` with `html=True`
 (no-cache revalidation so a redeployed bundle is picked up).
 
-**Engine reuse without recompute.** `web/api.py` builds one `AnalysisWorkspace`
+**Engine reuse without recompute.** `web/analysis_runtime.py` builds one `AnalysisWorkspace`
 per recording (§6), then the web timeline (`engine/timeline.py`) and
 transcript-segment formants (`engine/vowel_formants.py`) consume that workspace
 rather than re-running Praat. The browser receives three payloads: the
@@ -715,7 +719,7 @@ When an architect is assessing a proposal, this table shows the usual blast radi
 | Session/history behavior | `storage/jobs.py`, `cli/history_cmd.py`, web API tests | `history`, `compare`, and dashboard sessions all read completed analyze jobs |
 | CLI contract or output shape | `cli/app.py`, `cli/analyze_cmd.py`, `cli/history_cmd.py`, `cli/display.py`, CLI tests | Markdown/JSON/rich output modes share the same `AnalysisResult` payload |
 | Metric display (label/family/category) | `summaries/metric_registry.py`, `web/docs_registry.py`, `tests/test_web/test_docs_registry.py`, surface tests | One registry feeds CLI, web JSON, HTML, Markdown, and benchmarks; a new metric also needs a docs pointer |
-| Web API or DTO contract | `web/api.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`), `tests/test_web/*` | The OpenAPI artifact is CI-checked; the structured error envelope and `AnalysisSettings` rules are the single contract for forms |
+| Web API or DTO contract | `web/api.py`, `web/*_api.py`, `web/analysis_runtime.py`, `web/results_view.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`), `tests/test_web/*` | The OpenAPI artifact is CI-checked; the structured error envelope and `AnalysisSettings` rules are the single contract for forms |
 | Realtime preview behavior | `realtime/*`, `web/realtime_api.py`, `web/realtime_sessions.py`, `docs/api/realtime.md`, realtime tests | Packets stay separate from `AnalysisResult`; finalization must still submit a normal job |
 | Benchmark corpus composition | `benchmarks/manifest_public.py`, `download.py`, `normalize.py`, `controls.py`, regression docs | Public baselines and relation checks may need recalibration |
 | Benchmark pass/fail policy | `benchmarks/tolerances.py`, `benchmarks/compare.py`, baseline bundles, regression tests | Re-blessing baselines should happen in a dedicated reviewable change |
@@ -728,7 +732,7 @@ present tree. Update them when the code layout changes.
 | Landmark | Path | Why review it |
 |----------|------|---------------|
 | CLI entrypoint | `src/vocal_analyzer/cli/app.py` | Shows the full CLI command surface |
-| Web entrypoint | `src/vocal_analyzer/web/app.py` and `web/api.py` | Router composition, job orchestration, and the REST surface |
+| Web entrypoint | `src/vocal_analyzer/web/app.py`, `web/api.py`, and `web/*_api.py` | Router composition and the REST surface; job orchestration lives in `web/analysis_runtime.py` |
 | Core orchestration | `src/vocal_analyzer/engine/analyzer.py` | Defines the canonical analysis pipeline |
 | Data contract | `src/vocal_analyzer/models/results.py` | Central serialization and compatibility boundary |
 | Metric display contract | `src/vocal_analyzer/summaries/metric_registry.py` | The single profile-aware metric-display registry feeding every surface |

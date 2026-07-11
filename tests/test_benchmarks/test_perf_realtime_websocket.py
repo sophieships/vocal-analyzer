@@ -8,7 +8,7 @@ import pytest
 
 import benchmarks.perf.realtime_websocket as realtime_ws
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api
+from vocal_analyzer.web import analysis_runtime
 
 
 def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
@@ -16,7 +16,7 @@ def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     durable_store = JobStore(tmp_path / "durable-jobs")
-    monkeypatch.setattr(api, "_job_store", durable_store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", durable_store)
 
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
@@ -32,14 +32,14 @@ def test_websocket_loopback_uses_synthetic_pcm_and_finalizes(
     assert result["finalization"]["enabled"] is True
     assert result["finalization"]["job_ids"] == 1
     assert durable_store.list()[0] == []
-    assert api._job_store is durable_store
+    assert analysis_runtime._job_store is durable_store
 
 
 def test_websocket_loopback_reports_cadence_over_budget(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
 
     result = realtime_ws.measure_realtime_websocket_loopback(
         runs=1,
@@ -65,7 +65,7 @@ def test_websocket_send_calls_are_fewer_than_packets(
     produces strictly fewer send calls than packets, with several packets riding
     a single frame.
     """
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
 
     result = realtime_ws.measure_realtime_websocket_send_calls(duration_s=2.0)
 

@@ -19,7 +19,7 @@ from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api, realtime_api
+from vocal_analyzer.web import analysis_runtime, realtime_api
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
@@ -389,13 +389,13 @@ def test_realtime_finalization_failure_discards_temp_audio(
         raise RuntimeError("submit failed")
 
     monkeypatch.setattr(realtime_api, "PcmRecorder", RecordingPcmRecorder)
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
-    monkeypatch.setattr(realtime_api, "submit_analysis_job_from_audio", fail_submit)
+    monkeypatch.setattr(analysis_runtime, "submit_analysis_job_from_audio", fail_submit)
 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
     with (

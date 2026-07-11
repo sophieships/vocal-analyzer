@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api as web_api
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 
 REALTIME_WS_URL = "/api/v1/realtime/ws"
@@ -236,16 +236,18 @@ def _isolated_realtime_jobs(*, enabled: bool):
         yield
         return
 
-    original_store = web_api._job_store
-    original_submit = web_api._executor.submit
+    original_store = analysis_runtime._job_store
+    original_submit = analysis_runtime._executor.submit
     with tempfile.TemporaryDirectory(prefix="vocal-analyzer-realtime-bench-") as temp_dir:
-        web_api._job_store = JobStore(Path(temp_dir) / "jobs")
-        web_api._executor.submit = lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None)
+        analysis_runtime._job_store = JobStore(Path(temp_dir) / "jobs")
+        analysis_runtime._executor.submit = lambda *_args, **_kwargs: SimpleNamespace(
+            result=lambda: None
+        )
         try:
             yield
         finally:
-            web_api._job_store = original_store
-            web_api._executor.submit = original_submit
+            analysis_runtime._job_store = original_store
+            analysis_runtime._executor.submit = original_submit
 
 
 def _receive_until(

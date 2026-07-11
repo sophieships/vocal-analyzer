@@ -1,0 +1,372 @@
+"""REST API routes for the vocal-analyzer web frontend."""
+
+from __future__ import annotations
+
+import json
+import logging
+import mimetypes
+import queue
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Form, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import ValidationError
+from starlette.responses import Response
+
+from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.errors import (
+    CODE_AUDIO_SAVE_FAILED,
+    CODE_JOB_NOT_COMPLETE,
+    CODE_JOB_NOT_FOUND,
+    CODE_JOB_NOT_HELD,
+    CODE_JOB_READ_FAILED,
+    CODE_NO_FILE_PROVIDED,
+    CODE_UPLOAD_TOO_LARGE,
+    CODE_VALIDATION_FAILED,
+    ApiError,
+    RaisedApiError,
+    format_pydantic_message,
+)
+
+jobs_router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _analysis_settings_form(
+    pitch_floor: float | None = Form(default=None),
+    pitch_ceiling: float | None = Form(default=None),
+    formant_mode: str | None = Form(default=None),
+    adaptive_pitch: str | None = Form(default=None),
+    optimize_formant_ceiling: str | None = Form(default=None),
+    model: str | None = Form(default=None),
+    backend: str | None = Form(default=None),
+    goal_profile: str | None = Form(default=None),
+    sibilant_method: str | None = Form(default=None),
+    alignment_backend: str | None = Form(default=None),
+    alignment_language: str | None = Form(default=None),
+    speaker_similarity_method: str | None = Form(default=None),
+    speaker_reference: str | None = Form(default=None),
+) -> AnalysisSettings:
+    """FastAPI dependency: the dashboard sidebar form, declared once.
+
+    Both multipart analyze routes (``POST /jobs`` and
+    ``POST /sessions/{id}/jobs``) accept the same optional sidebar
+    fields; this dependency is their single declaration, so the two
+    routes cannot drift.
+
+    The values come straight off the HTML form as raw strings;
+    AnalysisSettings' ``mode="before"`` field validators coerce them
+    (e.g. "true" -> bool, the model/backend aliases -> whisper_*
+    fields). ``model_validate`` is the type-clean entry point for that
+    loosely-typed input. Invalid values become the structured
+    ``CODE_VALIDATION_FAILED`` envelope without leaking pydantic
+    internals into the wire format.
+    """
+    raw: dict[str, object | None] = {
+        "pitch_floor": pitch_floor,
+        "pitch_ceiling": pitch_ceiling,
+        "formant_mode": formant_mode,
+        "adaptive_pitch": adaptive_pitch,
+        "optimize_formant_ceiling": optimize_formant_ceiling,
+        "model": model,
+        "backend": backend,
+        "goal_profile": goal_profile,
+        "sibilant_method": sibilant_method,
+        "alignment_backend": alignment_backend,
+        "alignment_language": alignment_language,
+        "speaker_similarity_method": speaker_similarity_method,
+        "speaker_reference": speaker_reference,
+    }
+    try:
+        return AnalysisSettings.model_validate(raw)
+    except ValidationError as exc:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=format_pydantic_message(exc.errors()),
+                status=422,
+            )
+        ) from exc
+
+
+@jobs_router.post("/jobs")
+async def upload_audio(
+    file: UploadFile,
+    settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
+) -> JSONResponse:
+    """Accept an audio file upload + optional analysis settings.
+
+    Settings come from the dashboard sidebar form as multipart fields
+    (via ``_analysis_settings_form``) and flow into ``AnalysisConfig``
+    overrides. Omitted fields keep their dataclass defaults so legacy
+    clients (and the existing test fixtures) continue to work without
+    sending any settings.
+    """
+    if not file.filename:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_NO_FILE_PROVIDED,
+                message="No file provided",
+                status=400,
+            ),
+        )
+
+    try:
+        plan = analysis_runtime._plan_analysis(settings)
+    except ValueError as exc:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_VALIDATION_FAILED,
+                message=str(exc),
+                status=422,
+            ),
+        ) from exc
+
+    job_id = str(uuid.uuid4())[:8]
+    filename = Path(file.filename).name
+    store = analysis_runtime._get_job_store()
+    audio_path = store.artifact_path(job_id, filename)
+    audio_path.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
+    except OSError as exc:
+        logger.exception("Failed to write uploaded audio for job %s.", job_id)
+        analysis_runtime._safe_unlink(audio_path)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to save uploaded audio.",
+                status=500,
+            ),
+        ) from exc
+    finally:
+        await file.close()
+
+    if upload_too_large:
+        analysis_runtime._safe_unlink(audio_path)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_UPLOAD_TOO_LARGE,
+                message="Upload exceeds 500 MB limit",
+                status=413,
+            ),
+        )
+
+    store.create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(audio_path),
+            filename=filename,
+        )
+    )
+
+    analysis_runtime._submit_analysis(job_id, audio_path, plan)
+
+    return JSONResponse({"job_id": job_id})
+
+
+@jobs_router.get("/jobs/{job_id}")
+async def get_job(job_id: str) -> JSONResponse:
+    """Return one durable job resource."""
+    analysis_runtime._expire_jobs()
+    job = analysis_runtime._load_job_record(job_id)
+
+    payload: dict[str, Any] = {
+        "id": job.id,
+        "kind": job.kind,
+        "status": job.status,
+        "phase": job.phase,
+        "progress": job.message,
+        "filename": job.filename,
+        "label": job.label,
+        "timestamp": job.created_at,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+        "input": job.input,
+        "error": job.error,
+    }
+    if job.status == "done":
+        payload["result"] = job.result
+        if job.result:
+            payload.update(job.result)
+    return JSONResponse(payload)
+
+
+def _format_sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+@jobs_router.get("/jobs/{job_id}/events")
+async def job_events(job_id: str) -> Response:
+    """Stream job progress events to the dashboard via Server-Sent Events."""
+    analysis_runtime._expire_jobs()
+    analysis_runtime._load_job_record(job_id)
+
+    def _iter_events() -> Iterator[str]:
+        subscriber = analysis_runtime._event_bus.subscribe(job_id)
+        try:
+            latest = analysis_runtime._get_job_store().get(job_id)
+            if latest is None:
+                yield _format_sse(
+                    "error",
+                    {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                )
+                return
+            yield _format_sse("snapshot", analysis_runtime._job_event_payload(latest))
+            if latest.status == "done":
+                yield _format_sse("done", {"job_id": job_id})
+                return
+            if latest.status == "error":
+                yield _format_sse(
+                    "error",
+                    {
+                        "code": CODE_JOB_NOT_COMPLETE,
+                        "message": ((latest.error or {}).get("message") or "Analysis failed"),
+                    },
+                )
+                return
+
+            while True:
+                try:
+                    event = subscriber.get(timeout=15)
+                except queue.Empty:
+                    latest = analysis_runtime._get_job_store().get(job_id)
+                    if latest is None:
+                        yield _format_sse(
+                            "error",
+                            {"code": CODE_JOB_NOT_FOUND, "message": "Job not found"},
+                        )
+                        return
+                    if latest.status == "done":
+                        yield _format_sse("done", {"job_id": job_id})
+                        return
+                    if latest.status == "error":
+                        yield _format_sse(
+                            "error",
+                            {
+                                "code": CODE_JOB_NOT_COMPLETE,
+                                "message": (
+                                    (latest.error or {}).get("message") or "Analysis failed"
+                                ),
+                            },
+                        )
+                        return
+                    yield ": keepalive\n\n"
+                    continue
+                yield _format_sse(event.type, event.data)
+                if event.type in {"done", "error"}:
+                    return
+        except Exception:
+            logger.exception("Job event stream failed for %s.", job_id)
+            yield _format_sse(
+                "error",
+                {
+                    "code": CODE_JOB_NOT_COMPLETE,
+                    "message": "Job event stream failed.",
+                },
+            )
+        finally:
+            analysis_runtime._event_bus.unsubscribe(job_id, subscriber)
+
+    return StreamingResponse(_iter_events(), media_type="text/event-stream")
+
+
+@jobs_router.get("/jobs/{job_id}/audio")
+async def get_audio(job_id: str) -> Response:
+    """Serve the uploaded audio file back for playback."""
+    from fastapi.responses import FileResponse
+
+    analysis_runtime._expire_jobs()
+    job = analysis_runtime._load_job_record(job_id)
+    audio_path = analysis_runtime._require_job_audio(job, message="Audio file not found")
+
+    filename = job.filename or audio_path.name
+    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    # Inline, not attachment: Chromium refuses to play <audio> sources served
+    # with `Content-Disposition: attachment` — the transport would look wired
+    # but never load a duration (UX review F2). Downloads still work via the
+    # anchor `download` attribute on same-origin URLs.
+    return FileResponse(
+        audio_path,
+        media_type=media_type,
+        filename=filename,
+        content_disposition_type="inline",
+    )
+
+
+@jobs_router.post("/jobs/{job_id}/analyze")
+async def analyze_held_job(job_id: str) -> JSONResponse:
+    """Submit analysis for a held realtime take — the Save decision.
+
+    The realtime stop already finalized the WAV and stored the analysis
+    settings on the held job, so this is a pure go-signal: flip the job to
+    queued and hand it to the executor. Discard is the existing
+    ``DELETE /sessions/{id}``.
+    """
+    analysis_runtime._expire_jobs()  # a stale hold should read as deleted here, not flip later
+    job = analysis_runtime._load_job_record(job_id)
+    if job.kind != "analyze":
+        raise analysis_runtime._job_not_found_error()
+    if job.status != "held":
+        # The status rides in details so the client can tell "already
+        # submitted — proceed" (queued/analyzing/done) from anything else.
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_JOB_NOT_HELD,
+                message="Job is not held for a save decision.",
+                status=409,
+                details={"status": job.status},
+            ),
+        )
+    audio_path = analysis_runtime._require_job_audio(job, message="Held audio not found")
+
+    try:
+        settings = AnalysisSettings(**job.input)
+        plan = analysis_runtime._plan_analysis(settings)
+    except (TypeError, ValueError, ValidationError) as exc:
+        logger.exception("Held job %s carries unusable analysis settings.", job_id)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_JOB_READ_FAILED,
+                message="Held job settings could not be restored.",
+                status=500,
+            ),
+        ) from exc
+
+    # The transition IS the gate: two concurrent Saves both read `held`
+    # above, but only one wins this status-guarded flip — the loser answers
+    # from the job's actual state instead of double-submitting the executor.
+    transitioned = analysis_runtime._get_job_store().transition(
+        job_id,
+        from_status="held",
+        status="queued",
+        phase="queued",
+        message="Queued for analysis",
+    )
+    if transitioned is None:
+        current = analysis_runtime._get_job_store().get(job_id)
+        if current is None:
+            raise RaisedApiError(
+                ApiError(
+                    code=CODE_JOB_NOT_FOUND,
+                    message="Job not found",
+                    status=404,
+                ),
+            )
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_JOB_NOT_HELD,
+                message="Job is not held for a save decision.",
+                status=409,
+                details={"status": current.status},
+            ),
+        )
+    analysis_runtime._submit_analysis(job_id, audio_path, plan)
+    return JSONResponse({"job_id": job_id}, status_code=202)
