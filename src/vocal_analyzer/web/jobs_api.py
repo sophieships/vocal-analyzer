@@ -174,6 +174,8 @@ async def upload_audio(
 
 @jobs_router.get("/jobs/{job_id}")
 async def get_job(job_id: str) -> JSONResponse:
+    # Intentionally untyped in #398: completed jobs merge the dynamic analysis
+    # result blob into this resource, so a static response DTO would be false.
     """Return one durable job resource."""
     analysis_runtime._expire_jobs()
     job = analysis_runtime._load_job_record(job_id)
@@ -205,6 +207,7 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
 
 @jobs_router.get("/jobs/{job_id}/events")
 async def job_events(job_id: str) -> Response:
+    # SSE and file responses are transports rather than JSON response models.
     """Stream job progress events to the dashboard via Server-Sent Events."""
     analysis_runtime._expire_jobs()
     analysis_runtime._load_job_record(job_id)

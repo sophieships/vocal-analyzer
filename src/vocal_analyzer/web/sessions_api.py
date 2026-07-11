@@ -116,6 +116,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
 
 @sessions_router.get("/sessions/{session_id}")
 async def get_session(session_id: str) -> JSONResponse:
+    # Intentionally untyped in #398: result is the dynamic analysis blob.
     """Return one completed analyze job through the session view."""
     job = analysis_runtime._load_saved_session(session_id)
 

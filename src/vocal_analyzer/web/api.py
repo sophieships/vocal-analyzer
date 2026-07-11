@@ -66,6 +66,11 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+# Intentionally untyped response maps in #398: docs-links, evidence-status,
+# and ui/catalog have dynamic keys and would require RootModel plus nested DTOs
+# that duplicate their builders. Preferences are also intentionally untyped:
+# their serializers conditionally omit None and empty values, which a plain
+# response model cannot preserve. See the route-local note below.
 @router.get("/docs-links")
 async def get_docs_links() -> JSONResponse:
     """Return the metric-key → absolute ``/docs/...`` URL map.
@@ -117,7 +122,7 @@ async def get_exercises() -> ExerciseLibraryView:
     )
 
 
-def _config_view_response(config: UserConfig) -> JSONResponse:
+def _config_view_response(config: UserConfig) -> AppConfigView:
     """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
@@ -128,11 +133,11 @@ def _config_view_response(config: UserConfig) -> JSONResponse:
         show_classification=config.show_classification,
         capabilities=capabilities(),
     )
-    return JSONResponse(view.model_dump(mode="json"))
+    return view
 
 
-@router.get("/config")
-async def get_config() -> JSONResponse:
+@router.get("/config", response_model=AppConfigView)
+async def get_config() -> AppConfigView:
     """Return the user's persisted preferences and the list of legal values.
 
     The dashboard reads this on first paint to seed the model selector with
@@ -142,8 +147,8 @@ async def get_config() -> JSONResponse:
     return _config_view_response(load_config())
 
 
-@router.put("/config")
-async def update_config(update: ConfigUpdate) -> JSONResponse:
+@router.put("/config", response_model=AppConfigView)
+async def update_config(update: ConfigUpdate) -> AppConfigView:
     """Persist user defaults shared by the CLI and dashboard."""
     try:
         config = persist_config_update(
@@ -170,6 +175,9 @@ async def get_preferences() -> JSONResponse:
     Target-band overrides, per-surface layout descriptors, and display prefs.
     The frontend prefs.js store fetches this once on boot and caches it.
     """
+    # Do not add a plain response model: TargetOverride.to_dict omits unset
+    # values and LayoutBlock.to_dict omits empty fields. exclude_none is too
+    # broad to preserve that field-specific wire contract.
     return JSONResponse(load_preferences().to_dict())
 
 

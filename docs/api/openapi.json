@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "AppConfigView": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "type": "object"
+            },
+            "title": "Capabilities",
+            "type": "object"
+          },
+          "goal_profile": {
+            "title": "Goal Profile",
+            "type": "string"
+          },
+          "show_classification": {
+            "title": "Show Classification",
+            "type": "boolean"
+          },
+          "supported_backends": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Backends",
+            "type": "array"
+          },
+          "supported_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Models",
+            "type": "array"
+          },
+          "whisper_backend": {
+            "title": "Whisper Backend",
+            "type": "string"
+          },
+          "whisper_model": {
+            "title": "Whisper Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "whisper_model",
+          "whisper_backend",
+          "supported_models",
+          "supported_backends",
+          "goal_profile",
+          "show_classification",
+          "capabilities"
+        ],
+        "title": "AppConfigView",
+        "type": "object"
+      },
       "Body_create_reference_api_v1_references_post": {
         "properties": {
           "file": {
@@ -1319,7 +1375,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigView"
+                }
               }
             },
             "description": "Successful Response"
@@ -1344,7 +1402,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigView"
+                }
               }
             },
             "description": "Successful Response"
