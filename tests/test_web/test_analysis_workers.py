@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from vocal_analyzer.web.api import (
+from vocal_analyzer.web.analysis_runtime import (
     ANALYSIS_WORKERS_ENV_VAR,
     DEFAULT_ANALYSIS_WORKERS,
     _resolve_analysis_workers,

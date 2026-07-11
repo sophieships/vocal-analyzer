@@ -75,12 +75,14 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
     deliberately NOT submitted (that is the Save decision) and the session
     list never shows the held take."""
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import api
+    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
 
     fixture = sine_wave(
         frequency_hz=180.0,
@@ -132,12 +134,14 @@ def test_realtime_stop_without_hold_keeps_submitting(tmp_path, monkeypatch) -> N
     """The default stop path (no finalize block) still submits analysis
     immediately — the live-preview dashboard flow is unchanged."""
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import api
+    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
 
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=1.5)
     config = RealtimeConfig(
@@ -243,12 +247,14 @@ def _run_held_session_until_cap_finalizes(
     assert the held-job outcome and which cap reason fired.
     """
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import api, realtime_api
+    from vocal_analyzer.web import analysis_runtime, realtime_api
 
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     submitted: list[str] = []
-    monkeypatch.setattr(api._executor, "submit", lambda *a, **k: submitted.append("analysis"))
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
+    )
     monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", idle_timeout_s)
     monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", wall_timeout_s)
 
@@ -438,9 +444,7 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
         async def send_json(self, payload: dict) -> None:
             sent.append(payload)
 
-    asyncio.run(
-        realtime_api._send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event)
-    )
+    asyncio.run(realtime_api._send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event))
 
     assert len(sent) == 1
     assert sent[0]["type"] == REALTIME_PACKET_BATCH_TYPE

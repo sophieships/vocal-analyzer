@@ -13,7 +13,7 @@ from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import api, realtime_api
+from vocal_analyzer.web import analysis_runtime, realtime_api
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
@@ -42,8 +42,8 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
         submitted.append((fn, args))
         return SimpleNamespace(result=lambda: None)
 
-    monkeypatch.setattr(api, "_job_store", store)
-    monkeypatch.setattr(api._executor, "submit", submit_spy)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", submit_spy)
 
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
     config = RealtimeConfig(
@@ -86,15 +86,15 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
     info = validate_audio(load_audio(audio_path), audio_path)
     assert info.duration_seconds == 1.1
     assert submitted
-    assert submitted[0][0] is api._run_analysis
+    assert submitted[0][0] is analysis_runtime._run_analysis
     assert submitted[0][1][0] == job_id
     assert submitted[0][1][1] == audio_path
 
 
 def test_realtime_stop_reports_too_short_recording(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
@@ -154,8 +154,8 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
         submitted.append((fn, args))
         return SimpleNamespace(result=lambda: None)
 
-    monkeypatch.setattr(api, "_job_store", store)
-    monkeypatch.setattr(api._executor, "submit", submit_spy)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", submit_spy)
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=1.0, **kwargs)
@@ -188,7 +188,7 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
     assert job.audio_path is not None
     assert Path(job.audio_path).exists()
     assert submitted
-    assert submitted[0][0] is api._run_analysis
+    assert submitted[0][0] is analysis_runtime._run_analysis
 
 
 def test_realtime_duration_cap_too_short_reports_timeout(monkeypatch) -> None:
@@ -264,9 +264,9 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
 ) -> None:
     """An idle timeout keeps the recording when it is long enough to analyze."""
     store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
@@ -304,9 +304,9 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
 ) -> None:
     """The absolute (wall) cap finalizes a long-enough recording via the receive loop."""
     store = JobStore(tmp_path / "jobs")
-    monkeypatch.setattr(api, "_job_store", store)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
     monkeypatch.setattr(
-        api._executor,
+        analysis_runtime._executor,
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )

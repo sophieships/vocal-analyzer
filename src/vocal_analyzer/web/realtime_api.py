@@ -24,7 +24,7 @@ from vocal_analyzer.realtime.models import (
     RealtimeConfig,
 )
 from vocal_analyzer.realtime.recorder import PcmRecorder
-from vocal_analyzer.web.api import submit_analysis_job_from_audio
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
@@ -420,7 +420,7 @@ def _finalize_and_submit(
     label: str | None = None,
 ) -> str:
     wav_path = recorder.finalize_wav()
-    return submit_analysis_job_from_audio(
+    return analysis_runtime.submit_analysis_job_from_audio(
         wav_path,
         filename=_FINAL_FILENAME,
         settings=settings,

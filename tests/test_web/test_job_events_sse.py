@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import api
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 
@@ -36,9 +36,9 @@ def client(tmp_path, monkeypatch):
     flip a freshly-seeded ``analyzing`` job to ``error`` mid-test if the
     timeout is ever tuned down toward test timescales.
     """
-    monkeypatch.setattr(api, "_job_store", JobStore(tmp_path / "jobstore"))
-    monkeypatch.setattr(api, "_event_bus", JobEventBus())
-    monkeypatch.setattr(api, "_expire_jobs", lambda *a, **k: None)
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobstore"))
+    monkeypatch.setattr(analysis_runtime, "_event_bus", JobEventBus())
+    monkeypatch.setattr(analysis_runtime, "_expire_jobs", lambda *a, **k: None)
     with TestClient(create_app()) as test_client:
         yield test_client
 
@@ -51,7 +51,7 @@ def _seed(job_id: str, *, status: str, error: str | None = None) -> None:
         message=status.capitalize(),
         error=({"code": "job_not_complete", "message": error} if error else None),
     )
-    api._get_job_store().create(job)
+    analysis_runtime._get_job_store().create(job)
 
 
 def _parse_sse(body: str) -> list[tuple[str, dict | None]]:
@@ -112,7 +112,7 @@ def test_live_progress_then_done(client, monkeypatch):
     feed: queue.Queue = queue.Queue()
     feed.put(JobEvent("progress", {"phase": "analyzing", "fraction": 0.7}))
     feed.put(JobEvent("done", {"job_id": "run-job"}))
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: feed)
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: feed)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
 
@@ -124,7 +124,7 @@ def test_live_error_event_terminates_stream(client, monkeypatch):
     _seed("run-job", status="analyzing")
     feed: queue.Queue = queue.Queue()
     feed.put(JobEvent("error", {"code": "job_not_complete", "message": "late failure"}))
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: feed)
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: feed)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
 
@@ -146,7 +146,7 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
                 raise queue.Empty
             return JobEvent("done", {"job_id": "run-job"})
 
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: _FlakySubscriber())
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: _FlakySubscriber())
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
 
@@ -163,21 +163,21 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
 def _publish_through_real_bus(job_id: str, *statuses, error: str | None = None) -> queue.Queue:
     """Subscribe to the real bus, then publish each status via the real
     producer. Returns the subscriber so the stream can consume it."""
-    subscriber = api._event_bus.subscribe(job_id)
+    subscriber = analysis_runtime._event_bus.subscribe(job_id)
     for status in statuses:
         job = Job.new(id=job_id, input={}, filename="voice.wav").with_updates(
             status=status,
             phase=status,
             error=({"code": "job_not_complete", "message": error} if error else None),
         )
-        api._publish_job_update(job_id, job)
+        analysis_runtime._publish_job_update(job_id, job)
     return subscriber
 
 
 def test_producer_to_consumer_forwards_done(client, monkeypatch):
     _seed("e2e", status="analyzing")
     subscriber = _publish_through_real_bus("e2e", "done")
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: subscriber)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -188,7 +188,7 @@ def test_producer_to_consumer_forwards_done(client, monkeypatch):
 def test_producer_to_consumer_forwards_error_message(client, monkeypatch):
     _seed("e2e", status="analyzing")
     subscriber = _publish_through_real_bus("e2e", "error", error="kaboom")
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: subscriber)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -199,7 +199,7 @@ def test_producer_to_consumer_forwards_error_message(client, monkeypatch):
 def test_producer_to_consumer_forwards_progress_then_done(client, monkeypatch):
     _seed("e2e", status="analyzing")
     subscriber = _publish_through_real_bus("e2e", "analyzing", "done")
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: subscriber)
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: subscriber)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="e2e")).text)
 
@@ -263,8 +263,10 @@ def test_repoll_after_keepalive_detects_terminal_state(client, monkeypatch, repo
     """After an empty subscriber, the re-poll branch reports done / error /
     deleted from the store rather than emitting another keepalive."""
     store = _SequencedStore([_running("j"), _running("j"), repoll()])
-    monkeypatch.setattr(api, "_get_job_store", lambda: store)
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: _EmptyOnceSubscriber())
+    monkeypatch.setattr(analysis_runtime, "_get_job_store", lambda: store)
+    monkeypatch.setattr(
+        analysis_runtime._event_bus, "subscribe", lambda job_id: _EmptyOnceSubscriber()
+    )
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="j")).text)
 
@@ -286,7 +288,7 @@ def test_unexpected_error_in_stream_emits_error_frame(client, monkeypatch):
         def get(self, timeout: float | None = None) -> JobEvent:
             raise RuntimeError("subscriber exploded")
 
-    monkeypatch.setattr(api._event_bus, "subscribe", lambda job_id: _BoomSubscriber())
+    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: _BoomSubscriber())
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
 
@@ -311,7 +313,7 @@ def test_job_vanishes_after_snapshot_lookup(client, monkeypatch):
             return present if self.calls == 1 else None
 
     store = _VanishingStore()
-    monkeypatch.setattr(api, "_get_job_store", lambda: store)
+    monkeypatch.setattr(analysis_runtime, "_get_job_store", lambda: store)
 
     events = _parse_sse(client.get(EVENTS_URL.format(job_id="ghost")).text)
 

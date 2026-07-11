@@ -13,7 +13,8 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
-from vocal_analyzer.web.api import reconcile_abandoned_jobs, router
+from vocal_analyzer.web.analysis_runtime import reconcile_abandoned_jobs
+from vocal_analyzer.web.api import router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
