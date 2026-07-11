@@ -1507,6 +1507,10 @@
   // B's note. Mirrors home.js's practiceWatchers map (home.js:1282-1336).
   var savedAnalysisWatcher = null;
   var savedAnalysisToken = 0;
+  // Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
+  // the note on "checking…" indefinitely (home.js's probe has no analogue —
+  // its rows just stay unresolved; this note is user-facing, so it must land).
+  var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
 
   // After a linked Save, follow the analysis to its terminal state — no
   // surface shows errored jobs, so without this a failed analysis would be
@@ -1546,20 +1550,42 @@
       ui.savedNoteText.textContent =
         "Saved — refresh Home or Studio to check the full analysis status. ";
     }
+    function showGone() {
+      if (!current()) return;
+      ui.savedNoteText.textContent =
+        "Saved the summary — the full analysis is no longer available. ";
+    }
     function probeAfterExhaustion() {
       if (!current()) return;
       ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
-      fetch(api.getJob(jobId))
+      // Time-bound the probe: a hung request must resolve to a terminal note
+      // rather than leaving "checking…" on screen forever. AbortError lands in
+      // the catch below, which degrades to the refresh hint.
+      var controller = new AbortController();
+      var timer = setTimeout(function () {
+        controller.abort();
+      }, SAVED_ANALYSIS_PROBE_TIMEOUT_MS);
+      fetch(api.getJob(jobId), { signal: controller.signal })
         .then(function (resp) {
+          clearTimeout(timer);
+          // 404 = the job is gone (audio expired, or cleaned up): terminal, so
+          // say so rather than sending the user to refresh a job that no
+          // longer exists. Home folds any non-ok probe into "gone" too.
+          if (resp.status === 404) {
+            showGone();
+            return null;
+          }
           if (!resp.ok) throw new Error("saved analysis probe failed (" + resp.status + ")");
           return resp.json();
         })
         .then(function (job) {
+          if (!job) return; // 404 already handled
           if (job.status === "done") showReady();
           else if (job.status === "error") showFailed();
           else showNeedsRefresh();
         })
         .catch(function (err) {
+          clearTimeout(timer);
           if (!current()) return;
           console.warn("Practice saved-analysis probe failed", err);
           showNeedsRefresh();
