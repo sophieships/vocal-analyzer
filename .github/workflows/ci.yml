@@ -44,10 +44,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.11 is the requires-python floor; 3.13 guards forward
-        # compatibility. mypy/ruff keep their 3.11 target settings
-        # (floor semantics) regardless of the runtime interpreter.
-        python-version: ["3.11", "3.13"]
+        # 3.11 is the requires-python floor; 3.12 covers the intervening
+        # supported release; 3.13 guards forward compatibility. mypy/ruff
+        # keep their 3.11 target settings (floor semantics) regardless of the
+        # runtime interpreter.
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Check out repository
@@ -98,7 +99,7 @@ jobs:
 
       # Coverage is only consumed on PRs, and only one matrix leg needs to
       # upload it, so coverage is computed only on the 3.11 PR leg. Every
-      # other combination (3.13, or any push) runs the plain parallel suite.
+      # other combination (3.12/3.13, or any push) runs the plain parallel suite.
       # Both keep VOCAL_REQUIRE_GOLDEN=1 so a broken node/jsdom setup fails
       # instead of silently skipping.
       - name: Run tests with coverage (PR, 3.11)
