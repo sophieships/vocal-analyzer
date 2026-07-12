@@ -298,6 +298,32 @@ async function driveSuperseded() {
   return note.textContent;
 }
 
+// The shared watcher module is absent entirely: the note must degrade from the
+// caller's non-terminal "running" to the refresh hint, not stay pinned.
+async function driveNoJobEvents() {
+  const sources = [];
+  const { window, hooks } = await buildPractice(sources, {});
+  const note = hooks.ui.savedNoteText;
+  note.textContent = "RUNNING"; // stands in for the caller's "…is running." note
+  window.vaJobEvents = null;
+  hooks.watchSavedAnalysis("noje");
+  await drainMicrotasks(2);
+  return note.textContent;
+}
+
+// watchJob returns null (no EventSource support): the attach-fallback must also
+// degrade the note to the refresh hint rather than leave it non-terminal.
+async function driveWatchJobNull() {
+  const sources = [];
+  const { window, hooks } = await buildPractice(sources, {});
+  const note = hooks.ui.savedNoteText;
+  note.textContent = "RUNNING";
+  window.EventSource = undefined; // watchJob short-circuits to null
+  hooks.watchSavedAnalysis("nowatch");
+  await drainMicrotasks(2);
+  return note.textContent;
+}
+
 // A ready outcome whose post-ready list refresh throws: the terminal READY
 // note must survive. Without the swallow-and-log guard the refresh exception
 // would bubble into the probe's catch and revert the note to the refresh hint.
@@ -411,6 +437,8 @@ async function main() {
   );
   results.gone_404 = await driveOutcome("gone", () => jsonResponse({ detail: "not found" }, 404));
   results.hung_timeout = await driveHung();
+  results.no_job_events = await driveNoJobEvents();
+  results.watchjob_null = await driveWatchJobNull();
   results.ready_throwing_refresh = await driveReadyThrowingRefresh();
   results.superseded = await driveSuperseded();
   results.superseded_live = await driveSupersededLive();

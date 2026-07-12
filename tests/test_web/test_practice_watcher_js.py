@@ -161,6 +161,23 @@ def test_hung_probe_times_out_to_terminal_note(outcomes: dict[str, object]) -> N
     assert outcomes["hung_timeout"] != CHECKING
 
 
+def test_missing_job_events_module_degrades_to_refresh_hint(
+    outcomes: dict[str, object],
+) -> None:
+    """If the shared watcher module is absent, the note must not stay pinned on
+    the caller's non-terminal "running" text — it degrades to the refresh hint
+    so the status stays honest with no follow to resolve it."""
+    assert outcomes["no_job_events"] == NEEDS_REFRESH
+
+
+def test_watchjob_null_attach_failure_degrades_to_refresh_hint(
+    outcomes: dict[str, object],
+) -> None:
+    """When watchJob returns null (no EventSource support), the attach-fallback
+    degrades the note to the refresh hint rather than leaving it non-terminal."""
+    assert outcomes["watchjob_null"] == NEEDS_REFRESH
+
+
 def test_ready_note_survives_a_throwing_list_refresh(outcomes: dict[str, object]) -> None:
     """A post-ready Home/Studio repaint failure must not revert the READY note.
 
