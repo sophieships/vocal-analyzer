@@ -70,7 +70,7 @@ _HOME_BLOCKS = (
     BlockType("progress_chart", "Progress over time", accepts_fields=True),
     BlockType("recordings", "Recordings library"),
     # NOTE: "recent_practice" was retired — practice records render inside the
-    # recordings list now; preferences.py strips the block from saved layouts.
+    # recordings list now. Catalog sanitation removes it from saved layouts.
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
     BlockType("this_month", "This month (sessions · streak · practiced)"),
@@ -172,16 +172,19 @@ def build_ui_catalog() -> dict[str, object]:
     }
 
 
-def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
-    """Return a list of catalog-violation messages for a surface's layout.
+def sanitize_layout(
+    surface: str, blocks: Sequence[LayoutBlock]
+) -> tuple[tuple[LayoutBlock, ...], list[str]]:
+    """Return a catalog-safe layout and descriptions of each correction.
 
-    An empty list means the layout is legal. Checks: known surface, per-surface
-    cap, unique block ids, legal block types, singleton limits, and that any
-    fields are accepted and legal for their block type. Pure function.
+    Unknown/duplicate/over-cap blocks are dropped; illegal fields are stripped
+    from otherwise valid blocks. The result is therefore safe for tolerant
+    saved-preference loading, while the returned errors let the PATCH boundary
+    fail loudly on the same catalog rules.
     """
     catalog = _SURFACES.get(surface)
     if catalog is None:
-        return [f"Unknown surface {surface!r}."]
+        return (), [f"Unknown surface {surface!r}."]
 
     errors: list[str] = []
     if len(blocks) > catalog.max_blocks:
@@ -189,31 +192,55 @@ def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
             f"Surface {surface!r} allows at most {catalog.max_blocks} blocks, got {len(blocks)}."
         )
 
+    sanitized: list[LayoutBlock] = []
     seen_ids: set[str] = set()
     type_counts: dict[str, int] = {}
     for block in blocks:
-        if block.id in seen_ids:
-            errors.append(f"Duplicate block id {block.id!r} on {surface!r}.")
-        seen_ids.add(block.id)
-
         block_type = catalog.block_type(block.type)
         if block_type is None:
             errors.append(f"Block type {block.type!r} is not legal on {surface!r}.")
             continue
 
-        type_counts[block.type] = type_counts.get(block.type, 0) + 1
-        if block_type.singleton and type_counts[block.type] > 1:
-            errors.append(f"Block type {block.type!r} may appear at most once on {surface!r}.")
-
-        if block.fields and not block_type.accepts_fields:
-            errors.append(f"Block type {block.type!r} on {surface!r} does not accept fields.")
+        if block.id in seen_ids:
+            errors.append(f"Duplicate block id {block.id!r} on {surface!r}.")
             continue
-        legal = block_type.legal_fields()
-        for field in block.fields:
-            if field not in legal:
-                errors.append(f"Field {field!r} is not legal in {block.type!r} on {surface!r}.")
 
-    return errors
+        prior_count = type_counts.get(block.type, 0)
+        if block_type.singleton and prior_count:
+            errors.append(f"Block type {block.type!r} may appear at most once on {surface!r}.")
+            continue
+
+        if len(sanitized) >= catalog.max_blocks:
+            continue
+
+        fields = block.fields
+        if fields and not block_type.accepts_fields:
+            errors.append(f"Block type {block.type!r} on {surface!r} does not accept fields.")
+            fields = ()
+        elif fields:
+            legal = block_type.legal_fields()
+            fields = tuple(field for field in fields if field in legal)
+            for field in block.fields:
+                if field not in legal:
+                    errors.append(
+                        f"Field {field!r} is not legal in {block.type!r} on {surface!r}."
+                    )
+
+        sanitized.append(LayoutBlock(id=block.id, type=block.type, fields=fields))
+        seen_ids.add(block.id)
+        type_counts[block.type] = prior_count + 1
+
+    return tuple(sanitized), errors
+
+
+def validate_layout(surface: str, blocks: Sequence[LayoutBlock]) -> list[str]:
+    """Return a list of catalog-violation messages for a surface's layout.
+
+    An empty list means the layout is legal. Checks: known surface, per-surface
+    cap, unique block ids, legal block types, singleton limits, and that any
+    fields are accepted and legal for their block type. Pure function.
+    """
+    return sanitize_layout(surface, blocks)[1]
 
 
 def validate_layouts(layout: Iterable[tuple[str, Sequence[LayoutBlock]]]) -> list[str]:
@@ -229,6 +256,7 @@ __all__ = [
     "SurfaceCatalog",
     "build_ui_catalog",
     "get_surface_catalog",
+    "sanitize_layout",
     "validate_layout",
     "validate_layouts",
 ]

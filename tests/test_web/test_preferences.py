@@ -256,7 +256,12 @@ def test_invalid_target_override_is_dropped_not_fatal() -> None:
 
 def test_unknown_layout_surface_is_dropped() -> None:
     prefs = preferences_from_dict(
-        {"layout": {"home": [{"id": "x", "type": "t"}], "bogus": [{"id": "y", "type": "t"}]}}
+        {
+            "layout": {
+                "home": [{"id": "x", "type": "hero"}],
+                "bogus": [{"id": "y", "type": "hero"}],
+            }
+        }
     )
     assert "home" in prefs.layout
     assert "bogus" not in prefs.layout
