@@ -62,7 +62,9 @@ def test_streamed_resonance_is_stable_and_plausible_at_native_rates(sample_rate_
     assert max(f1_values) - min(f1_values) < 120.0
 
 
-def test_streaming_accumulator_analyzes_each_subframe_only_once() -> None:
+def test_streaming_accumulator_analyzes_each_subframe_only_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The whole point of the streaming rewrite: as the 300 ms window slides,
     each new sub-frame is LPC-analyzed exactly once, not the entire window
     re-analyzed every packet (~14 sub-frames, ~13 unchanged)."""
@@ -79,17 +81,13 @@ def test_streaming_accumulator_analyzes_each_subframe_only_once() -> None:
 
     hop = round(16_000 * 0.02)
     packet_count = 0
-    original = resonance_module._voiced_frame_formants
-    resonance_module._voiced_frame_formants = _counting
-    try:
-        for start in range(0, len(vowel.samples), hop):
-            chunk = vowel.samples[start : start + hop]
-            if chunk.size == 0:
-                continue
-            accumulator.add_samples(chunk, min_rms=1e-4)
-            packet_count += 1
-    finally:
-        resonance_module._voiced_frame_formants = original
+    monkeypatch.setattr(resonance_module, "_voiced_frame_formants", _counting)
+    for start in range(0, len(vowel.samples), hop):
+        chunk = vowel.samples[start : start + hop]
+        if chunk.size == 0:
+            continue
+        accumulator.add_samples(chunk, min_rms=1e-4)
+        packet_count += 1
 
     # One LPC analysis per newly completed 20 ms sub-frame (a couple fewer than
     # the packet count while the first frame warms up) — never packet_count x the
