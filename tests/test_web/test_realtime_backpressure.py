@@ -294,6 +294,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
         connection = realtime_api._RealtimeConnection(
             session=session,
             recorder=SimpleNamespace(),  # type: ignore[arg-type]
+            writer=SimpleNamespace(cancel=lambda: None),  # type: ignore[arg-type]
             settings=SimpleNamespace(),  # type: ignore[arg-type]
             final_audio_submitted=True,
         )

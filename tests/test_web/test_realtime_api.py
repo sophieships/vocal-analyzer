@@ -511,3 +511,48 @@ def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
     # The recorder's temp .pcm file was discarded, not leaked.
     assert created_recorders
     assert not created_recorders[0].raw_path.exists()
+
+
+def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
+    """The ordered background writer must persist all frames in capture order
+    when finalize flushes it (M13)."""
+    import numpy as np
+
+    class _CollectingRecorder:
+        def __init__(self) -> None:
+            self.appended: list[list[float]] = []
+
+        def append_samples(self, samples) -> None:
+            self.appended.append([float(v) for v in np.asarray(samples).ravel()])
+
+    recorder = _CollectingRecorder()
+
+    async def run() -> None:
+        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        for index in range(5):
+            writer.submit(np.array([float(index)], dtype="<f4"))
+        await writer.flush_and_join()
+
+    asyncio.run(run())
+
+    assert recorder.appended == [[0.0], [1.0], [2.0], [3.0], [4.0]]
+
+
+def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
+    """A failed disk write must surface (not be silently swallowed) so a
+    truncated recording is never finalized as if it were complete (M13)."""
+    import numpy as np
+
+    class _FailingRecorder:
+        def append_samples(self, samples) -> None:
+            raise OSError("disk full")
+
+    recorder = _FailingRecorder()
+
+    async def run() -> None:
+        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer.submit(np.array([0.0], dtype="<f4"))
+        await writer.flush_and_join()
+
+    with pytest.raises(OSError, match="disk full"):
+        asyncio.run(run())
