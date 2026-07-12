@@ -308,16 +308,20 @@ def test_configuration_page(built_site: dict[str, str]) -> None:
 
 def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
     html = built_site["dashboard"]
-    _assert_page_renders(built_site, "dashboard", "timeline canvas")
+    _assert_page_renders(built_site, "dashboard", "Studio walkthrough")
     for phrase in [
-        "Settings",
-        "History",
-        "Gender Perception Spectrum",
-        "Voice Detail",
-        "Detailed Measurements",
+        "library rail",
+        "Perception spectrum",
+        "formant dispersion",
+        "Metric patch-bays",
         "Measurement warnings",
+        "Comparing takes",
     ]:
-        assert phrase in html, f"Dashboard page should cover {phrase!r}."
+        assert phrase in html, f"Studio page should cover {phrase!r}."
+    # The slug stays `dashboard` for stable bookmarks even though the surface
+    # is now called Studio; cross-links resolve to real nav entries.
+    for slug in ["home", "practice", "settings", "interpreting-your-first-result"]:
+        assert f"/docs/{slug}" in html, f"Studio page should link to /docs/{slug}."
 
 
 def test_coherence_reference_page(built_site: dict[str, str]) -> None:
