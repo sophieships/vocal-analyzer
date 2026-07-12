@@ -1782,7 +1782,7 @@
     },
     "/api/v1/exercises": {
       "get": {
-        "description": "Return adaptive realtime exercise definitions for the current history.",
+        "description": "Return adaptive realtime exercise definitions for the current history.\n\nReads and parses up to 100 full result blobs to derive the adaptive target\nprofile, so the blocking work runs in a worker thread to keep the event loop\nfree (same rationale as list_sessions).",
         "operationId": "get_exercises_api_v1_exercises_get",
         "responses": {
           "200": {

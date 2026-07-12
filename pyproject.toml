@@ -71,8 +71,12 @@ exclude = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+# A typo'd marker (e.g. requires_nod) would otherwise be a warning and the
+# test would silently escape its guard; make it a collection error instead.
+addopts = "--strict-markers"
 markers = [
     "regression: local benchmark regression suite",
+    "requires_node: frontend JS test that shells out to a `node` runtime; skips locally when node is absent, but fails when VOCAL_REQUIRE_GOLDEN=1 so CI cannot silently drop the coverage",
 ]
 
 [tool.ruff]

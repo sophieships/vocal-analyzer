@@ -7,7 +7,6 @@ the suggested-focus thresholds. Skips when node is unavailable.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -468,7 +467,7 @@ console.log('OK');
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_home_math(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")

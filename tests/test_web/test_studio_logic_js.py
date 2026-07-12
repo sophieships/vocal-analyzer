@@ -9,7 +9,6 @@ fallback family map against the Python registry. Skips without node.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -358,7 +357,7 @@ console.log('OK');
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_studio_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
@@ -372,7 +371,7 @@ def test_studio_logic(tmp_path: Path) -> None:
     assert "OK" in result.stdout
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
     """The JS FALLBACK_FAMILY map must not drift from the Python registry."""
     import json
@@ -395,7 +394,7 @@ def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
     """The JS FALLBACK_SHORT_LABEL map must not drift from the Python registry."""
     import json

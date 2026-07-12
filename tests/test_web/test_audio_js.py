@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -31,7 +30,7 @@ def _extract_class_source(source: str, class_name: str) -> str:
     raise ValueError(f"Could not extract class body for: {signature}")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_audio_load_error_preserves_format_specific_message_across_teardown() -> None:
     """Real media errors must not be mis-labelled as timeouts after teardown.
 
@@ -159,7 +158,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
     )
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_audio_load_resolves_on_loadedmetadata_without_waiting_for_canplay() -> None:
     """Metadata is enough for duration/seeking; canplay can lag on long WAVs."""
     source = AUDIO_JS_PATH.read_text()

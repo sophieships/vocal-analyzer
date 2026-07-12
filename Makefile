@@ -91,6 +91,16 @@ css-check: ## Verify the committed CSS bundle matches web/ui-src
 	npm run css
 	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
 
+.PHONY: css-check-auto
+css-check-auto: ## Verify the committed CSS bundle only if the toolchain is installed (else skip)
+	@if [ -x node_modules/.bin/tailwindcss ]; then \
+		echo "Checking committed CSS bundle (make css-check)…"; \
+		npm run css && git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css; \
+	else \
+		echo "Skipping CSS check: node_modules absent — assuming the committed bundle is current."; \
+		echo "Run 'make web-install' to check it locally; GitHub CI always runs 'make css-check'."; \
+	fi
+
 .PHONY: css-watch
 css-watch: ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
@@ -128,7 +138,7 @@ typecheck: ## Run mypy across the whole package
 verify: check-hooks lint typecheck test ## Run standard local verification
 
 .PHONY: ci
-ci: lint typecheck bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
 test-coverage: ## Run non-regression tests with coverage summary
