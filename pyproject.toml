@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
+    "numpy>=2.1.0",
     "praat-parselmouth>=0.4.5",
     "typer>=0.15.0",
     "rich>=13.0.0",

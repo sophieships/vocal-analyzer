@@ -689,3 +689,35 @@ def test_derive_html_path_preserves_directory():
     p = _derive_html_path(Path("/some/deep/dir/recording.wav"))
     assert p.parent == Path("/some/deep/dir")
     assert p.name == "recording_analysis.html"
+
+
+# ── show_classification hidden (GitHub #309) ────────────────────────────
+
+
+def test_html_hides_band_labels_when_classification_off() -> None:
+    """Metrics built through a hidden-classification profile drop every
+    gender-coding surface (gauges, spectrum, radar, legend) while values
+    stay in the detailed sections."""
+    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+
+    result = _make_result()
+    hidden_profile = resolve_effective_profile(
+        get_profile(result.goal_profile), show_classification=False
+    )
+    metrics = build_metric_displays(result, goal_profile=hidden_profile)
+    summary = generate_summary(result)
+
+    html = render_html(result, summary, metrics=metrics)
+
+    for band in ("Masculine", "Androgynous", "Reference bands"):
+        assert band not in html
+    # Metric values still render in the detailed sections.
+    assert "170.0" in html
+
+
+def test_html_shows_band_labels_when_classification_on() -> None:
+    """The default profile renders the gender-coded gauges/spectrum."""
+    html = _render()
+
+    assert "Reference bands" in html
+    assert "Masculine" in html

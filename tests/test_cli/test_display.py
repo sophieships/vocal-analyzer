@@ -1,15 +1,20 @@
 """Tests for the markdown renderer and path derivation."""
 
+import dataclasses
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
 from vocal_analyzer.cli.display import (
+    BAR_WIDTH,
+    _render_range_bar,
     console,
     render_analysis,
     render_comparison,
     render_history,
     render_markdown,
+    safe_strftime,
 )
+from vocal_analyzer.models.ranges import MetricRanges, Range
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -923,3 +928,95 @@ def test_derive_md_path_preserves_directory():
     p = _derive_md_path(Path("/some/deep/dir/recording.wav"))
     assert p.parent == Path("/some/deep/dir")
     assert p.name == "recording_analysis.md"
+
+
+# --- robustness: malformed dates and range-bar clamping ---------------------
+
+
+def test_safe_strftime_formats_valid_iso() -> None:
+    assert safe_strftime("2026-03-30T12:00:00+00:00", "%Y-%m-%d") == "2026-03-30"
+
+
+def test_safe_strftime_falls_back_to_raw_on_garbage() -> None:
+    assert safe_strftime("not-a-date", "%Y-%m-%d") == "not-a-date"
+
+
+def test_render_markdown_tolerates_malformed_timestamp() -> None:
+    """A malformed stored timestamp must not crash the markdown render."""
+    result = dataclasses.replace(_make_result(), timestamp="corrupted-timestamp")
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+
+    md = render_markdown(result, summary, metrics=metrics)
+
+    assert "corrupted-timestamp" in md
+
+
+def test_render_analysis_tolerates_malformed_timestamp(capsys) -> None:
+    """A malformed stored timestamp must not crash the terminal render."""
+    result = dataclasses.replace(_make_result(), timestamp="corrupted-timestamp")
+
+    render_analysis(result, "summary text")
+
+    assert "corrupted-timestamp" in capsys.readouterr().out
+
+
+def test_render_range_bar_stays_bar_width_on_degenerate_split() -> None:
+    """A near-degenerate band split must still render exactly BAR_WIDTH chars.
+
+    Masculine covers ~99% of the span (rounding to the full bar) and
+    androgynous is a sliver floored to 1 char: uncapped, masc+andro would
+    exceed BAR_WIDTH and render an over-wide bar with a negative feminine
+    remainder.
+    """
+    ranges = MetricRanges(
+        metric_name="Test",
+        unit="Hz",
+        masculine=Range(label="masculine", low=0.0, high=99.0),
+        androgynous=Range(label="androgynous", low=99.0, high=99.5),
+        feminine=Range(label="feminine", low=99.5, high=100.0),
+    )
+
+    bar = _render_range_bar(50.0, ranges)
+
+    assert len(bar.plain) == BAR_WIDTH
+
+
+def test_render_range_bar_stays_bar_width_on_real_ranges() -> None:
+    """The shipped pitch reference bands render exactly BAR_WIDTH chars."""
+    from vocal_analyzer.models.ranges import PITCH_RANGES
+
+    bar = _render_range_bar(170.0, PITCH_RANGES)
+
+    assert len(bar.plain) == BAR_WIDTH
+
+
+def test_render_analysis_hides_band_language_when_classification_off(
+    capsys, monkeypatch
+) -> None:
+    """Hidden-classification metrics render values but no band legend/labels."""
+    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+
+    # Widen the shared console so the metrics table's value cell isn't
+    # ellipsized at the 80-col non-TTY fallback width.
+    monkeypatch.setattr(console, "_width", 200, raising=False)
+    result = _make_result()
+    hidden_profile = resolve_effective_profile(
+        get_profile(result.goal_profile), show_classification=False
+    )
+    metrics = build_metric_displays(result, goal_profile=hidden_profile)
+
+    render_analysis(result, "summary text", metrics=metrics)
+
+    out = capsys.readouterr().out
+    assert "Reference bands" not in out
+    assert "170.0" in out
+
+
+def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> None:
+    """Default profile still renders the reference-band legend."""
+    result = _make_result()
+
+    render_analysis(result, "summary text", metrics=build_metric_displays(result))
+
+    assert "Reference bands" in capsys.readouterr().out
