@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import html
 import math
-from datetime import datetime
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
+from vocal_analyzer.cli.display import safe_strftime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
@@ -576,13 +576,12 @@ def _html_head(title: str) -> str:
 
 
 def _html_header(result: AnalysisResult, label: str | None) -> str:
-    analysis_dt = datetime.fromisoformat(result.timestamp)
+    analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     if result.audio_info.recording_date:
-        rec_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        title_date = rec_dt.strftime("%Y.%m.%d")
-        rec_str = rec_dt.strftime("%Y-%m-%d")
+        title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
+        rec_str = safe_strftime(result.audio_info.recording_date, "%Y-%m-%d")
     else:
-        title_date = analysis_dt.strftime("%Y.%m.%d")
+        title_date = safe_strftime(result.timestamp, "%Y.%m.%d")
         rec_str = "unknown"
 
     title = f"Voice Analysis \u2014 {title_date}"
@@ -594,7 +593,7 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
         f"<h1>{title}</h1>\n"
         f'<p class="meta">{_esc(result.audio_info.file_path)}</p>\n'
         f'<p class="meta">Recorded: {rec_str} <span>|</span> '
-        f"Analyzed: {analysis_dt.strftime('%Y-%m-%d')}</p>\n"
+        f"Analyzed: {analyzed_str}</p>\n"
         f'<p class="meta">Duration: {result.audio_info.duration_seconds:.1f}s '
         f"<span>|</span> {result.audio_info.sample_rate} Hz "
         f"<span>|</span> Voiced: {result.pitch.percentage_voiced:.0%}</p>\n"
@@ -679,6 +678,11 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
                     f"</div>"
                 )
                 break
+    # No classified rows (gender coding off / tracking-only profile): omit
+    # the whole section — an empty card with a reference-band legend would
+    # leak band language the user turned off. Matches _html_gauges/_html_radar.
+    if not rows:
+        return ""
     # Reference-band legend. The segments describe the band an acoustic
     # cue falls within, not a classification of the speaker.
     legend = (
@@ -943,12 +947,10 @@ def render_html(
     explicitly lets the web layer reuse the metric_displays it already
     serialised into the API response without rebuilding them.
     """
-    analysis_dt = datetime.fromisoformat(result.timestamp)
     if result.audio_info.recording_date:
-        rec_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        title_date = rec_dt.strftime("%Y.%m.%d")
+        title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
     else:
-        title_date = analysis_dt.strftime("%Y.%m.%d")
+        title_date = safe_strftime(result.timestamp, "%Y.%m.%d")
 
     page_title = f"Voice Analysis \u2014 {title_date}"
     if label:

@@ -242,3 +242,8 @@ def update_goal_profile(profile: str, path: Path | None = None) -> UserConfig:
     key is unknown — callers should catch and surface a clear error.
     """
     return persist_config_update(goal_profile=profile, path=path)
+
+
+def update_show_classification(show: bool, path: Path | None = None) -> UserConfig:
+    """Update just the reference-band classification toggle and persist it."""
+    return persist_config_update(show_classification=show, path=path)

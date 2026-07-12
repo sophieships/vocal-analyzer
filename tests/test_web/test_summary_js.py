@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -198,7 +197,7 @@ def _run_build_summary_capturing_error(payload_literal: str) -> str:
     return payload["error"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
     """Spectrum bars + tile grid + detail list all render from result.metrics.
 
@@ -255,7 +254,7 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
     assert result["detailCalls"] == 1
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
@@ -377,7 +376,7 @@ def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
     assert tooltip["text"] == "Higher is cleaner"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     """Extras-carrying tiles must surface confidence and method to the user.
 
@@ -488,7 +487,7 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     assert method_footer["text"] == "Method: word-gated"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> None:
     """Tiles without extras must not sprout empty chips or footers.
 
@@ -566,7 +565,7 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
     assert "metric-tile-method" not in class_names
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(
@@ -664,7 +663,7 @@ def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
     assert "Experimental" in text
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> None:
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
@@ -771,7 +770,7 @@ def test_inject_svg_logs_every_failure_path() -> None:
     assert "parsererror" in inject_source
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
     source = SUMMARY_JS_PATH.read_text()
     fn_source = _extract_function_source(source, "function renderDetailList(container, metrics)")
@@ -860,7 +859,7 @@ def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
     assert output["children"][1]["text"] == "500.0 Hz"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
     """Metrics absent from the registry payload are skipped entirely."""
     payload = """{
@@ -890,7 +889,7 @@ def test_build_summary_omits_metrics_missing_from_registry_payload() -> None:
     assert "Formant Dispersion" not in result["spectrumBars"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_build_summary_throws_when_metrics_field_missing() -> None:
     """A missing `metrics` field is a hard error, not a silent empty state.
 
@@ -911,7 +910,7 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
     assert "restart" in error_message.lower()
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 @pytest.mark.parametrize(
     "metrics_literal",
     ["null", "{}", "'a-string'", "42", "true"],
@@ -936,7 +935,7 @@ def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal
     assert "metrics" in error_message
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> None:
     """The "Learn more" slot appears when a tile carries ``docsUrl``.
 
@@ -1040,7 +1039,7 @@ def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> Non
     assert pe_links == [], "Tile without docsUrl must not render a docs link."
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_build_summary_accepts_empty_metrics_array() -> None:
     """Empty `metrics` is a valid 'no data this recording' state.
 

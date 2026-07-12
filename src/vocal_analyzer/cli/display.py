@@ -54,6 +54,19 @@ def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
 
 
+def safe_strftime(raw: str, fmt: str) -> str:
+    """Format an ISO timestamp, falling back to the raw string if it won't parse.
+
+    A hand-edited or schema-drifted saved session can carry a malformed
+    ``timestamp``/``recording_date``; a bare ``datetime.fromisoformat`` would
+    crash the whole render, so degrade to showing the stored value verbatim.
+    """
+    try:
+        return datetime.fromisoformat(raw).strftime(fmt)
+    except (ValueError, TypeError):
+        return raw
+
+
 def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     """Render a colored bar showing where a value falls on the spectrum."""
     full_low = ranges.masculine.low
@@ -67,8 +80,12 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     masc_width = (ranges.masculine.high - ranges.masculine.low) / full_span
     andro_width = (ranges.androgynous.high - ranges.androgynous.low) / full_span
 
-    masc_chars = max(1, round(masc_width * BAR_WIDTH))
-    andro_chars = max(1, round(andro_width * BAR_WIDTH))
+    # Rounding (and the min-1 floors) could push masc+andro past BAR_WIDTH,
+    # rendering an over-wide bar with a negative feminine remainder. Cap each
+    # segment so the remainder is never negative and the three always sum to
+    # exactly BAR_WIDTH.
+    masc_chars = max(1, min(round(masc_width * BAR_WIDTH), BAR_WIDTH - 2))
+    andro_chars = max(1, min(round(andro_width * BAR_WIDTH), BAR_WIDTH - 1 - masc_chars))
     fem_chars = BAR_WIDTH - masc_chars - andro_chars
 
     # Build the bar
@@ -123,17 +140,17 @@ def render_analysis(
 
     # Header
     if result.audio_info.recording_date:
-        rec_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        recorded_line = f"Recorded: {rec_dt.strftime('%Y-%m-%d')} | "
+        recorded = safe_strftime(result.audio_info.recording_date, "%Y-%m-%d")
+        recorded_line = f"Recorded: {recorded} | "
     else:
         recorded_line = ""
-    analysis_dt = datetime.fromisoformat(result.timestamp)
+    analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     profile = get_profile(result.goal_profile)
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
             f"File: {result.audio_info.file_path}\n"
-            f"{recorded_line}Analyzed: {analysis_dt.strftime('%Y-%m-%d')}\n"
+            f"{recorded_line}Analyzed: {analyzed_str}\n"
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
             f"Voiced: {result.pitch.percentage_voiced:.0%}\n"
@@ -192,18 +209,22 @@ def render_analysis(
     console.print(table)
 
     # Reference-band legend. The segments describe the band an acoustic
-    # cue falls within, not a classification of the speaker.
-    legend = Text()
-    legend.append("  Reference bands:  ", style="dim")
-    legend.append("━━ ", style="blue")
-    legend.append("Masculine  ", style="dim")
-    legend.append("━━ ", style="yellow")
-    legend.append("Androgynous  ", style="dim")
-    legend.append("━━ ", style="magenta")
-    legend.append("Feminine  ", style="dim")
-    legend.append("◆ ", style="bold white")
-    legend.append("= your cue", style="dim")
-    console.print(legend)
+    # cue falls within, not a classification of the speaker. Only shown when
+    # at least one row actually rendered a band — with gender coding off
+    # (show_classification=false / tracking-only profile) the legend would
+    # describe bands no row displays.
+    if any(metric.classification for metric, _rng in primary_rows):
+        legend = Text()
+        legend.append("  Reference bands:  ", style="dim")
+        legend.append("━━ ", style="blue")
+        legend.append("Masculine  ", style="dim")
+        legend.append("━━ ", style="yellow")
+        legend.append("Androgynous  ", style="dim")
+        legend.append("━━ ", style="magenta")
+        legend.append("Feminine  ", style="dim")
+        legend.append("◆ ", style="bold white")
+        legend.append("= your cue", style="dim")
+        console.print(legend)
     console.print()
 
     coherence_metric = next(
@@ -565,14 +586,13 @@ def render_markdown(
     if metrics is None:
         metrics = build_metric_displays(result)
 
-    analysis_dt = datetime.fromisoformat(result.timestamp)
+    analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
 
     if result.audio_info.recording_date:
-        recording_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        title_date = recording_dt.strftime("%Y.%m.%d")
-        recorded_str = recording_dt.strftime("%Y-%m-%d")
+        title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
+        recorded_str = safe_strftime(result.audio_info.recording_date, "%Y-%m-%d")
     else:
-        title_date = analysis_dt.strftime("%Y.%m.%d")
+        title_date = safe_strftime(result.timestamp, "%Y.%m.%d")
         recorded_str = "unknown"
 
     title = f"# Voice Analysis — {title_date}"
@@ -585,33 +605,38 @@ def render_markdown(
         "",
         f"**File:** `{result.audio_info.file_path}`  ",
         f"**Recorded:** {recorded_str}  ",
-        f"**Analyzed:** {analysis_dt.strftime('%Y-%m-%d')}  ",
+        f"**Analyzed:** {analyzed_str}  ",
         f"**Goal:** {profile.display_name}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",
         "",
         "---",
-        "",
-        "## Metrics",
-        "",
-        "| Metric | Value | Classification |",
-        "|--------|------:|:--------------:|",
     ]
 
-    for metric in metrics:
-        # The summary table is intentionally limited to classified PRIMARY
-        # metrics. Descriptive metrics like Pitch Expressiveness live in the
-        # Detailed Results blocks below.
-        if metric.category is not MetricCategory.PRIMARY:
-            continue
-        if not metric.classification or metric.value is None:
-            continue
-        lines.append(
-            f"| {metric.label} "
-            f"| {metric.value:.1f} {metric.unit} "
-            f"| {metric.classification.capitalize()} |"
-        )
+    # The summary table is intentionally limited to classified PRIMARY
+    # metrics. Descriptive metrics like Pitch Expressiveness live in the
+    # Detailed Results blocks below. With gender coding off
+    # (show_classification=false / tracking-only profile) no row classifies,
+    # so the whole section is omitted rather than rendering a bare header.
+    metric_rows = [
+        f"| {metric.label} "
+        f"| {metric.value:.1f} {metric.unit} "
+        f"| {metric.classification.capitalize()} |"
+        for metric in metrics
+        if metric.category is MetricCategory.PRIMARY
+        and metric.classification
+        and metric.value is not None
+    ]
+    if metric_rows:
+        lines += [
+            "",
+            "## Metrics",
+            "",
+            "| Metric | Value | Classification |",
+            "|--------|------:|:--------------:|",
+            *metric_rows,
+        ]
 
     lines += [
         "",

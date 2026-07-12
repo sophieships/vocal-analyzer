@@ -2553,3 +2553,33 @@ def test_evidence_speaker_similarity_defaults_to_disabled_when_no_reason() -> No
 
     assert evidence["speaker_similarity"].confidence == "unavailable"
     assert evidence["speaker_similarity"].reasons == ("speaker_similarity_disabled",)
+
+
+def test_analyze_workspace_skips_voice_quality_extractors_when_correction_fails(
+    sine_200hz_workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When voice-quality correction returns None, the dependent extractors
+    (CPPS/LTAS/perturbation) must not run — their output would only be
+    discarded, so running them wastes work."""
+    calls: list[str] = []
+
+    monkeypatch.setattr(analyzer_module, "extract_corrected_voice_quality", lambda *a, **k: None)
+
+    def _record(name):
+        def _fn(*_args, **_kwargs):
+            calls.append(name)
+            return None
+
+        return _fn
+
+    monkeypatch.setattr(analyzer_module, "extract_cpps", _record("cpps"))
+    monkeypatch.setattr(analyzer_module, "extract_ltas_measures", _record("ltas"))
+    monkeypatch.setattr(analyzer_module, "extract_perturbation_measures", _record("perturbation"))
+
+    result = analyze_workspace(sine_200hz_workspace, config=AnalysisConfig())
+
+    assert result.voice_quality is None
+    assert calls == []
+    # The metric-evidence reason code for a missing voice-quality object is
+    # still emitted — the guard doesn't swallow it.
+    assert "voice_quality" in result.metric_evidence

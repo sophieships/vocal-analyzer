@@ -10,7 +10,6 @@ from __future__ import annotations
 import builtins
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import threading
@@ -23,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 SCHEMA_VERSION = "2"
@@ -205,6 +205,28 @@ class Job:
         )
 
 
+#: Statuses a job never leaves. The watchdog/reconcile sweeps only care about
+#: the complement (queued/held/transcribing/analyzing), so ``list_active`` filters
+#: on ``status NOT IN`` these — a pure index scan with zero blob reads.
+_TERMINAL_STATUSES: Final = ("done", "error")
+
+
+@dataclass(frozen=True)
+class ActiveJobRow:
+    """A non-terminal job's index row: id/status/updated_at, no blob read.
+
+    The watchdog sweep needs exactly these three scalars to decide whether a
+    heartbeat is stale; reading the full job.json + result.json per row (as
+    ``list`` does via ``get``) is what made the sweep an O(N) blob scan on the
+    event loop. :meth:`JobStore.list_active` returns these straight off the
+    covering index instead.
+    """
+
+    id: str
+    status: JobStatus
+    updated_at: str
+
+
 @dataclass(frozen=True)
 class SessionHeadline:
     """A saved session's listing row: metadata + denormalized headline scalars.
@@ -313,25 +335,29 @@ class JobStore:
         return self._job_dir(job.id) / (job.result_path or "result.json")
 
     def _write_blob(self, job: Job) -> None:
+        # Both files go through atomic_write_text (tmp + fsync + os.replace, with
+        # tmp cleanup on failure). The bare write_text + os.replace used before
+        # could land the rename before the data on power loss, leaving job.json
+        # pointing at a truncated result.json (a JobReadError on next read).
         job_dir = self._job_dir(job.id)
         job_dir.mkdir(parents=True, exist_ok=True)
         job_to_write = job
         if job.result is not None:
             result_path = "result.json"
-            result_tmp = (job_dir / result_path).with_suffix(".json.tmp")
             result_payload = {**job.result, "schema_version": SCHEMA_VERSION}
-            result_tmp.write_text(
+            atomic_write_text(
+                job_dir / result_path,
                 json.dumps(result_payload, indent=2, sort_keys=True),
             )
-            os.replace(result_tmp, job_dir / result_path)
             job_to_write = job.with_updates(
                 result=None,
                 result_path=result_path,
                 updated_at=job.updated_at,
             )
-        tmp = self._job_path(job.id).with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True))
-        os.replace(tmp, self._job_path(job.id))
+        atomic_write_text(
+            self._job_path(job.id),
+            json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
+        )
 
     def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
         headline_f0, headline_dispersion, headline_expressiveness, duration_seconds = (
@@ -536,6 +562,34 @@ class JobStore:
             last = jobs[-1]
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
+
+    def list_active(
+        self, *, kind: JobKind | None = None
+        # ``JobStore.list`` shadows the builtin in annotations at class scope, so
+        # the return type must name the builtin explicitly (as list_session_headlines does).
+    ) -> builtins.list[ActiveJobRow]:
+        """Return lightweight rows for every non-terminal job (no blob reads).
+
+        A pure index scan over ``status NOT IN (done, error)`` — the watchdog
+        and startup reconcile only need id/status/updated_at to decide staleness,
+        so this never opens job.json or result.json. ``held`` is non-terminal and
+        is included; callers handle it specially (delete, not error).
+        """
+        clauses = [f"status NOT IN ({', '.join('?' * len(_TERMINAL_STATUSES))})"]
+        params: list[Any] = list(_TERMINAL_STATUSES)
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        where = " WHERE " + " AND ".join(clauses)
+        rows = (
+            self._connect()
+            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
+            .fetchall()
+        )
+        return [
+            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
+            for row in rows
+        ]
 
     def _headline_from_row(self, row: sqlite3.Row) -> SessionHeadline | None:
         # The pre-denormalization listing went through get(), which returns

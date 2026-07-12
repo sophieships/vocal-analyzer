@@ -22,7 +22,12 @@ from vocal_analyzer.engine.analysis_types import (
     SibilantAnalysisMethod,
     SpeakerSimilarityMethod,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
+from vocal_analyzer.models.profiles import (
+    BUILTIN_PROFILES,
+    get_profile,
+    resolve_effective_profile,
+    validate_profile_key,
+)
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 
@@ -231,40 +236,50 @@ def analyze(
 
     if output_format == "json":
         render_json(result)
-    elif output_format == "md":
-        metrics = build_metric_displays(result)
-        summary = generate_summary(result)
-        md_content = render_markdown(result, summary, label=label, metrics=metrics)
-        out_path = output or _derive_md_path(audio_file)
-        out_path.write_text(md_content, encoding="utf-8")
-        # soft_wrap: never hard-wrap the path mid-token — a wrapped path is
-        # not copy-pasteable, and the injected newline is terminal-width- and
-        # tmp-path-length-dependent, which makes output assertions flaky on CI.
-        console.print(f"[green]Analysis saved to:[/green] {out_path}", soft_wrap=True)
-    elif output_format == "html":
-        metrics = build_metric_displays(result)
-        summary = generate_summary(result)
-        html_content = render_html(result, summary, label=label, metrics=metrics)
-        out_path = output or _derive_html_path(audio_file)
-        out_path.write_text(html_content, encoding="utf-8")
-        # soft_wrap: see the Markdown branch above — keep the saved path on one
-        # logical line so it stays copy-pasteable and assertions stay stable.
-        console.print(f"[green]HTML report saved to:[/green] {out_path}", soft_wrap=True)
     else:
-        metrics = build_metric_displays(result)
+        # Mirror the web path (web/results_view): render every metric value,
+        # but drop the reference-band (gender-coding) classification when the
+        # shared show_classification toggle is off. resolve_effective_profile
+        # with show_classification=False empties classify_metrics, so the
+        # display builders below render value-only rows and neutral bands.
+        display_profile = resolve_effective_profile(
+            get_profile(resolved_profile),
+            show_classification=user_config.show_classification,
+        )
+        metrics = build_metric_displays(result, goal_profile=display_profile)
         summary = generate_summary(result)
-        render_analysis(result, summary, metrics=metrics)
+        if output_format == "md":
+            md_content = render_markdown(result, summary, label=label, metrics=metrics)
+            out_path = output or _derive_md_path(audio_file)
+            out_path.write_text(md_content, encoding="utf-8")
+            # soft_wrap: never hard-wrap the path mid-token — a wrapped path is
+            # not copy-pasteable, and the injected newline is terminal-width- and
+            # tmp-path-length-dependent, which makes output assertions flaky on CI.
+            console.print(f"[green]Analysis saved to:[/green] {out_path}", soft_wrap=True)
+        elif output_format == "html":
+            html_content = render_html(result, summary, label=label, metrics=metrics)
+            out_path = output or _derive_html_path(audio_file)
+            out_path.write_text(html_content, encoding="utf-8")
+            # soft_wrap: see the Markdown branch above — keep the saved path on one
+            # logical line so it stays copy-pasteable and assertions stay stable.
+            console.print(f"[green]HTML report saved to:[/green] {out_path}", soft_wrap=True)
+        else:
+            render_analysis(result, summary, metrics=metrics)
 
     # Save to history unless --no-save
     if not no_save:
+        # Import outside the try/except below: the except tuple references
+        # sqlite3.DatabaseError and JobSchemaError, so importing them inside
+        # the try would let an ImportError raise NameError while evaluating
+        # the tuple and mask the real failure.
+        import sqlite3
+
+        from vocal_analyzer.storage.jobs import Job, JobStore
+        from vocal_analyzer.storage.jobs import (
+            UnsupportedSchemaVersionError as JobSchemaError,
+        )
+
         try:
-            import sqlite3
-
-            from vocal_analyzer.storage.jobs import Job, JobStore
-            from vocal_analyzer.storage.jobs import (
-                UnsupportedSchemaVersionError as JobSchemaError,
-            )
-
             storage = JobStore()
             filename = Path(result.audio_info.file_path).name
             session = Job.new(

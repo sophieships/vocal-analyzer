@@ -8,6 +8,7 @@ from vocal_analyzer.engine.pitch import (
     _adaptive_pitch_bounds,
     _std_dev_semitones,
     extract_pitch,
+    extract_pitch_frame_track,
 )
 
 
@@ -95,6 +96,23 @@ def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     assert len(voiced_info.voiced_times) > 0
     assert voiced_info.total_frames > 0
+
+
+def test_frame_track_times_match_per_frame_praat_calls(sine_200hz: parselmouth.Sound):
+    """pitch.xs() must equal the old per-frame get_time_from_frame_number loop."""
+    track = extract_pitch_frame_track(sine_200hz, adaptive=False)
+
+    pitch = sine_200hz.to_pitch_ac(
+        pitch_floor=track.effective_floor_hz,
+        pitch_ceiling=track.effective_ceiling_hz,
+        very_accurate=True,
+    )
+    expected = np.array(
+        [pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)]
+    )
+
+    assert track.times_s.shape == expected.shape
+    np.testing.assert_allclose(track.times_s, expected)
 
 
 # --- Adaptive pitch extraction tests ---

@@ -2487,6 +2487,7 @@ name = "vocal-analyzer"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy" },
     { name = "platformdirs" },
     { name = "praat-parselmouth" },
     { name = "rich" },
@@ -2541,6 +2542,7 @@ requires-dist = [
     { name = "faster-whisper", marker = "extra == 'transcribe'", specifier = ">=1.0.3" },
     { name = "librosa", marker = "extra == 'validation-comparators'", specifier = ">=0.10" },
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'transcribe'", specifier = ">=0.4.3" },
+    { name = "numpy", specifier = ">=2.1.0" },
     { name = "onnxruntime", marker = "extra == 'neural'", specifier = ">=1.17.0" },
     { name = "openpyxl", marker = "extra == 'perception'", specifier = ">=3.1.0" },
     { name = "opensmile", marker = "extra == 'validation-comparators'", specifier = ">=2.6.0" },

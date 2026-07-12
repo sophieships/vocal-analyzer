@@ -28,6 +28,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Final
 
+from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 logger = logging.getLogger(__name__)
@@ -174,14 +175,10 @@ def save_enrollment(
         created_at=created_at or datetime.now(UTC).isoformat(),
     )
     path = _enrollment_path(enrollment.name, directory=directory)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    try:
-        tmp.write_text(json.dumps(enrollment.to_dict(), indent=2))
-        os.replace(tmp, path)
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise
+    # atomic_write_text does tmp + fsync + os.replace with tmp cleanup on
+    # failure; the bare write_text + os.replace here could land the rename
+    # before the data on power loss, leaving a truncated enrollment file.
+    atomic_write_text(path, json.dumps(enrollment.to_dict(), indent=2))
     return path
 
 

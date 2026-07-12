@@ -15,9 +15,8 @@ that *is* the H1-H2 side of the preferred-metric ladder, moved out but
 behaviorally unchanged. The LTAS and perturbation helpers moved to
 ``voice_quality_perturbation``; those are descriptive timbre/cycle-to-cycle
 complements that sit outside the ladder. This module keeps the low-level
-harmonic-correction/FFT-peak primitives, CPPS, and whole-recording spectral
-tilt, and re-exports the moved public entry points for a stable import
-surface.
+harmonic-correction/FFT-peak primitives and CPPS, and re-exports the moved
+public entry points for a stable import surface.
 """
 
 from __future__ import annotations
@@ -40,8 +39,8 @@ from vocal_analyzer.engine.constants import (
 
 # The correction-stage assembly and the LTAS/perturbation descriptive
 # measures were hoisted out to keep this module focused on the low-level
-# primitives, CPPS, and whole-recording spectral tilt (see the module
-# docstring). Both re-imports below are eager (this module is the
+# primitives and CPPS (see the module docstring). Both re-imports below are
+# eager (this module is the
 # higher-level side of the edge); each moved module's only reference back to
 # ``voice_quality`` is a lazy, function-body-local import. That lazy edge is
 # load-bearing for two reasons: structurally it avoids an import-time cycle
@@ -69,15 +68,16 @@ from vocal_analyzer.engine.voice_quality_spectra import (
 )
 
 # ``__all__`` declares this module's public/test-facing surface. It lists the
-# locally-defined public entry points (``extract_cpps``,
-# ``extract_spectral_tilt``, ``HIGH_F0_SUPPRESSION_HZ``) alongside the names
-# re-imported above from the split-out modules. Only the re-imported names
-# would otherwise trip ruff's F401 (nothing in this module calls them any
-# more); listing them here marks those imports as intentional re-exports. The
-# two spectra helpers (``_compute_residual_h1_star``,
-# ``_extract_per_frame_h1_star_and_rms``) are included because the test suite
-# imports them directly from ``voice_quality`` and patches the latter here, so
-# they must stay bound as attributes of this module.
+# one locally-defined public entry point (``extract_cpps``) alongside the
+# re-exported names (``HIGH_F0_SUPPRESSION_HZ`` from ``engine.constants``,
+# plus the names re-imported above from the split-out modules). The
+# split-out-module re-imports would otherwise trip ruff's F401 (nothing in
+# this module calls them any more); listing them here marks those imports as
+# intentional re-exports. The two spectra helpers
+# (``_compute_residual_h1_star``, ``_extract_per_frame_h1_star_and_rms``) are
+# included because the test suite imports them directly from ``voice_quality``
+# and patches the latter here, so they must stay bound as attributes of this
+# module.
 __all__ = [
     "HIGH_F0_SUPPRESSION_HZ",
     "LtasMeasures",
@@ -88,7 +88,6 @@ __all__ = [
     "extract_cpps",
     "extract_ltas_measures",
     "extract_perturbation_measures",
-    "extract_spectral_tilt",
 ]
 
 _MIN_AMPLITUDE = 1e-12
@@ -344,59 +343,6 @@ def extract_cpps(
         logger.debug("CPPS is non-positive (%.3f); returning None.", cpps_db)
         return None
     return round(cpps_db, 2)
-
-
-def extract_spectral_tilt(
-    sound: parselmouth.Sound,
-    *,
-    pitch_median_hz: float,
-) -> float | None:
-    """Estimate whole-recording H1-H2 spectral tilt in dB from one DFT spectrum.
-
-    Returns ``None`` when the first two harmonics cannot be measured reliably or
-    when a Praat/Parselmouth operation fails.
-    """
-    if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
-        logger.debug(
-            "Spectral tilt unavailable: invalid median pitch %.3f Hz.",
-            pitch_median_hz,
-        )
-        return None
-
-    second_harmonic_hz = pitch_median_hz * 2.0
-    nyquist_hz = sound.sampling_frequency / 2.0
-    if second_harmonic_hz >= nyquist_hz:
-        logger.debug(
-            "Spectral tilt unavailable: second harmonic %.1f Hz exceeds Nyquist %.1f Hz.",
-            second_harmonic_hz,
-            nyquist_hz,
-        )
-        return None
-
-    try:
-        spectrum = sound.to_spectrum()
-        search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
-        h1_amplitude_db = _peak_amplitude_db(
-            spectrum,
-            pitch_median_hz,
-            search_radius_hz=search_radius_hz,
-            harmonic_label="H1",
-        )
-        h2_amplitude_db = _peak_amplitude_db(
-            spectrum,
-            second_harmonic_hz,
-            search_radius_hz=search_radius_hz,
-            harmonic_label="H2",
-        )
-        if h1_amplitude_db is None or h2_amplitude_db is None:
-            return None
-        return round(h1_amplitude_db - h2_amplitude_db, 2)
-    except parselmouth.PraatError:
-        logger.warning(
-            "Spectral tilt unavailable: failed while computing whole-recording H1-H2.",
-            exc_info=True,
-        )
-        return None
 
 
 # ── LTAS spectral-slope helper ────────────────────────────────────────

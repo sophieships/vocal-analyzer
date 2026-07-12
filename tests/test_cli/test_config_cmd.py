@@ -147,3 +147,36 @@ def test_config_set_goal_profile_rejects_unknown(
     assert result.exit_code != 0
     assert "bogus" in result.output or "Unknown" in result.output
     assert not config_path.exists()
+
+
+def test_config_show_reports_classification_toggle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config show` should surface the persisted show_classification value."""
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(show_classification=False), config_path)
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    assert "show_classification" in result.output
+    assert "false" in result.output
+
+
+def test_config_set_show_classification_persists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`config set show-classification false` should write the TOML file."""
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "show-classification", "false"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).show_classification is False
+
+    result = runner.invoke(app, ["config", "set", "show-classification", "true"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).show_classification is True
