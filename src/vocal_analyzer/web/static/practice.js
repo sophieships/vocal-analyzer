@@ -1530,16 +1530,21 @@
     function refreshSavedAnalysisLists() {
       // The take is now a done session: tell the surfaces that list it.
       // Without this ping Home kept the practice card unlinked ("no Open
-      // in Studio") until the next hard navigation. A repaint failure here
-      // must not bubble into the probe chain and revert the just-set terminal
-      // note (it would be relabeled a "probe failed"), so swallow-and-log it.
+      // in Studio") until the next hard navigation. Refresh each surface
+      // independently and swallow-and-log failures: one surface throwing must
+      // not skip the other, and neither may bubble into the probe chain and
+      // revert the just-set terminal note (it would be relabeled "probe failed").
       try {
         if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
           window.VocalAnalyzerHome.reload();
         }
+      } catch (err) {
+        console.warn("Practice saved-analysis Home refresh failed", err);
+      }
+      try {
         if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
       } catch (err) {
-        console.warn("Practice saved-analysis list refresh failed", err);
+        console.warn("Practice saved-analysis Studio refresh failed", err);
       }
     }
     function showReady() {
