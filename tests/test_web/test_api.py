@@ -2585,6 +2585,37 @@ def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
     assert snapshot["error"] == "Process restarted before analysis completed."
 
 
+def test_reconcile_tolerates_a_corrupt_completed_blob(client):
+    """M5: one corrupt result blob on a completed session must not abort
+    reconciling the still-active jobs (the scan is index-only)."""
+    _seed_job("corrupt-done", status="done", result={"analysis": {}})
+    _corrupt_job_result("corrupt-done")
+    _seed_job("abandoned1", status="analyzing")
+
+    analysis_runtime.reconcile_abandoned_jobs()
+
+    assert analysis_runtime._get_job_snapshot("abandoned1")["status"] == "error"
+
+
+def test_list_sessions_skips_unreadable_session_and_keeps_the_rest(client):
+    """M5: a single corrupt session blob must not 500 the whole session list;
+    the readable sessions still come back."""
+    _seed_job(
+        "good-sess",
+        status="done",
+        filename="good.wav",
+        result={"metrics": [{"key": "f0", "value": 180.0}]},
+    )
+    # An all-NULL-column (legacy-shaped) row forces the blob fallback; corrupt it.
+    _seed_job("bad-sess", status="done", filename="bad.wav", result={})
+    _corrupt_job_result("bad-sess")
+
+    resp = client.get("/api/v1/sessions")
+
+    assert resp.status_code == 200
+    assert {item["id"] for item in resp.json()["items"]} == {"good-sess"}
+
+
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)

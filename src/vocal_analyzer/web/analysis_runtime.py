@@ -559,33 +559,40 @@ def _expire_jobs(now: float | None = None) -> None:
 
 
 def reconcile_abandoned_jobs() -> None:
-    """Mark in-progress jobs from a previous process as errored on startup."""
+    """Mark in-progress jobs from a previous process as errored on startup.
+
+    Scans only non-terminal rows via the index (``list_active``), so a single
+    corrupt/unsupported result blob on some *completed* session can no longer
+    abort reconciling every job. Each per-job flip is also isolated: a failure
+    on one job is logged and skipped, never aborting the rest of the sweep.
+    """
     try:
-        jobs, _ = _get_job_store().list(kind="analyze", limit=10_000)
-    except Exception:
+        active = _get_job_store().list_active(kind="analyze")
+    except (OSError, sqlite3.Error):
         logger.exception("Failed to reconcile abandoned jobs on startup.")
         return
-    for job in jobs:
-        if job.status in TERMINAL_JOB_STATUSES:
-            continue
-        if job.status == "held":
+    for row in active:
+        if row.status == "held":
             # The recap that owned this hold died with the previous process —
             # nothing can resolve it now. Delete (status-guarded) rather than
             # error: an errored ex-hold would strand the WAV forever.
             try:
-                if _get_job_store().delete_if_status(job.id, "held"):
+                if _get_job_store().delete_if_status(row.id, "held"):
                     logger.warning(
                         "Reconcile: deleted held job %s from a previous process.",
-                        job.id,
+                        row.id,
                     )
             except OSError:
-                logger.exception("Reconcile: failed to delete held job %s.", job.id)
+                logger.exception("Reconcile: failed to delete held job %s.", row.id)
             continue
-        _update_job(
-            job.id,
-            status="error",
-            error="Process restarted before analysis completed.",
-        )
+        try:
+            _update_job(
+                row.id,
+                status="error",
+                error="Process restarted before analysis completed.",
+            )
+        except (RuntimeError, JobSchemaError):
+            logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
 
 
 def shutdown_resources() -> None:

@@ -64,6 +64,11 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             label_set=True,
             limit=limit,
             cursor=cursor,
+            # One corrupt or unsupported-schema blob (only legacy, not-yet-
+            # backfilled rows even hit the blob) must not 500/422 the whole
+            # session list — skip-and-warn, matching the jobs listing and the
+            # watchdog scan. Backfilled rows never read a blob here at all.
+            skip_read_errors=True,
         )
     except JobSchemaError as exc:
         raise RaisedApiError(
