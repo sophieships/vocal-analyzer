@@ -1,5 +1,131 @@
 # Changelog
 
+## Unreleased
+
+Everything since the `v0.2.0` release (PRs ~#257–#427). The headline is a
+full front-end redesign into four hash-routed surfaces, a coached practice
+loop, live microphone feedback, and an installable PWA, on top of a steady
+stream of realtime-performance, correctness, and CI hardening work. Grouped
+by theme rather than one line per PR.
+
+### Four-surface UI redesign (#302–#325, #340, #344, #349–#357, #405)
+
+- Replace the single Analyzer/Benchmarks dashboard with a buildless
+  vanilla-JS single-page app across four hash-routed surfaces — **Home**
+  (`#home`), **Studio / Analyze** (`#analyze`), **Practice** (`#practice`),
+  and **Settings** (`#settings`) — with SPA routing, a shared top rail, and
+  a redesigned gender-spectrum app icon.
+- Build the front-end on a Tailwind v4 design system compiled to a committed
+  CSS bundle: tokens, light/dark theming, component styles, and web fonts
+  (documented in `docs/design/design-system.md`).
+- Drive Home from a block registry (`descriptors.js`): hero verdict, progress
+  trend chart, standing strip, recordings/sessions list, and a monthly
+  consistency read, with a **Customize** layout mode to reorder, hide, add,
+  or swap blocks per surface.
+- Rebuild Studio as a master-detail recording **library** with an anchored
+  gender-perception spectrum, family "patch-bay" metric tiles, and a
+  pitch + formant-dispersion timeline (Phrase / Full zoom).
+- Add preference and UI-catalog infrastructure (`preferences.json`,
+  `ui_catalog.py`) so per-surface layout and display choices are validated
+  against a served catalog. Several rounds of visual-parity and load-flash
+  polish followed the initial port.
+
+### Guided practice loop (#316, #326, #357, #393, #394)
+
+- Turn Practice from a live-measurement panel into a **coached session
+  loop**: a warmup → drill → phrase → carryover session ladder with a
+  per-visit stage machine and a "switch to free practice" escape hatch.
+- Add self-controlled feedback fading — **Guide / Glance / Blind** modes
+  (persisted per surface) — with carryover stages forced to Blind so the
+  ear leads.
+- Score a live exercise contour from realtime packets, show a stabilized
+  resonance gauge and a pitch centre marker with per-metric dwell, and add
+  an external-focus cue card.
+- Add an **ear-first take recap**: listen-back player, a 1–5 self-rating
+  blurred until you rate or reveal it, and a delta versus your recent
+  average. Resonance stays reported as formant dispersion in Hz — never a
+  0–100 score.
+- Cluster practice takes into per-day, per-exercise **sessions** on Home
+  with deltas and honest trend copy, plus a practiced-days consistency row.
+
+### Live microphone preview (#257–#277)
+
+- Stream microphone audio over a same-origin WebSocket to a local streaming
+  analyzer and show low-latency pitch, level, and experimental resonance
+  previews while you speak; **Stop** finalizes the take through the normal
+  batch pipeline and **Discard** drops it.
+- Add the realtime contract, engine primitives, streaming sibilant
+  accumulation, browser transport, and cap-triggered finalization, with
+  review-driven hardening passes.
+
+### A/B compare & phrase consistency (#404)
+
+- Add A/B comparison in Studio (deep-linked via `#analyze/<a>/vs/<b>`) and a
+  phrase-consistency read across takes.
+
+### Realtime & render performance (#388, #389, #425, #427)
+
+- Coarse-to-fine Burg corridor ceiling search in the offline formant engine.
+- Batch realtime packets per drain and denormalize session headlines.
+- Coalesce render-hot paths (#425, M8/M9/M10): patch just the in-flight Home
+  row on progress frames instead of rebuilding the surface, rAF-coalesce
+  batched practice packets, and throttle timeline resize rebuilds.
+- Realtime correctness/perf wave (#427): fix a disconnect-ack session-slot /
+  worker / tempfile leak, move recorder disk writes off the live-feedback
+  path via an ordered background writer, and decimate the live-resonance
+  stream to 16 kHz once at ingest (correct formant physics; ~26x throughput).
+
+### Installable PWA & personal server (#380, #381, #382, #425)
+
+- Vendor Chart.js to drop the CDN dependency; add a PWA manifest and install
+  icons.
+- Add a personal-server story: a launchd service and tailnet HTTPS exposure
+  (`docs/deploy/remote-access.md`).
+- Ship a minimal, robust app-shell **service worker** (#425): navigations and
+  static assets are network-first with a versioned offline cache; `/api/*`,
+  the WS upgrade, and cross-origin requests always bypass; an offline cold
+  launch renders an app card instead of a browser error page.
+
+### Gender-coding display model & preferences (#383, #321, #419)
+
+- Make gender coding a **display-only** choice resolved client-side
+  (`gender-prefs.js`): a per-surface `surface_display` override falls back to
+  the global `show_classification` default, and the Settings global switch
+  resets per-page overrides. Web session reads always carry classification;
+  the CLI still honors its own config flag.
+- Add the Settings surface: editable targets, the gender-coding toggle, and
+  display preferences; make preference updates resilient to partial failures.
+
+### Correctness & robustness fixes (#367, #369, #370, #373, #374, #378, #408, #416, #420, #422, #423, #424)
+
+- Fix the #421 Class-A out-of-band formant bug: discard formant readings
+  above the Burg ceiling.
+- Crash-safe atomic writes for `config.toml` and `preferences.json`; local
+  JSON persistence hardened against partial writes and corrupt blobs; a
+  watchdog blob-scan, lost-update guard, result double-send fix, fsync, and
+  event-loop offload in the web/storage layer.
+- Keep saved-analysis statuses honest and harden the practice
+  saved-analysis watcher lifecycle; surface engine failures instead of
+  swallowing them; CLI compare and migrate paths report clean errors and
+  recover backups on failure.
+
+### CI, benchmarks & engine hygiene (#386, #387, #395, #406, #407, #409–#414, #418, #426, #376, #379)
+
+- Cut test + CI wall time ~4–6x and CLI cold start ~2x; gate the whisper
+  backend selector on server capabilities.
+- Enforce a coverage floor, test on Python 3.12, make generated assets and
+  the committed CSS bundle deterministic, and add a benchmark baseline gate
+  with a recoverable scheduled PVQD run.
+- Refactor the web layer (raise-style structured errors, split `api.py` into
+  cohesive modules, typed response models) and decompose the
+  `voice_quality.py` / metric-evidence monolith.
+
+### Scope
+
+- Remove the exploratory listening-test, PROM, and perceived-gender modeling
+  work (#278–#300, reverted by #303): those research instruments belong in a
+  separate app so the core stays focused on understanding your own voice.
+
 ## v0.2.0
 
 ### Validation roadmap — Tier A closure
