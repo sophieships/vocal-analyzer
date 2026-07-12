@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +23,23 @@ CORRIDOR_COARSE_STRIDE = 2
 FORMANT_TRACK_NAN_PENALTY = 1e6
 
 logger = logging.getLogger(__name__)
+
+
+def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
+    """Return True if a Burg formant reading is a usable in-band frequency.
+
+    Praat's Burg tracker resamples to twice the ceiling it is given and can
+    only resolve formant candidates below that ceiling, so a value above the
+    ceiling is physically impossible. Some platform Praat/BLAS builds emit an
+    occasional out-of-band frequency (see issue #421, where a Linux CI build
+    produced a 14 kHz per-vowel median under a 6.5 kHz ceiling); treat those
+    like a NaN so one spurious sample cannot blow out a formant median.
+
+    ``math.isfinite`` also rejects ``inf``/``-inf`` (a stricter guard than the
+    prior bare ``not isnan`` filter), and a non-positive frequency is never a
+    real formant.
+    """
+    return math.isfinite(value) and 0.0 < value <= ceiling_hz
 
 
 @dataclass(frozen=True)

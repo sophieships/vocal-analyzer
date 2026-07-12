@@ -12,7 +12,10 @@ import math
 import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
+from vocal_analyzer.engine.formant_analysis import (
+    is_formant_within_ceiling,
+    prepare_formant_analysis,
+)
 from vocal_analyzer.engine.voicing import (
     DEFAULT_VOICING_TOLERANCE_S,
     is_near_voiced_time,
@@ -31,6 +34,7 @@ def extract_segment_formants(
     max_number_of_formants: int = 5,
     time_step: float = 0.01,
     voicing_tolerance_s: float = DEFAULT_VOICING_TOLERANCE_S,
+    ceiling_hz: float | None = None,
 ) -> list[VowelFormant]:
     """Extract median F1/F2/F3 within each transcript segment's time window.
 
@@ -57,6 +61,11 @@ def extract_segment_formants(
         time_step: Sampling interval in seconds within each segment.
         voicing_tolerance_s: Window in seconds around each voiced frame
             within which a sample counts as voiced.
+        ceiling_hz: Burg ceiling that produced ``formant_obj``, used to
+            discard out-of-band readings (see ``is_formant_within_ceiling``).
+            Ignored when a local Burg object is built (its own ceiling is
+            used); ``None`` with an external ``formant_obj`` means no upper
+            guard.
     """
     validate_voiced_times(voiced_times)
 
@@ -72,6 +81,9 @@ def extract_segment_formants(
             optimize_ceiling=False,
         )
         formant_obj = analysis.formant
+        plausibility_ceiling = analysis.formant_ceiling_hz
+    else:
+        plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
     results: list[VowelFormant] = []
     sound_duration = sound.get_total_duration()
@@ -103,11 +115,11 @@ def extract_segment_formants(
             f2 = formant_obj.get_value_at_time(2, t)
             f3 = formant_obj.get_value_at_time(3, t)
 
-            if not math.isnan(f1):
+            if is_formant_within_ceiling(f1, plausibility_ceiling):
                 f1_values.append(f1)
-            if not math.isnan(f2):
+            if is_formant_within_ceiling(f2, plausibility_ceiling):
                 f2_values.append(f2)
-            if not math.isnan(f3):
+            if is_formant_within_ceiling(f3, plausibility_ceiling):
                 f3_values.append(f3)
 
             t += time_step

@@ -161,7 +161,7 @@ def test_extract_segment_formants_disables_ceiling_optimization(
 
     def fake_prepare_formant_analysis(*_args, **kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(formant=_FakeFormant())
+        return SimpleNamespace(formant=_FakeFormant(), formant_ceiling_hz=5500.0)
 
     monkeypatch.setattr(
         vowel_formants_module,

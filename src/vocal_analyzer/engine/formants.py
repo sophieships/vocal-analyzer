@@ -30,6 +30,7 @@ from vocal_analyzer.engine.analysis_types import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
+    is_formant_within_ceiling,
     prepare_formant_analysis,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
@@ -184,6 +185,7 @@ def extract_whole_recording_formants(
         )
 
     formant = analysis.formant
+    ceiling_hz = analysis.formant_ceiling_hz
 
     f1_values = []
     f2_values = []
@@ -196,13 +198,13 @@ def extract_whole_recording_formants(
         f3 = formant.get_value_at_time(3, t)
         f4 = formant.get_value_at_time(4, t)
 
-        if not math.isnan(f1):
+        if is_formant_within_ceiling(f1, ceiling_hz):
             f1_values.append(f1)
-        if not math.isnan(f2):
+        if is_formant_within_ceiling(f2, ceiling_hz):
             f2_values.append(f2)
-        if not math.isnan(f3):
+        if is_formant_within_ceiling(f3, ceiling_hz):
             f3_values.append(f3)
-        if not math.isnan(f4):
+        if is_formant_within_ceiling(f4, ceiling_hz):
             f4_values.append(f4)
 
     f1_median = round(float(np.median(f1_values)), 1) if f1_values else 0.0
@@ -248,12 +250,14 @@ def extract_per_vowel_formants(
                 voiced_info,
                 analysis.formant,
                 sound_duration=sound.get_total_duration(),
+                ceiling_hz=analysis.formant_ceiling_hz,
             )
         else:
             segments = detect_vowel_segments(
                 sound,
                 voiced_info,
                 formant=analysis.formant,
+                ceiling_hz=analysis.formant_ceiling_hz,
             )
     except parselmouth.PraatError as exc:
         logger.warning("Per-vowel formant analysis unavailable: %s", exc)

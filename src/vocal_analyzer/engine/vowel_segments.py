@@ -22,6 +22,7 @@ from collections.abc import Callable
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.formant_analysis import is_formant_within_ceiling
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 
 # The vowel-class centre table and label lookup are pure dict data with no
@@ -59,6 +60,8 @@ def detect_vowel_segments(
     formant: parselmouth.Formant | None = None,
     max_formant: float = 5500.0,
     max_number_of_formants: int = 5,
+    *,
+    ceiling_hz: float | None = None,
 ) -> list[VowelSegment]:
     """Detect and analyze individual vowel segments in a recording.
 
@@ -79,6 +82,11 @@ def detect_vowel_segments(
             building a local Burg object.
         max_number_of_formants: Number of formants to track when building
             a local Burg object.
+        ceiling_hz: Burg ceiling that produced ``formant``, used to discard
+            out-of-band readings (see ``is_formant_within_ceiling``). Defaults
+            to ``max_formant`` when a local Burg object is built, and to no
+            upper guard when a precomputed ``formant`` is passed without its
+            ceiling.
 
     Returns:
         List of detected VowelSegment objects, sorted by start time.
@@ -92,6 +100,9 @@ def detect_vowel_segments(
             maximum_formant=max_formant,
             max_number_of_formants=max_number_of_formants,
         )
+        plausibility_ceiling = max_formant if ceiling_hz is None else ceiling_hz
+    else:
+        plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
     nuclei = _find_intensity_peaks(intensity, sound)
     if not nuclei:
@@ -114,6 +125,7 @@ def detect_vowel_segments(
             formant,
             is_voiced,
             sound,
+            ceiling_hz=plausibility_ceiling,
         )
         if segment is not None:
             segments.append(segment)
@@ -127,10 +139,17 @@ def measure_aligned_vowel_segments(
     formant: parselmouth.Formant,
     *,
     sound_duration: float,
+    ceiling_hz: float | None = None,
 ) -> list[VowelSegment]:
-    """Measure formants inside externally aligned vowel intervals."""
+    """Measure formants inside externally aligned vowel intervals.
+
+    ``ceiling_hz`` is the Burg ceiling that produced ``formant``; readings
+    above it are discarded (see ``is_formant_within_ceiling``). ``None`` means
+    no upper guard, for callers that do not track the ceiling.
+    """
     if len(voiced_info.voiced_times) == 0 or not aligned_segments:
         return []
+    plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
     time_step = 0.005
     voiced_set = {round(t / 0.01) for t in voiced_info.voiced_times}
@@ -151,6 +170,7 @@ def measure_aligned_vowel_segments(
             formant,
             is_voiced,
             time_step=time_step,
+            ceiling_hz=plausibility_ceiling,
         )
         if measured_segment is not None:
             measured.append(measured_segment)
@@ -165,6 +185,7 @@ def _measure_aligned_vowel_segment(
     is_voiced: Callable[[float], bool],
     *,
     time_step: float,
+    ceiling_hz: float,
 ) -> VowelSegment | None:
     sample_times = np.arange(start, end, time_step)
     if len(sample_times) < MIN_STABLE_FRAMES:
@@ -177,10 +198,10 @@ def _measure_aligned_vowel_segment(
         f1 = formant.get_value_at_time(1, float(t))
         f2 = formant.get_value_at_time(2, float(t))
         f3 = formant.get_value_at_time(3, float(t))
-        if not math.isnan(f1) and not math.isnan(f2):
+        if is_formant_within_ceiling(f1, ceiling_hz) and is_formant_within_ceiling(f2, ceiling_hz):
             f1_vals.append(f1)
             f2_vals.append(f2)
-            if not math.isnan(f3):
+            if is_formant_within_ceiling(f3, ceiling_hz):
                 f3_vals.append(f3)
 
     if len(f1_vals) < MIN_STABLE_FRAMES:
@@ -268,6 +289,8 @@ def _expand_and_validate_segment(
     formant: parselmouth.Formant,
     is_voiced: Callable[[float], bool],
     sound: parselmouth.Sound,
+    *,
+    ceiling_hz: float,
 ) -> VowelSegment | None:
     """Expand a vowel nucleus into a segment and validate formant stability."""
     step = 0.005  # 5ms expansion steps
@@ -310,10 +333,10 @@ def _expand_and_validate_segment(
         f1 = formant.get_value_at_time(1, float(t))
         f2 = formant.get_value_at_time(2, float(t))
         f3 = formant.get_value_at_time(3, float(t))
-        if not math.isnan(f1) and not math.isnan(f2):
+        if is_formant_within_ceiling(f1, ceiling_hz) and is_formant_within_ceiling(f2, ceiling_hz):
             f1_vals.append(f1)
             f2_vals.append(f2)
-            if not math.isnan(f3):
+            if is_formant_within_ceiling(f3, ceiling_hz):
                 f3_vals.append(f3)
 
     if len(f1_vals) < MIN_STABLE_FRAMES:
