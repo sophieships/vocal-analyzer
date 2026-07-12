@@ -197,6 +197,47 @@ assert.strictEqual(TL.bg, '#f4f1ea', 'solid token resolved from the theme');
 assert.strictEqual(TL.wave, 'rgba(60,115,189,0.3)', 'derived token resolved with alpha');
 assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');
 
+// The resize handler rAF-gates a burst of `resize` events into ONE
+// _resize()+render(). A drag-resize fires resize dozens of times/sec and each
+// _rebuildSampled re-runs resampleToGrid + peakEnvelope over the whole file, so
+// the coalescing is load-bearing. Build a renderer whose window captures the
+// resize listener and controls requestAnimationFrame.
+const rafCbs = [];
+let resizeHandler = null;
+const prevWindow = global.window;
+const capturingWindow = {
+  devicePixelRatio: 1,
+  TimelineRenderer: prevWindow.TimelineRenderer,
+  getComputedStyle: prevWindow.getComputedStyle,
+  requestAnimationFrame: (cb) => { rafCbs.push(cb); return rafCbs.length; },
+  addEventListener: (ev, fn) => { if (ev === 'resize') resizeHandler = fn; },
+};
+global.window = capturingWindow;
+const trResize = new TimelineRenderer({
+  getContext: () => ctxStub,
+  getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+global.window = prevWindow; // restore before anything else reads the global
+assert.strictEqual(typeof resizeHandler, 'function', 'a resize handler is registered');
+
+let resizeCalls = 0;
+let renderCalls = 0;
+trResize.data = { duration: 1 };
+trResize._resize = () => { resizeCalls += 1; };
+trResize.render = () => { renderCalls += 1; };
+resizeHandler();
+resizeHandler();
+resizeHandler();
+assert.strictEqual(rafCbs.length, 1, 'a burst of resizes requests a single frame');
+assert.strictEqual(resizeCalls, 0, 'no rebuild until the frame runs');
+rafCbs[0]();
+assert.strictEqual(resizeCalls, 1, 'the frame rebuilds exactly once');
+assert.strictEqual(renderCalls, 1, 'the frame repaints exactly once');
+resizeHandler();
+assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
+
 console.log('OK');
 """
 
